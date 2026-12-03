@@ -1,0 +1,76 @@
+{
+  "kind": "isolated-static-site-browser-test",
+  "sourceCommit": "d97651b98f2e50aa0a4a6edd3ffc625da5652237",
+  "browser": "Chrome/158.0.8127.38",
+  "baseURL": "http://127.0.0.1:51434/",
+  "date": "2026-12-01T17:27:26.700Z",
+  "checks": [
+    {
+      "viewport": "desktop-1440",
+      "size": [
+        1440,
+        900
+      ],
+      "musicImmediatelyAfterHero": true,
+      "heroWindowPreviewCount": 4,
+      "heroSpaceCount": 4,
+      "realImagesLoaded": true,
+      "modeSwitchPassed": true,
+      "releaseState": "GO",
+      "downloadLinksMatchManifest": true,
+      "allHelpPagesLoadWithoutOverflow": true
+    },
+    {
+      "viewport": "desktop-1536",
+      "size": [
+        1536,
+        960
+      ],
+      "musicImmediatelyAfterHero": true,
+      "heroWindowPreviewCount": 4,
+      "heroSpaceCount": 4,
+      "realImagesLoaded": true,
+      "modeSwitchPassed": true,
+      "releaseState": "GO",
+      "downloadLinksMatchManifest": true,
+      "allHelpPagesLoadWithoutOverflow": true
+    },
+    {
+      "viewport": "mobile",
+      "size": [
+        390,
+        844
+      ],
+      "musicImmediatelyAfterHero": true,
+      "heroWindowPreviewCount": 4,
+      "heroSpaceCount": 4,
+      "realImagesLoaded": true,
+      "modeSwitchPassed": true,
+      "releaseState": "GO",
+      "downloadLinksMatchManifest": true,
+      "allHelpPagesLoadWithoutOverflow": true
+    },
+    {
+      "releaseState": "HOLD",
+      "fixtureManifest": true,
+      "currentReleaseDownloadsDisabled": true,
+      "historicalDownloadsRetained": 2
+    }
+  ],
+  "screenshots": [
+    "desktop-1440-hero.png",
+    "desktop-1440-music.png",
+    "desktop-1440-reading.png",
+    "desktop-1440-release.png",
+    "desktop-1440-help.png",
+    "desktop-1536-hero.png",
+    "desktop-1536-music.png",
+    "desktop-1536-reading.png",
+    "desktop-1536-release.png",
+    "mobile-hero.png",
+    "mobile-music.png",
+    "mobile-reading.png",
+    "mobile-release.png"
+  ],
+  "errors": []
+}

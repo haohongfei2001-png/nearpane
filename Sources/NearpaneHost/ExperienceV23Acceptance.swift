@@ -242,20 +242,25 @@ import RiftletCapture
             panel.convertToScreen(scroll.contentView.convert(scroll.contentView.bounds, to: nil))
         }
         func observeFeedback(_ phase: String, in panel: NSWindow, scroll: NSScrollView,
-                             originalPanelHeight: CGFloat, latest: Bool,
+                             originalPanelHeight: CGFloat, originalRequestedHeight: CGFloat, latest: Bool,
                              anchor: WarehouseViewport.Item? = nil) async throws {
             let expectedViewport: CGFloat = latest ? 52 : 144
+            // EdgeWindowController retains the requested and accepted frame:
+            // AppKit may round the original fractional placement by one point.
+            // Require the exact requested growth and the actual unchanged clip;
+            // bound only that native outer-frame rounding, not the visible cells.
             try await settle(phase + "-layout") {
                 modules.tray.feedbackHeight == WorkbenchVisualPolicy.trayFeedbackHeight &&
-                    abs(panel.frame.height - originalPanelHeight - WorkbenchVisualPolicy.trayFeedbackHeight) < 0.75 &&
+                    abs((edge.requestedFrame?.height ?? -1) - originalRequestedHeight - WorkbenchVisualPolicy.trayFeedbackHeight) < 0.01 &&
+                    abs(panel.frame.height - originalPanelHeight - WorkbenchVisualPolicy.trayFeedbackHeight) <= 1.01 &&
                     abs(clipFrame(scroll, in: panel).height - expectedViewport) < 0.75
             }
             guard modules.tray.captureSelection == nil, let message = modules.tray.issue,
                   message == "未能保存默认截图方式，原设置保持不变。" else { throw Failure("Expected settings feedback disappeared") }
             let frame = panel.frame, clip = clipFrame(scroll, in: panel), viewport = try warehouseViewport(scroll)
             let camera = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: panel)
-            let file = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-file-drop", in: panel)
-            let controlsContained = [camera, file].allSatisfy { value in
+            let retiredFileControl = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-file-drop", in: panel)
+            let controlsContained = retiredFileControl == nil && [camera].allSatisfy { value in
                 value.map { $0.width >= 20 && $0.height >= 20 && clip.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
             }
             // Derive the separate area from the observed AppKit viewport and
@@ -270,11 +275,14 @@ import RiftletCapture
                 "feedbackObservation": "Native clip/window geometry plus original interior pixels; message appearance requires visual review"])
             try require(phase + "-separate-native-layout", panel.frame == frame && modules.tray.captureSelection == nil && modules.tray.issue == message &&
                 frame.contains(footer) && !feedback.isEmpty && !feedback.intersects(clip) &&
-                (latest ? viewport.twoColumnEntries && controlsContained : !viewport.cameraVisible && anchor.map { viewport.retains($0) } == true),
+                (latest ? viewport.cameraOnlyEntry && controlsContained : !viewport.cameraVisible && anchor.map { viewport.retains($0) } == true),
                 detail: ["feedbackPixelRegion": NSStringFromRect(feedback), "clipFrame": NSStringFromRect(clip),
+                         "originalNativePanelHeight": originalPanelHeight, "originalRequestedHeight": originalRequestedHeight,
+                         "requestedHeight": edge.requestedFrame?.height ?? -1, "actualNativeHeight": frame.height,
+                         "maximumNativeOuterFrameRounding": 1.01,
                          "footerFrame": NSStringFromRect(footer), "expectedMessage": message,
                          "textSemanticReview": "Required on the retained unmodified native image",
-                         "cameraFrame": camera.map(NSStringFromRect) ?? "not visible", "fileFrame": file.map(NSStringFromRect) ?? "not visible",
+                         "cameraFrame": camera.map(NSStringFromRect) ?? "not visible", "retiredFileControlAbsent": retiredFileControl == nil,
                          "naturalTrayHeight": expectedViewport + WorkbenchVisualPolicy.trayFeedbackHeight,
                          "warehouse": viewport.receipt])
             // Inspect the original native pixels inside the independently
@@ -320,7 +328,7 @@ import RiftletCapture
             try await picture("01-empty-two-modules", panel)
             guard let emptyScroll = collectionScroll(panel.contentView) else { throw Failure("Empty warehouse missing") }
             let empty = try warehouseViewport(emptyScroll)
-            try require("empty-board-two-visible-entry-columns", empty.twoColumnEntries, detail: empty.receipt)
+            try require("empty-board-one-camera-in-normal-grid-cell", empty.cameraOnlyEntry, detail: empty.receipt)
             try require("only-two-modules", Set(host.registry.preferences.filter(\.enabled).map(\.id)) == PublicReleasePreset.moduleIDs)
             try require("safe-edge-position", abs(safe.maxX - panel.frame.maxX - WorkbenchVisualPolicy.outerEdgeInset) <= 1,
                         detail: ["panel": NSStringFromRect(panel.frame), "safeFrame": NSStringFromRect(safe)])
@@ -332,13 +340,15 @@ import RiftletCapture
             guard CGPreflightScreenCaptureAccess() else { throw Failure("Screen capture permission unavailable; no synthetic PASS or permission bypass") }
             guard CGPreflightPostEventAccess() else { throw Failure("Desktop input permission unavailable; no direct window dispatch substituted") }
             let emptyPanelHeight = panel.frame.height
+            guard let emptyRequestedHeight = edge.requestedFrame?.height else { throw Failure("Native requested frame missing") }
             try settingsFeedback("empty-feedback")
             try await observeFeedback("02-empty-feedback-separated", in: panel, scroll: emptyScroll,
-                                      originalPanelHeight: emptyPanelHeight, latest: true)
+                                      originalPanelHeight: emptyPanelHeight, originalRequestedHeight: emptyRequestedHeight, latest: true)
             try await click("tray-camera-entry", in: panel)
             try await settle("feedback-physical-default-entry") {
                 modules.tray.captureSelection == .window && modules.tray.feedbackHeight == 0 &&
-                    abs(panel.frame.height - emptyPanelHeight) < 0.75 &&
+                    abs((edge.requestedFrame?.height ?? -1) - emptyRequestedHeight) < 0.01 &&
+                    abs(panel.frame.height - emptyPanelHeight) <= 1.01 &&
                     UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-cancel", in: panel) != nil
             }
             try await picture("02-feedback-default-window-cancel", panel)
@@ -349,7 +359,7 @@ import RiftletCapture
             }
             let feedbackCaptures = try await store.assets(includeUsed: true).count
             try require("feedback-entry-cancel-no-capture", feedbackCaptures == 0 &&
-                (try warehouseViewport(emptyScroll)).twoColumnEntries && abs(clipFrame(emptyScroll, in: panel).height - 52) < 0.75)
+                (try warehouseViewport(emptyScroll)).cameraOnlyEntry && abs(clipFrame(emptyScroll, in: panel).height - 52) < 0.75)
             try await targetCommand("front")
             let external = try readTargets()
             panel.orderFrontRegardless()
@@ -434,7 +444,7 @@ import RiftletCapture
                     try await Task.sleep(for: .milliseconds(200))
                     guard let singleScroll = collectionScroll(panel.contentView) else { throw Failure("Single-asset warehouse missing") }
                     let compact = try warehouseViewport(singleScroll)
-                    try require("single-expired-compact-latest", compact.cameraVisible && compact.shots.isEmpty && compact.twoColumnEntries && modules.tray.rowCount == 1,
+                    try require("single-expired-compact-latest", compact.cameraVisible && compact.shots.isEmpty && compact.cameraOnlyEntry && modules.tray.rowCount == 1,
                         detail: compact.receipt)
                     try await picture("04-single-expired-latest-empty", panel)
                     try await scrollWarehouse(singleScroll, in: panel, towardHistory: true) {
@@ -451,7 +461,7 @@ import RiftletCapture
                     try await settle("single-shot-returned-to-compact-latest") { modules.tray.rowCount == 1 }
                     let returned = try warehouseViewport(singleScroll)
                     let singleRetained = try await store.assets(includeUsed: true).count
-                    try require("single-expired-return-to-latest", returned.cameraVisible && returned.shots.isEmpty && returned.twoColumnEntries && singleRetained == 1,
+                    try require("single-expired-return-to-latest", returned.cameraVisible && returned.shots.isEmpty && returned.cameraOnlyEntry && singleRetained == 1,
                         detail: returned.receipt)
                     try await picture("04-single-expired-latest-restored", panel)
                     // Restore the fixture's chosen setting through the same
@@ -517,18 +527,24 @@ import RiftletCapture
             let region = CGRect(x: regionWindow.rect.minX + 12, y: regionWindow.rect.minY + 32,
                 width: min(128, floor(regionWindow.rect.width * 0.30)),
                 height: min(96, floor(regionWindow.rect.height * 0.40))).integral
+            guard let regionScreen = NSScreen.screens.first(where: {
+                ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == regionWindow.displayID
+            }) else { throw Failure("Region target display unavailable") }
+            try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: regionScreen)
             try requireControlledSurface(regionWindow, covering: region, ignoringHost: true)
             let start = NSPoint(x: region.minX, y: region.minY), end = NSPoint(x: region.maxX, y: region.maxY)
             try await drag(in: selectionOverlay(at: start), from: start, to: end)
             expectedCaptures += 1
             try await settle { try await store.assets(includeUsed: true).count == expectedCaptures }
             let regionProduct = try await latestCapture()
+            try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: regionScreen)
             try requireControlledSurface(regionWindow, covering: region, ignoringHost: true)
             try require("real-region-drag-keeps-session", modules.tray.captureSelection == .region)
             try await click("tray-capture-cancel", in: panel)
             try await settle { modules.tray.captureSelection == nil }
             // With the real selection session ended, a native screen rectangle
             // is an independent reference containing only this owned window.
+            try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: regionScreen)
             try requireControlledSurface(regionWindow, covering: region, ignoringHost: false)
             let regionReference = output.appendingPathComponent("region-system-reference.png")
             try systemCapture(rect: region, to: regionReference)
@@ -549,6 +565,9 @@ import RiftletCapture
             try await settle { modules.tray.captureSelection == .window }
             try await click("tray-capture-mode-fullScreen", in: panel)
             try await settle { modules.tray.captureSelection == .fullScreen }
+            try await picture("05b-full-screen-cancel-active", panel,
+                detail: ["captureMode": "fullScreen", "sessionActive": true,
+                         "scope": "Actual original board before the full-screen capture; cancel remains reachable"])
             // Do not use the host's backdrop here: production ScreenCaptureKit
             // correctly excludes all host windows. An independent opaque cover
             // must physically hide the user's desktop before any full capture.
@@ -564,6 +583,7 @@ import RiftletCapture
                 // publish it. Wait only for this exact ID/PID, then immediately
                 // run every unchanged coverage/alpha/foreign-window guard below.
                 try await awaitPublishedCover(cover)
+                try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: coveredScreen)
                 try requireControlledSurface(cover, covering: cover.rect, ignoringHost: true)
                 let point = NSPoint(x: cover.rect.minX + min(120, cover.rect.width / 4),
                                     y: cover.rect.minY + min(100, cover.rect.height / 4))
@@ -572,6 +592,7 @@ import RiftletCapture
                 try await settle { try await store.assets(includeUsed: true).count == expectedCaptures }
                 // Recheck the same live WindowServer cover before retaining any
                 // evidence. Foreign windows above it fail this run honestly.
+                try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: coveredScreen)
                 try requireControlledSurface(cover, covering: cover.rect, ignoringHost: true)
                 fullScreens.append((cover, try await latestCapture()))
                 try require("full-screen-\(cover.displayID)-continuous", modules.tray.captureSelection == .fullScreen)
@@ -579,6 +600,10 @@ import RiftletCapture
             try await click("tray-capture-cancel", in: panel)
             try await settle { modules.tray.captureSelection == nil }
             for (cover, product) in fullScreens {
+                guard let coveredScreen = NSScreen.screens.first(where: {
+                    ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == cover.displayID
+                }) else { throw Failure("Captured display disconnected before reference") }
+                try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: coveredScreen)
                 try requireControlledSurface(cover, covering: cover.rect, ignoringHost: false)
                 let reference = output.appendingPathComponent("full-screen-\(cover.displayID)-system-reference.png")
                 try systemCapture(rect: cover.rect, to: reference)
@@ -631,13 +656,15 @@ import RiftletCapture
                 detail: expired.receipt)
             try await picture("08-expired-history-retained", panel)
             let historyPanelHeight = panel.frame.height
+            guard let historyRequestedHeight = edge.requestedFrame?.height else { throw Failure("History native requested frame missing") }
             try settingsFeedback("history-feedback")
             try await observeFeedback("09-history-feedback-separated", in: panel, scroll: scroll,
-                                      originalPanelHeight: historyPanelHeight, latest: false, anchor: anchor)
+                                      originalPanelHeight: historyPanelHeight, originalRequestedHeight: historyRequestedHeight,
+                                      latest: false, anchor: anchor)
             // Return through real scrolling/input so this scoped error cannot
             // leak into the separately executed visual-layout fixture.
             try await scrollWarehouse(scroll, in: panel, towardHistory: false) {
-                (try? warehouseViewport(scroll).twoColumnEntries) == true
+                (try? warehouseViewport(scroll).cameraOnlyEntry) == true
             }
             try await click("tray-camera-entry", in: panel)
             try await settle("history-feedback-default-entry") { modules.tray.captureSelection == .window && modules.tray.feedbackHeight == 0 }
@@ -900,11 +927,15 @@ import RiftletCapture
         let frame: CGRect
         let items: [Item]
         var cameraVisible: Bool { items.contains { $0.identity == "camera" } }
-        var twoColumnEntries: Bool {
-            guard let camera = items.first(where: { $0.identity == "camera" }),
-                  let folder = items.first(where: { $0.identity == "folder" }) else { return false }
-            return abs(camera.frame.minY - folder.frame.minY) <= 0.5 && camera.frame.maxX < folder.frame.minX &&
-                frame.contains(camera.frame) && frame.contains(folder.frame)
+        var cameraOnlyEntry: Bool {
+            // V2.4 keeps one normal camera grid cell. The board itself receives
+            // file drops; the retired folder cell must not return through a test.
+            let content = items.filter { $0.identity != "spacer" }
+            guard content.count == 1, let camera = content.first, camera.identity == "camera" else { return false }
+            return frame.contains(camera.frame) && abs(camera.frame.minX - frame.minX - 6) <= 0.75 &&
+                abs(camera.frame.minY - frame.minY - 6) <= 0.75 &&
+                abs(camera.frame.width - (frame.width - 18) / 2) <= 0.75 &&
+                abs(camera.frame.height - 40) <= 0.75
         }
         var shots: [Item] { items.filter { $0.identity.hasPrefix("shot(") } }
         func retains(_ anchor: Item) -> Bool {

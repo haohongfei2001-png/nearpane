@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Run the exact packaged native board in an executable-bound disposable profile.
+
+No ordinary profile, installed application, TCC database or public update feed is modified.
+Only owned fixture screenshots and explicit diagnostic receipts are copied to evidence.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+TARGET_BUNDLE_ID = "com.nearpane.acceptance.fullscreen-target"
+TARGET_EXECUTABLE = "NearpaneFullscreenTarget"
+
+
+def build_target_app(stage, token, revision, identity):
+    """Build an independent regular application admitted by the real reader.
+
+    A bare swiftc executable has no NSRunningApplication bundle identity. The
+    production work-window reader correctly excludes such an unidentified owner.
+    This target therefore uses an ordinary APPL bundle, outside all Host namespaces.
+    """
+    target = stage / (TARGET_EXECUTABLE + ".app")
+    binary = target / "Contents/MacOS" / TARGET_EXECUTABLE
+    binary.parent.mkdir(parents=True)
+    metadata = {
+        "CFBundleIdentifier": TARGET_BUNDLE_ID,
+        "CFBundleExecutable": TARGET_EXECUTABLE,
+        "CFBundleName": "Nearpane Fullscreen Acceptance Target",
+        "CFBundleDisplayName": "Nearpane Fullscreen Acceptance Target",
+        "CFBundlePackageType": "APPL",
+        "CFBundleVersion": "1",
+        "CFBundleShortVersionString": "1.0",
+        "CFBundleSupportedPlatforms": ["MacOSX"],
+        "NSPrincipalClass": "NSApplication",
+        "NSHighResolutionCapable": True,
+        "NearpaneAcceptanceNonce": token,
+        "NearpaneAcceptanceSourceRevision": revision,
+    }
+    (target / "Contents/Info.plist").write_bytes(plistlib.dumps(metadata, sort_keys=False))
+    subprocess.run(["xcrun", "swiftc", str(ROOT / "scripts/acceptance/experience-v24-targets.swift"),
+                    "-o", str(binary)], check=True)
+    subprocess.run(["codesign", "--force", "--sign", identity, "--timestamp=none", str(target)], check=True)
+    subprocess.run(["codesign", "--verify", "--strict", str(target)], check=True)
+    return target, binary
+
+
+def validate_target_identity(value, token, revision, pid):
+    expected = {
+        "nonce": token, "pid": pid, "bundleNonce": token, "sourceRevision": revision,
+        "bundleIdentifier": TARGET_BUNDLE_ID,
+        "runningApplicationBundleIdentifier": TARGET_BUNDLE_ID,
+        "bundleIsApplication": True, "activationPolicy": 0,
+    }
+    for key, item in expected.items():
+        if type(value.get(key)) is not type(item) or value[key] != item:
+            raise RuntimeError("Independent target identity mismatch: " + key)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("app", type=Path)
+    parser.add_argument("--output", type=Path, default=ROOT / "build/experience-v24/native")
+    parser.add_argument("--identity", default="-")
+    parser.add_argument("--empty-desktop", action="store_true",
+                        help="Temporarily hide and restore other regular apps for a real empty-desktop return")
+    args = parser.parse_args()
+    source = args.app.resolve()
+    if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
+        raise SystemExit("A native macOS candidate is required")
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    source_info = plistlib.loads((source / "Contents/Info.plist").read_bytes())
+    if (source_info.get("NearpaneStageEngineSourceRevision") != revision
+            or source_info.get("NearpaneStageEngineSourceState") != "clean"):
+        raise SystemExit("The packaged candidate must come from this exact clean source revision")
+    source_binary_sha = hashlib.sha256(
+        (source / "Contents/MacOS" / source_info["CFBundleExecutable"]).read_bytes()).hexdigest()
+    token = str(uuid.uuid4())
+    stage = Path(tempfile.mkdtemp(prefix="nearpane-experience-v24-" + token + "-", dir="/private/tmp"))
+    app = stage / "Nearpane.app"
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    subprocess.run(["ditto", "--norsrc", "--noextattr", str(source), str(app)], check=True)
+    info_path = app / "Contents/Info.plist"
+    info = plistlib.loads(info_path.read_bytes())
+    info["CFBundleIdentifier"] = "com.holdsnow.nearpane.alpha"
+    info["NearpaneUnifiedWorkbenchCommit"] = revision
+    info_path.write_bytes(plistlib.dumps(info, sort_keys=False))
+    # Keep the copied, already sealed helper bytes intact: the production reader
+    # verifies its exact Info.plist SHA before every launch. Deep re-signing with
+    # Developer ID would change that helper hash and invalidate the observation.
+    subprocess.run(["codesign", "--force", "--sign", args.identity, "--timestamp=none", str(app)], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+    executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
+    target_app, target_binary = build_target_app(stage, token, revision, args.identity)
+    session = ROOT / "build/native-acceptance" / token
+    target_manifest = session / "v24-targets.json"
+    env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(ROOT), NEARPANE_EXPERIENCE_V24=token,
+               NEARPANE_EXPERIENCE_V24_TARGETS=str(target_manifest))
+    if args.empty_desktop:
+        env["NEARPANE_EXPERIENCE_V24_EMPTY_DESKTOP"] = token
+    result = 3
+    error = None
+    targets = None
+    try:
+        with (output / "native.log").open("wb") as log:
+            subprocess.run([str(executable), "--verify-bundled-resources", "--native-acceptance-prepare-draft", token],
+                           cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
+            targets = subprocess.Popen([str(target_binary), str(target_manifest), token],
+                                       stdout=log, stderr=subprocess.STDOUT)
+            deadline = time.monotonic() + 15
+            while not target_manifest.exists() and targets.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            if not target_manifest.exists():
+                raise RuntimeError("Independent native target windows did not open")
+            validate_target_identity(json.loads(target_manifest.read_text()), token, revision, targets.pid)
+            result = subprocess.run([str(executable), "--verify-bundled-resources", "--native-settings-readback", token],
+                                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=360).returncode
+    except (subprocess.SubprocessError, OSError, RuntimeError) as exc:
+        error = str(exc)
+    finally:
+        if targets is not None:
+            targets.terminate()
+            try:
+                targets.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                targets.kill()
+                targets.wait(timeout=5)
+        evidence = session / "experience-v24"
+        if target_manifest.is_file():
+            shutil.copyfile(target_manifest, output / "target-manifest.json")
+        if evidence.is_dir():
+            for item in evidence.iterdir():
+                if item.is_file() and item.suffix in (".png", ".json"):
+                    shutil.copyfile(item, output / item.name)
+        (output / "runner.json").write_text(json.dumps({
+            "schema": 1, "exitCode": result, "error": error,
+            "sourceCommit": info["NearpaneUnifiedWorkbenchCommit"], "fixtureSession": token,
+            "sourceBinarySHA256": source_binary_sha,
+            "binarySHA256": hashlib.sha256(executable.read_bytes()).hexdigest(),
+            "targetBundleIdentifier": TARGET_BUNDLE_ID,
+            "targetBinarySHA256": hashlib.sha256(target_binary.read_bytes()).hexdigest(),
+            "targetInfoSHA256": hashlib.sha256((target_app / "Contents/Info.plist").read_bytes()).hexdigest(),
+            "signingIdentity": "ad-hoc" if args.identity == "-" else "authorized Developer ID",
+            "sourceAppModified": False, "publicReleaseModified": False,
+            "emptyDesktopReturnRequested": args.empty_desktop,
+            "scope": "Candidate-only native input/pixel/result verification; not a release qualification"
+        }, indent=2) + "\n")
+    if not (output / "receipt.json").is_file():
+        print("Native fullscreen fixture did not produce a receipt", file=sys.stderr)
+        return result or 3
+    receipt = json.loads((output / "receipt.json").read_text())
+    print(json.dumps({"status": receipt.get("status"),
+                      "checks": len(receipt.get("checks", [])), "error": receipt.get("error")}))
+    return result or (0 if receipt.get("status") == "PASS" else 3)
+
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

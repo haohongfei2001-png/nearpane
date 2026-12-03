@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "python3",
+    "/private/tmp/nearpane-boundary26-run02-phzj0tz8/scripts/acceptance/public-boundary-107.py",
+    "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app",
+    "--build",
+    "107",
+    "--expected-source",
+    "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+    "--temporarily-hide-other-apps",
+    "--output",
+    "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02"
+  ],
+  "sourceCommit": "8c822eb890303dbbe88ed132e2f151adf05f0a18",
+  "startUTC": "2026-12-01T18:26:43.955504+00:00",
+  "status": "COMPLETED",
+  "pid": 27909,
+  "exit": 2,
+  "durationSeconds": 39.46,
+  "completedUTC": "2026-12-01T18:27:23.412617+00:00"
+}

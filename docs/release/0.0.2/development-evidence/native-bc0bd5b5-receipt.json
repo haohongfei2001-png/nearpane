@@ -1,0 +1,123 @@
+{
+  "applicationVisibilityRestoration": [],
+  "capturePermission": true,
+  "captureScope": "Real screenshot selection/mode changes and cancellation; no screenshot is intentionally committed",
+  "checks": [
+    {
+      "detail": {},
+      "name": "screen-recording-authorized",
+      "passed": true
+    },
+    {
+      "detail": {},
+      "name": "physical-input-authorized",
+      "passed": true
+    },
+    {
+      "detail": {},
+      "name": "real-provider-no-injected-classification",
+      "passed": true
+    },
+    {
+      "detail": {},
+      "name": "real-tray-connected",
+      "passed": true
+    },
+    {
+      "detail": {},
+      "name": "paused-lyric-fixture-installed",
+      "passed": true
+    },
+    {
+      "detail": {},
+      "name": "saved-right-fullscreen-true",
+      "passed": true
+    },
+    {
+      "detail": {
+        "captureSelection": "idle",
+        "emptyDesktopDisplayIDs": [],
+        "emptyDesktopProofPresent": true,
+        "fixtureFullscreenSet": false,
+        "missionControl": "ordinary",
+        "missionControlEvidence": "signedDockAXListWithoutMC",
+        "observation": "unknown",
+        "ordinaryPanelVisible": true,
+        "ownedTarget": {
+          "display": "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+          "nativeFullscreen": false,
+          "phase": "ordinary",
+          "pid": 88145,
+          "windowNumber": 132440
+        },
+        "provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
+        "trayIssue": "none"
+      },
+      "name": "timeout-ordinary-desktop-before-fullscreen",
+      "passed": false
+    },
+    {
+      "detail": {
+        "captureSelection": "idle",
+        "emptyDesktopDisplayIDs": [],
+        "emptyDesktopProofPresent": true,
+        "fixtureFullscreenSet": false,
+        "missionControl": "ordinary",
+        "missionControlEvidence": "signedDockAXListWithoutMC",
+        "observation": "unknown",
+        "ordinaryPanelVisible": true,
+        "ownedTarget": {
+          "display": "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+          "nativeFullscreen": false,
+          "phase": "ordinary",
+          "pid": 88145,
+          "windowNumber": 132440
+        },
+        "provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
+        "trayIssue": "none"
+      },
+      "name": "failure-context-before-target-cleanup",
+      "passed": false
+    }
+  ],
+  "displayScope": "Real connected display geometry; all four edges on the owned target display. Physical display rotation and hotplug are not simulated or claimed",
+  "emptyDesktop": {
+    "reason": "stage_not_reached",
+    "requested": true,
+    "status": "not_exercised"
+  },
+  "error": "Native state did not complete: ordinary-desktop-before-fullscreen",
+  "eventPermission": true,
+  "input": "CGEvent through the desktop; native local monitor verifies down/up and current control hit",
+  "lastObservedState": {
+    "captureSelection": "idle",
+    "emptyDesktopDisplayIDs": [],
+    "emptyDesktopProofPresent": true,
+    "fixtureFullscreenSet": false,
+    "missionControl": "ordinary",
+    "missionControlEvidence": "signedDockAXListWithoutMC",
+    "observation": "unknown",
+    "ordinaryPanelVisible": true,
+    "ownedTarget": {
+      "display": "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+      "nativeFullscreen": false,
+      "phase": "ordinary",
+      "pid": 88145,
+      "windowNumber": 132440
+    },
+    "provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
+    "trayIssue": "none"
+  },
+  "nativeUI": "Production DisplayPanels + FullscreenToolPanelController + EdgeSurfaceView; no classified fixture snapshot",
+  "pictures": [],
+  "playbackScope": "Authored paused lyric fixture checks model/selection continuity; no actual player or remote lyric claim",
+  "profile": "Disposable executable-bound NativeAcceptanceSession; installed user profile untouched",
+  "schema": 1,
+  "sourceCommit": "bc0bd5b5beb6162af6100c5db36845ad75174de2",
+  "status": "FAIL",
+  "systemScope": "Actual enter/exit of an owned native-fullscreen window. Mission Control, Dock and trackpad gestures are not synthesized or claimed",
+  "transitions": [],
+  "visualReview": "Raw WindowServer state images and timed transition keyframes require visual review; matching hashes/counts do not qualify visual polish",
+  "voiceOverEnabled": false
+}
+

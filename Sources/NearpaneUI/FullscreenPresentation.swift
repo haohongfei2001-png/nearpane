@@ -22,12 +22,18 @@ import NearpaneCore
         self.tools = FullscreenToolPanelController(host: host, domains: domains)
     }
 
-    func sample(screen: ScreenGeometry, override: FullscreenDisplaySample?, now: Date, uptime: Double, suspended: Bool = false) -> Bool {
+    func sample(screen: ScreenGeometry, override: FullscreenDisplaySample?, now: Date, uptime: Double,
+                suspended: Bool = false, systemOverview: MissionControlVisibility = .unknown) -> Bool {
         let id = screen.id
         var state = transitions[id] ?? .init()
         let reading = suspended ? nil : override ?? host.bus.desktop.flatMap { desktop -> FullscreenDisplaySample? in
             guard let native = desktop.native, native.population == .workWindows else { return nil }
-            let observation = desktop.fullscreenObservation(for: id, now: now, uptime: uptime)
+            var observation = desktop.fullscreenObservation(for: id, now: now, uptime: uptime)
+            // Absence of work windows does not establish that a system overview
+            // has ended. Only this empty-desktop return path needs the existing
+            // positive Dock observation; initial tools without AX remain usable.
+            if case .ordinary = observation, native.emptyDesktopDisplayIDs?.contains(id) == true,
+               systemOverview != .ordinary { observation = .unknown }
             var members = Set<ManagedWindowID>()
             if case let .ordinary(.native(_, _, record)) = observation {
                 members = Set(desktop.windows.compactMap { item in
@@ -138,7 +144,7 @@ import NearpaneCore
         }
     }
 
-    func present(on screen: ScreenGeometry, allowed: Bool) {
+    func present(on screen: ScreenGeometry, allowed: Bool, concealedForCapture: Bool = false) {
         let id = screen.id
         let prefs = host.configuration.displays[id]?.fullscreenTools ?? .init()
         guard allowed, host.isRunning, !host.configuration.surfaceHidden, prefs.enabled,
@@ -152,13 +158,13 @@ import NearpaneCore
         let valid: @MainActor () -> Bool = { [weak self] in
             guard let self else { return false }
             return visibleOn == id && self.visibilityLease == lease && self.host.isRunning && !self.host.configuration.surfaceHidden &&
-                self.host.configuration.displays[id]?.fullscreenTools.enabled == true &&
+                (self.host.configuration.displays[id]?.fullscreenTools ?? .init()).enabled &&
                 self.transitions[id]?.selectionGeneration == generation &&
                 self.transitions[id]?.permitsTool(at: ProcessInfo.processInfo.systemUptime) == true && self.safe(id)
         }
         tools.show(on: screen, expanded: transitions[id]?.toolsOpen == true ? selection?.kind : nil,
-            presentationID: generation, permitInteraction: valid, open: { [weak self] kind in
-                guard let self, valid(), self.host.configuration.displays[id]?.fullscreenTools.allows(kind) == true else { return }
+            presentationID: generation, concealedForCapture: concealedForCapture, permitInteraction: valid, open: { [weak self] kind in
+                guard let self, valid(), (self.host.configuration.displays[id]?.fullscreenTools ?? .init()).allows(kind) else { return }
                 self.transitions[id]?.clickStatusStrip()
                 self.selection = (id, kind, generation)
                 self.refresh?()

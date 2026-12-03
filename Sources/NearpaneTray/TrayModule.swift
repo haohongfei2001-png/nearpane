@@ -5,6 +5,7 @@ import RiftletCore
 import RiftletAdapters
 import RiftletCapture
 import RiftletUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct TrayPress {
@@ -35,6 +36,9 @@ public final class TrayModule: HostModule {
     private(set) var archiveOpening = false
     @ObservationIgnored private var archiveTask: Task<Void, Never>?
     @ObservationIgnored private var archiveDrain: Task<Void, Never>?
+    @ObservationIgnored var moveArchiveFileToTrash: @Sendable (URL) throws -> Void = { url in
+        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    }
     @ObservationIgnored private var acceptedRows: [UUID: Int64] = [:]
     @ObservationIgnored private var settle: Task<Void, Never>?
     @ObservationIgnored private var observe: Task<Void, Never>?
@@ -57,7 +61,11 @@ public final class TrayModule: HostModule {
     public var screenshotDisplaySeconds: TimeInterval? { displayPreferences.screenshotSeconds }
     public var fileDisplaySeconds: TimeInterval? { displayPreferences.fileSeconds }
     @ObservationIgnored private(set) var historyScrollOffset: CGFloat = 0
+    // One presentation anchor follows this same module through a full-screen
+    // collapse, view remount or display rotation. It is not a second queue.
+    @ObservationIgnored var warehouseScrollAnchor: TrayWarehouseAnchor?
     private(set) var browsingWarehouse = false
+    public private(set) var captureSessionActive = false
     private var reattachmentIntents: [UUID: (revision: Int64, operationID: UUID)] = [:]
     private(set) var files: [SavedTrayFile] = []
     private(set) var fileImports = 0
@@ -84,10 +92,13 @@ public final class TrayModule: HostModule {
     var hasScrollableOverflow: Bool { slots.count > latestSlots.count }
     var displayedRows: [AssetRecord] { warehouseRows }
     public var hasRecentHistory: Bool { warehouseRows.count > rows.count }
+    // Empty latest content is compact. Entering real history expands once;
+    // snapshot/layout updates preserve the user's semantic anchor, so scrolling
+    // within history does not repeatedly change the outer board height.
     public var rowCount: Int { browsingWarehouse || !hasCompactLatestRow ? 2 : 1 }
-    func recordScrollOffset(_ value: CGFloat) {
+    func recordScrollOffset(_ value: CGFloat, browsing: Bool) {
         historyScrollOffset = max(0, value)
-        browsingWarehouse = captureSelection == nil && historyScrollOffset > 0.5
+        browsingWarehouse = !captureSessionActive && browsing
     }
 
     public var savedFilesDirectory: URL? { fileStore?.root }
@@ -96,14 +107,47 @@ public final class TrayModule: HostModule {
         guard active, let fileStore else { return }
         let generation = fileGeneration
         fileImports += 1
-        defer {
-            fileImports -= 1
-            if fileImports == 0 {
-                let waiters = importWaiters
-                importWaiters.removeAll()
-                for waiter in waiters { waiter.resume() }
+        defer { finishFileImport() }
+        await saveFiles(urls, to: fileStore, generation: generation)
+    }
+
+    /// Accept the complete drop before its providers resolve. A slow Finder
+    /// provider must not let an update or module stop discard later files from
+    /// an already accepted drop, nor report success while nothing was saved.
+    @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
+        guard active, let fileStore else { return false }
+        let candidates = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !candidates.isEmpty else { return false }
+        let generation = fileGeneration
+        fileImports += 1
+        Task {
+            defer { finishFileImport() }
+            var urls: [URL] = []
+            for provider in candidates {
+                let url: URL? = await withCheckedContinuation { resume in
+                    provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
+                        let resolved = data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
+                        resume.resume(returning: resolved?.isFileURL == true ? resolved : nil)
+                    }
+                }
+                if let url { urls.append(url) }
+                else if active, generation == fileGeneration { generalIssue = "未能读取拖入的文件，请重新拖入。" }
             }
+            await saveFiles(urls, to: fileStore, generation: generation)
         }
+        return true
+    }
+
+    private func finishFileImport() {
+        fileImports -= 1
+        if fileImports == 0 {
+            let waiters = importWaiters
+            importWaiters.removeAll()
+            for waiter in waiters { waiter.resume() }
+        }
+    }
+
+    private func saveFiles(_ urls: [URL], to fileStore: any TrayFileStorage, generation: UInt64) async {
         for url in urls where url.isFileURL {
             do { _ = try await fileStore.save(url) }
             catch { if active, generation == fileGeneration { generalIssue = "文件未保存：" + error.localizedDescription } }
@@ -158,17 +202,18 @@ public final class TrayModule: HostModule {
     /// The durable last-result explanation remains in settings/history. Only
     /// the current user action may present it in the board's feedback row.
     var boardFeedback: String? {
-        captureSelection == nil ? captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) ?? presentedAttachmentFeedback : nil
+        captureSessionActive ? nil : captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) ?? presentedAttachmentFeedback
     }
     /// Feedback occupies its own row; it must never cover an entry or an image.
     public var feedbackHeight: Double { boardFeedback == nil ? 0 : WorkbenchVisualPolicy.trayFeedbackHeight }
     /// During capture the same cancel control presents this warning without a
     /// text banner covering its modes or changing the board's normal height.
-    var activeCaptureFeedback: String? { captureSelection == nil ? nil : captureIssue }
+    var activeCaptureFeedback: String? { captureSessionActive ? captureIssue : nil }
     @ObservationIgnored private var permissionRequest = UUID()
     @ObservationIgnored private var attachmentRefresh = UUID()
     @ObservationIgnored private var attachmentClick = UUID()
     @ObservationIgnored private var attachmentAccessTask: Task<Void, Never>?
+    @ObservationIgnored private var permissionInspection = UUID()
     @ObservationIgnored private var consentSave: Task<Bool, Never>?
     private static let consentKey = "nearpane-draft-attachments-enabled-v1"
     private static let feedbackKey = "nearpane-last-selected-asset-v1"
@@ -180,6 +225,26 @@ public final class TrayModule: HostModule {
     }
     public private(set) var savedAttachmentConsent = false
     public private(set) var attachmentAccessNotice: String?
+    private var automationPermissionState: AutomationPermissionState = .unavailable
+    private var checkedAttachmentBrowser: AttachmentBrowser?
+    private var browserJavaScriptDenied = false
+    public var automationPermissionStatus: String {
+        let browser = checkedAttachmentBrowser.map { $0 == .chrome ? "Chrome" : "Edge" } ?? "最近检查的浏览器"
+        let state: String
+        switch automationPermissionState {
+        case .notNeeded: state = "不需要"
+        case .notRequested: state = "尚未授权"
+        case .granted: state = "已授权"
+        case .denied: state = "已被 macOS 拒绝"
+        case .browserNotRunning: state = "浏览器未运行"
+        case .browserNotInstalled: state = "未安装浏览器"
+        case .unavailable: state = "暂不可核实"
+        }
+        return "\(browser)：\(state)"
+    }
+    public var browserJavaScriptPermissionStatus: String {
+        browserJavaScriptDenied ? "上次附加被浏览器拒绝" : "实际附加时核验"
+    }
     public private(set) var mayAttach = false
     public private(set) var captureEntry = false
     public private(set) var captureSelection: TrayCapture?
@@ -425,13 +490,22 @@ public final class TrayModule: HostModule {
             value.exposureChanged = { [weak self] hidden in
                 guard let self, self.epoch == entry else { return }; self.exposureChanged?(hidden)
             }
-            value.captureSessionChanged = { [weak self] selection in
-                guard let self, self.epoch == entry else { return }
+            value.captureSessionChanged = { [weak self] selection, sessionActive in
+                guard let self, epoch == entry else { return }
                 let wasSelecting = captureSelection != nil
-                captureSelection = selection
-                if selection != nil, !wasSelecting { dismissBoardAttachmentFeedback() }
-                if selection != nil { expanded = true }
-                else if wasSelecting { expanded = false }
+                captureSessionActive = sessionActive
+                if let selection {
+                    captureSelection = selection
+                    if !wasSelecting { dismissBoardAttachmentFeedback() }
+                    expanded = true
+                } else if !sessionActive {
+                    captureSelection = nil
+                    expanded = false
+                } else {
+                    // A transient nil selection is not a session end. Retain the
+                    // selected mode and the same live board/panel presentation.
+                    expanded = true
+                }
             }
             value.captureIssueChanged = { [weak self] message in
                 guard let self, self.epoch == entry else { return }
@@ -502,16 +576,19 @@ public final class TrayModule: HostModule {
         attachmentFeedback = nil; currentFeedbackAsset = nil; feedbackFromCurrentConnection = false
         dismissBoardAttachmentFeedback()
         savedAttachmentConsent = false; attachmentAccessNotice = nil
-        permissionRequest = UUID()
+        permissionRequest = UUID(); permissionInspection = UUID()
+        automationPermissionState = .unavailable; checkedAttachmentBrowser = nil
+        browserJavaScriptDenied = false
         exposureChanged?(false)
         settle?.cancel(); settle = nil
         screenshotExpiry?.cancel(); screenshotExpiry = nil
         for (center, token) in lifecycleObservers { center.removeObserver(token) }
         lifecycleObservers = []
         rows = []; warehouseRows = []; exitingRows = []; historyScrollOffset = 0; browsingWarehouse = false
+        warehouseScrollAnchor = nil
         reattachmentIntents = [:]
         acceptedRows = [:]; swallowing = []; expanded = false
-        captureSelection = nil
+        captureSelection = nil; captureSessionActive = false
         captureEntry = false; mayAttach = false; connected = false; connecting = false; generalIssue = nil; captureIssue = nil
         backgroundAttachmentIssue = nil
     }
@@ -530,16 +607,35 @@ public final class TrayModule: HostModule {
         return save
     }
 
+    public func inspectAttachmentPermissions(in browser: AttachmentBrowser? = nil) async {
+        guard !localOnly, let owner else { return }
+        let inspection = UUID(), authorization = permissionRequest
+        permissionInspection = inspection
+        let result: AutomationPermissionState
+        if let browser {
+            let (availability, target) = TrayPermissionBrowserSelection.selectBrowser(browser)
+            if let target { result = await owner.checkPermission(false, target.session) }
+            else { result = availability ?? .unavailable }
+        } else {
+            result = await owner.checkPermission(false, nil)
+        }
+        guard self.owner === owner, permissionInspection == inspection,
+              permissionRequest == authorization else { return }
+        automationPermissionState = result
+        checkedAttachmentBrowser = browser
+        attachmentAccessNotice = result.attachmentNotice
+    }
+
     public func authorizeAttachments(in browser: AttachmentBrowser? = nil, expectedSession: String? = nil) async {
         guard !localOnly, let checkPermission = owner?.checkPermission else { return }
         weak var expectedOwner = owner
-        let request = UUID()
-        permissionRequest = request; attachmentRefresh = UUID()
+        let request = UUID(), inspection = UUID()
+        permissionRequest = request; permissionInspection = inspection; attachmentRefresh = UUID()
         let result: AutomationPermissionState
         if let expectedSession {
             result = await checkPermission(true, expectedSession)
         } else if let browser {
-            let (availability, target) = NativeAutomationPermissionChecker.selectBrowser(expectedSession: nil, browsers: [browser])
+            let (availability, target) = TrayPermissionBrowserSelection.selectBrowser(browser)
             if let target { result = await checkPermission(true, target.session) }
             else { result = availability ?? .unavailable }
         } else {
@@ -547,7 +643,11 @@ public final class TrayModule: HostModule {
         }
         let allowed = result == .granted
         guard let owner = expectedOwner, self.owner === owner, permissionRequest == request, !Task.isCancelled else { return }
-        attachmentAccessNotice = result.attachmentNotice
+        if permissionInspection == inspection {
+            automationPermissionState = result
+            checkedAttachmentBrowser = browser
+            attachmentAccessNotice = result.attachmentNotice
+        }
         if browser != nil, !allowed, mayAttach { return }
         if !allowed {
             mayAttach = false
@@ -576,14 +676,18 @@ public final class TrayModule: HostModule {
         // module must release its lock even if macOS has not answered yet.
         weak var expectedOwner = owner
         let request = permissionRequest, refresh = UUID()
-        attachmentRefresh = refresh
+        attachmentRefresh = refresh; permissionInspection = refresh
         let result = await checkPermission(false, nil)
         guard let owner = expectedOwner, self.owner === owner, active, savedAttachmentConsent,
               permissionRequest == request, attachmentRefresh == refresh, !Task.isCancelled else { return false }
         if result == .granted, let previousNotice = attachmentAccessNotice, generalIssue == previousNotice {
             generalIssue = nil
         }
-        attachmentAccessNotice = result.attachmentNotice
+        if permissionInspection == refresh {
+            automationPermissionState = result
+            checkedAttachmentBrowser = nil
+            attachmentAccessNotice = result.attachmentNotice
+        }
         let wasSuspended = !mayAttach
         mayAttach = result == .granted
         if mayAttach {
@@ -632,7 +736,7 @@ public final class TrayModule: HostModule {
     public func disableAttachments() async {
         guard productAttachments, let owner else { return }
         let request = UUID()
-        permissionRequest = request; attachmentRefresh = UUID(); attachmentClick = UUID()
+        permissionRequest = request; permissionInspection = UUID(); attachmentRefresh = UUID(); attachmentClick = UUID()
         attachmentAccessTask?.cancel(); attachmentAccessTask = nil
         savedAttachmentConsent = false; attachmentAccessNotice = nil
         mayAttach = false
@@ -739,7 +843,7 @@ public final class TrayModule: HostModule {
         presentsGeneralIssue = false
     }
     private func receiveAttachmentIssue(_ message: String, feedbackEpoch: UUID) {
-        if feedbackEpoch == feedbackPresentationEpoch, captureSelection == nil {
+        if feedbackEpoch == feedbackPresentationEpoch, !captureSessionActive {
             generalIssue = message
         } else {
             // A late result still explains its operation in settings. It must
@@ -755,7 +859,7 @@ public final class TrayModule: HostModule {
     /// Outside taps only dismiss an unstarted mode chooser. A continuous
     /// capture session keeps its visible cancel target until an explicit exit.
     public func dismissCaptureMenuIfIdle() {
-        if captureSelection == nil { expanded = false }
+        if !captureSessionActive { expanded = false }
     }
     @ObservationIgnored public var acceptanceEvent: ((String) -> Void)?
     func toggleMenu() {
@@ -766,7 +870,7 @@ public final class TrayModule: HostModule {
                 dismissBoardAttachmentFeedback()
                 expanded = true
                 owner?.capture(defaultCapture)
-                if captureSelection == nil { expanded = false }
+                if captureSelection == nil && !captureSessionActive { expanded = false }
             }
             acceptanceEvent?("trayButton")
         }
@@ -793,7 +897,7 @@ public final class TrayModule: HostModule {
     public func captureFromFullscreen() {
         guard active, connected, captureEntry, CGPreflightScreenCaptureAccess() else { return }
         dismissBoardAttachmentFeedback()
-        owner?.capture(.system)
+        owner?.capture(defaultCapture)
     }
     func thumbnail(_ row: AssetRecord, pixels: Int, completion: @escaping (CGImage?) -> Void) {
         guard let owner else { completion(nil); return }
@@ -822,6 +926,44 @@ public final class TrayModule: HostModule {
         guard await archiveOriginalData(asset, session: session) != nil,
               session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
         return owner.root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(asset.fileName)
+    }
+
+    /// Explicit archive deletion moves our verified original to the system
+    /// Trash. It does not erase the immutable transfer audit or external files.
+    @discardableResult func deleteArchiveImage(_ record: AssetRecord, session: UUID) async -> Bool {
+        guard session == archiveSession, let owner = owner ?? archiveOwner else { return false }
+        let move = moveArchiveFileToTrash
+        do {
+            try await owner.performWork {
+                guard await ScreenshotArchiveMedia.shared.originalBytes(record.image, root: owner.root) != nil else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                try await owner.store.retireUserSelectedMedia(record.id, revision: record.visibilityRevision, batch: UUID())
+                do {
+                    try await ScreenshotArchiveMedia.shared.trashOriginal(record.image, root: owner.root, using: move)
+                } catch {
+                    // Reinstate only when the original still exists with its
+                    // exact bytes. A move that completed before an error must
+                    // not leave a clickable record pointing to missing media.
+                    if await ScreenshotArchiveMedia.shared.originalBytes(record.image, root: owner.root) != nil {
+                        try await owner.store.reinstateMedia(record.id)
+                    }
+                    throw error
+                }
+                owner.thumbnails.clear()
+            }
+            if session == archiveSession {
+                archiveRevision &+= 1
+                if active, connected { await refresh() }
+            }
+            return true
+        } catch {
+            if session == archiveSession {
+                archiveRevision &+= 1
+                if active, connected { await refresh() }
+            }
+            return false
+        }
     }
     func archiveRestoration(_ record: AssetRecord, session: UUID) async -> String? {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
@@ -909,6 +1051,7 @@ public final class TrayModule: HostModule {
         do {
             try owner.checkAsset(row.image)
             let target = try owner.pinAtEvent?(eventUptime) ?? owner.pinTarget()
+            browserJavaScriptDenied = false
             generalIssue = nil
             pressTask = target
             return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
@@ -917,10 +1060,12 @@ public final class TrayModule: HostModule {
             generalIssue = "这张截图已有旧版附加记录。请在原草稿核对结果。"
             return nil
         } catch let unavailable as DraftAutomationUnavailable {
-            permissionRequest = UUID()
+            permissionRequest = UUID(); permissionInspection = UUID()
             if productAttachments && savedAttachmentConsent { saveConsent(.needsRecheck, owner: owner) }
             mayAttach = false
+            automationPermissionState = unavailable.state; checkedAttachmentBrowser = nil
             attachmentAccessNotice = unavailable.state.attachmentNotice
+            owner.webAdapter?.retirePreparedTargets()
             cancelInteraction()
             observe?.cancel()
             generalIssue = attachmentAccessNotice
@@ -929,17 +1074,23 @@ public final class TrayModule: HostModule {
             }
             return nil
         } catch AcceptanceBrowserRoute.ScriptError.javaScriptFromAppleEventsDenied {
-            generalIssue = "当前浏览器已拒绝来自 Apple 事件的 JavaScript，截图仍在托盘中。"
+            browserJavaScriptDenied = true
+            generalIssue = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
             return nil
         } catch {
             let notice: String
             switch error as? WebAdapterError {
             case .nativeEventFailed(-1743):
-                notice = "请在系统设置的「隐私与安全性 → 自动化」中允许 Nearpane 控制浏览器，然后重新检查权限。截图仍在本机。"
+                permissionInspection = UUID()
+                automationPermissionState = .denied; checkedAttachmentBrowser = nil
+                notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器，再点截图重试；原图已保留。"
             case .nativeEventFailed(-1744):
+                permissionInspection = UUID()
+                automationPermissionState = .notRequested; checkedAttachmentBrowser = nil
                 return productAttachments ? attachmentAccessPress(row, fromHistory: history) : nil
             case .nativeEventFailed(12):
-                notice = "请在浏览器的「查看 → 开发者」中开启「允许 Apple 事件中的 JavaScript」，然后在托盘向下滚动查找截图重试；也可拖入原图。"
+                browserJavaScriptDenied = true
+                notice = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
             default:
                 notice = "请在 Chrome 或 Edge 前台打开可附加图片的 ChatGPT 草稿，然后在托盘向下滚动查找截图重试；也可拖入原图。"
             }
@@ -988,7 +1139,7 @@ public final class TrayModule: HostModule {
                     }
                     currentFeedbackAsset = press.id
                     feedbackFromCurrentConnection = true
-                    if feedbackPresentationEpoch == press.feedbackEpoch, captureSelection == nil {
+                    if feedbackPresentationEpoch == press.feedbackEpoch, !captureSessionActive {
                         presentedFeedbackAsset = press.id
                     }
                 }
@@ -1063,7 +1214,7 @@ public final class TrayModule: HostModule {
                 let feedback = try await owner.feedback(for: id, live: feedbackFromCurrentConnection)
                 guard self.owner === owner, request == revision, currentFeedbackAsset == id else { return }
                 attachmentFeedback = feedback
-                if feedbackEpoch == feedbackPresentationEpoch, presentedFeedbackAsset == id, captureSelection == nil {
+                if feedbackEpoch == feedbackPresentationEpoch, presentedFeedbackAsset == id, !captureSessionActive {
                     presentedAttachmentFeedback = feedback
                 }
             }

@@ -49,6 +49,10 @@ public struct ObservedWindowMetadata: Codable, Equatable, Sendable {
     public let axFrame: SurfaceRect?
     /// Returned by the unique, twice-read standard AX window. May be absent in an older sample.
     public let axStandardWindowNumber: UInt32?
+    /// Presentation only: this otherwise unmatched CG surface is the exact,
+    /// twice-read AXToolbar of this native-fullscreen window. It gains no AX
+    /// window identity, Space witness, focus target or management capability.
+    public package(set) var fullscreenToolbarOwner: ManagedWindowID?
     public let isOnscreen: Bool?
     /// Two public AppKit current-Space reads around the CG/AX sample. Absent in older snapshots.
     public let onActiveDesktop: Bool?
@@ -79,7 +83,9 @@ public struct ObservedWindowMetadata: Codable, Equatable, Sendable {
                 frontToBack: Int, minimized: Bool?, fullScreen: Bool?, axFrame: SurfaceRect? = nil, isOnscreen: Bool? = nil,
                 axStandardWindowNumber: UInt32? = nil, onActiveDesktop: Bool? = nil, overviewSpaceID: String? = nil, hasCatalogGeometry: Bool? = nil,
                 catalogLogicalFrame: SurfaceRect? = nil, overviewIsPresented: Bool? = nil, overviewOrdinaryRole: Bool? = nil,
-                activeFullscreenSpaceID: String? = nil, matchesNativeTile: Bool? = nil) {
+                activeFullscreenSpaceID: String? = nil, matchesNativeTile: Bool? = nil,
+                fullscreenToolbarOwner: ManagedWindowID? = nil) {
+        self.fullscreenToolbarOwner = fullscreenToolbarOwner
         self.activeFullscreenSpaceID = activeFullscreenSpaceID
         self.matchesNativeTile = matchesNativeTile
         self.overviewOrdinaryRole = overviewOrdinaryRole
@@ -145,9 +151,14 @@ public struct DesktopReadRequest: Codable, Sendable {
     public let anchors: [ActiveSpaceAnchor]
     public let experimentalSpaces: Bool
     public let sidebarAuditWindows: [NativeSpaceWindow]?
+    /// Exact Host-owned auxiliary tool panels. Only presentation completeness may
+    /// exclude these numbers after independently matching their owner and level.
+    public let presentationToolWindows: [UInt32]?
     public init(session: UUID, revision: UInt64, parentPID: Int32, fixtureWindows: [UInt32]?,
-                anchors: [ActiveSpaceAnchor], experimentalSpaces: Bool, sidebarAuditWindows: [NativeSpaceWindow]? = nil) {
+                anchors: [ActiveSpaceAnchor], experimentalSpaces: Bool, sidebarAuditWindows: [NativeSpaceWindow]? = nil,
+                presentationToolWindows: [UInt32]? = nil) {
         self.sidebarAuditWindows = sidebarAuditWindows
+        self.presentationToolWindows = presentationToolWindows
         version = 1; self.session = session; self.revision = revision; self.parentPID = parentPID
         self.fixtureWindows = fixtureWindows; self.anchors = anchors; self.experimentalSpaces = experimentalSpaces
     }
@@ -159,10 +170,47 @@ public struct SidebarWindowReaderProof: Equatable, Codable, Sendable {
     public init(_ window: NativeSpaceWindow, flags: [String: Bool]) { self.window = window; self.flags = flags }
 }
 
+#if DEBUG
+/// Diagnostic metadata only. No classifier or management admission consumes it.
+/// At most twelve relevant public surfaces; never titles, paths or screen pixels.
+public struct EmptyDesktopReadDiagnostic: Equatable, Codable, Sendable {
+    public struct Surface: Equatable, Codable, Sendable {
+        public let read, reason: String
+        public let displayID: String?
+        public let index: Int
+        public let number: UInt32?
+        public let pid: Int32?
+        public let layer: Int?
+        public let alpha: Double?
+        public let frame: SurfaceRect?
+        public let sharing: Int?
+        public init(read: String, reason: String, displayID: String? = nil, index: Int,
+                    number: UInt32?, pid: Int32?, layer: Int?, alpha: Double?, frame: SurfaceRect?, sharing: Int? = nil) {
+            self.read = read; self.reason = reason; self.displayID = displayID; self.index = index
+            self.number = number; self.pid = pid; self.layer = layer; self.alpha = alpha; self.frame = frame
+            self.sharing = sharing
+        }
+    }
+    public var reasons: [String: String] = [:]
+    public private(set) var surfaces: [Surface] = []
+    public private(set) var truncated = false
+    public init() {}
+    public mutating func append(_ surface: Surface) {
+        if surfaces.count < 12 { surfaces.append(surface) } else { truncated = true }
+    }
+}
+#endif
+
 public struct DesktopReadEvidence: Equatable, Codable, Sendable {
+    #if DEBUG
+    public var emptyDesktopDiagnostic: EmptyDesktopReadDiagnostic? = nil
+    #endif
     public var sidebarWindowAudit: [SidebarWindowReaderProof]? = nil
     /// Bounded reason codes for an incomplete roster; never window titles or contents.
     public var catalogIssues: [String]? = nil
+    /// Two complete public on-screen lists found no work window on these displays.
+    /// Missing in old messages means no evidence. This cannot name or authorize a Space.
+    public var emptyDesktopDisplayIDs: [String]? = nil
     public let population: DesktopReadPopulation
     public package(set) var accessibility: AXReadStatus
     public var spaces: SpaceReadStatus
@@ -176,7 +224,8 @@ public struct DesktopReadEvidence: Equatable, Codable, Sendable {
 
     public init(population: DesktopReadPopulation, accessibility: AXReadStatus, spaces: SpaceReadStatus,
                 rows: [ObservedSpaceRow], windowLimitReached: Bool, beganUptime: Double, endedUptime: Double, stageManagerEnabled: Bool? = nil,
-                catalogComplete: Bool? = nil) {
+                catalogComplete: Bool? = nil, emptyDesktopDisplayIDs: [String]? = nil) {
+        self.emptyDesktopDisplayIDs = emptyDesktopDisplayIDs
         self.catalogComplete = catalogComplete
         self.stageManagerEnabled = stageManagerEnabled
         self.population = population; self.accessibility = accessibility; self.spaces = spaces; self.rows = rows
@@ -194,6 +243,21 @@ public struct DesktopReadEvidence: Equatable, Codable, Sendable {
               Set(snapshot.windows.compactMap { $0.metadata?.number }).count == snapshot.windows.count,
               snapshot.userSpaceSemantics == (rows.isEmpty ? .unknown : .witnessedCurrent) else { return false }
         if spaces != .observed && (!rows.isEmpty || !snapshot.scopes.isEmpty) { return false }
+        if let empty = emptyDesktopDisplayIDs, !empty.isEmpty {
+            guard Set(empty).count == empty.count, population == .workWindows, catalogComplete == nil,
+                  accessibility == .available, !windowLimitReached, snapshot.topologyConsistent,
+                  snapshot.freshness == .fresh,
+                  empty.allSatisfy({ id in
+                      guard let display = snapshot.displays.first(where: { $0.id == id }),
+                            !rows.contains(where: { $0.displayID == id }),
+                            !snapshot.scopes.contains(where: { scope in
+                                scope.displayID == id && scope.records.contains { $0.isCurrent && $0.nativeKind == .fullscreen }
+                            }) else { return false }
+                      return snapshot.windows.allSatisfy {
+                          $0.metadata?.globalFrame.geometry.intersection(display.frame.geometry) == nil
+                      }
+                  }) else { return false }
+        }
         if !rows.isEmpty && (!snapshot.topologyConsistent || windowLimitReached ||
             (snapshot.displays.count > 1 && snapshot.separateSpaces != true)) { return false }
         for row in rows {
@@ -225,6 +289,11 @@ public struct DesktopReadEvidence: Equatable, Codable, Sendable {
                   w.bounds == SurfaceRect(x: m.globalFrame.x - display.frame.x, y: m.globalFrame.y - display.frame.y,
                                           width: m.globalFrame.width, height: m.globalFrame.height) else { return false }
             if let ax = m.axFrame, !ax.geometry.isValid { return false }
+            if let owner = m.fullscreenToolbarOwner {
+                guard population == .workWindows, catalogComplete == nil,
+                      snapshot.windows.contains(where: { w.isToolbarSurface(of: $0, identity: owner) })
+                else { return false }
+            }
             if let logical = m.catalogLogicalFrame, catalogComplete == nil || !logical.geometry.isValid { return false }
             if let id = m.activeFullscreenSpaceID {
                 guard m.overviewSpaceID == nil, catalogComplete != nil, spaces == .observed,

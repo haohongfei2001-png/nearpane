@@ -11,6 +11,7 @@ public struct TraySurface: View {
     let left: Bool
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.colorSchemeContrast) private var contrast
+    @ViewState private var receivingFiles = false
     @Namespace private var morph
     let settings: DisplaySettings
     public init(_ module: TrayModule, left: Bool) { self.init(module,left:left,settings:.init()) }
@@ -36,7 +37,7 @@ public struct TraySurface: View {
                 TrayWarehouseScroll(module: module, slots: slots, viewport: viewport, cell: cell,
                                     columnGap: gap, rowGap: rowGap, padding: pad,
                                     compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
-                                    captureActive: module.captureSelection != nil) { slot, itemSize in
+                                    captureActive: module.captureSessionActive) { slot, itemSize in
                     AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
                 }
                 .frame(width: viewport.width, height: viewport.height)
@@ -49,24 +50,18 @@ public struct TraySurface: View {
                 }
             }
             .contentShape(Rectangle())
-            .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
+            .background { TrayCaptureWindowLevel(active: module.captureSessionActive) }
             .onHover { inside in if inside { module.prepareAttachments() } }
-            .onDrop(of: [.fileURL], isTargeted: nil) { providers in
-                let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
-                guard !files.isEmpty else { return false }
-                Task {
-                    for provider in files {
-                        let url: URL? = await withCheckedContinuation { resume in
-                            provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
-                                resume.resume(returning: data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) })
-                            }
-                        }
-                        if let url, url.isFileURL { await module.importFiles([url]) }
-                    }
+            .overlay {
+                if receivingFiles {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(.primary.opacity(contrast == .increased ? 0.75 : 0.38), lineWidth: 1.5)
+                        .padding(1).allowsHitTesting(false).accessibilityHidden(true)
                 }
-                return true
             }
-            .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘").accessibilityIdentifier("tray-content")
+            .onDrop(of: [.fileURL], isTargeted: $receivingFiles) { module.importDroppedFiles($0) }
+            .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘，可拖入文件")
+            .accessibilityIdentifier("tray-content")
             .onExitCommand { module.collapseMenu() }
         }
     }
@@ -96,22 +91,6 @@ public struct TraySurface: View {
                                         .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                                 }.buttonStyle(TrayEntryStyle()).accessibilityLabel("开始" + module.defaultCapture.label).accessibilityIdentifier("tray-camera-entry")
                             }
-                        case .folder:
-                            Button {
-                                let picker = NSOpenPanel()
-                                picker.canChooseDirectories = false; picker.canChooseFiles = true
-                                picker.allowsMultipleSelection = true
-                                picker.prompt = "添加文件"
-                                picker.begin { response in
-                                    if response == .OK { Task { await module.importFiles(picker.urls) } }
-                                }
-                            } label: {
-                                Image(systemName: "folder.badge.plus").font(.system(size: 18, weight: .regular))
-                                    .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                            }.buttonStyle(TrayEntryStyle())
-                                .help("添加文件，也可直接拖入")
-                                .accessibilityLabel("添加文件或拖入文件").accessibilityIdentifier("tray-file-drop")
                         case .file(let id):
                             if let file = module.files.first(where: { $0.id == id }) {
                                 VStack(spacing: 2) {
@@ -229,6 +208,37 @@ struct TrayCaptureControls: View {
         .clipped()
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: module.captureSelection)
         .accessibilityAction(named: "退出截图") { module.collapseMenu() }
+    }
+}
+
+/// The compact full-screen presentation uses the same cancel cover and the
+/// same live capture session. It never creates a second controller or mode.
+public struct TrayCaptureCancelControl: View {
+    private let module: TrayModule
+    private let size: CGFloat
+    private let permitsAction: () -> Bool
+
+    public init(module: TrayModule, size: CGFloat = 32, permitsAction: @escaping () -> Bool = { true }) {
+        self.module = module; self.size = size; self.permitsAction = permitsAction
+    }
+
+    public var body: some View {
+        Button {
+            if permitsAction() { module.collapseMenu() }
+        } label: {
+            TrayCancelCover(size: CGSize(width: size, height: size))
+        }
+        .buttonStyle(TrayEntryStyle(radius: 6))
+        .frame(width: size, height: size)
+        .help(module.activeCaptureFeedback.map { $0 + "\n点击退出截图。" } ?? "退出截图")
+        .accessibilityLabel("退出截图")
+        .accessibilityIdentifier("fullscreen-capture-cancel")
+    }
+}
+
+public extension View {
+    func trayCaptureControlLevel(active: Bool) -> some View {
+        background { TrayCaptureWindowLevel(active: active) }
     }
 }
 

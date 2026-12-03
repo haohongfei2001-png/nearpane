@@ -1,0 +1,31 @@
+{
+  "observedAt": "2026-12-01T18:06:58.158366+00:00",
+  "scope": "Restore the original Stage Manager ON by its real Control Center checkbox after signed Host and owned target exited normally. No Music UI action.",
+  "steps": [
+    {
+      "label": "restore-open-control-center",
+      "exitCode": 0,
+      "stdout": "Control Center native AXPress status=0 pid=688",
+      "stderr": ""
+    },
+    {
+      "label": "restore-stage-on",
+      "exitCode": 0,
+      "stdout": "{\n  \"actionStatus\" : 0,\n  \"before\" : 0,\n  \"dateUTC\" : \"2026-12-01T18:07:01Z\",\n  \"frame\" : [\n    1316,\n    225,\n    64,\n    64\n  ],\n  \"method\" : \"Existing Apple Control Center checkbox AXPress; no defaults write\",\n  \"pid\" : 698,\n  \"requested\" : 1,\n  \"uiAfter\" : 1\n}",
+      "stderr": ""
+    },
+    {
+      "label": "restore-stage-readback",
+      "exitCode": 0,
+      "stdout": "1",
+      "stderr": ""
+    },
+    {
+      "label": "restore-close-control-center",
+      "exitCode": 0,
+      "stdout": "Control Center native AXPress status=0 pid=688",
+      "stderr": ""
+    }
+  ],
+  "status": "ORIGINAL_STAGE_MANAGER_ON_UI_CONFIRMED"
+}

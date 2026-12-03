@@ -137,7 +137,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         retiredGlassOverrides = try values.decodeIfPresent(PanelGlassSettings.self, forKey: .retiredGlassOverrides)
         floatingPosition = try values.decodeIfPresent(PanelPosition.self, forKey: .floatingPosition)
         glass = try values.decodeIfPresent(PanelGlassSettings.self, forKey: .glass) ?? .init()
-        fullscreenTools = try values.decodeIfPresent(FullscreenToolSettings.self, forKey: .fullscreenTools) ?? .init()
+        fullscreenTools = try values.decodeIfPresent(FullscreenToolSettings.self, forKey: .fullscreenTools) ?? .init(enabled: false)
         toolAnchor = try values.decodeIfPresent(FloatingToolSurface.self, forKey: .toolAnchor)
         placement = try values.decodeIfPresent(SpacePanelPlacement.self, forKey: .placement) ?? .docked
         spacesDismissed = try values.decodeIfPresent(Bool.self, forKey: .spacesDismissed) ?? false

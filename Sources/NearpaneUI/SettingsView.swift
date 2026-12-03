@@ -461,6 +461,11 @@ public struct SettingsView: View {
                                     Button("Google Chrome") { Task { await tray.authorizeAttachments(in: .chrome) } }
                                     Button("Microsoft Edge") { Task { await tray.authorizeAttachments(in: .edge) } }
                                 }
+                                Button("打开 macOS 自动化设置") {
+                                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+                                        NSWorkspace.shared.open(url)
+                                    }
+                                }
                             } else if !tray.productAttachments && !tray.mayAttach {
                                 Button(tray.savedAttachmentConsent ? "重新核对草稿附加" : "允许附加到当前浏览器草稿…") {
                                     Task { await tray.authorizeAttachments() }
@@ -562,7 +567,7 @@ public struct SettingsView: View {
                 Text("按使用需要授权。更改系统权限后，Nearpane 会重新读取当前状态。")
                     .font(.callout).foregroundStyle(.secondary)
                 if !host.isPublicRelease { WindowAccessSteps(showPictures: true) }
-                if let boundary = domains?.boundary { PublicBoundarySettings(boundary: boundary, showsBehaviorToggle: false) }
+                if let boundary = domains?.boundary { PublicBoundarySettings(boundary: boundary, includesFullscreenAccess: true, showsBehaviorToggle: false) }
                 Divider().opacity(0.5)
                 VStack(alignment: .leading, spacing: 12) {
                     Text("模块权限").font(.system(size: 12, weight: .semibold))
@@ -635,7 +640,7 @@ public struct SettingsView: View {
     private var appearance: some View {
         DisplayPlacementSettings(host: host, screens: screens,
             request: requestSecondary, dismiss: dismissSpaces,
-            stillCurrent: inventory.contains, placementChanged: placementChanged)
+            stillCurrent: inventory.contains, placementChanged: placementChanged, openPermissions: navigation.showPermissions)
             .padding(.horizontal, 28).padding(.bottom, 24)
     }
 

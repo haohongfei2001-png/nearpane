@@ -1,0 +1,72 @@
+[
+  {
+    "label": "no-host-preflight",
+    "argv": [
+      "/usr/bin/swift",
+      "/private/tmp/nearpane-boundary26-operations-pf82d567/FinalStateReadOnly.swift"
+    ],
+    "exit": 0,
+    "stdout": "{\n  \"controlCenterAXWindows\" : {\n    \"count\" : 0,\n    \"status\" : 0\n  },\n  \"hostPIDs\" : [\n\n  ],\n  \"musicPID\" : 71702,\n  \"musicStillOriginalRunning\" : true,\n  \"selectedOnscreenWindows\" : [\n\n  ],\n  \"targetPIDs\" : [\n\n  ]\n}\n",
+    "stderr": "",
+    "at": "2026-12-01T18:26:40.144375+00:00"
+  },
+  {
+    "label": "stage-before",
+    "argv": [
+      "/usr/bin/defaults",
+      "read",
+      "com.apple.WindowManager",
+      "GloballyEnabled"
+    ],
+    "exit": 0,
+    "stdout": "1\n",
+    "stderr": "",
+    "at": "2026-12-01T18:26:40.161620+00:00"
+  },
+  {
+    "label": "open-control-center",
+    "argv": [
+      "/usr/bin/swift",
+      "/private/tmp/nearpane-menu-readonly-xuc5cuoz/ControlCenterPress.swift"
+    ],
+    "exit": 0,
+    "stdout": "Control Center native AXPress status=0 pid=688\n",
+    "stderr": "",
+    "at": "2026-12-01T18:26:41.249262+00:00"
+  },
+  {
+    "label": "stage-off",
+    "argv": [
+      "/private/tmp/nearpane-menu-readonly-xuc5cuoz/stage-toggle",
+      "off"
+    ],
+    "exit": 0,
+    "stdout": "{\n  \"actionStatus\" : 0,\n  \"before\" : 1,\n  \"dateUTC\" : \"2026-12-01T18:26:42Z\",\n  \"frame\" : [\n    1316,\n    225,\n    64,\n    64\n  ],\n  \"method\" : \"Existing Apple Control Center checkbox AXPress; no defaults write\",\n  \"pid\" : 698,\n  \"requested\" : 0,\n  \"uiAfter\" : 0\n}\n",
+    "stderr": "",
+    "at": "2026-12-01T18:26:42.941675+00:00"
+  },
+  {
+    "label": "stage-off-readback",
+    "argv": [
+      "/usr/bin/defaults",
+      "read",
+      "com.apple.WindowManager",
+      "GloballyEnabled"
+    ],
+    "exit": 0,
+    "stdout": "0\n",
+    "stderr": "",
+    "at": "2026-12-01T18:26:42.960792+00:00"
+  },
+  {
+    "label": "close-control-center",
+    "argv": [
+      "/usr/bin/swift",
+      "/private/tmp/nearpane-menu-readonly-xuc5cuoz/ControlCenterPress.swift"
+    ],
+    "exit": 0,
+    "stdout": "Control Center native AXPress status=0 pid=688\n",
+    "stderr": "",
+    "at": "2026-12-01T18:26:43.953564+00:00"
+  }
+]

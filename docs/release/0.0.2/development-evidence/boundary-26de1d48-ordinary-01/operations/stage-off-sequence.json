@@ -1,0 +1,31 @@
+{
+  "observedAt": "2026-12-01T18:04:05.633660+00:00",
+  "scope": "Authorized real Control Center UI only. Original Stage Manager ON is restored after the bounded signed-candidate run. No Music UI action.",
+  "steps": [
+    {
+      "label": "open-control-center",
+      "exitCode": 0,
+      "stdout": "Control Center native AXPress status=0 pid=688",
+      "stderr": ""
+    },
+    {
+      "label": "stage-off",
+      "exitCode": 0,
+      "stdout": "{\n  \"actionStatus\" : 0,\n  \"before\" : 1,\n  \"dateUTC\" : \"2026-12-01T18:04:10Z\",\n  \"frame\" : [\n    1316,\n    225,\n    64,\n    64\n  ],\n  \"method\" : \"Existing Apple Control Center checkbox AXPress; no defaults write\",\n  \"pid\" : 698,\n  \"requested\" : 0,\n  \"uiAfter\" : 0\n}",
+      "stderr": ""
+    },
+    {
+      "label": "stage-off-readback",
+      "exitCode": 0,
+      "stdout": "0",
+      "stderr": ""
+    },
+    {
+      "label": "close-control-center",
+      "exitCode": 0,
+      "stdout": "Control Center native AXPress status=0 pid=688",
+      "stderr": ""
+    }
+  ],
+  "status": "STAGE_MANAGER_OFF_UI_CONFIRMED"
+}

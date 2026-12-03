@@ -1,0 +1,129 @@
+{
+  "applications" : [
+    {
+      "currentlyHidden" : true,
+      "eligibleForTemporaryHide" : true,
+      "hideAccepted" : false,
+      "hideRequested" : true,
+      "originallyHidden" : false,
+      "pid" : 702,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : true,
+      "eligibleForTemporaryHide" : true,
+      "hideAccepted" : false,
+      "hideRequested" : true,
+      "originallyHidden" : false,
+      "pid" : 966,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : true,
+      "eligibleForTemporaryHide" : true,
+      "hideAccepted" : false,
+      "hideRequested" : true,
+      "originallyHidden" : false,
+      "pid" : 82376,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : true,
+      "eligibleForTemporaryHide" : true,
+      "hideAccepted" : false,
+      "hideRequested" : true,
+      "originallyHidden" : false,
+      "pid" : 87774,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : true,
+      "eligibleForTemporaryHide" : true,
+      "hideAccepted" : false,
+      "hideRequested" : true,
+      "originallyHidden" : false,
+      "pid" : 47525,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : true,
+      "eligibleForTemporaryHide" : true,
+      "hideAccepted" : false,
+      "hideRequested" : true,
+      "originallyHidden" : false,
+      "pid" : 62872,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : true,
+      "eligibleForTemporaryHide" : true,
+      "hideAccepted" : false,
+      "hideRequested" : true,
+      "originallyHidden" : false,
+      "pid" : 68191,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : true,
+      "eligibleForTemporaryHide" : true,
+      "hideAccepted" : false,
+      "hideRequested" : true,
+      "originallyHidden" : false,
+      "pid" : 71702,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : true,
+      "eligibleForTemporaryHide" : true,
+      "hideAccepted" : false,
+      "hideRequested" : true,
+      "originallyHidden" : false,
+      "pid" : 73444,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : false,
+      "eligibleForTemporaryHide" : false,
+      "hideAccepted" : false,
+      "hideRequested" : false,
+      "originallyHidden" : false,
+      "pid" : 3839,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : false,
+      "eligibleForTemporaryHide" : false,
+      "hideAccepted" : false,
+      "hideRequested" : false,
+      "originallyHidden" : false,
+      "pid" : 3847,
+      "restoreAccepted" : false,
+      "restoreRequested" : false,
+      "terminated" : false
+    }
+  ],
+  "restoredOrTerminated" : true,
+  "restoreRequested" : true,
+  "schema" : 1,
+  "scope" : "Only original-visible regular applications successfully hidden by this nonce-bound trial; no process was quit or relaunched"
+}

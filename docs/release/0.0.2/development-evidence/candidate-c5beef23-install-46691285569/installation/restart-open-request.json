@@ -1,0 +1,15 @@
+{
+  "arguments": [
+    "/usr/bin/open",
+    "/Users/runner/work/_temp/nearpane-install-1fb912901aa44cf8afd69ca699bf448d/Applications/Nearpane.app"
+  ],
+  "elapsedSeconds": 0.09002923965454102,
+  "exitCode": 0,
+  "finishedAt": "2026-12-01T16:33:46.205660+00:00",
+  "pid": 2454,
+  "requestedAt": "2026-12-01T16:33:46.115990+00:00",
+  "status": "RETURNED",
+  "stderr": "restart-open.stderr",
+  "stdout": "restart-open.stdout",
+  "timeoutSeconds": 30
+}

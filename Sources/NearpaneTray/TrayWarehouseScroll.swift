@@ -90,26 +90,41 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         collection.delegate = context.coordinator
         scroll.documentView = collection
         context.coordinator.scroll = scroll
-        context.coordinator.observer = NotificationCenter.default.addObserver(
-            forName: NSScrollView.didLiveScrollNotification, object: scroll, queue: .main) { [weak coordinator = context.coordinator] _ in
+        let coordinator = context.coordinator
+        for name in [NSScrollView.willStartLiveScrollNotification, NSScrollView.didLiveScrollNotification,
+                     NSScrollView.didEndLiveScrollNotification] {
+            let observer = NotificationCenter.default.addObserver(forName: name, object: scroll, queue: .main) { [weak coordinator] note in
+                let name = note.name
                 MainActor.assumeIsolated {
                     guard let coordinator, let scroll = coordinator.scroll else { return }
-                    coordinator.userScrolled(in: scroll)
+                    switch name {
+                    case NSScrollView.willStartLiveScrollNotification: coordinator.startedLiveScroll()
+                    case NSScrollView.didEndLiveScrollNotification: coordinator.endedLiveScroll()
+                    default: coordinator.userScrolled(in: scroll)
+                    }
                 }
             }
+            coordinator.observers.append(observer)
+        }
         return scroll
     }
     func updateNSView(_ scroll: CaptureAwareScrollView, context: Context) { context.coordinator.update(self, in: scroll) }
     static func dismantleNSView(_ scroll: CaptureAwareScrollView, coordinator: Coordinator) {
-        if let observer = coordinator.observer { NotificationCenter.default.removeObserver(observer) }
-        coordinator.observer = nil
+        for observer in coordinator.observers { NotificationCenter.default.removeObserver(observer) }
+        coordinator.observers.removeAll()
+        coordinator.cancelScrollInteraction()
+        scroll.coordinator = nil
+        coordinator.module = nil
+        coordinator.scroll = nil
         (scroll.documentView as? NSCollectionView)?.dataSource = nil
         (scroll.documentView as? NSCollectionView)?.delegate = nil
         scroll.documentView = nil
     }
 
     final class CaptureAwareScrollView: NSScrollView {
+        weak var coordinator: Coordinator?
         var captureActive = false
+        private(set) var deliveringWheel = false
         // AppKit can replace an explicitly selected overlay style when input
         // devices or the system scroll-bar preference change. A legacy gutter
         // steals 17pt and wraps these two normal-size columns into one, hiding
@@ -121,7 +136,17 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         }
         override func scrollWheel(with event: NSEvent) {
             // The same visible cancel cover must remain reachable throughout a shot.
-            if !captureActive { super.scrollWheel(with: event) }
+            guard !captureActive else { return }
+            deliveringWheel = true
+            defer { deliveringWheel = false }
+            if event.momentumPhase.isEmpty && (event.phase == .mayBegin ||
+                (event.scrollingDeltaY == 0 && (event.phase == .began || event.phase.isEmpty))) {
+                super.scrollWheel(with: event)
+                return
+            }
+            coordinator?.willHandleWheel(event)
+            super.scrollWheel(with: event)
+            coordinator?.didHandleWheel(event, in: self)
         }
     }
     final class CaptureAwareClipView: NSClipView {
@@ -135,23 +160,130 @@ struct TrayWarehouseScroll: NSViewRepresentable {
     @MainActor final class Coordinator: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
         weak var scroll: CaptureAwareScrollView?
         weak var module: TrayModule?
-        var observer: NSObjectProtocol?
+        var observers: [NSObjectProtocol] = []
+        private var wheelActive = false
+        private var liveScrollerActive = false
+        private var wheelTowardHistory = false
+        private var settleTimer: Timer?
+        private var interacting: Bool { wheelActive || liveScrollerActive }
         private(set) var updating = false
         private var updateGeneration: UInt64 = 0
         private var slots: [TrayContentSlot] = []
         private var geometry: TrayWarehouseScrollGeometry?
         private var builder: (TrayContentSlot, CGSize) -> AnyView = { _, _ in AnyView(EmptyView()) }
-        private var browsingAnchor: TrayWarehouseAnchor?
         private var suspendedAnchor: TrayWarehouseAnchor?
+        private var documentHeight: CGFloat?
+        private var lastColumnGap: CGFloat?
+        private var hasOverflow: Bool?
+
+        func willHandleWheel(_ event: NSEvent) {
+            if !wheelActive { wheelTowardHistory = false }
+            if !event.phase.isEmpty && event.momentumPhase.isEmpty { cancelSettle() }
+            wheelActive = true
+            // In the flipped collection AppKit's effective negative delta moves toward
+            // older rows. Only use intent to reject elastic rebound at the latest edge.
+            // AppKit alone applies movement, system direction and momentum.
+            if event.scrollingDeltaY != 0 { wheelTowardHistory = event.scrollingDeltaY < 0 }
+        }
+
+        func didHandleWheel(_ event: NSEvent, in scroll: CaptureAwareScrollView) {
+            userScrolled(in: scroll)
+            let phase = event.momentumPhase.isEmpty ? event.phase : event.momentumPhase
+            if phase.isEmpty || !phase.intersection([.ended, .cancelled]).isEmpty {
+                // A finger-up can precede the first momentum sample; unphased wheels
+                // need the same short quiet interval to group adjacent events.
+                scheduleSettle()
+            } else if !event.momentumPhase.isEmpty {
+                // Inertia has no finger on the surface. Recover even if the last
+                // momentum event is delivered elsewhere. New samples extend one timer.
+                scheduleSettle(after: 0.25)
+            } else {
+                // Never time out a finger held still between phases.
+                cancelSettle()
+            }
+        }
+
+        func startedLiveScroll() {
+            // Wheel tracking is already bracketed by scrollWheel, including mayBegin.
+            guard scroll?.deliveringWheel != true else { return }
+            cancelScrollInteraction()
+            liveScrollerActive = true
+        }
+
+        func endedLiveScroll() {
+            guard interacting else { return }
+            scheduleSettle()
+        }
+
+        private func cancelSettle() {
+            settleTimer?.invalidate()
+            settleTimer = nil
+        }
+
+        func cancelScrollInteraction() {
+            cancelSettle()
+            wheelActive = false
+            liveScrollerActive = false
+            wheelTowardHistory = false
+        }
+
+        private func scheduleSettle(after delay: TimeInterval = 0.12) {
+            let deadline = Date(timeIntervalSinceNow: delay)
+            if let settleTimer {
+                settleTimer.fireDate = deadline
+                return
+            }
+            let timer = Timer(fire: deadline, interval: 0, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.settlePosition() }
+            }
+            settleTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
+        }
+
+        private func settlePosition() {
+            cancelScrollInteraction()
+            guard let scroll, let module, !scroll.captureActive else { return }
+            // A rebound that never entered history must not open the empty row.
+            let offset = documentOffset(in: scroll)
+            let browsing = module.browsingWarehouse && offset > 0.5
+            if !browsing {
+                module.warehouseScrollAnchor = nil
+            } else if let geometry {
+                // An arrival can move the retained image to the other column in this row.
+                let retained = geometry.offset(for: module.warehouseScrollAnchor)
+                if retained.map({ abs($0 - offset) > 0.5 }) ?? true {
+                    module.warehouseScrollAnchor = geometry.anchor(at: offset)
+                }
+            }
+            module.recordScrollOffset(offset, browsing: browsing)
+        }
+
+        private func documentOffset(in scroll: CaptureAwareScrollView) -> CGFloat {
+            let viewport = scroll.contentView.bounds
+            let maximum = max(0, (documentHeight ?? 0) - viewport.height)
+            return min(max(0, viewport.minY), maximum)
+        }
 
         func userScrolled(in scroll: CaptureAwareScrollView) {
-            guard !updating, !scroll.captureActive else { return }
-            let offset = scroll.contentView.bounds.minY
-            // didLiveScroll covers wheel, trackpad and native scroller input.
-            // Layout/clamp notifications must not select a different row mate
-            // after an arrival moved the retained image into the second column.
-            browsingAnchor = geometry?.anchor(at: offset)
-            module?.recordScrollOffset(offset)
+            guard !updating, !scroll.captureActive, let geometry, let module else { return }
+            updateGeneration &+= 1 // A pending layout completion cannot rewind newer user input.
+            let offset = documentOffset(in: scroll)
+            let awayFromLatest = offset > 0.5
+            var browsing = awayFromLatest
+            if interacting {
+                if module.browsingWarehouse {
+                    browsing = true
+                } else if geometry.compactEntryHeight != nil {
+                    // The compact first row contains entry controls. Historical content
+                    // begins in the next row; padding and elastic displacement are not a visit.
+                    let firstHistoryTop = geometry.rowTop(1)
+                    browsing = hasOverflow == true && awayFromLatest &&
+                        firstHistoryTop < offset + scroll.contentView.bounds.height - 0.5 &&
+                        (!wheelActive || wheelTowardHistory)
+                }
+            }
+            module.warehouseScrollAnchor = browsing ? geometry.anchor(at: offset) : nil
+            module.recordScrollOffset(offset, browsing: browsing)
         }
 
         func update(_ value: TrayWarehouseScroll, in scroll: CaptureAwareScrollView) {
@@ -159,72 +291,189 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                   let layout = collection.collectionViewLayout as? NSCollectionViewFlowLayout else { return }
             updating = true
             defer { updating = false }
-            updateGeneration &+= 1
-            let generation = updateGeneration
+
+            scroll.coordinator = self
+            let moduleChanged = module !== value.module
+            if moduleChanged { suspendedAnchor = nil }
             let oldOffset = scroll.contentView.bounds.minY
-            var anchor = browsingAnchor
+            let previousGeometry = geometry
+            let next = TrayWarehouseScrollGeometry(slots: value.slots, cell: value.cell, gap: value.rowGap,
+                padding: value.padding, compactEntryHeight: value.compactEntryHeight)
+            let slotsChanged = slots != value.slots
+            let columnGapChanged = lastColumnGap != value.columnGap
+            let geometryChanged = (previousGeometry.map {
+                $0.cell != next.cell || $0.gap != next.gap || $0.padding != next.padding ||
+                $0.compactEntryHeight != next.compactEntryHeight
+            } ?? true) || columnGapChanged
+            let viewportChanged = scroll.frame.size != value.viewport
+            let captureTransition = scroll.captureActive != value.captureActive
+            let overflowChanged = hasOverflow != value.hasOverflow
+
+            // Only native user input chooses a new anchor. Re-deriving it from
+            // a row after an insertion would replace an image in column two
+            // with its new row mate. A hidden surface shares this same anchor.
+            var anchor = value.module.warehouseScrollAnchor
             let endedCapture = !value.captureActive && scroll.captureActive
-            if value.captureActive && !scroll.captureActive { suspendedAnchor = anchor }
+            if value.captureActive && !scroll.captureActive { suspendedAnchor = value.module.warehouseScrollAnchor }
             if endedCapture {
-                // nil is a meaningful saved location: the latest end, before
-                // pressure temporarily scrolled its fourth camera cell into view.
                 anchor = suspendedAnchor
                 suspendedAnchor = nil
             }
-            let next = TrayWarehouseScrollGeometry(slots: value.slots, cell: value.cell, gap: value.rowGap,
-                padding: value.padding, compactEntryHeight: value.compactEntryHeight)
-            // Explicit user removal can delete the top item; choose its nearest
-            // surviving neighbour instead of jumping back to the camera.
+
+            // If an explicitly deleted item was the anchor, retain the nearest
+            // surviving neighbour instead of jumping to the camera/latest end.
             if let saved = anchor, !value.slots.contains(saved.slot), let old = slots.firstIndex(of: saved.slot) {
                 let neighbours = Array(slots.dropFirst(old + 1)) + Array(slots.prefix(old).reversed())
-                anchor = neighbours.first(where: value.slots.contains).map { .init(slot: $0, offsetWithinRow: saved.offsetWithinRow) }
+                anchor = neighbours.first(where: value.slots.contains).map {
+                    .init(slot: $0, offsetWithinRow: saved.offsetWithinRow)
+                }
             }
-            if !value.captureActive { browsingAnchor = anchor }
-            let changed = slots != value.slots
-            slots = value.slots
-            // New reusable NSHostingViews form their own environment roots.
-            // Propagate writable, view-scoped values. Reduce Motion,
-            // Reduce Transparency and contrast are read-only system values;
-            // each hosting root obtains those directly from AppKit.
+            // A height change between native scroll samples can arrive after
+            // the clip has moved but before the next stored anchor. With the
+            // same rows and geometry, the live clip is the user's position.
+            let viewportOnly = viewportChanged && !slotsChanged && !geometryChanged && !moduleChanged &&
+                !overflowChanged && !captureTransition && !value.captureActive
+            if viewportOnly, !interacting, let previousGeometry, let saved = anchor,
+               let savedOffset = previousGeometry.offset(for: saved), abs(savedOffset - oldOffset) > 0.5 {
+                anchor = previousGeometry.anchor(at: oldOffset)
+            }
+            if !value.captureActive { value.module.warehouseScrollAnchor = anchor }
+
+            let layoutChanged = slotsChanged || geometryChanged || viewportChanged || moduleChanged || overflowChanged
+            let restoreOffset = (layoutChanged || captureTransition) && !(viewportOnly && interacting)
+            if layoutChanged || captureTransition { updateGeneration &+= 1 }
+            let generation = updateGeneration
             builder = { slot, size in AnyView(value.content(slot, size)
                 .environment(\.accessibilityEnabled, value.accessibilityEnabled)
-                .environment(\.colorScheme, value.colorScheme)) }
+                .environment(\.colorScheme, value.colorScheme).id(slot)) }
             module = value.module
-            scroll.captureActive = value.captureActive
-            scroll.hasVerticalScroller = !value.captureActive
-            (scroll.contentView as? CaptureAwareClipView)?.captureOffset = nil
-            layout.itemSize = value.cell
-            layout.minimumInteritemSpacing = value.columnGap
-            layout.minimumLineSpacing = value.rowGap
-            scroll.frame.size = value.viewport
-            let height = next.documentHeight(viewport: value.viewport.height, hasOverflow: value.hasOverflow)
-            layout.sectionInset = NSEdgeInsets(top: value.padding, left: value.padding,
-                bottom: value.padding + max(0, height - next.contentHeight), right: value.padding)
-            geometry = next
-            collection.frame = CGRect(origin: .zero, size: CGSize(width: value.viewport.width, height: height))
-            if changed { collection.reloadData() }
-            layout.invalidateLayout()
-            collection.layoutSubtreeIfNeeded()
-            for index in collection.indexPathsForVisibleItems() where index.item < slots.count {
-                (collection.item(at: index) as? WarehouseItem)?.configure(builder(slots[index.item], next.size(at: index.item)))
+            lastColumnGap = value.columnGap
+            hasOverflow = value.hasOverflow
+            if captureTransition {
+                cancelScrollInteraction()
+                scroll.captureActive = value.captureActive
+                scroll.hasVerticalScroller = !value.captureActive
             }
-            // At the latest end a constrained viewport gives the entry its
-            // normal hit area before older thumbnail content. This physical
-            // offset is not a user history anchor, including when feedback
-            // temporarily takes a separate row from a horizontal board.
-            let requested = value.captureActive || anchor == nil
-                ? next.captureOffset(viewport: value.viewport.height) : (next.offset(for: anchor) ?? oldOffset)
-            let offset = min(max(0, requested), max(0, height - value.viewport.height))
-            (scroll.contentView as? CaptureAwareClipView)?.captureOffset = value.captureActive ? offset : nil
-            scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
-            scroll.reflectScrolledClipView(scroll.contentView)
-            // Do not publish Observable state from inside updateNSView. Ignore
-            // transient AppKit clamp notifications while applying the snapshot.
-            DispatchQueue.main.async { [weak self, weak scroll] in
-                guard let self, self.updateGeneration == generation, let scroll else { return }
-                self.module?.recordScrollOffset(self.browsingAnchor == nil ? 0 : scroll.contentView.bounds.minY)
+            if restoreOffset {
+                (scroll.contentView as? CaptureAwareClipView)?.captureOffset = nil
+            }
+
+            if geometryChanged || slotsChanged {
+                layout.itemSize = value.cell
+                layout.minimumInteritemSpacing = value.columnGap
+                layout.minimumLineSpacing = value.rowGap
+            }
+            if viewportChanged { scroll.frame.size = value.viewport }
+            let height = next.documentHeight(viewport: value.viewport.height, hasOverflow: value.hasOverflow)
+            if layoutChanged || documentHeight != height {
+                layout.sectionInset = NSEdgeInsets(top: value.padding, left: value.padding,
+                    bottom: value.padding + max(0, height - next.contentHeight), right: value.padding)
+                collection.frame = CGRect(origin: .zero, size: CGSize(width: value.viewport.width, height: height))
+                documentHeight = height
+            }
+            geometry = next
+            if layoutChanged && !slotsChanged {
+                layout.invalidateLayout()
+                collection.layoutSubtreeIfNeeded()
+            }
+            if slotsChanged && (slots.isEmpty || anchor != nil) {
+                // History changes are applied synchronously at the retained
+                // image. A deferred animation completion must not compete
+                // with a trackpad gesture already in progress.
+                slots = value.slots
+                collection.reloadData()
+                layout.invalidateLayout()
+                collection.layoutSubtreeIfNeeded()
+                configureVisibleItems(in: collection)
+                if restoreOffset {
+                    self.restoreOffset(anchor: anchor, geometry: next, oldOffset: oldOffset,
+                                       height: height, viewport: value.viewport.height,
+                                       captureActive: value.captureActive, scroll: scroll,
+                                       generation: generation)
+                }
+            } else if slotsChanged {
+                let changes = value.slots.difference(from: slots).inferringMoves()
+                // AppKit's NSCollectionView batch API does not reliably account
+                // for moveItem(at:to:) when a move and a net insertion share the
+                // same transaction. Represent inferred moves as a paired delete
+                // and insert; stable slot identity keeps all unaffected cells.
+                let deletions = changes.compactMap { change -> Int? in
+                    guard case .remove(let offset, _, _) = change else { return nil }
+                    return offset
+                }.sorted(by: >)
+                let insertions = changes.compactMap { change -> Int? in
+                    guard case .insert(let offset, _, _) = change else { return nil }
+                    return offset
+                }.sorted()
+                slots = value.slots
+                NSAnimationContext.runAnimationGroup({ context in
+                    // Unchanged cells (including the camera) move naturally
+                    // as new screenshots enter. History updates stay stationary.
+                    context.duration = anchor == nil && scroll.window?.isVisible == true &&
+                        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.18 : 0
+                    collection.performBatchUpdates({
+                        if !deletions.isEmpty {
+                            collection.deleteItems(at: Set(deletions.map { IndexPath(item: $0, section: 0) }))
+                        }
+                        if !insertions.isEmpty {
+                            collection.insertItems(at: Set(insertions.map { IndexPath(item: $0, section: 0) }))
+                        }
+                    }, completionHandler: { [weak self, weak collection] finished in
+                        guard let self, let collection, self.updateGeneration == generation else { return }
+                        if !finished { collection.reloadData() }
+                        collection.collectionViewLayout?.invalidateLayout()
+                        collection.layoutSubtreeIfNeeded()
+                        self.configureVisibleItems(in: collection)
+                        if restoreOffset {
+                            self.restoreOffset(anchor: anchor, geometry: next, oldOffset: oldOffset,
+                                               height: height, viewport: value.viewport.height,
+                                               captureActive: value.captureActive, scroll: scroll,
+                                               generation: generation)
+                        }
+                    })
+                }, completionHandler: nil)
+            } else {
+                // Controls also observe capture mode, consent and transfer state;
+                // these do not necessarily increment the archive revision.
+                configureVisibleItems(in: collection)
+            }
+
+            // A scroll update with no changed data or geometry must never write
+            // back to NSClipView: that fights native wheel/trackpad momentum.
+            if restoreOffset && !slotsChanged {
+                self.restoreOffset(anchor: anchor, geometry: next, oldOffset: oldOffset,
+                              height: height, viewport: value.viewport.height,
+                              captureActive: value.captureActive, scroll: scroll,
+                              generation: generation)
             }
         }
+        private func restoreOffset(anchor: TrayWarehouseAnchor?, geometry: TrayWarehouseScrollGeometry,
+                                   oldOffset: CGFloat, height: CGFloat, viewport: CGFloat,
+                                   captureActive: Bool, scroll: CaptureAwareScrollView, generation: UInt64) {
+            let requested = captureActive || anchor == nil
+                ? geometry.captureOffset(viewport: viewport) : (geometry.offset(for: anchor) ?? oldOffset)
+            let offset = min(max(0, requested), max(0, height - viewport))
+            (scroll.contentView as? CaptureAwareClipView)?.captureOffset = captureActive ? offset : nil
+            // Reposting an unchanged origin can interrupt AppKit's momentum.
+            if abs(scroll.contentView.bounds.minY - offset) > 0.001 {
+                scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
+            DispatchQueue.main.async { [weak self, weak scroll] in
+                guard let self, self.updateGeneration == generation, let scroll else { return }
+                guard !self.interacting, let module = self.module else { return }
+                let offset = module.warehouseScrollAnchor == nil ? 0 : self.documentOffset(in: scroll)
+                module.recordScrollOffset(offset, browsing: offset > 0.5)
+            }
+        }
+
+        private func configureVisibleItems(in collection: NSCollectionView) {
+            guard let geometry else { return }
+            for index in collection.indexPathsForVisibleItems() where index.item < slots.count {
+                (collection.item(at: index) as? WarehouseItem)?.configure(builder(slots[index.item], geometry.size(at: index.item)))
+            }
+        }
+
         func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { slots.count }
         func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
             let item = collectionView.makeItem(withIdentifier: WarehouseItem.identifier, for: indexPath)

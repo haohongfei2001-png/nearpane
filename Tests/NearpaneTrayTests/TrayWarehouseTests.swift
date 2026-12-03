@@ -60,7 +60,7 @@ struct TrayWarehouseTests {
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
         let tray = module(root, store: store)
         try tray.start(); await tray.connect()
-        #expect(tray.slots == [.camera, .folder] && tray.rowCount == 1)
+        #expect(tray.slots == [.camera] && tray.rowCount == 1)
         var newest: UUID?
         for index in 0..<40 {
             let added = image(index, at: Date())
@@ -78,7 +78,7 @@ struct TrayWarehouseTests {
 
     @Test func pixelAnchorSurvivesNewArrivalsAndExpiredLatestBlockWithoutPaging() throws {
         let ids = (0..<30).map { _ in UUID() }
-        let original = TrayWarehouseScrollGeometry(slots: [.shot(ids[1]), .shot(ids[0]), .camera, .folder] + ids.dropFirst(2).map(TrayContentSlot.shot),
+        let original = TrayWarehouseScrollGeometry(slots: [.shot(ids[1]), .shot(ids[0]), .camera, .spacer] + ids.dropFirst(2).map(TrayContentSlot.shot),
             cell: .init(width: 111, height: 63), gap: 6, padding: 6)
         let offset: CGFloat = 314.25
         let anchor = try #require(original.anchor(at: offset))
@@ -87,15 +87,122 @@ struct TrayWarehouseTests {
         let afterArrival = try #require(withArrival.offset(for: anchor))
         #expect(withArrival.anchor(at: afterArrival)?.slot == anchor.slot)
         #expect(abs((withArrival.anchor(at: afterArrival)?.offsetWithinRow ?? 0) - anchor.offsetWithinRow) < 0.001)
-        let expired = TrayWarehouseScrollGeometry(slots: [.camera, .folder] + ids.map(TrayContentSlot.shot),
+        let expired = TrayWarehouseScrollGeometry(slots: [.camera, .spacer] + ids.map(TrayContentSlot.shot),
             cell: original.cell, gap: 6, padding: 6)
         #expect(expired.anchor(at: try #require(expired.offset(for: anchor)))?.slot == anchor.slot)
         #expect(original.anchor(at: 0) == nil && original.anchor(at: 8.25) != original.anchor(at: 16.5))
     }
 
+    @Test func nativeGestureKeepsHistoryExpandedUntilScrollingHasSettled() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-gesture-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        for index in 0..<10 { _ = try await store.importAsset(image(index, at: .now.addingTimeInterval(-300))) }
+        let tray = module(root, store: store)
+        try tray.start()
+        await tray.connect()
+        defer { tray.stop() }
+        let coordinator = TrayWarehouseScroll.Coordinator()
+        let scroll = TrayWarehouseScroll.CaptureAwareScrollView(frame: NSRect(x: 0, y: 0, width: 240, height: 52))
+        scroll.borderType = .noBorder
+        scroll.contentView = TrayWarehouseScroll.CaptureAwareClipView()
+        let collection = NSCollectionView()
+        collection.collectionViewLayout = NSCollectionViewFlowLayout()
+        collection.register(TrayWarehouseScroll.WarehouseItem.self, forItemWithIdentifier: TrayWarehouseScroll.WarehouseItem.identifier)
+        collection.dataSource = coordinator
+        collection.delegate = coordinator
+        scroll.documentView = collection
+        coordinator.scroll = scroll
+        func layout(height: CGFloat) {
+            coordinator.update(TrayWarehouseScroll(module: tray, slots: tray.slots, viewport: NSSize(width: 240, height: height),
+                cell: NSSize(width: 111, height: 63), columnGap: 6, rowGap: 6, padding: 6, compactEntryHeight: 40,
+                hasOverflow: tray.hasScrollableOverflow, captureActive: false) { _, _ in AnyView(EmptyView()) }, in: scroll)
+        }
+        // Deliver only to this unshown NSScrollView. CoreGraphics uses 1/2/4 for touch
+        // began/changed/ended and 1/2/3 for the corresponding momentum phases.
+        func wheel(_ delta: Int32, touch: Int64 = 0, momentum: Int64 = 0) throws {
+            let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                                          wheel1: delta, wheel2: 0, wheel3: 0))
+            cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: touch)
+            cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
+            let event = try #require(NSEvent(cgEvent: cg))
+            scroll.scrollWheel(with: event)
+        }
+        func sample(_ y: CGFloat) {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+            coordinator.userScrolled(in: scroll)
+        }
+
+        layout(height: 52)
+        #expect(tray.rowCount == 1)
+        try wheel(2, touch: 1)
+        sample(0.8) // A latest-directed touch can rebound slightly into the document.
+        #expect(tray.rowCount == 1)
+        try wheel(-3, touch: 2)
+        sample(12)
+        #expect(tray.rowCount == 2)
+        layout(height: 144)
+        try wheel(3, touch: 2)
+        sample(0)
+        // The native clip can advance before the live notification on a height-only relayout.
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 8))
+        layout(height: 135)
+        #expect(scroll.contentView.bounds.minY == 8)
+        sample(0)
+        #expect(tray.rowCount == 2) // Momentary contact with latest during a live reversal.
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(tray.rowCount == 2) // A finger held stationary is still tracking.
+        try wheel(-3, touch: 2)
+        sample(35)
+        #expect(tray.rowCount == 2 && scroll.contentView.bounds.minY == 35)
+        try wheel(0, touch: 4)
+        try wheel(1, momentum: 1)
+        try wheel(2, momentum: 2)
+        sample(0)
+        #expect(tray.rowCount == 2) // Inertia at the latest boundary still owns the viewport.
+        try wheel(0, momentum: 3)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(tray.rowCount == 1 && tray.warehouseScrollAnchor == nil)
+
+        layout(height: 52)
+        try wheel(-3)
+        sample(12)
+        #expect(tray.rowCount == 2)
+        try wheel(3)
+        sample(0)
+        #expect(tray.rowCount == 2) // Unphased mouse wheels form a burst.
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(tray.rowCount == 1)
+        // A prospective touch has no scroll lifecycle and must not consume a later
+        // direct accessibility action. A tracked scroller has an explicit end.
+        try wheel(0, touch: 128)
+        sample(15)
+        #expect(tray.rowCount == 2)
+        sample(0)
+        #expect(tray.rowCount == 1)
+        coordinator.startedLiveScroll()
+        sample(16)
+        sample(0)
+        #expect(tray.rowCount == 2)
+        coordinator.endedLiveScroll()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(tray.rowCount == 1)
+        // If the momentum end is delivered to another window, settle after inertia
+        // stops. There is deliberately no such timeout for a stationary finger.
+        try wheel(-3, touch: 1)
+        sample(20)
+        try wheel(0, touch: 4)
+        try wheel(2, momentum: 1)
+        sample(0)
+        #expect(tray.rowCount == 2)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(tray.rowCount == 1)
+        TrayWarehouseScroll.dismantleNSView(scroll, coordinator: coordinator)
+    }
+
     @Test func singleHistoricalImageKeepsItsSizeAndScrollPositionWhenTheEmptyBoardExpands() throws {
         let shot = TrayContentSlot.shot(UUID())
-        let geometry = TrayWarehouseScrollGeometry(slots: [.camera, .folder, shot],
+        let geometry = TrayWarehouseScrollGeometry(slots: [.camera, .spacer, shot],
             cell: .init(width: 111, height: 63), gap: 6, padding: 6, compactEntryHeight: 40)
         let scrolled: CGFloat = 12.5
         let anchor = try #require(geometry.anchor(at: scrolled))
@@ -107,7 +214,7 @@ struct TrayWarehouseTests {
         #expect(geometry.rowTop(1) - historyOffset == 6)
         #expect(geometry.rowTop(0) + geometry.firstRowHeight <= historyOffset)
         // With no history, the compact board has no phantom extra page.
-        let empty = TrayWarehouseScrollGeometry(slots: [.camera, .folder], cell: geometry.cell,
+        let empty = TrayWarehouseScrollGeometry(slots: [.camera], cell: geometry.cell,
             gap: 6, padding: 6, compactEntryHeight: 40)
         #expect(empty.documentHeight(viewport: 52, hasOverflow: false) == 52)
     }
@@ -128,7 +235,7 @@ struct TrayWarehouseTests {
         let ids = (0..<16).map { _ in UUID() }, incoming = UUID()
         let original: [TrayContentSlot] = [.shot(ids[2]), .shot(ids[1]), .shot(ids[0]), .camera] + ids.dropFirst(3).map(TrayContentSlot.shot)
         let arrival: [TrayContentSlot] = [.shot(ids[1]), .shot(ids[0]), .shot(incoming), .camera] + ids.dropFirst(2).map(TrayContentSlot.shot)
-        let expired: [TrayContentSlot] = [.camera, .folder, .shot(incoming)] + ids.map(TrayContentSlot.shot)
+        let expired: [TrayContentSlot] = [.camera, .spacer, .shot(incoming)] + ids.map(TrayContentSlot.shot)
         func update(_ slots: [TrayContentSlot], compact: CGFloat? = nil, height: CGFloat = 144) {
             coordinator.update(TrayWarehouseScroll(module: tray, slots: slots, viewport: NSSize(width: 240, height: height),
                 cell: NSSize(width: 111, height: 63), columnGap: 6, rowGap: 6, padding: 6,
@@ -141,15 +248,32 @@ struct TrayWarehouseTests {
         }
         update(original)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: 160)); coordinator.userScrolled(in: scroll)
+        let anchor = try #require(tray.warehouseScrollAnchor)
         let before = try relativeY(original)
+        let browsingRows = tray.rowCount
+        update(original) // A no-op update must not write to the live scroll view.
+        #expect(scroll.contentView.bounds.minY == 160 && tray.rowCount == browsingRows)
         update(original, height: 120) // A 40pt footer in a 160pt horizontal board.
         #expect(abs(try relativeY(original) - before) <= 0.5)
+        // AppKit may advance the native clip between the last notified anchor
+        // and a height-only update. Resizing must not rewind that newer offset.
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 235))
+        update(original, height: 144)
+        #expect(scroll.contentView.bounds.minY == 235)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 160)); coordinator.userScrolled(in: scroll)
         update(arrival) // The retained image moves from the first to the second column.
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(tray.warehouseScrollAnchor == anchor)
         #expect(abs(try relativeY(arrival) - before) <= 0.5)
+        update(arrival) // Redraws must keep that same image, even in column two.
+        #expect(tray.warehouseScrollAnchor == anchor)
         update(expired, compact: 40) // It moves back to the first column on the following row.
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(tray.warehouseScrollAnchor == anchor)
         #expect(abs(try relativeY(expired) - before) <= 0.5)
         scroll.contentView.scroll(to: .zero); coordinator.userScrolled(in: scroll)
         update(arrival, height: 120)
+        try await Task.sleep(for: .milliseconds(20))
         let cameraIndex = try #require(arrival.firstIndex(of: .camera))
         let camera = try #require(layout.layoutAttributesForItem(at: IndexPath(item: cameraIndex, section: 0))).frame
         #expect(scroll.contentView.bounds.contains(camera)) // Pressure cannot cover the latest entry.
@@ -171,6 +295,44 @@ struct TrayWarehouseTests {
         let attemptedHistoryScroll = clip.constrainBoundsRect(CGRect(x: 0, y: 600, width: 240, height: 76))
         #expect(attemptedHistoryScroll.minY == offset)
         clip.captureOffset = nil
+    }
+
+    @Test func remountAfterFullscreenCollapseRestoresTheSameHistoryImageAndOffset() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-remount-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tray = module(root, store: try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation))
+        let ids = (0..<20).map { _ in UUID() }
+        let slots: [TrayContentSlot] = [.shot(ids[2]), .shot(ids[1]), .shot(ids[0]), .camera]
+            + ids.dropFirst(3).map(TrayContentSlot.shot)
+        func mounted(height: CGFloat) -> (TrayWarehouseScroll.Coordinator, TrayWarehouseScroll.CaptureAwareScrollView) {
+            let coordinator = TrayWarehouseScroll.Coordinator()
+            let scroll = TrayWarehouseScroll.CaptureAwareScrollView(frame: NSRect(x: 0, y: 0, width: 240, height: height))
+            scroll.borderType = .noBorder; scroll.hasHorizontalScroller = false
+            scroll.contentView = TrayWarehouseScroll.CaptureAwareClipView()
+            let collection = NSCollectionView()
+            collection.collectionViewLayout = NSCollectionViewFlowLayout()
+            collection.register(TrayWarehouseScroll.WarehouseItem.self, forItemWithIdentifier: TrayWarehouseScroll.WarehouseItem.identifier)
+            collection.dataSource = coordinator; collection.delegate = coordinator
+            scroll.documentView = collection; coordinator.scroll = scroll
+            coordinator.update(TrayWarehouseScroll(module: tray, slots: slots, viewport: NSSize(width: 240, height: height),
+                cell: NSSize(width: 111, height: 63), columnGap: 6, rowGap: 6, padding: 6,
+                compactEntryHeight: nil, hasOverflow: true, captureActive: false) { _, _ in AnyView(EmptyView()) }, in: scroll)
+            return (coordinator, scroll)
+        }
+        let (first, original) = mounted(height: 144)
+        original.contentView.scroll(to: NSPoint(x: 0, y: 161.5)); first.userScrolled(in: original)
+        let saved = try #require(tray.warehouseScrollAnchor)
+        let offset = original.contentView.bounds.minY
+        TrayWarehouseScroll.dismantleNSView(original, coordinator: first)
+        let (second, restored) = mounted(height: 120)
+        #expect(abs(restored.contentView.bounds.minY - offset) <= 0.5)
+        #expect(tray.warehouseScrollAnchor == saved)
+        restored.contentView.scroll(to: .zero); second.userScrolled(in: restored)
+        #expect(tray.warehouseScrollAnchor == nil)
+        TrayWarehouseScroll.dismantleNSView(restored, coordinator: second)
+        let (third, latest) = mounted(height: 144)
+        #expect(latest.contentView.bounds.minY == 0)
+        TrayWarehouseScroll.dismantleNSView(latest, coordinator: third)
     }
 
     @Test func moreThanThreeFilesRemainReachableWithoutAdoptingScreenshotExpiry() async throws {

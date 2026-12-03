@@ -31,8 +31,17 @@ struct TrayCaptureWindowLevel: NSViewRepresentable {
 
 @MainActor
 final class CaptureControlWindowView: NSView {
+    @MainActor private final class Lease: NSObject {
+        let originalLevel: NSWindow.Level
+        var holders = Set<UUID>()
+        init(level: NSWindow.Level) { originalLevel = level }
+    }
+    // A full-screen collapse may mount the rail before dismantling the board.
+    // Both temporarily inhabit the same NSPanel; only the final holder may
+    // restore its initial level. Weak keys do not retain closed panels.
+    private static let leases = NSMapTable<NSWindow, Lease>(keyOptions: .weakMemory, valueOptions: .strongMemory)
+    private let leaseID = UUID()
     private weak var raisedWindow: NSWindow?
-    private var savedLevel: NSWindow.Level?
     private var active = false
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -40,20 +49,33 @@ final class CaptureControlWindowView: NSView {
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); updateLevel() }
 
     private func updateLevel() {
-        if !active || raisedWindow !== window { restore() }
+        if !active || raisedWindow !== window { releaseLease() }
         guard active, let window else { return }
         if raisedWindow == nil {
             raisedWindow = window
-            savedLevel = window.level
+            let lease = Self.leases.object(forKey: window) ?? Lease(level: window.level)
+            lease.holders.insert(leaseID)
+            Self.leases.setObject(lease, forKey: window)
         }
         window.level = InteractiveScreenshotController.controlsWindowLevel
     }
 
     func restore() {
-        if let raisedWindow, let savedLevel,
-           raisedWindow.level == InteractiveScreenshotController.controlsWindowLevel {
-            raisedWindow.level = savedLevel
+        active = false
+        releaseLease()
+    }
+
+    private func releaseLease() {
+        guard let raisedWindow else { return }
+        if let lease = Self.leases.object(forKey: raisedWindow) {
+            lease.holders.remove(leaseID)
+            if lease.holders.isEmpty {
+                if raisedWindow.level == InteractiveScreenshotController.controlsWindowLevel {
+                    raisedWindow.level = lease.originalLevel
+                }
+                Self.leases.removeObject(forKey: raisedWindow)
+            }
         }
-        raisedWindow = nil; savedLevel = nil
+        self.raisedWindow = nil
     }
 }

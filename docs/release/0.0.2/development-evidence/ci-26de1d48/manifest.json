@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "sourceCommit": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46702973779",
+  "artifact": {
+    "id": 15518891731,
+    "name": "Nearpane-v24-26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+    "bytes": 40997385,
+    "sha256": "7e488c1ce233ea7f64e575b09f1d2ceacbe2ff0bfb81c2a5d8fb2ae01435b761"
+  },
+  "qualification": "CI isolated ad-hoc candidate only; not Developer ID release qualification",
+  "files": [
+    {
+      "path": "native/receipt.json",
+      "bytes": 106568,
+      "sha256": "43bd1fe6c5b9d20a20f0668e5d114fd0207dfbeffb6562310ac19932c87bc55f"
+    },
+    {
+      "path": "native/runner.json",
+      "bytes": 838,
+      "sha256": "229a22cdef75a79f1c719a57b34d1ea6aaff90f97d28f3631b244f543ba2c500"
+    },
+    {
+      "path": "native/empty-desktop-restoration.json",
+      "bytes": 1571,
+      "sha256": "72a7fa5e432f7f1abd636df84300f99dd9c7bc8887136652bf8a7d22c9e9902c"
+    },
+    {
+      "path": "native/18-ordinary-empty-desktop-return-capture-diagnostic.json",
+      "bytes": 4546,
+      "sha256": "7383554c451a2fec8e6c6bd1a4681051eae39d1892ebbe0c58ae3a28b7833af2"
+    },
+    {
+      "path": "native/18-ordinary-empty-desktop-return.png",
+      "bytes": 22298,
+      "sha256": "f4c3d844397c8c6b49277468237911b7f9f739c6302b5d215c2d7bd18ba1c1ec"
+    },
+    {
+      "path": "native/04-right-expanded.png",
+      "bytes": 24143,
+      "sha256": "4f7b2bf41e022b4fa0df3e63e2a90fbc67dc70e16ff81247ceb632f830b1eead"
+    },
+    {
+      "path": "native/11-collapse-keyframe-00.png",
+      "bytes": 24124,
+      "sha256": "37063e41cf17dbe06f3d923e2067d1d757251e6b968851e97246070b99966361"
+    },
+    {
+      "path": "native/11-collapse-keyframe-01.png",
+      "bytes": 5163,
+      "sha256": "67e6d8e86c39e8199b5c260e79b28c49c117e29f2e1a3d92c35c50f9ea0b7e0a"
+    },
+    {
+      "path": "desktop-native/receipt.json",
+      "bytes": 84865,
+      "sha256": "f89f83df2118c9302f4d4fa204f518be18e2f675e0a7b18f7536a0b7694fc734"
+    },
+    {
+      "path": "desktop-native/visual-receipt.json",
+      "bytes": 479698,
+      "sha256": "2059ff4c4e6ef5c0cb35e99a87b2ef679c8e1babfdc6d2542e6e50eb9157c58d"
+    },
+    {
+      "path": "desktop-native/runner.json",
+      "bytes": 592,
+      "sha256": "c52c2e93c1085fb757ebede6f383ccd6a6664820ae0fdbd2976a4e59d28a627f"
+    },
+    {
+      "path": "system-surfaces-postmortem.json",
+      "bytes": 11456,
+      "sha256": "0fc13436c6cb06667b01c850101bb078f46f6f131a1d7834e40871d5affa2ada"
+    },
+    {
+      "path": "system-surfaces-postmortem.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tests.log",
+      "bytes": 588070,
+      "sha256": "2842736e93b3ce59b679e5c2c0fb181323edc678ccf3148579b2f4bbf250477f"
+    },
+    {
+      "path": "package.log",
+      "bytes": 227,
+      "sha256": "eb0070c2117b96a71a42ca223edb24a0fbe230c506c0a3e2dd7fbb714e306117"
+    }
+  ]
+}

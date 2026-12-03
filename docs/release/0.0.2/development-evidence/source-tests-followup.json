@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "scope": "Changed-path Swift source tests on the authorized Mac; no native interaction or release qualification",
+  "environment": {
+    "architecture": "arm64",
+    "macOSProductVersion": "27.0",
+    "macOSBuild": "26A428",
+    "swiftVersion": "6.4"
+  },
+  "runs": [
+    {
+      "sourceRevision": "e089ffb3df1af6316f292458a0f6d9882742a09e",
+      "rawLog": "build/experience-v24/source-tests-r10.log",
+      "rawLogSHA256": "8eaa287a282b7d9f97403a5fb283beb8415aab0f8aa7fec25796e38cd4dcad7e",
+      "rawLogByteCount": 178654,
+      "status": "PASS_SOURCE_TESTS_ONLY",
+      "tests": 60,
+      "suites": 22,
+      "reportedExecutionSeconds": 0.667,
+      "scope": "Focused fullscreen, public boundary policy and recovery tests"
+    },
+    {
+      "sourceRevision": "9c34424595446e6e17b18fbdc3efdcedd6556c0d",
+      "rawLog": "build/experience-v24/source-tests-r11.log",
+      "rawLogSHA256": "b69eefdf2be64436dbe51277b84fc7eb4729aa0333735f7cd4335ad6bbd70db0",
+      "rawLogByteCount": 137956,
+      "status": "PASS_SOURCE_TESTS_ONLY",
+      "tests": 32,
+      "suites": 5,
+      "reportedExecutionSeconds": 0.295,
+      "filter": "PublicBoundaryRecoveryTests|PublicBoundaryPolicyTests|SystemWindowDispatchTests|IndependentStageDockFreshnessTests|FullscreenAXWindowNumberABITests"
+    }
+  ],
+  "limits": [
+    "Reported durations are test execution times, not compile or wall-clock durations.",
+    "Later visual and accessibility changes require their own native evidence.",
+    "A signed ordinary build107 has not been qualified by these source tests."
+  ]
+}

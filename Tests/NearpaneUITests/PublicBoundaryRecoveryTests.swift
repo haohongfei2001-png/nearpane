@@ -1,0 +1,413 @@
+import Foundation
+import NearpaneCore
+import Testing
+@testable import NearpaneUI
+
+@MainActor
+struct PublicBoundaryRecoveryTests {
+    private func temporarySupport() throws -> URL {
+        let support = FileManager.default.temporaryDirectory
+            .appendingPathComponent("nearpane-recovery-" + UUID().uuidString, isDirectory: true)
+        // The simulated worker does not call the production worker's load(),
+        // which creates this directory before the setting is first changed.
+        try FileManager.default.createDirectory(at: support.appendingPathComponent("PublicBoundary", isDirectory: true),
+            withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        return support.resolvingSymlinksInPath().standardizedFileURL
+    }
+
+    @Test func aPartialQuitKeepsRestoredWindowsAndDoesNotRewriteTheSavedPreference() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let worker = SimulatedBoundaryRecoveryWorker()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
+        boundary.setEnabled(true)
+        let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
+        let saved = try Data(contentsOf: preference)
+
+        #expect(!(await boundary.finish(processes: [], visibleAreas: [], trusted: true)))
+        #expect(boundary.enabled && boundary.recoveringAfterQuit)
+        #expect(boundary.pendingRecoveryCount == 1)
+        #expect(boundary.status.contains("已恢复窗口保持原位"))
+        #expect(boundary.status.contains("暂不可访问"))
+        #expect(!boundary.status.contains("全屏"))
+        for _ in 0..<3 {
+            await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        }
+        let partial = await worker.readback()
+        #expect(partial.originalWindows == ["first"])
+        #expect(partial.adjustments == 0 && partial.pending == ["second"])
+        #expect(try Data(contentsOf: preference) == saved)
+
+        // Turning the setting off is still restoration-only; only an explicit
+        // subsequent enable may resize the already restored first window.
+        boundary.setEnabled(false)
+        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 0)
+        boundary.setEnabled(true)
+        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        #expect(!boundary.recoveringAfterQuit)
+        #expect(await worker.readback().adjustments == 1)
+    }
+
+    @Test func backgroundRecoveryNeverCompletesQuitOrOverlooksAnUnconfirmedJournal() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let worker = SimulatedBoundaryRecoveryWorker()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
+        boundary.setEnabled(true)
+        let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
+        let saved = try Data(contentsOf: preference)
+        #expect(!(await boundary.finish(processes: [], visibleAreas: [], trusted: false)))
+        #expect(boundary.needsPermission)
+        #expect(boundary.status.contains("辅助功能授权") && !boundary.status.contains("全屏"))
+
+        await worker.allowSecondWindow()
+        await worker.setJournalBlocked(true)
+        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        #expect(boundary.pendingRecoveryCount == 0 && boundary.recoveringAfterQuit)
+        #expect(boundary.status.contains("恢复记录尚未确认保存"))
+        #expect(!boundary.status.hasPrefix("窗口已恢复"))
+        #expect(!(await boundary.finish(processes: [], visibleAreas: [], trusted: true)))
+
+        await worker.setJournalBlocked(false)
+        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        #expect(boundary.enabled && boundary.recoveringAfterQuit)
+        #expect(boundary.pendingRecoveryCount == 0 && !boundary.needsPermission)
+        #expect(boundary.status.contains("请重试退出"))
+        #expect(await worker.readback().adjustments == 0)
+        #expect(try Data(contentsOf: preference) == saved)
+        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
+        // Host cleanup asks twice; a completed preparation is idempotent.
+        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
+    }
+
+    @Test func queuedOldRefreshCannotReopenAvoidanceAndFailureReasonsRemainDistinct() {
+        var gate = PublicBoundaryRecoveryGate()
+        let ordinary = gate.allowsAdjustment(enabled: true, preferenceRevision: 1)
+        #expect(ordinary == true)
+        gate.beginRecovery(preferenceRevision: 1)
+        let queuedBeforeQuit = gate.allowsAdjustment(enabled: true, preferenceRevision: 1)
+        let obsoleteBeforeQuit = gate.allowsAdjustment(enabled: true, preferenceRevision: 0)
+        let explicitlyDisabled = gate.allowsAdjustment(enabled: false, preferenceRevision: 2)
+        let queuedBeforeDisable = gate.allowsAdjustment(enabled: true, preferenceRevision: 1)
+        let explicitlyEnabled = gate.allowsAdjustment(enabled: true, preferenceRevision: 3)
+        #expect(queuedBeforeQuit == false)
+        #expect(obsoleteBeforeQuit == nil)
+        #expect(explicitlyDisabled == false)
+        #expect(queuedBeforeDisable == nil)
+        #expect(explicitlyEnabled == true)
+
+        #expect(PublicBoundaryRecoveryReason.fullscreen.message(count: 1).contains("全屏"))
+        #expect(PublicBoundaryRecoveryReason.inaccessible.message(count: 1).contains("暂不可访问"))
+        #expect(PublicBoundaryRecoveryReason.writeFailed.message(count: 1).contains("未接受"))
+        for reason in PublicBoundaryRecoveryReason.allCases where reason != .fullscreen {
+            #expect(!reason.message(count: 1).contains("全屏"))
+        }
+    }
+
+    @Test func systemOverviewAndUnknownPauseRecoveryUntilOrdinaryDesktopReturns() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let worker = SimulatedBoundaryRecoveryWorker()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
+        boundary.setEnabled(true)
+        let saved = try Data(contentsOf: support.appendingPathComponent("PublicBoundary/preferences.json"))
+        await worker.allowSecondWindow()
+        await worker.setDesktop(.exposed)
+        let quitDuringOverview = await boundary.finish(processes: [], visibleAreas: [], trusted: true)
+        #expect(!quitDuringOverview)
+        #expect(boundary.pendingRecoveryCount == 2 && boundary.recoveringAfterQuit)
+        #expect(await worker.readback().originalWindows.isEmpty)
+
+        await worker.setDesktop(.unknown)
+        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        #expect(await worker.readback().originalWindows.isEmpty)
+        #expect(boundary.pendingRecoveryCount == 2)
+        await worker.setDesktop(.ordinary)
+        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        let restored = await worker.readback()
+        #expect(restored.originalWindows == ["first", "second"])
+        #expect(restored.adjustments == 0 && restored.pending.isEmpty)
+        #expect(boundary.enabled && boundary.recoveringAfterQuit)
+        #expect(try Data(contentsOf: support.appendingPathComponent("PublicBoundary/preferences.json")) == saved)
+        let retryQuit = await boundary.finish(processes: [], visibleAreas: [], trusted: true)
+        #expect(retryQuit)
+    }
+
+    @Test func ordinaryOwnedWindowsFinishInOneQuitWithoutAnotherRefresh() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let worker = SimulatedBoundaryRecoveryWorker()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
+        await worker.allowSecondWindow()
+        let finished = await boundary.finish(processes: [], visibleAreas: [], trusted: true)
+        let restored = await worker.readback()
+        #expect(finished)
+        #expect(restored.originalWindows == ["first", "second"])
+        #expect(restored.pending.isEmpty && restored.adjustments == 0)
+    }
+
+    @Test func desktopGateRejectsStaleOrFutureOrdinaryObservationsAndChangesGeneration() {
+        var gate = PublicBoundaryDesktopGate()
+        let accepted = gate.observe((.ordinary, "fixture", 1, 1.01), now: 1.02)
+        let initialGeneration = gate.generation
+        let stale = gate.observe((.ordinary, "fixture", 1, 1.01), now: 2)
+        let future = gate.observe((.ordinary, "fixture", 3, 3.01), now: 2)
+        let overview = gate.observe((.exposed, "fixture", 3, 3.01), now: 3.02)
+        let returned = gate.observe((.ordinary, "fixture", 4, 4.01), now: 4.02)
+        #expect(accepted && returned)
+        #expect(!stale && !future && !overview)
+        #expect(gate.generation > initialGeneration)
+    }
+
+    @Test func realAppExposeIdentifierCannotBeOverruledByTheSiblingDockList() throws {
+        let expose = try #require(MissionControlVisibility.overviewChild(identifier: "appexpose"))
+        let missionControl = try #require(MissionControlVisibility.overviewChild(identifier: "mc"))
+        #expect(MissionControlVisibility.classify([.dockList, expose]) == .exposed)
+        #expect(MissionControlVisibility.classify([.dockList, missionControl]) == .exposed)
+        #expect(MissionControlVisibility.overviewChild(identifier: "other") == nil)
+        #expect(MissionControlVisibility.overviewChild(identifier: "appexpose-extra") == nil)
+        var gate = PublicBoundaryDesktopGate()
+        let permitted = gate.observe((MissionControlVisibility.classify([.dockList, expose]),
+            "signedDockAppExposeIdentifier", 1, 1.01), now: 1.02)
+        #expect(!permitted)
+    }
+
+    @Test func transientGeometryNeverRetiresButTwoStableUserSamplesPreserveTheUserResize() {
+        var proof = PublicBoundaryGeometryStability()
+        let record = geometryRecord()
+        let token = UUID()
+        let moved = SurfaceRect(x: 20, y: 40, width: 900, height: 700)
+        func observe(_ ax: SurfaceRect, cg: SurfaceRect? = nil, round: UInt64, time: Double) -> Bool {
+            proof.observe(record: record, sample: .init(pid: record.pid, launch: record.launch, window: record.window, frame: cg ?? ax),
+                axFrame: ax, ordinaryConfirmed: true, elementGeneration: token, desktopGeneration: 1, round: round, uptime: time)
+        }
+        let firstTransient = observe(moved, round: 1, time: 1)
+        let backAtApplied = observe(record.applied, round: 2, time: 1.65)
+        let movedAgain = observe(moved, round: 3, time: 2.3)
+        let inconsistentSystems = observe(moved, cg: record.applied, round: 4, time: 2.95)
+        let userFirst = observe(moved, round: 5, time: 3.6)
+        let sameRound = observe(moved, round: 5, time: 4)
+        let userStable = observe(moved, round: 6, time: 4.25)
+        #expect(!firstTransient && !backAtApplied && !movedAgain && !inconsistentSystems)
+        #expect(!userFirst && !sameRound && userStable)
+        // The proof does not mutate the journal's original or the user's frame.
+        #expect(record.original.width == 1470 && moved.width == 900)
+    }
+
+    @Test func userGeometryProofCannotCrossAnOverviewElementOrRecordGeneration() {
+        var proof = PublicBoundaryGeometryStability()
+        let record = geometryRecord()
+        let moved = SurfaceRect(x: 20, y: 40, width: 900, height: 700)
+        let firstElement = UUID(), secondElement = UUID()
+        func observe(_ item: PublicBoundaryRecord, token: UUID, desktop: UInt64, round: UInt64, time: Double,
+                     ordinary: Bool = true, birth: UInt64? = nil) -> Bool {
+            proof.observe(record: item, sample: .init(pid: item.pid, launch: birth ?? item.launch, window: item.window, frame: moved),
+                axFrame: moved, ordinaryConfirmed: ordinary, elementGeneration: token, desktopGeneration: desktop, round: round, uptime: time)
+        }
+        let first = observe(record, token: firstElement, desktop: 0, round: 1, time: 1)
+        let afterOverview = observe(record, token: firstElement, desktop: 1, round: 2, time: 1.65)
+        let changedElement = observe(record, token: secondElement, desktop: 1, round: 3, time: 2.3)
+        var changedRecord = record
+        changedRecord.pendingFrames = [record.original]
+        let changedJournal = observe(changedRecord, token: secondElement, desktop: 1, round: 4, time: 2.95)
+        let missingOrdinary = observe(changedRecord, token: secondElement, desktop: 1, round: 5, time: 3.6, ordinary: false)
+        let recycledPID = observe(changedRecord, token: secondElement, desktop: 1, round: 6, time: 4.25, birth: record.launch + 1)
+        let newFirst = observe(changedRecord, token: secondElement, desktop: 1, round: 7, time: 4.9)
+        let missedRound = observe(changedRecord, token: secondElement, desktop: 1, round: 9, time: 5.55)
+        let stable = observe(changedRecord, token: secondElement, desktop: 1, round: 10, time: 6.2)
+        #expect(!first && !afterOverview && !changedElement && !changedJournal && !missingOrdinary && !recycledPID)
+        #expect(!newFirst && !missedRound && stable)
+    }
+
+    @Test func alreadyOriginalGeometryAlsoNeedsTwoRoundsAndNeverOverridesAnAXConflict() {
+        var proof = PublicBoundaryGeometryStability()
+        let record = geometryRecord()
+        let token = UUID()
+        let areas = [record.original]
+        let sample = PublicBoundaryRecoverySample(pid: record.pid, launch: record.launch, window: record.window, frame: record.original)
+        func observe(_ ax: SurfaceRect?, ordinary: Bool = true, round: UInt64, time: Double) -> Bool {
+            proof.observeCompleted(record: record, sample: sample, readableAXFrame: ax, visibleAreas: areas,
+                ordinaryConfirmed: ordinary, elementGeneration: token, desktopGeneration: 1, round: round, uptime: time)
+        }
+        let transientOriginal = observe(record.original, round: 1, time: 1)
+        let conflictingAX = observe(record.applied, round: 2, time: 1.65)
+        let unknownFullscreen = observe(nil, ordinary: false, round: 3, time: 2.3)
+        let positiveAXOrdinaryButUnreadableFrame = observe(nil, round: 4, time: 2.95)
+        let repeatedSameRound = observe(nil, round: 4, time: 3.6)
+        let stableOriginal = observe(nil, round: 5, time: 3.6)
+        #expect(!transientOriginal && !conflictingAX && !unknownFullscreen)
+        #expect(!positiveAXOrdinaryButUnreadableFrame && !repeatedSameRound && stableOriginal)
+    }
+
+    @Test func delayedWindowServerAdjustmentEventuallyConfirmsWithoutLosingTheOriginal() throws {
+        var proof = PublicBoundaryGeometryStability()
+        let record = pendingAdjustmentRecord(), token = UUID()
+        func observe(_ cg: SurfaceRect?, round: UInt64, time: Double) -> PublicBoundaryRecord? {
+            proof.confirmApplied(record: record, preparedAdjustment: record,
+                sample: cg.map { .init(pid: record.pid, launch: record.launch, window: record.window, frame: $0) },
+                axFrame: record.applied, ordinaryConfirmed: true, elementGeneration: token,
+                desktopGeneration: 1, round: round, uptime: time)
+        }
+        // Reproduce AX accepting both writes while WindowServer still publishes
+        // the original frame. A later tick must revisit the pending journal even
+        // though the final frame no longer needs another boundary correction.
+        let lagging = observe(record.original, round: 1, time: 1)
+        let unavailable = observe(nil, round: 2, time: 1.65)
+        let firstFinal = observe(record.applied, round: 3, time: 2.3)
+        let repeatedSameRound = observe(record.applied, round: 3, time: 2.6)
+        let confirmed = try #require(observe(record.applied, round: 4, time: 2.95))
+        #expect(lagging == nil && unavailable == nil && firstFinal == nil && repeatedSameRound == nil)
+        #expect(confirmed.original == record.original && confirmed.applied == record.applied)
+        #expect(confirmed.id == record.id && confirmed.bundle == record.bundle && confirmed.pendingFrames.isEmpty)
+        #expect(!confirmed.owns(record.original) && !confirmed.owns(record.pendingFrames[1]))
+        let restarted = try JSONDecoder().decode(PublicBoundaryRecord.self, from: JSONEncoder().encode(confirmed))
+        #expect(restarted == confirmed && restarted.valid && restarted.owns(record.applied))
+    }
+
+    @Test func pendingAdjustmentNeverConfirmsAnIntermediateForeignOrUncertainFrame() {
+        let record = pendingAdjustmentRecord(), token = UUID()
+        let final = PublicBoundaryRecoverySample(pid: record.pid, launch: record.launch, window: record.window, frame: record.applied)
+        let intermediate = record.pendingFrames[1]
+        let cases: [(PublicBoundaryRecoverySample?, SurfaceRect, Bool)] = [
+            (nil, record.applied, true),
+            (.init(pid: record.pid + 1, launch: record.launch, window: record.window, frame: record.applied), record.applied, true),
+            (.init(pid: record.pid, launch: record.launch + 1, window: record.window, frame: record.applied), record.applied, true),
+            (.init(pid: record.pid, launch: record.launch, window: record.window + 1, frame: record.applied), record.applied, true),
+            (final, record.applied, false),
+            (final, intermediate, true),
+            (.init(pid: record.pid, launch: record.launch, window: record.window, frame: intermediate), intermediate, true),
+            (.init(pid: record.pid, launch: record.launch, window: record.window, frame: record.original), record.applied, true)
+        ]
+        #expect(record.owns(intermediate))
+        for (sample, ax, ordinary) in cases {
+            var proof = PublicBoundaryGeometryStability()
+            let first = proof.confirmApplied(record: record, preparedAdjustment: record, sample: final, axFrame: record.applied,
+                ordinaryConfirmed: true, elementGeneration: token, desktopGeneration: 1, round: 1, uptime: 1)
+            let rejected = proof.confirmApplied(record: record, preparedAdjustment: record, sample: sample, axFrame: ax,
+                ordinaryConfirmed: ordinary, elementGeneration: token, desktopGeneration: 1, round: 2, uptime: 1.65)
+            let newFirst = proof.confirmApplied(record: record, preparedAdjustment: record, sample: final, axFrame: record.applied,
+                ordinaryConfirmed: true, elementGeneration: token, desktopGeneration: 1, round: 3, uptime: 2.3)
+            #expect(first == nil && rejected == nil && newFirst == nil)
+        }
+    }
+
+    @Test func pendingAdjustmentConfirmationCannotCrossADesktopElementOrJournalChange() {
+        var proof = PublicBoundaryGeometryStability()
+        let record = pendingAdjustmentRecord(), firstElement = UUID(), secondElement = UUID()
+        func observe(_ value: PublicBoundaryRecord, token: UUID, desktop: UInt64, round: UInt64, time: Double) -> PublicBoundaryRecord? {
+            proof.confirmApplied(record: value, preparedAdjustment: value,
+                sample: .init(pid: value.pid, launch: value.launch, window: value.window, frame: value.applied),
+                axFrame: value.applied, ordinaryConfirmed: true, elementGeneration: token,
+                desktopGeneration: desktop, round: round, uptime: time)
+        }
+        let first = observe(record, token: firstElement, desktop: 1, round: 1, time: 1)
+        let overviewEnded = observe(record, token: firstElement, desktop: 2, round: 2, time: 1.65)
+        let changedElement = observe(record, token: secondElement, desktop: 2, round: 3, time: 2.3)
+        var changed = record
+        changed.pendingFrames = [record.original]
+        let changedJournal = observe(changed, token: secondElement, desktop: 2, round: 4, time: 2.95)
+        let missedRound = observe(changed, token: secondElement, desktop: 2, round: 6, time: 3.6)
+        let stable = observe(changed, token: secondElement, desktop: 2, round: 7, time: 4.25)
+        #expect(first == nil && overviewEnded == nil && changedElement == nil && changedJournal == nil && missedRound == nil)
+        #expect(stable?.pendingFrames.isEmpty == true)
+        // A system-overview invalidation requires a new pair even if the same
+        // frame/record is observed immediately afterward.
+        proof.reset()
+        let afterReset = observe(record, token: secondElement, desktop: 2, round: 8, time: 4.9)
+        #expect(afterReset == nil)
+    }
+
+    @Test func loadedOrRestoringRecordsCannotUseTheCurrentAdjustmentConfirmation() {
+        let record = pendingAdjustmentRecord(), token = UUID()
+        var restoration = record
+        restoration.prepareRecovery(from: record.applied, to: record.original)
+        let final = PublicBoundaryRecoverySample(pid: record.pid, launch: record.launch, window: record.window, frame: record.applied)
+        let cases: [(PublicBoundaryRecord, PublicBoundaryRecord?)] = [(record, nil), (restoration, record)]
+        for (item, prepared) in cases {
+            var proof = PublicBoundaryGeometryStability()
+            let first = proof.confirmApplied(record: item, preparedAdjustment: prepared, sample: final, axFrame: record.applied,
+                ordinaryConfirmed: true, elementGeneration: token, desktopGeneration: 1, round: 1, uptime: 1)
+            let second = proof.confirmApplied(record: item, preparedAdjustment: prepared, sample: final, axFrame: record.applied,
+                ordinaryConfirmed: true, elementGeneration: token, desktopGeneration: 1, round: 2, uptime: 1.65)
+            #expect(first == nil && second == nil)
+        }
+    }
+
+    private func pendingAdjustmentRecord() -> PublicBoundaryRecord {
+        .init(pid: 42, launch: 123456, window: 101, bundle: "test.boundary",
+              original: .init(x: 70, y: 103, width: 1400, height: 763),
+              applied: .init(x: 0, y: 103, width: 1224, height: 763),
+              pendingFrames: [.init(x: 70, y: 103, width: 1400, height: 763),
+                              .init(x: 70, y: 103, width: 1224, height: 763)])
+    }
+
+    private func geometryRecord() -> PublicBoundaryRecord {
+        .init(pid: 42, launch: 123456, window: 101, bundle: "test.boundary",
+              original: .init(x: 0, y: 33, width: 1470, height: 923),
+              applied: .init(x: 0, y: 33, width: 1224, height: 923))
+    }
+}
+
+/// The same production Host methods run against a small controllable worker:
+/// one ordinary window restores immediately, one remains temporarily unreadable.
+private actor SimulatedBoundaryRecoveryWorker: PublicBoundaryWorking {
+    struct Readback: Sendable {
+        let originalWindows: Set<String>
+        let pending: Set<String>
+        let adjustments: Int
+    }
+    private var gate = PublicBoundaryRecoveryGate()
+    private var pending: Set<String> = ["first", "second"]
+    private var originalWindows = Set<String>()
+    private var adjustments = 0
+    private var secondAccessible = false
+    private var journalBlocked = false
+    private var desktop = MissionControlVisibility.ordinary
+    private var desktopGate = PublicBoundaryDesktopGate()
+
+    func allowSecondWindow() { secondAccessible = true }
+    func setJournalBlocked(_ value: Bool) { journalBlocked = value }
+    func setDesktop(_ value: MissionControlVisibility) { desktop = value }
+    func readback() -> Readback { .init(originalWindows: originalWindows, pending: pending, adjustments: adjustments) }
+
+    func tick(processes: [PublicBoundaryProcess], reservation: PublicBoundaryReservation?, visibleAreas: [SurfaceRect],
+              enabled: Bool, preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
+        guard let adjust = gate.allowsAdjustment(enabled: enabled, preferenceRevision: preferenceRevision) else {
+            return report(trusted: trusted)
+        }
+        if trusted && ordinaryDesktop() {
+            if adjust {
+                adjustments += originalWindows.count
+                pending.formUnion(originalWindows)
+                originalWindows.removeAll()
+            } else { restoreAccessibleWindows() }
+        }
+        return report(trusted: trusted)
+    }
+
+    func finish(processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect],
+                preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
+        gate.beginRecovery(preferenceRevision: preferenceRevision)
+        if trusted && ordinaryDesktop() { restoreAccessibleWindows() }
+        return report(trusted: trusted)
+    }
+
+    private func restoreAccessibleWindows() {
+        for key in pending where key == "first" || secondAccessible {
+            pending.remove(key); originalWindows.insert(key)
+        }
+    }
+
+    private func ordinaryDesktop() -> Bool {
+        desktopGate.observe((desktop, "controlled-worker", 1, 1.01), now: 1.02)
+    }
+
+    private func report(trusted: Bool) -> PublicBoundaryReport {
+        let message = desktop != .ordinary ? PublicBoundaryRecoveryReason.desktopUnavailable.message(count: pending.count) :
+            journalBlocked ? "窗口恢复记录尚未确认保存。" :
+            !trusted ? "等待辅助功能授权，以恢复尚未还原的窗口。" :
+            pending.isEmpty ? "窗口已还原。" : PublicBoundaryRecoveryReason.inaccessible.message(count: pending.count)
+        return .init(managed: pending.count, pending: pending.count, message: message, recoveryBlocked: journalBlocked)
+    }
+}

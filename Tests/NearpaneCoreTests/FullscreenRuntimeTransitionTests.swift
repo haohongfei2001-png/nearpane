@@ -19,6 +19,27 @@ struct FullscreenRuntimeTransitionTests {
         return state
     }
 
+    @Test func unavailableFirstReadDoesNotSuppressOrdinaryToolsOrReleaseKnownFullscreen() {
+        var fresh = FullscreenTransitionCoordinator()
+        let firstUnavailable = fresh.observe(nil, uptime: 100)
+        #expect(!firstUnavailable)
+        #expect(fresh.phase == .ordinary && !fresh.permitsTool(at: 100))
+        let firstUnknown = fresh.observe(sample(1, .unknown), uptime: 101)
+        #expect(!firstUnknown)
+        #expect(fresh.phase == .ordinary && !fresh.toolsOpen)
+
+        // The same missing permission after a witnessed native presentation
+        // revokes its overlay without claiming that the user returned to a desktop.
+        var native = enter()
+        native.clickStatusStrip()
+        let nativeUnavailable = native.observe(nil, uptime: 102)
+        #expect(!nativeUnavailable)
+        #expect(native.phase == .native && !native.toolsOpen && !native.permitsTool(at: 102))
+        let nativeUnknown = native.observe(sample(3, .unknown), uptime: 103)
+        #expect(!nativeUnknown)
+        #expect(native.phase == .native)
+    }
+
     @Test func toolSelectionIsExplicitAndOnlyAnIntactReturnEmitsASingleSourceWitness() {
         var state = enter()
         #expect(!state.toolsOpen && state.permitsTool(at: 101))

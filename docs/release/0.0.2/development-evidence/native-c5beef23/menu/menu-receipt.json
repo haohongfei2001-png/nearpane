@@ -1,0 +1,30 @@
+{
+  "checks" : [
+    {
+      "name" : "menu-only-authenticated-session",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "error" : "The native status-button crop does not contain Nearpane's installed glyph; visibility or menu-bar placement is unconfirmed"
+      },
+      "name" : "native-menu-icon-geometry-privacy-and-glyph",
+      "passed" : false
+    }
+  ],
+  "composited" : false,
+  "error" : "The native status-button crop does not contain Nearpane's installed glyph; visibility or menu-bar placement is unconfirmed",
+  "matrixChecksRun" : false,
+  "menuInteractionTested" : false,
+  "pictures" : [
+
+  ],
+  "privacy" : "Only the measured status-button rectangle; opaque owned backdrop and signed menu strip; an exact live Apple Screenshot cover may defer to the private crop's glyph check; unknown covers remain refused; no whole-overlay zero-alpha claim",
+  "productChecksRun" : false,
+  "profile" : "Nonce-bound disposable host; no product, Dock, display or appearance preferences changed",
+  "renderFallback" : false,
+  "schema" : 1,
+  "scope" : "MENU_ICON_ONLY",
+  "sourceCommit" : "c5beef23271085d1608b7901da2d30a40e24465e",
+  "status" : "FAIL"
+}

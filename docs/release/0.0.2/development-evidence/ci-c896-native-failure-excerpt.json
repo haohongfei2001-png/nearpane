@@ -1,0 +1,285 @@
+{
+  "schema": 1,
+  "sourceCommit": "c8969055c99bb985426e6f764a71ba21f9d6190f",
+  "status": "FAIL",
+  "error": "Target must be an independent regular application with this session and source identity",
+  "emptyDesktop": {
+    "beforeExit": {
+      "captureSelection": "idle",
+      "emptyDesktopDisplayIDs": [],
+      "emptyDesktopProofPresent": true,
+      "fixtureFullscreenSet": false,
+      "missionControl": "ordinary",
+      "missionControlEvidence": "signedDockAXListWithoutMC",
+      "observation": "native",
+      "observedWindow": {
+        "number": 36,
+        "pid": 18625,
+        "processBirth": 1796144518371809
+      },
+      "ordinaryPanelVisible": false,
+      "ownedTarget": {
+        "activationPolicy": 0,
+        "bundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+        "bundleIsApplication": true,
+        "display": "EEBC8EBB-1747-4179-8CB3-7038F756154C",
+        "hostRunningApplicationBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+        "nativeFullscreen": true,
+        "phase": "fullscreen",
+        "pid": 18625,
+        "selfRunningApplicationBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+        "sourceRevision": "c8969055c99bb985426e6f764a71ba21f9d6190f",
+        "windowNumber": 36
+      },
+      "panel": {
+        "controls": [
+          {
+            "frame": "{{980, 655}, {32, 32}}",
+            "id": "np.fullscreen.open.lyrics",
+            "role": "AXButton"
+          },
+          {
+            "frame": "{{974, 649}, {44, 82}}",
+            "id": "np.fullscreen.rail",
+            "role": "AXGroup"
+          },
+          {
+            "frame": "{{980, 693}, {32, 32}}",
+            "id": "np.fullscreen.open.capture",
+            "role": "AXButton"
+          }
+        ],
+        "frame": "{{974, 649}, {44, 82}}",
+        "number": 64
+      },
+      "provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
+      "snapshot": {
+        "accessibility": "available",
+        "emptyDesktopDiagnostic": {
+          "reasons": {
+            "blockingSurfaceCount": "1",
+            "comparison": "rawInventoriesMatch",
+            "first.rowCount": "5",
+            "first.status": "complete",
+            "readerGate": "eligible",
+            "screenshotOwner": "beforeUnavailable",
+            "second.rowCount": "5",
+            "second.status": "complete"
+          },
+          "surfaces": [
+            {
+              "alpha": 1,
+              "displayID": "EEBC8EBB-1747-4179-8CB3-7038F756154C",
+              "frame": {
+                "height": 768,
+                "width": 1024,
+                "x": 0,
+                "y": 0
+              },
+              "index": 4,
+              "layer": 0,
+              "number": 36,
+              "pid": 18625,
+              "read": "both",
+              "reason": "intersectingLayerZero",
+              "sharing": 1
+            }
+          ],
+          "truncated": false
+        },
+        "freshness": "fresh",
+        "nativeFresh": true,
+        "population": "workWindows",
+        "revision": 29,
+        "sampleAge": 0.04449287500005994,
+        "sampleDuration": 0.01519258333325979,
+        "spaces": "disabled",
+        "structurallyValid": true,
+        "targetDisplayWindowCount": 1,
+        "targetWindowInWorkInventory": true,
+        "topologyConsistent": true,
+        "windowCount": 1,
+        "windowEvidence": [
+          {
+            "assignedToTargetDisplay": true,
+            "confidence": "corroboratedMetadata",
+            "elementKnown": true,
+            "frontToBack": 0,
+            "fullScreen": true,
+            "minimized": false,
+            "number": 36,
+            "ownedTarget": true,
+            "pid": 18625,
+            "presentation": "confirmed",
+            "processBirthKnown": true,
+            "standardNumberMatches": true
+          }
+        ],
+        "windowEvidenceTruncated": false,
+        "windowLimitReached": false
+      },
+      "trayIssue": "none"
+    },
+    "requested": true,
+    "scope": "Real second native-fullscreen exit to a positively observed empty desktop; same production provider and panels",
+    "status": "FAIL"
+  },
+  "lastObservedState": {
+    "captureSelection": "idle",
+    "emptyDesktopDisplayIDs": [],
+    "emptyDesktopProofPresent": true,
+    "fixtureFullscreenSet": false,
+    "missionControl": "ordinary",
+    "missionControlEvidence": "signedDockAXListWithoutMC",
+    "observation": "unknown",
+    "ordinaryPanelVisible": false,
+    "ownedTarget": {
+      "activationPolicy": 0,
+      "bundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+      "bundleIsApplication": true,
+      "display": "EEBC8EBB-1747-4179-8CB3-7038F756154C",
+      "hostRunningApplicationBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+      "nativeFullscreen": false,
+      "phase": "ordinary",
+      "pid": 18625,
+      "selfRunningApplicationBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+      "sourceRevision": "c8969055c99bb985426e6f764a71ba21f9d6190f",
+      "windowNumber": 36
+    },
+    "provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
+    "snapshot": {
+      "accessibility": "available",
+      "emptyDesktopDiagnostic": {
+        "reasons": {
+          "blockingSurfaceCount": "1",
+          "comparison": "rawInventoriesMatch",
+          "first.rowCount": "5",
+          "first.status": "complete",
+          "readerGate": "eligible",
+          "screenshotOwner": "beforeUnavailable",
+          "second.rowCount": "5",
+          "second.status": "complete"
+        },
+        "surfaces": [
+          {
+            "alpha": 1,
+            "displayID": "EEBC8EBB-1747-4179-8CB3-7038F756154C",
+            "frame": {
+              "height": 768,
+              "width": 1024,
+              "x": 0,
+              "y": 0
+            },
+            "index": 4,
+            "layer": 20,
+            "number": 6,
+            "pid": 350,
+            "read": "both",
+            "reason": "coveringNonzeroLayer",
+            "sharing": 1
+          }
+        ],
+        "truncated": false
+      },
+      "freshness": "fresh",
+      "nativeFresh": true,
+      "population": "workWindows",
+      "revision": 41,
+      "sampleAge": 1.0618555416666595,
+      "sampleDuration": 0.008363874999986365,
+      "spaces": "disabled",
+      "structurallyValid": true,
+      "targetDisplayWindowCount": 0,
+      "targetWindowInWorkInventory": false,
+      "topologyConsistent": true,
+      "windowCount": 0,
+      "windowEvidence": [],
+      "windowEvidenceTruncated": false,
+      "windowLimitReached": false
+    },
+    "trayIssue": "none"
+  },
+  "checksCount": 104,
+  "passedCheckCount": 103,
+  "failureChecks": [
+    {
+      "detail": {
+        "captureSelection": "idle",
+        "emptyDesktopDisplayIDs": [],
+        "emptyDesktopProofPresent": true,
+        "fixtureFullscreenSet": false,
+        "missionControl": "ordinary",
+        "missionControlEvidence": "signedDockAXListWithoutMC",
+        "observation": "unknown",
+        "ordinaryPanelVisible": false,
+        "ownedTarget": {
+          "activationPolicy": 0,
+          "bundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+          "bundleIsApplication": true,
+          "display": "EEBC8EBB-1747-4179-8CB3-7038F756154C",
+          "hostRunningApplicationBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+          "nativeFullscreen": false,
+          "phase": "ordinary-hidden",
+          "pid": 18625,
+          "selfRunningApplicationBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+          "sourceRevision": "c8969055c99bb985426e6f764a71ba21f9d6190f",
+          "windowNumber": 36
+        },
+        "provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
+        "snapshot": {
+          "accessibility": "available",
+          "emptyDesktopDiagnostic": {
+            "reasons": {
+              "blockingSurfaceCount": "1",
+              "comparison": "rawInventoriesMatch",
+              "first.rowCount": "5",
+              "first.status": "complete",
+              "readerGate": "eligible",
+              "screenshotOwner": "beforeUnavailable",
+              "second.rowCount": "5",
+              "second.status": "complete"
+            },
+            "surfaces": [
+              {
+                "alpha": 1,
+                "displayID": "EEBC8EBB-1747-4179-8CB3-7038F756154C",
+                "frame": {
+                  "height": 768,
+                  "width": 1024,
+                  "x": 0,
+                  "y": 0
+                },
+                "index": 4,
+                "layer": 20,
+                "number": 6,
+                "pid": 350,
+                "read": "both",
+                "reason": "coveringNonzeroLayer",
+                "sharing": 1
+              }
+            ],
+            "truncated": false
+          },
+          "freshness": "fresh",
+          "nativeFresh": true,
+          "population": "workWindows",
+          "revision": 41,
+          "sampleAge": 0.004559083333333547,
+          "sampleDuration": 0.008363874999986365,
+          "spaces": "disabled",
+          "structurallyValid": true,
+          "targetDisplayWindowCount": 0,
+          "targetWindowInWorkInventory": false,
+          "topologyConsistent": true,
+          "windowCount": 0,
+          "windowEvidence": [],
+          "windowEvidenceTruncated": false,
+          "windowLimitReached": false
+        },
+        "trayIssue": "none"
+      },
+      "name": "failure-context-before-target-cleanup",
+      "passed": false
+    }
+  ]
+}

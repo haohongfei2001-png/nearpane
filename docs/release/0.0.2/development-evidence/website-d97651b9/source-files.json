@@ -1,0 +1,29 @@
+{
+  "sourceCommit": "d97651b98f2e50aa0a4a6edd3ffc625da5652237",
+  "baseline": "c5beef23271085d1608b7901da2d30a40e24465e",
+  "sha256": {
+    "website/CNAME": "56110e9463bf79b8c464aab5c9da86fbc0e10b2b26b1a33c8938075340abac6a",
+    "website/README.md": "6dd54c9d770f25e866571d5d957b756f64bd4b80b619df1c05ce5e6316316906",
+    "website/assets/app.js": "7b9666136ed58e8e1abec1635ea20860397a81a633c1b2b6924f0baddfeab256",
+    "website/assets/favicon.svg": "d98e78c8f46c5a27f23d625d05d08b6808dd7ca2413d66a2791cc56c2de439ff",
+    "website/assets/music/desktop-controls.webp": "d629d0d575a45878b92f3f535ee98159b30218ee6d009fbba82a5e11cc761995",
+    "website/assets/music/desktop-reading.webp": "9127137ab41fb2b80855f4e88a116312cd90e0f85e9c9de9eb1c7d6536838d01",
+    "website/assets/music/provenance.json": "2fabfa9af0bbbe6bfa659c97e01eac926198d75f3ac1c220845c1a4111482313",
+    "website/assets/release.js": "9f406898d39bcb9fe96c8e9111c69e60269dfae535f48300ed46c7eb2b9efe9d",
+    "website/assets/spaces/space-build.webp": "2103b7f108ef49116d077926f54f59418116234d8a6858802cbf6777751a62b1",
+    "website/assets/spaces/space-design.webp": "b881efe3f67c4c436eb40aaa82520a540ba501553eddaa25d16055d90d35a940",
+    "website/assets/spaces/space-study.webp": "48cb1dafa986813e4b3d48df4265251a76ba53735e6385576d03438e80d55d3e",
+    "website/assets/spaces/space-writing.webp": "85d6f455d44113fc94029820fbd8196c6df9ffd80e085b58d29754744a90d081",
+    "website/assets/styles.css": "d52134cf5694c931c133efb3e114089d76eb4942f8cb57c53ed61d73c78eb015",
+    "website/credits.html": "eb7042f253a9dffcb770ac99a322de13241466ee4210acdfab9910c8d2652cc1",
+    "website/help.html": "08406cbe2dbd2722ccaa7ef8e58c14b3de833dcb1c0cb2b7fe98894c82b420f6",
+    "website/index.html": "1ab0dd41b498058e2d75c27ceb97d930098b9880b12e15b9a6b6daf6ca7b3856",
+    "website/privacy.html": "84ed7adbd05e6dad7765c9f86d64fa694fe732c125d72a4f40d8120e8045d407",
+    "website/release-notes.html": "b8928d77d654203db3923ee431d4bdfeb2058f1732c9c36af802e96efdf941dc",
+    "website/release.json": "7e58ea7e1d58559322df71f8a86605bf4daaf3ccd7b51b0c65ee1d4d2c8a7aa2",
+    "website/tests/browser.cjs": "4734feecc25ac1eb92a734715616329bd3714b27a462057faa80315f942e2497",
+    "website/tests/release.test.mjs": "094cc474c4544dd3cedac0601f14614f9c5b6e2aa9b5c0f1f8cddcfd077d9c59",
+    "website/updates/nearpane/appcast.xml": "2bb4bab0407122c5814fcd139dff2f901f6a42aae13f55a68e61c622c579a48f"
+  },
+  "scope": "authored local website; manifest/feed unchanged; no deployment"
+}

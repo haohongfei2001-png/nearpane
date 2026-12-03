@@ -98,6 +98,20 @@ class NativeFullscreenController(unittest.TestCase):
         expanded["details"][-1]["role"] = "AXButton"
         self.assertFalse(overlay["controls_match"](expanded, expanded=True, required_shared=required))
 
+    def test_current_rail_requires_its_marker_and_the_shared_expanded_controls(self):
+        def labels(*ids):
+            return {"controls": list(ids), "details": [dict(id=i, role="AXButton", enabled=True, actions=["AXPress"]) for i in ids]}
+        capture, lyrics = overlay["RAIL_ENTRIES"][:2]
+        rail = labels(overlay["RAIL"], capture, lyrics)
+        self.assertEqual(overlay["entry_control"](rail), capture)
+        self.assertFalse(overlay["controls_match"](labels(capture), expanded=False, open_control=capture, rail=True))
+        self.assertFalse(overlay["controls_match"](labels(overlay["RAIL"], capture, overlay["CLOSE"]), expanded=False, open_control=capture, rail=True))
+        full = labels(overlay["CLOSE"], "tray-content")
+        full["details"][-1]["role"] = "AXGroup"
+        self.assertTrue(overlay["controls_match"](full, expanded=True, open_control=capture, rail=True, required_shared=("tray-content",)))
+        full["controls"].append(lyrics)
+        self.assertFalse(overlay["controls_match"](full, expanded=True, open_control=capture, rail=True))
+
     def test_overlay_result_alone_cannot_certify_panel_return_or_focus(self):
         result=dict(result="observed", ordinaryPanelReturn={"phase":"ordinaryReturned"},
                     normalHostDrain=True, postExitDomainUnchanged=True)

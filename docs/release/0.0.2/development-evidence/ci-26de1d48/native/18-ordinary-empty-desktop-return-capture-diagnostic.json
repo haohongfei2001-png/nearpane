@@ -1,0 +1,155 @@
+{
+  "after" : {
+    "alpha" : 1,
+    "appKitFrame" : "{{778, 481}, {240, 252}}",
+    "appKitMatchesQuartzWithinOnePoint" : true,
+    "backingScale" : 1,
+    "contentBounds" : "{{0, 0}, {240, 252}}",
+    "contentViewIdentity" : "ObjectIdentifier(0x000000096a47d680)",
+    "contentViewMatchesInitial" : true,
+    "expectedQuartzFrame" : "{{778, 35}, {240, 252}}",
+    "ownedWindowServerMatches" : 1,
+    "quartzAlpha" : 1,
+    "quartzFrame" : "{{778, 35}, {240, 252}}",
+    "quartzLayer" : 3,
+    "quartzSharingState" : 1,
+    "sharingType" : 1,
+    "visible" : true,
+    "windowLevel" : 3,
+    "windowNumber" : 42
+  },
+  "before" : {
+    "alpha" : 1,
+    "appKitFrame" : "{{778, 481}, {240, 252}}",
+    "appKitMatchesQuartzWithinOnePoint" : true,
+    "backingScale" : 1,
+    "contentBounds" : "{{0, 0}, {240, 252}}",
+    "contentViewIdentity" : "ObjectIdentifier(0x000000096a47d680)",
+    "contentViewMatchesInitial" : true,
+    "expectedQuartzFrame" : "{{778, 35}, {240, 252}}",
+    "ownedWindowServerMatches" : 1,
+    "quartzAlpha" : 1,
+    "quartzFrame" : "{{778, 35}, {240, 252}}",
+    "quartzLayer" : 3,
+    "quartzSharingState" : 1,
+    "sharingType" : 1,
+    "visible" : true,
+    "windowLevel" : 3,
+    "windowNumber" : 42
+  },
+  "configuration" : {
+    "captureResolution" : 0,
+    "height" : 252,
+    "ignoreShadowsSingleWindow" : true,
+    "scalesToFit" : true,
+    "showsCursor" : false,
+    "width" : 240
+  },
+  "configurationDefaults" : {
+    "captureResolution" : 0,
+    "height" : 1080,
+    "ignoreShadowsSingleWindow" : true,
+    "scalesToFit" : false,
+    "showsCursor" : true,
+    "width" : 1920
+  },
+  "hasVisiblePixels" : true,
+  "image" : {
+    "bitsPerPixel" : 32,
+    "bytesPerRow" : 1024,
+    "height" : 252,
+    "width" : 240
+  },
+  "immediatelyBeforeCapture" : {
+    "alpha" : 1,
+    "appKitFrame" : "{{778, 481}, {240, 252}}",
+    "appKitMatchesQuartzWithinOnePoint" : true,
+    "backingScale" : 1,
+    "contentBounds" : "{{0, 0}, {240, 252}}",
+    "contentViewIdentity" : "ObjectIdentifier(0x000000096a47d680)",
+    "contentViewMatchesInitial" : true,
+    "expectedQuartzFrame" : "{{778, 35}, {240, 252}}",
+    "ownedWindowServerMatches" : 1,
+    "quartzAlpha" : 1,
+    "quartzFrame" : "{{778, 35}, {240, 252}}",
+    "quartzLayer" : 3,
+    "quartzSharingState" : 1,
+    "sharingType" : 1,
+    "visible" : true,
+    "windowLevel" : 3,
+    "windowNumber" : 42
+  },
+  "initialContentViewIdentity" : "ObjectIdentifier(0x000000096a47d680)",
+  "initialWindow" : {
+    "alpha" : 1,
+    "appKitFrame" : "{{778, 481}, {240, 252}}",
+    "backingScale" : 1,
+    "contentBounds" : "{{0, 0}, {240, 252}}",
+    "contentViewIdentity" : "ObjectIdentifier(0x000000096a47d680)",
+    "contentViewMatchesInitial" : true,
+    "sharingType" : 1,
+    "visible" : true,
+    "windowLevel" : 3,
+    "windowNumber" : 42
+  },
+  "method" : "WindowServer SCScreenshotManager",
+  "name" : "18-ordinary-empty-desktop-return",
+  "ownedScreenCaptureKitMatches" : 1,
+  "ownerPID" : 28204,
+  "phase" : "completed",
+  "pixelPredicates" : {
+    "heightEqualsConfiguration" : true,
+    "heightGreaterThanTwenty" : true,
+    "widthEqualsConfiguration" : true,
+    "widthGreaterThanTwenty" : true
+  },
+  "pixelStatistics" : {
+    "alphaOpaquePixels" : 57764,
+    "alphaPositivePixels" : 58552,
+    "alphaZeroPixels" : 1928,
+    "channelMax" : [
+      255,
+      255,
+      255,
+      255
+    ],
+    "channelMin" : [
+      0,
+      0,
+      0,
+      0
+    ],
+    "decodedFormat" : "premultiplied RGBA8, byteOrder32Big",
+    "totalPixels" : 60480
+  },
+  "qualification" : "VISUAL_REVIEW_PENDING",
+  "renderFallback" : false,
+  "schema" : 1,
+  "scope" : "Owned fixture window only; diagnostic pixels are not accepted visual evidence",
+  "screenCaptureKitFilter" : {
+    "contentPixelsHigh" : 252,
+    "contentPixelsWide" : 240,
+    "contentRect" : "{{778, 35}, {240, 252}}",
+    "pointPixelScale" : 1
+  },
+  "screenCaptureKitSource" : {
+    "frame" : "{{778, 35}, {240, 252}}",
+    "matchesBeforeQuartzWithinOnePoint" : true,
+    "onScreen" : true,
+    "ownerPID" : 28204,
+    "windowNumber" : 42
+  },
+  "statePredicates" : {
+    "allStatePredicates" : true,
+    "appKitFrameExactlyUnchanged" : true,
+    "backingScaleUnchanged" : true,
+    "quartzFrameUnchangedWithinOnePoint" : true,
+    "sharingTypeUnchanged" : true,
+    "windowNumberUnchanged" : true
+  },
+  "status" : "CAPTURE_CHECKS_PASSED",
+  "validatedImage" : {
+    "file" : "18-ordinary-empty-desktop-return.png",
+    "sha256" : "f4c3d844397c8c6b49277468237911b7f9f739c6302b5d215c2d7bd18ba1c1ec"
+  }
+}

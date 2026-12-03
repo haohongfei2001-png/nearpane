@@ -1146,6 +1146,30 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
+    @Test func settingsAuthorizationExcludesHeadlessBrowsersWithoutGuessingBetweenInteractiveInstances() throws {
+        func candidate(_ pid: pid_t, _ arguments: [String]?) -> TrayPermissionBrowserSelection.Candidate {
+            .init(identity: PermissionBrowserIdentity(pid: pid, launched: Date(timeIntervalSince1970: Double(pid))),
+                  headless: arguments.map(TrayPermissionBrowserSelection.hasHeadlessSwitch))
+        }
+        let headless = candidate(82376, ["Chrome", "--headless=new", "--remote-debugging-port=9333"])
+        let interactive = candidate(87774, ["Chrome", "--no-startup-window"])
+        let secondInteractive = candidate(87775, ["Chrome", "--user-data-dir=another-profile"])
+        #expect(TrayPermissionBrowserSelection.select([headless, interactive], foregroundPID: 34446) == interactive.identity)
+        #expect(TrayPermissionBrowserSelection.select([headless], foregroundPID: 34446) == nil)
+        #expect(TrayPermissionBrowserSelection.select([interactive, secondInteractive], foregroundPID: 34446) == nil)
+        #expect(TrayPermissionBrowserSelection.select([interactive, secondInteractive], foregroundPID: 87774) == interactive.identity)
+        #expect(TrayPermissionBrowserSelection.select([candidate(82376, nil), interactive], foregroundPID: 34446) == nil)
+
+        // An environment value or an argument after "--" must not masquerade as a launch switch.
+        var argc: Int32 = 2
+        var raw = withUnsafeBytes(of: &argc) { Array($0) }
+        raw += Array("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\0\0Chrome\0--no-startup-window\0EXAMPLE=--headless=new\0".utf8)
+        let arguments = try #require(TrayPermissionBrowserSelection.launchArguments(raw))
+        #expect(arguments == ["Chrome", "--no-startup-window"])
+        #expect(!TrayPermissionBrowserSelection.hasHeadlessSwitch(arguments))
+        #expect(!TrayPermissionBrowserSelection.hasHeadlessSwitch(["Chrome", "--", "--headless=new"]))
+    }
+
     @Test func attachmentSettingsRequestsSystemConsentOnlyAfterAnUndecidedPassiveCheck() async {
         actor Checker: AutomationPermissionChecking {
             let current: AutomationPermissionState

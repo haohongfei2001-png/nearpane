@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-01T17:58:31.522264+00:00",
+  "repository": "haohongfei2001-png/nearpane",
+  "sourceRevision": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "createdByThisOperation": true,
+  "releaseID": 465164869,
+  "tag": "nearpane-engineering-0.0.2-107-26de1d48713d",
+  "targetCommitish": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "draft": true,
+  "prerelease": true,
+  "publishedAt": null,
+  "createdAt": "2026-12-01T17:53:50Z",
+  "assets": [
+    {
+      "id": 818558823,
+      "name": "Nearpane-0.0.2-107-arm64.dmg",
+      "size": 28744028,
+      "state": "uploaded",
+      "digest": "sha256:6027a3e2dc7656c9faaa9a9645724ad06c18124440863c10dee81cf5f90a2555",
+      "created_at": "2026-12-01T17:53:52Z",
+      "updated_at": "2026-12-01T17:56:52Z"
+    },
+    {
+      "id": 818558828,
+      "name": "Nearpane-0.0.2-107-arm64.zip",
+      "size": 24829981,
+      "state": "uploaded",
+      "digest": "sha256:386612075144cfdc11b9322fabcf32c51f35daea82950921f2560d6a5a938b23",
+      "created_at": "2026-12-01T17:53:52Z",
+      "updated_at": "2026-12-01T17:56:21Z"
+    },
+    {
+      "id": 818558807,
+      "name": "Nearpane-0.0.2-107-lyrics.zip",
+      "size": 66054,
+      "state": "uploaded",
+      "digest": "sha256:5357bde1b8768384aef0cbff42312596d5f29c4343879c7abc4a198be76751cf",
+      "created_at": "2026-12-01T17:53:51Z",
+      "updated_at": "2026-12-01T17:53:52Z"
+    },
+    {
+      "id": 818558829,
+      "name": "Nearpane-0.0.2-107-riftlet.zip",
+      "size": 284535,
+      "state": "uploaded",
+      "digest": "sha256:47266e65142f22b181de7d373ed96410983830764228b2a08558c59ed65bd912",
+      "created_at": "2026-12-01T17:53:52Z",
+      "updated_at": "2026-12-01T17:53:55Z"
+    },
+    {
+      "id": 818558826,
+      "name": "OfficialModules.json",
+      "size": 1290,
+      "state": "uploaded",
+      "digest": "sha256:3f7d328b757eaa5519858340d835b3c73121fccf3400b38ff78f35236d522e83",
+      "created_at": "2026-12-01T17:53:52Z",
+      "updated_at": "2026-12-01T17:53:52Z"
+    },
+    {
+      "id": 818560159,
+      "name": "package-verification.json",
+      "size": 4910,
+      "state": "uploaded",
+      "digest": "sha256:b87e0e2213c7926afe5a575ae5ae2486ed14453414d942ae62b77b3485bf2f84",
+      "created_at": "2026-12-01T17:54:11Z",
+      "updated_at": "2026-12-01T17:54:11Z"
+    },
+    {
+      "id": 818560150,
+      "name": "SHA256SUMS",
+      "size": 383,
+      "state": "uploaded",
+      "digest": "sha256:44b10dc99c3a587b8d11106bd3f8bf599670c1453fb3a1d8e1711405551f6915",
+      "created_at": "2026-12-01T17:54:10Z",
+      "updated_at": "2026-12-01T17:54:11Z"
+    }
+  ],
+  "metadataResponseSHA256": "0ed06dc9b4c45e96630c224434ded60ab9986a043bdd6c7caaf5bca8cd6ab130",
+  "releaseDecision": "HOLD",
+  "scope": "Private engineering archive only. Music correction pending; no clean-install dispatch, formal Release, public module publication, website or appcast mutation.",
+  "cleanInstallDispatched": false,
+  "cleanInstallDeferral": "Root instructed that new music seek fix requires a rebuilt final candidate; do not duplicate fresh install now.",
+  "lookupLimitation": "The draft exists and gh release create exited 0, but GET releases/tags/<engineering-tag> returned 404. Used the unique authenticated releases listing ID, then read GET releases/465164869; no second create or re-upload."
+}

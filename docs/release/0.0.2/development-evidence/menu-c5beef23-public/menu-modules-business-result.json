@@ -1,0 +1,592 @@
+{
+  "bounds": [
+    275,
+    149,
+    920,
+    692
+  ],
+  "bundleID": "com.holdsnow.nearpane.alpha",
+  "bundlePath": "/tmp/nearpane-public-0.0.2-107-c5beef232710/Nearpane.app",
+  "command": "tree",
+  "issued": false,
+  "nodes": [
+    {
+      "actions": [
+        "AXRaise"
+      ],
+      "bounds": [
+        275,
+        149,
+        920,
+        692
+      ],
+      "depth": 0,
+      "description": "",
+      "identifier": "nearpane-main-window",
+      "index": 0,
+      "parent": null,
+      "role": "AXWindow",
+      "title": "Nearpane"
+    },
+    {
+      "actions": [],
+      "bounds": [
+        275,
+        181,
+        920,
+        660
+      ],
+      "depth": 1,
+      "description": "",
+      "identifier": "",
+      "index": 1,
+      "parent": 0,
+      "role": "AXGroup",
+      "title": ""
+    },
+    {
+      "actions": [],
+      "bounds": [
+        295,
+        205,
+        20,
+        15.5
+      ],
+      "depth": 2,
+      "description": "右半部分带实心内嵌块的矩形",
+      "enabled": true,
+      "identifier": "rectangle.righthalf.inset.filled",
+      "index": 2,
+      "parent": 1,
+      "role": "AXImage",
+      "title": ""
+    },
+    {
+      "actions": [],
+      "bounds": [
+        325,
+        203,
+        69.5,
+        19
+      ],
+      "depth": 2,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 3,
+      "parent": 1,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "Nearpane"
+    },
+    {
+      "actions": [],
+      "bounds": [
+        487,
+        207,
+        42,
+        26
+      ],
+      "depth": 2,
+      "description": "模块",
+      "enabled": true,
+      "identifier": "",
+      "index": 4,
+      "parent": 1,
+      "role": "AXHeading",
+      "title": ""
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        285,
+        242,
+        164,
+        38
+      ],
+      "depth": 2,
+      "description": "模块",
+      "enabled": true,
+      "identifier": "main-nav-modules",
+      "index": 5,
+      "parent": 1,
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        285,
+        284,
+        164,
+        38
+      ],
+      "depth": 2,
+      "description": "仓库",
+      "enabled": true,
+      "identifier": "main-nav-library",
+      "index": 6,
+      "parent": 1,
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        285,
+        326,
+        164,
+        38
+      ],
+      "depth": 2,
+      "description": "设置",
+      "enabled": true,
+      "identifier": "main-nav-settings",
+      "index": 7,
+      "parent": 1,
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "actions": [
+        "AXScrollLeftByPage",
+        "AXScrollRightByPage",
+        "AXScrollUpByPage",
+        "AXScrollDownByPage"
+      ],
+      "bounds": [
+        275,
+        401,
+        184,
+        391
+      ],
+      "depth": 2,
+      "description": "Nearpane 页面导航",
+      "identifier": "",
+      "index": 8,
+      "parent": 1,
+      "role": "AXScrollArea",
+      "title": ""
+    },
+    {
+      "actions": [],
+      "bounds": [
+        295,
+        401,
+        33,
+        14
+      ],
+      "depth": 3,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 9,
+      "parent": 8,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "已启用"
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        285,
+        425,
+        164,
+        32
+      ],
+      "depth": 3,
+      "description": "歌词",
+      "enabled": true,
+      "identifier": "main-module-nav-com.holdsnow.nearpane.lyrictile",
+      "index": 10,
+      "parent": 8,
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "actions": [],
+      "bounds": [
+        293,
+        810,
+        75.5,
+        13
+      ],
+      "depth": 2,
+      "description": "",
+      "identifier": "settings-installed-version",
+      "index": 11,
+      "parent": 1,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "版本 0.0.2（107）"
+    },
+    {
+      "actions": [],
+      "bounds": [
+        293,
+        810,
+        75.5,
+        13
+      ],
+      "depth": 3,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 12,
+      "parent": 11,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "版本 0.0.2（107）"
+    },
+    {
+      "actions": [
+        "AXScrollLeftByPage",
+        "AXScrollRightByPage",
+        "AXScrollUpByPage",
+        "AXScrollDownByPage"
+      ],
+      "bounds": [
+        459,
+        253,
+        736,
+        588
+      ],
+      "depth": 2,
+      "description": "",
+      "identifier": "module-management",
+      "index": 13,
+      "parent": 1,
+      "role": "AXScrollArea",
+      "title": ""
+    },
+    {
+      "actions": [],
+      "bounds": [
+        487,
+        253,
+        413,
+        16
+      ],
+      "depth": 3,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 14,
+      "parent": 13,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "让需要的工具留在身边。启用后即可使用，停用会保留设置和历史内容。"
+    },
+    {
+      "actions": [],
+      "bounds": [
+        487,
+        295,
+        586.5,
+        15
+      ],
+      "depth": 3,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 15,
+      "parent": 13,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "音乐板已随 Nearpane 预装。打开音乐板设置连接播放器，播放歌曲后会自动出现。截图与文件板可按需下载。"
+    },
+    {
+      "actions": [],
+      "bounds": [
+        487,
+        336,
+        36,
+        15
+      ],
+      "depth": 3,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 16,
+      "parent": 13,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "已启用"
+    },
+    {
+      "actions": [],
+      "bounds": [
+        530,
+        336.5,
+        5.5,
+        14
+      ],
+      "depth": 3,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 17,
+      "parent": 13,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "1"
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        487,
+        377,
+        622,
+        38
+      ],
+      "depth": 3,
+      "description": "歌词, LyricTile, 跟随音乐显示歌词，暂停后仍可就地继续播放。",
+      "enabled": true,
+      "identifier": "module-open-com.holdsnow.nearpane.lyrictile",
+      "index": 18,
+      "parent": 13,
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        1123,
+        376,
+        44,
+        20
+      ],
+      "depth": 3,
+      "description": "启用模块",
+      "enabled": true,
+      "identifier": "module-enabled-com.holdsnow.nearpane.lyrictile",
+      "index": 19,
+      "parent": 13,
+      "role": "AXCheckBox",
+      "title": "",
+      "value": 1
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        1127,
+        403,
+        40,
+        13
+      ],
+      "depth": 3,
+      "description": "删除模块",
+      "enabled": true,
+      "identifier": "module-delete-com.holdsnow.nearpane.lyrictile",
+      "index": 20,
+      "parent": 13,
+      "role": "AXLink",
+      "title": ""
+    },
+    {
+      "actions": [],
+      "bounds": [
+        487,
+        470,
+        36,
+        15
+      ],
+      "depth": 3,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 21,
+      "parent": 13,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "可安装"
+    },
+    {
+      "actions": [],
+      "bounds": [
+        530,
+        470.5,
+        5.5,
+        14
+      ],
+      "depth": 3,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 22,
+      "parent": 13,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "1"
+    },
+    {
+      "actions": [],
+      "bounds": [
+        1123,
+        470.5,
+        44,
+        14
+      ],
+      "depth": 3,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 23,
+      "parent": 13,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "按需添加"
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        487,
+        510,
+        616,
+        38
+      ],
+      "depth": 3,
+      "description": "截图, Riftlet, 收录截图，点按附加或拖入正在使用的应用。",
+      "enabled": true,
+      "identifier": "module-open-com.holdsnow.nearpane.riftlet",
+      "index": 24,
+      "parent": 13,
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        1117,
+        517,
+        50,
+        24
+      ],
+      "depth": 3,
+      "description": "下载",
+      "enabled": true,
+      "identifier": "module-download-com.holdsnow.nearpane.riftlet",
+      "index": 25,
+      "parent": 13,
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        283,
+        157,
+        16,
+        16
+      ],
+      "depth": 1,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 26,
+      "parent": 0,
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "actions": [
+        "AXPress",
+        "AXShowMenu"
+      ],
+      "bounds": [
+        329,
+        157,
+        16,
+        16
+      ],
+      "depth": 1,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 27,
+      "parent": 0,
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "actions": [],
+      "bounds": [
+        330,
+        158,
+        14,
+        14
+      ],
+      "depth": 2,
+      "description": "",
+      "identifier": "",
+      "index": 28,
+      "parent": 27,
+      "role": "AXGroup",
+      "title": ""
+    },
+    {
+      "actions": [
+        "AXPress"
+      ],
+      "bounds": [
+        306,
+        157,
+        16,
+        16
+      ],
+      "depth": 1,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 29,
+      "parent": 0,
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "actions": [],
+      "bounds": [
+        357,
+        157,
+        67,
+        16
+      ],
+      "depth": 1,
+      "description": "",
+      "enabled": true,
+      "identifier": "",
+      "index": 30,
+      "parent": 0,
+      "role": "AXStaticText",
+      "title": "",
+      "value": "Nearpane"
+    }
+  ],
+  "ok": true,
+  "pid": 18253,
+  "processBirth": 1796144460164171,
+  "schema": 1,
+  "truncated": false,
+  "uptime": 1108201.065437875,
+  "windowID": 133175
+}

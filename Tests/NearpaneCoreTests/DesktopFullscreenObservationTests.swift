@@ -51,6 +51,56 @@ struct DesktopFullscreenObservationTests {
         #expect(observe(fixture.sample([])) == .unknown)
     }
 
+    func toolbar(owner: ManagedWindowID?, pid: Int32 = 120, launch: UInt64 = 995,
+                 display: String = "portrait", frame: SurfaceRect? = nil, number: UInt32 = 8) -> WindowObservation {
+        let parent = fixture.portrait.frame
+        let rect = frame ?? SurfaceRect(x: parent.x, y: parent.y + 20, width: parent.width, height: 52)
+        return .init(id: "toolbar-\(number)", displayID: display,
+            bounds: .init(x: rect.x - parent.x, y: rect.y - parent.y, width: rect.width, height: rect.height),
+            membership: .unknown, confidence: .unknown,
+            metadata: .init(number: number, pid: pid, launchMicroseconds: launch, element: nil,
+                globalFrame: rect, frontToBack: 0, minimized: nil, fullScreen: nil, isOnscreen: true,
+                onActiveDesktop: true, fullscreenToolbarOwner: owner))
+    }
+
+    @Test func explicitlyOwnedNativeToolbarDoesNotHideItsFullscreenBoardOrGrantManagement() throws {
+        let main = window(full: true, z: 1)
+        let element = try #require(main.metadata?.element)
+        let owner = ManagedWindowID(pid: 120, launch: 995, number: 7, element: element)
+        let chrome = toolbar(owner: owner)
+        var snapshot = fixture.sample([chrome, main]); snapshot.scopes = []; snapshot.native?.spaces = .disabled
+        #expect(snapshot.isStructurallyValid)
+        #expect(observe(snapshot) == .native(window: owner))
+        #expect(snapshot.windows.count == 2 && snapshot.native?.rows.isEmpty == true)
+        #expect(ManagedWindowID(chrome) == nil && !chrome.canWitnessCurrentSpace)
+        #expect(!snapshot.capabilities.spaceSwitching && !snapshot.capabilities.windowActivation)
+        let decoded = try JSONDecoder().decode(DesktopSnapshot.self, from: JSONEncoder().encode(snapshot))
+        #expect(observe(decoded) == .native(window: owner))
+
+        // Old readers and unproved geometry keep their existing unknown result.
+        snapshot.windows[0].metadata?.fullscreenToolbarOwner = nil
+        let legacy = try JSONDecoder().decode(DesktopSnapshot.self, from: JSONEncoder().encode(snapshot))
+        #expect(observe(legacy) == .unknown)
+    }
+
+    @Test func toolbarReceiptCannotAuthorizeAnotherOwnerGenerationWindowDisplayOrOrdinarySurface() throws {
+        let main = window(full: true, z: 1)
+        let element = try #require(main.metadata?.element)
+        let owner = ManagedWindowID(pid: 120, launch: 995, number: 7, element: element)
+        let incorrect = [toolbar(owner: nil), toolbar(owner: owner, pid: 121), toolbar(owner: owner, launch: 996),
+            toolbar(owner: .init(pid: 120, launch: 995, number: 9, element: element)),
+            toolbar(owner: .init(pid: 120, launch: 995, number: 7, element: UUID())),
+            toolbar(owner: owner, display: fixture.landscape.id),
+            toolbar(owner: owner, frame: .init(x: -810, y: 20, width: 800, height: 52))]
+        for chrome in incorrect { #expect(observe(fixture.sample([chrome, main])) == .unknown) }
+        var standard = window(full: false, number: 8, axNumber: 8)
+        standard.metadata?.fullscreenToolbarOwner = owner
+        #expect(observe(fixture.sample([standard, main])) == .unknown)
+        #expect(observe(fixture.sample([toolbar(owner: owner), window(full: false, z: 1)])) == .unknown)
+        let second = window(full: true, number: 9, axNumber: 9, z: 2)
+        #expect(observe(fixture.sample([toolbar(owner: owner), main, second])) == .unknown)
+    }
+
     @Test func matchingSmallFramesAndAnAXFullscreenFlagCannotExposeToolsOnTheDesktop() throws {
         let thumbnail = SurfaceRect(x: -64, y: 602, width: 49, height: 76)
         for stageManager in [true, false] {
@@ -63,6 +113,60 @@ struct DesktopFullscreenObservationTests {
             Issue.record("A corroborated fullscreen surface covering the usable display should be admitted")
             return
         }
+    }
+
+    @Test func ordinaryReturnWithStageManagerPeripheralSurfacesKeepsUnknownWorkWindowsConservative() throws {
+        let display = DisplayObservation(id: "desktop", frame: .init(width: 1920, height: 1080),
+            rotationDegrees: 0, backingScale: 2, usable: .init(y: 30, width: 1920, height: 1050))
+        let frame = SurfaceRect(x: 140, y: 173, width: 980, height: 752), token = UUID()
+        func ordinary(z: Int = 0) -> WindowObservation {
+            .init(id: "ordinary-music", displayID: display.id, bounds: frame,
+                membership: .unknown, confidence: .corroboratedMetadata,
+                metadata: .init(number: 131928, pid: 71702, launchMicroseconds: 995, element: token,
+                    globalFrame: frame, frontToBack: z, minimized: false, fullScreen: false,
+                    axFrame: frame, isOnscreen: true, axStandardWindowNumber: 131928, onActiveDesktop: true))
+        }
+        let main = ordinary()
+        // Exact shapes from the installed 5a70 reader's post-fullscreen sample.
+        let shapes: [SurfaceRect] = [
+            .init(x: 1792, y: 114, width: 112, height: 163), .init(x: 1761, y: 285, width: 143, height: 170),
+            .init(x: 1692, y: 512, width: 7, height: 4), .init(x: 1692, y: 509, width: 108, height: 127),
+            .init(x: 1751, y: 475, width: 154, height: 144), .init(x: 1821, y: 657, width: 84, height: 149),
+            .init(x: 1742, y: 805, width: 146, height: 191), .init(x: 1757, y: 805, width: 148, height: 191)
+        ]
+        func surface(_ shape: SurfaceRect, index: Int = 0, z: Int = 1) -> WindowObservation {
+            .init(id: "surface-\(index)", displayID: display.id, bounds: shape,
+                membership: .unknown, confidence: .unknown,
+                metadata: .init(number: UInt32(index + 100), pid: 300, launchMicroseconds: 996, element: nil,
+                    globalFrame: shape, frontToBack: z, minimized: nil, fullScreen: nil,
+                    isOnscreen: true, onActiveDesktop: true))
+        }
+        let peripheral = shapes.enumerated().map { surface($0.element, index: $0.offset, z: $0.offset + 1) }
+        func snapshot(_ windows: [WindowObservation], stage: Bool = true) -> DesktopSnapshot {
+            let request = DesktopReadRequest(session: UUID(), revision: 2, parentPID: 101,
+                fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+            return .observed(request, from: fixture.date, to: fixture.date, build: "fixture", topology: "one",
+                consistent: true, separateSpaces: true, displays: [display], scopes: [], windows: windows,
+                evidence: .init(population: .workWindows, accessibility: .available, spaces: .disabled,
+                    rows: [], windowLimitReached: false, beganUptime: 40, endedUptime: 41, stageManagerEnabled: stage))
+        }
+        let sample = snapshot([main] + peripheral)
+        let returned = observe(sample, display: display.id)
+        #expect(sample.isStructurallyValid && returned == .ordinary(workspace: nil))
+        #expect(sample.windows == [main] + peripheral)
+        #expect(peripheral.allSatisfy { ManagedWindowID($0) == nil && !$0.canWitnessCurrentSpace })
+        #expect(!sample.capabilities.spaceSwitching && !sample.capabilities.windowActivation)
+        var transition = FullscreenTransitionCoordinator()
+        transition.observe(.init(session: sample.sessionID, revision: 1, validUntil: 52,
+            observation: .native(window: .init(pid: 71702, launch: 995, number: 131928, element: token))), uptime: 40)
+        transition.observe(.init(session: sample.sessionID, revision: 2, validUntil: 52, observation: returned), uptime: 42)
+        #expect(transition.phase == .ordinary && transition.returnEvidence == .unconfirmedSource)
+
+        #expect(observe(snapshot([main] + peripheral, stage: false), display: display.id) == .unknown)
+        for bounds in [display.frame, SurfaceRect(x: 1200, y: 400, width: 180, height: 160)] {
+            #expect(observe(snapshot([main, surface(bounds)]), display: display.id) == .unknown)
+        }
+        #expect(observe(snapshot([ordinary(z: 1), surface(shapes[0], z: 0)]), display: display.id) == .unknown)
     }
 
     @Test func invalidatedPermissionAndLateOrTransientReadCannotAuthorizeAnOverlay() {
@@ -80,5 +184,67 @@ struct DesktopFullscreenObservationTests {
         snapshot.native = .init(population: .workWindows, accessibility: .available, spaces: .observed,
             rows: [], windowLimitReached: true, beganUptime: 40, endedUptime: 41)
         #expect(observe(snapshot) == .unknown)
+    }
+
+    @Test func completeEmptyPresentationReceiptReturnsFromFullscreenWithoutNamingAnySpace() throws {
+        var snapshot = fixture.sample([])
+        snapshot.scopes = []
+        snapshot.native = .init(population: .workWindows, accessibility: .available, spaces: .disabled,
+            rows: [], windowLimitReached: false, beganUptime: 40, endedUptime: 41,
+            emptyDesktopDisplayIDs: [fixture.portrait.id])
+        #expect(snapshot.isStructurallyValid)
+        #expect(observe(snapshot) == .ordinary(workspace: nil))
+        #expect(observe(snapshot, display: fixture.landscape.id) == .unknown)
+        #expect(snapshot.userSpaceSemantics == .unknown && snapshot.scopes.isEmpty && snapshot.native?.rows.isEmpty == true)
+        #expect(!snapshot.capabilities.spaceSwitching && !snapshot.capabilities.windowActivation)
+
+        var transition = FullscreenTransitionCoordinator()
+        let native = ManagedWindowID(pid: 91, launch: 10, number: 7, element: UUID())
+        transition.observe(.init(session: snapshot.sessionID, revision: 1, validUntil: 52,
+                                 observation: .native(window: native)), uptime: 40)
+        transition.clickStatusStrip()
+        transition.observe(.init(session: snapshot.sessionID, revision: 2, validUntil: 52,
+                                 observation: observe(snapshot)), uptime: 42)
+        #expect(transition.phase == .ordinary && !transition.toolsOpen)
+        #expect(transition.returnEvidence == .unconfirmedSource && transition.origin == nil)
+
+        let encoded = try JSONEncoder().encode(snapshot)
+        let restored = try JSONDecoder().decode(DesktopSnapshot.self, from: encoded)
+        #expect(observe(restored) == .ordinary(workspace: nil))
+        var legacy = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        var evidence = try #require(legacy["native"] as? [String: Any])
+        evidence.removeValue(forKey: "emptyDesktopDisplayIDs")
+        legacy["native"] = evidence
+        let old = try JSONDecoder().decode(DesktopSnapshot.self, from: JSONSerialization.data(withJSONObject: legacy))
+        #expect(old.isStructurallyValid && observe(old) == .unknown)
+    }
+
+    @Test func invalidEmptyReceiptCannotEraseUnknownWindowsOrBypassScopeAndFreshness() {
+        func empty(population: DesktopReadPopulation = .workWindows, access: AXReadStatus = .available,
+                   limited: Bool = false, catalog: Bool? = nil, ids: [String] = ["portrait"]) -> DesktopSnapshot {
+            var result = fixture.sample([])
+            result.scopes = []
+            result.native = .init(population: population, accessibility: access, spaces: .disabled,
+                rows: [], windowLimitReached: limited, beganUptime: 40, endedUptime: 41,
+                catalogComplete: catalog, emptyDesktopDisplayIDs: ids)
+            return result
+        }
+        for invalid in [empty(population: .markedFixture), empty(access: .partial), empty(access: .denied),
+                        empty(limited: true), empty(catalog: true), empty(ids: ["missing"]),
+                        empty(ids: ["portrait", "portrait"])] {
+            #expect(!invalid.isStructurallyValid && observe(invalid) == .unknown)
+        }
+        var unknown = empty()
+        unknown.windows = [window(full: nil)]
+        #expect(!unknown.isStructurallyValid && observe(unknown) == .unknown)
+        var moving = empty()
+        moving.freshness = .transient
+        #expect(!moving.isStructurallyValid && observe(moving) == .unknown)
+        var conflictingInventory = empty()
+        conflictingInventory.native?.spaces = .observed
+        conflictingInventory.scopes = [.init(id: "scope", displayID: "portrait",
+            records: [.init(id: "fullscreen", isCurrent: true, fullscreenUUID: UUID())])]
+        #expect(!conflictingInventory.isStructurallyValid && observe(conflictingInventory) == .unknown)
+        #expect(empty().fullscreenObservation(for: "portrait", now: fixture.date, uptime: 54) == .unknown)
     }
 }

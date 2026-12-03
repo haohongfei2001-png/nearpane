@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "scope": "Resource-byte inheritance only; host-compiled business code and the final candidate require their own acceptance. Original historical manifests/signatures are never rewritten.",
+  "resourceFileCount": 14,
+  "resourceMapEncoding": "UTF-8 JSON object from Contents/Resources-relative regular-file path to lowercase SHA-256; keys sorted, compact separators comma/colon, no terminal newline. Directory ZIP entries excluded.",
+  "resourcesMapSHA256": "93e549fb70638cdf2110c87972e9e505d73202cad98896632adc91b981188231",
+  "resources": {
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build57-observation-fingerprint.dat": "c691e6b7bd848bc8e1fb994aa9efd2dc7419b8b73549c0c1e31eb09499287e8a",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/chatgpt-web-20261027.js": "72a7f8174d5eefa3cdcbd466408ebd5a35d236e585bcfc14b330eb3a95bbf995",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build58-observation-fingerprint.dat": "d05979dfae4b702d907b1f7f50a6312f9d7c25a5c6b484ed493bbfd39d9f6fbb",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/legacy-web-observe.js": "9a60f99e806289213e9df8bd9812337ebf58e334cd996679ef3a5de394805848",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build56-observation-fingerprint.dat": "ed470481df5373d0e702c87087785235d080fb75b85ea27f1e07408e0357ae52",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build59-observation-fingerprint.dat": "19677788b6a846b2868e0159d8467f9de37544a2ffc24bfd1676b499314580f5",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build60-observation-fingerprint.dat": "3b0e9863be0e542c816f7688f9a880e1a2811e979d33636a611fa8127b76fde6",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build61-observation-fingerprint.dat": "e11bbf207a9649b390944a6024409ba399a638924b0ff4210366c8e0cefdc9c6",
+    "Riftlet_RiftletAdapters.bundle/Contents/Info.plist": "c2f3a678873cd3d4a20bd5695405c9109c07549aca21451933d98cf03cfb819f",
+    "Upstream/riftlet/ThirdPartyNotices/Screenshoss/LICENSE": "ba6e7da08b1ae572908ac282b6ed1b5c2771ca7d619a9ad2bb173979e69df816",
+    "Upstream/riftlet/ThirdPartyNotices/Sukurini/LICENSE": "ef3e7d889124843952688376a12817992a6942190820005096ab71b17d703091",
+    "Upstream/riftlet/ThirdPartyNotices/Sukurini/NOTICE": "ab71755fa2afdb52fc3f4e773f595241d86b19778c6f93a90335021c84566721",
+    "Upstream/riftlet/ThirdPartyNotices/Tendedero/LICENSE": "03543f9ce9dddb3f7e06afcda9f62386d364c357f897ee0ee7ad5d0fdb6b483d",
+    "Upstream/riftlet/source.json": "ef444f08304ecd03eac8c8c77c560516566c8641fd2bfa5462a2ed769ce6adc8"
+  },
+  "matchesHistorical101103105": true,
+  "historicalComparisonFileSHA256": "17d56793390ef82618e71305ff10c611a9916b5d3224f7d0b7e9fa505be6d642",
+  "historicalArchives": [
+    {
+      "build": 101,
+      "version": "0.0.0",
+      "archiveName": "Nearpane-0.0.0-101-riftlet.zip",
+      "archiveURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-riftlet.zip",
+      "archiveSHA256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+      "byteCount": 284533,
+      "archivePinMatched": true,
+      "originalManifest": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+        "CFBundleName": "Riftlet",
+        "CFBundlePackageType": "BNDL",
+        "CFBundleShortVersionString": "0.0.0",
+        "CFBundleVersion": "101",
+        "NearpaneModuleID": "com.holdsnow.nearpane.riftlet",
+        "NearpaneMinimumHostBuild": 101,
+        "NearpaneMaximumHostBuild": 101,
+        "LSMinimumSystemVersion": "26.0"
+      },
+      "resourceFileCount": 14,
+      "resourcesMapSHA256": "93e549fb70638cdf2110c87972e9e505d73202cad98896632adc91b981188231"
+    },
+    {
+      "build": 103,
+      "version": "0.0.1",
+      "archiveName": "Nearpane-0.0.1-103-riftlet.zip",
+      "archiveURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-103/Nearpane-0.0.1-103-riftlet.zip",
+      "archiveSHA256": "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464",
+      "byteCount": 284542,
+      "archivePinMatched": true,
+      "originalManifest": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+        "CFBundleName": "Riftlet",
+        "CFBundlePackageType": "BNDL",
+        "CFBundleShortVersionString": "0.0.1",
+        "CFBundleVersion": "103",
+        "NearpaneModuleID": "com.holdsnow.nearpane.riftlet",
+        "NearpaneMinimumHostBuild": 103,
+        "NearpaneMaximumHostBuild": 103,
+        "LSMinimumSystemVersion": "26.0"
+      },
+      "resourceFileCount": 14,
+      "resourcesMapSHA256": "93e549fb70638cdf2110c87972e9e505d73202cad98896632adc91b981188231"
+    },
+    {
+      "build": 105,
+      "version": "0.0.1",
+      "archiveName": "Nearpane-0.0.1-105-riftlet.zip",
+      "archiveURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-105/Nearpane-0.0.1-105-riftlet.zip",
+      "archiveSHA256": "d589fc39f477cc23892131265f8b6132c6bebdfadbaabe292d0f4564fc97db44",
+      "byteCount": 284541,
+      "archivePinMatched": true,
+      "originalManifest": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+        "CFBundleName": "Riftlet",
+        "CFBundlePackageType": "BNDL",
+        "CFBundleShortVersionString": "0.0.1",
+        "CFBundleVersion": "105",
+        "NearpaneModuleID": "com.holdsnow.nearpane.riftlet",
+        "NearpaneMinimumHostBuild": 105,
+        "NearpaneMaximumHostBuild": 105,
+        "LSMinimumSystemVersion": "26.0"
+      },
+      "resourceFileCount": 14,
+      "resourcesMapSHA256": "93e549fb70638cdf2110c87972e9e505d73202cad98896632adc91b981188231"
+    }
+  ],
+  "current": {
+    "source": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+    "archiveSHA256": "47266e65142f22b181de7d373ed96410983830764228b2a08558c59ed65bd912",
+    "byteCount": 284535,
+    "originalManifest": {
+      "CFBundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+      "CFBundleName": "Riftlet",
+      "CFBundlePackageType": "BNDL",
+      "CFBundleShortVersionString": "0.0.2",
+      "CFBundleVersion": "107",
+      "NearpaneModuleID": "com.holdsnow.nearpane.riftlet",
+      "NearpaneMinimumHostBuild": 107,
+      "NearpaneMaximumHostBuild": 107,
+      "LSMinimumSystemVersion": "26.0"
+    }
+  },
+  "previousCandidate": {
+    "source": "c5beef23271085d1608b7901da2d30a40e24465e",
+    "archiveSHA256": "92fca4ec61bf3310dff35ad2f1a390627d03e8bb02dedb84e98d7ebcc8cf1916",
+    "byteCount": 284535,
+    "originalManifest": {
+      "CFBundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+      "CFBundleName": "Riftlet",
+      "CFBundlePackageType": "BNDL",
+      "CFBundleShortVersionString": "0.0.2",
+      "CFBundleVersion": "107",
+      "NearpaneModuleID": "com.holdsnow.nearpane.riftlet",
+      "NearpaneMinimumHostBuild": 107,
+      "NearpaneMaximumHostBuild": 107,
+      "LSMinimumSystemVersion": "26.0"
+    },
+    "resourceMapEqual": true
+  },
+  "notPerformed": [
+    "No reinstall, runtime attachment, user data access or public module download was performed by this comparison.",
+    "No separate Riftlet notarization is asserted; it is a signed resource bundle."
+  ]
+}

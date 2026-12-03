@@ -1,6 +1,8 @@
 import SwiftUI
 import NearpaneCore
 
+private typealias ViewState<Value> = State<Value>
+
 /// One display transform for every member. The empty region is a material, never
 /// a desktop capture; keeping the full display bounds also preserves its reserved strip.
 struct SpacePreviewGeometry {
@@ -111,7 +113,7 @@ struct SpacePreviewCard<Content: View>: View {
     var hoverEnabled = false
     var selectBackground: (() -> Void)?
     let content: Content
-    @State private var hovered = false
+    @ViewState private var hovered = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isEnabled) private var isEnabled

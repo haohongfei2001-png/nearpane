@@ -1,0 +1,32 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NativeBridgeCacheTests started.
+◇ Test verifiedConnectionSurvivesMissingAppKitLookupButNeverAChangedKernelIdentity() started.
+✔ Test verifiedConnectionSurvivesMissingAppKitLookupButNeverAChangedKernelIdentity() passed after 2.929 seconds.
+✔ Suite NativeBridgeCacheTests passed after 2.930 seconds.
+◇ Suite PausedSeekRecoveryTests started.
+◇ Test unintendedResumeIsPausedOnceButTheSeekStillFails() started.
+✔ Test unintendedResumeIsPausedOnceButTheSeekStillFails() passed after 0.021 seconds.
+◇ Test ordinarySeekDoesNotAddAPause(wasPlaying:) started.
+◇ Test case passing 1 argument wasPlaying → false to ordinarySeekDoesNotAddAPause(wasPlaying:) started.
+◇ Test case passing 1 argument wasPlaying → true to ordinarySeekDoesNotAddAPause(wasPlaying:) started.
+✔ Test ordinarySeekDoesNotAddAPause(wasPlaying:) with 2 test cases passed after 0.004 seconds.
+◇ Test unconfirmedRecoverySendsOnlyOnePauseAndReportsFailure() started.
+✔ Test unconfirmedRecoverySendsOnlyOnePauseAndReportsFailure() passed after 0.002 seconds.
+◇ Test recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+◇ Test case passing 2 arguments invalidation → .source, suspension → .freshRead to recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+◇ Test case passing 2 arguments invalidation → .source, suspension → .nativeDispatch to recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+◇ Test case passing 2 arguments invalidation → .track, suspension → .freshRead to recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+◇ Test case passing 2 arguments invalidation → .track, suspension → .nativeDispatch to recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+◇ Test case passing 2 arguments invalidation → .process, suspension → .freshRead to recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+◇ Test case passing 2 arguments invalidation → .process, suspension → .nativeDispatch to recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+◇ Test case passing 2 arguments invalidation → .stop, suspension → .freshRead to recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+◇ Test case passing 2 arguments invalidation → .stop, suspension → .nativeDispatch to recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+◇ Test case passing 2 arguments invalidation → .cancelled, suspension → .freshRead to recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+◇ Test case passing 2 arguments invalidation → .cancelled, suspension → .nativeDispatch to recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) started.
+✔ Test recoveryCannotActAfterSelectionOrLifecycleChanges(_:at:) with 10 test cases passed after 0.026 seconds.
+◇ Test nativeTrackGuardRejectionNeverTurnsIntoAnUnguardedPause() started.
+✔ Test nativeTrackGuardRejectionNeverTurnsIntoAnUnguardedPause() passed after 0.001 seconds.
+✔ Suite PausedSeekRecoveryTests passed after 0.056 seconds.
+✔ Test run with 6 tests in 2 suites passed after 2.987 seconds.

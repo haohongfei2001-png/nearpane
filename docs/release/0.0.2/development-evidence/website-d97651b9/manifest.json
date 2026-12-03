@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "scope": "Isolated authored website browser regression. Unpublished 0.0.2 copy; public release manifest and appcast remain 0.0.1 build 105. No package, native application, deployment, or 107 release qualification.",
+  "sourceCommit": "d97651b98f2e50aa0a4a6edd3ffc625da5652237",
+  "remoteRoot": "/private/tmp/nearpane-website-v002-zzx78l7m",
+  "rawRemoteFiles": [
+    {
+      "name": "browser.log",
+      "bytes": 1463,
+      "sha256": "eca865ec69acd375d51a4a92dd5ee09ce5d8a650854262313ae5d1895bcbc981"
+    },
+    {
+      "name": "desktop-1440-help.png",
+      "bytes": 157402,
+      "sha256": "f225da38209623224fe509177be574012336359b324e6d9fce3882b0b2bab20e"
+    },
+    {
+      "name": "desktop-1440-hero.png",
+      "bytes": 214351,
+      "sha256": "92c2ee3b45772c41227759b4ebcd53eaea898ff8eb7ea7d1c861e03c3ca695bb"
+    },
+    {
+      "name": "desktop-1440-music.png",
+      "bytes": 320792,
+      "sha256": "454ba8cd57621c147c74db26b4be62bb6badd37519d90d57a04d323e196fd825"
+    },
+    {
+      "name": "desktop-1440-reading.png",
+      "bytes": 242676,
+      "sha256": "c41ba1f6021f94aa9bbd1682eb112df51315f4e9b916470ef938eda901e078e1"
+    },
+    {
+      "name": "desktop-1440-release.png",
+      "bytes": 98921,
+      "sha256": "59fe67068ebb9665027ac952f1e91216660ef7edf8e4e308b1ed6209787bb2f5"
+    },
+    {
+      "name": "desktop-1536-hero.png",
+      "bytes": 220787,
+      "sha256": "26d34f45dc33f7eabd4b5a77e0845ae98fdb4666e79527065df744462d6b626a"
+    },
+    {
+      "name": "desktop-1536-music.png",
+      "bytes": 321542,
+      "sha256": "0beb988e30170f794150c0c7b5224c25bb4c75594a96eb858bea1f48dc50fc77"
+    },
+    {
+      "name": "desktop-1536-reading.png",
+      "bytes": 243092,
+      "sha256": "6b215261ab6caba75a34de95eb927c6f81037b8c5ec37ae971a482a9701a7353"
+    },
+    {
+      "name": "desktop-1536-release.png",
+      "bytes": 103880,
+      "sha256": "d2a25b6d408454d4cf66e4a1bc6dc4b47ae1263a294d1ccb1fd5b3fe3ac36ff5"
+    },
+    {
+      "name": "mobile-hero.png",
+      "bytes": 86589,
+      "sha256": "c3c781895b71e9b796d43d4727059a5610693fa0b84a007474a74a6fbb4f964e"
+    },
+    {
+      "name": "mobile-music.png",
+      "bytes": 130168,
+      "sha256": "dd24f64f2762b5bc74cce0d059a12b86c65f7a81deff085a6db5e7a65ab0aa97"
+    },
+    {
+      "name": "mobile-reading.png",
+      "bytes": 71287,
+      "sha256": "d33df2f8b670657c9e04de48625656f66b1610f27cc4a878b969fe35ac9a8480"
+    },
+    {
+      "name": "mobile-release.png",
+      "bytes": 71221,
+      "sha256": "e69559d1c9f6b1c2beb68385e7c2f5722ea716cf444d6b829ed53c47354bc042"
+    },
+    {
+      "name": "release-tests.log",
+      "bytes": 147,
+      "sha256": "4289e28c993ead0b9220657ae8aef7429d631800f89e380c95fff5e663e047cc"
+    },
+    {
+      "name": "verification.json",
+      "bytes": 1954,
+      "sha256": "0c787b729190208ca0053d9552e32fb0738a9f87186fc6673ca5f9efb2f614c6"
+    }
+  ],
+  "preservedFiles": [
+    "desktop-1440-hero.png",
+    "desktop-1440-release.png",
+    "desktop-1536-hero.png",
+    "mobile-hero.png",
+    "mobile-music.png",
+    "release-tests.log",
+    "source-files.json",
+    "verification.json"
+  ],
+  "browserProfile": "Unique temporary profile closed and removed by the runner finally block; no existing profile or GUI session used.",
+  "releaseManifestSHA256": "7e58ea7e1d58559322df71f8a86605bf4daaf3ccd7b51b0c65ee1d4d2c8a7aa2",
+  "appcastSHA256": "2bb4bab0407122c5814fcd139dff2f901f6a42aae13f55a68e61c622c579a48f",
+  "sourceFilesVerifiedBeforeRun": 22,
+  "runExitCode": 0,
+  "releaseTestsExitCode": 0,
+  "wallSeconds": 50.73
+}

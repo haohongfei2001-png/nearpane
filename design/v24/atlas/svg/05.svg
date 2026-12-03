@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900"><defs><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity=".93"/><stop offset="1" stop-color="#f6f6f6" stop-opacity=".82"/></linearGradient><linearGradient id="darkglass" x2="0" y2="1"><stop stop-color="#303030" stop-opacity=".96"/><stop offset="1" stop-color="#242424" stop-opacity=".92"/></linearGradient></defs>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f4f4f1" stroke="none" stroke-width="1" opacity="1"/>
+<text x="56" y="47" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="13" font-weight="600" fill="#666" text-anchor="start">NEARPANE  /  PRODUCT DESIGN AUTHORITY</text>
+<text x="56" y="106" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="35" font-weight="650" fill="#171717" text-anchor="start">截图：三种模式，一个清楚的退出入口</text>
+<text x="56" y="144" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="400" fill="#686868" text-anchor="start">默认窗口截图；同一次点击开始会话，活动模式上呈现可点击取消滑盖。</text>
+<line x1="56" y1="167" x2="1384" y2="167" stroke="#d6d6d0" stroke-width="1" stroke-linecap="round"/>
+<text x="56" y="862" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#666" text-anchor="start">V2.4   ·   0.0.2   ·   2026-12-01   /   DESIGN — 非运行截图</text>
+<text x="1384" y="862" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#666" text-anchor="end">05 / 12</text>
+<g transform="translate(56 251) scale(1.65)">
+<g transform="translate(0 0) scale(1)">
+<rect x="0" y="0" width="240" height="144" rx="18" fill="url(#glass)" stroke="#ffffff" stroke-width="0.6" opacity="1"/>
+<rect x="6" y="6" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="13" y="13" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="13" y="13" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="20" y="37" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">研究笔记</text>
+<line x1="20" y1="44" x2="98" y2="44" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="20" y1="50" x2="85" y2="50" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<rect x="122" y="6" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="129" y="13" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="129" y="13" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="136" y="37" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">产品草图</text>
+<line x1="136" y1="44" x2="214" y2="44" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="136" y1="50" x2="201" y2="50" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<rect x="6" y="72" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="13" y="79" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="13" y="79" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="20" y="103" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">今日想法</text>
+<line x1="20" y1="110" x2="98" y2="110" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="20" y1="116" x2="85" y2="116" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<g transform="translate(125 84) scale(0.9375)">
+<rect x="7" y="8" width="19" height="16" rx="3" fill="none" stroke="#262626" stroke-width="1.5" opacity="1"/>
+<line x1="7" y1="12" x2="26" y2="12" stroke="#262626" stroke-width="1" stroke-linecap="round"/>
+</g>
+<rect x="124" y="81" width="32" height="32" rx="9" fill="#d8d8d8" stroke="none" stroke-width="1" opacity="1"/>
+<g transform="translate(124 81) scale(1.0)">
+<path d="M11 11 L21 21 M21 11 L11 21" stroke="#262626" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(159 84) scale(0.9375)">
+<path d="M12 7 H7 V12 M21 7 H26 V12 M7 21 V26 H12 M21 26 H26 V21" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(193 84) scale(0.9375)">
+<rect x="5" y="7" width="23" height="17" rx="2" fill="none" stroke="#262626" stroke-width="1.5" opacity="1"/>
+<path d="M12 28 H21 M16.5 24 V28" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<text x="56" y="559" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">窗口截图</text>
+<text x="56" y="593" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#666" text-anchor="start">切换方式时，盖片移动到当前槽位。</text>
+<g transform="translate(508 251) scale(1.65)">
+<g transform="translate(0 0) scale(1)">
+<rect x="0" y="0" width="240" height="144" rx="18" fill="url(#glass)" stroke="#ffffff" stroke-width="0.6" opacity="1"/>
+<rect x="6" y="6" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="13" y="13" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="13" y="13" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="20" y="37" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">研究笔记</text>
+<line x1="20" y1="44" x2="98" y2="44" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="20" y1="50" x2="85" y2="50" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<rect x="122" y="6" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="129" y="13" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="129" y="13" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="136" y="37" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">产品草图</text>
+<line x1="136" y1="44" x2="214" y2="44" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="136" y1="50" x2="201" y2="50" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<rect x="6" y="72" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="13" y="79" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="13" y="79" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="20" y="103" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">今日想法</text>
+<line x1="20" y1="110" x2="98" y2="110" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="20" y1="116" x2="85" y2="116" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<g transform="translate(125 84) scale(0.9375)">
+<rect x="7" y="8" width="19" height="16" rx="3" fill="none" stroke="#262626" stroke-width="1.5" opacity="1"/>
+<line x1="7" y1="12" x2="26" y2="12" stroke="#262626" stroke-width="1" stroke-linecap="round"/>
+</g>
+<g transform="translate(159 84) scale(0.9375)">
+<path d="M12 7 H7 V12 M21 7 H26 V12 M7 21 V26 H12 M21 26 H26 V21" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="158" y="81" width="32" height="32" rx="9" fill="#d8d8d8" stroke="none" stroke-width="1" opacity="1"/>
+<g transform="translate(158 81) scale(1.0)">
+<path d="M11 11 L21 21 M21 11 L11 21" stroke="#262626" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(193 84) scale(0.9375)">
+<rect x="5" y="7" width="23" height="17" rx="2" fill="none" stroke="#262626" stroke-width="1.5" opacity="1"/>
+<path d="M12 28 H21 M16.5 24 V28" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<text x="508" y="559" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">区域截图</text>
+<text x="508" y="593" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#666" text-anchor="start">切换方式时，盖片移动到当前槽位。</text>
+<g transform="translate(960 251) scale(1.65)">
+<g transform="translate(0 0) scale(1)">
+<rect x="0" y="0" width="240" height="144" rx="18" fill="url(#glass)" stroke="#ffffff" stroke-width="0.6" opacity="1"/>
+<rect x="6" y="6" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="13" y="13" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="13" y="13" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="20" y="37" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">研究笔记</text>
+<line x1="20" y1="44" x2="98" y2="44" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="20" y1="50" x2="85" y2="50" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<rect x="122" y="6" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="129" y="13" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="129" y="13" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="136" y="37" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">产品草图</text>
+<line x1="136" y1="44" x2="214" y2="44" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="136" y1="50" x2="201" y2="50" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<rect x="6" y="72" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="13" y="79" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="13" y="79" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="20" y="103" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">今日想法</text>
+<line x1="20" y1="110" x2="98" y2="110" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="20" y1="116" x2="85" y2="116" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<g transform="translate(125 84) scale(0.9375)">
+<rect x="7" y="8" width="19" height="16" rx="3" fill="none" stroke="#262626" stroke-width="1.5" opacity="1"/>
+<line x1="7" y1="12" x2="26" y2="12" stroke="#262626" stroke-width="1" stroke-linecap="round"/>
+</g>
+<g transform="translate(159 84) scale(0.9375)">
+<path d="M12 7 H7 V12 M21 7 H26 V12 M7 21 V26 H12 M21 26 H26 V21" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(193 84) scale(0.9375)">
+<rect x="5" y="7" width="23" height="17" rx="2" fill="none" stroke="#262626" stroke-width="1.5" opacity="1"/>
+<path d="M12 28 H21 M16.5 24 V28" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="192" y="81" width="32" height="32" rx="9" fill="#d8d8d8" stroke="none" stroke-width="1" opacity="1"/>
+<g transform="translate(192 81) scale(1.0)">
+<path d="M11 11 L21 21 M21 11 L11 21" stroke="#262626" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<text x="960" y="559" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">全屏截图</text>
+<text x="960" y="593" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#666" text-anchor="start">切换方式时，盖片移动到当前槽位。</text>
+<rect x="56" y="671" width="1328" height="107" rx="14" fill="#e8e8e2" stroke="none" stroke-width="1" opacity="1"/>
+<text x="80" y="708" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#333" text-anchor="start">连续取图自然后移 · 第四格相对稳定</text>
+<text x="80" y="744" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#555" text-anchor="start">等待选择、倒计时和在途请求都可退出；取消后迟到结果不能复活。原图与队列仍属于同一个截图领域。</text>
+</svg>

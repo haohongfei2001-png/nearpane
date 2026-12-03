@@ -1,0 +1,18 @@
+{
+  "arguments": [],
+  "environmentKeys": [
+    "CFFIXED_USER_HOME"
+  ],
+  "issued": false,
+  "normalLaunch": true,
+  "ok": true,
+  "os": "Version 27.0 (Build 26A428)",
+  "schema": 1,
+  "target": {
+    "birth": 1796148321461246,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app",
+    "executablePath": "/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "pid": 25950
+  }
+}
