@@ -434,9 +434,9 @@ public final class TrayModule: HostModule {
             : existingRoot.deletingLastPathComponent().appendingPathComponent("Nearpane/Tray Files", isDirectory: true))
     }
     init(productAttachments: Bool = false, fileStore: (any TrayFileStorage)? = nil, archiveOpen: Open? = nil,
-         activationNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter, open: @escaping Open) {
+         activationNotifications: NotificationCenter? = nil, open: @escaping Open) {
         self.productAttachments = productAttachments
-        self.activationNotifications = activationNotifications
+        self.activationNotifications = activationNotifications ?? NSWorkspace.shared.notificationCenter
         self.fileStore = fileStore
         self.open = open
         self.openReadOnlyArchive = archiveOpen ?? open
