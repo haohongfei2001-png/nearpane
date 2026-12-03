@@ -77,7 +77,20 @@ struct SidebarUsageAllocationTests {
             for (before, after) in zip(frames, frames.dropFirst()) {
                 #expect(edge.isHorizontal ? before.x + before.width < after.x : before.y + before.height < after.y)
             }
-            #expect(frames.allSatisfy { edge.isHorizontal ? $0.height == 192 : $0.width == 240 })
+            if edge.isHorizontal {
+                #expect(layout.contentHeight == 192)
+                for (module, frame) in zip(reordered, frames) {
+                    if module == BuiltinCatalog.screenshots {
+                        #expect(frame.height == 144)
+                        #expect(edge == .top ? frame.y == 0 : frame.y + frame.height == layout.contentHeight)
+                    } else {
+                        #expect(frame.height == layout.contentHeight)
+                    }
+                }
+            } else {
+                #expect(layout.contentWidth == 240)
+                #expect(frames.allSatisfy { $0.width == layout.contentWidth })
+            }
         }
     }
 }
