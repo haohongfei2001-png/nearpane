@@ -122,6 +122,23 @@ import NearpaneOrdinaryWindowRuntime
     private var releaseTask: Task<Void,Never>?
     private var releasing: Bool { releaseTask != nil }
     private var recoveryRequested = false
+    // The native Space notification can arrive after the in-flight selection has
+    // already withdrawn the last confirmed group. This permits a fresh focus read
+    // after the original worker returns. It never selects the remembered group.
+    struct WithdrawnActivity {
+        let witness: ObjectIdentifier
+        let owner: StageEngineOwner
+        let scope: StageGroupScope
+        let group, request: UUID
+        let input: [UInt32]
+        var sawNativeSpaceChange = false
+
+        func matchesNativeChange(witness: ObjectIdentifier, owner: StageEngineOwner?, scope: StageGroupScope,
+                                 request: UUID?, input: [UInt32]) -> Bool {
+            self.witness == witness && self.owner == owner && self.scope == scope && self.request == request && self.input == input
+        }
+    }
+    private var withdrawnActivity: WithdrawnActivity?
     private var resumeScopes = Set<StageGroupScope>()
     private var resumeEnqueued = false
     private var lastResumeAttempt: TimeInterval = 0
@@ -536,7 +553,10 @@ import NearpaneOrdinaryWindowRuntime
         for name in [NSWorkspace.willSleepNotification,NSWorkspace.sessionDidResignActiveNotification,
                      NSWorkspace.activeSpaceDidChangeNotification] {
             watchers.append((workspace,workspace.addObserver(forName:name,object:nil,queue:.main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.systemTakesOver(source: name.rawValue) }
+                MainActor.assumeIsolated {
+                    self?.systemTakesOver(nativeSpaceChanged: name == NSWorkspace.activeSpaceDidChangeNotification,
+                                          source: name.rawValue)
+                }
             }))
         }
         for name in [NSWorkspace.didWakeNotification,NSWorkspace.sessionDidBecomeActiveNotification] {
@@ -778,12 +798,23 @@ import NearpaneOrdinaryWindowRuntime
         engine.invalidate(source: source, file: file, line: line)
     }
 
-    func systemTakesOver(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
+    func systemTakesOver(nativeSpaceChanged: Bool = false, source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
         traceLifecycle("host-system-takeover", source: source, file: file, line: line)
         wallpaperState = .ordinary
         wallpaperReturnedWithoutFocus = false
-        if let witness, let feed, engine?.session?.owner.backend == .spaces,
-           feed.groups.activeGroup(in: witness.scope) != nil { resumeScopes.insert(witness.scope) }
+        if let witness, let feed, let session = engine?.session, session.owner.backend == .spaces {
+            if feed.groups.activeGroup(in: witness.scope) != nil {
+                resumeScopes.insert(witness.scope)
+            } else if nativeSpaceChanged, !terminationOwnsLane, let record = withdrawnActivity,
+                      engine?.coordinator.retainedOwner == session.owner,
+                      record.matchesNativeChange(witness: ObjectIdentifier(witness), owner: session.owner, scope: witness.scope,
+                          request: NativeSidebarNavigation.shared.lastAcceptedUserRequest, input: NativeSelectionPermit.inputCounters()) {
+                withdrawnActivity?.sawNativeSpaceChange = true
+                resumeScopes.insert(witness.scope)
+                traceLifecycle("native-resume-after-activity-withdrawal", fields: ["previousGroup": record.group.uuidString,
+                    "request": record.request.uuidString, "owner": session.owner.generation.uuidString])
+            }
+        }
         freeze(source: source, file: file, line: line)
         if engine?.session?.owner.backend == .spaces { _ = beginRelease(source: source, file: file, line: line) }
     }
@@ -804,6 +835,12 @@ import NearpaneOrdinaryWindowRuntime
     /// serialized action lane; a newer pointer/keyboard choice supersedes this work.
     private func resumeFocusedGroupIfNeeded() {
         let navigation = NativeSidebarNavigation.shared
+        if let record = withdrawnActivity, record.sawNativeSpaceChange,
+           navigation.lastAcceptedUserRequest != record.request || returnedWitnesses[record.scope].map(ObjectIdentifier.init) != record.witness {
+            resumeScopes.remove(record.scope)
+            withdrawnActivity = nil
+            updateReleasedObservation()
+        }
         let now = ProcessInfo.processInfo.systemUptime
         guard !resumeEnqueued, !terminationOwnsLane, !resumeScopes.isEmpty,
               navigation.idleGeneration != nil, now - lastResumeAttempt >= 1,
@@ -913,6 +950,9 @@ import NearpaneOrdinaryWindowRuntime
                 else { try await engine.release() }
                 if engine.session == nil, let returning {
                     returning.endedOwnership()
+                    if let record = self?.withdrawnActivity, record.witness == ObjectIdentifier(returning), !record.sawNativeSpaceChange {
+                        self?.withdrawnActivity = nil
+                    }
                     self?.returnedWitnesses[returning.scope] = returning
                     self?.witness = nil
                     self?.recoveryRequested = false
@@ -926,6 +966,7 @@ import NearpaneOrdinaryWindowRuntime
     func release(source: String = #function, file: StaticString = #fileID, line: UInt = #line) async {
         wallpaperState = .ordinary
         wallpaperReturnedWithoutFocus = false
+        withdrawnActivity = nil
         resumeScopes.removeAll()
         await beginRelease(source: source, file: file, line: line)?.value
         if !holdsDispatch { updateReleasedObservation() }
@@ -946,6 +987,7 @@ import NearpaneOrdinaryWindowRuntime
         if coldReturnPending { reconcileColdSpacesOwner(); await coldReturnTask?.value }
         wallpaperState = .ordinary
         wallpaperReturnedWithoutFocus = false
+        withdrawnActivity = nil
         resumeScopes.removeAll()
         terminationOwnsLane = true
         guard !unreadableLedger else { return false }
@@ -1057,6 +1099,10 @@ import NearpaneOrdinaryWindowRuntime
                      snapshot raw: DesktopSnapshot, current: @escaping @MainActor () -> Bool,
                      successor: @escaping @MainActor () -> UUID? = { nil }) async throws -> Bool {
         if idleNoticeWait != nil { systemTakesOver(source: "new-selection-during-original-notice") }
+        if let old = withdrawnActivity, old.request != NativeSidebarNavigation.shared.lastAcceptedUserRequest {
+            if old.sawNativeSpaceChange { resumeScopes.remove(old.scope) }
+            withdrawnActivity = nil
+        }
         var phase = "entry", completed = false
         var permittedRejection: [String: Any]?
         SpacesWorkerLifecycle.trace("group-choice-entry", ["candidate": candidateMode, "routes": routesGroupChoice,
@@ -1314,16 +1360,27 @@ import NearpaneOrdinaryWindowRuntime
             witness?.preparePictures(leavingFor:group)
             defer { witness?.endPicturePreparation() }
             let activatedSession = engine.session
+            let navigation = NativeSidebarNavigation.shared
+            let request = navigation.generation
             try await engine.activate(group, member: selection == .member ? saved.id : nil, in: scope, consent: true,
                 onRetiredMemberFocus: { previous in
                     guard let next = successor(), self.revision == token, self.engine === engine, let session = activatedSession,
                           engine.session === session, session.qualifiedHiddenState == .stageSpace else { return }
                     self.retiredFocusSuccessor = .init(token: next, revision: token, session: ObjectIdentifier(session),
                         owner: session.owner, scope: scope, previous: previous)
+                }, onActivityWithdrawal: { previous in
+                    guard navigation.isCurrent(request), navigation.lastAcceptedUserRequest == request,
+                          let activatedSession, engine.session === activatedSession,
+                          let witness = self.witness, witness.scope == scope else { return }
+                    self.withdrawnActivity = .init(witness: ObjectIdentifier(witness), owner: activatedSession.owner,
+                        scope: scope, group: previous, request: request, input: NativeSelectionPermit.inputCounters())
+                    self.traceLifecycle("original-selection-activity-withdrawn", fields: ["previousGroup": previous.uuidString,
+                        "request": request.uuidString, "owner": activatedSession.owner.generation.uuidString])
                 }, current: permitted, newerChoice: { environmentCurrent() && successor() != nil })
             projectHeld(feed.groups,in:scope)
             await armArrivals(in: feed, revision: token)
             resumeScopes.remove(scope)
+            if withdrawnActivity?.scope == scope { withdrawnActivity = nil }
             completed = true
             return true
         } catch is StageSelectionYieldedToMinimization {

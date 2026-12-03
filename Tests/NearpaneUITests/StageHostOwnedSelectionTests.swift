@@ -51,6 +51,32 @@ import NearpaneCore
 }
 
 @MainActor struct StageHostOwnedSelectionTests {
+    @Test func withdrawnActivityFollowsOnlyTheOriginalAcceptedInputAcrossSystemTakeover() throws {
+        let f = OwnedSelectionFixture()
+        let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
+        let request = try #require(navigation.submit(stage: true) { _ in })
+        let input: [UInt32] = [1, 2, 3, 4, 5]
+        let original = ObjectIdentifier(f.monitor)
+        let proof = StageWindowEngineHost.WithdrawnActivity(witness: original, owner: f.owner, scope: f.scope,
+            group: f.group, request: request, input: input)
+        func matches(_ witness: ObjectIdentifier, _ owner: StageEngineOwner?, _ scope: StageGroupScope, _ counters: [UInt32]) -> Bool {
+            proof.matchesNativeChange(witness: witness, owner: owner, scope: scope, request: navigation.lastAcceptedUserRequest, input: counters)
+        }
+        navigation.setDispatchAvailable(false)
+        #expect(matches(original, f.owner, f.scope, input))
+        #expect(!matches(ObjectIdentifier(f.replacement), f.owner, f.scope, input))
+        let other = StageEngineOwner(spacesCandidate: f.owner.environment, generation: UUID(), evidence: f.owner.evidence)
+        #expect(!matches(original, other, f.scope, input))
+        #expect(!matches(original, nil, f.scope, input))
+        #expect(!matches(original, f.owner, .init(display: f.scope.display, nativeSpace: UUID()), input))
+        #expect(!matches(original, f.owner, f.scope, [2, 2, 3, 4, 5]))
+        navigation.setDispatchAvailable(true)
+        _ = navigation.submit(stage: true, userActivity: false) { _ in }
+        #expect(matches(original, f.owner, f.scope, input))
+        _ = navigation.submit(stage: true) { _ in }
+        #expect(!matches(original, f.owner, f.scope, input))
+    }
+
     @Test func currentMemberAfterSealedFocusRequiresTheExactOriginalDirectoryDelta() throws {
         let f = OwnedSelectionFixture(), store = StageGroupStore(profile: nil)
         let pair = [f.window, f.other].map { StageGroupWindow(display: f.scope.display, identity: $0, lifetime: UUID(), nativeSpace: f.scope.nativeSpace) }

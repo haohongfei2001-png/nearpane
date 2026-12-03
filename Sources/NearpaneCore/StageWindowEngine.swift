@@ -1248,6 +1248,7 @@ struct PreparedStageActivation {
     public func activate(_ group: UUID, member: UUID?, in scope: StageGroupScope, consent: Bool,
                          resumingFrom: StageWindowSample? = nil,
                          onRetiredMemberFocus: (@MainActor (StageGroupDirectory.Group) -> Void)? = nil,
+                         onActivityWithdrawal: (@MainActor (UUID) -> Void)? = nil,
                          current: @escaping @MainActor () -> Bool,
                          newerChoice: @escaping @MainActor () -> Bool = { false }) async throws {
         guard !busy, !releaseRequested else { throw StageSwitchError.busy }
@@ -1260,7 +1261,15 @@ struct PreparedStageActivation {
                                           onRetiredMemberFocus: onRetiredMemberFocus, current: { token == self.revision && current() }, newerChoice: session.newerSelectionWaiting)
             guard token == revision, current() else { throw StageSwitchError.interrupted }
         } catch {
-            if session.qualifiedHiddenState == nil || coordinator.requiresRecovery { invalidate() }
+            if session.qualifiedHiddenState == nil || coordinator.requiresRecovery {
+                if let notify = onActivityWithdrawal, error as? StageSwitchError == .unavailable,
+                   session.owner.backend == .spaces, !session.backendFailed,
+                   revision == token, !Task.isCancelled, !newerChoice(),
+                   let previous = coordinator.verifiedActivity(in: scope, ownedBy: session.owner) {
+                    notify(previous)
+                }
+                invalidate()
+            }
             lastFailure = error as? StageSwitchError ?? .incomplete
             throw error
         }

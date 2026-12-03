@@ -1884,6 +1884,44 @@ import Testing
         #expect(!controller.holdsWindowDispatch)
     }
 
+    @Test(arguments: ["unavailable", "newer-choice", "cancelled", "incomplete"]) func reportsActivityOnlyBeforeTheOriginalSelectionWithdrawsIt(_ scenario: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(3)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        let owner = try #require(controller.session?.owner)
+        let group = groups[0]
+        #expect(controller.coordinator.verifiedActivity(in: fixture.scope, ownedBy: owner) == nil)
+        try await activate(group, controller, fixture)
+        #expect(controller.coordinator.verifiedActivity(in: fixture.scope, ownedBy: owner) == group.id)
+        let otherOwner = StageEngineOwner(spacesCandidate: owner.environment, generation: UUID(), evidence: owner.evidence)
+        #expect(controller.coordinator.verifiedActivity(in: fixture.scope, ownedBy: otherOwner) == nil)
+        #expect(controller.coordinator.verifiedActivity(in: .init(display: fixture.scope.display, nativeSpace: UUID()), ownedBy: owner) == nil)
+
+        var interrupted = false
+        fixture.duringRead = {
+            guard controller.coordinator.requiresRecovery else { return }
+            interrupted = true
+            // The native transition removes the ordinary catalogue from the
+            // witness. The worker itself has not reported a backend failure.
+            fixture.health = false
+            if scenario == "cancelled" { withUnsafeCurrentTask { $0?.cancel() } }
+            throw scenario == "incomplete" ? StageSwitchError.incomplete : StageSwitchError.unavailable
+        }
+        var withdrawn = [UUID]()
+        let failed = Task {
+            try await controller.activate(group.id, member: group.members[0].id, in: fixture.scope, consent: true,
+                onActivityWithdrawal: { id in
+                    #expect(store.activeGroup(in: fixture.scope) == id)
+                    withdrawn.append(id)
+                }, current: { true }, newerChoice: { interrupted && scenario == "newer-choice" })
+        }
+        do { try await failed.value; Issue.record("An incomplete directory cannot commit the selection") } catch { }
+        #expect(interrupted)
+        #expect(withdrawn == (scenario == "unavailable" ? [group.id] : []))
+        #expect(store.activeGroup(in: fixture.scope) == nil)
+        #expect(controller.session?.isFrozen == true)
+    }
+
     @Test(arguments: [false, true])
     func reselectingAFocusedVisibleGroupRepairsOnlyDisplacedStacking(_ displaced: Bool) async throws {
         let (profile, store, _, fixture, groups) = try setup(3)

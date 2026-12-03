@@ -306,6 +306,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
               releases.allSatisfy({ $0.restored == true && $0.owned.owner == owner }) else { return false }
         return releases.contains { $0.intent == intent }
     }
+    func verifiedActivity(in scope: StageGroupScope, ownedBy owner: StageEngineOwner) -> UUID? {
+        guard ledger.owner == owner, ledger.activeScopes?.contains(scope) == true,
+              (try? verifyJournal()) != nil else { return nil }
+        return store.activeGroup(in: scope)
+    }
     public var retainedOwner: StageEngineOwner? { ledger.owner }
 
     /// A frozen read plan for a former Host. It is not a replacement window

@@ -209,6 +209,7 @@ struct CrossSpaceFocusContinuity {
     @ObservationIgnored private var runningUserActivity: SidebarUserActivity?
     // A read-only settlement witness. A release closure owns its activity until the final hold ends.
     @ObservationIgnored private weak var latestUserActivity: SidebarUserActivity?
+    @ObservationIgnored private(set) var lastAcceptedUserRequest: UUID?
     private(set) var generation = UUID()
     private var activeSelection: NativeSelectionPermit?
     private(set) var dispatchAvailable = true
@@ -456,6 +457,7 @@ struct CrossSpaceFocusContinuity {
         }
         activeSelection?.revoke()
         generation = UUID(); issue = nil
+        if userActivity { lastAcceptedUserRequest = generation }
         IndependentStageTrace.record("navigation-selection-accepted", [
             "job": generation.uuidString, "stage": stage, "selection": selection,
             "epoch": ownershipEpoch.uuidString, "pending": pending.count, "running": running,
