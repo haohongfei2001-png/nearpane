@@ -25,6 +25,11 @@ final class TrayOwner {
     var pinAtEvent: ((TimeInterval) throws -> Task<TargetLease, Error>)?
     var webAdapter: WebAttachmentAdapter?
     let checkPermission: (Bool, String?) async -> AutomationPermissionState
+    var permissionSessionForClick: @MainActor () -> String? = {
+        guard let app = NSWorkspace.shared.frontmostApplication, let bundle = app.bundleIdentifier,
+              AttachmentBrowser(rawValue: bundle) != nil else { return nil }
+        return ChromeProcessIdentity.read(pid: app.processIdentifier, applicationID: bundle)?.session
+    }
     private var captureController: (any TrayInteractiveCapture)?
     private let makeInteractiveCapture: @MainActor (URL) -> any TrayInteractiveCapture
     private var selectedCapture: TrayCapture?

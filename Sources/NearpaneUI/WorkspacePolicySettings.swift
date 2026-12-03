@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 private typealias ViewState<T> = State<T>
 struct WorkspacePolicySettings: View {
     let host: HostSession
-    let showWindowManagement: () -> Void
     @ViewState private var choosingApplication = false
     @ViewState private var applicationError: String?
     static func exclusionIdentifier(at url: URL) -> String? {
@@ -35,10 +34,6 @@ struct WorkspacePolicySettings: View {
                     Text("优先进入独立工作空间").tag(NewWindowPlacement.newWorkspace)
                     Text("加入实际归属空间").tag(NewWindowPlacement.joinExisting)
                 }
-                Picker("超过八窗", selection: Binding(get: { prefs.overflow }, set: { v in edit { $0.overflow = v } })) {
-                    Text("优先新建，受限时继续分割").tag(WindowOverflowPolicy.newAboveEight)
-                    Text("继续分割").tag(WindowOverflowPolicy.continuousSplit)
-                }
                 Section("点击墙纸移开窗口") {
                     Text("「显示桌面」控制窗口是否移开。桌面文件和图标的显示方式可在 Nearpane 的「本屏窗口」中设置。")
                         .font(.caption)
@@ -65,7 +60,7 @@ struct WorkspacePolicySettings: View {
                 }
                 if let applicationError { Text(applicationError).font(.caption) }
                 if let unsaved = host.unsavedWorkspacePreferences {
-                    Text("窗口规则未保存，普通窗口写入已暂停。").font(.caption)
+                    Text("应用规则尚未保存，请检查资料目录后重试。").font(.caption)
                     Button("重试保存") { host.setWorkspacePreferences(unsaved) }
                 }
                 ForEach(prefs.excludedApps.sorted(), id: \.self) { bundle in
@@ -75,30 +70,11 @@ struct WorkspacePolicySettings: View {
                         Button("取消排除") { edit { $0.excludedApps.remove(bundle) } }
                     }
                 }
-                if let s = host.bus.desktop, let evidence = s.native {
-                    let mode = evidence.stageManagerEnabled.map { $0 ? "开启" : "关闭" } ?? "未知"
-                    Text("采样时台前调度状态：\(mode)").font(.caption)
-                    if !s.nativeIsFresh(now: Date(), uptime: ProcessInfo.processInfo.systemUptime) {
-                        Text("窗口观测尚未稳定，暂不可纳入管理。").font(.caption)
-                    } else {
-                        let count = s.windows.filter { $0.metadata?.presentation != .confirmed }.count
-                        if count > 0 {
-                            Text("\(count) 扇窗口的屏幕位置未确认，暂不可管理。").font(.caption)
-                        }
-                    }
+                if !prefs.windows.isEmpty {
+                    Button("清除单个窗口的自定义规则") { edit { $0.windows.removeAll() } }
+                    Text("恢复这些窗口的默认规则，保留按应用设置的排除项。")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                Button("选择窗口并设置规则…", action: showWindowManagement)
-                ForEach(
-                    Array(prefs.windows.keys).sorted {
-                        ($0.pid, $0.number, $0.element.uuidString) < ($1.pid, $1.number, $1.element.uuidString)
-                    }, id: \.self
-                ) { id in
-                    HStack {
-                        Text("窗口 \(id.number) · \(prefs.windows[id] == .exclude ? "排除规则" : "单窗例外")")
-                        Button("清除此窗规则") { edit { $0.windows[id] = nil } }
-                    }
-                }
-                Text("单窗例外仅适用于选定的窗口。调整窗口位置仍需在「窗口管理」中授权。").font(.caption)
             }.padding()
         }
     }

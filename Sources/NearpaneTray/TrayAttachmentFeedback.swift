@@ -15,24 +15,24 @@ extension TrayOwner {
         if state == .originalCardFailed {
             return prefix + "原草稿中的附件显示失败，请核对原图。"
         }
-        if state == .checkDraft { return prefix + "结果未知，请核对原草稿。" }
+        if state == .checkDraft { return prefix + "结果未知，可查看草稿后再点截图附加。" }
         switch op.phase {
         case .succeeded:
             guard let receipt, asset.status == .used,
                   receipt.outcome == .verifiedReady, receipt.operationID == op.id, receipt.assetID == asset.id,
                   receipt.attempt == op.attempt, receipt.target == op.target, receipt.assetSHA256 == asset.image.sha256,
                   receiptPolicy.allowsConsumption(receipt: receipt, asset: asset.image, mode: await store.mode)
-            else { return prefix + "缺少对应完成回执，请核对原草稿。" }
+            else { return prefix + "暂未确认附加结果，请查看草稿。" }
             return prefix + "已附加到草稿；Nearpane 未发送消息。"
         case .failed:
-            return prefix + "附加失败，请核对原草稿。"
+            return prefix + "附加失败，可再次点击或拖入原图。"
         case .compensated, .unknown:
-            return prefix + "结果未知，请核对原草稿。"
+            return prefix + "结果未知，可查看草稿后再点截图附加。"
         case .prepared, .dispatchIntent, .inputTriggered, .attachmentPresent:
             if start != nil {
-                return prefix + "已开始上传，尚无完成回执。"
+                return prefix + "已开始上传，请在草稿中查看进度。"
             }
-            return prefix + (live ? "正在处理附件…" : "上次附加没有完成回执，请核对原草稿。")
+            return prefix + (live ? "正在处理附件…" : "上次附加尚未确认，请查看草稿。")
         }
     }
 }

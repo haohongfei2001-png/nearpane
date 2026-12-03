@@ -1024,8 +1024,9 @@ extension TrayDomainTests {
             let tray = module(store)
             try tray.start()
             await tray.connect()
-            #expect(!tray.mayAttach && checks == 0 && captures == 0)
-            await tray.authorizeAttachments()
+            // A fresh product profile accepts the user's click without a second
+            // settings opt-in. Opening it still performs no attachment input.
+            #expect(tray.mayAttach && checks == 0 && captures == 0)
             let pressRow = try #require(tray.rows.first)
             let press = try #require(tray.beginPress(pressRow))
             await tray.finishPress(press)
@@ -1034,7 +1035,7 @@ extension TrayDomainTests {
             let expected: String
             switch outcome {
             case .unknown: expected = "结果未知"
-            case .uploadStarted: expected = "尚无完成回执"
+            case .uploadStarted: expected = "已开始上传"
             case .verifiedReady: expected = "已附加到草稿"
             default: expected = "附加失败"
             }
@@ -1201,7 +1202,7 @@ extension TrayDomainTests {
             state = result
             await first.authorizeAttachments()
             #expect(first.attachmentAccessNotice?.contains(reason) == true)
-            #expect(!first.mayAttach && !first.savedAttachmentConsent)
+            #expect(!first.mayAttach && first.savedAttachmentConsent)
         }
         state = .granted
         await first.authorizeAttachments()
@@ -1212,9 +1213,9 @@ extension TrayDomainTests {
         first.stop(); await first.finishStopping()
         let before = checks, next = try module()
         try next.start(); await next.connect()
-        #expect(!next.mayAttach && next.savedAttachmentConsent && checks == before)
+        #expect(!next.mayAttach && next.savedAttachmentConsent && checks == before + 1)
         state = .granted
-        await next.authorizeAttachments()
+        await next.refreshAttachmentAccess()
         #expect(next.mayAttach && next.attachmentAccessNotice == nil)
         await next.disableAttachments()
         #expect(!next.savedAttachmentConsent && !next.mayAttach && pins == 0)
@@ -1222,7 +1223,70 @@ extension TrayDomainTests {
         next.stop(); await next.finishStopping()
     }
 
-    @Test func aLatePermissionReplyCannotReenableAttachmentsAfterExplicitDisable() async throws {
+    @Test(arguments: [false, true])
+    func anExplicitClickRequestsMissingAccessButNeverReplaysAfterThePrompt(initiallyDisabled: Bool) async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let image = ImportedAsset(sourceKey: "click-consent", fileName: "one.png", sha256: String(repeating: "a", count: 64),
+                                  byteCount: 7, pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let media = dir.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        try Data("fixture".utf8).write(to: media.appendingPathComponent(image.fileName))
+        let transport = Transport()
+        var state = AutomationPermissionState.notRequested, pins = 0, requests = [Bool]()
+        let tray = TrayModule(productAttachments: true) { change, report in
+            let owner = TrayOwner(store: store, root: dir, adapter: transport, policy: .init(), captureEntry: true,
+                pin: {
+                    pins += 1
+                    guard state == .granted else { throw DraftAutomationUnavailable(state: state) }
+                    return Task { try await transport.captureTarget() }
+                }, permission: { ask, session in
+                    requests.append(ask)
+                    #expect(session == "test")
+                    if ask { state = .granted }
+                    return state
+                }, notify: change, report: report)
+            owner.permissionSessionForClick = { "test" }
+            return owner
+        }
+        try tray.start(); await tray.connect()
+        if initiallyDisabled {
+            await tray.disableAttachments()
+            await tray.refreshAttachmentAccess()
+            #expect(!tray.mayAttach && requests.isEmpty)
+        }
+        let dragged = try #require(tray.beginPress(row))
+        #expect(dragged.requestsAttachmentAccess && requests.isEmpty)
+        tray.cancelPress(dragged)
+        await tray.finishPress(dragged)
+        #expect(requests.isEmpty)
+        let clicked = try #require(tray.beginPress(row))
+        await tray.finishPress(clicked)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while (!tray.mayAttach || tray.issue?.contains("已就绪") != true), ContinuousClock.now < deadline {
+            await Task.yield()
+        }
+        try #require(tray.mayAttach && tray.issue?.contains("已就绪") == true)
+        #expect(requests == [true])
+        #expect(pins == (initiallyDisabled ? 0 : 1))
+        #expect(try await store.asset(id: image.id)?.activeOperationID == nil)
+        #expect(await transport.appends == 0)
+        #expect(tray.visibleIDs == [image.id])
+
+        // The original press is finished. Only this new physical choice can
+        // resolve a destination and start one attachment operation.
+        let fresh = try #require(tray.beginPress(try #require(tray.rows.first)))
+        await tray.finishPress(fresh)
+        #expect(pins == (initiallyDisabled ? 1 : 2))
+        #expect(await transport.appends == 1)
+        #expect(try await store.asset(id: image.id)?.activeOperationID != nil)
+        tray.stop(); await tray.finishStopping()
+    }
+
+    @Test(arguments: [false, true])
+    func aLatePermissionReplyCannotReenableAttachmentsAfterExplicitDisable(readOnly: Bool) async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -1235,7 +1299,10 @@ extension TrayDomainTests {
                       }, notify: change, report: report)
         }
         try tray.start(); await tray.connect()
-        let checking = Task { await tray.authorizeAttachments() }
+        let checking = Task {
+            if readOnly { _ = await tray.refreshAttachmentAccess() }
+            else { await tray.authorizeAttachments() }
+        }
         var entry = entered.stream.makeAsyncIterator()
         _ = try #require(await entry.next())
         await tray.disableAttachments()
@@ -1247,7 +1314,7 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
-    @Test func revokedAutomationAtMouseDownRefusesHeldAndSubsequentClicksUntilExplicitRecheck() async throws {
+    @Test func revokedAutomationRejectsHeldClicksAndSystemRestorationAutomaticallyRecovers() async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -1271,13 +1338,15 @@ extension TrayDomainTests {
         #expect(tray.beginPress(row) == nil && !tray.mayAttach && tray.savedAttachmentConsent)
         #expect(tray.attachmentAccessNotice?.contains("系统设置") == true)
         await tray.finishPress(held)
-        #expect(tray.beginPress(row) == nil && pins == 2)
+        let retry = try #require(tray.beginPress(row))
+        #expect(retry.requestsAttachmentAccess && pins == 2)
+        tray.cancelPress(retry)
         tray.disconnect(); await tray.connect()
         #expect(!tray.mayAttach && tray.savedAttachmentConsent && pins == 2)
         #expect(try await store.asset(id: image.id)?.activeOperationID == nil)
         #expect(await transport.appends == 0)
         state = .granted
-        await tray.authorizeAttachments()
+        await tray.refreshAttachmentAccess()
         #expect(tray.mayAttach && tray.attachmentAccessNotice == nil)
         tray.stop(); await tray.finishStopping()
     }

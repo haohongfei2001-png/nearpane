@@ -76,13 +76,16 @@ struct MainWindowGeneralSettings: View {
 
 struct PublicBoundarySettings: View {
     let boundary: PublicBoundaryAvoidance
+    var showsBehaviorToggle = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("窗口避让").font(.system(size: 12, weight: .semibold))
-            Toggle("为 Nearpane 留出桌面边缘", isOn: Binding(get: { boundary.enabled }, set: { value in boundary.setEnabled(value) }))
-                .toggleStyle(.switch).controlSize(.small)
-                .accessibilityIdentifier("settings-public-boundary-enabled")
+            if showsBehaviorToggle {
+                Toggle("为 Nearpane 留出桌面边缘", isOn: Binding(get: { boundary.enabled }, set: { value in boundary.setEnabled(value) }))
+                    .toggleStyle(.switch).controlSize(.small)
+                    .accessibilityIdentifier("settings-public-boundary-enabled")
+            }
             Text("需要辅助功能权限来调整普通窗口的位置与大小。关闭时会恢复 Nearpane 调整过且未被你另行移动的窗口。音乐和截图收录不需要这项权限。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(boundary.status).font(.callout).foregroundStyle(.secondary)
