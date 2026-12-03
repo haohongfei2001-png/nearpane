@@ -50,7 +50,7 @@ enum SidebarLyricsViewportAcceptance {
         let viewport = panel.convertToScreen(clip.convert(clip.bounds, to: nil))
         let after = accessibility(in: panel, around: clip)
         guard let playback = after.first(where: { $0.identifier == "lyric-playback-toggle" && $0.role == "AXButton" }),
-              let progress = after.first(where: { $0.role == "AXSlider" && ["歌曲进度", "Track position"].contains($0.label) }),
+              let progress = after.first(where: { $0.role == "AXSlider" && $0.identifier == "lyric-track-position" }),
               viewport.insetBy(dx: -1, dy: -1).contains(playback.frame),
               viewport.insetBy(dx: -1, dy: -1).contains(progress.frame),
               playback.frame.width >= 29 && playback.frame.height >= 29,
@@ -61,7 +61,10 @@ enum SidebarLyricsViewportAcceptance {
               !modules.lyricsVerificationOwnsSession else {
             let observed = after.filter { $0.identifier == "lyric-playback-toggle" || $0.role == "AXSlider" }.map(\.json)
             try save(["passed": false, "viewport": NSStringFromRect(viewport), "controls": observed,
-                      "clipBounds": NSStringFromRect(clip.bounds), "documentBounds": NSStringFromRect(document.bounds)],
+                      "clipBounds": NSStringFromRect(clip.bounds), "documentBounds": NSStringFromRect(document.bounds),
+                      "beforeOrigin": NSStringFromPoint(originalOrigin), "nativeWheelDispatches": dispatches,
+                      "panelFrameUnchanged": panel.frame == beforePanel, "matureContentSizeUnchanged": document.bounds.size == contentSize,
+                      "realPlayerSessionOwned": modules.lyricsVerificationOwnsSession],
                      to: output.appendingPathComponent(name + ".json"))
             throw Failure("Playback and progress did not become fully visible through the lyric board's native wheel scroll.")
         }

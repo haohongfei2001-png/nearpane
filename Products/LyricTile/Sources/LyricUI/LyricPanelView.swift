@@ -356,6 +356,7 @@ public struct LyricPanelView: View {
                         }
                     })
                     .controlSize(.mini).tint(primary).disabled(!model.canSeek)
+                    .accessibilityIdentifier("lyric-track-position")
                     .accessibilityLabel(LyricLocalization.text("歌曲进度", "Track position")).focused($controlsFocused)
                 } else {
                     GeometryReader { geometry in
