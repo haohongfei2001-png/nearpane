@@ -10,10 +10,14 @@
 
 以私有证据 `evidence/current/final-67dbc/acceptance-final67/MINIMUM-REMAINING.md`、`generation-receipt.json` 和同目录 `acceptance.json` 为准。
 具体现场进程、同一隔离 home、已准备命令及唯一输出目录从私有 `CODEX-RESUME-67.md` 读取；不要把其中用户名、资料路径或短期 URL 写入公共 Git。
-系统本人认证是**当前唯一阻塞 GUI 的步骤**：私有 100 基线的 Sparkle 已到 macOS SecurityAgent，等待用户本人完成系统认证（当前为管理员密码提示）。
+12 月 2 日交接时，系统本人认证阻塞了 GUI 验收。私有 100 基线的 Sparkle 已到 macOS SecurityAgent，等待用户本人完成系统认证（当前为管理员密码提示）。
 保留现有基线、更新器和授权状态；不取消、不重启等待中的认证，不代输凭据，也不绕过系统授权。
 已完整缓存的更新 ZIP 为 **24,895,181 bytes**，SHA `b2b5f47ee76ac116b5dcfdaeade17a80e05ceb6c20b429d5c957486a13242d64` 已匹配本次 source67 的最终候选。
 feed 后来过期不表示该缓存无效，不自动重新下载或重做升级准备；若原操作失败，先查实际回执和当前状态。
+
+### 12 月 3 日私有升级现场
+
+北京时间 16:00:10，当前更新的 Sparkle 安装服务记录了 EdDSA 验签通过并开始解压。16:24 回读时，先前的系统认证窗口已经消失，原测试宿主仍在运行，测试安装位置仍为构建 100。已保存同一隔离资料目录的安装前快照。下一步是打开该宿主现有的「关于与更新」页，核对实际按钮后，继续正常退出安装。升级和资料保留两项维持 PARTIAL。私有现场回执 `14-upgrade-readonly-summary.json` 的 SHA-256 为 `3aa3b46b6079e87bfc3029174dcdc22f8d4ce9efc7b7a59b34eb646a588f5460`。
 
 ## 1. 先闭合当前私有 100→107 升级
 
