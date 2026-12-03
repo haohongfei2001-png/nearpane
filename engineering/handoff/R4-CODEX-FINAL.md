@@ -2,7 +2,7 @@
 
 > **PR #16 的 0.1.0（108）尚未取得发行资格。** 11 月 30 日 Pro 已结束 R4 交接，Codex 继续在本 PR 开发。Pro 独立负责 PR #40 的 0.0.2（107）。
 >
-> 12 月 3 日 18:15（上海），Mac17,3 的标准路径实际运行 0.0.2（107），PID 46790，birth 1796292728.647639。动态签名、可执行路径与源码 `67dbc199` 已读回。105 的公开恢复包仍可校验，公开 appcast 本次回读为 0.0.1（105）。108 的实体操作等待独占验收时段。[本次进程、路径与签名](../verification/independent-stage/r4-installation-coordination-20261202/runtime-20261203T101518Z.json) · [前次现场身份](../verification/independent-stage/r4-installation-coordination-20261202/runtime-and-install-2132.json)
+> 12 月 3 日 20:02（上海），实体 Mac 标准路径运行签名有效的 0.0.2（107），PID 66236，birth 1796299120.820921，源码 `521bdf75`。18:15 时在同一路径运行的也是 107，PID 和签名对应另一份候选。105 的公开恢复包已核对，公开 appcast 回读为 0.0.1（105）。[20:02 运行身份](../verification/independent-stage/r4-installation-coordination-20261202/runtime-20261203T120257Z.json) · [18:15 运行身份](../verification/independent-stage/r4-installation-coordination-20261202/runtime-20261203T101518Z.json)
 >
 > 108 最近一次完整签封来自 `90e5166c`。同一成品的干净安装、从公开 101 和 105 覆盖升级及私有 Sparkle 升级均通过。`a3074b2d` 已构建完整 Release 和六件已签验收工具，正式整包签署遇到 Apple 时间戳错误，公证提交为零。发行工具已增加针对此错误的同对象有界重签。[最近完整签封](../verification/independent-stage/r4-108-signed-90e5166c/package-verification.json) · [新签署故障与实际组件回读](../verification/independent-stage/r4-108-signing-a3074b2/README.md)
 >
@@ -12,7 +12,7 @@
 
 > `ee1426f4` 在托管 Mac 取得 19 次物理双确认，组合／拆分、黄色恢复与 Mission Control 通过。桌面显示操作报 BLOCKED。进入原生全屏时，第 19 次选择仍在提交，目录读取与其后的恢复失败。原三窗双读归还，四个 worker、两夹具及临时桌面已清理。该轮未执行原生分屏、原 Host 崩溃或同资料重启。[全屏接管时序与原始收据](../verification/independent-stage/product-lifecycle-47094177717/README.md)
 
-12 月 3 日的三次完整宿主作业 47084502035、47089460278、47094177717 实际启动的是各自源码构建的 `NearpaneIndependentStage.app`。三份运行包的标识均为 `com.holdsnow.nearpane.independent-stage-candidate`，版本字段均为 0.0.1（105），且带有工程验收标志。逐包核对了 Host 可执行文件、Info.plist、原进程 PID/birth 和 worker 登记的 Host 路径。其 R4 行为证据按源码 SHA 归档，正式签封 108 的资格另见上方签封与实体记录。[三份实际运行包的身份](../verification/independent-stage/cloud-product-hosts-20261203.json)
+12 月 3 日的四次完整宿主作业 47084502035、47089460278、47094177717、47101364820 实际启动的是各自源码构建的 `NearpaneIndependentStage.app`。四份运行包的标识均为 `com.holdsnow.nearpane.independent-stage-candidate`，版本字段均为 0.0.1（105），且带有工程验收标志。逐包核对了 Host 可执行文件、Info.plist、原进程 PID/birth 和 worker 登记的 Host 路径。其 R4 行为证据按源码 SHA 归档，正式签封 108 的资格另见上方签封与实体记录。[四份实际运行包的身份](../verification/independent-stage/cloud-product-hosts-20261203.json)
 
 > `e7aab954` 在标准托管 Mac 完成组合、拆分和 15 次选择双确认，黄色最小化已正式退休。第 16 次恢复实按已进入 Host。随后对原 Dock 367 的两个注册查询均为空，原 AX 接收者仍匹配。系统接管后，各窗归还与临时资源清理通过。全屏焦点组恢复和后续生命周期此次未执行。[原始 Dock 读数、实按与归还](../verification/independent-stage/product-lifecycle-47101364820/README.md)
 
