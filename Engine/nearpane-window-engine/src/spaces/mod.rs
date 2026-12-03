@@ -811,7 +811,7 @@ impl<P: Platform> State<P> {
                 self.failed = true;
                 return Err(Fault(TIMEOUT, Why::Uncertain));
             }
-            self.sys.wait(Duration::from_millis(4));
+            timing.wait_before_retry(clock, || self.sys.wait(Duration::from_millis(4)));
         }
         let mut hit = 0;
         let mut retrying_miss = false;
