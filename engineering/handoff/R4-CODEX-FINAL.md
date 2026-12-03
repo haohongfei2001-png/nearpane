@@ -8,7 +8,7 @@
 >
 > 托管 Mac 在 `0fac1e7e` 完成 22 次选择及双确认。`01e69783` 的三轮混合选择共 15 次输入，三窗、全部 worker 和九项 Space 清册归还。独立原生分屏在 `95b43b16` 通过三组实测，共四次进入、退出和原位归还，含同一对原窗连续重配对。完整宿主的原桌面归还、原 Host 崩溃与同资料重启、实体侧栏和物理手势仍待实证。[选择时钟与清理](../verification/independent-stage/mixed-timing-46873660495/README.md) · [修复前第二窗误返桌面 1](../verification/independent-stage/native-split-control-46904981579/manifest.json) · [三组原生分屏及归还](../verification/independent-stage/native-split-series-47083748236/manifest.json)
 
-> 12 月 3 日，工程 Release `95b43b16` 的完整宿主取得 13 次选择双确认。第 14 次为拆组前选择 A1。原 worker 对已隐藏窗口 55 的被动健康读在 AXWindows 下标 0 取窗口号时返回 `-25201`，随后进入只归还状态。原三窗两次回到 home 12、保留原框，两名 worker 和两夹具退出，临时桌面已清理。黄色恢复与后续生命周期此次未执行。修正 `6d034f06` 限于这类列表缺读与已正向核实的原接收者，仍须在原 650 ms 内取得两次完整证明。作业 47089460278 已启动该源码的完整宿主验证。[失败原件及清理](../verification/independent-stage/product-lifecycle-47084502035/README.md) · [修正后的工程运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/47089460278)
+> 12 月 3 日，工程 Release `95b43b16` 的完整宿主取得 13 次选择双确认。第 14 次为拆组前选择 A1。原 worker 对已隐藏窗口 55 的被动健康读在 AXWindows 下标 0 取窗口号时返回 `-25201`，随后进入只归还状态。原三窗两次回到 home 12、保留原框，两名 worker 和两夹具退出，临时桌面已清理。黄色恢复与后续生命周期此次未执行。修正 `6d034f06` 限于这类列表缺读与已正向核实的原接收者，仍须在原 650 ms 内取得两次完整证明。47089460278 在该源码得到 14 次双确认，拆组前 A1 已通过，此轮未出现前次 AX 错误。随后新 worker 39110 的透明测试窗 89 从 parking 30 归 home 12 时，首次读取仍在 30，原 120 ms 内未取得归属确认。原三窗两读归还，三个 worker 与两夹具退出，CI 原桌面清册恢复。正常产品流程仍为 FAIL，黄色恢复及以后阶段未执行。[失败原件及清理](../verification/independent-stage/product-lifecycle-47084502035/README.md) · [14 次双确认、测试窗超时与清理原件](../verification/independent-stage/product-lifecycle-47089460278/README.md)
 
 ## 12 月 2 日接续
 
