@@ -115,6 +115,10 @@ func readSplitPicker(title: String, session: UUID, screen: CGRect, fixture: pid_
        let tiledAX=splitFrame(source),let logical=splitFrame(target),
        let tiledCG=liveDocumentFrame(numbers[0],fixture:fixture),
        let presented=liveDocumentFrame(numbers[1],fixture:fixture) {
+        diagnostics["screenFrame"]=numericRect(screen)
+        diagnostics["sourceAXFrame"]=numericRect(tiledAX); diagnostics["sourceCGFrame"]=numericRect(tiledCG)
+        diagnostics["targetAXFrame"]=numericRect(logical); diagnostics["targetCGFrame"]=numericRect(presented)
+        diagnostics["currentOriginalHome"]=presentNativeHalf
         if presentNativeHalf && SplitPickerGeometry.near(tiledAX,tiledCG) &&
             screen.contains(tiledCG) && abs(tiledCG.minX-screen.minX)<=2 && tiledCG.height>=screen.height*0.90 {
             rightEdge=tiledCG.maxX
@@ -125,10 +129,10 @@ func readSplitPicker(title: String, session: UUID, screen: CGRect, fixture: pid_
         diagnostics["markerMismatchedValueCount"]=marker.mismatched;diagnostics["markerIdentifierRequired"]=requiresMarkerIdentifier
         if let rect=marker.rect {
             diagnostics["markerAXFrame"]=numericRect(rect)
-            if presentNativeHalf {
-                point=SplitPickerGeometry.markerPoint(screen:screen,tiledAX:tiledAX,tiledCG:tiledCG,
-                    logical:logical,presented:presented,marker:rect)
-            }
+            let projection=SplitPickerGeometry.projection(screen:screen,tiledAX:tiledAX,tiledCG:tiledCG,
+                logical:logical,presented:presented,marker:rect)
+            diagnostics["projectionBoundary"]=projection.boundary
+            if presentNativeHalf {point=projection.point}
         }
         diagnostics["nativeHalfPresentation"]=point != nil
         if let p=point {

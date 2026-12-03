@@ -25,3 +25,9 @@
 最新 full 的原源为 52，原 home 为 12，左分屏 native Space 为 68，伴随 Space 72 反向仅含原源。原件没有证明 72 的创建者。第二窗 54 在 1501.703203 和 1501.718526 两次通过原 home 和原 AX frame `[400,386,250,202]` 的归还证明，当时该方法允许 CG 显示变换。原 panel 76 在最后一次半屏观察时 AppKit 不可见，CG 仍报告同一 Host PID、onscreen 和 alpha 1，且系统让位需求新鲜有效。窗口 52 经夹具 toggle 后 AXFullScreen 为 false，最终却留在 72、offscreen。54 和 55 回到 12 且可见。五名 worker 均关闭，夹具退出码均为 0。完整三窗归还失败，CI 清理在打开 Mission Control 后超时，current 12，原始 current 1。[官方工程包和原件](https://github.com/haohongfei2001-png/nearpane/actions/runs/47108391074/artifacts/15722606675)
 
 同次 r4-fast 在第 10 次 R4 输入后停止，原三窗与 CI 清册归还成功。另行派发的 product-lifecycle 有独立样本和依赖边界，原生分屏、异常后恢复及签封产品资格必须按实际运行记录。
+
+## 对失败选择器的收尾修订
+
+工程验收器现在保留同次读取的原源及目标 AX/CG frame、实际显示器 frame、选择器投影拒绝项、原 panel 的 CG bounds/层级和同伴归还双读。配对继续要求原生候选、唯一原窗 marker 和实际命中。对于系统左分屏菜单已执行、第二窗已回原 home、配对输入未投且投影未获证实的特定失败，取消可以直接验证同一原生选择器。它核对同一 tile 收据、原显示器/home UUID、原 type 4 和伴随 membership、前台原应用和 AX 焦点、原两窗、原应用内唯一可见 Apple AppKit 分隔窗、其真实 CG 前景与 AX 命中、无其他弹层，以及两次新鲜且未有新输入的观察。优先调用绑定到同一 divider 的 AXCancel，只有两读都没有该动作且场景仍一致时，才准对当前原选择器发送一次 Escape。原 source 仍为半屏且取消证据不足时，不能继续投独占全屏 toggle。退出仍须以原有物理双读证明。
+
+已离线构建 NearpaneUI target、链接 SplitViewHelper，并使用 clang 严格检查实际夹具。原生分屏选择器与系列收据回归共 15 项通过，其中保留独立成功投影和原窗身份、弹层、过期、无转换等拒绝样本。此修订尚无新的系统配对或取消执行收据。

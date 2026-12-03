@@ -2183,6 +2183,7 @@ import Security
     private static func splitInput(_ operation: String, targets: [Target], nonce: UUID,
                                    helper: String, output: URL, cohort: SignedStageProductCohort?,
                                    wallpaper: (Int64, CGPoint, CGPoint)? = nil, originalSpaces: [UInt64]? = nil,
+                                   originalPicker: (native: UInt64, tile: [String: Any])? = nil,
                                    visit: (native: UInt64, input: [UInt32])? = nil) async -> [String: Any] {
         guard targets.count == 3, targets[0].fixture.pid == targets[1].fixture.pid else {
             return ["status": "BLOCKED", "issued": false, "reason": "sameApplicationPairRequired"]
@@ -2198,6 +2199,11 @@ import Security
             "nonce": nonce.uuidString.lowercased(), "numbers": [targets[0].window.number, targets[1].window.number],
             "home": targets[0].home]
         if let originalSpaces { input["originalSpaces"] = originalSpaces }
+        if let originalPicker {
+            input["nativeSpace"] = originalPicker.native
+            input["originalTile"] = originalPicker.tile
+            input["fixtureDirectory"] = targets[0].fixture.directory
+        }
         if let visit { input["nativeSpace"] = visit.native; input["originalInput"] = visit.input }
         if cohort != nil { input["hostPhase"] = output.path }
         if let (marker, point, center) = wallpaper {
@@ -2326,7 +2332,7 @@ import Security
         }
         var halfSpace: UInt64?, handedBack = false, paired = false
         var pair: [String: Any] = ["status": "NOT_RUN"]
-        var pairReadbacks = [[String: Any]](), halfReadbacks = [[String: Any]]()
+        var pairReadbacks = [[String: Any]](), halfReadbacks = [[String: Any]](), companionReturnReadbacks = [[String: Any]]()
         let panelNumber = panel.flatMap { UInt32(exactly: $0.windowNumber) }
         let halfDeadline = ContinuousClock.now.advanced(by: .seconds(7))
         while ContinuousClock.now < halfDeadline {
@@ -2352,6 +2358,8 @@ import Security
                     row["panelCGPID"] = d[kCGWindowOwnerPID as String]
                     row["panelCGOnscreen"] = d[kCGWindowIsOnscreen as String] ?? NSNull()
                     row["panelCGAlpha"] = d[kCGWindowAlpha as String]
+                    row["panelCGLayer"] = d[kCGWindowLayer as String]
+                    row["panelCGBounds"] = d[kCGWindowBounds as String]
                 }
             }
             row["ended"] = ProcessInfo.processInfo.systemUptime
@@ -2364,8 +2372,10 @@ import Security
                 }
                 // The OS may scale the original document in its native picker.
                 // Only that system transition omits the ordinary-frame assertion.
-                handedBack = await waitForState(Array(targets.dropFirst()), visible: nil, focus: nil,
-                                                seconds: 0.4, allAtHome: true, preservingFrames: false) != nil
+                let returned = await waitForState(Array(targets.dropFirst()), visible: nil, focus: nil,
+                                                  seconds: 0.4, allAtHome: true, preservingFrames: false)
+                companionReturnReadbacks = returned ?? []
+                handedBack = returned != nil
                 if handedBack { break }
             }
             try? await Task.sleep(for: .milliseconds(100))
@@ -2400,10 +2410,15 @@ import Security
                 }
             }
         }
+        let thumbnailUnconfirmed = !paired && pair["issued"] as? Bool == false &&
+            pair["reason"] as? String == "pickerNativeHalfPresentationUnverified"
         var pickerCancellation: [String: Any] = ["status": "NOT_RUN"]
         if !paired, let halfSpace, nativeMembership(first) == halfSpace {
+            let originalPicker = thumbnailUnconfirmed
+                ? (tile["originalTile"] as? [String: Any]).map { (halfSpace, $0) } : nil
             pickerCancellation = await splitInput("cancelPicker", targets: targets, nonce: nonce,
-                                                  helper: helper, output: output, cohort: cohort, originalSpaces: originalSpaces)
+                                                  helper: helper, output: output, cohort: cohort, originalSpaces: originalSpaces,
+                                                  originalPicker: originalPicker)
         }
         func splitReturn(_ target: Target, afterExiting nativeSpace: UInt64? = nil) async -> [String: Any] {
             var last = [String: Any]()
@@ -2559,9 +2574,11 @@ import Security
                 guard presentedReads.count == 2, presentedReads.last?["verified"] as? Bool == true else { continue }
                 residual = true
             }
-            if cancelIssued, target.window.number == first.window.number {
+            if target.window.number == first.window.number, cancelIssued || thumbnailUnconfirmed {
+                // A failed chooser lookup does not turn its half-window into a
+                // standalone fullscreen document that can safely be toggled.
                 let screen = CGDisplayBounds(CGMainDisplayID())
-                guard cancelReturn?["returned"] as? Bool == false, currentDesktop()?.id == halfSpace,
+                guard cancelReturn?["returned"] as? Bool != true, currentDesktop()?.id == halfSpace,
                       NPReadWindowSpacesIncludingHidden(target.window.number) as? [UInt64] == [halfSpace],
                       let observed = cg(target.window.number), observed.pid == target.fixture.pid, observed.visible,
                       abs(observed.frame.minX - screen.minX) <= 2, abs(observed.frame.minY - screen.minY) <= 2,
@@ -2595,7 +2612,7 @@ import Security
             "visitRemainingNativeSpace": visit, "presentedSiblingReadbacks": presentedReads,
             "residualRequired": residualRequired, "residualAcknowledged": residualAcknowledged,
             "inactiveWindowsHandedBack": handedBack, "sameNativeSpaceAndSplitGeometry": paired,
-            "halfObservations": halfReadbacks, "splitObservations": pairReadbacks,
+            "halfObservations": halfReadbacks, "companionReturnObservations": companionReturnReadbacks, "splitObservations": pairReadbacks,
             "sourceReturnBeforeOwnerFocus": sourceReturn?["readbacks"] as? [[String: Any]] ?? [],
             "ownerFocusCommandIssued": ownerFocusCommandIssued, "ownerFocusCommandAcknowledged": ownerFocusAcknowledged,
             "nativeAutomaticFocusSelection": "NOT_PROVEN", "focusedGroupResumedAfterOwnerFocusCommand": returned != nil,

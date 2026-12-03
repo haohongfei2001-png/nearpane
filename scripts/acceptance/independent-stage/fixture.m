@@ -137,6 +137,25 @@ static NSArray *preloadFacts(void) {
     }
     return facts;
 }
+// Report only this fixture's Apple-generated split divider while its original
+// first document is in fullscreen. Unknown additional UI prevents cancellation.
+static NSDictionary *splitPickerOwnerState(void) {
+    NSWindow *first=documents.firstObject;
+    if(documents.count!=2 || !(first.styleMask&NSWindowStyleMaskFullScreen))return nil;
+    NSMutableArray *dividers=[NSMutableArray array];
+    BOOL clear=NSApp.modalWindow==nil && NSApp.windows.count<=32;
+    for(NSWindow *w in NSApp.windows) {
+        if(w.attachedSheet || w.isSheet)clear=NO;
+        if(!w.isVisible || [documents containsObject:w])continue;
+        NSString *name=NSStringFromClass(w.class);
+        BOOL appKit=[[NSBundle bundleForClass:w.class].bundleIdentifier isEqual:@"com.apple.AppKit"];
+        if(appKit && [name isEqual:@"_NSFullScreenTileDividerWindow"] && w.windowNumber>0) {
+            NSRect f=w.frame;
+            [dividers addObject:@{@"number":@(w.windowNumber),@"frame":@[@(f.origin.x),@(f.origin.y),@(f.size.width),@(f.size.height)]}];
+        } else if(!appKit || ![name isEqual:@"NSToolbarFullScreenWindow"] || NSHeight(w.frame)>1)clear=NO;
+    }
+    return dividers.count ? @{@"unobstructed":[NSNumber numberWithBool:clear],@"dividers":dividers} : nil;
+}
 static void writeState(void) {
     NSMutableArray *rows=[NSMutableArray array];
     for (NSUInteger i=0;i<documents.count;i++) {
@@ -168,6 +187,10 @@ static void writeState(void) {
         @"lastCreatedSequence":@(lastCreatedSequence),@"lastCreatedIndex":@(lastCreatedIndex)} mutableCopy];
     if(signedCohort)state[@"signedFixtureMode"]=signedPressure?@"pressure":signedGeometry?@"geometry":signedSiblingCount?@"sibling-count":(signedYellowObserve?@"yellow-observe":@"ordinary");
     if (!physicalGestureReceipt) state[@"uptime"]=@(NSProcessInfo.processInfo.systemUptime);
+    if (!physicalGestureReceipt) {
+        NSDictionary *picker=splitPickerOwnerState();
+        if(picker)state[@"nativeSplitPicker"]=picker;
+    }
     if (yellowFocusProbe) {
         if (applicationHideProbe) {
             NSUInteger otherInteractive=0;

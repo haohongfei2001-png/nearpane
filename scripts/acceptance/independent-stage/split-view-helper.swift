@@ -61,6 +61,11 @@ private struct SplitRequest: Decodable {
     let operation: String
     let fixturePID: pid_t, fixtureBirth: UInt64, fixtureExecutable: String
     let nonce: UUID, numbers: [UInt32], home: UInt64
+    struct Tile: Decodable {
+        let nonce: UUID, fixturePID: pid_t, fixtureBirth: UInt64, numbers: [UInt32], home: UInt64
+        let began: Double, input: [UInt32], display: UUID, homeUUID: UUID
+    }
+    let originalTile: Tile?, fixtureDirectory: String?
     let originalSpaces: [UInt64]?
     let nativeSpace: UInt64?, originalInput: [UInt32]?
     let hostPhase: String?, marker: Int64?, desktopPoint: [Double]?, sourceCenter: [Double]?
@@ -105,10 +110,16 @@ private func fixtureIsCurrent(_ r: SplitRequest) -> Bool {
               a["executable"] as? String == requested, let windows = a["windows"] as? [Object],
               windows.compactMap({ $0["number"] as? UInt32 }) == r.numbers,
               let digest = a["cdhash"] as? String, digest.count == 40 else { return false }
+        if let folder = r.fixtureDirectory, a["directory"] as? String != folder { return false }
         expectedCDHash = digest
     } else {
         guard requested == realPath(adjacent) else { return false }
-        if r.operation.hasPrefix("wallpaper") {
+        if let folder = r.fixtureDirectory {
+            let expected = URL(fileURLWithPath: helper).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("FixtureA").path
+            guard let canonical = realPath(folder), canonical == realPath(expected) else { return false }
+        }
+        if r.operation.hasPrefix("wallpaper") || r.fixtureDirectory != nil {
             guard let executable = processPath(getppid()),
                   let bundle = Bundle(url: URL(fileURLWithPath: executable).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()),
                   bundle.bundleIdentifier == "com.holdsnow.nearpane.independent-stage-candidate",
@@ -396,6 +407,81 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
     }
 }
 
+// Scope Escape to the authenticated original chooser itself when no eligible
+// document thumbnail exists. A divider is never used as a target for pairing.
+private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIElement, screen: CGRect, checking: (String) -> Void)
+    -> (number: UInt32, sample: Double, cancel: AXUIElement?, evidence: Object)? {
+    checking("scopedFixtureState")
+    guard let directory = r.fixtureDirectory, let tile = r.originalTile,
+          let path = realPath(directory) else { return nil }
+    let descriptor=open(path+"/state.json", O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK)
+    guard descriptor >= 0 else {return nil}
+    let fd=FileHandle(fileDescriptor:descriptor,closeOnDealloc:false)
+    defer { try? fd.close() }
+    var file = stat()
+    guard fstat(fd.fileDescriptor, &file) == 0, file.st_mode & S_IFMT == S_IFREG, file.st_uid == getuid(),
+          (1...65536).contains(file.st_size), let bytes = try? fd.read(upToCount: Int(file.st_size)),
+          bytes.count == file.st_size, let state = try? JSONDecoder().decode(SplitDividerState.self, from: bytes) else { return nil }
+    checking("freshOriginalFixtureAndUnobstructedDivider")
+    guard let divider = state.original(nonce:r.nonce,pid:r.fixturePID,birth:r.fixtureBirth,numbers:r.numbers,
+                                       since:tile.began,now:ProcessInfo.processInfo.systemUptime) else {return nil}
+    checking("actualDividerAndSourceGeometry")
+    guard let ax = splitFrame(source), let left = liveFrame(r, index: 0),
+          let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly,kCGNullWindowID) as? [Object],
+          let row = rows.first(where: { $0[kCGWindowNumber as String] as? UInt32 == divider.number }),
+          row[kCGWindowOwnerPID as String] as? pid_t == r.fixturePID, row[kCGWindowLayer as String] as? Int == 0,
+          row[kCGWindowIsOnscreen as String] as? Bool == true, row[kCGWindowAlpha as String] as? Double == 1,
+          let bounds = row[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation:bounds) else { return nil }
+    let appKit = CGRect(x:divider.frame[0],y:divider.frame[1],width:divider.frame[2],height:divider.frame[3])
+    guard SplitPickerGeometry.originalDivider(screen:screen,leftAX:ax,leftCG:left,appKitFrame:appKit,cgFrame:frame) else {return nil}
+    checking("topVisibleDivider")
+    let center = CGPoint(x:frame.midX,y:frame.midY)
+    // Unknown entries or occlusion at the actual native divider fail closed.
+    for surface in rows {
+        guard let alpha = surface[kCGWindowAlpha as String] as? Double, alpha.isFinite else {return nil}
+        if alpha == 0 {continue}
+        guard let bounds = surface[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation:bounds) else {return nil}
+        if !rect.contains(center) {continue}
+        guard surface[kCGWindowNumber as String] as? UInt32 == divider.number else {return nil}
+        break
+    }
+    checking("originalFocusedDocument")
+    guard sourceFocused(r,root:root,source:source), let focused = value(root,kAXFocusedUIElementAttribute),
+          CFGetTypeID(focused) == AXUIElementGetTypeID(), hasAncestor(focused as! AXUIElement, source, owner:r.fixturePID) else {return nil}
+    checking("dividerAXHit")
+    var hit: AXUIElement?
+    let system=AXUIElementCreateSystemWide()
+    guard AXUIElementSetMessagingTimeout(system,0.12) == .success,
+          AXUIElementCopyElementAtPosition(system,Float(center.x),Float(center.y),&hit) == .success, let hit else {return nil}
+    // Prefer a cancel action on the original divider. No action is sent to
+    // the document, its fields, or an unidentified signed system surface.
+    var node: AXUIElement? = hit, cancel: AXUIElement?, boundHit=false
+    for _ in 0..<16 {
+        guard let current=node else {break}
+        var owner:pid_t=0
+        guard AXUIElementGetPid(current,&owner) == .success, owner == r.fixturePID,
+              let role=value(current,kAXRoleAttribute) as? String else {return nil}
+        if [kAXMenuRole,kAXMenuItemRole,kAXMenuBarRole,kAXSheetRole,"AXPopover"].contains(role) ||
+            value(current,kAXSubroleAttribute) as? String == kAXDialogSubrole {return nil}
+        if [kAXWindowRole,kAXSplitterRole].contains(role), NPReadAXWindowNumber(current) == divider.number {
+            boundHit=true
+            var actions:CFArray?
+            guard AXUIElementCopyActionNames(current,&actions) == .success, let names=actions as? [String] else {return nil}
+            if names.contains(kAXCancelAction) {cancel=current}
+            break
+        }
+        if CFEqual(current, source) {boundHit=true;break}
+        node=keyPoint(current)
+    }
+    guard boundHit else {return nil}
+    let evidence: Object = ["pid":state.pid,"birth":state.birth,"source":r.numbers[0],"sibling":r.numbers[1],
+        "divider":divider.number,"appKitDividerFrame":divider.frame,"cgDividerFrame":numericRect(frame),
+        "sourceAXFrame":numericRect(ax),"sourceCGFrame":numericRect(left),"dividerOwnsCGHit":true,
+        "focusedOriginalDocument":true,"unobstructedFixture":state.nativeSplitPicker.unobstructed,
+        "boundAXCancelAvailable":cancel != nil,"sampleUptime":state.uptime,"readEnd":ProcessInfo.processInfo.systemUptime]
+    return (divider.number,state.uptime,cancel,evidence)
+}
+
 @MainActor private func perform(_ r: SplitRequest) async -> Object {
     var result: Object = ["schema": 1, "status": "BLOCKED", "issued": false, "operation": r.operation,
                           "qualificationGranted": false, "physicalGestureClaimed": false]
@@ -584,6 +670,11 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
               Catalog.read()?.current == r.home, membership(r.numbers[0], r.home) else { return blocked("systemMenuChangedBeforeInput") }
         let origin = ProcessInfo.processInfo.systemUptime
         let error = AXUIElementPerformAction(checked.0, kAXPressAction as CFString)
+        if error == .success, let displayID = catalog.displayUUID, let homeUUID = catalog.ordinaryUUID {
+            result["originalTile"] = ["nonce": r.nonce.uuidString, "fixturePID": r.fixturePID, "fixtureBirth": r.fixtureBirth,
+                "numbers": r.numbers, "home": r.home, "began": origin, "input": counters,
+                "display": displayID.uuidString, "homeUUID": homeUUID.uuidString] as Object
+        }
         if probe, error == .success {
             for milliseconds in [0, 150, 500, 1500, 3000] {
                 let delay = origin + Double(milliseconds) / 1000 - ProcessInfo.processInfo.systemUptime
@@ -628,6 +719,67 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
     let match = readPicker()
     result["route"] = match.route; result["pickerEvidence"] = match.evidence
     result["labelMatches"] = match.labelled
+    if r.operation == "cancelPicker", match.reason == "pickerNativeHalfPresentationUnverified",
+       let tile=r.originalTile, r.nativeSpace==split {
+        // Every refused Host sample retained the left window on this exact
+        // new native Space and a companion whose reverse list held only it.
+        guard let sourceSpaces=NPReadWindowSpacesIncludingHidden(r.numbers[0]) as? [UInt64],
+              sourceSpaces.count==2, sourceSpaces.contains(split) else {return blocked("originalChooserCompanionUnavailable")}
+        result["sourceMembership"]=sourceSpaces
+        result["currentOriginalHome"]=r.home
+        result["nativeSpace"]=split
+        func originalContext() -> Bool {
+            let now=ProcessInfo.processInfo.systemUptime
+            guard tile.nonce==r.nonce, tile.fixturePID==r.fixturePID, tile.fixtureBirth==r.fixtureBirth,
+                  tile.numbers==r.numbers, tile.home==r.home, tile.input==counters, (0...12).contains(now-tile.began),
+                  beforeInput(), NSScreen.screens.count==1, CGDisplayBounds(display)==screenFrame,
+                  let fresh=Catalog.read(), fresh.current==r.home, fresh.ordinaryUUID==tile.homeUUID,
+                  fresh.displayUUID==tile.display, fresh.kinds[split]==4, originalSourceSplit()==split,
+                  (NPReadWindowSpacesIncludingHidden(r.numbers[0]) as? [UInt64])==sourceSpaces,
+                  membership(r.numbers[1],r.home), window(r,index:1,root:root).map({CFEqual($0,target)})==true,
+                  value(target,"AXFullScreen") as? Bool == false, liveFrame(r,index:1) != nil,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier==r.fixturePID,
+                  NSEvent.modifierFlags.intersection([.control,.option,.command,.shift]).isEmpty else {return false}
+            return true
+        }
+        result["firstDividerBoundary"]="originalContext"
+        guard originalContext(), let first=originalDivider(r,root:root,source:source,screen:screenFrame,
+            checking:{result["firstDividerBoundary"]=$0}) else {
+            return blocked("originalNativeChooserUnconfirmed")
+        }
+        try? await Task.sleep(for:.milliseconds(80))
+        result["firstDividerBoundary"]="verified"
+        result["dividerReads"]=[first.evidence]
+        result["secondDividerBoundary"]="originalContext"
+        guard originalContext(), let second=originalDivider(r,root:root,source:source,screen:screenFrame,
+            checking:{result["secondDividerBoundary"]=$0}),
+              first.number==second.number, first.sample<second.sample, beforeInput(),
+              NSWorkspace.shared.frontmostApplication?.processIdentifier==r.fixturePID else {return blocked("originalNativeChooserChanged")}
+        result["secondDividerBoundary"]="verified"
+        result["divider"] = first.number
+        result["dividerReads"]=[first.evidence,second.evidence]
+        result["fixtureSamples"] = [first.sample,second.sample]
+        func atIssue() -> Bool {
+            originalContext() && (0...0.25).contains(ProcessInfo.processInfo.systemUptime-second.sample) &&
+                inputCounters()==counters && NSWorkspace.shared.frontmostApplication?.processIdentifier==r.fixturePID
+        }
+        if let previous=first.cancel, let current=second.cancel, CFEqual(previous,current) {
+            guard atIssue() else {return blocked("originalNativeChooserChangedBeforeAXCancel")}
+            result["axError"]=AXUIElementPerformAction(current,kAXCancelAction as CFString).rawValue
+            result["route"]="originalNativeDividerAXCancel"
+        } else {
+            guard first.cancel==nil, second.cancel==nil, CGPreflightPostEventAccess(),
+                  let down=CGEvent(keyboardEventSource:nil,virtualKey:53,keyDown:true),
+                  let up=CGEvent(keyboardEventSource:nil,virtualKey:53,keyDown:false),
+                  atIssue() else {
+                return blocked("originalNativeChooserCancellationUnavailable")
+            }
+            down.post(tap:.cghidEventTap); up.post(tap:.cghidEventTap)
+            result["route"]="escapeToOriginalNativeDividerPicker"
+        }
+        result["status"]="ISSUED";result["issued"]=true
+        return result
+    }
     guard match.press != nil || match.click != nil else { return blocked(match.reason) }
     let verified = readPicker(markerOnly: match.byMarker)
     result["recheckEvidence"] = verified.evidence

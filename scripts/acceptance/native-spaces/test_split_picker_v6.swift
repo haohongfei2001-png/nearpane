@@ -34,6 +34,41 @@ import CoreGraphics
         precondition(point(actual:.init(x:753,y:244,width:380,height:333))==nil) // inconsistent projection
         precondition(point(labelled:marker.offsetBy(dx:80,dy:0))==nil) // marker not entirely in enrolled window
         precondition(point(left:.null)==nil && point(labelled:.zero)==nil)
+        // Original apple-generated divider from the failed Host run and the
+        // four successful isolated system picker presentations.
+        let hosted=CGRect(x:0,y:0,width:1024,height:768), half=CGRect(x:0,y:0,width:510,height:768)
+        let split=CGRect(x:510,y:0,width:13,height:768)
+        func divider(_ owner:CGRect=split,_ actual:CGRect=split,_ left:CGRect=half)->Bool {
+            SplitPickerGeometry.originalDivider(screen:hosted,leftAX:half,leftCG:left,appKitFrame:owner,cgFrame:actual)
+        }
+        precondition(divider() && !divider(split.offsetBy(dx:3,dy:0)) && !divider(split,split.offsetBy(dx:4,dy:0)))
+        precondition(!divider(split,CGRect(x:510,y:0,width:13,height:20)) && !divider(split,split,half.offsetBy(dx:8,dy:0)))
+        let originalB=CGRect(x:400,y:386,width:250,height:202), positionedB=CGRect(x:531,y:494,width:250,height:202)
+        let nonceMarker=CGRect(x:413,y:435,width:224,height:42)
+        func projection(_ target:CGRect)->(point:CGPoint?,boundary:String) {
+            SplitPickerGeometry.projection(screen:hosted,tiledAX:half,tiledCG:half,logical:originalB,presented:target,marker:nonceMarker)
+        }
+        precondition(projection(positionedB).point==CGPoint(x:656,y:564))
+        precondition(projection(originalB).point==nil && projection(originalB).boundary=="targetNotInRightHalf")
+        let session=UUID(), numbers:[UInt32]=[52,54], fixture:pid_t=50119, birth:UInt64=1796303219711313
+        let nativeDivider=SplitDividerState.Divider(number:135,frame:[510,0,13,768])
+        func owner(_ fresh:Double=50, clear:Bool=true, active:Bool=true, secondFull:Bool=false,
+                   mini:Bool=false, dividers:[SplitDividerState.Divider]?=nil)->SplitDividerState {
+            .init(nonce:session,pid:fixture,birth:birth,bundle:"com.holdsnow.stage-engine-fixture-a",uptime:fresh,
+                applicationActive:active,windows:[.init(number:52,index:0,fullScreen:true,miniaturized:false),
+                .init(number:54,index:1,fullScreen:secondFull,miniaturized:mini)],
+                nativeSplitPicker:.init(unobstructed:clear,dividers:dividers ?? [nativeDivider]))
+        }
+        func accepts(_ state:SplitDividerState, _ wanted:UUID?=nil, pid:pid_t?=nil, born:UInt64?=nil,
+                     targets:[UInt32]?=nil, since:Double=49)->Bool {
+            state.original(nonce:wanted ?? session,pid:pid ?? fixture,birth:born ?? birth,numbers:targets ?? numbers,
+                           since:since,now:50.1)?.number==135
+        }
+        precondition(accepts(owner()) && !accepts(owner(),UUID()) && !accepts(owner(),pid:88) && !accepts(owner(),born:birth+1))
+        precondition(!accepts(owner(),targets:[52,55]) && !accepts(owner(),since:50.05))
+        precondition(!accepts(owner(49)) && !accepts(owner(51)) && !accepts(owner(clear:false)) && !accepts(owner(active:false)))
+        precondition(!accepts(owner(secondFull:true)) && !accepts(owner(mini:true)) && !accepts(owner(dividers:[])))
+        precondition(!accepts(owner(dividers:[nativeDivider,nativeDivider])) && !accepts(owner(dividers:[.init(number:52,frame:[510,0,13,768])])))
         let title="Nearpane Split 37c620b1-07c5-4c06-9c92-f7598ac625f6 B"
         precondition(SplitPickerGeometry.mentionsDocument(title,title:title))
         precondition(SplitPickerGeometry.mentionsDocument(title+" — Split Notes",title:title))
