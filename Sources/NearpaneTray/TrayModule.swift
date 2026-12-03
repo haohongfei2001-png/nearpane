@@ -754,20 +754,23 @@ public final class TrayModule: HostModule {
         if value { cancelInteraction(); cancelArrival() }
         prepareAttachments(invalidate: value)
     }
-    func prepareAttachments(invalidate: Bool = false) {
-        guard let owner, owner.webAdapter != nil else { return }
+    @discardableResult func prepareAttachments(invalidate: Bool = false) -> Task<Void, Never>? {
+        guard let owner, owner.webAdapter != nil else { return nil }
         guard active, !hidden, mayAttach || (productAttachments && savedAttachmentConsent) else {
-            owner.webAdapter?.retirePreparedTargets(); return
+            owner.webAdapter?.retirePreparedTargets(); return nil
         }
         let checkPermission = owner.checkPermission
-        Task { [weak self, weak owner] in
+        return Task { [weak self, weak owner] in
             guard let self, owner != nil, self.owner === owner, active, !hidden else { return }
             let allowed: Bool
             if productAttachments { allowed = await refreshAttachmentAccess() }
             else { allowed = await checkPermission(false, nil) == .granted }
             guard let owner, self.owner === owner, active, !hidden, mayAttach, let web = owner.webAdapter else { return }
             if allowed { web.prepareForUpcomingClick(invalidate: invalidate, maintain: !warehouseRows.isEmpty) }
-            else { web.retirePreparedTargets() }
+            // The product refresh already retires targets for a current denial.
+            // It also returns false for a superseded check: that stale reply must
+            // not revoke the newer check's successfully prepared draft.
+            else if !productAttachments { web.retirePreparedTargets() }
         }
     }
 

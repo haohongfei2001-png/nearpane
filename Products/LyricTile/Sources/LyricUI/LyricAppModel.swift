@@ -373,7 +373,9 @@ public final class LyricAppModel: ObservableObject {
         presentation = page
         if page == .candidates { searchCandidates() }
     }
-    public func retryLyrics() { if let selection = snapshot.selection { resolve(selection) } }
+    public func retryLyrics() {
+        if let selection = snapshot.selection { resolve(selection, ignoringNegativeCache: true) }
+    }
     public var canRejectCurrentLyrics: Bool {
         document?.source.providerID != "local" && document?.source.providerRecordID != nil
     }
@@ -591,14 +593,15 @@ public final class LyricAppModel: ObservableObject {
             return left.offset < right.offset
         }.map(\.element)
     }
-    private func resolve(_ selection: LyricDomain.Selection, recovering: Bool = false) {
+    private func resolve(_ selection: LyricDomain.Selection, recovering: Bool = false,
+                         ignoringNegativeCache: Bool = false) {
         guard isCurrent(selection) else { return }
         if !recovering { lyricRetryAttempt = 0 }
         let requestID = beginLyricRequest()
         let candidateID = candidateRequestID
         lyricTask = Task { [weak self, repository] in
             do {
-                let resolution = try await repository.resolve(selection)
+                let resolution = try await repository.resolve(selection, ignoringNegativeCache: ignoringNegativeCache)
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
                 switch resolution {
                 case .document(let document): await self.accept(document, for: selection, requestID: requestID)

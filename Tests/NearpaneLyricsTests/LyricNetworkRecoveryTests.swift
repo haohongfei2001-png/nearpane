@@ -7,11 +7,17 @@ import Testing
 
 private actor RecoveringLyricsTransport: LyricsHTTPTransport {
     private var connected = false
+    private var found = true
     private(set) var requests = 0
     func connect() { connected = true }
+    func setFound(_ value: Bool) { found = value }
     func get(_ request: URLRequest) async throws -> LyricsHTTPResponse {
         requests += 1
         guard connected else { throw URLError(.notConnectedToInternet) }
+        if !found {
+            return .init(status: request.url?.path == "/api/search" ? 200 : 404,
+                         headers: ["content-type": "application/json"], body: Data("[]".utf8))
+        }
         let record: [String: Any] = ["id": 73, "trackName": "Network Recovery Fixture",
             "artistName": "Fixture Artist", "albumName": "Fixture Album", "duration": 180.0,
             "instrumental": false, "syncedLyrics": "[00:00.00]Recovered first line\n[00:20.00]Recovered second line"]
@@ -23,6 +29,47 @@ private actor RecoveringLyricsTransport: LyricsHTTPTransport {
 
 @MainActor
 struct LyricNetworkRecoveryTests {
+    @Test func explicitRetryBypassesOnlyTheEarlierNotFoundResult() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "nearpane-explicit-lyric-retry-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let transport = RecoveringLyricsTransport()
+        await transport.connect(); await transport.setFound(false)
+        let repository = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport))
+        let model = LyricAppModel(repository: repository, defaults: defaults)
+        let value = pausedSong()
+        model.receive(value)
+        await model.lyricTask?.value
+        #expect(model.document == nil && !model.isResolving && model.lyricFailure == nil)
+        #expect(await transport.requests == 2)
+        let selection = try #require(value.selection)
+        await transport.setFound(true)
+        guard case .notFound = try await repository.resolve(selection) else {
+            Issue.record("Ordinary automatic lookup should still respect its negative cache"); return
+        }
+        #expect(await transport.requests == 2)
+
+        model.retryLyrics()
+        await model.lyricTask?.value
+        #expect(await transport.requests == 3)
+        #expect(model.currentCue?.text == "Recovered first line")
+        model.retryLyrics()
+        await model.lyricTask?.value
+        #expect(await transport.requests == 3) // A positive cache is retained.
+
+        let file = root.appendingPathComponent("user.lrc")
+        try Data("[00:00.00]My saved local lyric".utf8).write(to: file)
+        model.importLyrics(from: file, for: selection)
+        await model.lyricTask?.value
+        model.retryLyrics()
+        await model.lyricTask?.value
+        #expect(model.currentCue?.text == "My saved local lyric")
+        #expect(await transport.requests == 3) // The saved user binding wins.
+        model.receive(.empty)
+    }
+
     @Test func samePausedSongRecoversAfterNetworkReturnsWithoutManualReconnect() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let suite = "nearpane-network-recovery-" + UUID().uuidString
