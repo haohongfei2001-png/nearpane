@@ -63,6 +63,49 @@ struct PlaybackPublicationTests {
         await controller.stop()
     }
 
+    @Test func newlyStartedPlayingAppTakesOverWithoutPollingStealingItBack() async throws {
+        let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) })
+        let original = observation(state: .playing, position: 42_000)
+        let started = observation(player: .spotify, state: .playing, position: 12_000)
+        await controller.receiveVerificationObservation(original)
+        #expect(try await currentSnapshot(controller).player == .appleMusic)
+        await controller.receiveVerificationObservation(started)
+        let current = try await currentSnapshot(controller)
+        #expect(current.player == .spotify)
+        for _ in 0..<3 {
+            await controller.receiveVerificationObservation(original)
+            await controller.receiveVerificationObservation(started)
+            #expect(try await currentSnapshot(controller).selection == current.selection)
+        }
+        await controller.stop()
+    }
+
+    @Test func initialCensusDoesNotInventPlaybackOrderFromObservationOrder() async throws {
+        var selected: [PlayerID?] = []
+        for reversed in [false, true] {
+            let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) })
+            let initial = [observation(state: .playing, position: 42_000),
+                           observation(player: .spotify, state: .playing, position: 12_000)]
+            await controller.receiveVerificationObservations(reversed ? Array(initial.reversed()) : initial)
+            selected.append(try await currentSnapshot(controller).player)
+            await controller.stop()
+        }
+        #expect(selected[0] != nil && selected[0] == selected[1])
+    }
+
+    @Test func aNewPlayerWithoutASongDoesNotDisplaceTheCurrentBoard() async throws {
+        let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) })
+        await controller.receiveVerificationObservation(observation(state: .playing, position: 42_000))
+        let original = try await currentSnapshot(controller)
+        var incomplete = observation(player: .spotify, state: .playing, position: 0)
+        incomplete.title = nil; incomplete.platformID = nil
+        await controller.receiveVerificationObservation(incomplete)
+        #expect(try await currentSnapshot(controller).selection == original.selection)
+        await controller.receiveVerificationObservation(observation(player: .spotify, state: .playing, position: 1_000))
+        #expect(try await currentSnapshot(controller).player == .spotify)
+        await controller.stop()
+    }
+
     private func verifyLatestWins(oldState: LyricDomain.PlaybackState,
                                  newState: LyricDomain.PlaybackState,
                                  oldPosition: Int64, newPosition: Int64) async throws {
