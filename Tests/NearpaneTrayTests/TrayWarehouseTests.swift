@@ -148,6 +148,12 @@ struct TrayWarehouseTests {
         #expect(scroll.contentView.bounds.minY == 160 && tray.rowCount == browsingRows)
         update(original, height: 120) // A 40pt footer in a 160pt horizontal board.
         #expect(abs(try relativeY(original) - before) <= 0.5)
+        // AppKit may advance the native clip between the last notified anchor
+        // and a height-only update. Resizing must not rewind that newer offset.
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 235))
+        update(original, height: 144)
+        #expect(scroll.contentView.bounds.minY == 235)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 160)); coordinator.userScrolled(in: scroll)
         update(arrival) // The retained image moves from the first to the second column.
         try await Task.sleep(for: .milliseconds(20))
         #expect(tray.warehouseScrollAnchor == anchor)

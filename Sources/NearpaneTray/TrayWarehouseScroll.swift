@@ -200,6 +200,14 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                     .init(slot: $0, offsetWithinRow: saved.offsetWithinRow)
                 }
             }
+            // A height change between native scroll samples can arrive after
+            // the clip has moved but before the next stored anchor. With the
+            // same rows and geometry, the live clip is the user's position.
+            if viewportChanged, !slotsChanged, !geometryChanged, !moduleChanged, !overflowChanged,
+               !captureTransition, !value.captureActive, let previousGeometry, let saved = anchor,
+               let savedOffset = previousGeometry.offset(for: saved), abs(savedOffset - oldOffset) > 0.5 {
+                anchor = previousGeometry.anchor(at: oldOffset)
+            }
             if !value.captureActive { value.module.warehouseScrollAnchor = anchor }
 
             let layoutChanged = slotsChanged || geometryChanged || viewportChanged || moduleChanged || overflowChanged
@@ -316,8 +324,11 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 ? geometry.captureOffset(viewport: viewport) : (geometry.offset(for: anchor) ?? oldOffset)
             let offset = min(max(0, requested), max(0, height - viewport))
             (scroll.contentView as? CaptureAwareClipView)?.captureOffset = captureActive ? offset : nil
-            scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
-            scroll.reflectScrolledClipView(scroll.contentView)
+            // Reposting an unchanged origin can interrupt AppKit's momentum.
+            if abs(scroll.contentView.bounds.minY - offset) > 0.001 {
+                scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
             DispatchQueue.main.async { [weak self, weak scroll] in
                 guard let self, self.updateGeneration == generation, let scroll else { return }
                 self.module?.recordScrollOffset(self.module?.warehouseScrollAnchor == nil ? 0 : scroll.contentView.bounds.minY)

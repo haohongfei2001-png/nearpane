@@ -401,6 +401,16 @@ struct IntegratedHostTests {
                 flat.setFillColor(CGColor(gray: darkExport ? 0.13 : 0.95, alpha: 1)); flat.fill(pixels)
                 flat.draw(source, in: pixels)
                 if state == "collapsed" {
+                    // The outer sidebar fits here. A gesture over its nested
+                    // tray must not rubber-band the complete module panel.
+                    func firstScrollView(_ view: NSView) -> NSScrollView? {
+                        if let scroll = view as? NSScrollView { return scroll }
+                        return view.subviews.lazy.compactMap(firstScrollView).first
+                    }
+                    let sidebar = try #require(firstScrollView(hosting))
+                    let document = try #require(sidebar.documentView)
+                    #expect(document.frame.height <= sidebar.contentView.bounds.height + 0.5)
+                    #expect(sidebar.verticalScrollElasticity == .none)
                     // No observed Spaces means no roster viewport at all. The V2
                     // panel ends at its last actual tool; sampling imaginary pixels
                     // after that edge would read outside this content-fitting bitmap.
