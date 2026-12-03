@@ -814,17 +814,34 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
             receipt.get("executableSHA256") == package["app"]["executableSHA256"], "Acceptance belongs to different candidate code")
     checks = receipt.get("checks", {})
     require(set(checks) == set(REQUIRED_CHECKS), "Acceptance checklist is incomplete or contains unknown gates")
+    accepted_limitations = []
     for name in REQUIRED_CHECKS:
         check = checks[name]
+        limitation = None
+        if "acceptedLimitation" in check:
+            decision = check["acceptedLimitation"]
+            # An unfinished subjective confirmation may receive a recorded release
+            # decision. A known behavior failure must remain FAIL, never PARTIAL.
+            require(name == "system_screenshot_collection" and check.get("status") == "PARTIAL" and
+                    isinstance(decision, dict) and decision.get("scope") == "physical_trackpad_subjective_feel" and
+                    all(isinstance(decision.get(key), str) and decision[key].strip()
+                        for key in ("rationale", "decidedBy")),
+                    "Unsupported or incomplete accepted limitation: " + name)
+            limitation = {"check": name, "status": "PARTIAL",
+                          **{key: decision[key] for key in ("scope", "rationale", "decidedBy")}}
         if prepublish and name == "website_download_readback" and check.get("status") == "NOT_RUN":
             continue
-        require(check.get("status") == "PASS" and check.get("evidence"), "Acceptance is incomplete: " + name)
+        require((check.get("status") == "PASS" or limitation is not None) and check.get("evidence"),
+                "Acceptance is incomplete: " + name)
         for evidence in check["evidence"]:
             relative = Path(evidence.get("path", ""))
             require(not relative.is_absolute() and ".." not in relative.parts and relative.parts, "Invalid evidence path")
             path = evidence_root / relative
             require(path.is_file() and not path.is_symlink() and evidence_root.resolve() in path.resolve().parents
                     and sha(path) == evidence.get("sha256"), "Evidence missing or changed: " + str(relative))
+        if limitation is not None:
+            accepted_limitations.append(limitation)
+    return accepted_limitations
 
 
 def final_gate(output, acceptance, *, prepublish=False):
@@ -839,9 +856,14 @@ def final_gate(output, acceptance, *, prepublish=False):
         require(path.is_file() and sha(path) == expected["sha256"] and path.stat().st_size == expected["byteCount"],
                 "A final downloadable artifact changed: " + name)
     receipt = json.loads(acceptance.read_bytes())
-    validate_acceptance(receipt, report, acceptance.parent, prepublish=prepublish)
+    limitations = validate_acceptance(receipt, report, acceptance.parent, prepublish=prepublish)
     report.update(decision="READY_FOR_PUBLIC_READBACK" if prepublish else "GO",
-                  realProductAcceptance="PASS", acceptanceSHA256=sha(acceptance))
+                  realProductAcceptance="ACCEPTED_WITH_LIMITATION" if limitations else "PASS",
+                  acceptanceSHA256=sha(acceptance))
+    if limitations:
+        report["acceptedLimitations"] = limitations
+    else:
+        report.pop("acceptedLimitations", None)
     write_json(output / ("release-readiness.json" if prepublish else "release-verification.json"), report)
     return report
 

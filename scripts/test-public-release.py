@@ -37,6 +37,28 @@ def hypothetical_101_pin():
             "sha256": "3" * 64, "byteCount": 300001}
 
 
+def acceptance_fixture(root):
+    evidence = root / "native.json"
+    evidence.write_text('{"scope":"test-only acceptance evidence"}')
+    entry = {"path": evidence.name, "sha256": release.sha(evidence)}
+    archive = root / "candidate.zip"
+    archive.write_bytes(b"test-only candidate artifact")
+    package = {"sourceRevision": "a" * 40, "app": {"executableSHA256": "b" * 64},
+               "signing": "DEVELOPER_ID", "sourceState": "clean",
+               "notarization": "ACCEPTED_APP_MODULE_AND_DMG", "gatekeeper": "PASS",
+               "artifacts": {archive.name: {"sha256": release.sha(archive), "byteCount": archive.stat().st_size}}}
+    receipt = {"format": 1, "sourceRevision": package["sourceRevision"],
+               "executableSHA256": package["app"]["executableSHA256"],
+               "checks": {key: {"status": "PASS", "evidence": [entry]} for key in release.REQUIRED_CHECKS}}
+    return receipt, package
+
+
+def accept_scroll_feel(receipt):
+    receipt["checks"]["system_screenshot_collection"].update(status="PARTIAL", acceptedLimitation={
+        "scope": "physical_trackpad_subjective_feel", "rationale": "Test-only bounded coverage decision",
+        "decidedBy": "test-reviewer"})
+
+
 class PublicReleaseGates(unittest.TestCase):
     def test_current_identity_uses_info_and_preserves_historical_pin(self):
         self.assertEqual(release.VERSION, release.RELEASE_IDENTITY["CFBundleShortVersionString"])
@@ -274,6 +296,98 @@ class PublicReleaseGates(unittest.TestCase):
                 release.validate_acceptance(staged, package, root, prepublish=True)
             evidence.write_text("changed after review")
             with self.assertRaises(ValueError): release.validate_acceptance(receipt, package, root)
+
+    def test_only_partial_scroll_feel_can_have_a_complete_release_decision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            self.assertEqual(release.validate_acceptance(receipt, package, root), [])
+            accept_scroll_feel(receipt)
+            original = copy.deepcopy(receipt)
+            limits = release.validate_acceptance(receipt, package, root)
+            self.assertEqual(limits, [{"check": "system_screenshot_collection", "status": "PARTIAL",
+                **receipt["checks"]["system_screenshot_collection"]["acceptedLimitation"]}])
+            self.assertEqual(receipt, original)
+            for status in ("FAIL", "NOT_RUN", "BLOCKED", "PASS"):
+                bad = copy.deepcopy(receipt)
+                bad["checks"]["system_screenshot_collection"]["status"] = status
+                with self.subTest(status=status), self.assertRaises(ValueError):
+                    release.validate_acceptance(bad, package, root)
+            for decision in (None, {}, "accepted", {"scope": "physical_trackpad_subjective_feel"},
+                             {"scope": "data_integrity", "rationale": "reason", "decidedBy": "reviewer"},
+                             {"scope": "physical_trackpad_subjective_feel", "rationale": " ", "decidedBy": "reviewer"},
+                             {"scope": "physical_trackpad_subjective_feel", "rationale": "reason", "decidedBy": False}):
+                bad = copy.deepcopy(receipt)
+                bad["checks"]["system_screenshot_collection"]["acceptedLimitation"] = decision
+                with self.subTest(decision=decision), self.assertRaises(ValueError):
+                    release.validate_acceptance(bad, package, root)
+            for name in release.REQUIRED_CHECKS:
+                if name == "system_screenshot_collection":
+                    continue
+                bad = copy.deepcopy(receipt)
+                bad["checks"][name] = copy.deepcopy(bad["checks"]["system_screenshot_collection"])
+                with self.subTest(check=name), self.assertRaises(ValueError):
+                    release.validate_acceptance(bad, package, root, prepublish=True)
+
+    def test_partial_scroll_feel_keeps_identity_evidence_and_other_gates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            accept_scroll_feel(receipt)
+            for mutate in (
+                lambda r: r.update(sourceRevision="c" * 40),
+                lambda r: r.update(executableSHA256="d" * 64),
+                lambda r: r["checks"]["system_screenshot_collection"].pop("acceptedLimitation"),
+                lambda r: r["checks"]["system_screenshot_collection"].update(evidence=[]),
+                lambda r: r["checks"]["system_screenshot_collection"].update(evidence=[{"path": "native.json", "sha256": "e" * 64}]),
+                lambda r: r["checks"]["system_screenshot_collection"].update(evidence=[{"path": "../native.json", "sha256": "e" * 64}]),
+                lambda r: r["checks"]["host_avoidance_disable_and_exit_restore"].update(status="FAIL"),
+                lambda r: r["checks"]["application_automatic_update"].update(status="NOT_RUN"),
+            ):
+                bad = copy.deepcopy(receipt); mutate(bad)
+                with self.assertRaises(ValueError): release.validate_acceptance(bad, package, root, prepublish=True)
+            link = root / "linked.json"; link.symlink_to("native.json")
+            bad = copy.deepcopy(receipt)
+            bad["checks"]["system_screenshot_collection"]["evidence"] = [{"path": link.name, "sha256": release.sha(link)}]
+            with self.assertRaises(ValueError): release.validate_acceptance(bad, package, root)
+            (root / "native.json").write_text("changed evidence")
+            with self.assertRaises(ValueError): release.validate_acceptance(receipt, package, root)
+
+    def test_final_gate_reports_partial_without_weakening_package_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            accept_scroll_feel(receipt)
+            acceptance = root / "acceptance.json"
+            release.write_json(root / "package-verification.json", package)
+            with patch.object(release, "verify_app", return_value=package["app"]):
+                for prepublish in (True, False):
+                    receipt["checks"]["website_download_readback"]["status"] = "NOT_RUN" if prepublish else "PASS"
+                    release.write_json(acceptance, receipt)
+                    original = acceptance.read_bytes()
+                    report = release.final_gate(root, acceptance, prepublish=prepublish)
+                    self.assertEqual(report["decision"], "READY_FOR_PUBLIC_READBACK" if prepublish else "GO")
+                    self.assertEqual(report["realProductAcceptance"], "ACCEPTED_WITH_LIMITATION")
+                    self.assertEqual(report["acceptedLimitations"][0]["status"], "PARTIAL")
+                    self.assertEqual(report["acceptedLimitations"][0]["check"], "system_screenshot_collection")
+                    self.assertEqual(report["acceptanceSHA256"], release.sha(acceptance))
+                    self.assertEqual(acceptance.read_bytes(), original)
+                for key, value in (("signing", "AD_HOC"), ("sourceState", "dirty"),
+                                   ("notarization", "NOT_RUN"), ("gatekeeper", "FAIL")):
+                    bad = copy.deepcopy(package); bad[key] = value
+                    release.write_json(root / "package-verification.json", bad)
+                    with self.subTest(key=key), self.assertRaises(ValueError): release.final_gate(root, acceptance)
+                release.write_json(root / "package-verification.json", package)
+                check = receipt["checks"]["system_screenshot_collection"]
+                check["status"] = "PASS"; check.pop("acceptedLimitation")
+                release.write_json(acceptance, receipt)
+                report = release.final_gate(root, acceptance)
+                self.assertEqual(report["realProductAcceptance"], "PASS")
+                self.assertNotIn("acceptedLimitations", report)
+                accept_scroll_feel(receipt)
+                release.write_json(acceptance, receipt)
+                (root / "candidate.zip").write_bytes(b"changed candidate artifact")
+                with self.assertRaisesRegex(ValueError, "artifact changed"): release.final_gate(root, acceptance)
 
     def test_resource_symlink_must_stay_inside_module(self):
         with tempfile.TemporaryDirectory() as tmp:
