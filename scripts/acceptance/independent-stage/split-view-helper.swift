@@ -470,7 +470,9 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
             if names.contains(kAXCancelAction) {cancel=current}
             break
         }
-        if CFEqual(current, source) {boundHit=true;break}
+        // AX may report the document behind the divider. Its actions say
+        // nothing about the chooser and cannot authorize a fallback key.
+        if CFEqual(current, source) {return nil}
         node=keyPoint(current)
     }
     guard boundHit else {return nil}
