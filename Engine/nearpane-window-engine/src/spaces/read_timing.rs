@@ -98,6 +98,7 @@ pub(super) struct MoveConfirmationTiming {
     acknowledged: Option<Duration>,
     ack_attempts: u32,
     first_ack_reads: Vec<AckRead>,
+    latest_retry_reads: Vec<AckRead>,
     full_view_attempts: u32,
     positive_full_views: u32,
     completed: bool,
@@ -109,20 +110,23 @@ impl MoveConfirmationTiming {
         Self { enabled,
             window, target, began, acknowledgement_budget, confirmation_budget,
             acknowledged: None, ack_attempts: 0, first_ack_reads: Vec::with_capacity(if enabled { 5 } else { 0 }),
+            latest_retry_reads: Vec::new(),
             full_view_attempts: 0, positive_full_views: 0, completed: false }
     }
     pub(super) fn begin_ack_attempt(&mut self) {
         self.ack_attempts = self.ack_attempts.saturating_add(1);
+        self.latest_retry_reads.clear();
     }
-    // Record only calls actually reached in the first attempt. Empty or partial
-    // arrays distinguish skipped queries from a returned empty native set.
+    // Keep the first attempt and overwrite the last retry in place. A missing
+    // stage means that query was never reached, even when the deadline expired.
     pub(super) fn ack_read<T>(&mut self, stage: &'static str, now: impl Fn() -> Instant,
         read: impl FnOnce() -> Check<T>, shape: impl FnOnce(&T) -> AckShape) -> Check<T> {
-        if !self.enabled || self.ack_attempts != 1 { return read(); }
+        if !self.enabled { return read(); }
         let start = now();
         let result = read();
         let end = now();
-        self.first_ack_reads.push(AckRead { stage,
+        let reads = if self.ack_attempts == 1 { &mut self.first_ack_reads } else { &mut self.latest_retry_reads };
+        reads.push(AckRead { stage,
             offset: start.saturating_duration_since(self.began), duration: end.saturating_duration_since(start),
             result: match &result { Ok(value) => shape(value), Err(fault) => AckShape::Fault(*fault) },
         });
@@ -148,17 +152,26 @@ impl Drop for MoveConfirmationTiming {
             else if self.acknowledged.is_some() { "full-confirmation" }
             else { "membership-acknowledgement" };
         let duration = Instant::now().saturating_duration_since(self.began);
-        let mut reads = String::new();
-        for (i, read) in self.first_ack_reads.iter().enumerate() {
-            let _ = write!(reads, r#"{}{{"stage":"{}","startMS":{:.3},"durationMS":{:.3},"result":{}}}"#,
-                if i == 0 { "" } else { "," }, read.stage, read.offset.as_secs_f64() * 1000.0,
-                read.duration.as_secs_f64() * 1000.0, read.result);
-        }
-        let _ = writeln!(std::io::stderr().lock(), "{{\"event\":\"spacesMoveConfirmation\",\"window\":{},\"pid\":{},\"target\":{},\"completed\":{},\"finalStage\":\"{}\",\"acknowledgementMS\":{},\"acknowledgementBudgetMS\":{:.3},\"confirmationBudgetMS\":{:.3},\"fullViewAttempts\":{},\"positiveFullViews\":{},\"durationMS\":{:.3},\"acknowledgementAttempts\":{},\"firstAcknowledgementReads\":[{}]}}",
+        let format_reads = |attempt: &[AckRead]| {
+            let mut reads = String::new();
+            for (i, read) in attempt.iter().enumerate() {
+                let _ = write!(reads, r#"{}{{"stage":"{}","startMS":{:.3},"durationMS":{:.3},"result":{}}}"#,
+                    if i == 0 { "" } else { "," }, read.stage, read.offset.as_secs_f64() * 1000.0,
+                    read.duration.as_secs_f64() * 1000.0, read.result);
+            }
+            reads
+        };
+        let first = format_reads(&self.first_ack_reads);
+        // Only the failed receipt needs the terminal retry. Its start offset and
+        // call durations distinguish a late entry from an expensive native read.
+        let terminal = if self.acknowledged.is_none() && self.ack_attempts > 1 {
+            format!(r#","lastAcknowledgementReads":[{}]"#, format_reads(&self.latest_retry_reads))
+        } else { String::new() };
+        let _ = writeln!(std::io::stderr().lock(), "{{\"event\":\"spacesMoveConfirmation\",\"window\":{},\"pid\":{},\"target\":{},\"completed\":{},\"finalStage\":\"{}\",\"acknowledgementMS\":{},\"acknowledgementBudgetMS\":{:.3},\"confirmationBudgetMS\":{:.3},\"fullViewAttempts\":{},\"positiveFullViews\":{},\"durationMS\":{:.3},\"acknowledgementAttempts\":{},\"firstAcknowledgementReads\":[{}]{}}}",
             self.window.number, self.window.pid, self.target, self.completed, stage, ack,
             self.acknowledgement_budget.as_secs_f64() * 1000.0,
             self.confirmation_budget.as_secs_f64() * 1000.0,
             self.full_view_attempts, self.positive_full_views,
-            duration.as_secs_f64() * 1000.0, self.ack_attempts, reads);
+            duration.as_secs_f64() * 1000.0, self.ack_attempts, first, terminal);
     }
 }
