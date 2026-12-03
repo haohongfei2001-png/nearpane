@@ -246,6 +246,16 @@ import SaytileKit
                 guard await modules.setDesktopVisualVoice(active: activeVoice) else {
                     throw Failure("The strictly scoped, non-microphone voice fixture was unavailable.")
                 }
+                if scene.name == "26-dynamic-tools-before" {
+                    // Compare the same tool content across the group sequence.
+                    // The ordinary 120s screenshot lifetime can expire halfway
+                    // through this gallery; expiry is exercised by V2.3.
+                    // Use the existing setting only in this disposable profile.
+                    modules.tray.setScreenshotDisplaySeconds(600)
+                    guard modules.tray.screenshotDisplaySeconds == 600 else {
+                        throw Failure("The isolated gallery screenshot display setting was not saved.")
+                    }
+                }
                 _ = modules.installLyricsVerificationState(scene.lyrics)
                 try await native.present(edge: scene.edge, spaceCount: scene.count, dark: scene.dark,
                                          documentLayout: scene.documentLayout, groupMemberCounts: scene.groupMemberCounts,
@@ -270,6 +280,9 @@ import SaytileKit
                 result["voiceCaptureSimulated"] = true
                 result["voiceFixtureState"] = activeVoice ? "speaking" : "paused"
                 result["notesTasksExpanded"] = scene.tasksExpanded
+                result["trayVisibleIDs"] = modules.tray.visibleIDs.map(\.uuidString)
+                result["trayRows"] = modules.tray.rowCount
+                result["screenshotDisplaySeconds"] = modules.tray.screenshotDisplaySeconds.map { $0 as Any } ?? NSNull()
                 result["notesDisclosureSetup"] = "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes"
                 result["panelFrame"] = ["x": Double(panel.frame.minX), "y": Double(panel.frame.minY),
                                         "width": Double(panel.frame.width), "height": Double(panel.frame.height)]
