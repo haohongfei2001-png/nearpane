@@ -14,6 +14,8 @@
 
 12 月 3 日的三次完整宿主作业 47084502035、47089460278、47094177717 实际启动的是各自源码构建的 `NearpaneIndependentStage.app`。三份运行包的标识均为 `com.holdsnow.nearpane.independent-stage-candidate`，版本字段均为 0.0.1（105），且带有工程验收标志。逐包核对了 Host 可执行文件、Info.plist、原进程 PID/birth 和 worker 登记的 Host 路径。其 R4 行为证据按源码 SHA 归档，正式签封 108 的资格另见上方签封与实体记录。[三份实际运行包的身份](../verification/independent-stage/cloud-product-hosts-20261203.json)
 
+> `e7aab954` 在标准托管 Mac 完成组合、拆分和 15 次选择双确认，黄色最小化已正式退休。第 16 次恢复实按已进入 Host。随后对原 Dock 367 的两个注册查询均为空，原 AX 接收者仍匹配。系统接管后，各窗归还与临时资源清理通过。全屏焦点组恢复和后续生命周期此次未执行。[原始 Dock 读数、实按与归还](../verification/independent-stage/product-lifecycle-47101364820/README.md)
+
 ## 12 月 2 日接续
 
 原 PR 已接入 main `5f0ad2d5` 的 V2.4 宪章与视觉裁决。官网和正式更新源均为 0.0.1（105）。PR #40 的 0.0.2（107）已进入候选测试。R4 预设现为 **0.1.0（108）**，冻结器实际读到公开 build 105、待发 build 107。已在 Mac17,3 上创建并从同一 Keychain 项再次打开 108 实体资格公钥。此次 36 项定向 Swift 回归和 15 项发行工具测试通过。[版本清册与模块回归](../verification/independent-stage/release-108-reservation/inventory.json)
