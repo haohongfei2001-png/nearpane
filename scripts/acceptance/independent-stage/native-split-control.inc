@@ -165,6 +165,53 @@ static NSDictionary *remainingSplitSibling(NSDictionary *source,NSDictionary *si
              @"fullscreenFrame":@(fullscreenFrame)};
 }
 
+// Listen only to attest the two events from this controller. Replicate no
+// unmarked event payload in the trace; any such activity closes the permit.
+static CGEventRef splitShortcutEvent(CGEventTapProxy proxy,CGEventType type,CGEventRef event,void *context) {
+    (void)proxy;
+    NPSplitShortcut *s=context;
+    if(type!=kCGEventKeyDown&&type!=kCGEventKeyUp){s->conflict=true;return event;}
+    if(!event){s->conflict=true;return event;}
+    int64_t marker=CGEventGetIntegerValueField(event,kCGEventSourceUserData);
+    int64_t sender=CGEventGetIntegerValueField(event,kCGEventSourceUnixProcessID);
+    if(marker!=s->marker||sender!=s->sender){s->conflict=true;return event;}
+    splitShortcutPhase(s,type,marker,sender,CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode),
+        CGEventGetFlags(event),CGEventGetIntegerValueField(event,kCGKeyboardEventAutorepeat)!=0);
+    return event;
+}
+
+static NSArray *postOriginalSplitShortcut(CGKeyCode code,NSArray *before,NSMutableDictionary *receipt) {
+    int64_t marker=(int64_t)(UINT64_C(0x4e50000000000000)|((uint64_t)arc4random_uniform(65536)<<32)|arc4random());
+    NPSplitShortcut s={.marker=marker,.sender=getpid(),.key=code};
+    CGEventMask mask=CGEventMaskBit(kCGEventKeyDown)|CGEventMaskBit(kCGEventKeyUp);
+    CFMachPortRef tap=CGEventTapCreate(kCGSessionEventTap,kCGHeadInsertEventTap,kCGEventTapOptionListenOnly,
+                                      mask,splitShortcutEvent,&s);
+    CFRunLoopSourceRef runSource=tap?CFMachPortCreateRunLoopSource(NULL,tap,0):NULL;
+    receipt[@"sessionListenerCreated"]=@(runSource!=NULL);
+    if(runSource){
+        CFRunLoopAddSource(CFRunLoopGetCurrent(),runSource,kCFRunLoopCommonModes);CGEventTapEnable(tap,true);
+        CGEventSourceRef source=CGEventSourceCreate(kCGEventSourceStatePrivate);
+        if(source)CGEventSourceSetUserData(source,marker);
+        CGEventRef down=source?CGEventCreateKeyboardEvent(source,code,true):NULL;
+        CGEventRef up=source?CGEventCreateKeyboardEvent(source,code,false):NULL;
+        if(down&&up&&CGEventTapIsEnabled(tap)&&[before isEqual:splitHIDCounts()]){
+            CGEventSetFlags(down,kCGEventFlagMaskControl);CGEventSetFlags(up,kCGEventFlagMaskControl);
+            CGEventSetIntegerValueField(down,kCGEventSourceUserData,marker);CGEventSetIntegerValueField(up,kCGEventSourceUserData,marker);
+            CGEventPost(kCGHIDEventTap,down);CGEventPost(kCGHIDEventTap,up);receipt[@"issued"]=@YES;
+            double end=NSProcessInfo.processInfo.systemUptime+.65;
+            do{pump(.015);}while(s.phases<2&&!s.conflict&&NSProcessInfo.processInfo.systemUptime<end);
+        }
+        if(down)CFRelease(down);if(up)CFRelease(up);if(source)CFRelease(source);
+        CGEventTapEnable(tap,false);
+        CFRunLoopRemoveSource(CFRunLoopGetCurrent(),runSource,kCFRunLoopCommonModes);CFRelease(runSource);
+    }
+    if(tap){CFMachPortInvalidate(tap);CFRelease(tap);}
+    NSArray *expected=splitShortcutCounters(before,s),*observed=splitHIDCounts();
+    receipt[@"markedShortcut"]=@{@"senderPID":@(s.sender),@"phases":@(s.phases),@"conflict":@(s.conflict),
+        @"countersAfter":observed,@"expectedCounters":expected?:NSNull.null};
+    return expected&&[expected isEqual:observed]?expected:nil;
+}
+
 // Return to the previously verified sibling's fullscreen Space using one
 // ordinary system shortcut before asking that original window to leave it.
 static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pair,NSArray *original,id ax,
@@ -179,15 +226,8 @@ static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pa
     if(code<0||NSScreen.screens.count!=1||!fixtureConsoleAvailable()||!CGPreflightPostEventAccess()||
        !ownerMatches(sibling)||NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=pid||
        ![input isEqual:splitHIDCounts()])return receipt;
-    CGEventSourceRef source=CGEventSourceCreate(kCGEventSourceStatePrivate);
-    CGEventRef down=source?CGEventCreateKeyboardEvent(source,(CGKeyCode)code,true):NULL;
-    CGEventRef up=source?CGEventCreateKeyboardEvent(source,(CGKeyCode)code,false):NULL;
-    if(down&&up){
-        CGEventSetFlags(down,kCGEventFlagMaskControl);CGEventSetFlags(up,kCGEventFlagMaskControl);
-        CGEventPost(kCGHIDEventTap,down);CGEventPost(kCGHIDEventTap,up);receipt[@"issued"]=@YES;
-    }
-    if(down)CFRelease(down);if(up)CFRelease(up);if(source)CFRelease(source);
-    if(![receipt[@"issued"] isEqual:@YES])return receipt;
+    NSArray *postInput=postOriginalSplitShortcut((CGKeyCode)code,input,receipt);
+    if(!postInput)return receipt;
     NSMutableArray *reads=[NSMutableArray array];double end=NSProcessInfo.processInfo.systemUptime+4;
     do {
         NSDictionary *state=splitPhysicalSample(sibling,pair,original,NO);
@@ -198,7 +238,7 @@ static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pa
             fabs(cg.rect[0]-full.origin.x)<=2&&fabs(cg.rect[1]-full.origin.y)<=2&&
             fabs(cg.rect[2]-full.size.width)<=2&&fabs(cg.rect[3]-full.size.height)<=2;
         NSArray *after=splitHIDCounts();
-        BOOL originalInput=[after isEqual:input];
+        BOOL originalInput=[after isEqual:postInput];
         BOOL arrived=originalInput&&native==half&&entire&&[state[@"currentCount"] isEqual:@1]&&[state[@"current"] isEqual:@(half)]&&
             [state[@"currentType"] isEqual:@4]&&[state[@"ownerFullscreen"] isEqual:@YES]&&[state[@"ownerState"][@"onActiveSpace"] isEqual:@YES]&&
             NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==pid&&ownerMatches(sibling);
@@ -211,7 +251,9 @@ static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pa
         if(reads.count==2||!originalInput)break;
         pump(.08);
     }while(NSProcessInfo.processInfo.systemUptime<end);
-    receipt[@"readbacks"]=reads;receipt[@"arrived"]=@(reads.count==2);return receipt;
+    receipt[@"readbacks"]=reads;receipt[@"arrived"]=@(reads.count==2);
+    if(reads.count==2)receipt[@"verifiedInputAfter"]=postInput;
+    return receipt;
 }
 
 static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
@@ -278,6 +320,7 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
             NSDictionary *visit=visitOriginalSplitSibling(t,pair,original,bAX,half,counts);
             proof[@"visitRemainingNativeSpace"]=visit;
             if(![visit[@"arrived"] isEqual:@YES])continue;
+            counts=visit[@"verifiedInputAfter"];
             residual=YES;
         }
         if(cancelIssued && t==a){
