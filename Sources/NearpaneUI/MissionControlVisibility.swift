@@ -85,7 +85,14 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
         func registered() -> [pid_t] {
             NSRunningApplication.runningApplications(withBundleIdentifier: Self.identifier).map(\.processIdentifier)
         }
+        let pollClock = ContinuousClock.now
+        let pollBegan = ProcessInfo.processInfo.systemUptime
         let pids = registered()
+        var gap: RegistrationGap?
+        var originalRoot: AXUIElement?
+        defer {
+            if let gap { Task { @MainActor in gap.trace() } }
+        }
         var image: OrdinaryProcessImage?
         var failure = "registration"
         if pids.count == 1, pids[0] > 1 {
@@ -98,19 +105,37 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
             let ax = AXUIElementGetPid(receiver, &owner)
             let sameReceiver = ax == .success && owner == prior.pid && CFEqual(receiver, AXUIElementCreateApplication(prior.pid))
             let fresh = sameReceiver ? registered() : []
+            var imageAttempted = false
+            var sameLiveImage: Bool?
             if fresh == [prior.pid] {
                 do {
+                    imageAttempted = true
                     let current = try OrdinaryProcessImage.read(prior.pid)
+                    sameLiveImage = current == prior
                     if current == prior { image = current }
                     else { failure = "originalDockImageChanged" }
                 } catch { failure = error.localizedDescription }
+            } else if Self.isOriginalRegistrationGap(first: pids, second: fresh, sameReceiver: sameReceiver) {
+                var check = RegistrationGap(prior: prior, pollBegan: pollBegan)
+                check.checkOpening(now: { ProcessInfo.processInfo.systemUptime },
+                    readImage: OrdinaryProcessImage.read, signature: Self.appleDockSignature,
+                    census: { Self.workspaceDockRegistrations(original: prior.pid, before: pollClock + .milliseconds(300)) }, registered: registered)
+                imageAttempted = check.openingImageRead
+                sameLiveImage = check.sameOpeningImage
+                if check.openingConfirmed {
+                    image = prior
+                    originalRoot = receiver
+                } else { failure = check.stage }
+                gap = check
             }
             let reason = failure, recovered = image != nil, observedOwner = owner
+            let attempted = imageAttempted, matched = sameLiveImage
             Task { @MainActor in
                 IndependentStageTrace.record("dock-original-registration-recheck", [
                     "originalPID": prior.pid, "originalBirth": prior.launch, "originalInode": prior.inode,
                     "firstCount": pids.count, "freshCount": fresh.count, "receiverResult": ax.rawValue,
-                    "receiverPID": observedOwner, "sameReceiver": sameReceiver, "sameLiveImage": recovered,
+                    "receiverPID": observedOwner, "sameReceiver": sameReceiver, "imageAttempted": attempted,
+                    "sameLiveImage": matched as Any? ?? NSNull(), "registrationRecovered": recovered,
                     "firstPID": pids.first ?? 0, "freshPID": fresh.first ?? 0, "detail": reason])
             }
         }
@@ -122,13 +147,13 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
         let pid = image.pid
         if verifiedDock != image {
             verifiedRoot = nil
-            guard Self.isAppleDock(pid) else { verifiedDock = nil; return (.unknown, "dockSignatureUnconfirmed") }
+            guard Self.appleDockSignature(pid) == errSecSuccess else { verifiedDock = nil; return (.unknown, "dockSignatureUnconfirmed") }
             verifiedDock = image
         }
         let root = AXUIElementCreateApplication(pid)
         guard AXUIElementSetMessagingTimeout(root, 0.12) == .success, Self.owned(root, by: pid) else { return (.unknown, "dockAXRootUnconfirmed") }
         verifiedRoot = root
-        let began = ContinuousClock.now
+        let began = originalRoot == nil ? ContinuousClock.now : pollClock
         let attribute = kAXChildrenAttribute as CFString
         var count = 0
         var raw: CFArray?
@@ -170,6 +195,14 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
         guard AXUIElementGetAttributeValueCount(root, attribute, &endCount) == .success, endCount == count,
               AXUIElementCopyAttributeValues(root, attribute, 0, count, &endChildren) == .success,
               let raw, let endChildren, CFEqual(raw, endChildren), ContinuousClock.now - began < .milliseconds(300), (try? OrdinaryProcessImage.read(pid)) == image else { return (.unknown, "dockTreeGenerationOrDeadlineChanged") }
+        if let originalRoot, var check = gap {
+            var closingOwner: pid_t = 0
+            let error = AXUIElementGetPid(originalRoot, &closingOwner)
+            check.checkClosing(now: { ProcessInfo.processInfo.systemUptime }, rootError: error.rawValue, rootPID: closingOwner,
+                sameRoot: CFEqual(originalRoot, root), registered: registered, readImage: OrdinaryProcessImage.read)
+            gap = check
+            guard check.stage == "complete" else { return (.unknown, check.stage) }
+        }
         switch MissionControlVisibility.classify(states) {
         case .ordinary: return (.ordinary, "signedDockAXListWithoutMC")
         case .exposed: return (.exposed, "signedDockMCIdentifier")
@@ -186,11 +219,106 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
         return AXUIElementGetPid(element, &owner) == .success && owner == pid
     }
 
-    private static func isAppleDock(_ pid: pid_t) -> Bool {
+    private static func appleDockSignature(_ pid: pid_t) -> OSStatus {
         var code: SecCode?, requirement: SecRequirement?
-        guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid as String: pid] as CFDictionary, [], &code) == errSecSuccess,
-              let code, SecRequirementCreateWithString("anchor apple and identifier \"com.apple.dock\"" as CFString, [], &requirement) == errSecSuccess,
-              let requirement else { return false }
-        return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
+        let guest = SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid as String: pid] as CFDictionary, [], &code)
+        guard guest == errSecSuccess, let code else { return guest == errSecSuccess ? errSecInternalComponent : guest }
+        let rule = SecRequirementCreateWithString("anchor apple and identifier \"com.apple.dock\"" as CFString, [], &requirement)
+        guard rule == errSecSuccess, let requirement else { return rule == errSecSuccess ? errSecInternalComponent : rule }
+        return SecCodeCheckValidity(code, [], requirement)
+    }
+
+    static func isOriginalRegistrationGap(first: [pid_t], second: [pid_t], sameReceiver: Bool) -> Bool {
+        sameReceiver && first.isEmpty && second.isEmpty
+    }
+
+    /// The whole Workspace catalogue must name the same single Dock with the
+    /// pinned executable. Unknown rows must at least prove a different executable.
+    private static func workspaceDockRegistrations(original: pid_t, before deadline: ContinuousClock.Instant) -> [pid_t]? {
+        var found = [pid_t]()
+        for app in NSWorkspace.shared.runningApplications {
+            guard ContinuousClock.now < deadline else { return nil }
+            let pid = app.processIdentifier, bundle = app.bundleIdentifier
+            let path = app.executableURL?.resolvingSymlinksInPath().path
+            if pid == original || bundle == identifier || path == executable {
+                guard pid > 1, bundle == identifier, path == executable, !app.isTerminated else { return nil }
+                found.append(pid)
+            } else if path == nil {
+                guard let actual = windowExecutablePath(pid)?.resolvingSymlinksInPath().path, actual != executable else { return nil }
+            }
+        }
+        return found
+    }
+
+    struct RegistrationGap: Sendable {
+        let prior: OrdinaryProcessImage
+        let pollBegan: TimeInterval
+        private(set) var stage = "originalDockImageUnavailable"
+        private(set) var openingImageRead = false
+        private var imageError: String?
+        var sameOpeningImage: Bool? { before.map { $0 == prior } }
+        private var before, after: OrdinaryProcessImage?
+        private var signatureStatus: OSStatus?
+        private var censusPIDs, reopenedPIDs, closingPIDs: [pid_t]?
+        private var rootStatus: Int32?, rootPID: pid_t?, rootSame: Bool?
+        private var openingEnd: TimeInterval?, closingEnd: TimeInterval?
+        var openingConfirmed: Bool { stage == "originalDockRegistrationReopened" }
+
+        init(prior: OrdinaryProcessImage, pollBegan: TimeInterval) {
+            self.prior = prior; self.pollBegan = pollBegan
+        }
+        private mutating func inTime(_ now: TimeInterval) -> Bool {
+            guard now >= pollBegan, now - pollBegan < 0.3 else { stage = "originalDockRegistrationDeadline"; return false }
+            return true
+        }
+        mutating func checkOpening(now: () -> TimeInterval, readImage: (pid_t) throws -> OrdinaryProcessImage,
+                                   signature: (pid_t) -> OSStatus, census: () -> [pid_t]?, registered: () -> [pid_t]) {
+            defer { openingEnd = now() }
+            guard inTime(now()), prior.pid > 1, prior.executable.path == MissionControlVisibilityReader.executable else { return }
+            openingImageRead = true
+            do { before = try readImage(prior.pid) }
+            catch { imageError = error.localizedDescription; return }
+            guard before == prior, inTime(now()) else { return }
+            stage = "originalDockAppleSignatureUnconfirmed"
+            signatureStatus = signature(prior.pid)
+            guard signatureStatus == errSecSuccess, inTime(now()) else { return }
+            stage = "originalDockWorkspaceRegistrationUnconfirmed"
+            censusPIDs = census()
+            guard censusPIDs == [prior.pid], inTime(now()) else { return }
+            stage = "originalDockRegistrationStillUnavailable"
+            reopenedPIDs = registered()
+            guard reopenedPIDs == [prior.pid], inTime(now()) else { return }
+            stage = "originalDockRegistrationReopened"
+        }
+        mutating func checkClosing(now: () -> TimeInterval, rootError: Int32, rootPID: pid_t, sameRoot: Bool,
+                                   registered: () -> [pid_t], readImage: (pid_t) throws -> OrdinaryProcessImage) {
+            defer { closingEnd = now() }
+            self.rootStatus = rootError; self.rootPID = rootPID; self.rootSame = sameRoot
+            guard openingConfirmed, inTime(now()) else { return }
+            stage = "originalDockClosingReceiverUnconfirmed"
+            guard rootError == AXError.success.rawValue, rootPID == prior.pid, sameRoot else { return }
+            stage = "originalDockClosingRegistrationUnconfirmed"
+            closingPIDs = registered()
+            guard closingPIDs == [prior.pid], inTime(now()) else { return }
+            stage = "originalDockClosingImageUnconfirmed"
+            do { after = try readImage(prior.pid) }
+            catch { imageError = error.localizedDescription; return }
+            guard after == prior, inTime(now()) else { return }
+            stage = "complete"
+        }
+        private static func imageFacts(_ image: OrdinaryProcessImage) -> [String: Any] {
+            ["pid": image.pid, "birth": image.launch, "device": image.device, "inode": image.inode, "executable": image.executable.path]
+        }
+        @MainActor func trace() {
+            IndependentStageTrace.record("dock-double-empty-registration", ["stage": stage,
+                "pollBegan": pollBegan, "openingEnded": openingEnd as Any? ?? NSNull(), "closingEnded": closingEnd as Any? ?? NSNull(),
+                "originalPID": prior.pid, "originalBirth": prior.launch, "originalInode": prior.inode,
+                "originalExecutable": prior.executable.path, "originalDevice": prior.device, "openingImageRead": openingImageRead,
+                "openingImage": before.map(Self.imageFacts) as Any? ?? NSNull(), "closingImage": after.map(Self.imageFacts) as Any? ?? NSNull(),
+                "processImageError": imageError as Any? ?? NSNull(), "appleDockSignatureOSStatus": signatureStatus as Any? ?? NSNull(),
+                "workspacePIDs": censusPIDs as Any? ?? NSNull(), "reopenedPIDs": reopenedPIDs as Any? ?? NSNull(),
+                "closingPIDs": closingPIDs as Any? ?? NSNull(), "closingAXError": rootStatus as Any? ?? NSNull(),
+                "closingAXPID": rootPID as Any? ?? NSNull(), "closingAXRootMatched": rootSame as Any? ?? NSNull()])
+        }
     }
 }

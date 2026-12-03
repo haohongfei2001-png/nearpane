@@ -1,4 +1,7 @@
 import Foundation
+import ApplicationServices
+import Security
+import NearpaneCore
 @testable import NearpaneUI
 import Testing
 
@@ -32,6 +35,54 @@ struct MissionControlReaderSchedulingTests {
         #expect(!MissionControlVisibilityReader.mayRecheck([99], original: 88))
         #expect(!MissionControlVisibilityReader.mayRecheck([88, 99], original: 88))
         #expect(!MissionControlVisibilityReader.mayRecheck([], original: 0))
+    }
+
+    @Test func onlyTheDoubleEmptyLookupOnTheOriginalRootCanStartIndependentConfirmation() {
+        let read = MissionControlVisibilityReader.isOriginalRegistrationGap
+        #expect(read([], [], true))
+        #expect(!read([], [], false))
+        for positive: [pid_t] in [[88], [99], [88, 99]] {
+            #expect(!read(positive, [], true))
+            #expect(!read([], positive, true))
+        }
+    }
+
+    @Test(arguments: ["confirmed", "replaced-image", "signature", "census-empty", "census-conflict", "uncertain-census",
+                      "registry-empty", "registry-replaced", "closing-duplicate", "closing-root", "closing-root-error",
+                      "closing-image", "opening-deadline", "closing-deadline"])
+    func doubleEmptyRegistrationRequiresNewUniqueRegistrationAndTheOriginalLiveSignedDock(_ scenario: String) {
+        let path = URL(fileURLWithPath: "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock")
+        let original = OrdinaryProcessImage(pid: 88, launch: 900, executable: path, device: 5, inode: 2)
+        let replacement = OrdinaryProcessImage(pid: 88, launch: 1000, executable: path, device: 5, inode: 2)
+        var clock = 0.0, openingReads = 0, closingReads = 0
+        var probe = MissionControlVisibilityReader.RegistrationGap(prior: original, pollBegan: clock)
+        probe.checkOpening(now: { clock }, readImage: { _ in scenario == "replaced-image" ? replacement : original },
+            signature: { _ in scenario == "signature" ? errSecCSUnsigned : errSecSuccess }, census: {
+                if scenario == "census-empty" { return [] }
+                if scenario == "census-conflict" { return [88, 99] }
+                if scenario == "uncertain-census" { return nil }
+                if scenario == "opening-deadline" { clock = 0.300 }
+                return [88]
+            }, registered: {
+                openingReads += 1
+                if scenario == "registry-empty" { return [] }
+                return scenario == "registry-replaced" ? [99] : [88]
+            })
+        let passedOpening = scenario == "confirmed" || scenario.hasPrefix("closing-")
+        #expect(probe.openingConfirmed == passedOpening)
+        #expect(openingReads == (passedOpening || scenario.hasPrefix("registry-") ? 1 : 0))
+        if passedOpening {
+            probe.checkClosing(now: { clock }, rootError: scenario == "closing-root-error" ? AXError.cannotComplete.rawValue : 0,
+                rootPID: original.pid, sameRoot: scenario != "closing-root", registered: {
+                    closingReads += 1
+                    return scenario == "closing-duplicate" ? [88, 99] : [88]
+                }, readImage: { _ in
+                    if scenario == "closing-deadline" { clock = 0.301 }
+                    return scenario == "closing-image" ? replacement : original
+                })
+        }
+        #expect((probe.stage == "complete") == (scenario == "confirmed"))
+        #expect(closingReads == (passedOpening && !scenario.hasPrefix("closing-root") ? 1 : 0))
     }
 
     @Test(.timeLimit(.minutes(1))) @MainActor
