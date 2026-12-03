@@ -160,6 +160,8 @@ private func nativeContext() -> Bool {
 private struct Catalog {
     let current: UInt64
     let kinds: [UInt64: Int]
+    let displayUUID: UUID?
+    let ordinaryUUID: UUID?
     static func read() -> Self? {
         guard let displays = NPReadInventory() as? [Object], displays.count == 1,
               let current = displays[0]["Current Space"] as? Object,
@@ -171,7 +173,11 @@ private struct Catalog {
                   let kind = space["type"] as? Int, kinds[id] == nil else { return nil }
             kinds[id] = kind
         }
-        return kinds[currentID] != nil ? .init(current: currentID, kinds: kinds) : nil
+        guard kinds[currentID] != nil else { return nil }
+        let row = spaces.first { $0["id64"] as? UInt64 == currentID }
+        return .init(current: currentID, kinds: kinds,
+                     displayUUID: (displays[0]["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)),
+                     ordinaryUUID: WallpaperInputProbe.ordinaryDesktopUUID(current: current, record: row))
     }
 }
 private func membership(_ number: UInt32, _ space: UInt64) -> Bool {
@@ -189,12 +195,27 @@ private func window(_ r: SplitRequest, index: Int, root: AXUIElement) -> AXUIEle
           value(found, kAXTitleAttribute) as? String == title(r, index: index) else { return nil }
     return found
 }
-private func sourceFocused(_ r: SplitRequest, root: AXUIElement, source: AXUIElement) -> Bool {
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == r.fixturePID,
-          value(root, kAXFrontmostAttribute) as? Bool == true,
-          let focus = value(root, kAXFocusedWindowAttribute), CFGetTypeID(focus) == AXUIElementGetTypeID(),
-          CFEqual(focus, source), NPReadAXWindowNumber(focus) == r.numbers[0] else { return false }
-    return NSWorkspace.shared.frontmostApplication?.processIdentifier == r.fixturePID && fixtureIsCurrent(r)
+private func sourceFocused(_ r: SplitRequest, root: AXUIElement, source: AXUIElement,
+                           record: ((String, Any) -> Void)? = nil) -> Bool {
+    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    record?("frontPIDBefore", front as Any? ?? NSNull())
+    guard front == r.fixturePID else { return false }
+    let active = value(root, kAXFrontmostAttribute) as? Bool
+    record?("sourceAXFrontmost", active as Any? ?? NSNull())
+    guard active == true else { return false }
+    var focus: CFTypeRef?
+    let error = AXUIElementCopyAttributeValue(root, kAXFocusedWindowAttribute as CFString, &focus)
+    record?("focusedWindowError", error.rawValue)
+    guard error == .success, let focus, CFGetTypeID(focus) == AXUIElementGetTypeID() else { return false }
+    let same = CFEqual(focus, source)
+    record?("focusIsOriginalAX", same)
+    guard same || record != nil else { return false }
+    let number = NPReadAXWindowNumber(focus)
+    record?("focusedWindowNumber", number)
+    guard same, number == r.numbers[0] else { return false }
+    let closing = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    record?("frontPIDAfter", closing as Any? ?? NSNull())
+    return closing == r.fixturePID && fixtureIsCurrent(r)
 }
 private func liveFrame(_ r: SplitRequest, index: Int) -> CGRect? {
     guard let rows = PreviewCensus.windowRows(r.numbers[index]), rows.count == 1, let row = rows.first,
@@ -402,25 +423,80 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
             NSWindow.windowNumber(at: .init(x: point.x, y: CGDisplayBounds(CGMainDisplayID()).maxY - point.y),
                                   belowWindowWithWindowNumber: 0)
         }
-        func matches() -> Bool {
-            guard beforeInput(), NSEvent.modifierFlags.intersection([.control, .option, .command, .shift]).isEmpty,
-                  screenFrame.contains(point), screenFrame.contains(original),
-                  Catalog.read()?.current == r.home, membership(r.numbers[0], r.home),
-                  let retained = window(r, index: 0, root: root), CFEqual(retained, source),
-                  WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: hit(point)) else { return false }
-            if r.operation == "wallpaperEnter" {
-                return sourceFocused(r, root: root, source: retained) && hit(original) == Int(r.numbers[0]) &&
-                    liveFrame(r, index: 0)?.contains(original) == true
-            }
-            return hit(original) != Int(r.numbers[0]) && WallpaperRevealMonitor.isBlankDesktop(at: original, windowNumber: hit(original))
-        }
         let beforeHover = hit(point)
-        guard beforeHover > 0, matches(), let originalPointer = CGEvent(source: nil)?.location,
+        let backdrop = WallpaperInputProbe.window(beforeHover, fixturePID: r.fixturePID)
+        guard catalog.current == r.home, let homeUUID = catalog.ordinaryUUID, let displayUUID = catalog.displayUUID,
+              let hardwareUUID = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
+              displayUUID == UUID(uuidString: CFUUIDCreateString(nil, hardwareUUID) as String),
+              let surface = WallpaperInputProbe.Surface(backdrop, birth: (backdrop["pid"] as? pid_t).flatMap(OverviewProcess.kernelBirth)),
+              surface.number == beforeHover else { return blocked("originalWallpaperIdentityUnavailable") }
+        result["originalWallpaper"] = ["home": r.home, "homeUUID": homeUUID.uuidString, "displayUUID": displayUUID.uuidString,
+            "window": surface.number, "pid": surface.pid, "birth": surface.birth, "layer": surface.layer, "point": xy, "sourceCenter": center,
+            "screenFrame": numericRect(screenFrame), "inputCounters": counters] as Object
+        var checks = [Object]()
+        func sameDesktop(_ current: Catalog?) -> Bool {
+            let screens = NSScreen.screens
+            return screens.count == 1 && screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 == display &&
+                current?.displayUUID == displayUUID && current?.current == r.home && current?.ordinaryUUID == homeUUID &&
+                CGDisplayBounds(display) == screenFrame
+        }
+        func matches(_ phase: String, hover: Bool) -> Bool {
+            let observed = hit(point)
+            let sample = WallpaperInputProbe.sample(at: point, physical: observed, fixturePID: r.fixturePID)
+            let physical = sample["physicalWindow"] as? Object
+            let pid = physical?["pid"] as? pid_t
+            let born = pid.flatMap { OverviewProcess.kernelBirth($0) }
+            var row: Object = ["phase": phase, "sample": sample, "physicalHit": observed, "birth": born as Any? ?? NSNull()]
+            defer {
+                row["ended"] = ProcessInfo.processInfo.systemUptime
+                checks.append(row)
+                result["wallpaperChecks"] = checks
+            }
+            func fail(_ reason: String) -> Bool { row["rejected"] = reason; return false }
+            guard observed == beforeHover, WallpaperInputProbe.Surface(physical, birth: born) == surface
+                else { return fail("originalDesktopSurface") }
+            guard sample["verifiedBlank"] as? Bool == true else { return fail("blankDesktopPoint") }
+            if hover && !WallpaperInputProbe.stableTarget(before: beforeHover, observed: observed, sample: sample) {
+                return fail("pointerAtOriginalPoint")
+            }
+            guard nativeContext(), fixtureIsCurrent(r) else { return fail("sessionOrFixtureIdentity") }
+            let now = inputCounters()
+            row["inputCounters"] = now
+            let buttons = NSEvent.pressedMouseButtons, plain = NSEvent.modifierFlags.intersection([.control, .option, .command, .shift]).isEmpty
+            row["pressedButtons"] = buttons
+            row["plainModifiers"] = plain
+            guard now == counters, buttons == 0, plain else { return fail("userInput") }
+            let current = Catalog.read()
+            row["current"] = current?.current as Any? ?? NSNull()
+            row["homeUUID"] = current?.ordinaryUUID?.uuidString as Any? ?? NSNull()
+            row["displayUUID"] = current?.displayUUID?.uuidString as Any? ?? NSNull()
+            guard sameDesktop(current),
+                  screenFrame.contains(point), screenFrame.contains(original) else { return fail("originalDisplayOrDesktop") }
+            guard membership(r.numbers[0], r.home) else { return fail("sourceHomeMembership") }
+            let retained = window(r, index: 0, root: root)
+            row["sourceAXFound"] = retained != nil
+            guard let retained, CFEqual(retained, source) else { return fail("originalSourceAX") }
+            let centerHit = hit(original)
+            row["sourceCenterHit"] = centerHit
+            if r.operation == "wallpaperEnter" {
+                guard sourceFocused(r, root: root, source: retained, record: { row[$0] = $1 }) else { return fail("originalSourceFocus") }
+                guard centerHit == Int(r.numbers[0]), liveFrame(r, index: 0)?.contains(original) == true
+                    else { return fail("sourceCenterOrFrame") }
+            } else {
+                guard centerHit != Int(r.numbers[0]), WallpaperRevealMonitor.isBlankDesktop(at: original, windowNumber: centerHit)
+                    else { return fail("originalCenterNotRevealed") }
+            }
+            if hover {
+                guard CGEvent(source: nil)?.location == point else { return fail("pointerMovedDuringRead") }
+            }
+            return true
+        }
+        guard matches("opening", hover: false), let originalPointer = CGEvent(source: nil)?.location,
               let src = CGEventSource(stateID: .privateState),
               let move = CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left),
               let down = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
               let up = CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left),
-              matches() else { return blocked("wallpaperOrOriginalFixtureChangedBeforeClick") }
+              matches("beforeApproach", hover: false) else { return blocked("wallpaperOrOriginalFixtureChangedBeforeClick") }
         for event in [down, up] {
             event.setIntegerValueField(.mouseEventClickState, value: 1)
             event.setIntegerValueField(.eventSourceUserData, value: marker)
@@ -430,20 +506,17 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
         guard CGWarpMouseCursorPosition(point) == .success else { return blocked("wallpaperPointerUnavailable") }
         var sent = false
         defer {
-            if !sent, inputCounters() == counters, CGEvent(source: nil)?.location == point {
+            if !sent, sameDesktop(Catalog.read()), NSEvent.pressedMouseButtons == 0, screenFrame.contains(originalPointer),
+               inputCounters() == counters, CGEvent(source: nil)?.location == point {
                 CGWarpMouseCursorPosition(originalPointer)
             }
         }
         move.post(tap: .cgSessionEventTap)
-        var hoverReads = [Object]()
-        for delay in [40, 60] {
+        for (index, delay) in [40, 60].enumerated() {
             try? await Task.sleep(for: .milliseconds(delay))
-            let observed = hit(point)
-            let sample = WallpaperInputProbe.sample(at: point, physical: observed, fixturePID: r.fixturePID)
-            hoverReads.append(sample)
-            result["beforeClick"] = hoverReads
-            guard WallpaperInputProbe.stableTarget(before: beforeHover, observed: observed, sample: sample),
-                  matches(), CGEvent(source: nil)?.location == point else { return blocked("wallpaperChangedDuringPointerApproach") }
+            let matched = matches("hover-\(index + 1)", hover: true)
+            result["beforeClick"] = checks.suffix(index + 1).compactMap { $0["sample"] }
+            guard matched else { return blocked("wallpaperChangedDuringPointerApproach") }
         }
         // The original Host classifies its own event. This separate listener only observes
         // this program's marked input, and never supplies evidence to the Host.
@@ -463,7 +536,17 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
                 "physical": WallpaperInputProbe.sample(at: cg.location, physical: physical, fixturePID: r.fixturePID)]
         }
         defer { if let listener { NSEvent.removeMonitor(listener) } }
-        guard matches(), CGEvent(source: nil)?.location == point, hit(point) == beforeHover, beforeInput() else {
+        guard matches("beforeMouseDown", hover: true) else { return blocked("wallpaperChangedImmediatelyBeforeClick") }
+        let finalSession = nativeContext(), finalFixture = fixtureIsCurrent(r), finalDesktop = sameDesktop(Catalog.read())
+        let finalHit = hit(point)
+        let finalBlank = finalHit == beforeHover && WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: finalHit)
+        let buttons = NSEvent.pressedMouseButtons
+        let plain = NSEvent.modifierFlags.intersection([.control, .option, .command, .shift]).isEmpty
+        let finalInput = inputCounters()
+        let pointerMatches = CGEvent(source: nil)?.location == point
+        result["beforePost"] = ["session": finalSession, "fixture": finalFixture, "desktop": finalDesktop, "pressedButtons": buttons,
+            "plainModifiers": plain, "hit": finalHit, "blankAtHit": finalBlank, "inputCounters": finalInput, "pointerAtPoint": pointerMatches] as Object
+        guard finalSession, finalFixture, finalDesktop, finalBlank, finalInput == counters, pointerMatches, buttons == 0, plain else {
             return blocked("wallpaperChangedImmediatelyBeforeClick")
         }
         let start = ProcessInfo.processInfo.systemUptime

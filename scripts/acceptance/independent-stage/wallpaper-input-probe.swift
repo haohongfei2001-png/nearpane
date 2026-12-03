@@ -18,7 +18,7 @@ import ApplicationServices
               let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
               rows.count == 1, let row = rows.first, row[kCGWindowNumber as String] as? Int == number,
               let pid = row[kCGWindowOwnerPID as String] as? pid_t else { return ["read": false] }
-        return ["read": true, "owner": owner(pid, fixturePID: fixturePID),
+        return ["read": true, "number": number, "pid": pid, "owner": owner(pid, fixturePID: fixturePID),
                 "layer": row[kCGWindowLayer as String] ?? NSNull(),
                 "onscreen": row[kCGWindowIsOnscreen as String] ?? NSNull()]
     }
@@ -48,5 +48,29 @@ import ApplicationServices
 
     static func stableTarget(before: Int, observed: Int, sample: [String: Any]) -> Bool {
         before > 0 && observed == before && sample["pointerAtPoint"] as? Bool == true && sample["verifiedBlank"] as? Bool == true
+    }
+
+    nonisolated static func ordinaryDesktopUUID(current: [String: Any], record: [String: Any]?) -> UUID? {
+        guard let record, let id = current["id64"] as? UInt64, id > 0, record["id64"] as? UInt64 == id,
+              current["type"] as? Int == 0, record["type"] as? Int == 0,
+              let uuid = (current["uuid"] as? String).flatMap(UUID.init(uuidString:)),
+              uuid == (record["uuid"] as? String).flatMap(UUID.init(uuidString:)),
+              uuid.uuidString != "00000000-0000-0000-0000-000000000000" else { return nil }
+        return uuid
+    }
+
+    struct Surface: Equatable {
+        let number: Int, pid: pid_t, birth: UInt64, layer: Int
+
+        init?(_ description: [String: Any]?, birth: UInt64?) {
+            guard let description, description["read"] as? Bool == true, description["onscreen"] as? Bool == true,
+                  let number = description["number"] as? Int, number > 0,
+                  let pid = description["pid"] as? pid_t, pid > 1, let birth, birth > 0,
+                  let layer = description["layer"] as? Int, layer <= CGWindowLevelForKey(.desktopIconWindow) else { return nil }
+            self.number = number
+            self.pid = pid
+            self.birth = birth
+            self.layer = layer
+        }
     }
 }

@@ -31,6 +31,26 @@ import AppKit
             }
         }
         precondition(!WallpaperInputProbe.stableTarget(before: 37, observed: 37, sample: [:]))
+        let original: [String: Any] = ["read": true, "onscreen": true, "number": 37, "pid": pid_t(45),
+                                        "layer": Int(CGWindowLevelForKey(.desktopIconWindow))]
+        let surface = WallpaperInputProbe.Surface(original, birth: 1234)!
+        precondition(WallpaperInputProbe.Surface(original, birth: 1234) == surface)
+        precondition(WallpaperInputProbe.Surface(original, birth: 5678) != surface)
+        precondition(WallpaperInputProbe.Surface(original, birth: nil) == nil)
+        let uuid = UUID(), desktop: [String: Any] = ["id64": UInt64(12), "type": 0, "uuid": uuid.uuidString]
+        precondition(WallpaperInputProbe.ordinaryDesktopUUID(current: desktop, record: desktop) == uuid)
+        precondition(WallpaperInputProbe.ordinaryDesktopUUID(current: desktop, record: nil) == nil)
+        for (key, value): (String, Any) in [("id64", UInt64(1)), ("type", 4), ("uuid", UUID().uuidString)] {
+            var replaced = desktop
+            replaced[key] = value
+            precondition(WallpaperInputProbe.ordinaryDesktopUUID(current: desktop, record: replaced) == nil)
+        }
+        for (key, value): (String, Any) in [("number", 38), ("pid", pid_t(99)), ("onscreen", false),
+                                            ("read", false), ("layer", 0)] {
+            var changed = original
+            changed[key] = value
+            precondition(WallpaperInputProbe.Surface(changed, birth: 1234) != surface)
+        }
         let point = CGPoint(x: 30, y: 30)
         let finder: [String: Any] = [kCGWindowOwnerPID as String: Int32(37), kCGWindowLayer as String: 0,
                                      kCGWindowBounds as String: CGRect(x: 10, y: 10, width: 50, height: 40).dictionaryRepresentation]
