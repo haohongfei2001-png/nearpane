@@ -469,7 +469,6 @@ public final class TrayModule: HostModule {
             if epoch == entry {
                 await restoreCollection(in: value)
                 if productAttachments {
-                    if savedAttachmentConsent && !mayAttach { await refreshAttachmentAccess() }
                     browserActivation = NSWorkspace.shared.notificationCenter.addObserver(
                         forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
                         Task { @MainActor in self?.prepareAttachments(invalidate: true) }
@@ -532,21 +531,22 @@ public final class TrayModule: HostModule {
     }
 
     public func authorizeAttachments(in browser: AttachmentBrowser? = nil, expectedSession: String? = nil) async {
-        guard !localOnly, let owner else { return }
+        guard !localOnly, let checkPermission = owner?.checkPermission else { return }
+        weak var expectedOwner = owner
         let request = UUID()
         permissionRequest = request; attachmentRefresh = UUID()
         let result: AutomationPermissionState
         if let expectedSession {
-            result = await owner.checkPermission(true, expectedSession)
+            result = await checkPermission(true, expectedSession)
         } else if let browser {
             let (availability, target) = NativeAutomationPermissionChecker.selectBrowser(expectedSession: nil, browsers: [browser])
-            if let target { result = await owner.checkPermission(true, target.session) }
+            if let target { result = await checkPermission(true, target.session) }
             else { result = availability ?? .unavailable }
         } else {
-            result = await owner.checkPermission(true, nil)
+            result = await checkPermission(true, nil)
         }
         let allowed = result == .granted
-        guard self.owner === owner, permissionRequest == request, !Task.isCancelled else { return }
+        guard let owner = expectedOwner, self.owner === owner, permissionRequest == request, !Task.isCancelled else { return }
         attachmentAccessNotice = result.attachmentNotice
         if browser != nil, !allowed, mayAttach { return }
         if !allowed {
@@ -570,11 +570,15 @@ public final class TrayModule: HostModule {
     /// Read existing system access after a browser returns or Settings closes.
     /// This never prompts, chooses a draft, sends an image or revives a saved off choice.
     @discardableResult public func refreshAttachmentAccess() async -> Bool {
-        guard productAttachments, !localOnly, active, savedAttachmentConsent, let owner else { return mayAttach }
+        guard productAttachments, !localOnly, active, savedAttachmentConsent,
+              let checkPermission = owner?.checkPermission else { return mayAttach }
+        // System permission reads do not own the media library. A stopped
+        // module must release its lock even if macOS has not answered yet.
+        weak var expectedOwner = owner
         let request = permissionRequest, refresh = UUID()
         attachmentRefresh = refresh
-        let result = await owner.checkPermission(false, nil)
-        guard self.owner === owner, active, savedAttachmentConsent,
+        let result = await checkPermission(false, nil)
+        guard let owner = expectedOwner, self.owner === owner, active, savedAttachmentConsent,
               permissionRequest == request, attachmentRefresh == refresh, !Task.isCancelled else { return false }
         if result == .granted, let previousNotice = attachmentAccessNotice, generalIssue == previousNotice {
             generalIssue = nil
@@ -605,12 +609,12 @@ public final class TrayModule: HostModule {
         let request = UUID(), current = interaction
         attachmentClick = request
         generalIssue = "正在检查浏览器权限，截图仍在托盘中。"
-        attachmentAccessTask = Task { [weak self] in
+        attachmentAccessTask = Task { [weak self, weak owner] in
             guard let self else { return }
             defer { if attachmentClick == request { attachmentAccessTask = nil } }
-            guard self.owner === owner, active, !hidden, interaction == current, !Task.isCancelled else { return }
+            guard owner != nil, self.owner === owner, active, !hidden, interaction == current, !Task.isCancelled else { return }
             await authorizeAttachments(expectedSession: session)
-            guard self.owner === owner, active, attachmentClick == request, !Task.isCancelled else { return }
+            guard owner != nil, self.owner === owner, active, attachmentClick == request, !Task.isCancelled else { return }
             // A system prompt may move focus. The next physical click must bind
             // the then-current draft; never replay this press after authorization.
             generalIssue = mayAttach ? "已就绪。请点截图附加到当前草稿。" : attachmentAccessNotice
@@ -646,13 +650,17 @@ public final class TrayModule: HostModule {
         prepareAttachments(invalidate: value)
     }
     func prepareAttachments(invalidate: Bool = false) {
-        guard let owner, let web = owner.webAdapter else { return }
-        guard active, !hidden, mayAttach || (productAttachments && savedAttachmentConsent) else { web.retirePreparedTargets(); return }
-        Task {
+        guard let owner, owner.webAdapter != nil else { return }
+        guard active, !hidden, mayAttach || (productAttachments && savedAttachmentConsent) else {
+            owner.webAdapter?.retirePreparedTargets(); return
+        }
+        let checkPermission = owner.checkPermission
+        Task { [weak self, weak owner] in
+            guard let self, owner != nil, self.owner === owner, active, !hidden else { return }
             let allowed: Bool
             if productAttachments { allowed = await refreshAttachmentAccess() }
-            else { allowed = await owner.checkPermission(false, nil) == .granted }
-            guard self.owner === owner, active, !hidden, mayAttach else { return }
+            else { allowed = await checkPermission(false, nil) == .granted }
+            guard let owner, self.owner === owner, active, !hidden, mayAttach, let web = owner.webAdapter else { return }
             if allowed { web.prepareForUpcomingClick(invalidate: invalidate, maintain: !warehouseRows.isEmpty) }
             else { web.retirePreparedTargets() }
         }

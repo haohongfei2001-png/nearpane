@@ -1213,7 +1213,7 @@ extension TrayDomainTests {
         first.stop(); await first.finishStopping()
         let before = checks, next = try module()
         try next.start(); await next.connect()
-        #expect(!next.mayAttach && next.savedAttachmentConsent && checks == before + 1)
+        #expect(!next.mayAttach && next.savedAttachmentConsent && checks == before)
         state = .granted
         await next.refreshAttachmentAccess()
         #expect(next.mayAttach && next.attachmentAccessNotice == nil)
@@ -1313,6 +1313,43 @@ extension TrayDomainTests {
         tray.disconnect(); await tray.connect()
         #expect(!tray.mayAttach && !tray.savedAttachmentConsent)
         tray.stop(); await tray.finishStopping()
+    }
+
+    @Test(arguments: [false, true])
+    func aSuspendedPermissionCheckDoesNotKeepTheStoppedLibraryLocked(readOnly: Bool) async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let entered = AsyncStream<Void>.makeStream()
+        var answer: CheckedContinuation<AutomationPermissionState, Never>?
+        let tray = TrayModule(productAttachments: true) { change, report in
+            let library = try ExistingLibrary.open(dir, createIfMissing: true)
+            return TrayOwner(store: library.store, root: dir, adapter: UnavailableAdapter(), policy: .init(),
+                captureEntry: true, ownership: library.lock, pin: { throw LibraryError.incompatible },
+                permission: { _, _ in
+                    await withCheckedContinuation { answer = $0; entered.continuation.yield() }
+                }, notify: change, report: report)
+        }
+        defer { answer?.resume(returning: .granted); tray.stop() }
+        try tray.start(); await tray.connect()
+        let checking = Task {
+            if readOnly { _ = await tray.refreshAttachmentAccess() }
+            else { await tray.authorizeAttachments(expectedSession: "fixture") }
+        }
+        var entry = entered.stream.makeAsyncIterator()
+        _ = try #require(await entry.next())
+
+        tray.stop(); await tray.finishStopping()
+        // The system check is deliberately still suspended. A normal reopen
+        // must succeed now, without waiting, retrying or force-closing a lock.
+        let reopened = try ExistingLibrary.open(dir)
+        #expect(!tray.active && !tray.connected && !tray.mayAttach)
+        reopened.lock.close()
+
+        let reply = try #require(answer)
+        answer = nil
+        reply.resume(returning: .granted)
+        await checking.value
+        #expect(!tray.active && !tray.connected && !tray.mayAttach && !tray.savedAttachmentConsent)
     }
 
     @Test func revokedAutomationRejectsHeldClicksAndSystemRestorationAutomaticallyRecovers() async throws {

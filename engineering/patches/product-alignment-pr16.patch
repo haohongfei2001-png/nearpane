@@ -67,7 +67,7 @@ index aaa58f4..00d2de0 100644
      }
  }
 diff --git a/Sources/NearpaneTray/TrayModule.swift b/Sources/NearpaneTray/TrayModule.swift
-index c56f21b..41789cf 100644
+index ba5cb76..6298367 100644
 --- a/Sources/NearpaneTray/TrayModule.swift
 +++ b/Sources/NearpaneTray/TrayModule.swift
 @@ -15,6 +15,7 @@ struct TrayPress {
@@ -78,7 +78,7 @@ index c56f21b..41789cf 100644
  }
  
  /// An ephemeral view of Riftlet's durable visibility/operations, not a Host queue.
-@@ -165,6 +166,9 @@ public final class TrayModule: HostModule {
+@@ -171,6 +172,9 @@ public final class TrayModule: HostModule {
      /// text banner covering its modes or changing the board's normal height.
      var activeCaptureFeedback: String? { captureSelection == nil ? nil : captureIssue }
      @ObservationIgnored private var permissionRequest = UUID()
@@ -88,7 +88,7 @@ index c56f21b..41789cf 100644
      @ObservationIgnored private var consentSave: Task<Bool, Never>?
      private static let consentKey = "nearpane-draft-attachments-enabled-v1"
      private static let feedbackKey = "nearpane-last-selected-asset-v1"
-@@ -438,7 +442,11 @@ public final class TrayModule: HostModule {
+@@ -446,7 +450,11 @@ public final class TrayModule: HostModule {
                  let saved = try await value.store.checkpoint(for: Self.consentKey)
                  let last = try await value.store.checkpoint(for: Self.feedbackKey)
                  guard active, epoch == entry else { value.close(); return }
@@ -101,15 +101,7 @@ index c56f21b..41789cf 100644
                  mayAttach = consent == .enabled
                  savedAttachmentConsent = consent != .off
                  attachmentAccessNotice = consent == .needsRecheck ? "重新检查草稿附加权限后可继续。" : nil
-@@ -461,6 +469,7 @@ public final class TrayModule: HostModule {
-             if epoch == entry {
-                 await restoreCollection(in: value)
-                 if productAttachments {
-+                    if savedAttachmentConsent && !mayAttach { await refreshAttachmentAccess() }
-                     browserActivation = NSWorkspace.shared.notificationCenter.addObserver(
-                         forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-                         Task { @MainActor in self?.prepareAttachments(invalidate: true) }
-@@ -473,6 +482,8 @@ public final class TrayModule: HostModule {
+@@ -481,6 +489,8 @@ public final class TrayModule: HostModule {
      public func disconnect() {
          if let browserActivation { NSWorkspace.shared.notificationCenter.removeObserver(browserActivation) }
          browserActivation = nil
@@ -118,34 +110,38 @@ index c56f21b..41789cf 100644
          haltCollection(); hasSavedCollection = false; cancelArrival(); flight?.close(); flight = nil; epoch = UUID(); cancelInteraction()
          let observing = observe, saving = consentSave
          observing?.cancel(); observe = nil; consentSave = nil
-@@ -520,12 +531,14 @@ public final class TrayModule: HostModule {
+@@ -529,20 +539,23 @@ public final class TrayModule: HostModule {
          return save
      }
  
 -    public func authorizeAttachments(in browser: AttachmentBrowser? = nil) async {
+-        guard !localOnly, let owner else { return }
 +    public func authorizeAttachments(in browser: AttachmentBrowser? = nil, expectedSession: String? = nil) async {
-         guard !localOnly, let owner else { return }
++        guard !localOnly, let checkPermission = owner?.checkPermission else { return }
++        weak var expectedOwner = owner
          let request = UUID()
 -        permissionRequest = request
 +        permissionRequest = request; attachmentRefresh = UUID()
          let result: AutomationPermissionState
 -        if let browser {
 +        if let expectedSession {
-+            result = await owner.checkPermission(true, expectedSession)
++            result = await checkPermission(true, expectedSession)
 +        } else if let browser {
              let (availability, target) = NativeAutomationPermissionChecker.selectBrowser(expectedSession: nil, browsers: [browser])
-             if let target { result = await owner.checkPermission(true, target.session) }
+-            if let target { result = await owner.checkPermission(true, target.session) }
++            if let target { result = await checkPermission(true, target.session) }
              else { result = availability ?? .unavailable }
-@@ -533,7 +546,7 @@ public final class TrayModule: HostModule {
-             result = await owner.checkPermission(true, nil)
+         } else {
+-            result = await owner.checkPermission(true, nil)
++            result = await checkPermission(true, nil)
          }
          let allowed = result == .granted
 -        guard self.owner === owner, permissionRequest == request else { return }
-+        guard self.owner === owner, permissionRequest == request, !Task.isCancelled else { return }
++        guard let owner = expectedOwner, self.owner === owner, permissionRequest == request, !Task.isCancelled else { return }
          attachmentAccessNotice = result.attachmentNotice
          if browser != nil, !allowed, mayAttach { return }
          if !allowed {
-@@ -544,7 +557,7 @@ public final class TrayModule: HostModule {
+@@ -553,7 +566,7 @@ public final class TrayModule: HostModule {
          if productAttachments {
              let consent: DraftConsent = allowed ? .enabled : (savedAttachmentConsent ? .needsRecheck : .off)
              let saved = await saveConsent(consent, owner: owner).value
@@ -154,7 +150,7 @@ index c56f21b..41789cf 100644
              guard saved else { generalIssue = "未能保存草稿附加授权。"; return }
              savedAttachmentConsent = consent != .off
          }
-@@ -553,10 +566,70 @@ public final class TrayModule: HostModule {
+@@ -562,10 +575,74 @@ public final class TrayModule: HostModule {
          if allowed && owner.mayObserveTestClaim() { scheduleObservation(owner, feedbackEpoch: feedbackPresentationEpoch) }
          generalIssue = nil
      }
@@ -162,11 +158,15 @@ index c56f21b..41789cf 100644
 +    /// Read existing system access after a browser returns or Settings closes.
 +    /// This never prompts, chooses a draft, sends an image or revives a saved off choice.
 +    @discardableResult public func refreshAttachmentAccess() async -> Bool {
-+        guard productAttachments, !localOnly, active, savedAttachmentConsent, let owner else { return mayAttach }
++        guard productAttachments, !localOnly, active, savedAttachmentConsent,
++              let checkPermission = owner?.checkPermission else { return mayAttach }
++        // System permission reads do not own the media library. A stopped
++        // module must release its lock even if macOS has not answered yet.
++        weak var expectedOwner = owner
 +        let request = permissionRequest, refresh = UUID()
 +        attachmentRefresh = refresh
-+        let result = await owner.checkPermission(false, nil)
-+        guard self.owner === owner, active, savedAttachmentConsent,
++        let result = await checkPermission(false, nil)
++        guard let owner = expectedOwner, self.owner === owner, active, savedAttachmentConsent,
 +              permissionRequest == request, attachmentRefresh == refresh, !Task.isCancelled else { return false }
 +        if result == .granted, let previousNotice = attachmentAccessNotice, generalIssue == previousNotice {
 +            generalIssue = nil
@@ -197,12 +197,12 @@ index c56f21b..41789cf 100644
 +        let request = UUID(), current = interaction
 +        attachmentClick = request
 +        generalIssue = "正在检查浏览器权限，截图仍在托盘中。"
-+        attachmentAccessTask = Task { [weak self] in
++        attachmentAccessTask = Task { [weak self, weak owner] in
 +            guard let self else { return }
 +            defer { if attachmentClick == request { attachmentAccessTask = nil } }
-+            guard self.owner === owner, active, !hidden, interaction == current, !Task.isCancelled else { return }
++            guard owner != nil, self.owner === owner, active, !hidden, interaction == current, !Task.isCancelled else { return }
 +            await authorizeAttachments(expectedSession: session)
-+            guard self.owner === owner, active, attachmentClick == request, !Task.isCancelled else { return }
++            guard owner != nil, self.owner === owner, active, attachmentClick == request, !Task.isCancelled else { return }
 +            // A system prompt may move focus. The next physical click must bind
 +            // the then-current draft; never replay this press after authorization.
 +            generalIssue = mayAttach ? "已就绪。请点截图附加到当前草稿。" : attachmentAccessNotice
@@ -226,24 +226,32 @@ index c56f21b..41789cf 100644
          savedAttachmentConsent = false; attachmentAccessNotice = nil
          mayAttach = false
          owner.webAdapter?.retirePreparedTargets()
-@@ -574,11 +647,13 @@ public final class TrayModule: HostModule {
+@@ -582,12 +659,18 @@ public final class TrayModule: HostModule {
+         prepareAttachments(invalidate: value)
      }
      func prepareAttachments(invalidate: Bool = false) {
-         guard let owner, let web = owner.webAdapter else { return }
+-        guard let owner, let web = owner.webAdapter else { return }
 -        guard active, !hidden, mayAttach else { web.retirePreparedTargets(); return }
-+        guard active, !hidden, mayAttach || (productAttachments && savedAttachmentConsent) else { web.retirePreparedTargets(); return }
-         Task {
+-        Task {
 -            let permission = await owner.checkPermission(false, nil)
+-            guard self.owner === owner, active, !hidden, mayAttach else { return }
+-            if permission == .granted { web.prepareForUpcomingClick(invalidate: invalidate, maintain: !warehouseRows.isEmpty) }
++        guard let owner, owner.webAdapter != nil else { return }
++        guard active, !hidden, mayAttach || (productAttachments && savedAttachmentConsent) else {
++            owner.webAdapter?.retirePreparedTargets(); return
++        }
++        let checkPermission = owner.checkPermission
++        Task { [weak self, weak owner] in
++            guard let self, owner != nil, self.owner === owner, active, !hidden else { return }
 +            let allowed: Bool
 +            if productAttachments { allowed = await refreshAttachmentAccess() }
-+            else { allowed = await owner.checkPermission(false, nil) == .granted }
-             guard self.owner === owner, active, !hidden, mayAttach else { return }
--            if permission == .granted { web.prepareForUpcomingClick(invalidate: invalidate, maintain: !warehouseRows.isEmpty) }
++            else { allowed = await checkPermission(false, nil) == .granted }
++            guard let owner, self.owner === owner, active, !hidden, mayAttach, let web = owner.webAdapter else { return }
 +            if allowed { web.prepareForUpcomingClick(invalidate: invalidate, maintain: !warehouseRows.isEmpty) }
              else { web.retirePreparedTargets() }
          }
      }
-@@ -815,7 +890,11 @@ public final class TrayModule: HostModule {
+@@ -824,7 +907,11 @@ public final class TrayModule: HostModule {
              && warehouseRows.contains { $0.id == row.id && $0.visibilityRevision == row.visibilityRevision }
          guard active, !hidden, !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
                row.status != .missing, history || (row.status != .used && row.status != .transferring) else { return nil }
@@ -256,7 +264,7 @@ index c56f21b..41789cf 100644
          dismissBoardAttachmentFeedback()
          backgroundAttachmentIssue = nil
          let feedbackEpoch = feedbackPresentationEpoch
-@@ -837,6 +916,9 @@ public final class TrayModule: HostModule {
+@@ -846,6 +933,9 @@ public final class TrayModule: HostModule {
              cancelInteraction()
              observe?.cancel()
              generalIssue = attachmentAccessNotice
@@ -266,7 +274,7 @@ index c56f21b..41789cf 100644
              return nil
          } catch AcceptanceBrowserRoute.ScriptError.javaScriptFromAppleEventsDenied {
              generalIssue = "当前浏览器已拒绝来自 Apple 事件的 JavaScript，截图仍在托盘中。"
-@@ -847,7 +929,7 @@ public final class TrayModule: HostModule {
+@@ -856,7 +946,7 @@ public final class TrayModule: HostModule {
              case .nativeEventFailed(-1743):
                  notice = "请在系统设置的「隐私与安全性 → 自动化」中允许 Nearpane 控制浏览器，然后重新检查权限。截图仍在本机。"
              case .nativeEventFailed(-1744):
@@ -275,7 +283,7 @@ index c56f21b..41789cf 100644
              case .nativeEventFailed(12):
                  notice = "请在浏览器的「查看 → 开发者」中开启「允许 Apple 事件中的 JavaScript」，然后在托盘向下滚动查找截图重试；也可拖入原图。"
              default:
-@@ -863,6 +945,12 @@ public final class TrayModule: HostModule {
+@@ -872,6 +962,12 @@ public final class TrayModule: HostModule {
      func finishPress(_ press: TrayPress) async {
          guard let owner, press.epoch == interaction else { press.target.cancel(); return }
          pressTask = nil
@@ -305,9 +313,10 @@ index 71d773e..89ab2eb 100644
      private let makeInteractiveCapture: @MainActor (URL) -> any TrayInteractiveCapture
      private var selectedCapture: TrayCapture?
 diff --git a/Tests/NearpaneTrayTests/DomainTests.swift b/Tests/NearpaneTrayTests/DomainTests.swift
+index 2efb236..922eba5 100644
 --- a/Tests/NearpaneTrayTests/DomainTests.swift
 +++ b/Tests/NearpaneTrayTests/DomainTests.swift
-@@ -1024,8 +1024,9 @@
+@@ -1024,8 +1024,9 @@ extension TrayDomainTests {
              let tray = module(store)
              try tray.start()
              await tray.connect()
@@ -319,7 +328,7 @@ diff --git a/Tests/NearpaneTrayTests/DomainTests.swift b/Tests/NearpaneTrayTests
              let pressRow = try #require(tray.rows.first)
              let press = try #require(tray.beginPress(pressRow))
              await tray.finishPress(press)
-@@ -1034,7 +1035,7 @@
+@@ -1034,7 +1035,7 @@ extension TrayDomainTests {
              let expected: String
              switch outcome {
              case .unknown: expected = "结果未知"
@@ -328,7 +337,7 @@ diff --git a/Tests/NearpaneTrayTests/DomainTests.swift b/Tests/NearpaneTrayTests
              case .verifiedReady: expected = "已附加到草稿"
              default: expected = "附加失败"
              }
-@@ -1201,7 +1202,7 @@
+@@ -1201,7 +1202,7 @@ extension TrayDomainTests {
              state = result
              await first.authorizeAttachments()
              #expect(first.attachmentAccessNotice?.contains(reason) == true)
@@ -337,19 +346,16 @@ diff --git a/Tests/NearpaneTrayTests/DomainTests.swift b/Tests/NearpaneTrayTests
          }
          state = .granted
          await first.authorizeAttachments()
-@@ -1212,9 +1213,9 @@
-         first.stop(); await first.finishStopping()
-         let before = checks, next = try module()
+@@ -1214,7 +1215,7 @@ extension TrayDomainTests {
          try next.start(); await next.connect()
--        #expect(!next.mayAttach && next.savedAttachmentConsent && checks == before)
-+        #expect(!next.mayAttach && next.savedAttachmentConsent && checks == before + 1)
+         #expect(!next.mayAttach && next.savedAttachmentConsent && checks == before)
          state = .granted
 -        await next.authorizeAttachments()
 +        await next.refreshAttachmentAccess()
          #expect(next.mayAttach && next.attachmentAccessNotice == nil)
          await next.disableAttachments()
          #expect(!next.savedAttachmentConsent && !next.mayAttach && pins == 0)
-@@ -1222,7 +1223,71 @@
+@@ -1222,7 +1223,71 @@ extension TrayDomainTests {
          next.stop(); await next.finishStopping()
      }
  
@@ -422,7 +428,7 @@ diff --git a/Tests/NearpaneTrayTests/DomainTests.swift b/Tests/NearpaneTrayTests
          let dir = root()
          defer { try? FileManager.default.removeItem(at: dir) }
          let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
-@@ -1235,7 +1300,10 @@
+@@ -1235,7 +1300,10 @@ extension TrayDomainTests {
                        }, notify: change, report: report)
          }
          try tray.start(); await tray.connect()
@@ -434,16 +440,53 @@ diff --git a/Tests/NearpaneTrayTests/DomainTests.swift b/Tests/NearpaneTrayTests
          var entry = entered.stream.makeAsyncIterator()
          _ = try #require(await entry.next())
          await tray.disableAttachments()
-@@ -1247,7 +1315,7 @@
+@@ -1247,7 +1315,44 @@ extension TrayDomainTests {
          tray.stop(); await tray.finishStopping()
      }
  
 -    @Test func revokedAutomationAtMouseDownRefusesHeldAndSubsequentClicksUntilExplicitRecheck() async throws {
++    @Test(arguments: [false, true])
++    func aSuspendedPermissionCheckDoesNotKeepTheStoppedLibraryLocked(readOnly: Bool) async throws {
++        let dir = root()
++        defer { try? FileManager.default.removeItem(at: dir) }
++        let entered = AsyncStream<Void>.makeStream()
++        var answer: CheckedContinuation<AutomationPermissionState, Never>?
++        let tray = TrayModule(productAttachments: true) { change, report in
++            let library = try ExistingLibrary.open(dir, createIfMissing: true)
++            return TrayOwner(store: library.store, root: dir, adapter: UnavailableAdapter(), policy: .init(),
++                captureEntry: true, ownership: library.lock, pin: { throw LibraryError.incompatible },
++                permission: { _, _ in
++                    await withCheckedContinuation { answer = $0; entered.continuation.yield() }
++                }, notify: change, report: report)
++        }
++        defer { answer?.resume(returning: .granted); tray.stop() }
++        try tray.start(); await tray.connect()
++        let checking = Task {
++            if readOnly { _ = await tray.refreshAttachmentAccess() }
++            else { await tray.authorizeAttachments(expectedSession: "fixture") }
++        }
++        var entry = entered.stream.makeAsyncIterator()
++        _ = try #require(await entry.next())
++
++        tray.stop(); await tray.finishStopping()
++        // The system check is deliberately still suspended. A normal reopen
++        // must succeed now, without waiting, retrying or force-closing a lock.
++        let reopened = try ExistingLibrary.open(dir)
++        #expect(!tray.active && !tray.connected && !tray.mayAttach)
++        reopened.lock.close()
++
++        let reply = try #require(answer)
++        answer = nil
++        reply.resume(returning: .granted)
++        await checking.value
++        #expect(!tray.active && !tray.connected && !tray.mayAttach && !tray.savedAttachmentConsent)
++    }
++
 +    @Test func revokedAutomationRejectsHeldClicksAndSystemRestorationAutomaticallyRecovers() async throws {
          let dir = root()
          defer { try? FileManager.default.removeItem(at: dir) }
          let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
-@@ -1271,13 +1339,15 @@
+@@ -1271,13 +1376,15 @@ extension TrayDomainTests {
          #expect(tray.beginPress(row) == nil && !tray.mayAttach && tray.savedAttachmentConsent)
          #expect(tray.attachmentAccessNotice?.contains("系统设置") == true)
          await tray.finishPress(held)
