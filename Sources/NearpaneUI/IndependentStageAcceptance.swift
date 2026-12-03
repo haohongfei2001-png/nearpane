@@ -3,6 +3,7 @@ import CReadOnlySpaces
 import Darwin
 import NearpaneCore
 import NearpaneOrdinaryWindowRuntime
+import NearpaneWindowEngine
 import QuartzCore
 import Security
 
@@ -57,6 +58,11 @@ import Security
     private struct Target: Sendable {
         let fixture: Configuration.Fixture, window: Configuration.Window, frame: CGRect, home: UInt64
         var key: NativeSpaceWindow { .init(pid: fixture.pid, birth: fixture.birth, number: window.number) }
+    }
+    private struct FailedFixtureYellow {
+        let receiver: AXUIElement, owner: StageEngineOwner, scope: StageGroupScope
+        let input: [UInt32], epoch: UUID, command: Int
+        var cleanupFront: OrdinaryProcessImage?
     }
     private struct WindowPhysicalRead: Sendable {
         let birth: UInt64?, executable: URL?, expectedExecutable: URL
@@ -314,6 +320,7 @@ import Security
         var lastVisibleReturned = false
         var naturalSiblingReturned = false
         var siblingCleanupProbe: NaturalYellowSibling?
+        var failedFixtureYellow: FailedFixtureYellow?
         var mixedReturned = false
         var geometryReturned = false, pressureReturned = false
         var switchingMeasured = false
@@ -1049,7 +1056,15 @@ import Security
                 let observer = probe.map { reader in
                     Task { await reader.observeTransition(after: clicked, seconds: 5, ownerFocus: true) }
                 }
-                let ack = await ownerCommand(first, action: "minimize", nonce: config.nonce)
+                var originalYellow: FailedFixtureYellow?
+                if productScenario == .full, let held = feed.stageEngine.heldGroups.first,
+                   feed.stageEngine.heldGroups.allSatisfy({ $0.owner == held.owner && $0.scope == held.scope }),
+                   let receiver = fixtureReceiver(first, root: AXUIElementCreateApplication(first.fixture.pid)),
+                   let previous = ownerState(first, nonce: config.nonce)?["commandSequence"] as? Int {
+                    originalYellow = .init(receiver: receiver, owner: held.owner, scope: held.scope,
+                                           input: NativeSelectionPermit.inputCounters(), epoch: NativeSidebarNavigation.shared.ownershipEpoch, command: previous + 1)
+                }
+                let ack = await ownerCommand(first, action: "minimize", nonce: config.nonce, yellowCleanup: originalYellow)
                 var retired: StageWindowEngineHost.HeldGroup?
                 if ack {
                     let until = ContinuousClock.now.advanced(by: .seconds(5))
@@ -1064,6 +1079,7 @@ import Security
                 }
                 if let observer { update(["yellowAcknowledged": ack, "samples": await observer.value.rows]) }
                 guard let retired else {
+                    if ack { failedFixtureYellow = originalYellow }
                     report["yellowButtonRouting"] = ack ? "FAIL" : "BLOCKED"
                     throw Failure(reason: "yellowRetirementOrRestoreUnconfirmed")
                 }
@@ -1637,6 +1653,12 @@ import Security
         IndependentStageTrace.record("shutdown-return-readback", ["confirmed": returned != nil, "observations": returned?.count ?? 0])
         save()
         let clean = released && returned != nil && lifecycleCreated == nil && !lifecycleCreationUnresolved
+        if let arm = failedFixtureYellow, returned == nil, released, let feed = modules.windowPreviews.currentDesktop,
+           lifecycleCreated == nil, !lifecycleCreationUnresolved, admitted() {
+            report["failedYellowFixtureCleanup"] = await cleanFailedFixtureYellow(arm, targets: targets, config: config,
+                store: feed.groups, support: support, cohort: cohort, panels: panels)
+            save()
+        }
         panels.stop(); controller.close(); host.stop(); await modules.finishStopping()
         recordMixedInventory("afterPanelsAndModulesStopped")
         report["actualR4Inputs"] = actualInputs
@@ -1680,7 +1702,7 @@ import Security
             report["status"] = "PHYSICAL_GESTURE_HOST_RETURNED"
             report["reason"] = "originalHostReturnedAwaitingIndependentGestureAndWorkerEvidence"
         }
-        if !clean { report["status"] = "UNKNOWN"; report["reason"] = "productionRestoreIncomplete" }
+        if !clean && failedFixtureYellow == nil { report["status"] = "UNKNOWN"; report["reason"] = "productionRestoreIncomplete" }
         if cohort == nil, config.operatorRapid == nil, let original, let originalImage,
            pids.contains(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1) || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
            (try? NearpaneCore.OrdinaryProcessImage.read(original.processIdentifier)) == originalImage {
@@ -1704,9 +1726,77 @@ import Security
         return (pid, frame, visible.count == 1)
     }
 
+    /// Compensation is confined to the failed full-lane yellow command. None of these
+    /// reads can settle the product's retirement, shutdown, or crash-handoff receipt.
+    private static func cleanFailedFixtureYellow(_ arm: FailedFixtureYellow, targets: [Target], config: Configuration,
+                                                 store: StageGroupStore, support: URL, cohort: SignedStageProductCohort?, panels: DisplayPanels) async -> [String: Any] {
+        guard let first = targets.first else { return ["status": "BLOCKED", "reason": "missingOriginalTarget"] }
+        var receipt: [String: Any] = ["status": "BLOCKED", "attempted": false, "window": first.window.number,
+            "pid": first.fixture.pid, "birth": first.fixture.birth, "home": first.home,
+            "yellowCommand": arm.command, "workerGeneration": arm.owner.generation.uuidString]
+        guard let front = NSWorkspace.shared.frontmostApplication, let image = try? OrdinaryProcessImage.read(front.processIdentifier),
+              targets.contains(where: { $0.fixture.pid == image.pid && $0.fixture.birth == image.launch &&
+                  URL(fileURLWithPath: $0.fixture.executable).resolvingSymlinksInPath() == image.executable }) ||
+              (front.bundleIdentifier == "com.apple.finder" && image.executable.path == "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder") else {
+            receipt["reason"] = "foregroundOutsideOriginalFixturesOrSystemFinder"; return receipt
+        }
+        receipt["frontPID"] = image.pid
+        receipt["frontBirth"] = image.launch
+        func ready() -> Bool {
+            guard panels.stageDisposition == .ordinary, NativeSidebarNavigation.shared.ownershipEpoch == arm.epoch,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == image.pid,
+                  (try? OrdinaryProcessImage.read(image.pid)) == image,
+                  let ledger = try? StageGroupCoordinator(store: store, profile: support),
+                  !ledger.hasWindowAuthority, FileManager.default.fileExists(atPath: support.appendingPathComponent("stage-visibility-v1.json").path),
+                  SpacesWorkerLifecycle.liveHostWorkerReturned(owner: arm.owner, profile: support, schema: cohort == nil ? 1 : 2),
+                  originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: arm.scope, home: first.home),
+                  NativeSelectionPermit.inputCounters() == arm.input,
+                  ownerState(first, nonce: config.nonce)?["commandSequence"] as? Int == arm.command else { return false }
+            return true
+        }
+        guard ready() else { receipt["reason"] = "originalReleasedOwnerOrInputUnconfirmed"; return receipt }
+        let others = Array(targets.dropFirst())
+        guard let peers = await waitForState(others, visible: Set(others.map { $0.window.number }), focus: nil,
+                                             seconds: 1, allAtHome: true) else {
+            receipt["reason"] = "companionReturnUnconfirmed"; return receipt
+        }
+        receipt["companions"] = peers
+        let before = shutdownDiagnostic(first, cohort: cohort, original: arm.receiver)
+        receipt["before"] = before
+        guard permitsFailedYellowRestore(before, target: first.key, home: first.home), ready() else {
+            receipt["reason"] = "originalMinimizationOrAuthorityChanged"; return receipt
+        }
+        var returning = arm
+        returning.cleanupFront = image
+        let acknowledged = await ownerCommand(first, action: "restore", nonce: config.nonce, yellowCleanup: returning) {
+            receipt["attempted"] = true
+        }
+        receipt["acknowledged"] = acknowledged
+        guard acknowledged else { receipt["reason"] = "originalRestoreNotAcknowledged"; return receipt }
+        let restored = await waitForState(targets, visible: Set(targets.map { $0.window.number }), focus: nil,
+            seconds: 4, allAtHome: true, additionalProof: {
+                let sameHome = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: arm.scope, home: first.home)
+                let inputHeld = NativeSelectionPermit.inputCounters() == arm.input
+                return (sameHome && inputHeld, ["originalCurrentHome": sameHome, "unchangedInput": inputHeld])
+            })
+        receipt["status"] = restored == nil ? "UNKNOWN" : "PASS"
+        receipt["observations"] = restored ?? []
+        return receipt
+    }
+
+    static func permitsFailedYellowRestore(_ read: [String: Any], target: NativeSpaceWindow, home: UInt64) -> Bool {
+        read["number"] as? UInt32 == target.number && read["pid"] as? Int32 == target.pid &&
+            read["observedBirth"] as? UInt64 == target.birth && read["executableMatches"] as? Bool == true &&
+            read["ownerUnchangedAfterAX"] as? Bool == true && read["ownerHidden"] as? Bool == false &&
+            read["axMatchCount"] as? Int == 1 && read["axOwnerPID"] as? Int32 == target.pid &&
+            read["sameRetainedReceiver"] as? Bool == true && read["minimized"] as? Bool == true &&
+            read["forward"] as? [UInt64] == [home] && read["homeReverseMatches"] as? Int == 1 &&
+            read["visibleCount"] as? Int == 0
+    }
+
     /// A single read after the return deadline. Keep unknowns and each original fixture
     /// independent. These observations never participate in the two-read return proof.
-    private static func shutdownDiagnostic(_ target: Target, cohort: SignedStageProductCohort?) -> [String: Any] {
+    private static func shutdownDiagnostic(_ target: Target, cohort: SignedStageProductCohort?, original: AXUIElement? = nil) -> [String: Any] {
         let number = target.window.number, pid = target.fixture.pid
         let image = try? NearpaneCore.OrdinaryProcessImage.read(pid)
         let expected = URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath()
@@ -1750,7 +1840,7 @@ import Security
         read["axOwnerStatus"] = ownerStatus.rawValue
         read["axOwnerPID"] = ownerStatus == .success ? owner : nil
         guard ownerStatus == .success, owner == pid else { return read }
-        if let original = cohort?.original(target.key) { read["sameRetainedReceiver"] = CFEqual(original, window) }
+        if let original = original ?? cohort?.original(target.key) { read["sameRetainedReceiver"] = CFEqual(original, window) }
         let windowTimeout = AXUIElementSetMessagingTimeout(window, 0.1)
         read["axWindowTimeoutStatus"] = windowTimeout.rawValue
         guard windowTimeout == .success else { return read }
@@ -2154,23 +2244,24 @@ import Security
         }
     }
 
+    private static func fixtureReceiver(_ target: Target, root: AXUIElement) -> AXUIElement? {
+        var raw: CFTypeRef?, pid: pid_t = 0
+        guard AXUIElementSetMessagingTimeout(root, 0.12) == .success,
+              AXUIElementCopyAttributeValue(root, kAXWindowsAttribute as CFString, &raw) == .success,
+              let windows = raw as? [AXUIElement], windows.count <= 16 else { return nil }
+        let matches = windows.filter { NPReadAXWindowNumber($0) == target.window.number }
+        guard matches.count == 1, let result = matches.first, AXUIElementGetPid(result, &pid) == .success,
+              pid == target.fixture.pid else { return nil }
+        return result
+    }
+
     private static func exerciseSplitView(_ targets: [Target], nonce: UUID, helper: String, output: URL,
                                          feed: CurrentDesktopWindows, panels: DisplayPanels, panel: NSWindow?,
                                          host: HostSession, display: String, scope: StageGroupScope, cohort: SignedStageProductCohort?) async -> [String: Any] {
         let first = targets[0], second = targets[1]
         let root = AXUIElementCreateApplication(first.fixture.pid)
-        func receiver(_ target: Target) -> AXUIElement? {
-            var raw: CFTypeRef?, pid: pid_t = 0
-            guard AXUIElementSetMessagingTimeout(root, 0.12) == .success,
-                  AXUIElementCopyAttributeValue(root, kAXWindowsAttribute as CFString, &raw) == .success,
-                  let windows = raw as? [AXUIElement], windows.count <= 16 else { return nil }
-            let matches = windows.filter { NPReadAXWindowNumber($0) == target.window.number }
-            guard matches.count == 1, let result = matches.first, AXUIElementGetPid(result, &pid) == .success,
-                  pid == target.fixture.pid else { return nil }
-            return result
-        }
         guard let originalSpaces = NPReadAllSpaceNumbers() as? [UInt64], originalSpaces.contains(first.home),
-              let sourceAX = receiver(first), let siblingAX = receiver(second) else {
+              let sourceAX = fixtureReceiver(first, root: root), let siblingAX = fixtureReceiver(second, root: root) else {
             return ["status": "BLOCKED", "reason": "originalSplitInventoryOrReceiverUnavailable"]
         }
         var originalMembers = [NativeSpaceWindow: (UUID, UUID)]()
@@ -2219,7 +2310,7 @@ import Security
                   image.launch == target.fixture.birth,
                   image.executable == URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath(),
                   let physical = cg(number), physical.pid == target.fixture.pid, physical.visible == visible,
-                  visible ? receiver(target).map({ CFEqual($0, number == first.window.number ? sourceAX : siblingAX) }) == true :
+                  visible ? fixtureReceiver(target, root: root).map({ CFEqual($0, number == first.window.number ? sourceAX : siblingAX) }) == true :
                     (number == second.window.number && retainedSibling),
                   let inventory = NPReadInventory() as? [[String: Any]], inventory.count == 1,
                   let display = inventory.first,
@@ -2319,7 +2410,7 @@ import Security
             let reads = await waitForState([target], visible: [target.window.number], focus: nil, seconds: 3, allAtHome: true,
                 additionalProof: {
                     let original = target.window.number == first.window.number ? sourceAX : siblingAX
-                    let sameAX = receiver(target).map { CFEqual($0, original) } == true
+                    let sameAX = fixtureReceiver(target, root: root).map { CFEqual($0, original) } == true
                     var raw: CFTypeRef?
                     let error = sameAX && AXUIElementSetMessagingTimeout(original, 0.12) == .success
                         ? AXUIElementCopyAttributeValue(original, "AXFullScreen" as CFString, &raw) : .cannotComplete
@@ -2351,8 +2442,8 @@ import Security
                         let legitimateHeld = siblingHeld.map { forwards[1] == [$0] && $0 != nativeSpace } == true
                         let closing = NPReadAllSpaceNumbers() as? [UInt64]
                         let heldReceiver = legitimateHeld ? retainedSiblingReceiver() : nil
-                        let originalSibling = legitimateHeld ? heldReceiver?.verified == true : receiver(second).map { CFEqual($0, siblingAX) } == true
-                        let receivers = receiver(first).map { CFEqual($0, sourceAX) } == true && originalSibling
+                        let originalSibling = legitimateHeld ? heldReceiver?.verified == true : fixtureReceiver(second, root: root).map { CFEqual($0, siblingAX) } == true
+                        let receivers = fixtureReceiver(first, root: root).map { CFEqual($0, sourceAX) } == true && originalSibling
                         if let heldReceiver { evidence["retainedSiblingAX"] = heldReceiver.evidence }
                         let catalogue = NativeSplitMembership.inventoryReturned(original: originalSpaces, opening: opening, closing: closing,
                             home: first.home, departed: nativeSpace, originallyHeld: originallyHeld, currentlyHeld: Set(heldByWindow.values))
@@ -2399,7 +2490,7 @@ import Security
             let fullStatus = AXUIElementCopyAttributeValue(siblingAX, "AXFullScreen" as CFString, &flag)
             let minStatus = AXUIElementCopyAttributeValue(siblingAX, kAXMinimizedAttribute as CFString, &minimized)
             let screen = CGDisplayBounds(CGMainDisplayID()), window = cg(second.window.number)
-            let sourceAXUnchanged = receiver(first).map { CFEqual($0, sourceAX) } == true
+            let sourceAXUnchanged = fixtureReceiver(first, root: root).map { CFEqual($0, sourceAX) } == true
             let retained = retainedSiblingReceiver()
             let remaining = nativeMembership(second, visible: false, retainedSibling: retained.verified)
             let home = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home)
@@ -3198,12 +3289,20 @@ import Security
     }
 
     private static func ownerCommand(_ target: Target, action: String, nonce: UUID, index: Int? = nil,
-                                     operatorInput: [UInt32]? = nil, wasFullscreen: Bool = false, splitSource: UInt32? = nil, splitInput: [UInt32]? = nil, onIssued: (() -> Void)? = nil) async -> Bool {
+                                     operatorInput: [UInt32]? = nil, wasFullscreen: Bool = false, splitSource: UInt32? = nil, splitInput: [UInt32]? = nil, yellowCleanup: FailedFixtureYellow? = nil, onIssued: (() -> Void)? = nil) async -> Bool {
         let directory = URL(fileURLWithPath: target.fixture.directory)
         guard let before = ownerState(target, nonce: nonce), let previous = before["commandSequence"] as? Int else { return false }
         let sequence = previous + 1
         var command: [String: Any] = ["nonce": nonce.uuidString.lowercased(), "sequence": sequence,
                                      "index": index ?? target.window.index, "action": action]
+        if yellowCleanup != nil && action == "minimize" {
+            command["trackFixtureYellow"] = true
+        } else if let yellowCleanup {
+            guard action == "restore", previous == yellowCleanup.command, let front = yellowCleanup.cleanupFront,
+                  NativeSelectionPermit.inputCounters() == yellowCleanup.input else { return false }
+            command["yellowCleanup"] = ["frontPID": front.pid, "frontBirth": front.launch, "yellowCommand": previous, "input": yellowCleanup.input, "pid": target.fixture.pid,
+                "birth": target.fixture.birth, "number": target.window.number, "deadline": ProcessInfo.processInfo.systemUptime + 1] as [String: Any]
+        }
         if let splitSource {
             guard let splitInput, splitInput == NativeSelectionPermit.inputCounters() else { return false }
             command["splitExit"] = ["input": splitInput, "source": splitSource, "requireActiveSpace": true,

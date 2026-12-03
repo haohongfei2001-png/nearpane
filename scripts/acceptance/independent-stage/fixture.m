@@ -15,6 +15,16 @@ static NSUInteger pressureStep;
 static NSMutableArray<NSWindow *> *documents;
 static NSMutableArray<NSTextField *> *fields;
 static NSInteger commandSequence;
+static NSWindow *cleanupYellowWindow;
+static NSInteger cleanupYellowCommand;
+static NSArray<NSNumber *> *cleanupYellowInput;
+
+static NSArray<NSNumber *> *yellowInputCounters(void) {
+    const CGEventType kinds[]={kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventKeyDown,kCGEventScrollWheel};
+    NSMutableArray *counts=[NSMutableArray arrayWithCapacity:5];
+    for (NSUInteger i=0;i<5;i++) [counts addObject:@(CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,kinds[i]))];
+    return counts;
+}
 static NSInteger lastCreatedSequence, lastCreatedIndex = -1;
 static NSInteger pendingFocus = -1, lastFocusSequence;
 static double focusDeadline;
@@ -69,11 +79,12 @@ static void completeRequestedFocus(void) {
     [window makeKeyAndOrderFront:nil];[window makeFirstResponder:fields[(NSUInteger)pendingFocus]];
     if(window.isKeyWindow)pendingFocus=-1;
 }
-static uint64_t birth(void) {
+static uint64_t processBirth(pid_t pid) {
     struct proc_bsdinfo p={0};
-    return proc_pidinfo(getpid(),PROC_PIDTBSDINFO,0,&p,sizeof(p))==sizeof(p)
+    return proc_pidinfo(pid,PROC_PIDTBSDINFO,0,&p,sizeof(p))==sizeof(p)
         ? p.pbi_start_tvsec*1000000+p.pbi_start_tvusec : 0;
 }
+static uint64_t birth(void) { return processBirth(getpid()); }
 #include "cohort-arrival.inc"
 // Observe this fixture's own AppKit surfaces, including framework-created
 // auxiliary windows. These facts never classify a Host candidate or grant a
@@ -247,7 +258,13 @@ static void command(void) {
         completeRequestedFocus();
     } else if ([action isEqual:@"minimize"]) {
         // This is the actual AppKit action of the yellow title-bar button, not orderOut.
-        [[w standardWindowButton:NSWindowMiniaturizeButton] performClick:nil];
+        NSButton *yellow=[w standardWindowButton:NSWindowMiniaturizeButton];
+        if ([request[@"trackFixtureYellow"] isEqual:@YES]) {
+            cleanupYellowWindow=!w.isMiniaturized && yellow.isEnabled ? w : nil;
+            cleanupYellowCommand=[request[@"sequence"] integerValue];
+            cleanupYellowInput=yellowInputCounters();
+        }
+        [yellow performClick:nil];
     } else if ([action isEqual:@"probeConstructNeverOrdered"]||[action isEqual:@"probeCloseNeverOrdered"]) {
         double now=NSProcessInfo.processInfo.systemUptime,deadline=[request[@"deadline"] doubleValue];
         if(!surfaceCatalogProbe||!applicationHideProbe||![NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_DOCUMENT_CONTROL"] isEqual:@"1"]||
@@ -354,6 +371,21 @@ static void command(void) {
             [NSApp hide:nil];
         } else [NSApp unhideWithoutActivation];
     } else if ([action isEqual:@"restore"]) {
+        NSDictionary *scope=request[@"yellowCleanup"];
+        if (scope) {
+            if (![scope isKindOfClass:NSDictionary.class]) return;
+            double now=NSProcessInfo.processInfo.systemUptime, deadline=[scope[@"deadline"] doubleValue];
+            pid_t front=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+            if (front<=1 || ![scope[@"frontPID"] isEqual:@(front)] || ![scope[@"frontBirth"] isEqual:@(processBirth(front))] ||
+                documents.count!=2 || index!=0 ||
+                ![NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"] ||
+                w!=cleanupYellowWindow || !w.isMiniaturized || NSApp.isHidden || !w.isOnActiveSpace ||
+                commandSequence!=cleanupYellowCommand || ![scope[@"yellowCommand"] isEqual:@(commandSequence)] ||
+                ![scope[@"pid"] isEqual:@(getpid())] || ![scope[@"birth"] isEqual:@(birth())] ||
+                ![scope[@"number"] isEqual:@(w.windowNumber)] || !(now<deadline && deadline-now<=1) ||
+                ![scope[@"input"] isEqual:cleanupYellowInput] || ![yellowInputCounters() isEqual:cleanupYellowInput]) return;
+            cleanupYellowWindow=nil;
+        }
         [w deminiaturize:nil];
     } else if ([action isEqual:@"exitSplitSibling"]) {
         if(![NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"]||documents.count!=2||index!=1||

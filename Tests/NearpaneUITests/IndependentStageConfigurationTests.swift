@@ -4,6 +4,31 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct IndependentStageConfigurationTests {
+    @Test func failedYellowCleanupRequiresTheSameMinimizedOriginalOnItsOnlyHome() {
+        let target = NativeSpaceWindow(pid: 33543, birth: 1796302923528545, number: 52)
+        let evidence: [String: Any] = ["number": target.number, "pid": target.pid, "observedBirth": target.birth,
+            "executableMatches": true, "ownerUnchangedAfterAX": true, "ownerHidden": false, "axMatchCount": 1,
+            "axOwnerPID": target.pid, "sameRetainedReceiver": true, "minimized": true, "forward": [UInt64(12)],
+            "homeReverseMatches": 1, "visibleCount": 0]
+        func permits(_ row: [String: Any]) -> Bool {
+            IndependentStageAcceptance.permitsFailedYellowRestore(row, target: target, home: 12)
+        }
+        #expect(permits(evidence))
+        for key in evidence.keys {
+            var unknown = evidence
+            unknown.removeValue(forKey: key)
+            #expect(!permits(unknown))
+        }
+        let changed: [String: Any] = ["sameRetainedReceiver": false, "minimized": false,
+            "observedBirth": target.birth + 1, "number": target.number + 1, "axMatchCount": 2,
+            "ownerHidden": true, "forward": [UInt64(12), 13], "homeReverseMatches": 0, "visibleCount": 1]
+        for (key, value) in changed {
+            var other = evidence
+            other[key] = value
+            #expect(!permits(other))
+        }
+    }
+
     @Test func restartedLifecycleResolvesTheOriginalHomeWithoutRequiringTheParkedWindowInTheRoster() {
         let display = UUID(), desktop = UUID()
         let home = SpaceRecord(id: "12", isCurrent: true, ordinaryUUID: desktop)

@@ -161,11 +161,11 @@ package enum SpacesWorkerLifecycle {
         } catch { return nil }
     }
 
-    static func liveHostWorkerReturned(owner: StageEngineOwner, profile: URL) -> Bool {
+    package static func liveHostWorkerReturned(owner: StageEngineOwner, profile: URL, schema: Int = 2) -> Bool {
         do {
             let data = try read(location(owner: owner, profile: profile), maximum: 64 * 1024)
             let record = try JSONDecoder().decode(Record.self, from: data)
-            guard record.schema == 2, valid(record, owner: owner, profile: profile), record.bootID == bootID(),
+            guard record.schema == schema, valid(record, owner: owner, profile: profile), record.bootID == bootID(),
                   record.host == (try ProcessStamp.read(getpid())), exited(record.worker) else { return false }
             let log = try read(profile.appendingPathComponent(record.diagnostic), maximum: 64 * 1024, tail: true)
             return terminal(log, for: record) && exited(record.worker) && ownerVisibilityReturned(record: record, profile: profile)
