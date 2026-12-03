@@ -249,6 +249,29 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func stopInCompletionCallbackWaitsForTheAlreadyAcceptedScreenshot() async throws {
+        let f = try CaptureFixture(); try await f.open()
+        let accept = try #require(f.controller.onCapture)
+        var stoppedAtCompletion = false
+        f.controller.onCapture = { capture in
+            accept(capture)
+            // Stop before the import Task can begin. The real controller has
+            // completed and delivered the PNG, so it must remain user data.
+            f.module.stop()
+            stoppedAtCompletion = true
+        }
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { stoppedAtCompletion }
+        await f.module.finishStopping()
+        let saved = try await f.store.assets(includeUsed: true)
+        #expect(saved.count == 1)
+        #expect(saved.first?.image.pixelWidth == 40 && saved.first?.image.pixelHeight == 20)
+        #expect(!f.module.active && !f.module.captureSessionActive)
+        await f.close()
+    }
+
     @Test func exitDuringCountdownPreventsExposureAndPreservesSavedDefault() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.controller.updateOptions(.init(delay: 20))

@@ -1,0 +1,119 @@
+import Foundation
+import Testing
+@testable import LyricCore
+@testable import LyricPlayback
+@testable import LyricServices
+@testable import LyricUI
+
+private actor RecoveringLyricsTransport: LyricsHTTPTransport {
+    private var connected = false
+    private(set) var requests = 0
+    func connect() { connected = true }
+    func get(_ request: URLRequest) async throws -> LyricsHTTPResponse {
+        requests += 1
+        guard connected else { throw URLError(.notConnectedToInternet) }
+        let record: [String: Any] = ["id": 73, "trackName": "Network Recovery Fixture",
+            "artistName": "Fixture Artist", "albumName": "Fixture Album", "duration": 180.0,
+            "instrumental": false, "syncedLyrics": "[00:00.00]Recovered first line\n[00:20.00]Recovered second line"]
+        let object: Any = request.url?.path == "/api/search" ? [record] : record
+        return .init(status: 200, headers: ["content-type": "application/json"],
+                     body: try JSONSerialization.data(withJSONObject: object))
+    }
+}
+
+@MainActor
+struct LyricNetworkRecoveryTests {
+    @Test func samePausedSongRecoversAfterNetworkReturnsWithoutManualReconnect() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "nearpane-network-recovery-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let transport = RecoveringLyricsTransport()
+        let repository = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport))
+        var uptime: TimeInterval = 0
+        let model = LyricAppModel(repository: repository, defaults: defaults, lookupUptime: { uptime })
+        let value = pausedSong()
+        model.receive(value)
+        await model.lyricTask?.value
+        #expect(model.lyricFailure != nil && model.document == nil)
+        #expect(await transport.requests == 1)
+
+        // Player observations continue during an outage. They must not turn
+        // one failed lookup into a request on every heartbeat.
+        for instant in [1.0, 2.0, 4.9] { uptime = instant; model.receive(value) }
+        #expect(await transport.requests == 1)
+        uptime = 5; model.receive(value)
+        await model.lyricTask?.value
+        #expect(await transport.requests == 2)
+        await transport.connect()
+        uptime = 10; model.receive(value)
+        #expect(await transport.requests == 2)
+        uptime = 15; model.receive(value)
+        await model.lyricTask?.value
+        #expect(await transport.requests == 3)
+        #expect(model.currentCue?.text == "Recovered first line")
+        #expect(model.lyricFailure == nil && !model.isResolving)
+        #expect(model.snapshot == value && model.playbackPositionMS == 4_000)
+
+        uptime = 300; model.receive(value)
+        await model.lyricTask?.value
+        #expect(await transport.requests == 3)
+        model.receive(.empty)
+    }
+
+    @Test(arguments: [false, true])
+    func deferredLookupCannotOverrideAnImportOrSurviveTheSongEnding(importLocalLyrics: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "nearpane-network-cancel-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let transport = RecoveringLyricsTransport()
+        let repository = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport))
+        var uptime: TimeInterval = 0
+        let model = LyricAppModel(repository: repository, defaults: defaults, lookupUptime: { uptime })
+        let value = pausedSong()
+        model.receive(value)
+        await model.lyricTask?.value
+        #expect(await transport.requests == 1)
+
+        if importLocalLyrics {
+            let file = root.appendingPathComponent("user.lrc")
+            try Data("[00:00.00]User supplied lyric".utf8).write(to: file)
+            model.importLyrics(from: file, for: try #require(value.selection))
+            await model.lyricTask?.value
+        } else { model.receive(.empty) }
+        await transport.connect()
+        uptime = 300
+        model.receive(importLocalLyrics ? value : .empty)
+        await model.lyricTask?.value
+        #expect(await transport.requests == 1)
+        if importLocalLyrics { #expect(model.currentCue?.text == "User supplied lyric") }
+        else { #expect(model.document == nil && model.snapshot == .empty) }
+        model.receive(.empty)
+    }
+
+    @Test func retriesRespectServerDelayAndNeverLoopOnPermanentContentFailures() {
+        #expect(LyricAppModel.lyricRecoveryDelay(for: LyricDomain.SourceFailure.transportUnavailable, attempt: 0) == 5)
+        #expect(LyricAppModel.lyricRecoveryDelay(for: LyricDomain.SourceFailure.transportUnavailable, attempt: 100) == 60)
+        #expect(LyricAppModel.lyricRecoveryDelay(for: LyricDomain.SourceFailure.rateLimited(retryAfterSeconds: 120), attempt: 0) == 120)
+        for failure in [LyricDomain.SourceFailure.notFound, .accessUnavailable, .unsupportedFormat,
+                        .staleGeneration, .invalidDocument(reason: "fixture")] {
+            #expect(LyricAppModel.lyricRecoveryDelay(for: failure, attempt: 0) == nil)
+        }
+        #expect(LyricAppModel.lyricRecoveryDelay(for: CancellationError(), attempt: 0) == nil)
+    }
+
+    private func pausedSong() -> PlaybackSnapshot {
+        let recording = LyricDomain.RecordingIdentity(fingerprint: "network-recovery:73", platformIDs: [], isrc: nil,
+            title: "Network Recovery Fixture", artists: ["Fixture Artist"], album: "Fixture Album",
+            durationMS: 180_000, versionTags: [])
+        let selection = LyricDomain.Selection(playerBundleID: PlayerID.appleMusic.bundleID,
+            sessionID: UUID(), generation: 1, recording: recording)
+        let anchor = LyricDomain.PlaybackAnchor(selection: selection, positionMS: 4_000,
+            observedAt: PlaybackClock.now(), playbackRate: 0, state: .paused,
+            quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+        return .init(player: .appleMusic, selection: selection, anchor: anchor, state: .paused)
+    }
+}

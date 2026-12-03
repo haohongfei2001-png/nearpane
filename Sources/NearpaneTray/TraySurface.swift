@@ -429,7 +429,7 @@ private struct TrayImage: View {
 
 /// Freeze both the screenshot and the draft on mouse-down. Reflow can never make mouse-up
 /// append the replacement under the pointer. The upstream gate is shared by all cells.
-private struct ThumbnailHit: NSViewRepresentable {
+struct ThumbnailHit: NSViewRepresentable {
     let row: AssetRecord
     let module: TrayModule
     let arrivalID: UUID?
@@ -491,6 +491,7 @@ private struct ThumbnailHit: NSViewRepresentable {
         override var needsPanelToBecomeKey: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) {
+            abort()
             downPoint = convert(event.locationInWindow, from: nil)
             guard let row, let module, !module.localOnly, let window,
                   module.pointer.begin(assetID: row.id, screenPoint: window.convertPoint(toScreen: event.locationInWindow),
@@ -508,11 +509,15 @@ private struct ThumbnailHit: NSViewRepresentable {
             Task { await module.finishPress(press) }
         }
         override func mouseDragged(with event: NSEvent) {
-            guard let downPoint, let dragURL else { return }
+            guard let downPoint else { return }
             let point = convert(event.locationInWindow, from: nil)
             guard hypot(point.x - downPoint.x, point.y - downPoint.y) >= 4 else { return }
+            // A slow original-file read must not turn an intended drag into an
+            // attachment click on mouse-up. Keep tracking this drag while the
+            // verified original becomes ready, but retire its click immediately.
+            cancelAttachmentPress()
+            guard let dragURL else { return }
             self.downPoint = nil
-            abort()
             // A verified original file, independent of all browser permissions.
             let item = NSDraggingItem(pasteboardWriter: dragURL as NSURL)
             item.setDraggingFrame(bounds, contents: dragImage ?? NSWorkspace.shared.icon(forFile: dragURL.path))
@@ -521,7 +526,15 @@ private struct ThumbnailHit: NSViewRepresentable {
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
         override func scrollWheel(with event: NSEvent) { super.scrollWheel(with: event) }
         func abort() {
-            if let held { module?.cancelPress(held); module?.pointer.cancel() }
+            cancelAttachmentPress()
+            // A recycled cell must never continue a drag begun on its old image.
+            downPoint = nil
+        }
+        private func cancelAttachmentPress() {
+            if let held {
+                if let module { module.cancelPress(held); module.pointer.cancel() }
+                else { held.target.cancel() }
+            }
             held = nil
         }
         override func accessibilityPerformPress() -> Bool {

@@ -302,13 +302,18 @@ final class TrayOwner {
             captureController = controller
             selectedCapture = action
             controller.onCapture = { [weak self] capture in
-                guard let self else { return }
+                guard let self, !cancelled else { return }
                 let issueRevision = self.captureIssueRevision
                 let screen = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == capture.displayID }
                 let source = capture.displayIDs.count == 1 ? screen.map { RiftArrivalSource(rect: capture.rect,
                     displayID: capture.displayID, displayFrame: $0.frame, backingScale: $0.backingScaleFactor) } : nil
-                Task { [weak self] in
-                    await self?.importCapture(capture.sourceURL, directory: output, source: source, issueRevision: issueRevision)
+                // Completion hands ownership of this PNG to the tray now, not
+                // when the scheduled task happens to run. A same-turn stop or
+                // update must wait for it, just as it waits for an accepted drop.
+                workCount += 1
+                Task {
+                    defer { endWork() }
+                    await importCapture(capture.sourceURL, directory: output, source: source, issueRevision: issueRevision)
                 }
             }
             controller.onCaptureVisibilityChanged = { [weak self] in self?.exposureChanged($0) }
@@ -348,11 +353,10 @@ final class TrayOwner {
 
     private func importCapture(_ url: URL, directory: URL, source: RiftArrivalSource? = nil,
                                issueRevision: UInt64) async {
-        guard !cancelled else { return }
+        // Both callers already admitted this completed image and retain a work
+        // count. Closing cancels future capture, never a PNG handed over to us.
         do {
-            let row = try await performWork {
-                try await importer.importBuiltInScreenshot(original: url, outputDirectory: directory)
-            }
+            let row = try await importer.importBuiltInScreenshot(original: url, outputDirectory: directory)
             // An earlier import must not dismiss a later capture failure.
             // Attachment feedback has its own lifetime in the module.
             if !cancelled, captureIssueRevision == issueRevision { publishCaptureIssue(nil) }

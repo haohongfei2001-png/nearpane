@@ -71,8 +71,9 @@ public final class TrayModule: HostModule {
     private(set) var fileImports = 0
     var latestSlots: [TrayContentSlot] {
         let capacity = files.isEmpty ? (captureEntry ? 3 : 4) : (captureEntry ? 2 : 3)
-        // Within the latest block, the newest collected screenshot adjoins the camera.
-        let newest = Array(rows.prefix(capacity).reversed())
+        // The owner requires newest first throughout the tray. The camera moves
+        // after the visible images; it must not reverse their acquisition order.
+        let newest = Array(rows.prefix(capacity))
         return TrayContentSlot.visible(shots: newest.map(\.id), files: files.map(\.id),
                                        camera: !connected || captureEntry)
     }

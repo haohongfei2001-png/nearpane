@@ -35,7 +35,7 @@ struct FileTrayTests {
         #expect(TrayContentSlot.visible(shots: [], files: [], camera: true) == [.camera])
         #expect(TrayContentSlot.visible(shots: [a], files: [b], camera: true) == [.shot(a), .camera, .file(b)])
         #expect(TrayContentSlot.visible(shots: [a, b], files: [c, d], camera: true) == [.shot(a), .shot(b), .camera, .file(c)])
-        #expect(TrayContentSlot.visible(shots: [], files: [a, b, c, d], camera: true) == [.camera, .file(c), .file(b), .file(a)])
+        #expect(TrayContentSlot.visible(shots: [], files: [a, b, c, d], camera: true) == [.camera, .file(a), .file(b), .file(c)])
         #expect(TrayContentSlot.visible(shots: [a, b], files: [c, d], camera: true, capacity: 2) == [.shot(a), .camera])
         #expect(TrayContentSlot.visible(shots: [], files: [], camera: false).isEmpty)
     }

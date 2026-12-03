@@ -37,7 +37,9 @@ public actor PlaybackController {
     private var inTick = false
     private var commandBusy = false
     private var reconnectID: UUID?
-    private var deniedCommands: Set<String> = []
+    // A confirmed seek side effect is different from a delayed/missing
+    // acknowledgement. Only the former disables seeking for this recording.
+    private var seekResumesPlayback = false
     private var artworkAttempts: [String: TimeInterval] = [:]
     private var artworkRequest: String?
     private var artworkRequestID: UUID?
@@ -138,7 +140,7 @@ public actor PlaybackController {
         streamTask?.cancel(); streamTask = nil
         artworkTask?.cancel(); artworkTask = nil; artworkRequest = nil; artworkRequestID = nil
         processes.removeAll(); observations.removeAll(); errors.removeAll(); due.removeAll()
-        currentSource = nil; sourcePIDStart = 0; tracker.clear(); deniedCommands.removeAll()
+        currentSource = nil; sourcePIDStart = 0; tracker.clear(); seekResumesPlayback = false
         lastPlayingTransition.removeAll(); artworkAttempts.removeAll(); currentReadDue = 0
         remoteClocks.removeAll()
         snapshot = .empty; publish(snapshot)
@@ -180,7 +182,7 @@ public actor PlaybackController {
         await apple.release()
         guard running, lifecycle == epoch, !sleeping, reconnectID == request else { throw CancellationError() }
         try Task.checkCancellation()
-        deniedCommands.removeAll(); errors.removeAll(); due.removeAll()
+        seekResumesPlayback = false; errors.removeAll(); due.removeAll()
         currentReadDue = 0; streamRetryAt = 0; streamFailures = 0
         reconnectID = nil
         await tick(epoch: epoch)
@@ -464,14 +466,10 @@ public actor PlaybackController {
         let selection = tracker.update(observation)
         if selection?.generation != previous?.generation || selection?.sessionID != previous?.sessionID {
             pauseRecoveryPermit?.invalidate(); pauseRecoveryPermit = nil
-            deniedCommands.removeAll(); artworkTask?.cancel(); artworkTask = nil; artworkRequest = nil
+            seekResumesPlayback = false; artworkTask?.cancel(); artworkTask = nil; artworkRequest = nil
         }
         var capabilities = observation.capabilities
-        if deniedCommands.contains("play") { capabilities.canPlay = false }
-        if deniedCommands.contains("pause") { capabilities.canPause = false }
-        if deniedCommands.contains("next") { capabilities.canNext = false }
-        if deniedCommands.contains("previous") { capabilities.canPrevious = false }
-        if deniedCommands.contains("seek") { capabilities.canSeek = false }
+        if seekResumesPlayback { capabilities.canSeek = false }
         if observation.quality == .stale || sleeping { capabilities = .init() }
         let anchor = selection.map { LyricDomain.PlaybackAnchor(selection: $0, positionMS: observation.positionMS,
             observedAt: observation.stamp, playbackRate: observation.rate, state: observation.state,
@@ -569,11 +567,12 @@ public actor PlaybackController {
         }
         accept(before); await reconcile()
         try TransportRoutePolicy.validate(command, expected: expected, current: tracker.selection, observation: before)
-        guard !deniedCommands.contains(command.name) else { throw PlaybackError.unsupported }
+        guard !(seekResumesPlayback && command.name == "seek") else { throw PlaybackError.unsupported }
         let sentAt = PlaybackClock.now()
         traceOutcome = "dispatch_attempted_unconfirmed"
         try await send(command, to: process)
         var lastFailure: PlaybackError = .notConfirmed(LyricLocalization.text("尚未读到目标状态", "The expected playback state has not been reported yet."))
+        var observedUnintendedResume = false
         // Commands are sent once. Repeated reads are safe; previous/next retries are not.
         // QQ may publish its resumed play state more than two seconds after dispatch.
         let delays = id == .qqMusic ? [120, 250, 400, 650, 850, 1_100] : [120, 250, 400, 650]
@@ -591,6 +590,7 @@ public actor PlaybackController {
                     traceOutcome = "readback_confirmed"; return
                 }
                 if before.state == .paused && after.state == .playing, case .seek = command {
+                    observedUnintendedResume = true
                     // The user moved the position, not the play/pause state.
                     // Never retry the seek or a global media command as recovery.
                     let restored: Bool
@@ -612,7 +612,13 @@ public actor PlaybackController {
                 if error == .sourceNotCurrent || error == .selectionChanged || error == .playerExited { throw error }
             }
         }
-        if PlaybackSelectionTracker.matches(tracker.selection, expected) { deniedCommands.insert(command.name); await reconcile() }
+        // A readback timeout does not establish that the player lacks this
+        // control. Do not replay the command, but let a new user click read the
+        // current target and try again. Keep the proven paused-seek protection.
+        if observedUnintendedResume && PlaybackSelectionTracker.matches(tracker.selection, expected) {
+            seekResumesPlayback = true
+            await reconcile()
+        }
         throw lastFailure
     }
 
