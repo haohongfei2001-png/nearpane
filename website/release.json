@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.1",
-  "build": 105,
-  "status": "GO",
-  "publishedAt": "2026-11-30T23:35:53Z",
-  "sourceCommit": "530027fb992a1f756993a199c39c6441d1095805",
+  "version": "0.0.2",
+  "build": 107,
+  "status": "READY_FOR_PUBLIC_READBACK",
+  "publishedAt": "2026-12-03T19:50:57Z",
+  "sourceCommit": "3abb28f259099eefddf652243bab1ba4a6e30c74",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.1",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.2",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.1/Nearpane-0.0.1-105-arm64.dmg",
-    "bytes": 29312182,
-    "sha256": "a31d5d1728726a6ad397088627bb0685cdd4c9ba35a43109ea58200e6ca920c8"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.2/Nearpane-0.0.2-107-arm64.dmg",
+    "bytes": 28903634,
+    "sha256": "42dfea5f4e0968cbb69f34d24173cc929bbcc3b5ed5b4553e999eb69472e0a81"
   },
   "verification": {
     "signed": true,
@@ -32,5 +32,9 @@
     "aiDestinations": [
       "ChatGPT（chatgpt.com）"
     ]
+  },
+  "acceptanceScope": {
+    "result": "ACCEPTED_WITH_LIMITATION",
+    "limitation": "Sustained physical-trackpad subjective feel remains PARTIAL; original results and scope are retained in the release record."
   }
 }

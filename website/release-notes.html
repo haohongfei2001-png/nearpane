@@ -1,12 +1,10 @@
 <!doctype html>
-<!-- 0.0.2 copy draft: not deployed. Remove data-copy-draft only when publishing the matching qualified release metadata. -->
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="全屏时更轻，日常取用更连贯。Nearpane 0.0.2 改进精简工具栏、文件收录、历史整理与音乐状态。"><title>Nearpane 0.0.2 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/styles.css"></head>
 <body class="document-page"><a class="skip" href="#main">跳转至主要内容</a>
 <header class="document-header"><div class="header-inner"><a class="wordmark" href="./" aria-label="Nearpane 首页">nearpane<span class="pipe" aria-hidden="true"></span></a><nav class="document-nav" aria-label="网站导航"><a href="./#music">音乐板</a><a href="help.html">帮助</a><a href="release-notes.html">发行状态</a></nav></div></header>
 <main class="document-main" id="main"><p class="kicker">NEARPANE / 体验精修</p><h1>Nearpane 0.0.2</h1><p class="document-lead">全屏时更轻，日常取用更连贯。熟悉的音乐板、截图与文件板，换一种更自然的方式留在手边。</p><div class="document-body">
-<p class="document-meta" data-copy-draft>0.0.2（107）更新预告。下方下载入口仍展示当前正式版本；本版开放后将同步更新。本文尚未作为 0.0.2 的正式发行说明发布。</p>
-<div class="document-notice"><p><strong data-release-status>0.0.2 正在准备</strong></p><p data-hold-only>本版下载开放时间、安装包与兼容范围将在这里公布。历史正式版本见本页下方。</p><p data-release-only hidden>当前下载版本的发布日期：<span data-release-date></span>。安装包、校验信息与实测兼容范围见下方。</p></div>
+<div class="document-notice"><p><strong data-release-status>下载状态暂未载入</strong></p><p data-hold-only>若下载信息未显示，请稍后刷新页面；历史正式版本见本页下方。</p><p data-release-only hidden>当前下载版本的发布日期：<span data-release-date></span>。安装包、校验信息与实测兼容范围见下方。</p></div>
 <div class="release-download"><a class="button button-dark" href="https://github.com/haohongfei2001-png/nearpane" data-download-link><span data-download-label>查看开发进展</span><span aria-hidden="true">↗</span></a><a href="help.html">安装与首次使用帮助</a></div>
 <div class="release-integrity" data-release-only hidden><p><strong data-release-filename></strong> · <span data-release-bytes></span></p><p>SHA-256 <code data-release-sha256></code></p><p>构建号 <span data-release-build></span> · 源码 <code data-release-source></code></p><p><a href="https://github.com/haohongfei2001-png/nearpane" data-release-url>打开本产品的正式 GitHub Release ↗</a></p></div>
 <h2 id="included">熟悉的两块板，同一个 Nearpane</h2>
@@ -18,6 +16,7 @@
 <p>全屏识别使用辅助功能权限，可以从主窗口的提示进入系统设置授权；这项只读观察不使用录屏权限，也不会启用 Spaces 调度。</p>
 <h2>文件直接拖入，历史由你整理</h2>
 <ul><li>将一个或多个文件拖到截图与文件板，整块板提供接收提示，放下即可收录。</li><li>仓库增加“移到废纸篓”：主动清理 Nearpane 保存的截图原图，外部原文件不会随之删除。</li><li>改进历史浏览位置的保持，减少展开、收起或重新显示侧栏时跳回最新端的情况。</li></ul>
+<p>触控板长时间连续滚动的手感仍待更多实际使用反馈。</p>
 <p>截图继续使用窗口、区域、全屏三种方式。点击入口立即开始默认方式，取消滑块覆盖当前模式并随切换移动；完成一张后可继续截图，取消时已完成的图片保留。</p>
 <p>截图默认显示两分钟，文件默认显示十分钟，两种期限可分别设置。到期只控制侧栏展示，原图、暂存文件和记录仍保留；沿托盘滚动即可查看历史。点击图片可附加到支持的网页草稿，消息由你发送；也可拖拽到接受图片的应用。附加失败保留原图，便于重试。</p>
 <h2>音乐状态更连贯</h2>
@@ -27,13 +26,13 @@
 <p>升级沿用模块选择、排序、个人资料，以及已保存的全屏与自动更新偏好。屏幕录制、所选文件夹、播放器和浏览器自动化权限按实际使用分别请求。</p>
 <p>退出时若仍有窗口暂时无法恢复，Nearpane 会保留恢复记录并说明原因。等待处理与重试期间，已恢复的窗口保持原位，不会再次避让。主窗口继续统一管理模块、仓库和设置。</p>
 <h2 id="compatibility">系统与应用兼容范围</h2>
-<p data-hold-only>系统兼容范围、播放器和网页附加支持将在本版下载开放时公布。</p>
+<p data-hold-only>兼容信息暂未载入，请稍后刷新页面。</p>
 <table data-release-only hidden><thead><tr><th>项目</th><th>实测范围</th></tr></thead><tbody><tr><td>系统</td><td data-release-compatibility></td></tr><tr><td>播放器</td><td data-release-players></td></tr><tr><td>草稿附加浏览器</td><td data-release-browsers></td></tr><tr><td>AI 网页</td><td data-release-aiDestinations></td></tr></tbody></table>
 <p>上表随当前正式下载版本更新，只列出实际验证的范围。Safari、其他 AI 平台和未列出的播放器不作为已验证支持范围。截图文件仍可拖放到接受图片的应用，实际接收行为由目标应用决定。</p>
 <p class="document-meta">此前 0.0.0（101）在 Microsoft Edge 158.0.4370.45 与 ChatGPT 中，验证过临时空草稿的两图追加、不发送和一次拖拽；这份历史记录不代表所有浏览器、网页或草稿状态均已支持。</p>
 <h2>安装与更新</h2>
 <p>本版沿用 Nearpane 专属的签名自动更新通道，使用 <code>nearpane-v0.0.2</code> 产品发行标签及对应下载地址。独立 LyricTile 的版本与更新服务继续保留，不会替代 Nearpane。</p>
-<p><span data-hold-only>本版下载开放后，可沿用应用内更新。</span>默认每天自动检查、后台下载，在正常退出时安装；也可在主窗口立即安装并重新打开，或关闭自动检查和自动下载安装。已有更新偏好、模块选择与个人资料继续保留。手动替换应用前请先正常退出，详见<a href="help.html#updates">更新帮助</a>。</p>
+<p><span data-hold-only>可在应用内检查更新，也可通过官网下载安装包。</span>默认每天自动检查、后台下载，在正常退出时安装；也可在主窗口立即安装并重新打开，或关闭自动检查和自动下载安装。已有更新偏好、模块选择与个人资料继续保留。手动替换应用前请先正常退出，详见<a href="help.html#updates">更新帮助</a>。</p>
 <h2>历史正式版本</h2>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.1/Nearpane-0.0.1-105-arm64.dmg">下载 Nearpane 0.0.1（105）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.1">查看原始发行记录与校验信息</a>。</p>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg">下载 Nearpane 0.0.0（101）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0">查看原始发行记录与校验信息</a>。历史成品保持原字节。</p>
