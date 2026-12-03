@@ -10,6 +10,8 @@
 
 > 12 月 3 日，工程 Release `95b43b16` 的完整宿主取得 13 次选择双确认。第 14 次为拆组前选择 A1。原 worker 对已隐藏窗口 55 的被动健康读在 AXWindows 下标 0 取窗口号时返回 `-25201`，随后进入只归还状态。原三窗两次回到 home 12、保留原框，两名 worker 和两夹具退出，临时桌面已清理。黄色恢复与后续生命周期此次未执行。修正 `6d034f06` 限于这类列表缺读与已正向核实的原接收者，仍须在原 650 ms 内取得两次完整证明。47089460278 在该源码得到 14 次双确认，拆组前 A1 已通过，此轮未出现前次 AX 错误。随后新 worker 39110 的透明测试窗 89 从 parking 30 归 home 12 时，首次读取仍在 30，原 120 ms 内未取得归属确认。原三窗两读归还，三个 worker 与两夹具退出，CI 原桌面清册恢复。正常产品流程仍为 FAIL，黄色恢复及以后阶段未执行。[失败原件及清理](../verification/independent-stage/product-lifecycle-47084502035/README.md) · [14 次双确认、测试窗超时与清理原件](../verification/independent-stage/product-lifecycle-47089460278/README.md)
 
+> `ee1426f4` 在托管 Mac 取得 19 次物理双确认，组合／拆分、黄色恢复与 Mission Control 通过。桌面显示操作报 BLOCKED。进入原生全屏时，第 19 次选择仍在提交，目录读取与其后的恢复失败。原三窗双读归还，四个 worker、两夹具及临时桌面已清理。该轮未执行原生分屏、原 Host 崩溃或同资料重启。[全屏接管时序与原始收据](../verification/independent-stage/product-lifecycle-47094177717/README.md)
+
 12 月 3 日的三次完整宿主作业 47084502035、47089460278、47094177717 实际启动的是各自源码构建的 `NearpaneIndependentStage.app`。三份运行包的标识均为 `com.holdsnow.nearpane.independent-stage-candidate`，版本字段均为 0.0.1（105），且带有工程验收标志。逐包核对了 Host 可执行文件、Info.plist、原进程 PID/birth 和 worker 登记的 Host 路径。其 R4 行为证据按源码 SHA 归档，正式签封 108 的资格另见上方签封与实体记录。[三份实际运行包的身份](../verification/independent-stage/cloud-product-hosts-20261203.json)
 
 ## 12 月 2 日接续
