@@ -15,6 +15,12 @@ public extension EmbeddedModules {
     var lyricsVerificationHeight: Double { lyrics?.height ?? 0 }
     var lyricsVerificationControlsVisible: Bool { lyrics?.module.model.controlsVisible ?? false }
     var lyricsVerificationOwnsSession: Bool { lyrics?.module.model.ownsSession ?? false }
+    /// Read-only continuity of the existing model. In fixture sessions these
+    /// identify authored test content; they do not claim real-player acceptance.
+    var lyricsVerificationSessionID: UUID? { lyrics?.module.model.snapshot.selection?.sessionID }
+    var lyricsVerificationRecordingFingerprint: String? { lyrics?.module.model.snapshot.selection?.recording.fingerprint }
+    var lyricsVerificationPlaybackState: String { lyrics?.module.model.snapshot.state.rawValue ?? "absent" }
+    var lyricsVerificationModelIdentity: String { lyrics.map { String(describing: ObjectIdentifier($0.module.model)) } ?? "absent" }
 
     @discardableResult
     func clearLyricsVerificationControls() -> Bool {

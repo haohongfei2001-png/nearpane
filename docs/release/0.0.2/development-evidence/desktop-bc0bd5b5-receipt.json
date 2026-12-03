@@ -1,0 +1,72 @@
+{
+  "capturePermission": true,
+  "checks": [
+    {
+      "detail": {},
+      "name": "01-empty-two-modules-real-pixels",
+      "passed": true
+    },
+    {
+      "detail": {
+        "cameraIntersectsViewport": true,
+        "viewport": "{{0, 0}, {240, 52}}",
+        "visibleItems": [
+          {
+            "frame": "{{6, 6}, {111, 40}}",
+            "identity": "camera",
+            "relativeY": 6
+          }
+        ]
+      },
+      "name": "empty-board-two-visible-entry-columns",
+      "passed": false
+    },
+    {
+      "detail": {},
+      "name": "failed-native-state-real-pixels",
+      "passed": true
+    }
+  ],
+  "countdownScope": "Production entry uses delay=0; countdown cancellation is covered by controller component tests, not claimed as native runtime verification",
+  "error": "empty-board-two-visible-entry-columns",
+  "feedbackScope": "Real default-setting persistence failure in the nonce-owned profile produces generalIssue; native geometry/pixels and physical entry/cancel input are checked. This is not the signed-app attachment-error qualification.",
+  "fullScreenPrivacy": "Independent-process opaque covers; foreign visible surfaces rejected; bounded authenticated menu bars and fresh all-zero-alpha proofs for the exact live Apple Screenshot overlay are the only system exceptions; screen captures checked before and after",
+  "moduleScope": [
+    "screenshots",
+    "lyrics"
+  ],
+  "nativeUI": "Production EdgeWindowController/TraySurface; CGEvent desktop routing with observed delivery; independent-process windows; raw WindowServer images",
+  "pictures": [
+    {
+      "appearance": "NSAppearanceNameAqua",
+      "contentHeight": 253,
+      "contentWidth": 240,
+      "file": "01-empty-two-modules.png",
+      "method": "WindowServer screencapture",
+      "pixelsHigh": 506,
+      "pixelsWide": 480,
+      "sha256": "662c96b6a5490f327292f083ccc8df3a26882ee17ebb4748628993152332efa8",
+      "windowNumber": 132463,
+      "windowServerVisible": true
+    },
+    {
+      "appearance": "NSAppearanceNameAqua",
+      "contentHeight": 253,
+      "contentWidth": 240,
+      "file": "failed-native-state.png",
+      "method": "WindowServer screencapture",
+      "pixelsHigh": 506,
+      "pixelsWide": 480,
+      "sha256": "662c96b6a5490f327292f083ccc8df3a26882ee17ebb4748628993152332efa8",
+      "windowNumber": 132463,
+      "windowServerVisible": true
+    }
+  ],
+  "playbackScope": "Authored lyric fixture, not real-player or online-content qualification",
+  "profile": "Disposable NativeAcceptanceSession only; installed app and user profile untouched",
+  "schema": 1,
+  "sourceCommit": "bc0bd5b5beb6162af6100c5db36845ad75174de2",
+  "status": "FAIL",
+  "visualReview": "Native cancel-cover keyframes and hover highlights require visual review; frame counts and hashes alone do not qualify their appearance or motion"
+}
+

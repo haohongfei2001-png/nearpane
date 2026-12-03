@@ -261,27 +261,39 @@ public final class OfficialModuleStore {
         return accepted
     }
 
-    /// 0.0.1 changes the Host's tray/capture code; the resource-only Riftlet
-    /// adapter interface remains compatible with the immutable public 101/103 ZIPs.
+    /// Host 105/107 changes compiled tray/capture code; the resource-only Riftlet
+    /// payload is byte-identical across the reviewed public 101/103/105 ZIPs and
+    /// the current resource lock. Keep each original manifest's host bounds:
+    /// compatibility is granted here by the new Host, not by rewriting a seal.
     /// This narrow, Host-sealed pin preserves an already installed module offline.
     /// It neither downloads an old package nor grants arbitrary old versions trust.
     /// New installation/reinstallation still uses this Host's current catalog.
     private func compatibleInstalledArtifacts(_ item: OfficialModuleArtifact) -> [OfficialModuleArtifact] {
-        guard catalog?.hostBuild == 105, item.version == "0.0.1",
-              item.id == BuiltinCatalog.screenshots, !item.preinstalled else { return [] }
+        guard item.id == BuiltinCatalog.screenshots, !item.preinstalled,
+              (catalog?.hostBuild == 105 && item.version == "0.0.1") ||
+              (catalog?.hostBuild == 107 && item.version == "0.0.2") else { return [] }
         let published101 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.0",
             bundleName: item.bundleName, archiveName: "Nearpane-0.0.0-101-riftlet.zip",
             sha256: "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81", byteCount: 284_533,
             url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 101, maximumHostBuild: 105, preinstalled: false)
+            teamID: PublicReleasePreset.teamID, minimumHostBuild: 101, maximumHostBuild: 101, preinstalled: false)
         // Immutable resource release 463814598, from the notarized clean 6a071f0
         // candidate; catalog SHA256 72f50f6c52019ffeaf948cb19757a43de05be4e6af94d6b254b8e905a1d8ac78.
         let published103 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.1",
             bundleName: item.bundleName, archiveName: "Nearpane-0.0.1-103-riftlet.zip",
             sha256: "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464", byteCount: 284_542,
             url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-103/Nearpane-0.0.1-103-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 103, maximumHostBuild: 105, preinstalled: false)
-        return [published101, published103]
+            teamID: PublicReleasePreset.teamID, minimumHostBuild: 103, maximumHostBuild: 103, preinstalled: false)
+        guard catalog?.hostBuild == 107 else { return [published101, published103] }
+        // Formal 0.0.1 (105), bound by docs/release/0.0.1/release-readiness.json.
+        // All fourteen resource files match 101/103; the archive and manifest
+        // remain their original, independently signed versioned identities.
+        let published105 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.1",
+            bundleName: item.bundleName, archiveName: "Nearpane-0.0.1-105-riftlet.zip",
+            sha256: "d589fc39f477cc23892131265f8b6132c6bebdfadbaabe292d0f4564fc97db44", byteCount: 284_541,
+            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-105/Nearpane-0.0.1-105-riftlet.zip")!,
+            teamID: PublicReleasePreset.teamID, minimumHostBuild: 105, maximumHostBuild: 105, preinstalled: false)
+        return [published101, published103, published105]
     }
 
     /// A retry cannot repair the same archive sealed into the app. Preserve the
@@ -360,7 +372,10 @@ public final class OfficialModuleStore {
         }
         guard let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: bundle.appendingPathComponent("Contents/Info.plist")), format: nil) as? [String: Any],
               info["CFBundleIdentifier"] as? String == item.bundleIdentifier,
-              info["CFBundleShortVersionString"] as? String == item.version else { throw OfficialModuleError.archive }
+              info["CFBundleShortVersionString"] as? String == item.version,
+              info["NearpaneModuleID"] as? String == item.id,
+              info["NearpaneMinimumHostBuild"] as? Int == item.minimumHostBuild,
+              info["NearpaneMaximumHostBuild"] as? Int == item.maximumHostBuild else { throw OfficialModuleError.archive }
         let resourceRoot = bundle.appendingPathComponent("Contents/Resources")
         guard FileManager.default.fileExists(atPath: resourceRoot.path) else { throw OfficialModuleError.archive }
         // Framework symlinks are allowed only when their resolved target stays in this package.

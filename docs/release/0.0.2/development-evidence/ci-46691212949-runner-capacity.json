@@ -1,0 +1,27 @@
+{
+  "kind": "GitHub Actions runner-allocation observation",
+  "runID": 46691212949,
+  "jobID": 142798827280,
+  "sourceCommit": "4eea5b99f1f4a2ff66f2d3a8a5cfc401bef154b1",
+  "runConclusion": "failure",
+  "jobConclusion": "cancelled",
+  "startedAt": "2026-12-01T16:26:37Z",
+  "completedAt": "2026-12-01T16:41:38Z",
+  "runnerID": 0,
+  "runnerName": "",
+  "steps": [],
+  "artifacts": [],
+  "annotationsURL": "https://api.github.com/repos/haohongfei2001-png/nearpane/check-runs/142798827280/annotations",
+  "annotations": [
+    {
+      "level": "failure",
+      "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+    },
+    {
+      "level": "notice",
+      "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+    }
+  ],
+  "qualification": "NO_PRODUCT_EXECUTION_OR_ACCEPTANCE_EVIDENCE",
+  "observation": "No hosted runner was allocated. Neither product tests nor the postmortem diagnostic ran; the later c8969055 push did not cause this earlier allocation failure."
+}

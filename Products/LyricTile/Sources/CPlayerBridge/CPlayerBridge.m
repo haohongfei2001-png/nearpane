@@ -289,6 +289,35 @@ NSData *LTPCommandPlayer(int32_t pid, uint64_t expectedStart, BOOL spotify, NSSt
     }
 }
 
+NSData *LTPPausePlayerIfCurrentTrack(int32_t pid, uint64_t expectedStart, BOOL spotify, NSString *expectedTrackID,
+                                    BOOL (^claimDispatch)(void)) {
+    @synchronized (LTPEntry.class) {
+        @autoreleasepool {
+            LTPEntry *entry = nil;
+            @try {
+                if (!expectedTrackID.length) return failure(-10001, @"Track identity is unavailable");
+                entry = entryForPID(pid, expectedStart, spotify);
+                if (!entry) return failure(-600, @"Player is not running");
+                id<LTPApplication> app = (id<LTPApplication>)entry.application;
+                // A queued recovery must not pause a track selected after Swift's
+                // readback. This is a PID-directed event, not the global media key.
+                NSString *trackID = stringValue([app.currentTrack valueForKey:spotify ? @"id" : @"persistentID"]);
+                if (![expectedTrackID isEqualToString:trackID]) return failure(-10001, @"Track changed before pause recovery");
+                if (LTPProcessStartMicros(pid) != expectedStart) return failure(-600, @"Player identity changed before pause recovery");
+                // Source/lifecycle cancellation can happen while this operation
+                // waits in the bridge queue or reads the track. Commit only now.
+                if (!claimDispatch()) return failure(-10001, @"Pause recovery was withdrawn");
+                LTPRecordTransportDiagnostic(@"paused_seek_pause_dispatch", pid, expectedStart, expectedStart, 0);
+                [app pause];
+                return json(@{@"accepted": @YES});
+            } @catch (NSException *exception) {
+                NSError *error = entry.errorDelegate.lastError;
+                return failure(error ? error.code : -1, error.localizedDescription ?: exception.reason);
+            }
+        }
+    }
+}
+
 void LTPReleasePlayers(void) {
     @synchronized (LTPEntry.class) { entries = nil; }
 }

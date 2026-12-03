@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "sourceCommit": "f0b73f5e91d78a7d93731096408f0540bb281b2f",
+  "status": "ORIGINAL_FAIL_PRESERVED",
+  "sourceDirectory": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-f0b73f5e",
+  "files": [
+    {
+      "name": "receipt.json",
+      "bytes": 88767,
+      "sha256": "9ce9f046677b9a5e9a3b7af75cbcfff7bd609f7f32f971a268c92cfa82bdc616",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "runner.json",
+      "bytes": 855,
+      "sha256": "16ca910f580a25dc0731ebe965c80de957213ddfebb97b61a331079c8a630cd3",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "empty-desktop-restoration.json",
+      "bytes": 3489,
+      "sha256": "3e6e8f047ba6a7d0970bf5a2f0850ec3015bf2244aab532b3fe9edb3400b2c9f",
+      "originalBytesPreserved": true
+    }
+  ],
+  "externalOriginal": {
+    "name": "external-visibility-recovery.json",
+    "bytes": 2203,
+    "sha256": "a51a97fddc9a0ce71384d40d8d80b66715986b36dd0110c7926be39d682c4a84",
+    "published": false,
+    "reason": "Original lists application bundle names; retain on authorized Mac and publish only the independently reduced anonymous readback."
+  },
+  "pngsCopied": false,
+  "qualification": "102 true checks / 104 total; empty-desktop hide-return assumption failed. Root's subsequent visibility recovery is separate from product acceptance."
+}

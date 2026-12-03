@@ -1,0 +1,147 @@
+import AppKit
+import CoreGraphics
+import Foundation
+
+/// Owned ordinary/fullscreen window in an independent process. AppKit performs
+/// real native fullscreen transitions; the product must observe them itself.
+@MainActor final class ExperienceV24Target: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private let manifest: URL
+    private let nonce: String
+    private var window: NSWindow?
+    private var timer: Timer?
+    private var lastCommand = ""
+    private var phase = "ordinary"
+    private var hideAfterExit = false
+    private var lastScreen: NSScreen?
+
+    init(manifest: URL, nonce: String) { self.manifest = manifest; self.nonce = nonce }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard let screen = NSScreen.screens.first else { NSApp.terminate(nil); return }
+        let panel = NSWindow(contentRect: screen.visibleFrame,
+            styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        panel.title = "Nearpane 0.0.2 · Owned fullscreen fixture"
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = true
+        let background = NSColor(srgbRed: 0.18, green: 0.24, blue: 0.29, alpha: 1)
+        panel.backgroundColor = background
+        panel.collectionBehavior = [.fullScreenPrimary]
+        panel.delegate = self
+        let content = NSView()
+        content.wantsLayer = true
+        content.layer?.backgroundColor = background.cgColor
+        panel.contentView = content
+        let heading = NSTextField(labelWithString: "NEARPANE\n原生全屏 · 独立测试窗口")
+        heading.alignment = .center
+        heading.textColor = .white
+        heading.font = .systemFont(ofSize: 34, weight: .medium)
+        heading.translatesAutoresizingMaskIntoConstraints = false
+        let detail = NSTextField(labelWithString: "AppKit toggleFullScreen · No personal content\nThe product observes this window through its normal read-only provider.")
+        detail.alignment = .center
+        detail.textColor = .white.withAlphaComponent(0.72)
+        detail.font = .systemFont(ofSize: 15)
+        detail.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(heading); content.addSubview(detail)
+        NSLayoutConstraint.activate([
+            heading.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            heading.centerYAnchor.constraint(equalTo: content.centerYAnchor, constant: -30),
+            heading.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor, multiplier: 0.85),
+            detail.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            detail.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 24),
+            detail.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor, multiplier: 0.85)
+        ])
+        window = panel
+        lastScreen = screen
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        panel.setFrame(screen.visibleFrame, display: true)
+        writeManifest()
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.readCommand() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    private func readCommand() {
+        let command = manifest.deletingLastPathComponent().appendingPathComponent("v24-target-command.json")
+        guard let data = try? Data(contentsOf: command),
+              let value = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              value["nonce"] as? String == nonce, let id = value["id"] as? String, id != lastCommand,
+              let window else { return }
+        lastCommand = id
+        switch value["action"] as? String {
+        case "enter":
+            hideAfterExit = false
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            if !window.styleMask.contains(.fullScreen), phase != "entering" {
+                phase = "entering"; window.toggleFullScreen(nil)
+            }
+        case "exit", "exit-hide":
+            hideAfterExit = value["action"] as? String == "exit-hide"
+            if window.styleMask.contains(.fullScreen), phase != "exiting" {
+                phase = "exiting"; window.toggleFullScreen(nil)
+            } else if !window.styleMask.contains(.fullScreen), phase != "entering", phase != "exiting" {
+                finishOrdinaryPresentation()
+            }
+        case "front", "show":
+            hideAfterExit = false
+            NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
+            if !window.styleMask.contains(.fullScreen), phase != "entering", phase != "exiting" { phase = "ordinary" }
+        case "finish": NSApp.terminate(nil)
+        default: break
+        }
+        writeManifest()
+    }
+
+    func windowDidEnterFullScreen(_ notification: Notification) { phase = "fullscreen"; writeManifest() }
+    func windowDidExitFullScreen(_ notification: Notification) { finishOrdinaryPresentation(); writeManifest() }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { phase = "enter-failed"; writeManifest() }
+    func windowDidFailToExitFullScreen(_ window: NSWindow) { phase = "exit-failed"; writeManifest() }
+    func windowDidResize(_ notification: Notification) { writeManifest() }
+    func windowDidMove(_ notification: Notification) { writeManifest() }
+
+    private func finishOrdinaryPresentation() {
+        guard let window else { return }
+        if hideAfterExit { window.orderOut(nil) }
+        phase = window.isVisible ? "ordinary" : "ordinary-hidden"
+        hideAfterExit = false
+    }
+
+    private func writeManifest() {
+        guard let window, let screen = window.screen ?? lastScreen,
+              let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue() else { return }
+        lastScreen = screen
+        let bundle = Bundle.main
+        let application = NSRunningApplication.current
+        let value: [String: Any] = ["schema": 2, "nonce": nonce, "pid": getpid(),
+            "bundleIdentifier": bundle.bundleIdentifier ?? "absent",
+            "runningApplicationBundleIdentifier": application.bundleIdentifier ?? "absent",
+            "bundleIsApplication": bundle.bundleURL.pathExtension == "app" &&
+                bundle.object(forInfoDictionaryKey: "CFBundlePackageType") as? String == "APPL",
+            "activationPolicy": application.activationPolicy.rawValue,
+            "bundleNonce": bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceNonce") as? String ?? "absent",
+            "sourceRevision": bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceSourceRevision") as? String ?? "absent",
+            "command": lastCommand, "phase": phase, "nativeFullscreen": window.styleMask.contains(.fullScreen),
+            "windowID": window.windowNumber, "visible": window.isVisible, "key": window.isKeyWindow,
+            "displayID": number.uint32Value, "displayUUID": CFUUIDCreateString(nil, uuid) as String,
+            "frame": [window.frame.minX, window.frame.minY, window.frame.width, window.frame.height],
+            "source": "Owned NSWindow / real AppKit toggleFullScreen / delegate completion"]
+        if let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
+            try? data.write(to: manifest, options: .atomic)
+        }
+    }
+}
+
+MainActor.assumeIsolated {
+    guard CommandLine.arguments.count == 3, let id = UUID(uuidString: CommandLine.arguments[2]),
+          id.uuidString.lowercased() == CommandLine.arguments[2] else { exit(2) }
+    let delegate = ExperienceV24Target(manifest: URL(fileURLWithPath: CommandLine.arguments[1]),
+        nonce: CommandLine.arguments[2])
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    app.delegate = delegate
+    withExtendedLifetime(delegate) { app.run() }
+}

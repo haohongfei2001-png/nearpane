@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "startedAtUTC": "2026-12-02T09:40:17.051168+00:00",
+  "command": [
+    "/bin/bash",
+    "scripts/test.sh",
+    "--no-parallel",
+    "--filter",
+    "CaptureConsentTests|FullscreenHostObservationTests|HostLifecycleTests|settingsAuthorizationExcludesHeadlessBrowsersWithoutGuessingBetweenInteractiveInstances|attachmentSettingsRequestsSystemConsentOnlyAfterAnUndecidedPassiveCheck"
+  ],
+  "cwd": "/private/tmp/nearpane-0.0.2-acceptance",
+  "sourceFilesSHA256": {
+    "Sources/NearpaneCore/HostSession.swift": "73de5b02db55f64b777e5ded0d8e3d3bbda337bd5d18db578318c4e04be3425f",
+    "Sources/NearpaneHost/NearpaneApp.swift": "ba7b1299de5db67a7e8f7c20ecf11a4f5387cfd5bd213147a86ddb9173b9f338",
+    "Tests/NearpaneCoreTests/FullscreenHostObservationTests.swift": "f47e8fc72506acdf6a662ff3cb8e404a51f6ba7fa31296adc34cb8c7162989d3",
+    "Sources/NearpaneTray/TrayModule.swift": "8eb0bf3023cc563fdc9739f02bb3a9c88578e1996e56e0c4c9e2e021a5098bcb",
+    "Sources/NearpaneTray/TrayPermissionBrowserSelection.swift": "353e0b7023e2995336b3850af30e406da51b91875328f3be849424eac322a650",
+    "Tests/NearpaneTrayTests/DomainTests.swift": "aaae572249f44183d26d764cf64b5655428fd0ca9e3c6bd7945eed73f98eff56"
+  },
+  "status": "PASS",
+  "priorAttempt": "incremental-permission-fullscreen-tests.json",
+  "guiAcceptanceClaim": false,
+  "releaseCandidateBuild": false,
+  "exitCode": 0,
+  "requiredTestsObservedPassed": {
+    "activeSpaceChangeFollowsAnEarlyReadBeforeReturningToTheNormalPoll": true,
+    "activeSpaceSettlingSerializesCanceledReadsAndStopsWithTheLastTool": true,
+    "settingsAuthorizationExcludesHeadlessBrowsersWithoutGuessingBetweenInteractiveInstances": true,
+    "attachmentSettingsRequestsSystemConsentOnlyAfterAnUndecidedPassiveCheck": true
+  },
+  "finishedAtUTC": "2026-12-02T09:43:01.634555+00:00",
+  "durationSeconds": 164.587062084,
+  "logPath": "/private/tmp/nearpane-107-input-3b53e432-fad2-44b4-bb98-f400bf02135f/incremental-permission-fullscreen-tests-r2.log",
+  "logSHA256": "b793b9f50e6981093549af6bc0e5dcc155d04f513209ed8b126961b59a27a630",
+  "sourceFilesUnchangedDuringRun": true
+}

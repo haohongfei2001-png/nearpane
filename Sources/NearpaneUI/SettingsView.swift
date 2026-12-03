@@ -447,16 +447,26 @@ public struct SettingsView: View {
                             if domains?.candidate == true { host.setCandidateTrayConnected(false) }
                         }
                         if !tray.localOnly {
-                            if tray.mayAttach {
-                                LabeledContent("草稿附加", value: "已启用")
-                            }
+                            LabeledContent("Nearpane 草稿附加授权",
+                                value: tray.mayAttach ? "已启用" : (tray.savedAttachmentConsent ? "需要重新核对" : "未启用"))
+                            LabeledContent("macOS 自动化（上次检查）", value: tray.automationPermissionStatus)
+                            LabeledContent("浏览器 JavaScript", value: tray.browserJavaScriptPermissionStatus)
                             if tray.productAttachments {
-                                Menu(tray.mayAttach ? "检查浏览器权限" : "允许附加到浏览器草稿…") {
+                                Menu("检查 macOS 自动化权限") {
+                                    Button("Google Chrome") { Task { await tray.inspectAttachmentPermissions(in: .chrome) } }
+                                    Button("Microsoft Edge") { Task { await tray.inspectAttachmentPermissions(in: .edge) } }
+                                }
+                                Menu(tray.mayAttach ? "授权或重新检查浏览器…" : "启用 Nearpane 草稿附加…") {
                                     Button("Google Chrome") { Task { await tray.authorizeAttachments(in: .chrome) } }
                                     Button("Microsoft Edge") { Task { await tray.authorizeAttachments(in: .edge) } }
                                 }
+                                Button("打开 macOS 自动化设置") {
+                                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+                                        NSWorkspace.shared.open(url)
+                                    }
+                                }
                             } else if !tray.mayAttach {
-                                Button(tray.savedAttachmentConsent ? "重新核对草稿附加" : "允许附加到当前浏览器草稿…") {
+                                Button("启用 Nearpane 草稿附加…") {
                                     Task { await tray.authorizeAttachments() }
                                 }
                             }
@@ -466,7 +476,7 @@ public struct SettingsView: View {
                             if let notice = tray.attachmentAccessNotice { Text(notice).foregroundStyle(.secondary) }
                             if let feedback = tray.attachmentFeedback { Text(feedback).font(.callout) }
                             Text("在 Chrome 或 Microsoft Edge 中打开目标 ChatGPT 草稿后点击缩略图。Nearpane 只附加截图，结果待核对时会保留原操作。")
-                            Text("首次使用时，请在浏览器菜单「查看 → 开发者」中勾选「允许 Apple 事件中的 JavaScript」。暂不授权也可拖拽截图到草稿。")
+                            Text("若浏览器拒绝 JavaScript，请在其菜单「查看 → 开发者」中开启「允许 Apple 事件中的 JavaScript」，回到目标草稿后再次点击截图。也可直接拖拽原图，不会自动发送。")
                                 .font(.callout).foregroundStyle(.secondary)
                         } else { Text("当前仅收录截图。附加到草稿须使用已绑定的专用测试会话。") }
                     } else {
@@ -552,7 +562,7 @@ public struct SettingsView: View {
                 Text("按使用需要授权。更改系统权限后，Nearpane 会重新读取当前状态。")
                     .font(.callout).foregroundStyle(.secondary)
                 if !host.isPublicRelease { WindowAccessSteps(showPictures: true) }
-                if let boundary = domains?.boundary { PublicBoundarySettings(boundary: boundary) }
+                if let boundary = domains?.boundary { PublicBoundarySettings(boundary: boundary, includesFullscreenAccess: true) }
                 Divider().opacity(0.5)
                 VStack(alignment: .leading, spacing: 12) {
                     Text("模块权限").font(.system(size: 12, weight: .semibold))
@@ -645,7 +655,7 @@ public struct SettingsView: View {
     private var appearance: some View {
         DisplayPlacementSettings(host: host, screens: screens,
             request: requestSecondary, dismiss: dismissSpaces,
-            stillCurrent: inventory.contains, placementChanged: placementChanged)
+            stillCurrent: inventory.contains, placementChanged: placementChanged, openPermissions: navigation.showPermissions)
             .padding(.horizontal, 28).padding(.bottom, 24)
     }
 

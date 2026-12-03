@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "status": "ANONYMIZED_ACTUAL_RESTORATION_READBACK",
+  "originalFile": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-f0b73f5e/external-visibility-recovery.json",
+  "originalBytes": 2203,
+  "originalSHA256": "a51a97fddc9a0ce71384d40d8d80b66715986b36dd0110c7926be39d682c4a84",
+  "originalRetainedOnAuthorizedMac": true,
+  "originalAppNamesOmitted": true,
+  "applicationCount": 9,
+  "sameOriginalRequestedPIDSet": true,
+  "kernelBirthPresentForEveryProcess": true,
+  "alreadyVisibleBeforeExternalRestoration": 1,
+  "hiddenBeforeExternalRestoration": 8,
+  "visibleAfterExternalRestoration": 9,
+  "stillRunningAfterExternalRestoration": 9,
+  "synchronousUnhideReturnFalseCount": 9,
+  "restored": true,
+  "scope": "Separate root-controlled recovery after the original V24 FAIL. Exact process-birth pins were used. No reinterpretation of the original failed receipt; bundle names and original application list are not published."
+}

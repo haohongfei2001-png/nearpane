@@ -3,6 +3,10 @@ import ApplicationServices
 import WindowGeometryCore
 
 struct MetadataIssue { let field, code: String }
+struct AXFullscreenToolbar: Equatable {
+    let element: UUID
+    let frame: Rect
+}
 
 // P1-C ReadOnlyWindowObserver, scoped to the selected PIDs and one total sample deadline.
 // Titles are compared only as session-salted equality tokens and never enter the exported model.
@@ -12,7 +16,16 @@ final class AXMetadataReader {
     private let timeout: Float = 0.08
     let titleToken: (String) -> String?
     var fullScreen: [UUID: Bool] = [:]
-    init(titleToken: @escaping (String) -> String?) { self.titleToken = titleToken }
+    var fullscreenToolbars = [UUID: [AXFullscreenToolbar]]()
+    private let cgWindows: [CGWindowMetadata]
+    init(titleToken: @escaping (String) -> String?, cgWindows: [CGWindowMetadata] = []) {
+        self.titleToken = titleToken; self.cgWindows = cgWindows
+    }
+
+    private func token(for element: AXUIElement) -> UUID {
+        if let existing = retainedElements.first(where: { CFEqual($0.1, element) }) { return existing.0 }
+        let token = UUID(); retainedElements.append((token, element)); return token
+    }
 
     func read(_ process: ProcessIdentity, deadline: Double, issues: inout [MetadataIssue]) -> [AXWindowMetadata] {
         let app = AXUIElementCreateApplication(process.pid)
@@ -58,8 +71,7 @@ final class AXMetadataReader {
                 issues.append(MetadataIssue(field: "AX.timeout", code: "unavailable")); break
             }
             // Equal AX objects share a token so duplicate rows remain ambiguous.
-            let token = retainedElements.first(where: { CFEqual($0.1, element) })?.0 ?? UUID()
-            if !retainedElements.contains(where: { $0.0 == token }) { retainedElements.append((token, element)) }
+            let token = token(for: element)
             let title = (value(element, kAXTitleAttribute as CFString, deadline: deadline, issues: &issues) as? String).flatMap(titleToken)
             let role = value(element, kAXRoleAttribute as CFString, deadline: deadline, issues: &issues) as? String
             let subrole = value(element, kAXSubroleAttribute as CFString, deadline: deadline, issues: &issues) as? String
@@ -84,10 +96,67 @@ final class AXMetadataReader {
                 issues.append(MetadataIssue(field: "AXWindow", code: "missingRequiredMetadata"))
             }
             let standard = role == kAXWindowRole && subrole == kAXStandardWindowSubrole && fullScreen[token] != nil
+            let number = standard ? AdmissionAXRead.windowNumber(element) : nil
             result.append(AXWindowMetadata(process: process, elementToken: token, identifier: nil,
                                            title: title, role: role, subrole: subrole, frame: rect, minimized: minimized,
-                                           standardWindowNumber: standard ? AdmissionAXRead.windowNumber(element) : nil))
+                                           standardWindowNumber: number))
+            if fullScreen[token] == true, minimized == false, let number, let rect {
+                let candidates = cgWindows.filter { $0.process == process && $0.windowID != number }.map(\.frame)
+                if !candidates.isEmpty {
+                    let toolbars = readToolbars(of: element, process: process, frame: rect,
+                                               candidates: candidates, deadline: deadline)
+                    if !toolbars.isEmpty { fullscreenToolbars[token] = toolbars }
+                }
+            }
         }
         return result
+    }
+
+    /// Read only the native toolbar relationship of an already-standard window.
+    /// No title, size threshold, application allowlist or hit-test guesses a role.
+    /// An unavailable optional relationship leaves the CG surface unmatched.
+    private func readToolbars(of window: AXUIElement, process: ProcessIdentity, frame: Rect,
+                              candidates: [Rect], deadline: Double) -> [AXFullscreenToolbar] {
+        func owned(_ element: AXUIElement) -> Bool {
+            var pid: pid_t = 0
+            return AXUIElementGetPid(element, &pid) == .success && pid == process.pid &&
+                AXUIElementSetMessagingTimeout(element, timeout) == .success
+        }
+        func optional(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+            guard ProcessInfo.processInfo.systemUptime < deadline else { return nil }
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value : nil
+        }
+        func pointsTo(_ element: AXUIElement, _ attribute: String, _ target: AXUIElement) -> Bool {
+            guard let value = optional(element, attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return false }
+            return CFEqual(value, target)
+        }
+        func rectangle(_ element: AXUIElement) -> Rect? {
+            guard let position = optional(element, kAXPositionAttribute), let size = optional(element, kAXSizeAttribute),
+                  CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+            var point = CGPoint.zero, dimensions = CGSize.zero
+            guard AXValueGetValue(position as! AXValue, .cgPoint, &point),
+                  AXValueGetValue(size as! AXValue, .cgSize, &dimensions) else { return nil }
+            let rect = Rect(point.x, point.y, dimensions.width, dimensions.height)
+            return rect.isValid && rect != frame && frame.intersection(rect) == rect && candidates.contains(rect) ? rect : nil
+        }
+        guard owned(window), let children = optional(window, kAXChildrenAttribute) as? [AXUIElement], children.count <= 32 else { return [] }
+        var result = [AXFullscreenToolbar]()
+        func append(_ toolbar: AXUIElement, parent: AXUIElement) {
+            guard result.count < 8, owned(toolbar), optional(toolbar, kAXRoleAttribute) as? String == kAXToolbarRole,
+                  pointsTo(toolbar, kAXParentAttribute, parent), pointsTo(toolbar, kAXWindowAttribute, window),
+                  pointsTo(toolbar, kAXTopLevelUIElementAttribute, window), let rect = rectangle(toolbar) else { return }
+            result.append(.init(element: token(for: toolbar), frame: rect))
+        }
+        for child in children {
+            guard owned(child), pointsTo(child, kAXParentAttribute, window), rectangle(child) != nil else { continue }
+            let role = optional(child, kAXRoleAttribute) as? String
+            if role == kAXToolbarRole { append(child, parent: window) }
+            else if role == kAXGroupRole,
+                    let nested = optional(child, kAXChildrenAttribute) as? [AXUIElement], nested.count <= 16 {
+                for toolbar in nested { append(toolbar, parent: child) }
+            }
+        }
+        return ProcessInfo.processInfo.systemUptime <= deadline ? result : []
     }
 }

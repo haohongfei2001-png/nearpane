@@ -120,7 +120,7 @@ private actor NoCaptureAttachment: AttachmentAdapter {
 
     var body: some View {
         TrayCaptureControls(module: module, cell: size)
-            .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
+            .background { TrayCaptureWindowLevel(active: module.captureSessionActive) }
             .background(Color(nsColor: .windowBackgroundColor))
             .environment(\.accessibilityEnabled, true)
             .environment(\.colorScheme, .light)
@@ -144,6 +144,7 @@ struct TrayCaptureSessionTests {
         #expect(permission.requests == 0)
 
         f.module.toggleMenu()
+        #expect(!f.module.captureSessionActive)
         let denied = try #require(f.module.issue)
         #expect(denied.contains("Nearpane") && !denied.contains("Riftlet"))
         #expect(denied.contains("再次点击截图入口") && denied.contains("重新打开 Nearpane"))
@@ -156,19 +157,21 @@ struct TrayCaptureSessionTests {
         permission.granted = true
         f.module.toggleMenu()
         #expect(f.module.issue == nil && f.controller.isActive && f.module.expanded)
+        #expect(f.module.captureSessionActive)
         #expect(permission.requests == 1)
         f.controller.submitSelection(f.target)
         try await until { f.output.pending != nil }
         try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
         try await until { f.module.rows.count == 1 }
         #expect(f.module.issue == nil && f.controller.isActive)
+        #expect(f.module.captureSessionActive) // A completed shot does not end the session.
         let original = try #require(f.module.rows.first)
 
         // A real blocked attachment click has its own recovery guidance.
         // Capture retries must neither dismiss it nor authorize attachments.
         #expect(f.module.beginPress(original) == nil)
         let attachmentIssue = try #require(f.module.issue)
-        #expect(attachmentIssue.contains("附加到草稿"))
+        #expect(attachmentIssue.contains("草稿附加") && attachmentIssue.contains("设置"))
         permission.granted = false
         f.controller.submitSelection(f.target)
         try await until { f.module.issue == denied }
@@ -330,6 +333,33 @@ struct TrayCaptureSessionTests {
         #expect(!f.controller.isActive && f.module.captureSelection == nil && !f.module.expanded)
         #expect(!panel.isKeyWindow && !panel.isMainWindow)
         await f.close()
+    }
+
+    @Test func overlappingBoardAndRailMountsShareTheOriginalPanelLevelUntilBothDetach() {
+        _ = NSApplication.shared
+        let panel = NSPanel(contentRect: CGRect(x: 10_000, y: 10_000, width: 240, height: 144),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false; panel.level = .floating
+        let content = NSView(frame: CGRect(x: 0, y: 0, width: 240, height: 144))
+        panel.contentView = content
+        defer { panel.close() }
+        let board = CaptureControlWindowView(), rail = CaptureControlWindowView()
+        content.addSubview(board); board.setActive(true)
+        content.addSubview(rail); rail.setActive(true)
+        #expect(panel.level == InteractiveScreenshotController.controlsWindowLevel)
+        board.restore(); board.removeFromSuperview()
+        #expect(panel.level == InteractiveScreenshotController.controlsWindowLevel)
+        // Repeated SwiftUI updates do not acquire extra leases.
+        rail.setActive(true); rail.setActive(true)
+        rail.restore(); rail.removeFromSuperview()
+        #expect(panel.level == .floating)
+        // The reverse transition can dismantle the rail after the new board mounts.
+        content.addSubview(rail); rail.setActive(true)
+        content.addSubview(board); board.setActive(true)
+        rail.restore(); rail.removeFromSuperview()
+        #expect(panel.level == InteractiveScreenshotController.controlsWindowLevel)
+        board.restore(); board.removeFromSuperview()
+        #expect(panel.level == .floating)
     }
 
     @Test func windowMovementKeepsItsIdentityAndUsesItsCurrentBounds() async throws {

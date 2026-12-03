@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900"><defs><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity=".93"/><stop offset="1" stop-color="#f6f6f6" stop-opacity=".82"/></linearGradient><linearGradient id="darkglass" x2="0" y2="1"><stop stop-color="#303030" stop-opacity=".96"/><stop offset="1" stop-color="#242424" stop-opacity=".92"/></linearGradient></defs>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f4f4f1" stroke="none" stroke-width="1" opacity="1"/>
+<text x="56" y="47" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="13" font-weight="600" fill="#666" text-anchor="start">NEARPANE  /  PRODUCT DESIGN AUTHORITY</text>
+<text x="56" y="106" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="35" font-weight="650" fill="#171717" text-anchor="start">设计与实现，逐项有据可查</text>
+<text x="56" y="144" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="400" fill="#686868" text-anchor="start">这些页面是可编辑的设计规格。原生画面、真实操作与正式发行有独立记录。</text>
+<line x1="56" y1="167" x2="1384" y2="167" stroke="#d6d6d0" stroke-width="1" stroke-linecap="round"/>
+<text x="56" y="862" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#666" text-anchor="start">V2.4   ·   0.0.2   ·   2026-12-01   /   DESIGN — 非运行截图</text>
+<text x="1384" y="862" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#666" text-anchor="end">12 / 12</text>
+<rect x="56" y="214" width="1328" height="81" rx="11" fill="#fff" stroke="none" stroke-width="1" opacity="1"/>
+<text x="80" y="248" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="600" fill="#222" text-anchor="start">所有者已确认</text>
+<text x="356" y="248" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#555" text-anchor="start">单应用/主窗口、中性主体、三模式滑盖、连续历史、四边与永久资料。</text>
+<rect x="56" y="312" width="1328" height="81" rx="11" fill="#fff" stroke="none" stroke-width="1" opacity="1"/>
+<text x="80" y="346" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="600" fill="#222" text-anchor="start">本轮专业设计</text>
+<text x="356" y="346" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#555" text-anchor="start">44pt窄条、32pt入口、6pt间距、14pt圆角、同表面展开和显式收起。</text>
+<rect x="56" y="410" width="1328" height="81" rx="11" fill="#fff" stroke="none" stroke-width="1" opacity="1"/>
+<text x="80" y="444" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="600" fill="#222" text-anchor="start">继承成熟设计</text>
+<text x="356" y="444" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#555" text-anchor="start">0.0.1截图与歌词主体、菜单栏专属模板、自动更新及按需模块。</text>
+<rect x="56" y="508" width="1328" height="81" rx="11" fill="#fff" stroke="none" stroke-width="1" opacity="1"/>
+<text x="80" y="542" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="600" fill="#222" text-anchor="start">原生验证项目</text>
+<text x="356" y="542" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#555" text-anchor="start">真实全屏进出、点击/取消、动画关键帧、四边与每屏恢复、资料保留。</text>
+<rect x="56" y="606" width="1328" height="81" rx="11" fill="#fff" stroke="none" stroke-width="1" opacity="1"/>
+<text x="80" y="640" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="600" fill="#222" text-anchor="start">独立未来范围</text>
+<text x="356" y="640" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#555" text-anchor="start">R4调度资格、语音、其他未发行模块与下载目录自动收录。</text>
+<text x="56" y="762" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#555" text-anchor="start">可编辑源：atlas/svg/ + generate.py    ·    参数：tokens.json    ·    实际状态：docs/release/0.0.2/</text>
+</svg>

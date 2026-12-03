@@ -35,8 +35,10 @@ elif [[ $# == 3 && "$configuration" == debug && ( "$2" == --prepare-internal-sur
   internal_survival=1
   prepare_only=1
 elif (( $# > 1 )); then
-  [[ $# == 3 && "$configuration" == release && ( "$2" == --candidate-base || "$2" == --prepare-candidate-base ) && -d "$3" && ! -L "$3" && ! -e "$3/Nearpane.app" ]] ||
-    { echo "Usage: $0 release --candidate-base EMPTY_DIRECTORY" >&2; exit 2; }
+  # A debug native fixture may need the same fresh output directory on a local
+  # filesystem. File Provider folders can reattach Finder metadata during seal.
+  [[ $# == 3 && ( "$2" == --candidate-base || ( "$configuration" == release && "$2" == --prepare-candidate-base ) ) && -d "$3" && ! -L "$3" && ! -e "$3/Nearpane.app" ]] ||
+    { echo "Usage: $0 [debug|release] --candidate-base EMPTY_DIRECTORY" >&2; exit 2; }
   candidate_dir="$(cd "$3" && pwd -P)"
   if [[ "$2" == --prepare-candidate-base ]]; then
     [[ "${candidate_dir%/*}" == /private/tmp && "${candidate_dir##*/}" == nearpane-candidate-base.* &&

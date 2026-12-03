@@ -751,7 +751,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !independent { modules.workRect?.start() }
         #endif
         let provider: any DesktopObservationProvider
-        if PublicReleasePreset.isActive { provider = UnavailableDesktopProvider() }
+        // The signed read-only helper also supplies native-fullscreen presentation.
+        // Public HostSession never admits experimental Space inventory or scheduling.
+        if PublicReleasePreset.isActive { provider = NativeDesktopProvider.packaged(toolsPresentationOnly: true) }
         else if testSession == nil { provider = NativeDesktopProvider.packaged() }
         else {
             #if canImport(RiftletCore) && canImport(SaytileKit)
@@ -1249,7 +1251,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case NSWorkspace.activeSpaceDidChangeNotification:
             selectionService?.invalidateSelectionContext()
             modules?.stopWindowContentPreview(spaceChanged: true, reason: "active-space")
-            host?.invalidateDesktop()
+            host?.invalidateDesktop(settling: true)
         default:
             modules?.desktopWindowsChanged()
             host?.refreshAfterWindowChange()
@@ -1447,7 +1449,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         modules = embedded
         connectManagementNavigation(embedded)
         let store = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
-        let host = embedded.makeHost(store: store)
+        let experienceV24 = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24"] == session.directory.lastPathComponent
+        let host = embedded.makeHost(store: store, provider: experienceV24
+            ? NativeDesktopProvider.packaged(toolsPresentationOnly: true) : UnavailableDesktopProvider())
         self.host = host
         await host.start()
         await embedded.voice.waitForTransition()
@@ -1461,8 +1465,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
         do {
-            if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
-                try await ExperienceV23Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+            if experienceV24 {
+                try await ExperienceV24Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+            } else if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
+                let menuOnly = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23_MENU_ONLY"] == session.directory.lastPathComponent
+                if !menuOnly {
+                    try await ExperienceV23Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+                }
                 installMenu()
                 guard let item = statusItem else { throw CocoaError(.validationMissingMandatoryProperty) }
                 defer {
@@ -1470,8 +1479,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     NSStatusBar.system.removeStatusItem(item)
                     statusItem = nil
                 }
-                try await ExperienceV23VisualAcceptance.run(session: session, host: host, modules: embedded,
-                    mainWindow: window, statusItem: item)
+                if menuOnly {
+                    try await ExperienceV23VisualAcceptance.runMenuOnly(session: session, mainWindow: window, statusItem: item)
+                } else {
+                    try await ExperienceV23VisualAcceptance.run(session: session, host: host, modules: embedded,
+                        mainWindow: window, statusItem: item)
+                }
             } else if desktopVisual {
                 try await SidebarDesktopAcceptance.run(session: session, host: host, modules: embedded, window: window)
             } else if let mode = ProcessInfo.processInfo.environment["NEARPANE_QUICK_NOTES_ACCEPTANCE"] {

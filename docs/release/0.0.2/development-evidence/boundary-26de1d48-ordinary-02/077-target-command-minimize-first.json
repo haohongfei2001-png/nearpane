@@ -1,0 +1,307 @@
+{
+  "activationPolicy": 0,
+  "birth": 1796149613367829,
+  "bundleID": "com.nearpane.acceptance.boundary107",
+  "bundleNonce": "a8f397fc-bc03-47c2-ac7e-59318469c89f",
+  "bundlePath": "/Users/hhf/Library/Caches/nearpane-native-acceptance.boundary107.bsjyb6mm/kit/NearpaneBoundaryTarget.app",
+  "command": "60ad658f-ee0c-4888-a90a-954fca076e55",
+  "events": [
+    {
+      "command": "",
+      "kind": "initial-placement",
+      "uptime": 1112848.2410660416,
+      "windows": [
+        {
+          "frameAppKit": [
+            0,
+            0,
+            1470,
+            923
+          ],
+          "identifier": "nearpane-boundary-owned-0",
+          "index": 0,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 1",
+          "visible": true,
+          "windowID": 133263
+        },
+        {
+          "frameAppKit": [
+            70,
+            90,
+            1400,
+            763
+          ],
+          "identifier": "nearpane-boundary-owned-1",
+          "index": 1,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 2",
+          "visible": true,
+          "windowID": 133264
+        }
+      ]
+    },
+    {
+      "command": "",
+      "kind": "windowDidResize",
+      "uptime": 1112850.413920625,
+      "windows": [
+        {
+          "frameAppKit": [
+            0,
+            0,
+            1470,
+            923
+          ],
+          "identifier": "nearpane-boundary-owned-0",
+          "index": 0,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 1",
+          "visible": true,
+          "windowID": 133263
+        },
+        {
+          "frameAppKit": [
+            70,
+            90,
+            1224,
+            763
+          ],
+          "identifier": "nearpane-boundary-owned-1",
+          "index": 1,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 2",
+          "visible": true,
+          "windowID": 133264
+        }
+      ]
+    },
+    {
+      "command": "",
+      "kind": "windowDidMove",
+      "uptime": 1112850.4185195833,
+      "windows": [
+        {
+          "frameAppKit": [
+            0,
+            0,
+            1470,
+            923
+          ],
+          "identifier": "nearpane-boundary-owned-0",
+          "index": 0,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 1",
+          "visible": true,
+          "windowID": 133263
+        },
+        {
+          "frameAppKit": [
+            0,
+            90,
+            1224,
+            763
+          ],
+          "identifier": "nearpane-boundary-owned-1",
+          "index": 1,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 2",
+          "visible": true,
+          "windowID": 133264
+        }
+      ]
+    },
+    {
+      "command": "",
+      "kind": "windowDidResize",
+      "uptime": 1112850.4334117917,
+      "windows": [
+        {
+          "frameAppKit": [
+            0,
+            0,
+            1224,
+            923
+          ],
+          "identifier": "nearpane-boundary-owned-0",
+          "index": 0,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 1",
+          "visible": true,
+          "windowID": 133263
+        },
+        {
+          "frameAppKit": [
+            0,
+            90,
+            1224,
+            763
+          ],
+          "identifier": "nearpane-boundary-owned-1",
+          "index": 1,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 2",
+          "visible": true,
+          "windowID": 133264
+        }
+      ]
+    },
+    {
+      "command": "c5ea1fc4-307a-4423-90da-54d5f6eafcba",
+      "kind": "command",
+      "uptime": 1112853.8599241667,
+      "windows": [
+        {
+          "frameAppKit": [
+            0,
+            0,
+            1224,
+            923
+          ],
+          "identifier": "nearpane-boundary-owned-0",
+          "index": 0,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 1",
+          "visible": true,
+          "windowID": 133263
+        },
+        {
+          "frameAppKit": [
+            0,
+            90,
+            1224,
+            763
+          ],
+          "identifier": "nearpane-boundary-owned-1",
+          "index": 1,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 2",
+          "visible": true,
+          "windowID": 133264
+        }
+      ]
+    },
+    {
+      "command": "04809be3-35e3-4b7a-8127-efa9de7faa1f",
+      "kind": "command",
+      "uptime": 1112859.432915875,
+      "windows": [
+        {
+          "frameAppKit": [
+            0,
+            0,
+            1224,
+            923
+          ],
+          "identifier": "nearpane-boundary-owned-0",
+          "index": 0,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 1",
+          "visible": true,
+          "windowID": 133263
+        },
+        {
+          "frameAppKit": [
+            0,
+            90,
+            1224,
+            763
+          ],
+          "identifier": "nearpane-boundary-owned-1",
+          "index": 1,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 2",
+          "visible": true,
+          "windowID": 133264
+        }
+      ]
+    },
+    {
+      "command": "60ad658f-ee0c-4888-a90a-954fca076e55",
+      "kind": "command",
+      "uptime": 1112864.0745407918,
+      "windows": [
+        {
+          "frameAppKit": [
+            0,
+            0,
+            1224,
+            923
+          ],
+          "identifier": "nearpane-boundary-owned-0",
+          "index": 0,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 1",
+          "visible": true,
+          "windowID": 133263
+        },
+        {
+          "frameAppKit": [
+            0,
+            90,
+            1224,
+            763
+          ],
+          "identifier": "nearpane-boundary-owned-1",
+          "index": 1,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 2",
+          "visible": true,
+          "windowID": 133264
+        }
+      ]
+    }
+  ],
+  "geometryMutatorsAfterInitialPlacement": 0,
+  "nonce": "a8f397fc-bc03-47c2-ac7e-59318469c89f",
+  "pid": 27944,
+  "schema": 1,
+  "sourceRevision": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "uptime": 1112864.076599125,
+  "windows": [
+    {
+      "frameAppKit": [
+        0,
+        0,
+        1224,
+        923
+      ],
+      "identifier": "nearpane-boundary-owned-0",
+      "index": 0,
+      "minimized": false,
+      "nativeFullscreen": false,
+      "title": "Nearpane Boundary Acceptance 1",
+      "visible": true,
+      "windowID": 133263
+    },
+    {
+      "frameAppKit": [
+        0,
+        90,
+        1224,
+        763
+      ],
+      "identifier": "nearpane-boundary-owned-1",
+      "index": 1,
+      "minimized": false,
+      "nativeFullscreen": false,
+      "title": "Nearpane Boundary Acceptance 2",
+      "visible": true,
+      "windowID": 133264
+    }
+  ]
+}

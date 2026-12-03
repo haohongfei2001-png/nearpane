@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "kind": "static-native-evidence-from-failed-run",
+  "sourceCommit": "e089ffb3df1af6316f292458a0f6d9882742a09e",
+  "remoteDirectory": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-e089ffb3",
+  "archiveState": "SELECTED_ORIGINAL_BYTES_COPIED_AND_SHA256_VERIFIED",
+  "run": {
+    "status": "FAIL",
+    "runnerExitCode": 3,
+    "checks": 12,
+    "trueChecks": 10,
+    "falseChecks": 2,
+    "error": "Native state did not complete: 02-right-rail",
+    "falseCheckNames": ["timeout-02-right-rail", "failure-context-before-target-cleanup"],
+    "note": "The failure-context entry describes the same timeout; check counts do not represent independently qualified user scenarios.",
+    "releaseQualified": false
+  },
+  "staticRail": {
+    "file": "failed-fullscreen-state.png",
+    "reviewScope": "Original owned-window compositor PNG visually reviewed; only static rail appearance and capture identity/geometry are supported",
+    "points": [44, 82],
+    "pixels": [88, 164],
+    "pointPixelScale": 2,
+    "appKitFrame": "{{1420, 835}, {44, 82}}",
+    "quartzFrame": "{{1420, 39}, {44, 82}}",
+    "windowLevel": 3,
+    "sharingTypeBeforeAndAfter": 1,
+    "quartzSharingStateBeforeAndAfter": 1,
+    "configuration": {"width": 88, "height": 164, "scalesToFit": true, "showsCursor": false, "ignoreShadowsSingleWindow": true},
+    "allStatePredicates": true,
+    "allPixelPredicates": true,
+    "contentViewMatchesInitialBeforeAndAfter": true,
+    "alphaPositivePixels": 13832,
+    "alphaOpaquePixels": 13500,
+    "alphaZeroPixels": 600,
+    "totalPixels": 14432,
+    "rawDiagnosticStatus": "CAPTURE_CHECKS_PASSED",
+    "rawDiagnosticQualification": "VISUAL_REVIEW_PENDING",
+    "renderFallback": false
+  },
+  "timeoutContext": {
+    "provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
+    "ordinaryObservationPreviouslyPassed": true,
+    "observationAtTimeout": "native",
+    "targetNativeFullscreen": true,
+    "targetHasRealApplicationIdentity": true,
+    "snapshotFresh": true,
+    "snapshotStructurallyValid": true,
+    "spaces": "disabled",
+    "ordinaryPanelVisible": false,
+    "panelControls": [],
+    "captureSelection": "idle",
+    "trayIssue": "none",
+    "followup": "A later DEBUG-only verification-accessibility change adds the V24 nonce under the existing checkout/bundle/argument gates. This archive does not verify that follow-up."
+  },
+  "files": [
+    {"file": "failed-fullscreen-state.png", "bytes": 8947, "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5"},
+    {"file": "failed-fullscreen-state-capture-diagnostic.json", "bytes": 4523, "sha256": "448d65c7b109d947868a8b0fb01a7a61a0d972a083340b0584aafdd049fc6015"},
+    {"file": "receipt.json", "bytes": 16497, "sha256": "7b350cfa391b01eac9f27fd3b2936230e0c6b9026311d66008727631c70dfbc6"},
+    {"file": "runner.json", "bytes": 855, "sha256": "848b879c682480e439bd9fccc7c0df36271659ae2e530dc75c958022a6e34cbb"}
+  ],
+  "fileCount": 4,
+  "totalOriginalBytes": 30822,
+  "notQualified": [
+    "Rail button clickability or actual hit-area behavior",
+    "Expanded boards, collapse, module continuity or capture cancellation",
+    "All edges, display configurations, appearances or Mission Control behavior",
+    "Empty-desktop return after native fullscreen",
+    "Complete V24 native acceptance or the later DEBUG accessibility fix",
+    "Signed/notarized final installation, upgrade or public release"
+  ],
+  "verification": {
+    "remoteOperations": "Read-only metadata, selected original image bytes and numbered base64 JSON chunks",
+    "localOperations": "Decode exact bytes; verify file size and SHA-256 before saving",
+    "allOriginalDigestsMatched": true,
+    "guiActions": false,
+    "macSourceOrGitChanges": false,
+    "additionalImagesOrPersonalFilesCopied": false,
+    "originalReceiptsRewritten": false
+  }
+}

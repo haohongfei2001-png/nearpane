@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "sourceCommit": "34eec9a73256eb85a6380c8f6b0c73a73b3c91c2",
+  "focusedSourceTests": {
+    "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/source-tests-r18.log",
+    "bytes": 200137,
+    "sha256": "ba24602439055e4e0ad5750558c106533da9e4556ef760c9501821fa135d6547",
+    "tests": 53,
+    "suites": 21,
+    "summary": "✔ Test run with 53 tests in 21 suites passed after 0.804 seconds.",
+    "suiteNames": [
+      "ActiveSpaceLayoutTests",
+      "DesktopFullscreenObservationTests",
+      "FullscreenHostObservationTests",
+      "FullscreenRuntimeTransitionTests",
+      "FullscreenToolSettingsTests",
+      "NativeDesktopPreviewTests",
+      "StageWindowAttributesTests",
+      "WorkspaceLayoutTests",
+      "EmptyDesktopPresentationTests",
+      "NativeTileInventoryTests",
+      "StageEngineHostScopeTests",
+      "ActionInventoryTests",
+      "TrayWarehouseTests",
+      "EnrolledFullscreenObservationTests",
+      "FullscreenAXWindowNumberABITests",
+      "FullscreenEmptyDesktopReturnTests",
+      "FullscreenLyricMountTests",
+      "FullscreenUnavailableTests",
+      "NativeSidebarNavigationTests",
+      "OrdinaryWindowManagerTests",
+      "WorkspacePanelTests"
+    ],
+    "qualification": "Only this focused source-test selection; not the complete historical suite or native product acceptance."
+  },
+  "finderHelperCompilation": {
+    "log": {
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/finder-helper-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "source": {
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/scripts/acceptance/public-finder-drop-107.swift",
+      "bytes": 34527,
+      "sha256": "3140df748870aa53690fff911700d944a6e2d74c8bad33824c79ba26493d0916"
+    },
+    "binary": {
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-finder-drop-107",
+      "bytes": 478664,
+      "sha256": "7b7ff539e060fdd8bd4336e0296ba403f460bae2bbb3c4ad35689d73d3d86b22",
+      "format": "Mach-O 64-bit executable arm64"
+    },
+    "rootReportedCompilerSuccess": true,
+    "runtimeAcceptance": "NOT_RUN",
+    "qualification": "Empty compiler log and resulting arm64 executable observed; no Finder selection, drag, import or business PASS."
+  }
+}

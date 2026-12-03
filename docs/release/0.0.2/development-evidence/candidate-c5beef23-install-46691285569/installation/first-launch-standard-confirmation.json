@@ -1,0 +1,116 @@
+{
+  "accepted": true,
+  "actionAt": "2026-12-01T16:33:42Z",
+  "axError": 0,
+  "command": "confirm-first-open",
+  "console": {
+    "available": true,
+    "idleSeconds": 178.068812416,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "currentAppPID": 459,
+  "finishedAt": "2026-12-01T16:33:42Z",
+  "finishedUptime": 188.13544195833333,
+  "frontmostBefore": {
+    "available": true,
+    "birthMicros": 190271,
+    "birthSeconds": 1796142659,
+    "bundleID": "com.apple.AccessibilityUIServer",
+    "bundlePath": "/System/Library/CoreServices/AccessibilityUIServer.app",
+    "executablePath": "/System/Library/CoreServices/AccessibilityUIServer.app/Contents/MacOS/AccessibilityUIServer",
+    "liveCDHash": "a8411ee40769c8de006624ca5bdf58c58c709733",
+    "liveSignatureValid": true,
+    "pid": 459,
+    "stillFrontmost": true,
+    "uid": 501
+  },
+  "installationCopy": {
+    "build": "107",
+    "cdHash": "468ffd4466cb6fb7aeacf24f9d088b4e587bed37",
+    "fullResourceSealValidated": true,
+    "hostSHA256": "f68a56f241eb4651ee6321365e11f999b288afbb6e7fd5ae25f2a26d45d8f727",
+    "installedPath": "/Users/runner/work/_temp/nearpane-install-1fb912901aa44cf8afd69ca699bf448d/Applications/Nearpane.app",
+    "runtimePath": "/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/AE9F2F9C-1479-4D8C-8143-1512604B8303/d/Nearpane.app",
+    "sourceRevision": "c5beef23271085d1608b7901da2d30a40e24465e",
+    "teamID": "ZB9D4T66QB",
+    "translocated": true,
+    "version": "0.0.2"
+  },
+  "issued": true,
+  "observedSystemWindows": [
+    {
+      "windowCount": 1
+    },
+    {
+      "buttonTitles": [
+        "Help",
+        "Cancel",
+        "Open"
+      ],
+      "staticTexts": [
+        "“Nearpane” is an app downloaded from the Internet. Are you sure you want to open it?",
+        "NearpaneCI downloaded this file today at 4:32 PM. Apple checked it for malicious software and none was detected."
+      ]
+    },
+    {
+      "windowCount": 1
+    },
+    {
+      "buttonTitles": [
+        "Help",
+        "Cancel",
+        "Open"
+      ],
+      "staticTexts": [
+        "“Nearpane” is an app downloaded from the Internet. Are you sure you want to open it?",
+        "NearpaneCI downloaded this file today at 4:32 PM. Apple checked it for malicious software and none was detected."
+      ]
+    }
+  ],
+  "ok": true,
+  "outcome": "singleStandardFirstOpenRequestObserveLaunchSeparately",
+  "schema": 1,
+  "startedAt": "2026-12-01T16:33:41Z",
+  "startedUptime": 186.850327875,
+  "systemDialog": {
+    "agent": {
+      "birthMicros": 527371,
+      "birthSeconds": 1796142649,
+      "bundleID": "com.apple.coreservices.uiagent",
+      "bundlePath": "/System/Library/CoreServices/CoreServicesUIAgent.app",
+      "executablePath": "/System/Library/CoreServices/CoreServicesUIAgent.app/Contents/MacOS/CoreServicesUIAgent",
+      "liveCDHash": "4b81847536a768850656b0c46def561a15af8b17",
+      "liveSignatureValid": true,
+      "pid": 337,
+      "uid": 501
+    },
+    "buttons": [
+      "Help",
+      "Cancel",
+      "Open"
+    ],
+    "height": 274,
+    "texts": [
+      "“Nearpane” is an app downloaded from the Internet. Are you sure you want to open it?",
+      "NearpaneCI downloaded this file today at 4:32 PM. Apple checked it for malicious software and none was detected."
+    ],
+    "width": 260,
+    "x": 382,
+    "y": 131
+  },
+  "target": {
+    "birthMicros": 349184,
+    "birthSeconds": 1796142786,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/AE9F2F9C-1479-4D8C-8143-1512604B8303/d/Nearpane.app",
+    "executablePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/AE9F2F9C-1479-4D8C-8143-1512604B8303/d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "468ffd4466cb6fb7aeacf24f9d088b4e587bed37",
+    "liveSignatureValid": true,
+    "pid": 1674,
+    "uid": 501
+  }
+}

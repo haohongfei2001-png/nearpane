@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900"><defs><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity=".93"/><stop offset="1" stop-color="#f6f6f6" stop-opacity=".82"/></linearGradient><linearGradient id="darkglass" x2="0" y2="1"><stop stop-color="#303030" stop-opacity=".96"/><stop offset="1" stop-color="#242424" stop-opacity=".92"/></linearGradient></defs>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f4f4f1" stroke="none" stroke-width="1" opacity="1"/>
+<text x="56" y="47" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="13" font-weight="600" fill="#666" text-anchor="start">NEARPANE  /  PRODUCT DESIGN AUTHORITY</text>
+<text x="56" y="106" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="35" font-weight="650" fill="#171717" text-anchor="start">普通桌面：紧靠边缘，内容自然出现</text>
+<text x="56" y="144" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="400" fill="#686868" text-anchor="start">保持成熟截图与歌词排版；模块之间透空，没有贯穿侧栏的外壳。</text>
+<line x1="56" y1="167" x2="1384" y2="167" stroke="#d6d6d0" stroke-width="1" stroke-linecap="round"/>
+<text x="56" y="862" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#666" text-anchor="start">V2.4   ·   0.0.2   ·   2026-12-01   /   DESIGN — 非运行截图</text>
+<text x="1384" y="862" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#666" text-anchor="end">02 / 12</text>
+<g transform="translate(56 214) scale(1)">
+<rect x="0" y="0" width="1000" height="580" rx="12" fill="#d9dad5" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="0" y="0" width="1000" height="22" rx="12" fill="#c3c4bf" stroke="none" stroke-width="1" opacity="1"/>
+<text x="16" y="15" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#333" text-anchor="start">Nearpane   文件   编辑   显示</text>
+<g transform="translate(915 2) scale(1.0)">
+<g transform="translate(1 1.5) scale(.5) translate(-16 -17)"><path d="M16 43V22H22V25C24 22 27 21 30 21C36 21 40 25 40 32V43H34V33C34 29 32 27 29 27C25 27 22 30 22 34V43Z" fill="#202020"/><rect x="45" y="17" width="3" height="30" fill="#202020"/></g>
+</g>
+<text x="943" y="15" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="8" font-weight="400" fill="#444" text-anchor="start">12月1日</text>
+<rect x="22" y="44" width="781" height="505" rx="9" fill="#fafaf6" stroke="#b9bab4" stroke-width="0.7" opacity="1"/>
+<text x="49" y="88" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="600" fill="#333" text-anchor="start">随手记录 · 工作中的想法</text>
+<text x="49" y="129" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#777" text-anchor="start">一个简单的入口，让工具留在身边。</text>
+<text x="49" y="158" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#777" text-anchor="start">眼前的内容保持完整，操作在边缘完成。</text>
+<text x="49" y="187" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#777" text-anchor="start"></text>
+<text x="49" y="216" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#777" text-anchor="start">写下刚刚想到的事，也留住此刻的歌声。</text>
+<g transform="translate(826 27) scale(0.7)">
+<g transform="translate(0 0) scale(1)">
+<rect x="0" y="0" width="240" height="144" rx="18" fill="url(#glass)" stroke="#ffffff" stroke-width="0.6" opacity="1"/>
+<rect x="6" y="6" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="13" y="13" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="13" y="13" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="20" y="37" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">研究笔记</text>
+<line x1="20" y1="44" x2="98" y2="44" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="20" y1="50" x2="85" y2="50" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<rect x="122" y="6" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="129" y="13" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="129" y="13" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="136" y="37" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">产品草图</text>
+<line x1="136" y1="44" x2="214" y2="44" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="136" y1="50" x2="201" y2="50" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<rect x="6" y="72" width="106" height="60" rx="7" fill="#e0e0dc" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="13" y="79" width="92" height="46" rx="4" fill="#fbfbf8" stroke="#bbb" stroke-width="0.5" opacity="1"/>
+<rect x="13" y="79" width="92" height="8" rx="4" fill="#d2d2ce" stroke="none" stroke-width="1" opacity="1"/>
+<text x="20" y="103" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="9" font-weight="500" fill="#4a4a4a" text-anchor="start">今日想法</text>
+<line x1="20" y1="110" x2="98" y2="110" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<line x1="20" y1="116" x2="85" y2="116" stroke="#bbb" stroke-width="1" stroke-linecap="round"/>
+<rect x="122" y="76" width="108" height="40" rx="10" fill="#f5f5f4" stroke="none" stroke-width="1" opacity="1"/>
+<g transform="translate(160 80) scale(1.0)">
+<path d="M7 10 H11 L13 7 H20 L22 10 H25 V24 H7 Z" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="16" cy="17" r="4" fill="#262626"/>
+<circle cx="16" cy="17" r="2.5" fill="#eee"/>
+</g>
+</g>
+<g transform="translate(0 152) scale(1)">
+<rect x="0" y="0" width="240" height="192" rx="18" fill="url(#glass)" stroke="#fff" stroke-width="0.6" opacity="1"/>
+<text x="120" y="37" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#777" text-anchor="middle">把灯光留在窗边</text>
+<text x="120" y="67" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#777" text-anchor="middle">让思绪慢慢沉淀</text>
+<text x="120" y="104" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="20" font-weight="650" fill="#25262b" text-anchor="middle">此刻的歌声在身边</text>
+<text x="120" y="138" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#777" text-anchor="middle">陪我走过每个瞬间</text>
+<text x="120" y="166" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#777" text-anchor="middle">风吹过安静的长夜</text>
+</g>
+</g>
+</g>
+<text x="1102" y="241" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">共同外边缘</text>
+<text x="1102" y="274" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#666" text-anchor="start">6 pt 安全留距</text>
+<text x="1102" y="349" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">顶部锚点</text>
+<text x="1102" y="382" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#666" text-anchor="start">可用区以下 4 pt</text>
+<text x="1102" y="457" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">模块间距</text>
+<text x="1102" y="490" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#666" text-anchor="start">8 pt，保持透空</text>
+<text x="1102" y="565" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">不会因暂停消失</text>
+<text x="1102" y="598" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#666" text-anchor="start">无歌曲才撤下音乐板</text>
+<text x="1102" y="673" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">原有设计继续生效</text>
+<text x="1102" y="706" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#666" text-anchor="start">不强行引入实验模块</text>
+</svg>

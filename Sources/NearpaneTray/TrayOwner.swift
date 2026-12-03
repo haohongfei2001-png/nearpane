@@ -29,9 +29,13 @@ final class TrayOwner {
     private let makeInteractiveCapture: @MainActor (URL) -> any TrayInteractiveCapture
     private var selectedCapture: TrayCapture?
     private(set) var activeCapture: TrayCapture? {
-        didSet { if oldValue != activeCapture { captureSessionChanged(activeCapture) } }
+        didSet {
+            if oldValue != activeCapture {
+                captureSessionChanged(activeCapture, activeCapture != nil || captureController?.isActive == true)
+            }
+        }
     }
-    var captureSessionChanged: (TrayCapture?) -> Void = { _ in }
+    var captureSessionChanged: (TrayCapture?, Bool) -> Void = { _, _ in }
     var captureIssueChanged: ((String?) -> Void)?
     private var captureIssueRevision: UInt64 = 0
     let magnetEnabled: Bool
@@ -119,6 +123,13 @@ final class TrayOwner {
                 return Task { target }
             }
         }
+        // A terminated explicit delete may have committed retirement just
+        // before moving the file. Archive-only opens hold the same lock and
+        // must also recover the unchanged local original; a disabled module
+        // must not make those saved bytes inaccessible. No collector or
+        // external attachment starts here. Files already in the Trash remain
+        // retired because their original media path is absent.
+        try await owner.importer.reconcileInterruptedMoves()
         // An explicit connection owns the original lock: finish already-journaled local imports
         // before projecting the queue. Never reinterpret an interrupted external transfer as a new click.
         if recoverImports {
@@ -296,9 +307,12 @@ final class TrayOwner {
                 }
             }
             controller.onCaptureVisibilityChanged = { [weak self] in self?.exposureChanged($0) }
-            controller.onStateChange = { [weak self] state in
+            controller.onStateChange = { [weak self] _ in
                 guard let self else { return }
-                activeCapture = state == .idle ? nil : selectedCapture
+                // Selection/capture sub-states are not session boundaries. Only the
+                // controller's durable session liveness decides whether the board
+                // remains in capture mode while the next shot is being prepared.
+                activeCapture = captureController?.isActive == true ? selectedCapture : nil
             }
             controller.onCancel = { [weak self] in
                 self?.selectedCapture = nil

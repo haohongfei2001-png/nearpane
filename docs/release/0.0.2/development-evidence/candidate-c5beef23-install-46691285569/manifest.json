@@ -1,0 +1,458 @@
+{
+  "schema": 1,
+  "sourceRevision": "c5beef23271085d1608b7901da2d30a40e24465e",
+  "archiveParentCommit": "c8969055c99bb985426e6f764a71ba21f9d6190f",
+  "version": "0.0.2",
+  "build": 107,
+  "decision": "HOLD",
+  "status": "SCOPED_CLEAN_INSTALL_PASS_AND_PACKAGE_EVIDENCE_PRESERVED",
+  "archiveCreatedAt": "2026-12-01T16:49:17.116939+00:00",
+  "sourceDirectories": {
+    "package": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710",
+    "installationCI": "/private/tmp/nearpane-install-c5beef23-46691285569"
+  },
+  "files": [
+    {
+      "name": "package/package-verification.json",
+      "kind": "original-candidate-package-receipt",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/package-verification.json",
+      "bytes": 4910,
+      "sha256": "a356755cd6cc23cc816b5ad6efa8f2282881af07c342aad62e09447aa92e2f40",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "package/OfficialModules.json",
+      "kind": "original-candidate-package-receipt",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/OfficialModules.json",
+      "bytes": 1290,
+      "sha256": "f7b89e899c370e74d05985a88b70d26a913ae92b6b4992a20201cda40c40c319",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "package/SHA256SUMS",
+      "kind": "original-candidate-package-receipt",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/SHA256SUMS",
+      "bytes": 383,
+      "sha256": "9878d80984847abc46158d4d0092d5b150d52f5352b4b705262f2e0f453fc6f3",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "package/notary/app.json",
+      "kind": "original-candidate-package-receipt",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/notary/app.json",
+      "bytes": 198,
+      "sha256": "f3cec2c04b2eff1d5b9e5d5114a1cd67340c452b73666f215442e2422d6d26be",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "package/notary/lyrics.json",
+      "kind": "original-candidate-package-receipt",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/notary/lyrics.json",
+      "bytes": 198,
+      "sha256": "0b56a561132656c51a007e5fd0abca3f7645f60b701d4e73db4a30358fc2a41d",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "package/notary/installer.json",
+      "kind": "original-candidate-package-receipt",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/notary/installer.json",
+      "bytes": 285,
+      "sha256": "0d7ab47b8effa26284d113c9e1859d20078872dfc94e67e254dc657f372d86c8",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "package/notary/app-gatekeeper.txt",
+      "kind": "original-candidate-package-receipt",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/notary/app-gatekeeper.txt",
+      "bytes": 105,
+      "sha256": "e0e056c01f01adda774cc779250ac0ee9d96f8560f26da1b6ea26ab31acaec95",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "package/notary/installer-gatekeeper.txt",
+      "kind": "original-candidate-package-receipt",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/notary/installer-gatekeeper.txt",
+      "bytes": 121,
+      "sha256": "9c3c30fe851bcabf527c041b1189419a14ebcb61a3fef2d1514944671fb0a4be",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/installation-smoke.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/installation-smoke.json",
+      "bytes": 4380,
+      "sha256": "0e106c752fed2f3d1d39559507c046164bf6c9fbf80e523f2958590538ef783d",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/fresh-runner.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/fresh-runner.json",
+      "bytes": 712,
+      "sha256": "24e29e2ab0356b40e5ad18e486a96c1df16096261072658107d51779f2a84f4b",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/first-launch-open-request.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-launch-open-request.json",
+      "bytes": 529,
+      "sha256": "554e6403342a387ad097b4bd96741f649d5ef517f013ea51c927573b0b52f09e",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/restart-open-request.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/restart-open-request.json",
+      "bytes": 449,
+      "sha256": "c4329ad31026707b5261305b2ca0e4e92616bf02dbbe12cfd5a94754f2d5c7f7",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/first-launch-open-initial-timeout.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-launch-open-initial-timeout.json",
+      "bytes": 420,
+      "sha256": "6bb9bdd5291177b97119eb609a37cf32ac49c55f79d442b1bf0a5a150d21de35",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/first-launch-standard-confirmation.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-launch-standard-confirmation.json",
+      "bytes": 3988,
+      "sha256": "830ec9d60b003df81394bc090472fa92e0dad795bf4bf58aa4960bc9b4771892",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/first-launch-pending-copy.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-launch-pending-copy.json",
+      "bytes": 2179,
+      "sha256": "de9297944ec02ec7501aaa36cdaf84d4af8fb37df5d5b13374f259753924a4f6",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/restart-runtime-copy.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/restart-runtime-copy.json",
+      "bytes": 2125,
+      "sha256": "0d1dc6caac5900511086f553ba2347f1a72b0959f373c15c1129ab3e0a790092",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/first-launch-observation.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-launch-observation.json",
+      "bytes": 1151,
+      "sha256": "3bb9ee5ebadadfa8e04887cfbfaaf48951b71eb5efe3bb9ffec82bf999e7a1c3",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/restart-bound-observation.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/restart-bound-observation.json",
+      "bytes": 1151,
+      "sha256": "702916d61f9101f09e032a3e8c9fd8d143a999b1ce74e0cf860dd18ad4944353",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/first-launch-profile.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-launch-profile.json",
+      "bytes": 581,
+      "sha256": "7ed9621d988c1ef178f5372a792834cf374324da1d7cf8ab446a685f4161809e",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/restart-profile.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/restart-profile.json",
+      "bytes": 581,
+      "sha256": "7ed9621d988c1ef178f5372a792834cf374324da1d7cf8ab446a685f4161809e",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/first-normal-exit.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-normal-exit.json",
+      "bytes": 2043,
+      "sha256": "61090eeeb8a90b134056eb3ae3c0c9016b9a61544c35f6fd9e0a34700700d3d7",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/first-normal-exit-kernel.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-normal-exit-kernel.json",
+      "bytes": 147,
+      "sha256": "cb2f71b938e0e3a5ca8d1efc2f4a421693c75c9a855603e82afd74a3fd20ab21",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/first-normal-exit-after.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-normal-exit-after.json",
+      "bytes": 660,
+      "sha256": "0894329413ccc4e5f7a3874f772b0bd79de00d86570a5d73e37dd787e35d84e4",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/restart-normal-exit.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/restart-normal-exit.json",
+      "bytes": 2043,
+      "sha256": "c652b1ea00dad13fbcdec93ca9cd39ff3ca8a3aadbafa5bdf5357e88b985093b",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/restart-normal-exit-kernel.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/restart-normal-exit-kernel.json",
+      "bytes": 147,
+      "sha256": "e57dc3f809a14d6e54c51faf63ca7d9f41573c2d422040cd2685bb6612cc63dd",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "installation/restart-normal-exit-after.json",
+      "kind": "original-ci-installation-receipt",
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/restart-normal-exit-after.json",
+      "bytes": 660,
+      "sha256": "7a0404029dfa4ef60ba827260109773f6c5617cc0f95cbb5e90253ee30d787d3",
+      "originalBytesPreserved": true
+    }
+  ],
+  "originalFileCount": 26,
+  "originalBytes": 31436,
+  "logIdentities": [
+    {
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-c5beef23-release-build.log",
+      "bytes": 36443,
+      "sha256": "60fa8295c8676bad4c246a8fb72e9420cab273f0175e192c12581fe00a55f291",
+      "contentCopied": false,
+      "scope": "Original candidate build/package/notary/verification log identity only."
+    },
+    {
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-c5beef23-prepare.log",
+      "bytes": 4276,
+      "sha256": "df6202cc96be8f27dcde7e943db0acb5ccc931c8f5ee89e28a517f321956f0cf",
+      "contentCopied": false,
+      "scope": "Original candidate build/package/notary/verification log identity only."
+    },
+    {
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-c5beef23-notarize.log",
+      "bytes": 4910,
+      "sha256": "d956070a7ed413ce10a3b6e588f47abc845316fe417786d70e626343f75c0f47",
+      "contentCopied": false,
+      "scope": "Original candidate build/package/notary/verification log identity only."
+    },
+    {
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-c5beef23-verify.log",
+      "bytes": 2336,
+      "sha256": "d7bd75ded651a3fe945d75ec27900b7275f9fad9508897cfb90f994e88283cf4",
+      "contentCopied": false,
+      "scope": "Original candidate build/package/notary/verification log identity only."
+    },
+    {
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/commands.log",
+      "bytes": 10477,
+      "sha256": "c9d4d1665d36fa34d0cd08be955dba91835f4cab0ea67e80aabb436821dc247a",
+      "contentCopied": false,
+      "scope": "CI log identity only; broad process/system-log content is not archived."
+    },
+    {
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-launch-launch-system-log.stdout",
+      "bytes": 36770,
+      "sha256": "eae244433976eebf284376e59f6e3e7ec9d3acfda4feb2cb78183372c5e44604",
+      "contentCopied": false,
+      "scope": "CI log identity only; broad process/system-log content is not archived."
+    },
+    {
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-launch-launch-system-log.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "contentCopied": false,
+      "scope": "CI log identity only; broad process/system-log content is not archived."
+    },
+    {
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-launch-processes.stdout",
+      "bytes": 58427,
+      "sha256": "795cf26e87f8caa7a7b159654887db19fea7d1aa3af59bca1cc86a9d27751584",
+      "contentCopied": false,
+      "scope": "CI log identity only; broad process/system-log content is not archived."
+    },
+    {
+      "sourcePath": "/private/tmp/nearpane-install-c5beef23-46691285569/first-launch-processes.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "contentCopied": false,
+      "scope": "CI log identity only; broad process/system-log content is not archived."
+    }
+  ],
+  "candidateIdentity": {
+    "hostSHA256": "f68a56f241eb4651ee6321365e11f999b288afbb6e7fd5ae25f2a26d45d8f727",
+    "hostBytes": 49162416,
+    "installedCDHash": "468ffd4466cb6fb7aeacf24f9d088b4e587bed37",
+    "teamID": "ZB9D4T66QB",
+    "artifactsReadBackWithoutCopying": [
+      {
+        "name": "Nearpane-0.0.2-107-arm64.dmg",
+        "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/Nearpane-0.0.2-107-arm64.dmg",
+        "bytes": 28637992,
+        "sha256": "75183c81277555743e8e5a377bfb8725cae579ac6fb4526e68982a6bf4f5263f",
+        "copied": false
+      },
+      {
+        "name": "Nearpane-0.0.2-107-arm64.zip",
+        "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/Nearpane-0.0.2-107-arm64.zip",
+        "bytes": 24810708,
+        "sha256": "e59a1f1d4fdb92a6188fa4b3316b6dffde0b6ba90273991cdd21df9c3c4d20ef",
+        "copied": false
+      },
+      {
+        "name": "Nearpane-0.0.2-107-lyrics.zip",
+        "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/Nearpane-0.0.2-107-lyrics.zip",
+        "bytes": 66058,
+        "sha256": "a24d03d18451d6a74f85017b2264f732bc5da6992da3362613dc10b6383f16e2",
+        "copied": false
+      },
+      {
+        "name": "Nearpane-0.0.2-107-riftlet.zip",
+        "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/Nearpane-0.0.2-107-riftlet.zip",
+        "bytes": 284535,
+        "sha256": "92fca4ec61bf3310dff35ad2f1a390627d03e8bb02dedb84e98d7ebcc8cf1916",
+        "copied": false
+      }
+    ],
+    "preStapleAppSubmission": {
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-c5beef232710/Nearpane-0.0.2-107-arm64.zip.pre-staple",
+      "bytes": 24809055,
+      "sha256": "990178b3ad1830febaae949248e00d349ab33cbe1c288769b225cdab4f9b4715",
+      "matchesAppNotaryReceipt": true,
+      "copied": false
+    },
+    "notarizationScope": "App submission, LyricTile archive and DMG; no separate Riftlet notarization is asserted.",
+    "dmgSubmissionScope": "Original receipt retains its pre-staple archiveSHA256; current DMG bytes match stapledSHA256. No retained pre-staple DMG file was independently hashed by this archive task.",
+    "plannedTagsArePublicationProof": false
+  },
+  "ci": {
+    "runID": 46691285569,
+    "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46691285569",
+    "workflow": ".github/workflows/public-release-000.yml",
+    "workflowHead": "4eea5b99f1f4a2ff66f2d3a8a5cfc401bef154b1",
+    "status": "completed",
+    "conclusion": "success",
+    "installationJobID": 142799101899,
+    "installationJobConclusion": "success",
+    "candidateBuildJob": "skipped",
+    "runCreatedAt": "2026-12-01T16:26:58Z",
+    "runUpdatedAt": "2026-12-01T16:34:04Z",
+    "apiObservation": {
+      "runResponseSHA256": "4dac63a80d4c01ed8b9a6494acc2ebcb436955390756b3dfc70ee4eed56adbcb",
+      "jobsResponseSHA256": "3c296b027063fbe9a6ac3cc4027fd7eb5c7f2a6bc45a2fb4220d3430b0b3e1a4",
+      "artifactsResponseSHA256": "1861bc8b9910e8a74d7146dee1472a8cfa5503d8f3d7d2099682c4d590a49afc",
+      "method": "Authenticated read-only gh api; selected metadata preserved here, full API responses not copied."
+    },
+    "artifact": {
+      "id": 15511526513,
+      "name": "Nearpane-0.0.0-clean-install-46691285569",
+      "sizeInBytes": 299950,
+      "expiredAtObservation": false,
+      "serverDigest": "sha256:8fd76e5de29d3af1c912e506041e53bf059dc24c4c580d76e6fc84098b383366",
+      "scope": "Existing workflow artifact label is retained. Actual candidate identity is 0.0.2/107/c5 in the original receipt. Archive task read the supplied extracted directory; it did not independently recompute the downloaded artifact ZIP digest."
+    },
+    "driver": {
+      "revision": "4eea5b99f1f4a2ff66f2d3a8a5cfc401bef154b1",
+      "path": "scripts/acceptance/public-000-install-smoke.py",
+      "sha256": "48552276466a59e841d9a6f505c65fb279a3cb26b40d8fd49570fc2d703ec0f6",
+      "exactGitBlobMatched": true
+    },
+    "environment": {
+      "systemVersion": "Version 26.7.2 (Build 25G332)",
+      "runnerImage": "20261123.0526.1",
+      "homeOverrideUsed": false,
+      "existingAccessibilityPermission": true
+    }
+  },
+  "installationResult": {
+    "status": "PASS_CLEAN_INSTALL_START_RESTART",
+    "checks": {
+      "DeveloperIDStapleGatekeeperAndInstalledSource": "PASS",
+      "GatekeeperEnabledOnRunner": "PASS",
+      "authenticatedFixedAssetBytes": "PASS",
+      "exactStandardAppleFirstOpenConfirmationRequest": "ACCEPTED_OBSERVE_LAUNCH_SEPARATELY",
+      "firstNormalExitAndWriterRelease": "PASS",
+      "noPriorProductState": "PASS",
+      "normalFirstLaunchAndBundledMusicInstallation": "PASS",
+      "restartNormalExitAndWriterRelease": "PASS",
+      "restartProfileAndModulePersistence": "PASS",
+      "usableWindowServerSession": "PASS"
+    },
+    "releaseDecision": "HOLD",
+    "quarantine": {
+      "downloadValue": "0083;6b0ef6aa;NearpaneCI;323E85D1-1804-4A79-A1AD-8405011B261B",
+      "installedAppValue": "0083;6b0ef6aa;NearpaneCI;323E85D1-1804-4A79-A1AD-8405011B261B",
+      "source": "explicit_test_attribute_on_task_download_not_a_browser_download"
+    },
+    "translocatedRuntimeCopies": [
+      {
+        "at": "2026-12-01T16:33:40.771001+00:00",
+        "birthMicros": 349184,
+        "birthSeconds": 1796142786,
+        "build": "107",
+        "cdHash": "468ffd4466cb6fb7aeacf24f9d088b4e587bed37",
+        "fullResourceSealValidated": true,
+        "hostSHA256": "f68a56f241eb4651ee6321365e11f999b288afbb6e7fd5ae25f2a26d45d8f727",
+        "installedPath": "/Users/runner/work/_temp/nearpane-install-1fb912901aa44cf8afd69ca699bf448d/Applications/Nearpane.app",
+        "pid": 1674,
+        "runtimePath": "/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/AE9F2F9C-1479-4D8C-8143-1512604B8303/d/Nearpane.app",
+        "sourceRevision": "c5beef23271085d1608b7901da2d30a40e24465e",
+        "teamID": "ZB9D4T66QB",
+        "translocated": true,
+        "version": "0.0.2"
+      },
+      {
+        "at": "2026-12-01T16:33:48.149181+00:00",
+        "birthMicros": 155822,
+        "birthSeconds": 1796142826,
+        "build": "107",
+        "cdHash": "468ffd4466cb6fb7aeacf24f9d088b4e587bed37",
+        "fullResourceSealValidated": true,
+        "hostSHA256": "f68a56f241eb4651ee6321365e11f999b288afbb6e7fd5ae25f2a26d45d8f727",
+        "installedPath": "/Users/runner/work/_temp/nearpane-install-1fb912901aa44cf8afd69ca699bf448d/Applications/Nearpane.app",
+        "pid": 2455,
+        "runtimePath": "/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/AE9F2F9C-1479-4D8C-8143-1512604B8303/d/Nearpane.app",
+        "sourceRevision": "c5beef23271085d1608b7901da2d30a40e24465e",
+        "teamID": "ZB9D4T66QB",
+        "translocated": true,
+        "version": "0.0.2"
+      }
+    ],
+    "firstOpenInitialTimeoutPreserved": true,
+    "firstOpenConfirmation": "One bound standard Apple Open request; subsequent launch result observed separately.",
+    "firstAndRestartProfileSHA256": "7ed9621d988c1ef178f5372a792834cf374324da1d7cf8ab446a685f4161809e",
+    "profileAndBundledModuleReceiptIdenticalAfterRestart": true,
+    "normalExitKernelStatuses": [
+      0,
+      0
+    ],
+    "productProcessesAbsentAfterBothExits": true,
+    "writerReleaseEvidence": "Original installation receipt plus exact driver checks exclusive flock after kernel exit; no separate lock-state JSON is invented."
+  },
+  "limits": [
+    "One fresh macOS 26.7.2 (build 25G332) Apple-silicon runner; not broad OS qualification.",
+    "Authenticated draft DMG download with explicit test quarantine; no browser or website download tested.",
+    "Read-only mounted DMG copied with ditto into task-owned Applications; no Finder drag installation or global /Applications install claimed.",
+    "Pre-existing runner Accessibility grant; no first-time permission prompt, denial, revocation or reauthorization claim.",
+    "No update or 105-to-107 migration exercised.",
+    "No actual music/QQ, committed screenshots, browser attachment, optional Riftlet download/runtime or complete 18-item release qualification.",
+    "Only process/window existence and profile/module persistence verified; no first-launch visual-polish review inferred."
+  ],
+  "privacy": {
+    "binaryBundlesAndArchivesCopied": false,
+    "screenshotsCopied": false,
+    "broadProcessOrSystemLogContentsCopied": false,
+    "privateMacUserContentCopied": false,
+    "sourceCheckoutEdited": false,
+    "GUIActionsPerformedByArchiveTask": false
+  }
+}

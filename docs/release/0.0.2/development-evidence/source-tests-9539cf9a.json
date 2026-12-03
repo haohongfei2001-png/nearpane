@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "status": "PASS_SCOPED_SOURCE_TESTS",
+  "sourceCommit": "9539cf9ac8ccf39425590b2a2e2cc80302f45e55",
+  "platform": "macOS 27.0 / Swift 6.4 / arm64",
+  "testCount": 305,
+  "suiteCount": 52,
+  "runtimeSeconds": 19.719,
+  "originalLog": {
+    "file": "source-tests-r5.log",
+    "bytes": 108989,
+    "sha256": "c1436e5b94054e269c5af59ad769f24718a0679454649a89919ba77a183dd12c"
+  },
+  "scope": "Source/model and native component tests; not physical product acceptance or release qualification",
+  "finalOutput": "✔ Test run with 305 tests in 52 suites passed after 19.719 seconds."
+}
+

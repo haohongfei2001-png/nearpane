@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-01T17:52:16.813528+00:00",
+  "sourceRevision": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "version": "0.0.2",
+  "build": 107,
+  "candidatePath": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d",
+  "status": "PACKAGE_INTEGRITY_VERIFIED_NOT_RELEASE_QUALIFIED",
+  "releaseDecision": "HOLD",
+  "scope": "Read-only original package validation. Music correction is pending; clean-install dispatch is intentionally deferred.",
+  "artifacts": [
+    {
+      "name": "Nearpane-0.0.2-107-arm64.dmg",
+      "bytes": 28744028,
+      "sha256": "6027a3e2dc7656c9faaa9a9645724ad06c18124440863c10dee81cf5f90a2555"
+    },
+    {
+      "name": "Nearpane-0.0.2-107-arm64.zip",
+      "bytes": 24829981,
+      "sha256": "386612075144cfdc11b9322fabcf32c51f35daea82950921f2560d6a5a938b23"
+    },
+    {
+      "name": "Nearpane-0.0.2-107-lyrics.zip",
+      "bytes": 66054,
+      "sha256": "5357bde1b8768384aef0cbff42312596d5f29c4343879c7abc4a198be76751cf"
+    },
+    {
+      "name": "Nearpane-0.0.2-107-riftlet.zip",
+      "bytes": 284535,
+      "sha256": "47266e65142f22b181de7d373ed96410983830764228b2a08558c59ed65bd912"
+    }
+  ],
+  "host": {
+    "executable": "NearpaneHost",
+    "bytes": 49181648,
+    "sha256": "dc109ab1c3fd54270cbd34a17032f7330788de05e4dce8be7e3b9221b6a79987",
+    "infoSHA256": "1741eebf649f1440937f3c9f7cbc00d765cca6c556a1f8df213c8efdd4834101",
+    "Identifier": "com.holdsnow.nearpane.alpha",
+    "CDHash": "592f18bc47e870425f0bdbc33fcd3b248fca6c8c",
+    "Timestamp": "Dec 2, 2026 at 01:41:04",
+    "TeamIdentifier": "ZB9D4T66QB"
+  },
+  "notary": {
+    "app": {
+      "archiveSHA256": "4db65161371c20e34c53ea1a3f3cec7e8673495443d9d2a2b9951fcde3024be0",
+      "id": "6549446c-b99b-4ac0-8b15-e1819c607163",
+      "message": "Processing complete",
+      "status": "Accepted"
+    },
+    "lyrics": {
+      "archiveSHA256": "5357bde1b8768384aef0cbff42312596d5f29c4343879c7abc4a198be76751cf",
+      "id": "b569acd0-9670-44e2-9edd-6ecec00c2a59",
+      "message": "Processing complete",
+      "status": "Accepted"
+    },
+    "installer": {
+      "archiveSHA256": "aa8e557614882dafbecbb6adb0d6818e0d955c5fbbf3147c88ec1413c28719b5",
+      "id": "baf8848c-650a-434c-bc85-f3bfad6aa5b8",
+      "message": "Processing complete",
+      "stapledSHA256": "6027a3e2dc7656c9faaa9a9645724ad06c18124440863c10dee81cf5f90a2555",
+      "status": "Accepted"
+    }
+  },
+  "preStapleApp": {
+    "bytes": 24828324,
+    "sha256": "4db65161371c20e34c53ea1a3f3cec7e8673495443d9d2a2b9951fcde3024be0",
+    "matchesSubmittedApp": true
+  },
+  "dmgSubmissionScope": "Receipt retains pre-staple archiveSHA256; current final bytes match stapledSHA256. No retained pre-staple DMG was independently hashed.",
+  "finalZIPMatchesAppInfoAndExecutableAndCatalog": true,
+  "checks": [
+    {
+      "command": [
+        "/usr/bin/codesign",
+        "--verify",
+        "--deep",
+        "--strict",
+        "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app"
+      ],
+      "exitCode": 0,
+      "log": "readonly-verification-1.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "/usr/bin/codesign",
+        "--verify",
+        "--deep",
+        "--strict",
+        "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/modules/LyricTile.nearmodule"
+      ],
+      "exitCode": 0,
+      "log": "readonly-verification-2.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "/usr/bin/codesign",
+        "--verify",
+        "--deep",
+        "--strict",
+        "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/modules/Riftlet.nearmodule"
+      ],
+      "exitCode": 0,
+      "log": "readonly-verification-3.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "/usr/bin/xcrun",
+        "stapler",
+        "validate",
+        "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app"
+      ],
+      "exitCode": 0,
+      "log": "readonly-verification-4.txt",
+      "bytes": 105,
+      "sha256": "696451c73441b3b692ee289d65872843dd38944edf17a5f6cea4c13ef1b42992"
+    },
+    {
+      "command": [
+        "/usr/bin/xcrun",
+        "stapler",
+        "validate",
+        "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane-0.0.2-107-arm64.dmg"
+      ],
+      "exitCode": 0,
+      "log": "readonly-verification-5.txt",
+      "bytes": 121,
+      "sha256": "a6f7ea3bf6b738ed7b15112c67caefe2af9f2e13ba0e845af0b84b2dc4ac1760"
+    },
+    {
+      "command": [
+        "/usr/sbin/spctl",
+        "--assess",
+        "--type",
+        "execute",
+        "--verbose=2",
+        "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app"
+      ],
+      "exitCode": 0,
+      "log": "readonly-verification-6.txt",
+      "bytes": 105,
+      "sha256": "951ccd50df18d516d4b159596cec22f5fe6fe42b3de86c9c794359ae718f08d2"
+    },
+    {
+      "command": [
+        "/usr/sbin/spctl",
+        "--assess",
+        "--type",
+        "open",
+        "--context",
+        "context:primary-signature",
+        "--verbose=2",
+        "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane-0.0.2-107-arm64.dmg"
+      ],
+      "exitCode": 0,
+      "log": "readonly-verification-7.txt",
+      "bytes": 121,
+      "sha256": "78dc6a363b8e73b8e8c55be45fbbbffbb29ff3ab066bc65fd73e67c314fe233d"
+    }
+  ],
+  "originalBuildSteps": [
+    {
+      "phase": "release-build",
+      "exitCode": 0,
+      "seconds": 289.24,
+      "log": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-26de1d48-release-build.log",
+      "bytes": 15850,
+      "sha256": "7585872b468ca859e3d2e898daaff245e17fec1feda3412c73680c980fa9f92d"
+    },
+    {
+      "phase": "prepare",
+      "exitCode": 0,
+      "seconds": 23.01,
+      "log": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-26de1d48-prepare.log",
+      "bytes": 4276,
+      "sha256": "363a3e5122335adb1f0161bd4a9ce6885d65697b46973743915d2ba7896d81e7"
+    },
+    {
+      "phase": "notarize",
+      "exitCode": 0,
+      "seconds": 267.49,
+      "log": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-26de1d48-notarize.log",
+      "bytes": 4910,
+      "sha256": "96c6c74e5130f484dd6a3c17685e9bdece54cb1dc2a3fe1b0609a12ef6534148"
+    },
+    {
+      "phase": "verify",
+      "exitCode": 0,
+      "seconds": 1.76,
+      "log": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-26de1d48-verify.log",
+      "bytes": 2336,
+      "sha256": "8189576f555a845ce457a3cd9733f5a536258c34e142a870031dbfb5bb78dd80"
+    }
+  ],
+  "guiActions": false,
+  "sourceCheckoutModified": false,
+  "cleanInstallDispatched": false
+}
