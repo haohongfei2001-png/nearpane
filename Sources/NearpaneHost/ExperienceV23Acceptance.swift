@@ -994,6 +994,13 @@ import RiftletCapture
             try await Task.sleep(for: .milliseconds(60))
             guard delivered > before else { throw Failure("Desktop scroll did not reach the intended production window") }
         }
+        // Legacy wheels have no ended phase. Observe the production quiet-interval
+        // recovery after the final input, using the same actual-visibility predicate.
+        try await Task.sleep(for: .milliseconds(250))
+        if predicate() {
+            try await Task.sleep(for: .milliseconds(200))
+            if predicate() { return }
+        }
         throw Failure("Native scrolling did not reach the required visible warehouse state")
     }
     private static func collectionScroll(_ root: NSView?) -> NSScrollView? {

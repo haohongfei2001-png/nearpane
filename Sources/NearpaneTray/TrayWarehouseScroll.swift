@@ -164,6 +164,8 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         private var wheelActive = false
         private var liveScrollerActive = false
         private var wheelTowardHistory = false
+        private var unphasedWheel = false
+        private var resizedUnphasedViewport = false
         private var settleTimer: Timer?
         private var interacting: Bool { wheelActive || liveScrollerActive }
         private(set) var updating = false
@@ -180,6 +182,8 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             if !wheelActive { wheelTowardHistory = false }
             if !event.phase.isEmpty && event.momentumPhase.isEmpty { cancelSettle() }
             wheelActive = true
+            unphasedWheel = event.phase.isEmpty && event.momentumPhase.isEmpty
+            if !unphasedWheel { resizedUnphasedViewport = false }
             // In the flipped collection AppKit's effective negative delta moves toward
             // older rows. Only use intent to reject elastic rebound at the latest edge.
             // AppKit alone applies movement, system direction and momentum.
@@ -225,6 +229,8 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             wheelActive = false
             liveScrollerActive = false
             wheelTowardHistory = false
+            unphasedWheel = false
+            resizedUnphasedViewport = false
         }
 
         private func scheduleSettle(after delay: TimeInterval = 0.12) {
@@ -241,10 +247,19 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         }
 
         private func settlePosition() {
+            let recoverResizedRange = resizedUnphasedViewport
             cancelScrollInteraction()
             guard let scroll, let module, !scroll.captureActive else { return }
             // A rebound that never entered history must not open the empty row.
             let offset = documentOffset(in: scroll)
+            // A legacy wheel has no ended phase for AppKit to finish a deferred
+            // resize adjustment. Once this burst is quiet, recover only an origin
+            // outside the new document range. Ordinary motion and phased rebound
+            // remain native; this is never a per-event scroll-position rewrite.
+            if recoverResizedRange, abs(scroll.contentView.bounds.minY - offset) > 0.5 {
+                scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
             let browsing = module.browsingWarehouse && offset > 0.5
             if !browsing {
                 module.warehouseScrollAnchor = nil
@@ -333,6 +348,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             // same rows and geometry, the live clip is the user's position.
             let viewportOnly = viewportChanged && !slotsChanged && !geometryChanged && !moduleChanged &&
                 !overflowChanged && !captureTransition && !value.captureActive
+            if viewportOnly && interacting && unphasedWheel { resizedUnphasedViewport = true }
             if viewportOnly, !interacting, let previousGeometry, let saved = anchor,
                let savedOffset = previousGeometry.offset(for: saved), abs(savedOffset - oldOffset) > 0.5 {
                 anchor = previousGeometry.anchor(at: oldOffset)

@@ -19,6 +19,12 @@ struct TrayWarehouseTests {
         }
     }
 
+    private func serviceNativeScroll(for seconds: TimeInterval) {
+        // NSScrollView animation and the coordinator's Timer need a live RunLoop;
+        // suspending the Swift task alone does not service them at their deadlines.
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
+    }
+
     @Test func deadlinesArePerImportAndSettingsRestartWakeDoNotDeleteOrResetThem() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-warehouse-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -150,7 +156,7 @@ struct TrayWarehouseTests {
         #expect(scroll.contentView.bounds.minY == 8)
         sample(0)
         #expect(tray.rowCount == 2) // Momentary contact with latest during a live reversal.
-        try await Task.sleep(for: .milliseconds(300))
+        serviceNativeScroll(for: 0.3)
         #expect(tray.rowCount == 2) // A finger held stationary is still tracking.
         try wheel(-3, touch: 2)
         sample(35)
@@ -161,8 +167,9 @@ struct TrayWarehouseTests {
         sample(0)
         #expect(tray.rowCount == 2) // Inertia at the latest boundary still owns the viewport.
         try wheel(0, momentum: 3)
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(tray.rowCount == 1 && tray.warehouseScrollAnchor == nil)
+        serviceNativeScroll(for: 0.3)
+        #expect(tray.rowCount == 1 && tray.warehouseScrollAnchor == nil,
+                "After momentum end: clipY=\(scroll.contentView.bounds.minY), browsing=\(tray.browsingWarehouse), anchor=\(String(describing: tray.warehouseScrollAnchor))")
 
         layout(height: 52)
         try wheel(-3)
@@ -171,7 +178,7 @@ struct TrayWarehouseTests {
         try wheel(3)
         sample(0)
         #expect(tray.rowCount == 2) // Unphased mouse wheels form a burst.
-        try await Task.sleep(for: .milliseconds(300))
+        serviceNativeScroll(for: 0.3)
         #expect(tray.rowCount == 1)
         // A prospective touch has no scroll lifecycle and must not consume a later
         // direct accessibility action. A tracked scroller has an explicit end.
@@ -185,7 +192,7 @@ struct TrayWarehouseTests {
         sample(0)
         #expect(tray.rowCount == 2)
         coordinator.endedLiveScroll()
-        try await Task.sleep(for: .milliseconds(300))
+        serviceNativeScroll(for: 0.3)
         #expect(tray.rowCount == 1)
         // If the momentum end is delivered to another window, settle after inertia
         // stops. There is deliberately no such timeout for a stationary finger.
@@ -195,7 +202,7 @@ struct TrayWarehouseTests {
         try wheel(2, momentum: 1)
         sample(0)
         #expect(tray.rowCount == 2)
-        try await Task.sleep(for: .milliseconds(400))
+        serviceNativeScroll(for: 0.4)
         #expect(tray.rowCount == 1)
         TrayWarehouseScroll.dismantleNSView(scroll, coordinator: coordinator)
     }
@@ -217,6 +224,128 @@ struct TrayWarehouseTests {
         let empty = TrayWarehouseScrollGeometry(slots: [.camera], cell: geometry.cell,
             gap: 6, padding: 6, compactEntryHeight: 40)
         #expect(empty.documentHeight(viewport: 52, hasOverflow: false) == 52)
+    }
+
+    @Test(arguments: [false, true])
+    func singleExpiredImageRemainsReachableAfterANativeWheelBurst(phased: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-single-image-scroll-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        var now = Date()
+        let original = image(0, at: now)
+        _ = try await store.importAsset(original)
+        let tray = module(root, store: store)
+        tray.visibilityNow = { now }
+        try tray.start(); await tray.connect()
+        defer { tray.stop() }
+        try #require(tray.visibleIDs == [original.id])
+        tray.setScreenshotDisplaySeconds(10)
+        now = now.addingTimeInterval(11)
+        tray.recomputeVisibleScreenshots()
+        try #require(tray.visibleIDs.isEmpty && tray.warehouseRows.count == 1 && tray.rowCount == 1)
+
+        let coordinator = TrayWarehouseScroll.Coordinator()
+        let scroll = TrayWarehouseScroll.CaptureAwareScrollView(frame: NSRect(x: 0, y: 0, width: 240, height: 52))
+        scroll.drawsBackground = false; scroll.borderType = .noBorder
+        scroll.hasVerticalScroller = true; scroll.hasHorizontalScroller = false
+        scroll.autohidesScrollers = true; scroll.scrollerStyle = .overlay
+        scroll.horizontalScrollElasticity = .none; scroll.verticalScrollElasticity = .automatic
+        scroll.contentView = TrayWarehouseScroll.CaptureAwareClipView()
+        scroll.contentView.drawsBackground = false
+        scroll.contentView.postsBoundsChangedNotifications = true
+        let collection = NSCollectionView()
+        collection.backgroundColors = [.clear]; collection.isSelectable = false
+        collection.collectionViewLayout = NSCollectionViewFlowLayout()
+        collection.register(TrayWarehouseScroll.WarehouseItem.self, forItemWithIdentifier: TrayWarehouseScroll.WarehouseItem.identifier)
+        collection.dataSource = coordinator; collection.delegate = coordinator
+        scroll.documentView = collection; coordinator.scroll = scroll
+        // Match production notifications, including movement AppKit applies after
+        // scrollWheel returns. No event is posted to the desktop or user window.
+        for name in [NSScrollView.willStartLiveScrollNotification, NSScrollView.didLiveScrollNotification,
+                     NSScrollView.didEndLiveScrollNotification] {
+            let observer = NotificationCenter.default.addObserver(forName: name, object: scroll, queue: .main) { [weak coordinator] note in
+                let name = note.name
+                MainActor.assumeIsolated {
+                    guard let coordinator, let scroll = coordinator.scroll else { return }
+                    switch name {
+                    case NSScrollView.willStartLiveScrollNotification: coordinator.startedLiveScroll()
+                    case NSScrollView.didEndLiveScrollNotification: coordinator.endedLiveScroll()
+                    default: coordinator.userScrolled(in: scroll)
+                    }
+                }
+            }
+            coordinator.observers.append(observer)
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 144),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(scroll) // The window is never ordered or activated.
+        defer { TrayWarehouseScroll.dismantleNSView(scroll, coordinator: coordinator); window.close() }
+        var height: CGFloat = 0
+        func layoutIfNeeded() {
+            let next: CGFloat = tray.rowCount == 1 ? 52 : 144
+            if height != next {
+                height = next
+                coordinator.update(TrayWarehouseScroll(module: tray, slots: tray.slots,
+                    viewport: NSSize(width: 240, height: height), cell: NSSize(width: 111, height: 63),
+                    columnGap: 6, rowGap: 6, padding: 6, compactEntryHeight: 40,
+                    hasOverflow: tray.hasScrollableOverflow, captureActive: tray.captureSessionActive) { slot, size in
+                        AnyView(Text(String(describing: slot)).lineLimit(1).frame(width: size.width, height: size.height))
+                    }, in: scroll)
+            }
+            scroll.layoutSubtreeIfNeeded(); collection.layoutSubtreeIfNeeded()
+        }
+        func visibleItems() -> Set<String> {
+            layoutIfNeeded()
+            let viewport = collection.convert(scroll.contentView.bounds, from: scroll.contentView)
+            return Set(collection.indexPathsForVisibleItems().compactMap { index -> String? in
+                guard let item = collection.item(at: index), !item.view.isHiddenOrHasHiddenAncestor,
+                      item.view.alphaValue > 0, let identity = item.representedObject as? String else { return nil }
+                let shown = collection.convert(item.view.bounds, from: item.view).intersection(viewport)
+                return !shown.isNull && shown.width > 0.5 && shown.height > 0.5 ? identity : nil
+            })
+        }
+        func wheel(_ delta: Int32, phase: Int64 = 0) throws {
+            let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                                          wheel1: delta, wheel2: 0, wheel3: 0))
+            cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+            let event = try #require(NSEvent(cgEvent: cg))
+            let expectedPhase: NSEvent.Phase = phase == 1 ? .began : phase == 2 ? .changed : phase == 4 ? .ended : []
+            #expect(event.phase == expectedPhase && event.momentumPhase.isEmpty && event.hasPreciseScrollingDeltas)
+            scroll.scrollWheel(with: event)
+            layoutIfNeeded()
+        }
+        let shot = String(describing: TrayContentSlot.shot(original.id))
+        layoutIfNeeded()
+        serviceNativeScroll(for: 0.04)
+        try #require(visibleItems().contains("camera") && !visibleItems().contains(shot))
+        // Reproduce the legacy acceptance burst: one expired image, 52 → 144 pt,
+        // 32 continuous events. The phased case preserves native rebound behavior.
+        for index in 0..<32 {
+            try wheel(-160, phase: phased ? (index == 0 ? 1 : index == 31 ? 4 : 2) : 0)
+            serviceNativeScroll(for: 0.06)
+            layoutIfNeeded()
+        }
+        serviceNativeScroll(for: 0.5)
+        let history = visibleItems()
+        #expect(tray.rowCount == 2 && scroll.contentView.bounds.height == 144)
+        #expect(history.contains(shot) && !history.contains("camera"))
+        #expect(scroll.contentView.bounds.minY <= collection.frame.height - scroll.contentView.bounds.height + 0.5)
+        if phased { try wheel(0, phase: 1); serviceNativeScroll(for: 0.06) }
+        for _ in 0..<32 {
+            try wheel(160, phase: phased ? 2 : 0)
+            serviceNativeScroll(for: 0.06)
+            if visibleItems().contains("camera"), scroll.contentView.bounds.minY <= 0.5 { break }
+        }
+        if phased { try wheel(0, phase: 4) }
+        serviceNativeScroll(for: 0.5)
+        let latest = visibleItems()
+        #expect(latest.contains("camera") && !latest.contains(shot))
+        #expect(tray.rowCount == 1 && scroll.contentView.bounds.height == 52)
+        #expect(tray.warehouseRows.count == 1 && tray.visibleIDs.isEmpty)
+        #expect(try await store.assets(includeUsed: true).count == 1)
+        tray.stop(); await tray.finishStopping()
     }
 
     @Test func arrivalExpiryAndFeedbackPressureKeepTheHistoricalAnchorUntilTheUserScrolls() async throws {
