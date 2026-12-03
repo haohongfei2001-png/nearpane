@@ -25,7 +25,7 @@ def build_workspace(out, execute, reader=None):
                  "-o", str(reader)])
     workspace = out / "CIWorkspace"
     execute(["xcrun", "swiftc", "-parse-as-library", "-D", "SECONDARY_FOCUS_OBSERVER", "-import-objc-header",
-             str(read_only / "include/ReadOnlySpaces.h"), str(HERE / "ci-workspace.swift"),
+             str(read_only / "include/ReadOnlySpaces.h"), str(HERE / "ci-workspace.swift"), str(HERE / "system-space-tiles.swift"),
              str(HERE / "rapid-cursor-readback.swift"), str(HERE.parent / "native-spaces/pair-pointer-cursor.swift"),
              str(HERE.parent / "observe-secondary-space-controls.swift"), str(reader),
              "-framework", "ColorSync", "-o", str(workspace)])
@@ -79,7 +79,7 @@ def build(archive: Path, out: Path, *, controller_only=False, signed_measurement
                         str(header), "-Xcc", "-I" + str(read_only / "include"), "-Xcc", "-I" + str(HERE),
                         str(ROOT / "Sources/NearpaneUI/WallpaperRevealMonitor.swift"), str(HERE / "wallpaper-input-probe.swift"),
                         str(ROOT / "Sources/NearpaneUI/NativeSplitMembership.swift"),
-                        str(source), str(native / "split-picker-geometry.swift"),
+                        str(source), str(HERE / "system-space-tiles.swift"), str(native / "split-picker-geometry.swift"),
                         str(native / "split-picker.swift"), str(HERE.parent / "observe-secondary-space-controls.swift"),
                         str(reader), "-framework", "ColorSync", "-o", str(helper)])
         identifier = "com.holdsnow.nearpane.independent-stage-split-helper"

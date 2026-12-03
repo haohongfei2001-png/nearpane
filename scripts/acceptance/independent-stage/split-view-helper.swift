@@ -62,6 +62,7 @@ private struct SplitRequest: Decodable {
     let fixturePID: pid_t, fixtureBirth: UInt64, fixtureExecutable: String
     let nonce: UUID, numbers: [UInt32], home: UInt64
     let originalSpaces: [UInt64]?
+    let nativeSpace: UInt64?, originalInput: [UInt32]?
     let hostPhase: String?, marker: Int64?, desktopPoint: [Double]?, sourceCenter: [Double]?
 }
 
@@ -249,11 +250,136 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
     }
 }
 
+@MainActor private func visitOriginalSplitSibling(_ r: SplitRequest, root: AXUIElement, source: AXUIElement,
+                                                  screen: CGRect, initial: Object) async -> Object {
+    var result = initial
+    result["route"] = "systemMissionControlOriginalFullscreenTileAXPress"
+    result["nonce"] = r.nonce.uuidString.lowercased()
+    result["fixturePID"] = r.fixturePID; result["fixtureBirth"] = r.fixtureBirth
+    result["numbers"] = r.numbers; result["home"] = r.home
+    guard let native = r.nativeSpace, native > 0, native != r.home, let baseline = r.originalSpaces,
+          baseline.contains(r.home), !baseline.contains(native), let input = r.originalInput, input.count == 5
+    else { result["reason"] = "invalidOriginalVisitScope"; return result }
+    result["nativeSpace"] = native
+    func currentInput() -> [UInt32] {
+        [CGEventType.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .scrollWheel].map {
+            CGEventSource.counterForEventType(.hidSystemState, eventType: $0)
+        }
+    }
+    func unchanged() -> Bool {
+        nativeContext() && fixtureIsCurrent(r) && currentInput() == input && NSEvent.pressedMouseButtons == 0
+    }
+    func placements() -> Bool {
+        guard (NPReadWindowSpacesIncludingHidden(r.numbers[0]) as? [UInt64]) == [r.home],
+              (NPReadWindowSpacesIncludingHidden(r.numbers[1]) as? [UInt64]) == [native],
+              let home = NPReadCatalogSpaceWindowNumbers(r.home) as? [UInt32], let full = NPReadCatalogSpaceWindowNumbers(native) as? [UInt32],
+              home.filter({ $0 == r.numbers[0] }).count == 1, !home.contains(r.numbers[1]),
+              full.filter({ $0 == r.numbers[1] }).count == 1, !full.contains(r.numbers[0]) else { return false }
+        return NPReadCatalogSpaceType(native) == 4
+    }
+    func rootOfOverview(_ dock: OverviewProcess) throws -> AXUIElement? {
+        try dock.verify()
+        let app = AXUIElementCreateApplication(dock.pid)
+        guard AXUIElementSetMessagingTimeout(app, 0.25) == .success else { throw Refusal("unreadableDockTimeout") }
+        let roots = try children(app, named: "mc")
+        guard roots.count <= 1, roots.allSatisfy(dock.owns) else { throw Refusal("ambiguousSignedOverview") }
+        return roots.first
+    }
+    var ownedOverview: AXUIElement?
+    do {
+        let dock = try SystemDock.identity(), before = try CISnapshot.read()
+        guard before.current == r.home, before.active?.type == 0, before.active?.hasUUID == true,
+              before.records.filter({ $0.type == 4 && !baseline.contains($0.id) }).map(\.id) == [native],
+              let index = before.records.firstIndex(where: { $0.id == native && $0.type == 4 }),
+              let original = window(r,index: 0,root: root), CFEqual(original,source),
+              value(source,"AXFullScreen") as? Bool == false,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == r.fixturePID,
+              placements(), unchanged(), try rootOfOverview(dock) == nil else { throw Refusal("originalVisitAdmissionUnconfirmed") }
+        result["orderedManagedSpaces"] = before.records.map { ["id": $0.id, "type": $0.type] as Object }
+        try await Task.sleep(for: .milliseconds(80))
+        guard before.sameScope(try CISnapshot.read()), placements(), unchanged(), try rootOfOverview(dock) == nil else {
+            throw Refusal("originalVisitAdmissionChanged")
+        }
+        let launcher = Process()
+        launcher.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        launcher.arguments = ["-g","-a","/System/Applications/Mission Control.app"]
+        launcher.standardOutput = FileHandle.nullDevice; launcher.standardError = FileHandle.nullDevice
+        try launcher.run()
+        let launchEnd = ProcessInfo.processInfo.systemUptime + 2
+        while launcher.isRunning && ProcessInfo.processInfo.systemUptime < launchEnd { try await Task.sleep(for: .milliseconds(40)) }
+        guard !launcher.isRunning else { launcher.terminate(); throw Refusal("overviewLaunchTimedOut") }
+        guard launcher.terminationStatus == 0 else { throw Refusal("overviewLaunchFailed") }
+        result["overviewLaunched"] = true
+        var previous: CITiles?, retained: CITiles?
+        let openEnd = ProcessInfo.processInfo.systemUptime + 3
+        repeat {
+            guard unchanged(), before.sameScope(try CISnapshot.read()), placements() else { throw Refusal("originalVisitScopeChangedInOverview") }
+            if let overview = try rootOfOverview(dock) {
+                if let observed = ownedOverview, !CFEqual(observed,overview) { throw Refusal("ownedOverviewReplaced") }
+                ownedOverview = overview
+                if let tiles = try? CITiles(before), tiles.bar.dock == dock {
+                    if let old = previous, old.sameObjects(tiles) { retained = tiles; break }
+                    previous = tiles
+                } else { previous = nil }
+            }
+            try await Task.sleep(for: .milliseconds(80))
+        } while ProcessInfo.processInfo.systemUptime < openEnd
+        guard let retained, let overview = ownedOverview, let now = try rootOfOverview(dock), CFEqual(now,overview),
+              before.sameScope(try CISnapshot.read()), retained.sameObjects(try CITiles(before)),
+              placements(), unchanged() else { throw Refusal("exactFullscreenTileUnconfirmed") }
+        let tile = retained.elements[index]
+        try retained.bar.verify(tile)
+        guard supportedPress(tile), value(tile,kAXEnabledAttribute) as? Bool == true else { throw Refusal("originalFullscreenTilePressUnavailable") }
+        result["tileIndex"] = index; result["dockPID"] = dock.pid; result["dockBirth"] = dock.birth
+        result["tileOwnerPID"] = retained.bar.owner.pid; result["tileOwnerBirth"] = retained.bar.owner.birth
+        let error = AXUIElementPerformAction(tile,kAXPressAction as CFString)
+        result["issued"] = true; result["axError"] = error.rawValue
+        guard error == .success else { throw Refusal("originalFullscreenTilePressRejected") }
+        var reads = [Object]()
+        let until = ProcessInfo.processInfo.systemUptime + 4
+        repeat {
+            guard unchanged() else { throw Refusal("inputOrOriginalOwnerChangedAfterTilePress") }
+            let snap = try CISnapshot.read()
+            guard before.display == snap.display, before.records == snap.records else { throw Refusal("originalVisitSpaceRosterChanged") }
+            let overviewClosed = try rootOfOverview(dock) == nil
+            let exactAX = window(r,index: 1,root: root)
+            let actual = liveFrame(r,index: 1)
+            let full = exactAX.flatMap { value($0,"AXFullScreen") as? Bool } == true
+            let whole = actual.map { SplitPickerGeometry.near($0,screen) } == true
+            let visible = snap.current == native && snap.active?.type == 4 && placements() && whole && full && overviewClosed &&
+                NSWorkspace.shared.frontmostApplication?.processIdentifier == r.fixturePID
+            let row: Object = ["uptime":ProcessInfo.processInfo.systemUptime,"current":snap.current,"sibling":r.numbers[1],
+                               "windowFullscreen":full,"wholeVisibleFrame":whole,"overviewClosed":overviewClosed,"verified":visible]
+            result["last"] = row
+            if visible { reads.append(row) } else { reads.removeAll() }
+            if reads.count == 2 {
+                result["arrived"] = true; result["status"] = "OBSERVED"
+                result["verifiedInputAfter"] = input; result["readbacks"] = reads
+                return result
+            }
+            try await Task.sleep(for: .milliseconds(80))
+        } while ProcessInfo.processInfo.systemUptime < until
+        throw Refusal("originalFullscreenTileDidNotReturnTwiceAsCurrentAndVisible")
+    } catch {
+        result["reason"] = (error as? Refusal)?.reason ?? String(describing:error)
+        // Close only this call's own observed overview on the same original
+        // scope. A replacement or any external input must remain untouched.
+        if let ownedOverview, unchanged(), placements(), let dock = try? SystemDock.identity(),
+           let current = try? rootOfOverview(dock), CFEqual(current,ownedOverview) {
+            var actions: CFArray?
+            if AXUIElementCopyActionNames(current,&actions) == .success, (actions as? [String])?.contains(kAXCancelAction) == true {
+                result["ownedOverviewCancelError"] = AXUIElementPerformAction(current,kAXCancelAction as CFString).rawValue
+            }
+        }
+        return result
+    }
+}
+
 @MainActor private func perform(_ r: SplitRequest) async -> Object {
     var result: Object = ["schema": 1, "status": "BLOCKED", "issued": false, "operation": r.operation,
                           "qualificationGranted": false, "physicalGestureClaimed": false]
     func blocked(_ reason: String) -> Object { result["reason"] = reason; return result }
-    guard ["tile", "pair", "cancelPicker", "wallpaperEnter", "wallpaperReturn"].contains(r.operation), r.numbers.count == 2,
+    guard ["tile", "pair", "cancelPicker", "visitOriginalSplitSibling", "wallpaperEnter", "wallpaperReturn"].contains(r.operation), r.numbers.count == 2,
           r.numbers.allSatisfy({ $0 > 0 }), Set(r.numbers).count == 2, r.home > 0 else { return blocked("invalidRequest") }
     guard nativeContext(), NPReadOnlySpacesOpen() == 1, fixtureIsCurrent(r) else { return blocked("nativeContextOrFixtureIdentityUnavailable") }
     guard NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
@@ -263,6 +389,7 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
     let root = AXUIElementCreateApplication(r.fixturePID)
     _ = AXUIElementSetMessagingTimeout(root, 0.12)
     guard let source = window(r, index: 0, root: root) else { return blocked("originalSourceAXWindowUnavailable") }
+    if r.operation == "visitOriginalSplitSibling" { return await visitOriginalSplitSibling(r, root: root, source: source, screen: screenFrame, initial: result) }
     func beforeInput() -> Bool {
         nativeContext() && fixtureIsCurrent(r) && inputCounters() == counters && NSEvent.pressedMouseButtons == 0
     }

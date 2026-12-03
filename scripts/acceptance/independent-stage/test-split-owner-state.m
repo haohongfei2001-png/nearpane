@@ -5,31 +5,6 @@
 
 int main(void) {
     @autoreleasepool {
-        NSArray *before=@[@1,@0,@0,@0,@0],*after=@[@1,@0,@0,@1,@0];
-        NPSplitShortcut posted={.marker=99,.sender=2889,.key=124};
-        splitShortcutPhase(&posted,kCGEventKeyDown,99,2889,124,kCGEventFlagMaskControl,false);
-        NSCAssert(!splitShortcutCounters(before,posted),@"a keyDown alone does not qualify");
-        splitShortcutPhase(&posted,kCGEventKeyUp,99,2889,124,kCGEventFlagMaskControl,false);
-        NSCAssert([splitShortcutCounters(before,posted) isEqual:after],@"both marked phases match the single HID increment");
-        NSCAssert((![splitShortcutCounters(before,posted) isEqual:@[@1,@0,@0,@2,@0]] &&
-                  ![splitShortcutCounters(before,posted) isEqual:@[@1,@0,@0,@1,@1]]),@"another key or wheel is not our event");
-        NSArray *overflow=@[@0,@0,@0,@(UINT32_MAX),@0];
-        NSCAssert(!splitShortcutCounters(overflow,posted),@"ambiguous counter rollover");
-        NPSplitShortcut base={.marker=99,.sender=2889,.key=124},badKey=base;
-        splitShortcutPhase(&badKey,kCGEventKeyDown,98,2889,124,kCGEventFlagMaskControl,false);
-        NSCAssert(badKey.conflict,@"wrong marker");
-        badKey=base;splitShortcutPhase(&badKey,kCGEventKeyDown,99,2890,124,kCGEventFlagMaskControl,false);
-        NSCAssert(badKey.conflict,@"wrong sender");
-        badKey=base;splitShortcutPhase(&badKey,kCGEventKeyDown,99,2889,123,kCGEventFlagMaskControl,false);
-        NSCAssert(badKey.conflict,@"wrong direction");
-        badKey=base;splitShortcutPhase(&badKey,kCGEventKeyUp,99,2889,124,kCGEventFlagMaskControl,false);
-        NSCAssert(badKey.conflict,@"wrong phase order");
-        badKey=base;splitShortcutPhase(&badKey,kCGEventKeyDown,99,2889,124,kCGEventFlagMaskCommand,false);
-        NSCAssert(badKey.conflict,@"wrong modifier");
-        badKey=base;splitShortcutPhase(&badKey,kCGEventKeyDown,99,2889,124,kCGEventFlagMaskControl,true);
-        NSCAssert(badKey.conflict,@"autorepeat");
-        badKey=posted;splitShortcutPhase(&badKey,kCGEventKeyDown,99,2889,124,kCGEventFlagMaskControl,false);
-        NSCAssert(badKey.conflict&&!splitShortcutCounters(before,badKey),@"extra phase");
         NPStageDesktop firstHome={.display={1},.uuid={8},.id=12,.kind=0,.current=1};
         NPStageDesktop full={.display={1},.id=13,.kind=4};
         NPStageDesktop other={.display={1},.uuid={1},.id=1,.kind=0};

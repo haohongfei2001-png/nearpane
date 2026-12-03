@@ -4,10 +4,12 @@
 
 // Isolated system control. Use the same signed-fixture admission and native
 // menu/picker operations as the product harness, without constructing a Host.
-static NSDictionary *nativePickerInput(NSString *operation, NSDictionary *first, NSDictionary *second, NSArray *original) {
+static NSDictionary *nativePickerOperation(NSString *operation, NSDictionary *first, NSDictionary *second, NSArray *original,
+                                           uint64_t native,NSArray *inputCounts) {
     NSString *stem=[outDirectory stringByAppendingPathComponent:[@"native-split-" stringByAppendingString:operation]];
-    NSDictionary *request=@{@"operation":operation,@"nonce":runNonce,@"originalSpaces":original,@"home":@(home.id),@"fixturePID":first[@"pid"],
-        @"fixtureBirth":first[@"birth"],@"fixtureExecutable":first[@"executable"],@"numbers":@[first[@"number"],second[@"number"]]};
+    NSMutableDictionary *request=[@{@"operation":operation,@"nonce":runNonce,@"originalSpaces":original,@"home":@(home.id),@"fixturePID":first[@"pid"],
+        @"fixtureBirth":first[@"birth"],@"fixtureExecutable":first[@"executable"],@"numbers":@[first[@"number"],second[@"number"]]} mutableCopy];
+    if(native&&inputCounts){request[@"nativeSpace"]=@(native);request[@"originalInput"]=inputCounts;}
     NSString *input=[stem stringByAppendingString:@".request.json"],*output=[stem stringByAppendingString:@".result.json"];
     NSString *log=[stem stringByAppendingString:@".stderr.log"];
     if(![[NSJSONSerialization dataWithJSONObject:request options:0 error:NULL] writeToFile:input atomically:YES])return @{};
@@ -27,6 +29,10 @@ static NSDictionary *nativePickerInput(NSString *operation, NSDictionary *first,
         return @{@"reason":@"helperTimedOut",@"childExited":@(!task.running)};
     }
     return task.terminationStatus==0?(readJSON(output)?:@{}):@{@"exit":@(task.terminationStatus)};
+}
+
+static NSDictionary *nativePickerInput(NSString *operation,NSDictionary *first,NSDictionary *second,NSArray *original) {
+    return nativePickerOperation(operation,first,second,original,0,nil);
 }
 
 static id splitAX(NSDictionary *target) {
@@ -165,55 +171,6 @@ static NSDictionary *remainingSplitSibling(NSDictionary *source,NSDictionary *si
              @"fullscreenFrame":@(fullscreenFrame)};
 }
 
-// Listen only to attest the two events from this controller. Replicate no
-// unmarked event payload in the trace; any such activity closes the permit.
-static CGEventRef splitShortcutEvent(CGEventTapProxy proxy,CGEventType type,CGEventRef event,void *context) {
-    (void)proxy;
-    NPSplitShortcut *s=context;
-    if(type!=kCGEventKeyDown&&type!=kCGEventKeyUp){s->conflict=true;return event;}
-    if(!event){s->conflict=true;return event;}
-    int64_t marker=CGEventGetIntegerValueField(event,kCGEventSourceUserData);
-    int64_t sender=CGEventGetIntegerValueField(event,kCGEventSourceUnixProcessID);
-    if(marker!=s->marker||sender!=s->sender){s->conflict=true;return event;}
-    splitShortcutPhase(s,type,marker,sender,CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode),
-        CGEventGetFlags(event),CGEventGetIntegerValueField(event,kCGKeyboardEventAutorepeat)!=0);
-    return event;
-}
-
-static NSArray *postOriginalSplitShortcut(CGKeyCode code,NSArray *before,NSMutableDictionary *receipt) {
-    int64_t marker=(int64_t)(UINT64_C(0x4e50000000000000)|((uint64_t)arc4random_uniform(65536)<<32)|arc4random());
-    NPSplitShortcut s={.marker=marker,.sender=getpid(),.key=code};
-    CGEventMask mask=CGEventMaskBit(kCGEventKeyDown)|CGEventMaskBit(kCGEventKeyUp);
-    CFMachPortRef tap=CGEventTapCreate(kCGSessionEventTap,kCGHeadInsertEventTap,kCGEventTapOptionListenOnly,
-                                      mask,splitShortcutEvent,&s);
-    CFRunLoopSourceRef runSource=tap?CFMachPortCreateRunLoopSource(NULL,tap,0):NULL;
-    receipt[@"sessionListenerCreated"]=@(runSource!=NULL);
-    if(runSource){
-        CFRunLoopAddSource(CFRunLoopGetCurrent(),runSource,kCFRunLoopCommonModes);CGEventTapEnable(tap,true);
-        CGEventSourceRef source=CGEventSourceCreate(kCGEventSourceStatePrivate);
-        if(source)CGEventSourceSetUserData(source,marker);
-        CGEventRef down=source?CGEventCreateKeyboardEvent(source,code,true):NULL;
-        CGEventRef up=source?CGEventCreateKeyboardEvent(source,code,false):NULL;
-        if(down&&up&&CGEventTapIsEnabled(tap)&&[before isEqual:splitHIDCounts()]){
-            CGEventSetFlags(down,kCGEventFlagMaskControl);CGEventSetFlags(up,kCGEventFlagMaskControl);
-            CGEventSetIntegerValueField(down,kCGEventSourceUserData,marker);CGEventSetIntegerValueField(up,kCGEventSourceUserData,marker);
-            CGEventPost(kCGHIDEventTap,down);CGEventPost(kCGHIDEventTap,up);receipt[@"issued"]=@YES;
-            double end=NSProcessInfo.processInfo.systemUptime+.65;
-            do{pump(.015);}while(s.phases<2&&!s.conflict&&NSProcessInfo.processInfo.systemUptime<end);
-        }
-        if(down)CFRelease(down);if(up)CFRelease(up);if(source)CFRelease(source);
-        CGEventTapEnable(tap,false);
-        CFRunLoopRemoveSource(CFRunLoopGetCurrent(),runSource,kCFRunLoopCommonModes);CFRelease(runSource);
-    }
-    if(tap){CFMachPortInvalidate(tap);CFRelease(tap);}
-    NSArray *expected=splitShortcutCounters(before,s),*observed=splitHIDCounts();
-    receipt[@"markedShortcut"]=@{@"senderPID":@(s.sender),@"phases":@(s.phases),@"conflict":@(s.conflict),
-        @"countersAfter":observed,@"expectedCounters":expected?:NSNull.null};
-    return expected&&[expected isEqual:observed]?expected:nil;
-}
-
-// Return to the previously verified sibling's fullscreen Space using one
-// ordinary system shortcut before asking that original window to leave it.
 static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pair,NSArray *original,id ax,
                                                uint64_t half,NSArray *input) {
     NSMutableDictionary *receipt=[@{@"issued":@NO,@"physicalGestureClaimed":@NO,@"arrived":@NO} mutableCopy];
@@ -221,13 +178,21 @@ static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pa
     int code=splitVisitKey(rows,count,home,half);
     NSMutableArray *roster=[NSMutableArray array];
     if(count>0&&count<=512)for(int i=0;i<count;i++)[roster addObject:@{@"id":@(rows[i].id),@"kind":@(rows[i].kind),@"current":@(rows[i].current)}];
-    receipt[@"orderedManagedSpaces"]=roster;receipt[@"key"]=@(code);receipt[@"inputBefore"]=input;
+    receipt[@"orderedManagedSpaces"]=roster;receipt[@"adjacent"]=@(code>=0);receipt[@"inputBefore"]=input;
     int32_t pid=[sibling[@"pid"] intValue];
-    if(code<0||NSScreen.screens.count!=1||!fixtureConsoleAvailable()||!CGPreflightPostEventAccess()||
+    if(code<0||NSScreen.screens.count!=1||!fixtureConsoleAvailable()||
        !ownerMatches(sibling)||NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=pid||
        ![input isEqual:splitHIDCounts()])return receipt;
-    NSArray *postInput=postOriginalSplitShortcut((CGKeyCode)code,input,receipt);
-    if(!postInput)return receipt;
+    NSString *operation=@"visitOriginalSplitSibling";
+    NSDictionary *visit=nativePickerOperation(operation,pair[0],sibling,original,half,input);
+    receipt[@"systemVisit"]=visit;
+    receipt[@"issued"]=@([visit[@"issued"] isEqual:@YES]);
+    NSArray *postInput=visit[@"verifiedInputAfter"];
+    if(![visit[@"operation"] isEqual:operation]||![visit[@"route"] isEqual:@"systemMissionControlOriginalFullscreenTileAXPress"]||
+       ![visit[@"nonce"] isEqual:runNonce.lowercaseString]||![visit[@"fixturePID"] isEqual:sibling[@"pid"]]||
+       ![visit[@"fixtureBirth"] isEqual:sibling[@"birth"]]||![visit[@"numbers"] isEqual:@[pair[0][@"number"],sibling[@"number"]]]||
+       ![visit[@"home"] isEqual:@(home.id)]||![visit[@"nativeSpace"] isEqual:@(half)]||![visit[@"issued"] isEqual:@YES]||
+       ![visit[@"axError"] isEqual:@0]||![visit[@"arrived"] isEqual:@YES]||![input isEqual:postInput])return receipt;
     NSMutableArray *reads=[NSMutableArray array];double end=NSProcessInfo.processInfo.systemUptime+4;
     do {
         NSDictionary *state=splitPhysicalSample(sibling,pair,original,NO);
