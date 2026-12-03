@@ -6,4 +6,6 @@
 
 在单独的 shutdown 中，测试窗 89 归 home 12、关闭，parking 30 成功销毁。原三窗 53、55、56 在 1150.689786–1150.694233 和 1150.878073–1150.910708 两轮均在 home 12 可见且保留原 frame。三个 worker 的末行均为 closed、pendingDrained=true、engineDestroyed=true、owned=0。两夹具退出码均为 0。CI 删除临时普通桌面 12，完整桌面清册与原始清册一致，当前桌面回到 1。黄色恢复、原生分屏、原 Host 崩溃与同资料恢复、新窗接入、窗口关闭、原应用退出的生命周期验收均未执行。
 
+同一 profile 的 `stage-groups-v2.json` 最终保存了 53、55、56 三个单窗组，均无 `activeGroup` 或 `verifiedActive`。可见性账本 `stage-visibility-v1.json` 的 `owned` 为空。拆出的 56 已持久化为独立组，随后选择它的操作未取得单窗可见和精确焦点。上面的 FAIL 包含了这一步。
+
 [原始作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/47089460278) · [成品及 112 份原件的 SHA-256 与运行结论](manifest.json) · [原始日志、收据与构建摘要](raw-evidence.zip)
