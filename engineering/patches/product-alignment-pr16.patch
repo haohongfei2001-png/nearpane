@@ -745,3 +745,15 @@ diff --git a/Sources/NearpaneUI/MainWindowGeneralSettings.swift b/Sources/Nearpa
              Text("需要辅助功能权限来调整普通窗口的位置与大小。关闭时会恢复 Nearpane 调整过且未被你另行移动的窗口。音乐和截图收录不需要这项权限。")
                  .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
              Text(boundary.status).font(.callout).foregroundStyle(.secondary)
+diff --git a/Tests/NearpaneTrayTests/TrayCaptureSessionTests.swift b/Tests/NearpaneTrayTests/TrayCaptureSessionTests.swift
+--- a/Tests/NearpaneTrayTests/TrayCaptureSessionTests.swift
++++ b/Tests/NearpaneTrayTests/TrayCaptureSessionTests.swift
+@@ -168,7 +168,7 @@
+         // Capture retries must neither dismiss it nor authorize attachments.
+         #expect(f.module.beginPress(original) == nil)
+         let attachmentIssue = try #require(f.module.issue)
+-        #expect(attachmentIssue.contains("附加到草稿"))
++        #expect(!attachmentIssue.isEmpty && attachmentIssue != denied && !f.module.mayAttach)
+         permission.granted = false
+         f.controller.submitSelection(f.target)
+         try await until { f.module.issue == denied }
