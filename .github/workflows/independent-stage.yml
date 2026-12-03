@@ -12,6 +12,17 @@ on:
         default: false
   push:
     branches: ['pro/independent-stage-engine-20261126']
+    # Policy and evidence narratives do not change the native candidate. Keep
+    # packaged Markdown, executable fixtures and JSON/ZIP regression inputs live.
+    paths-ignore:
+      - 'AGENTS.md'
+      - 'PRODUCT_CONSTITUTION.md'
+      - 'PRODUCT_DEFINITION.md'
+      - 'README.md'
+      - 'architecture/**/*.md'
+      - 'decisions/**/*.md'
+      - 'design/**/*.md'
+      - 'engineering/**/*.md'
 permissions:
   contents: read
 jobs:
