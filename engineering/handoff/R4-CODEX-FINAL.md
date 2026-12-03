@@ -10,6 +10,8 @@
 
 > 12 月 3 日，工程 Release `95b43b16` 的完整宿主取得 13 次选择双确认。第 14 次为拆组前选择 A1。原 worker 对已隐藏窗口 55 的被动健康读在 AXWindows 下标 0 取窗口号时返回 `-25201`，随后进入只归还状态。原三窗两次回到 home 12、保留原框，两名 worker 和两夹具退出，临时桌面已清理。黄色恢复与后续生命周期此次未执行。修正 `6d034f06` 限于这类列表缺读与已正向核实的原接收者，仍须在原 650 ms 内取得两次完整证明。47089460278 在该源码得到 14 次双确认，拆组前 A1 已通过，此轮未出现前次 AX 错误。随后新 worker 39110 的透明测试窗 89 从 parking 30 归 home 12 时，首次读取仍在 30，原 120 ms 内未取得归属确认。原三窗两读归还，三个 worker 与两夹具退出，CI 原桌面清册恢复。正常产品流程仍为 FAIL，黄色恢复及以后阶段未执行。[失败原件及清理](../verification/independent-stage/product-lifecycle-47084502035/README.md) · [14 次双确认、测试窗超时与清理原件](../verification/independent-stage/product-lifecycle-47089460278/README.md)
 
+12 月 3 日的三次完整宿主作业 47084502035、47089460278、47094177717 实际启动的是各自源码构建的 `NearpaneIndependentStage.app`。三份运行包的标识均为 `com.holdsnow.nearpane.independent-stage-candidate`，版本字段均为 0.0.1（105），且带有工程验收标志。逐包核对了 Host 可执行文件、Info.plist、原进程 PID/birth 和 worker 登记的 Host 路径。其 R4 行为证据按源码 SHA 归档，正式签封 108 的资格另见上方签封与实体记录。[三份实际运行包的身份](../verification/independent-stage/cloud-product-hosts-20261203.json)
+
 ## 12 月 2 日接续
 
 原 PR 已接入 main `5f0ad2d5` 的 V2.4 宪章与视觉裁决。官网和正式更新源均为 0.0.1（105）。PR #40 的 0.0.2（107）已进入候选测试。R4 预设现为 **0.1.0（108）**，冻结器实际读到公开 build 105、待发 build 107。已在 Mac17,3 上创建并从同一 Keychain 项再次打开 108 实体资格公钥。此次 36 项定向 Swift 回归和 15 项发行工具测试通过。[版本清册与模块回归](../verification/independent-stage/release-108-reservation/inventory.json)

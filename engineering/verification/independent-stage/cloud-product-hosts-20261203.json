@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "run": 47084502035,
+      "artifactID": 15708754203,
+      "artifactSHA256": "18226a23b17a1bc41197953aace2db732b4f71eb720350b90bc1c4a189d51f62",
+      "infoPlistPath": "independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Info.plist",
+      "infoPlistSHA256": "a25262fb631a91291de5e001630b54ee17414beeb7b936c08c42823f5fa622be",
+      "hostExecutableSHA256": "f6cac35081990c8a8097da1e75be618573a864cfee141a6072628afe8dd7edee",
+      "bundle": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.independent-stage-candidate",
+        "CFBundleShortVersionString": "0.0.1",
+        "CFBundleVersion": "105",
+        "NearpaneSourceRevision": "95b43b1646ea5219f646796f1ed41d9bca09f466",
+        "NearpaneIndependentStageAcceptance": 1
+      },
+      "host": {
+        "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/MacOS/NearpaneHost",
+        "pid": 35843,
+        "birth": 1796293968736658
+      },
+      "originalLifecycleRecords": [
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-10241b14-e103-4187-b005-80a4499bb2e1.json",
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-20bf9a65-f9a1-4e14-a7c7-01133051f03a.json"
+      ]
+    },
+    {
+      "run": 47089460278,
+      "artifactID": 15712635321,
+      "artifactSHA256": "b01972d8fd78e7e76f6659c8a4286bb964c95583d38266e2067b296d9339e3d0",
+      "infoPlistPath": "independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Info.plist",
+      "infoPlistSHA256": "46646caa2a18d9b7049f7cda88219f721a803391eb6ec0f8a9d523cdf1d38dea",
+      "hostExecutableSHA256": "0b21600fb3a4d42fd095e2c4d7eff8e617e9af6d1c8f0a236a002521c9ea4a12",
+      "bundle": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.independent-stage-candidate",
+        "CFBundleShortVersionString": "0.0.1",
+        "CFBundleVersion": "105",
+        "NearpaneSourceRevision": "6d034f063c5a1386fa6bbade54c014cb8d5ffbfc",
+        "NearpaneIndependentStageAcceptance": 1
+      },
+      "host": {
+        "birth": 1796295793259894,
+        "pid": 38149,
+        "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/MacOS/NearpaneHost"
+      },
+      "originalLifecycleRecords": [
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-673c2705-ebb9-4839-8a30-ce85f9eb4f0b.json",
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-b671ee1f-f681-453a-acb1-6646d57f1375.json",
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-bf65f2e0-a161-4f24-96a6-dcfb29d0cc65.json"
+      ]
+    },
+    {
+      "run": 47094177717,
+      "artifactID": 15713497429,
+      "artifactSHA256": "502c318399eac4a7030a83c2897f1dd696d46cc3632c0286153ee6c4e428f86d",
+      "infoPlistPath": "independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Info.plist",
+      "infoPlistSHA256": "6721bf9d266cae64474f77729cba82ceb3505067e5c80bb3e8f2392a9d090710",
+      "hostExecutableSHA256": "01ef9bcaab37c14c248238807c82edecaf3612122ba387fc084429111dcbbc1a",
+      "bundle": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.independent-stage-candidate",
+        "CFBundleShortVersionString": "0.0.1",
+        "CFBundleVersion": "105",
+        "NearpaneSourceRevision": "ee1426f4bbedb2bde65cfeab6c634a29a71f6bfe",
+        "NearpaneIndependentStageAcceptance": 1
+      },
+      "host": {
+        "birth": 1796297769085608,
+        "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/MacOS/NearpaneHost",
+        "pid": 39408
+      },
+      "originalLifecycleRecords": [
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-2896b7b3-6334-4f66-b7ce-576a76013835.json",
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-4b45cfc6-cce9-405d-af83-94db1e693fca.json",
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-74aff2ba-561b-4d57-878a-ed6bf3704b61.json",
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-e8a20cd0-3b80-490c-a1bd-045b097c1d90.json"
+      ]
+    }
+  ]
+}
