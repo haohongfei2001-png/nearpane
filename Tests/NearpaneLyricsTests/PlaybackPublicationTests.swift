@@ -80,10 +80,14 @@ struct PlaybackPublicationTests {
         await controller.stop()
     }
 
-    @Test func initialCensusDoesNotInventPlaybackOrderFromObservationOrder() async throws {
+    @Test(arguments: [false, true])
+    func aCensusDoesNotInventPlaybackOrderFromObservationOrder(afterExistingPlayer: Bool) async throws {
         var selected: [PlayerID?] = []
         for reversed in [false, true] {
             let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) })
+            if afterExistingPlayer {
+                await controller.receiveVerificationObservation(observation(player: .netease, state: .playing, position: 42_000))
+            }
             let initial = [observation(state: .playing, position: 42_000),
                            observation(player: .spotify, state: .playing, position: 12_000)]
             await controller.receiveVerificationObservations(reversed ? Array(initial.reversed()) : initial)

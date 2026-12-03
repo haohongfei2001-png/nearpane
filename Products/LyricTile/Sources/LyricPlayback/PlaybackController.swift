@@ -27,7 +27,7 @@ public actor PlaybackController {
     private var errors: [PlayerID: PlaybackError] = [:]
     private var due: [PlayerID: TimeInterval] = [:]
     private var lastPlayingTransition: [PlayerID: UInt64] = [:]
-    private var newProcessAwaitingObservation: Set<PlayerID> = []
+    private var newProcessAwaitingObservation: [PlayerID: UInt64] = [:]
     private var transitionCounter: UInt64 = 0
     private var tracker = PlaybackSelectionTracker()
     private var currentSource: MediaRemotePayload?
@@ -93,12 +93,10 @@ public actor PlaybackController {
 
     func receiveVerificationObservations(_ values: [PlayerObservation]) async {
         precondition(loopTask == nil && observer == nil && streamTask == nil)
-        let hadProcesses = !processes.isEmpty
+        let newPlayers = Set(values.filter { processes[$0.process.player] != $0.process }.map { $0.process.player })
+        prepareForNewProcesses(newPlayers)
         for observation in values {
             let process = observation.process
-            if processes[process.player] != process {
-                prepareForNewProcess(process.player, afterExistingProcesses: hadProcesses)
-            }
             processes[process.player] = process
         }
         for observation in values { accept(observation) }
@@ -275,12 +273,9 @@ public actor PlaybackController {
         for id in ambiguous { found.removeValue(forKey: id); observations.removeValue(forKey: id) }
         for id in PlayerID.allCases where found[id] == nil {
             observations.removeValue(forKey: id); errors.removeValue(forKey: id); due.removeValue(forKey: id)
-            lastPlayingTransition.removeValue(forKey: id); newProcessAwaitingObservation.remove(id)
+            lastPlayingTransition.removeValue(forKey: id); newProcessAwaitingObservation.removeValue(forKey: id)
         }
-        let hadProcesses = !processes.isEmpty
-        for (id, process) in found where processes[id] != process {
-            prepareForNewProcess(id, afterExistingProcesses: hadProcesses)
-        }
+        prepareForNewProcesses(Set(found.filter { processes[$0.key] != $0.value }.map(\.key)))
         processes = found
         for id in ambiguous { errors[id] = .ambiguousSession }
         let hasRemote = preferred?.usesAppleEvents != true && found.keys.contains { !$0.usesAppleEvents }
@@ -370,26 +365,32 @@ public actor PlaybackController {
         return value
     }
 
-    private func prepareForNewProcess(_ id: PlayerID, afterExistingProcesses: Bool) {
-        observations.removeValue(forKey: id); due[id] = 0; errors.removeValue(forKey: id)
-        lastPlayingTransition.removeValue(forKey: id)
+    private func prepareForNewProcesses(_ ids: Set<PlayerID>) {
+        guard !ids.isEmpty else { return }
         // A whole initial census has no observed start order. Only a process
-        // appearing after that census gets a first-play transition; dictionary
-        // iteration/polling order must not invent which initial app started last.
-        if afterExistingProcesses { newProcessAwaitingObservation.insert(id) }
-        else { newProcessAwaitingObservation.remove(id) }
+        // appearing later gets a first-play transition. New peers in one census
+        // share a rank: dictionary/polling order cannot invent their start order.
+        let rank: UInt64?
+        if processes.isEmpty { rank = nil }
+        else { transitionCounter &+= 1; rank = transitionCounter }
+        for id in ids {
+            observations.removeValue(forKey: id); due[id] = 0; errors.removeValue(forKey: id)
+            lastPlayingTransition.removeValue(forKey: id)
+            newProcessAwaitingObservation[id] = rank
+        }
     }
 
     private func accept(_ incoming: PlayerObservation) {
         let id = incoming.process.player
         let previous = observations[id]
-        let newProcess = newProcessAwaitingObservation.remove(id) != nil
+        let firstPlaybackRank = newProcessAwaitingObservation.removeValue(forKey: id)
         let continuous = PlaybackObservationContinuity.merging(incoming, with: observations[id])
         let observation = qualifications.applying(to: continuous, systemBuild: systemBuild)
         if observation.state == .playing, observation.hasRecording,
-           previous?.state != .playing || previous?.hasRecording != true,
-           previous != nil || newProcess {
-            transitionCounter &+= 1; lastPlayingTransition[id] = transitionCounter
+           previous?.state != .playing || previous?.hasRecording != true {
+            if previous != nil {
+                transitionCounter &+= 1; lastPlayingTransition[id] = transitionCounter
+            } else if let firstPlaybackRank { lastPlayingTransition[id] = firstPlaybackRank }
         }
         observations[id] = observation; errors.removeValue(forKey: id)
     }
