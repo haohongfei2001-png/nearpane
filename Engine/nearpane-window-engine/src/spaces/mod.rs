@@ -69,6 +69,7 @@ enum Why {
     ProbeFocus,
     AXCannotComplete,
     MinimizedFocus,
+    ListedWindowNumberUnavailable,
 }
 #[derive(Clone, Copy, Debug)]
 struct Fault(u32, Why);
@@ -1350,7 +1351,14 @@ impl<P: Platform> State<P> {
                 Ok(())
             })();
             match sample {
-                Err(fault @ Fault(_, Why::AXCannotComplete)) => {
+                Err(fault @ Fault(_, Why::ListedWindowNumberUnavailable)) if unavailable.is_none() => {
+                    // Only passive health may resample this specific failed list.
+                    // Both full reads must fit the original tick, without further misses.
+                    trace_fault("health-listed-window-number-unavailable", lease, parking, fault);
+                    unavailable = Some(fault);
+                }
+                Err(fault @ Fault(_, Why::AXCannotComplete))
+                    if !matches!(unavailable, Some(Fault(_, Why::ListedWindowNumberUnavailable))) => {
                     // AppKit's minimize animation can temporarily stop answering
                     // AX for a different, already hidden window in the same app.
                     // Retry only this absent transport observation, on the original
@@ -1360,7 +1368,7 @@ impl<P: Platform> State<P> {
                     trace_fault("health-ax-unavailable", lease, parking, fault);
                     if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
                         eprintln!("{{\"event\":\"spacesHealthReadUnavailable\",\"window\":{},\"pid\":{},\"parking\":{parking},\"elapsedMS\":{},\"budgetMS\":{}}}",
-                            lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),AX_UNAVAILABLE_RECOVERY_BUDGET.as_millis());
+                            lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),deadline.0.saturating_duration_since(now).as_millis());
                     }
                     unavailable = Some(fault);
                     confirmed = 0;
@@ -1371,7 +1379,7 @@ impl<P: Platform> State<P> {
                     if confirmed == 2 {
                         if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
                             eprintln!("{{\"event\":\"spacesHealthReadRecovered\",\"window\":{},\"pid\":{},\"completeObservations\":2,\"elapsedMS\":{},\"budgetMS\":{}}}",
-                                lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),AX_UNAVAILABLE_RECOVERY_BUDGET.as_millis());
+                                lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),deadline.0.saturating_duration_since(now).as_millis());
                         }
                         break Ok(());
                     }

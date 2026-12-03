@@ -479,6 +479,7 @@ typedef struct {
     AXUIElementRef original;
     BOOL unavailable;
     BOOL rejected;
+    BOOL listedNumberUnavailable;
 } NPBindingRead;
 typedef struct {
     BOOL enabled, completed;
@@ -575,8 +576,36 @@ static AXUIElementRef boundWindowWithOrigin(uint32_t n,int32_t pid,uint64_t star
         phase="listed-window-type";error=kAXErrorSuccess;
         BOOL valid=item && CFGetTypeID(item)==AXUIElementGetTypeID();
         if(valid){phase="listed-window-pid";error=AXUIElementGetPid(item,&owner);valid=error==kAXErrorSuccess && owner==pid;}
-        if(valid){phase="listed-window-number";error=number(item,&id);valid=error==kAXErrorSuccess;}
-        if(!valid){bindingFailure(read,n,pid,phase,error,(long long)j,(long long)id);complete=NO;break;}
+        BOOL verifiedOriginalOnMissingNumber=NO;
+        if(valid){
+            phase="listed-window-number";error=number(item,&id);valid=error==kAXErrorSuccess;
+            if(error==kAXErrorIllegalArgument && id==0 && read && !read->listedNumberUnavailable && retainedOffscreen &&
+               retainedOffscreen==read->original && !allowMinimized) {
+                // This list item has the original PID, but no window number. Only a
+                // separately identified retained receiver can qualify the failed
+                // scan for a fresh observation. It cannot complete this scan.
+                pid_t originalPID=0;CGWindowID originalNumber=0;
+                AXError ownerError=AXUIElementGetPid(retainedOffscreen,&originalPID);
+                BOOL numberAttempted=ownerError==kAXErrorSuccess && originalPID==pid;
+                AXError originalError=numberAttempted ? number(retainedOffscreen,&originalNumber) : kAXErrorSuccess;
+                uint64_t closingBirth=birth(pid);
+                verifiedOriginalOnMissingNumber=numberAttempted && originalError==kAXErrorSuccess &&
+                    originalNumber==n && closingBirth==started;
+                if(getenv("NP_SPACES_LAUNCH_TRACE"))
+                    fprintf(stderr,"{\"event\":\"spacesListedWindowNumberFailure\",\"pid\":%d,\"birth\":%llu,\"window\":%u,\"index\":%ld,\"listedIsOriginal\":%s,\"listedNumberError\":%d,\"retainedPIDError\":%d,\"retainedPID\":%d,\"retainedNumberAttempted\":%s,\"retainedNumberError\":%d,\"retainedNumber\":%u,\"closingBirth\":%llu}\n",
+                        pid,(unsigned long long)started,n,(long)j,CFEqual(item,retainedOffscreen)?"true":"false",(int)error,
+                        (int)ownerError,originalPID,numberAttempted?"true":"false",(int)originalError,originalNumber,(unsigned long long)closingBirth);
+            }
+        }
+        if(!valid){
+            bindingFailure(verifiedOriginalOnMissingNumber?NULL:read,n,pid,phase,error,(long long)j,(long long)id);
+            complete=NO;
+            if(!verifiedOriginalOnMissingNumber)break;
+            // Keep looking for an observed replacement or a second failed item
+            // in this same list. Either rules out a one-item resample.
+            read->listedNumberUnavailable=YES;
+            continue;
+        }
         if(id!=n)continue;
         if(found && !CFEqual(found,item)){
             bindingFailure(read,n,pid,"conflicting-target",kAXErrorSuccess,(long long)j,0);complete=NO;break;
@@ -670,7 +699,7 @@ int32_t np_stage_check_bound_status(void *handle,uint32_t n,int32_t pid,uint64_t
     if(!current) {
         // Missing transport evidence never overrides an observed replacement,
         // invalid attribute or changed process. Boolean writer checks stay separate.
-        return read.unavailable && !read.rejected && birth(pid)==started ? kAXErrorCannotComplete : 0;
+        return np_stage_binding_failure_status(birth(pid)==started,read.rejected,read.unavailable,read.listedNumberUnavailable);
     }
     BOOL ok=CFEqual((CFTypeRef)handle,current);CFRelease(current);return ok?1:0;
 }

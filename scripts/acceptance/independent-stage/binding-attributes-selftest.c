@@ -20,6 +20,16 @@ static bool decoded(CFArrayRef values, AXError batch, CFIndex index, CFTypeID ty
 }
 
 int main(void) {
+    check("one failed listed number with the original receiver requests a new read",
+          np_stage_binding_failure_status(true,false,false,true)==kAXErrorIllegalArgument);
+    check("a conflicting member in the same incomplete list wins",
+          np_stage_binding_failure_status(true,true,false,true)==0);
+    check("a second failed field in the partial list is not the single observed miss",
+          np_stage_binding_failure_status(true,false,true,true)==0);
+    check("a replaced process cannot request an original receiver resample",
+          np_stage_binding_failure_status(false,false,false,true)==0);
+    check("the existing transport result keeps its own error",
+          np_stage_binding_failure_status(true,false,true,false)==kAXErrorCannotComplete);
     CFTypeID string = CFStringGetTypeID(), boolean = CFBooleanGetTypeID();
     CFArrayRef values = four(kAXWindowRole, kAXStandardWindowSubrole, kCFBooleanFalse, kCFBooleanFalse);
     check("role is borrowed without changing identity", decoded(values, kAXErrorSuccess, 0, string, kAXWindowRole, kAXErrorSuccess));

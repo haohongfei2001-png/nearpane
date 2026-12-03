@@ -21,4 +21,13 @@ static inline NPStageBindingValue np_stage_binding_value(CFArrayRef values, AXEr
     }
     return (NPStageBindingValue){value,CFGetTypeID(value)==expected?kAXErrorSuccess:kAXErrorFailure};
 }
+
+/* A partial list can only qualify a fresh observation. Any independent
+ * rejection, another failed field or changed generation keeps it invalid. */
+static inline int32_t np_stage_binding_failure_status(bool sameBirth, bool rejected,
+                                                       bool unavailable, bool missingListedNumber) {
+    if(!sameBirth || rejected)return 0;
+    if(missingListedNumber)return unavailable ? 0 : kAXErrorIllegalArgument;
+    return unavailable ? kAXErrorCannotComplete : 0;
+}
 #endif

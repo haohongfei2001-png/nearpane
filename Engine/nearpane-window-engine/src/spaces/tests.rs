@@ -126,6 +126,7 @@ struct Fake {
     pending_cannot_complete_return_reads: Cell<u32>,
     return_binding_read_cost: Duration,
     return_binding_observations: Cell<u32>,
+    binding_faults: RefCell<VecDeque<Why>>,
     cannot_complete_minimized_reads: Cell<u32>,
     cannot_complete_read_cost: Duration,
     surface_read_cost: Duration,
@@ -537,6 +538,7 @@ impl Platform for Fake {
         if !((t.2 == *lease && !t.3) || (*lease as u32 == w.number && *lease >> 32 == t.2)) {
             return Err(unknown(Why::Identity));
         }
+        if let Some(fault) = self.binding_faults.borrow_mut().pop_front() { return Err(unknown(fault)); }
         let unavailable = self.pending_cannot_complete_return_reads.get();
         if unavailable > 0 {
             self.pending_cannot_complete_return_reads.set(unavailable - 1);
@@ -1131,6 +1133,45 @@ fn passive_health_slot_preparation_still_spends_the_original_deadline() {
         assert_eq!(state.sys.moved.len(), writes);
         assert_eq!(state.sys.destroyed.len(), destroyed);
     }
+}
+
+#[test]
+fn passive_listed_window_number_failure_requires_two_complete_original_health_samples() {
+    use Why::{AXCannotComplete, Identity, ListedWindowNumberUnavailable as Listed};
+    for (faults, cost, passes, reads) in [
+        (vec![Listed], 0, true, 5), (vec![Listed, Listed], 0, false, 2),
+        (vec![Listed, Identity], 0, false, 2), (vec![Listed, AXCannotComplete], 0, false, 2),
+        (vec![AXCannotComplete, Listed], 0, false, 2), (vec![Listed], 140, false, 5),
+    ] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        let window = state.sys.windows[&1].0;
+        let original = (state.owned[&window].lease, state.owned[&window].witness);
+        let writes = state.sys.moved.len();
+        state.sys.return_binding_observations.set(0);
+        state.sys.binding_faults = RefCell::new(faults.into());
+        state.sys.surface_read_cost = Duration::from_millis(cost);
+        state.observe_health();
+        assert_eq!(!state.failed, passes);
+        assert_eq!(state.sys.return_binding_observations.get(), reads);
+        assert_eq!((state.owned[&window].lease, state.owned[&window].witness), original);
+        assert_eq!(state.sys.moved.len(), writes);
+    }
+}
+
+#[test]
+fn command_health_does_not_retry_an_unavailable_listed_window_number() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+    let writes = state.sys.moved.len();
+    state.sys.binding_faults.borrow_mut().push_back(Why::ListedWindowNumberUnavailable);
+    state.sys.return_binding_observations.set(0);
+    let result = state.run(&request(1, HEALTH, 3), &guard);
+    assert_eq!((result.status, result.detail), (UNKNOWN, Why::ListedWindowNumberUnavailable as u32));
+    assert_eq!(state.sys.return_binding_observations.get(), 1);
+    assert_eq!(state.sys.moved.len(), writes);
 }
 
 #[test]

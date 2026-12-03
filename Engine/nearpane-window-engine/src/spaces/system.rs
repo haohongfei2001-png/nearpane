@@ -227,7 +227,13 @@ mod mac {
                     eprintln!("{{\"event\":\"spacesWindowObservation\",\"phase\":\"retained-binding\",\"window\":{},\"pid\":{},\"bindingValid\":{},\"bindingStatus\":{},\"onscreen\":{}}}",
                         w.number,w.pid,binding == 1,binding,on_screen);
                 }
-                return Err(unknown(if binding == -25204 && !fixture_mismatch { Why::AXCannotComplete } else { Why::Identity }));
+                let reason = match binding {
+                    -25204 if !fixture_mismatch => Why::AXCannotComplete,
+                    -25201 if !fixture_mismatch && !observed.visible && matches!(lease, Witness::Document(_)) =>
+                        Why::ListedWindowNumberUnavailable,
+                    _ => Why::Identity,
+                };
+                return Err(unknown(reason));
             }
             timing.completed();
             Ok(observed)
