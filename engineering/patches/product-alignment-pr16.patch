@@ -305,10 +305,9 @@ index 71d773e..89ab2eb 100644
      private let makeInteractiveCapture: @MainActor (URL) -> any TrayInteractiveCapture
      private var selectedCapture: TrayCapture?
 diff --git a/Tests/NearpaneTrayTests/DomainTests.swift b/Tests/NearpaneTrayTests/DomainTests.swift
-index 2efb236..6d01a08 100644
 --- a/Tests/NearpaneTrayTests/DomainTests.swift
 +++ b/Tests/NearpaneTrayTests/DomainTests.swift
-@@ -1024,8 +1024,9 @@ extension TrayDomainTests {
+@@ -1024,8 +1024,9 @@
              let tray = module(store)
              try tray.start()
              await tray.connect()
@@ -320,7 +319,7 @@ index 2efb236..6d01a08 100644
              let pressRow = try #require(tray.rows.first)
              let press = try #require(tray.beginPress(pressRow))
              await tray.finishPress(press)
-@@ -1034,7 +1035,7 @@ extension TrayDomainTests {
+@@ -1034,7 +1035,7 @@
              let expected: String
              switch outcome {
              case .unknown: expected = "结果未知"
@@ -329,7 +328,7 @@ index 2efb236..6d01a08 100644
              case .verifiedReady: expected = "已附加到草稿"
              default: expected = "附加失败"
              }
-@@ -1201,7 +1202,7 @@ extension TrayDomainTests {
+@@ -1201,7 +1202,7 @@
              state = result
              await first.authorizeAttachments()
              #expect(first.attachmentAccessNotice?.contains(reason) == true)
@@ -338,7 +337,7 @@ index 2efb236..6d01a08 100644
          }
          state = .granted
          await first.authorizeAttachments()
-@@ -1212,9 +1213,9 @@ extension TrayDomainTests {
+@@ -1212,9 +1213,9 @@
          first.stop(); await first.finishStopping()
          let before = checks, next = try module()
          try next.start(); await next.connect()
@@ -350,7 +349,7 @@ index 2efb236..6d01a08 100644
          #expect(next.mayAttach && next.attachmentAccessNotice == nil)
          await next.disableAttachments()
          #expect(!next.savedAttachmentConsent && !next.mayAttach && pins == 0)
-@@ -1222,7 +1223,70 @@ extension TrayDomainTests {
+@@ -1222,7 +1223,71 @@
          next.stop(); await next.finishStopping()
      }
  
@@ -409,7 +408,8 @@ index 2efb236..6d01a08 100644
 +
 +        // The original press is finished. Only this new physical choice can
 +        // resolve a destination and start one attachment operation.
-+        let fresh = try #require(tray.beginPress(try #require(tray.rows.first)))
++        let freshRow = try #require(tray.rows.first)
++        let fresh = try #require(tray.beginPress(freshRow))
 +        await tray.finishPress(fresh)
 +        #expect(pins == (initiallyDisabled ? 1 : 2))
 +        #expect(await transport.appends == 1)
@@ -422,7 +422,7 @@ index 2efb236..6d01a08 100644
          let dir = root()
          defer { try? FileManager.default.removeItem(at: dir) }
          let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
-@@ -1235,7 +1299,10 @@ extension TrayDomainTests {
+@@ -1235,7 +1300,10 @@
                        }, notify: change, report: report)
          }
          try tray.start(); await tray.connect()
@@ -434,7 +434,7 @@ index 2efb236..6d01a08 100644
          var entry = entered.stream.makeAsyncIterator()
          _ = try #require(await entry.next())
          await tray.disableAttachments()
-@@ -1247,7 +1314,7 @@ extension TrayDomainTests {
+@@ -1247,7 +1315,7 @@
          tray.stop(); await tray.finishStopping()
      }
  
@@ -443,7 +443,7 @@ index 2efb236..6d01a08 100644
          let dir = root()
          defer { try? FileManager.default.removeItem(at: dir) }
          let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
-@@ -1271,13 +1338,15 @@ extension TrayDomainTests {
+@@ -1271,13 +1339,15 @@
          #expect(tray.beginPress(row) == nil && !tray.mayAttach && tray.savedAttachmentConsent)
          #expect(tray.attachmentAccessNotice?.contains("系统设置") == true)
          await tray.finishPress(held)

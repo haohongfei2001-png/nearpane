@@ -1277,7 +1277,8 @@ extension TrayDomainTests {
 
         // The original press is finished. Only this new physical choice can
         // resolve a destination and start one attachment operation.
-        let fresh = try #require(tray.beginPress(try #require(tray.rows.first)))
+        let freshRow = try #require(tray.rows.first)
+        let fresh = try #require(tray.beginPress(freshRow))
         await tray.finishPress(fresh)
         #expect(pins == (initiallyDisabled ? 1 : 2))
         #expect(await transport.appends == 1)
