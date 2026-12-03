@@ -16,6 +16,8 @@
 
 > `e7aab954` 在标准托管 Mac 完成组合、拆分和 15 次选择双确认，黄色最小化已正式退休。第 16 次恢复实按已进入 Host。随后对原 Dock 367 的两个注册查询均为空，原 AX 接收者仍匹配。系统接管后，各窗归还与临时资源清理通过。全屏焦点组恢复和后续生命周期此次未执行。[原始 Dock 读数、实按与归还](../verification/independent-stage/product-lifecycle-47101364820/README.md)
 
+**12 月 3 日，`646e9114` 正式产品链**。15 次选择及组合拆分通过。原黄色 #52 仍在 home 12 原生最小化，未取得独立可见归还，产品收尾为 UNKNOWN。原应用 unhide 后，读原 Finder 的 AXFrontmost 返回 -25204；原 worker 此时尚未移动 #52 或清除最小化。另两窗、三个 worker 和 CI 临时桌面已归还。原 Host 重启和后续窗口生命周期未执行。[逐窗原件与失败时序](../verification/independent-stage/product-lifecycle-47108389875/README.md)
+
 ## 12 月 2 日接续
 
 原 PR 已接入 main `5f0ad2d5` 的 V2.4 宪章与视觉裁决。官网和正式更新源均为 0.0.1（105）。PR #40 的 0.0.2（107）已进入候选测试。R4 预设现为 **0.1.0（108）**，冻结器实际读到公开 build 105、待发 build 107。已在 Mac17,3 上创建并从同一 Keychain 项再次打开 108 实体资格公钥。此次 36 项定向 Swift 回归和 15 项发行工具测试通过。[版本清册与模块回归](../verification/independent-stage/release-108-reservation/inventory.json)
