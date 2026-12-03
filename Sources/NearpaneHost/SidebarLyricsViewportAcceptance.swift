@@ -49,8 +49,15 @@ enum SidebarLyricsViewportAcceptance {
         content.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
         let viewport = panel.convertToScreen(clip.convert(clip.bounds, to: nil))
         let after = accessibility(in: panel, around: clip)
+        let identifiedProgress = after.filter { $0.role == "AXSlider" && $0.identifier == "lyric-track-position" }
+        // macOS 26 may expose the backing NSSlider without SwiftUI's AX
+        // metadata. Accept only the unique native slider owned by this exact
+        // lyric document, never an arbitrary slider elsewhere in the panel.
+        let progressCandidates = identifiedProgress.isEmpty
+            ? after.filter { $0.role == "AXSlider" && $0.nativeLyricDescendant }
+            : identifiedProgress
         guard let playback = after.first(where: { $0.identifier == "lyric-playback-toggle" && $0.role == "AXButton" }),
-              let progress = after.first(where: { $0.role == "AXSlider" && $0.identifier == "lyric-track-position" }),
+              progressCandidates.count == 1, let progress = progressCandidates.first,
               viewport.insetBy(dx: -1, dy: -1).contains(playback.frame),
               viewport.insetBy(dx: -1, dy: -1).contains(progress.frame),
               playback.frame.width >= 29 && playback.frame.height >= 29,
@@ -141,9 +148,11 @@ enum SidebarLyricsViewportAcceptance {
         let identifier, label, role: String
         let frame: NSRect
         let enabled: Bool?
+        let nativeLyricDescendant: Bool
         var json: [String: Any] {
             ["identifier": identifier, "label": label, "role": role,
-             "frame": NSStringFromRect(frame), "enabled": enabled.map { $0 as Any } ?? NSNull()]
+             "frame": NSStringFromRect(frame), "enabled": enabled.map { $0 as Any } ?? NSNull(),
+             "nativeLyricDescendant": nativeLyricDescendant]
         }
     }
 
@@ -190,8 +199,14 @@ enum SidebarLyricsViewportAcceptance {
                         let read = unsafeBitCast(object.method(for: enabledSelector), to: Boolean.self)
                         enabled = read(object, enabledSelector)
                     } else { enabled = nil }
+                    let nativeLyricDescendant: Bool
+                    if let view = object as? NSView, let document = clip.documentView {
+                        nativeLyricDescendant = view.window === panel && !view.isHiddenOrHasHiddenAncestor
+                            && view.isDescendant(of: document)
+                    } else { nativeLyricDescendant = false }
                     entries.append(.init(identifier: identifier, label: label, role: role,
-                                         frame: method(object, selector), enabled: enabled))
+                                         frame: method(object, selector), enabled: enabled,
+                                         nativeLyricDescendant: nativeLyricDescendant))
                 }
                 for relation in ["accessibilityChildren", "accessibilityContents", "accessibilityVisibleChildren", "accessibilityChildrenInNavigationOrder"] {
                     if let children = value(relation) as? [Any] { queue.append(contentsOf: children.map { $0 as AnyObject }) }
