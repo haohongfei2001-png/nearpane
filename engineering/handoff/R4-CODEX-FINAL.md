@@ -6,7 +6,7 @@
 >
 > 108 最近一次完整签封来自 `90e5166c`。同一成品的干净安装、从公开 101 和 105 覆盖升级及私有 Sparkle 升级均通过。`a3074b2d` 已构建完整 Release 和六件已签验收工具，正式整包签署遇到 Apple 时间戳错误，公证提交为零。发行工具已增加针对此错误的同对象有界重签。[最近完整签封](../verification/independent-stage/r4-108-signed-90e5166c/package-verification.json) · [新签署故障与实际组件回读](../verification/independent-stage/r4-108-signing-a3074b2/README.md)
 >
-> 托管 Mac 在 `0fac1e7e` 完成 22 次选择及双确认。`01e69783` 的三轮混合选择共 15 次输入，三窗、全部 worker 和九项 Space 清册归还。原生分屏最新实读确认了两原窗的身份和分屏位置。第二窗退出后回到桌面 1，进入前所在的是桌面 12。完整宿主的原桌面归还、原 Host 崩溃与同资料重启、实体侧栏和两项物理手势仍待实证。[选择时钟与清理](../verification/independent-stage/mixed-timing-46873660495/README.md) · [第二窗返回的实际桌面](../verification/independent-stage/native-split-control-46904981579/manifest.json)
+> 托管 Mac 在 `0fac1e7e` 完成 22 次选择及双确认。`01e69783` 的三轮混合选择共 15 次输入，三窗、全部 worker 和九项 Space 清册归还。独立原生分屏在 `95b43b16` 通过三组实测，共四次进入、退出和原位归还，含同一对原窗连续重配对。完整宿主的原桌面归还、原 Host 崩溃与同资料重启、实体侧栏和物理手势仍待实证。[选择时钟与清理](../verification/independent-stage/mixed-timing-46873660495/README.md) · [修复前第二窗误返桌面 1](../verification/independent-stage/native-split-control-46904981579/manifest.json) · [三组原生分屏及归还](../verification/independent-stage/native-split-series-47083748236/manifest.json)
 
 ## 12 月 2 日接续
 
@@ -87,6 +87,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 47067561171 在 98cf3a27 使用只读 session event tap 验证同一系统快捷键。原窗 #51/#53 分屏及第一窗归还双读通过；键盘计数 0→1，监听器建立成功，标记事件却为 0 phases、0 conflict，第二窗退出因此未发。最终 #53 在 13 可见，其余两窗在 12 离屏。夹具退出 0；CI 临时桌面因仍有未归属桌面而未获清理证明。本次没有取得进入 13 后主动退出的读数。[原始记录](../verification/independent-stage/native-split-control-47067561171/manifest.json)
 
 47074290676 在 8a3f0283 实际完成第 1 组。原窗 #52/#54 在 Space 13 分屏。退出 #52 后，签名 Mission Control 系统缩略图的一次 AXPress 使 13 成为当前，helper 与 Controller 分别双读确认原 #54 全屏可见。由原进程退出 #54 后，三窗 #52/#54/#55 均在原桌面 12 可见。两次读回确认原 AX、双向归属、原 frame 及完整 Space 清册。两原夹具退出码均为 0，CI 借用桌面已清理。汇总器在第 1 组结束时报 `three original home returns`，后两组及连续重配对未执行。同次自动运行的通用 matrix 另有 `yellowButtonFailed`，其清理通过。[分屏原始记录](../verification/independent-stage/native-split-series-47074290676/manifest.json) · [额外矩阵记录](../verification/independent-stage/native-split-series-47074290676/unrequested-matrix/manifest.json)
+
+47083748236 在 `95b43b16` 完成三组真实原生分屏。三组分别使用不同的夹具 PID/birth、nonce 和临时桌面。第一组 #53/#55 从分屏 13 回到桌面 12；第二组 #137/#139 从 21 回到 20；第三组用相同的原 #221/#223 连续进入 29、36，两次都回到 28。四次均取得系统菜单和 picker 的原件、左右半屏双读、原进程两扇窗的退出确认，以及原三窗可见、原 frame、原 AX 对象、正反归属和原清册的双读。六个原夹具正常退出，各临时桌面均移除，系统回到原桌面 1。独立臂未创建引擎或 worker。环境为托管 macOS 27，build 26A434，SIP 关闭。该轮没有启动 108 Host 或使用实体触控板。[三组原始记录](../verification/independent-stage/native-split-series-47083748236/manifest.json)
 
 ## 12 月 1 日接续
 
