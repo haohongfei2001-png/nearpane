@@ -5,6 +5,14 @@ import RiftletUI
 import RiftletAdapters
 import RiftletCapture
 
+/// A read-only diagnosis bound to the browser process present at the press.
+/// Constructing it does not send an Apple Event; it runs only after failure.
+@MainActor
+struct TrayAttachmentFailureProbe {
+    let browser: AttachmentBrowser
+    let run: @MainActor () async -> ChromeSetupConnectionProbe.Result
+}
+
 /// One host-owned store with the upstream importer and transfer coordinator.
 /// A new product profile creates its own library; standalone data is never required.
 @MainActor
@@ -24,6 +32,7 @@ final class TrayOwner {
     let pinTarget: () throws -> Task<TargetLease, Error>
     var pinAtEvent: ((TimeInterval) throws -> Task<TargetLease, Error>)?
     var webAdapter: WebAttachmentAdapter?
+    var attachmentFailureProbe: @MainActor () -> TrayAttachmentFailureProbe? = { nil }
     let checkPermission: (Bool, String?) async -> AutomationPermissionState
     var permissionSessionForClick: @MainActor () -> String? = {
         guard let app = NSWorkspace.shared.frontmostApplication, let bundle = app.bundleIdentifier,
@@ -126,6 +135,14 @@ final class TrayOwner {
             owner.pinAtEvent = { uptime in
                 let target = try liveWeb.targetForClick(eventUptime: uptime)
                 return Task { target }
+            }
+            owner.attachmentFailureProbe = {
+                guard let app = NSWorkspace.shared.frontmostApplication,
+                      let bundle = app.bundleIdentifier, let browser = AttachmentBrowser(rawValue: bundle),
+                      let process = ChromeProcessIdentity.read(pid: app.processIdentifier, applicationID: bundle) else { return nil }
+                // The probe never selects a draft, requests permission, or
+                // dispatches input. A restarted process yields unavailable.
+                return .init(browser: browser, run: { await ChromeSetupConnectionProbe.check(process) })
             }
         }
         // A terminated explicit delete may have committed retirement just

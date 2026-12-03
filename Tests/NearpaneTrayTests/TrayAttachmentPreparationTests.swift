@@ -34,7 +34,7 @@ struct TrayAttachmentPreparationTests {
         var replies: [Int: CheckedContinuation<AutomationPermissionState, Never>] = [:]
         var checkCount = 0
         let started = AsyncStream<Int>.makeStream()
-        let tray = TrayModule(productAttachments: true) { changed, report in
+        let tray = TrayModule(productAttachments: true, activationNotifications: NotificationCenter()) { changed, report in
             let opened = TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(),
                 captureEntry: true, pin: { throw CancellationError() }, permission: { ask, _ in
                     #expect(!ask)
@@ -52,20 +52,26 @@ struct TrayAttachmentPreparationTests {
         opened.webAdapter = web
         var requests = started.stream.makeAsyncIterator()
         let older = try #require(tray.prepareAttachments())
-        let first = try #require(await requests.next())
+        let firstStarted = await requests.next()
+        let first = try #require(firstStarted)
         let newer = try #require(tray.prepareAttachments())
-        let second = try #require(await requests.next())
-        try #require(replies.removeValue(forKey: second)).resume(returning: .granted)
+        let secondStarted = await requests.next()
+        let second = try #require(secondStarted)
+        let secondReply = replies.removeValue(forKey: second)
+        try #require(secondReply).resume(returning: .granted)
         await newer.value
         #expect(tray.mayAttach && receiver.preparations == 1 && receiver.retirements == 0)
-        try #require(replies.removeValue(forKey: first)).resume(returning: oldReply)
+        let firstReply = replies.removeValue(forKey: first)
+        try #require(firstReply).resume(returning: oldReply)
         await older.value
         #expect(tray.mayAttach && receiver.preparations == 1 && receiver.retirements == 0)
 
         // A current, genuine denial still retires the target and blocks input.
         let revoked = try #require(tray.prepareAttachments())
-        let third = try #require(await requests.next())
-        try #require(replies.removeValue(forKey: third)).resume(returning: .denied)
+        let thirdStarted = await requests.next()
+        let third = try #require(thirdStarted)
+        let thirdReply = replies.removeValue(forKey: third)
+        try #require(thirdReply).resume(returning: .denied)
         await revoked.value
         #expect(!tray.mayAttach && receiver.preparations == 1 && receiver.retirements == 1)
         tray.stop(); await tray.finishStopping()
