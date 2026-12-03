@@ -137,10 +137,11 @@ static void writeState(void) {
         NSRect f=w.frame;
         NSMutableDictionary *row=[@{@"index":@(i),@"number":@(w.windowNumber),@"visible":@(w.isVisible),
             @"miniaturized":@(w.isMiniaturized),@"key":@(w.isKeyWindow),@"fullScreen":fixtureFullscreenFlag(w.styleMask),
+            @"onActiveSpace":@(w.isOnActiveSpace),
             @"frame":@[@(f.origin.x),@(f.origin.y),@(f.size.width),@(f.size.height)]} mutableCopy];
         if (yellowFocusProbe) {
             NSResponder *responder=w.firstResponder;
-            row[@"main"]=@(w.isMainWindow);row[@"onActiveSpace"]=@(w.isOnActiveSpace);row[@"collectionBehavior"]=@(w.collectionBehavior);
+            row[@"main"]=@(w.isMainWindow);row[@"collectionBehavior"]=@(w.collectionBehavior);
             row[@"firstResponderClass"]=responder ? NSStringFromClass(responder.class) : NSNull.null;
             row[@"firstResponderIsDocumentInput"]=@(responder && (responder==fields[i] || responder==fields[i].currentEditor));
             row[@"probeKeyDownCount"]=@(((YellowProbeWindow *)w).probeKeyDownCount);
@@ -155,8 +156,8 @@ static void writeState(void) {
         @"focusActivationRequested":@(lastActivationRequested),
         @"lastCreatedSequence":@(lastCreatedSequence),@"lastCreatedIndex":@(lastCreatedIndex)} mutableCopy];
     if(signedCohort)state[@"signedFixtureMode"]=signedPressure?@"pressure":signedGeometry?@"geometry":signedSiblingCount?@"sibling-count":(signedYellowObserve?@"yellow-observe":@"ordinary");
+    if (!physicalGestureReceipt) state[@"uptime"]=@(NSProcessInfo.processInfo.systemUptime);
     if (yellowFocusProbe) {
-        state[@"uptime"]=@(NSProcessInfo.processInfo.systemUptime);
         if (applicationHideProbe) {
             NSUInteger otherInteractive=0;
             for (NSWindow *other in NSApp.windows)

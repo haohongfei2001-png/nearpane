@@ -19,6 +19,24 @@ import Testing
         #expect(scope([full]) == nil)
     }
 
+    @Test func splitVisitRequiresTheOriginalInputAndExactNativeTileReceipt() {
+        let nonce = UUID(), input: [UInt32] = [2, 0, 0, 4, 1]
+        let receipt: [String: Any] = ["operation": "visitOriginalSplitSibling", "nonce": nonce.uuidString.lowercased(),
+            "fixturePID": 72, "fixtureBirth": 144, "numbers": [32, 33], "home": 3, "nativeSpace": 7,
+            "route": "systemMissionControlOriginalFullscreenTileAXPress", "issued": true, "axError": 0,
+            "arrived": true, "verifiedInputAfter": input]
+        func matches(_ row: [String: Any]) -> Bool {
+            IndependentStageAcceptance.matchesSplitVisit(row, nonce: nonce, pid: 72, birth: 144,
+                numbers: [32, 33], home: 3, native: 7, input: input)
+        }
+        #expect(matches(receipt))
+        for key in receipt.keys { #expect(!matches(receipt.filter { $0.key != key })) }
+        let changes: [[String: Any]] = [["nonce": UUID().uuidString], ["operation": "pair"], ["fixturePID": 71],
+            ["fixtureBirth": 145], ["numbers": [33, 32]], ["home": 7], ["nativeSpace": 3], ["route": "shortcut"],
+            ["issued": false], ["axError": false], ["arrived": 1], ["verifiedInputAfter": [2, 0, 0, 5, 1]]]
+        for edit in changes { #expect(!matches(receipt.merging(edit) { _, new in new })) }
+    }
+
     @Test func returnedPanelRequiresTheOriginalOrdinaryDisplayAndUniqueHome() {
         let scope = StageGroupScope(display: UUID(), nativeSpace: UUID())
         let home: [String: Any] = ["id64": UInt64(12), "type": 0, "uuid": scope.nativeSpace.uuidString]

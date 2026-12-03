@@ -2071,9 +2071,26 @@ import Security
             seen?["result"] as? String == "verifiedBlankDesktop" && seen?["heldAfterEvent"] as? Bool == true
     }
 
+    private struct SplitVisitReceipt: Decodable {
+        let operation: String, nonce: String, fixturePID: Int32, fixtureBirth: UInt64
+        let numbers: [UInt32], home: UInt64, nativeSpace: UInt64, route: String
+        let issued: Bool, axError: Int, arrived: Bool, verifiedInputAfter: [UInt32]
+    }
+
+    static func matchesSplitVisit(_ receipt: [String: Any], nonce: UUID, pid: Int32, birth: UInt64,
+                                 numbers: [UInt32], home: UInt64, native: UInt64, input: [UInt32]) -> Bool {
+        guard let data = try? JSONSerialization.data(withJSONObject: receipt),
+              let result = try? JSONDecoder().decode(SplitVisitReceipt.self, from: data) else { return false }
+        return result.operation == "visitOriginalSplitSibling" && result.nonce == nonce.uuidString.lowercased() &&
+            result.fixturePID == pid && result.fixtureBirth == birth && result.numbers == numbers &&
+            result.home == home && result.nativeSpace == native && result.route == "systemMissionControlOriginalFullscreenTileAXPress" &&
+            result.issued && result.axError == 0 && result.arrived && input.count == 5 && result.verifiedInputAfter == input
+    }
+
     private static func splitInput(_ operation: String, targets: [Target], nonce: UUID,
                                    helper: String, output: URL, cohort: SignedStageProductCohort?,
-                                   wallpaper: (Int64, CGPoint, CGPoint)? = nil, originalSpaces: [UInt64]? = nil) async -> [String: Any] {
+                                   wallpaper: (Int64, CGPoint, CGPoint)? = nil, originalSpaces: [UInt64]? = nil,
+                                   visit: (native: UInt64, input: [UInt32])? = nil) async -> [String: Any] {
         guard targets.count == 3, targets[0].fixture.pid == targets[1].fixture.pid else {
             return ["status": "BLOCKED", "issued": false, "reason": "sameApplicationPairRequired"]
         }
@@ -2088,6 +2105,7 @@ import Security
             "nonce": nonce.uuidString.lowercased(), "numbers": [targets[0].window.number, targets[1].window.number],
             "home": targets[0].home]
         if let originalSpaces { input["originalSpaces"] = originalSpaces }
+        if let visit { input["nativeSpace"] = visit.native; input["originalInput"] = visit.input }
         if cohort != nil { input["hostPhase"] = output.path }
         if let (marker, point, center) = wallpaper {
             input["marker"] = marker; input["desktopPoint"] = [point.x, point.y]; input["sourceCenter"] = [center.x, center.y]
@@ -2362,24 +2380,27 @@ import Security
         }
         let cancelIssued = pickerCancellation["issued"] as? Bool == true
         let cancelReturn = cancelIssued ? await splitReturn(first) : nil
+        func near(_ a: CGRect, _ b: CGRect, _ tolerance: CGFloat) -> Bool {
+            abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance &&
+                abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
+        }
+        func sourceAtHome(visible: Bool) -> Bool {
+            guard let window = cg(first.window.number), window.pid == first.fixture.pid, window.visible == visible,
+                  near(window.frame, first.frame, 1),
+                  let membership = NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64], membership == [first.home],
+                  let homeMembers = NPReadCatalogSpaceWindowNumbers(first.home) as? [UInt32] else { return false }
+            return homeMembers.filter { $0 == first.window.number }.count == 1
+        }
         func remainingSibling(_ half: UInt64) -> [String: Any] {
             var flag: CFTypeRef?, minimized: CFTypeRef?
             let fullStatus = AXUIElementCopyAttributeValue(siblingAX, "AXFullScreen" as CFString, &flag)
             let minStatus = AXUIElementCopyAttributeValue(siblingAX, kAXMinimizedAttribute as CFString, &minimized)
-            let screen = CGDisplayBounds(CGMainDisplayID()), window = cg(second.window.number), source = cg(first.window.number)
+            let screen = CGDisplayBounds(CGMainDisplayID()), window = cg(second.window.number)
             let sourceAXUnchanged = receiver(first).map { CFEqual($0, sourceAX) } == true
-            let sourceMembership = NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64]
-            let homeMembers = NPReadCatalogSpaceWindowNumbers(first.home) as? [UInt32]
             let retained = retainedSiblingReceiver()
             let remaining = nativeMembership(second, visible: false, retainedSibling: retained.verified)
             let home = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home)
-            func near(_ a: CGRect, _ b: CGRect, _ tolerance: CGFloat) -> Bool {
-                abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance &&
-                    abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
-            }
-            let sourceHome = sourceAXUnchanged && sourceMembership == [first.home] &&
-                homeMembers?.filter({ $0 == first.window.number }).count == 1 && source?.pid == first.fixture.pid &&
-                source?.visible == true && source.map { near($0.frame, first.frame, 1) } == true
+            let sourceHome = sourceAXUnchanged && sourceAtHome(visible: true)
             let entire = window?.visible == false && window?.pid == second.fixture.pid && window.map { near($0.frame, screen, 2) } == true
             let verified = sourceHome && home && remaining == half && entire &&
                 fullStatus == .success && flag.map(CFGetTypeID) == CFBooleanGetTypeID() && flag as? Bool == true &&
@@ -2391,20 +2412,57 @@ import Security
                     "AXMinimizedError": minStatus.rawValue, "AXMinimized": minimized as? Bool as Any? ?? NSNull(),
                     "nativeReverse": (NPReadCatalogSpaceWindowNumbers(half) as? [UInt32]) as Any? ?? NSNull()]
         }
+        func presentedSibling(_ half: UInt64, input: [UInt32]) -> [String: Any] {
+            let space = nativeMembership(second), current = currentDesktop(), window = cg(second.window.number)
+            let whole = window.map { $0.visible && $0.pid == second.fixture.pid && near($0.frame, CGDisplayBounds(CGMainDisplayID()), 2) } == true
+            let sourceHome = sourceAtHome(visible: false)
+            let state = ownerState(second, nonce: nonce), stamp = state?["uptime"] as? Double
+            let rows = state?["windows"] as? [[String: Any]]
+            let sibling = rows?.first { $0["index"] as? Int == second.window.index && $0["number"] as? UInt32 == second.window.number }
+            let source = rows?.first { $0["index"] as? Int == first.window.index && $0["number"] as? UInt32 == first.window.number }
+            let now = ProcessInfo.processInfo.systemUptime, after = NativeSelectionPermit.inputCounters()
+            let fresh = stamp.map { $0.isFinite && now >= $0 && now - $0 < 1 } == true
+            let ownerReady = fresh && rows?.count == 2 && state?["bundle"] as? String == "com.holdsnow.stage-engine-fixture-a" &&
+                source?["fullScreen"] as? Bool == false && source?["miniaturized"] as? Bool == false &&
+                sibling?["fullScreen"] as? Bool == true && sibling?["miniaturized"] as? Bool == false && sibling?["onActiveSpace"] as? Bool == true
+            let front = NSWorkspace.shared.frontmostApplication?.processIdentifier == second.fixture.pid
+            let verified = after == input && current?.id == half && current?.kind == 4 && space == half && whole && sourceHome && ownerReady && front
+            return ["uptime": now, "verified": verified, "space": space as Any? ?? NSNull(), "current": current?.id as Any? ?? NSNull(),
+                    "currentType": current?.kind as Any? ?? NSNull(), "wholeVisibleFrame": whole, "sourceHome": sourceHome,
+                    "frontmostOriginalOwner": front, "ownerReady": ownerReady, "ownerUptime": stamp as Any? ?? NSNull(),
+                    "ownerOnActiveSpace": sibling?["onActiveSpace"] as Any? ?? NSNull(), "inputAfter": after]
+        }
         var exitRequests = [[String: Any]](), residualReads = [[String: Any]](), sourceReturned = false
+        var visit: [String: Any] = ["status": "NOT_RUN"], presentedReads = [[String: Any]]()
+        var residualRequired = false, residualAcknowledged = false
         for target in [first, second] {
             guard let halfSpace, ownerFlag(target, "fullScreen") else { continue }
             var residual = false, splitHID: [UInt32]?
             if nativeMembership(target) != halfSpace {
                 guard target.window.number == second.window.number, paired, sourceReturned else { continue }
-                splitHID = NativeSelectionPermit.inputCounters()
+                residualRequired = true
+                let input = NativeSelectionPermit.inputCounters()
+                splitHID = input
                 let opening = remainingSibling(halfSpace)
                 residualReads.append(opening)
                 guard opening["verified"] as? Bool == true else { continue }
                 try? await Task.sleep(for: .milliseconds(80))
                 let closing = remainingSibling(halfSpace)
                 residualReads.append(closing)
-                guard closing["verified"] as? Bool == true, splitHID == NativeSelectionPermit.inputCounters() else { continue }
+                guard closing["verified"] as? Bool == true, input == NativeSelectionPermit.inputCounters(), !Task.isCancelled else { continue }
+                visit = await splitInput("visitOriginalSplitSibling", targets: targets, nonce: nonce, helper: helper,
+                                         output: output, cohort: cohort, originalSpaces: originalSpaces, visit: (halfSpace, input))
+                guard matchesSplitVisit(visit, nonce: nonce, pid: second.fixture.pid, birth: second.fixture.birth,
+                                        numbers: [first.window.number, second.window.number], home: first.home,
+                                        native: halfSpace, input: input) else { continue }
+                for read in 0..<2 {
+                    if read == 1 { try? await Task.sleep(for: .milliseconds(80)) }
+                    guard !Task.isCancelled, input == NativeSelectionPermit.inputCounters() else { break }
+                    let sample = presentedSibling(halfSpace, input: input)
+                    presentedReads.append(sample)
+                    guard sample["verified"] as? Bool == true else { break }
+                }
+                guard presentedReads.count == 2, presentedReads.last?["verified"] as? Bool == true else { continue }
                 residual = true
             }
             if cancelIssued, target.window.number == first.window.number {
@@ -2418,6 +2476,7 @@ import Security
             var issued = false
             let ack = await ownerCommand(target, action: residual ? "exitSplitSibling" : "fullscreen", nonce: nonce,
                                          splitSource: residual ? first.window.number : nil, splitInput: splitHID, onIssued: { issued = true })
+            if residual { residualAcknowledged = ack }
             let returned = await splitReturn(target)
             if target.window.number == first.window.number { sourceReturned = ack && returned["returned"] as? Bool == true }
             exitRequests.append(["number": target.window.number, "issued": issued, "acknowledged": ack,
@@ -2426,7 +2485,7 @@ import Security
         let ordinary = await waitDesktop(first.home, seconds: 7)
         let sourceReturn = ordinary ? await splitReturn(first, afterExiting: halfSpace) : nil
         var ownerFocusCommandIssued = false, ownerFocusAcknowledged = false
-        if sourceReturn?["returned"] as? Bool == true, originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home),
+        if !residualRequired || residualAcknowledged, sourceReturn?["returned"] as? Bool == true, originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home),
            let inverse = NPReadCatalogSpaceWindowNumbers(first.home) as? [UInt32],
            inverse.filter({ $0 == first.window.number }).count == 1 {
             ownerFocusAcknowledged = await ownerCommand(first, action: "focus", nonce: nonce,
@@ -2435,9 +2494,12 @@ import Security
         let returned = ownerFocusAcknowledged ? await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 9) : nil
         return ["status": paired && handedBack && returned != nil ? "PASS" :
                     (handedBack && pair["status"] as? String == "BLOCKED" && returned != nil ? "BLOCKED" : "FAIL"),
-            "reason": paired ? "nativeSplitViewMeasured" : pair["reason"] ?? "nativeSplitViewNotConfirmed",
+            "reason": residualRequired && !residualAcknowledged ? "remainingOriginalSiblingExitUnconfirmed" :
+                (paired ? "nativeSplitViewMeasured" : pair["reason"] ?? "nativeSplitViewNotConfirmed"),
             "tile": tile, "pair": pair, "pickerCancellation": pickerCancellation, "nativeFullScreenSpace": halfSpace ?? 0,
             "sourceAfterPickerCancel": cancelReturn as Any? ?? NSNull(), "exitRequests": exitRequests, "remainingSiblingReadbacks": residualReads,
+            "visitRemainingNativeSpace": visit, "presentedSiblingReadbacks": presentedReads,
+            "residualRequired": residualRequired, "residualAcknowledged": residualAcknowledged,
             "inactiveWindowsHandedBack": handedBack, "sameNativeSpaceAndSplitGeometry": paired,
             "halfObservations": halfReadbacks, "splitObservations": pairReadbacks,
             "sourceReturnBeforeOwnerFocus": sourceReturn?["readbacks"] as? [[String: Any]] ?? [],
@@ -3089,7 +3151,7 @@ import Security
                                      "index": index ?? target.window.index, "action": action]
         if let splitSource {
             guard let splitInput, splitInput == NativeSelectionPermit.inputCounters() else { return false }
-            command["splitExit"] = ["input": splitInput, "source": splitSource,
+            command["splitExit"] = ["input": splitInput, "source": splitSource, "requireActiveSpace": true,
                 "pid": target.fixture.pid, "birth": target.fixture.birth, "number": target.window.number,
                 "deadline": ProcessInfo.processInfo.systemUptime + 1] as [String: Any]
         }
