@@ -1,0 +1,1102 @@
+{
+  "scope": "Nine existing push runs on the original PR branch, two hosted product arms each; chronology and identity are per Actions run/job/artifact. No new dispatch. 95b43b16 had no push arms.",
+  "runs": [
+    {
+      "run": "47089461389",
+      "job": 144194216252,
+      "lane": "full",
+      "revision": "6d034f063c5a1386fa6bbade54c014cb8d5ffbfc",
+      "officialArtifactID": 15711888436,
+      "officialArtifactDigest": "sha256:628b5113038fe0eb98127db4869b8bb7ac4f6ccc03071af9474949da692249e9",
+      "actualR4Inputs": 15,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "yellowRetirementOrRestoreUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": true,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "FAIL",
+        "missionControl": "NOT_RUN",
+        "nativeDesktopReveal": "NOT_RUN",
+        "nativeFullScreen": "NOT_RUN",
+        "fullScreenSplitView": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      }
+    },
+    {
+      "run": "47089461389",
+      "job": 144194216944,
+      "lane": "r4-fast",
+      "revision": "6d034f063c5a1386fa6bbade54c014cb8d5ffbfc",
+      "officialArtifactID": 15709174646,
+      "officialArtifactDigest": "sha256:f283e2a162bbb8f7da1238783097ca11ffee69aaa53590f1c09fd6a3f1c038b0",
+      "actualR4Inputs": 15,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "originalFullScreenReturnOrOrdinaryPanelUnavailable",
+      "productCleanup": true,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": true,
+      "ciWorkspaceCleanup": true,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "PASS",
+        "missionControl": "PASS",
+        "nativeDesktopReveal": "PASS",
+        "nativeFullScreen": "FAIL",
+        "fullScreenSplitView": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      }
+    },
+    {
+      "run": "47093853703",
+      "job": 144209516373,
+      "lane": "full",
+      "revision": "60e13412a42cd3e88b18802ab9fa697ed46c935e",
+      "officialArtifactID": 15713177354,
+      "officialArtifactDigest": "sha256:a4aabe29f2d627beeaeea18bcf1cc5525f5d84f1e966a8bec73d278bdaa7234e",
+      "actualR4Inputs": 22,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "nativeSplitPairOrOriginalReturnUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": false,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "PASS",
+        "missionControl": "PASS",
+        "nativeDesktopReveal": "PASS",
+        "nativeFullScreen": "PASS",
+        "fullScreenSplitView": "FAIL",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      },
+      "split": {
+        "tileIssued": true,
+        "menuMatches": 1,
+        "inactiveWindowsHandedBack": true,
+        "pairIssued": false,
+        "reason": "pickerNativeHalfPresentationUnverified",
+        "marker": [
+          413,
+          435,
+          224,
+          42
+        ],
+        "nativePairProven": false,
+        "cancelIssued": false,
+        "sourceAtFinalShutdown": [
+          [
+            52,
+            73,
+            false
+          ],
+          [
+            54,
+            12,
+            true
+          ],
+          [
+            55,
+            12,
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "run": "47093853703",
+      "job": 144209516998,
+      "lane": "r4-fast",
+      "revision": "60e13412a42cd3e88b18802ab9fa697ed46c935e",
+      "officialArtifactID": 15711644579,
+      "officialArtifactDigest": "sha256:f83657c0d5101eb6b0e821b4fa4a07c7f3c443ea5d273acd41c9366c96420abb",
+      "actualR4Inputs": 9,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "yellowRetirementOrRestoreUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": true,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "FAIL",
+        "missionControl": "NOT_RUN",
+        "nativeDesktopReveal": "NOT_RUN",
+        "nativeFullScreen": "NOT_RUN",
+        "fullScreenSplitView": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      }
+    },
+    {
+      "run": "47094177733",
+      "job": 144210638257,
+      "lane": "full",
+      "revision": "ee1426f4bbedb2bde65cfeab6c634a29a71f6bfe",
+      "officialArtifactID": 15715015485,
+      "officialArtifactDigest": "sha256:cbe618cd6d39d1b49223287a977964a2dd3571f0c8abb9ba1c7f74fa17b7c695",
+      "actualR4Inputs": 22,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "nativeSplitPairOrOriginalReturnUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": false,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "PASS",
+        "missionControl": "PASS",
+        "nativeDesktopReveal": "PASS",
+        "nativeFullScreen": "PASS",
+        "fullScreenSplitView": "FAIL",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      },
+      "split": {
+        "tileIssued": true,
+        "menuMatches": 1,
+        "inactiveWindowsHandedBack": true,
+        "pairIssued": false,
+        "reason": "pickerNativeHalfPresentationUnverified",
+        "marker": [
+          413,
+          435,
+          224,
+          42
+        ],
+        "nativePairProven": false,
+        "cancelIssued": false,
+        "sourceAtFinalShutdown": [
+          [
+            55,
+            75,
+            false
+          ],
+          [
+            57,
+            12,
+            true
+          ],
+          [
+            58,
+            12,
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "run": "47094177733",
+      "job": 144210637967,
+      "lane": "r4-fast",
+      "revision": "ee1426f4bbedb2bde65cfeab6c634a29a71f6bfe",
+      "officialArtifactID": 15713855305,
+      "officialArtifactDigest": "sha256:3002b07eb0eff04fce833fd6e090e68223bb82da5795d6c22fece43019541ed5",
+      "actualR4Inputs": 16,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "nativeSplitPairOrOriginalReturnUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": false,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "PASS",
+        "missionControl": "PASS",
+        "nativeDesktopReveal": "PASS",
+        "nativeFullScreen": "PASS",
+        "fullScreenSplitView": "FAIL",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      },
+      "split": {
+        "tileIssued": true,
+        "menuMatches": 1,
+        "inactiveWindowsHandedBack": true,
+        "pairIssued": false,
+        "reason": "pickerNativeHalfPresentationUnverified",
+        "marker": [
+          413,
+          435,
+          224,
+          42
+        ],
+        "nativePairProven": false,
+        "cancelIssued": false,
+        "sourceAtFinalShutdown": [
+          [
+            53,
+            60,
+            false
+          ],
+          [
+            55,
+            12,
+            true
+          ],
+          [
+            56,
+            12,
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "run": "47094303883",
+      "job": 144211071589,
+      "lane": "full",
+      "revision": "dd047e4a3158c7810c1323a1b4a52905e6cb0c80",
+      "officialArtifactID": 15713848596,
+      "officialArtifactDigest": "sha256:6e656dbeb96dd2f3bbf67348dfbd72bb5d987909fd01ee2b1802aaa9742e5b49",
+      "actualR4Inputs": 21,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "originalFullScreenReturnOrOrdinaryPanelUnavailable",
+      "productCleanup": true,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": true,
+      "ciWorkspaceCleanup": true,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "PASS",
+        "missionControl": "PASS",
+        "nativeDesktopReveal": "PASS",
+        "nativeFullScreen": "FAIL",
+        "fullScreenSplitView": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      }
+    },
+    {
+      "run": "47094303883",
+      "job": 144211071156,
+      "lane": "r4-fast",
+      "revision": "dd047e4a3158c7810c1323a1b4a52905e6cb0c80",
+      "officialArtifactID": 15713571898,
+      "officialArtifactDigest": "sha256:1e3a74d5a4827b0b584f73bc6d0bec9aa3ff75c1481d8ccc5cc481e69029aef0",
+      "actualR4Inputs": 2,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+      "productCleanup": true,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": true,
+      "ciWorkspaceCleanup": true,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "NOT_RUN",
+        "yellowButtonRouting": "NOT_RUN",
+        "missionControl": "NOT_RUN",
+        "nativeDesktopReveal": "NOT_RUN",
+        "nativeFullScreen": "NOT_RUN",
+        "fullScreenSplitView": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      }
+    },
+    {
+      "run": "47099537157",
+      "job": 144229340338,
+      "lane": "full",
+      "revision": "4455fcbd69825ba87cae3bb03f062354683e4a5f",
+      "officialArtifactID": 15716142627,
+      "officialArtifactDigest": "sha256:fda89d1a371406a555747258f0af3ded61834b16c00647483b12541710dea136",
+      "actualR4Inputs": 1,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+      "productCleanup": true,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": true,
+      "ciWorkspaceCleanup": true,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "NOT_RUN",
+        "yellowButtonRouting": "NOT_RUN",
+        "missionControl": "NOT_RUN",
+        "nativeDesktopReveal": "NOT_RUN",
+        "nativeFullScreen": "NOT_RUN",
+        "fullScreenSplitView": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      }
+    },
+    {
+      "run": "47099537157",
+      "job": 144229340957,
+      "lane": "r4-fast",
+      "revision": "4455fcbd69825ba87cae3bb03f062354683e4a5f",
+      "officialArtifactID": 15715267654,
+      "officialArtifactDigest": "sha256:c27ed6483bc5d795b9fb3da57002a27809157bad886bd6f8e39a897471bc25b0",
+      "actualR4Inputs": 16,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "nativeSplitPairOrOriginalReturnUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": false,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "PASS",
+        "missionControl": "PASS",
+        "nativeDesktopReveal": "PASS",
+        "nativeFullScreen": "PASS",
+        "fullScreenSplitView": "FAIL",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      },
+      "split": {
+        "tileIssued": true,
+        "menuMatches": 1,
+        "inactiveWindowsHandedBack": true,
+        "pairIssued": false,
+        "reason": "pickerNativeHalfPresentationUnverified",
+        "marker": [
+          413,
+          435,
+          224,
+          42
+        ],
+        "nativePairProven": false,
+        "cancelIssued": false,
+        "sourceAtFinalShutdown": [
+          [
+            52,
+            60,
+            false
+          ],
+          [
+            54,
+            12,
+            true
+          ],
+          [
+            55,
+            12,
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "run": "47101011367",
+      "job": 144234459142,
+      "lane": "full",
+      "revision": "2524616bafa35c01a56d1be8163eddedccb4db45",
+      "officialArtifactID": 15719060436,
+      "officialArtifactDigest": "sha256:157ecc7ac201b33d817e5db4318f47892eded1e63bb730ad14d6844e9803c3eb",
+      "actualR4Inputs": 10,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+      "productCleanup": true,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": true,
+      "ciWorkspaceCleanup": true,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "NOT_RUN",
+        "yellowButtonRouting": "NOT_RUN",
+        "missionControl": "NOT_RUN",
+        "nativeDesktopReveal": "NOT_RUN",
+        "nativeFullScreen": "NOT_RUN",
+        "fullScreenSplitView": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      }
+    },
+    {
+      "run": "47101011367",
+      "job": 144234459216,
+      "lane": "r4-fast",
+      "revision": "2524616bafa35c01a56d1be8163eddedccb4db45",
+      "officialArtifactID": 15716956459,
+      "officialArtifactDigest": "sha256:7831987a3d9f4052b065df1b8b4d8df968fc73be3fc33ac32d73b6dde7535e34",
+      "actualR4Inputs": 16,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "nativeSplitPairOrOriginalReturnUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": false,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "PASS",
+        "missionControl": "PASS",
+        "nativeDesktopReveal": "PASS",
+        "nativeFullScreen": "PASS",
+        "fullScreenSplitView": "FAIL",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      },
+      "split": {
+        "tileIssued": true,
+        "menuMatches": 1,
+        "inactiveWindowsHandedBack": true,
+        "pairIssued": false,
+        "reason": "pickerNativeHalfPresentationUnverified",
+        "marker": [
+          413,
+          435,
+          224,
+          42
+        ],
+        "nativePairProven": false,
+        "cancelIssued": false,
+        "sourceAtFinalShutdown": [
+          [
+            54,
+            60,
+            false
+          ],
+          [
+            56,
+            12,
+            true
+          ],
+          [
+            57,
+            12,
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "run": "47101349943",
+      "job": 144235642658,
+      "lane": "full",
+      "revision": "e7aab9547171485124d9328172c54689076b6f1e",
+      "officialArtifactID": 15716628756,
+      "officialArtifactDigest": "sha256:9651458f1f128cdcb473cd3d52cd7c4f08e15dea6d11bce1a5acdf7b3462334d",
+      "actualR4Inputs": 15,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "yellowRetirementOrRestoreUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": true,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "FAIL",
+        "missionControl": "NOT_RUN",
+        "nativeDesktopReveal": "NOT_RUN",
+        "nativeFullScreen": "NOT_RUN",
+        "fullScreenSplitView": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      }
+    },
+    {
+      "run": "47101349943",
+      "job": 144235642734,
+      "lane": "r4-fast",
+      "revision": "e7aab9547171485124d9328172c54689076b6f1e",
+      "officialArtifactID": 15716772928,
+      "officialArtifactDigest": "sha256:b740293cff20dc9bc6190c901cfa03d8e47e15905e47cf3e151258dd73473247",
+      "actualR4Inputs": 16,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "nativeSplitPairOrOriginalReturnUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": false,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "PASS",
+        "missionControl": "PASS",
+        "nativeDesktopReveal": "PASS",
+        "nativeFullScreen": "PASS",
+        "fullScreenSplitView": "FAIL",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      },
+      "split": {
+        "tileIssued": true,
+        "menuMatches": 1,
+        "inactiveWindowsHandedBack": true,
+        "pairIssued": false,
+        "reason": "pickerNativeHalfPresentationUnverified",
+        "marker": [
+          413,
+          435,
+          224,
+          42
+        ],
+        "nativePairProven": false,
+        "cancelIssued": false,
+        "sourceAtFinalShutdown": [
+          [
+            53,
+            60,
+            false
+          ],
+          [
+            55,
+            12,
+            true
+          ],
+          [
+            56,
+            12,
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "run": "47107457354",
+      "job": 144256934960,
+      "lane": "full",
+      "revision": "f7339561eeea284e547fae42f68c0a9363bdefa3",
+      "officialArtifactID": 15721936939,
+      "officialArtifactDigest": "sha256:c29cc188dd10464fd9f6c7e27ec8b9cba4b1943ef6683042b035f5303c9bbc30",
+      "actualR4Inputs": 15,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "yellowRetirementOrRestoreUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": true,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "FAIL",
+        "missionControl": "NOT_RUN",
+        "nativeDesktopReveal": "NOT_RUN",
+        "nativeFullScreen": "NOT_RUN",
+        "fullScreenSplitView": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      }
+    },
+    {
+      "run": "47107457354",
+      "job": 144256934820,
+      "lane": "r4-fast",
+      "revision": "f7339561eeea284e547fae42f68c0a9363bdefa3",
+      "officialArtifactID": 15720753501,
+      "officialArtifactDigest": "sha256:b5ae12aad5f9021c4ea1bdbee1ad45883fe78de286f65181362f97e049515cf1",
+      "actualR4Inputs": 16,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "nativeSplitPairOrOriginalReturnUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": false,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "PASS",
+        "missionControl": "PASS",
+        "nativeDesktopReveal": "PASS",
+        "nativeFullScreen": "PASS",
+        "fullScreenSplitView": "FAIL",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      },
+      "split": {
+        "tileIssued": true,
+        "menuMatches": 1,
+        "inactiveWindowsHandedBack": true,
+        "pairIssued": false,
+        "reason": "pickerNativeHalfPresentationUnverified",
+        "marker": [
+          413,
+          435,
+          224,
+          42
+        ],
+        "nativePairProven": false,
+        "cancelIssued": false,
+        "sourceAtFinalShutdown": [
+          [
+            52,
+            63,
+            false
+          ],
+          [
+            54,
+            12,
+            true
+          ],
+          [
+            55,
+            12,
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "run": "47108391074",
+      "job": 144260217721,
+      "lane": "full",
+      "revision": "646e9114b230d7f98ae834d0cadeb1940baf88e9",
+      "officialArtifactID": 15722606675,
+      "officialArtifactDigest": "sha256:d65161a1ab9e06c937263e86f435eafa47612b87281b09aa4d07453fbbd76465",
+      "actualR4Inputs": 22,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "nativeSplitPairOrOriginalReturnUnconfirmed",
+      "productCleanup": false,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": false,
+      "ciWorkspaceCleanup": false,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "PASS",
+        "missionControl": "PASS",
+        "nativeDesktopReveal": "PASS",
+        "nativeFullScreen": "PASS",
+        "fullScreenSplitView": "FAIL",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      },
+      "split": {
+        "tileIssued": true,
+        "menuMatches": 1,
+        "inactiveWindowsHandedBack": true,
+        "pairIssued": false,
+        "reason": "pickerNativeHalfPresentationUnverified",
+        "marker": [
+          413,
+          435,
+          224,
+          42
+        ],
+        "nativePairProven": false,
+        "cancelIssued": false,
+        "sourceAtFinalShutdown": [
+          [
+            52,
+            72,
+            false
+          ],
+          [
+            54,
+            12,
+            true
+          ],
+          [
+            55,
+            12,
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "run": "47108391074",
+      "job": 144260217124,
+      "lane": "r4-fast",
+      "revision": "646e9114b230d7f98ae834d0cadeb1940baf88e9",
+      "officialArtifactID": 15719699601,
+      "officialArtifactDigest": "sha256:ebe75e988443c079dceb073e7bdda0c4dc751f56ebcd761d2e7efbe4822e5fc5",
+      "actualR4Inputs": 10,
+      "statusBeforeCleanup": "FAIL",
+      "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+      "productCleanup": true,
+      "hostShutdownReleased": true,
+      "originalShutdownReturn": true,
+      "ciWorkspaceCleanup": true,
+      "fixtureExit": [
+        0,
+        0
+      ],
+      "stages": {
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "NOT_RUN",
+        "missionControl": "NOT_RUN",
+        "nativeDesktopReveal": "NOT_RUN",
+        "nativeFullScreen": "NOT_RUN",
+        "fullScreenSplitView": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "newWindowLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "applicationExitLifecycle": "NOT_RUN"
+      }
+    }
+  ],
+  "retainedRaw": [
+    {
+      "entry": "47089461389/full/independent-runtime/runtime/product/product-result.json",
+      "bytes": 467266,
+      "sha256": "be82d970955db9430febf0eff8cdb006b4794da23e47fef88d387cdd394768e2"
+    },
+    {
+      "entry": "47089461389/r4-fast/independent-runtime/runtime/product/product-result.json",
+      "bytes": 522712,
+      "sha256": "c7898cfc4862e07d6de7bad7641d507ec86da0d0a2a53a81e11f7764d26730f6"
+    },
+    {
+      "entry": "47093853703/full/independent-runtime/runtime/product/product-result.json",
+      "bytes": 571052,
+      "sha256": "89c48abb94c80049e9e60cc39f6bbec897381541bf9691d981292bfd36f717d8"
+    },
+    {
+      "entry": "47093853703/full/independent-runtime/runtime/FixtureA/stderr.log",
+      "bytes": 9798,
+      "sha256": "416284464bb666dbb75c077bc6400c7fbd1abd9c0e7a1a7920292ada34a04c0a"
+    },
+    {
+      "entry": "47093853703/full/independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "bytes": 1175,
+      "sha256": "5e309fcace31e92cdee1a7bf63820af535712b4297c15d02869fb551611d46f5"
+    },
+    {
+      "entry": "47093853703/r4-fast/independent-runtime/runtime/product/product-result.json",
+      "bytes": 377305,
+      "sha256": "bc0add2837ae57a1ed2230e2bbd14aac6097e306dc9f46adb0275ee0d021a31a"
+    },
+    {
+      "entry": "47094177733/full/independent-runtime/runtime/product/product-result.json",
+      "bytes": 694531,
+      "sha256": "6a39b3ea5f87bc10c86630a68ad512334bdffeced6d0bbe97999b1e44f6f9c66"
+    },
+    {
+      "entry": "47094177733/full/independent-runtime/runtime/FixtureA/stderr.log",
+      "bytes": 14205,
+      "sha256": "9e8e4c13f6fca12aad9f033a7d7938e9e9e3436a048da4008cef5dba19e77d45"
+    },
+    {
+      "entry": "47094177733/full/independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "bytes": 1175,
+      "sha256": "12976cea9cf3c2322143e6a26ae5dc2b6d88a377ca4797febe1b4e1a0e8af764"
+    },
+    {
+      "entry": "47094177733/r4-fast/independent-runtime/runtime/product/product-result.json",
+      "bytes": 507414,
+      "sha256": "6c37c31ef7514a000ec8779a8a4fee5c8d9597871b008cf098cc97c280454bfe"
+    },
+    {
+      "entry": "47094177733/r4-fast/independent-runtime/runtime/FixtureA/stderr.log",
+      "bytes": 8045,
+      "sha256": "be39664b7bab3d707e36e58749e2ff3133353fe3d27543e41b800cc04a045f1f"
+    },
+    {
+      "entry": "47094177733/r4-fast/independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "bytes": 1175,
+      "sha256": "1a2f02eb02a96aa986d510bb909785ae17422a888332327c7e9ee698e723f2aa"
+    },
+    {
+      "entry": "47094303883/full/independent-runtime/runtime/product/product-result.json",
+      "bytes": 629235,
+      "sha256": "c8a1f5cb1d34f42c8cb8c18bb6ee3d8b1c0510ad808cfca0a5985e0ab499e621"
+    },
+    {
+      "entry": "47094303883/r4-fast/independent-runtime/runtime/product/product-result.json",
+      "bytes": 235543,
+      "sha256": "82b67f99c807633b39f7f57bb17e0fe91d22a5c1cbca2dd14ebfe8b4c84aaf04"
+    },
+    {
+      "entry": "47099537157/full/independent-runtime/runtime/product/product-result.json",
+      "bytes": 142145,
+      "sha256": "53cc9518aa876860e24108f4c3cd5875166a83497aa27b32eca96c24c1326801"
+    },
+    {
+      "entry": "47099537157/r4-fast/independent-runtime/runtime/product/product-result.json",
+      "bytes": 532397,
+      "sha256": "36c6a4d2295203789edcc30650f4833120a6f4ece3758ccbb9565d3b00c202b3"
+    },
+    {
+      "entry": "47099537157/r4-fast/independent-runtime/runtime/FixtureA/stderr.log",
+      "bytes": 6623,
+      "sha256": "e53ae134f2f4841cfb719bcffb2087ddca9f3ebcbad9446594037c6b2f96749a"
+    },
+    {
+      "entry": "47099537157/r4-fast/independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "bytes": 1175,
+      "sha256": "cde9cb3cf199e72f151acd947827e8a0f0335c51b1ddde6313816c64f5e88d4f"
+    },
+    {
+      "entry": "47101011367/full/independent-runtime/runtime/product/product-result.json",
+      "bytes": 393717,
+      "sha256": "8d278613ce023ef13e916ba7b53cdafa38469e1cb75512ec07870079351ba735"
+    },
+    {
+      "entry": "47101011367/r4-fast/independent-runtime/runtime/product/product-result.json",
+      "bytes": 571863,
+      "sha256": "95571e3d31870faa605bf55248058dcd980f10f0dee7e1455295bbbbd44a89ab"
+    },
+    {
+      "entry": "47101011367/r4-fast/independent-runtime/runtime/FixtureA/stderr.log",
+      "bytes": 8038,
+      "sha256": "d9f3f50bb8c6424a02e8ed8b5a29f8dc972e1784038c365e6746835bc9da2f29"
+    },
+    {
+      "entry": "47101011367/r4-fast/independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "bytes": 1175,
+      "sha256": "3265ce478e1c6b17a4c7d95c078bfcaf1ec4ff456163216b1f6f7cfa51de5c45"
+    },
+    {
+      "entry": "47101349943/full/independent-runtime/runtime/product/product-result.json",
+      "bytes": 481609,
+      "sha256": "b24ad432d782225a44f5a1765731e07836e9f8c9209aec022d5f6a1cc0b66b4f"
+    },
+    {
+      "entry": "47101349943/r4-fast/independent-runtime/runtime/product/product-result.json",
+      "bytes": 601644,
+      "sha256": "a9b41159f6cd61a187c29d6b88e768bc44dc6b11b03faabc1bce3d8c5614a0f2"
+    },
+    {
+      "entry": "47101349943/r4-fast/independent-runtime/runtime/FixtureA/stderr.log",
+      "bytes": 6629,
+      "sha256": "ed3b474824778ff1e22e90cb2048b86182ba81911c568b10c0a47c96a1a4391e"
+    },
+    {
+      "entry": "47101349943/r4-fast/independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "bytes": 1175,
+      "sha256": "c04e9f86d6f995d9a170d76991f9a22c72ae9288d324148026ee7788d4729403"
+    },
+    {
+      "entry": "47107457354/full/independent-runtime/runtime/product/product-result.json",
+      "bytes": 422007,
+      "sha256": "6859ac6549e12757c3cd34dcb80128f322761bf75f9e2eae75aa2c64dfa4db5a"
+    },
+    {
+      "entry": "47107457354/r4-fast/independent-runtime/runtime/product/product-result.json",
+      "bytes": 581264,
+      "sha256": "12ed1e91a9ff376e2d423310c055c6d69554fe3cae79b46a1483454a621a1773"
+    },
+    {
+      "entry": "47107457354/r4-fast/independent-runtime/runtime/FixtureA/stderr.log",
+      "bytes": 7934,
+      "sha256": "592ca1854d92177f4c45ffd4dfdd8d9e0e90b0327248f483e7d2977dc6cbae83"
+    },
+    {
+      "entry": "47107457354/r4-fast/independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "bytes": 1175,
+      "sha256": "313d2f7d529d0f18cfe90e2b646304a19cf9e81cdcfb3b377aada262e4613847"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/product-result.json",
+      "bytes": 664355,
+      "sha256": "6e262e64f8ce5dd2567616e866e7645af26a50a9a870dee28047317134331a2b"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/FixtureA/stderr.log",
+      "bytes": 10277,
+      "sha256": "00d34aa071b3737058d882b721ae4785b425792a5bf0558a8ef418320a191bd4"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "bytes": 1175,
+      "sha256": "2af8fdc189e407f2e8b4de6f09e9b8f21418ac941f26a80fbb229441239f4571"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-pair-request.json",
+      "bytes": 319,
+      "sha256": "e13e6015ea96b5dfbd808bf06ed07c2c5b3256302add442ae5ea9e14e92b2ef4"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-tile-receipt.json",
+      "bytes": 194,
+      "sha256": "d2f2bb64d8adfe746a0c24a1e9eb3bcdd8ba97e6365e3aed6de18a5c8c1dbd65"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-wallpaperReturn-request.json",
+      "bytes": 363,
+      "sha256": "87bc1e10dfe7a97783f8ccc42ae3f0475c80c760ffe3b1761aab3b12b18a7cff"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-wallpaperEnter-request.json",
+      "bytes": 361,
+      "sha256": "479fc268c34a2ad06729ab7108aa90fc883f8e13f8750c590f4a316cdb48825c"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-cancelPicker-receipt.json",
+      "bytes": 643,
+      "sha256": "9ed6930c4a6525361163430ec091150972b91acb1f288ee966f933f472a3033b"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-cancelPicker-request.json",
+      "bytes": 327,
+      "sha256": "1701fe1425f2e022d5db5e955af35bd376ca66b4c3f13a95de0d4e0d2c5ffcf1"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-wallpaperReturn-receipt.json",
+      "bytes": 5998,
+      "sha256": "48a73c0d1936ff0d3775886c9c49501350622361189a62abaaa9c6504124b28b"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-wallpaperEnter-receipt.json",
+      "bytes": 6697,
+      "sha256": "0e2f96eaf05c4d7d4b3abb9580f1422b10193ea802a25b36f6371855903e6c7e"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-tile-request.json",
+      "bytes": 319,
+      "sha256": "3ec23725c6e757641b8808ae1922721a44759ccfe1d6b01d5d3a1611c31d1818"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-pair-receipt.json",
+      "bytes": 635,
+      "sha256": "431c2211dc1aa1494d09809bed608a59d028ca8504392ca8da9608389c418233"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-wallpaperEnter.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-cancelPicker.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-wallpaperReturn.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-tile.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/split-pair.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/fixture-cleanup.json",
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/profile/Nearpane/spaces-worker-c19ccc47-2d35-4711-b550-c443eee741e1.jsonl",
+      "bytes": 642097,
+      "sha256": "a281b218fd9585bd73387869fc4b674a5f1bd25aa174db51b4686ad449fb508d"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/profile/Nearpane/spaces-worker-2cfaea0f-ee2c-4481-a19e-ae0159de0ecb.jsonl",
+      "bytes": 190160,
+      "sha256": "e70f59d0f228ac715d60421412f5d02e1d25f9f194080dec5b9de58fd39b95ad"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/profile/Nearpane/spaces-worker-2f5e4473-b83b-4df2-b51b-6b704dccd442.jsonl",
+      "bytes": 201015,
+      "sha256": "37b023542d7a5a8a9dbb43446b4d8deccf065ba16514bacfbf572089ee0e5c16"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/profile/Nearpane/spaces-worker-0d5791f8-9249-43b3-af8e-b5255be6c630.jsonl",
+      "bytes": 928003,
+      "sha256": "57a9648b0854d334d7b9470d9238a60ea543e401fe89b5a74f748494f514d44b"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product/profile/Nearpane/spaces-worker-a1e240ff-7b4a-4d63-976f-284fda31e7f1.jsonl",
+      "bytes": 478102,
+      "sha256": "8a6d496b14df733cb5e2fa3dfad2ee7fea26b3cf3c02f711e6bf6b64daf91b38"
+    },
+    {
+      "entry": "47108391074/full/independent-runtime/runtime/product.stderr.log",
+      "bytes": 5385182,
+      "sha256": "10b0aeff3bf39aa6ae9df70b26003a467d515bcd40c8a5914e74354cc2d78679"
+    },
+    {
+      "entry": "47108391074/r4-fast/independent-runtime/runtime/product/product-result.json",
+      "bytes": 472860,
+      "sha256": "ee32f6d74def4a69d06b7ae4610ce6c9db4768971a09297879ee7ee288ef7fe1"
+    }
+  ],
+  "rawEvidenceSHA256": "eb7124591c844ae7d7cc6f963dda1b722242a1defcb5d73e25b0dbfa0b2a9eda"
+}

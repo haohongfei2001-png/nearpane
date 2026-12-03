@@ -1,5 +1,7 @@
 # R4 空间调度：统一最终接续入口
 
+> 12 月 3 日已回收 9 次自动 push 的 18 个真实 Host 作业，8 个原生全屏通过，随后均在系统分屏选择器拒绝配对。这 8 次的源窗、分隔窗和清理失败分别归档。原 Host 异常退出、同资料重启和后续窗口生命周期在 18 个作业中均未执行。[逐臂结果与原件](../verification/independent-stage/automatic-r4-split-47108391074/README.md)
+
 > **PR #16 的 0.1.0（108）尚未取得发行资格。** 11 月 30 日 Pro 已结束 R4 交接，Codex 继续在本 PR 开发。Pro 独立负责 PR #40 的 0.0.2（107）。
 >
 > 12 月 3 日 20:02（上海），实体 Mac 标准路径运行签名有效的 0.0.2（107），PID 66236，birth 1796299120.820921，源码 `521bdf75`。18:15 时在同一路径运行的也是 107，PID 和签名对应另一份候选。105 的公开恢复包已核对，公开 appcast 回读为 0.0.1（105）。[20:02 运行身份](../verification/independent-stage/r4-installation-coordination-20261202/runtime-20261203T120257Z.json) · [18:15 运行身份](../verification/independent-stage/r4-installation-coordination-20261202/runtime-20261203T101518Z.json)
