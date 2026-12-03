@@ -80,14 +80,17 @@ struct MainWindowGeneralSettings: View {
 struct PublicBoundarySettings: View {
     let boundary: PublicBoundaryAvoidance
     var includesFullscreenAccess = false
+    var showsBehaviorToggle = true
     @ViewState private var accessibilityTrusted = AXIsProcessTrusted()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(includesFullscreenAccess ? "辅助功能与窗口避让" : "窗口避让").font(.system(size: 12, weight: .semibold))
-            Toggle("为 Nearpane 留出桌面边缘", isOn: Binding(get: { boundary.enabled }, set: { value in boundary.setEnabled(value) }))
-                .toggleStyle(.switch).controlSize(.small)
-                .accessibilityIdentifier("settings-public-boundary-enabled")
+            if showsBehaviorToggle {
+                Toggle("为 Nearpane 留出桌面边缘", isOn: Binding(get: { boundary.enabled }, set: { value in boundary.setEnabled(value) }))
+                    .toggleStyle(.switch).controlSize(.small)
+                    .accessibilityIdentifier("settings-public-boundary-enabled")
+            }
             Text(includesFullscreenAccess
                 ? "辅助功能权限用于窗口避让和识别原生全屏。精简侧栏只读取全屏状态，不移动全屏窗口；关闭避让功能仍可使用精简侧栏。音乐播放与截图收录本身不需要此权限。"
                 : "需要辅助功能权限来调整普通窗口的位置与大小。关闭时会恢复 Nearpane 调整过且未被你另行移动的窗口。音乐和截图收录不需要这项权限。")

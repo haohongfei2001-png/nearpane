@@ -219,11 +219,11 @@ public struct SettingsView: View {
                 Spacer(minLength: 12)
                 headerAction
             }
-            if navigation.moduleID == BuiltinCatalog.desktop {
+            if navigation.moduleID == BuiltinCatalog.desktop, availableSpacesPages.count > 1 {
                 Picker("空间调度页面", selection: Binding(get: { navigation.page }, set: { navigation.page = $0 })) {
-                    Text("调度").tag(SettingsPage.windowManagement)
-                    Text("窗口显示").tag(SettingsPage.desktop)
-                    Text("规则").tag(SettingsPage.windowRules)
+                    ForEach(availableSpacesPages) { page in
+                        Text(page == .windowManagement ? "调度" : page == .desktop ? "窗口显示" : "规则").tag(page)
+                    }
                 }.pickerStyle(.segmented).frame(maxWidth: 340)
                     .accessibilityIdentifier("module-spaces-pages")
             }
@@ -290,6 +290,10 @@ public struct SettingsView: View {
             .accessibilityIdentifier(identifier)
     }
 
+    private var availableSpacesPages: [SettingsPage] {
+        [.windowManagement, .desktop, .windowRules].filter { availablePages.contains($0) }
+    }
+
     private var availablePages: [SettingsPage] {
         SettingsPage.allCases.filter { page in
             if host.isPublicRelease {
@@ -309,7 +313,12 @@ public struct SettingsView: View {
                 #else
                 return false
                 #endif
-            case .diagnostics: return domains?.candidate != true
+            case .diagnostics:
+                #if DEBUG
+                return domains?.candidate != true
+                #else
+                return false
+                #endif
             case .app: return applicationServices != nil
             default: return true
             }
@@ -447,16 +456,8 @@ public struct SettingsView: View {
                             if domains?.candidate == true { host.setCandidateTrayConnected(false) }
                         }
                         if !tray.localOnly {
-                            LabeledContent("Nearpane 草稿附加授权",
-                                value: tray.mayAttach ? "已启用" : (tray.savedAttachmentConsent ? "需要重新核对" : "未启用"))
-                            LabeledContent("macOS 自动化（上次检查）", value: tray.automationPermissionStatus)
-                            LabeledContent("浏览器 JavaScript", value: tray.browserJavaScriptPermissionStatus)
-                            if tray.productAttachments {
-                                Menu("检查 macOS 自动化权限") {
-                                    Button("Google Chrome") { Task { await tray.inspectAttachmentPermissions(in: .chrome) } }
-                                    Button("Microsoft Edge") { Task { await tray.inspectAttachmentPermissions(in: .edge) } }
-                                }
-                                Menu(tray.mayAttach ? "授权或重新检查浏览器…" : "启用 Nearpane 草稿附加…") {
+                            if tray.productAttachments && (!tray.mayAttach || tray.attachmentAccessNotice != nil) {
+                                Menu("浏览器访问帮助…") {
                                     Button("Google Chrome") { Task { await tray.authorizeAttachments(in: .chrome) } }
                                     Button("Microsoft Edge") { Task { await tray.authorizeAttachments(in: .edge) } }
                                 }
@@ -465,8 +466,8 @@ public struct SettingsView: View {
                                         NSWorkspace.shared.open(url)
                                     }
                                 }
-                            } else if !tray.mayAttach {
-                                Button("启用 Nearpane 草稿附加…") {
+                            } else if !tray.productAttachments && !tray.mayAttach {
+                                Button(tray.savedAttachmentConsent ? "重新核对草稿附加" : "允许附加到当前浏览器草稿…") {
                                     Task { await tray.authorizeAttachments() }
                                 }
                             }
@@ -475,8 +476,8 @@ public struct SettingsView: View {
                             }
                             if let notice = tray.attachmentAccessNotice { Text(notice).foregroundStyle(.secondary) }
                             if let feedback = tray.attachmentFeedback { Text(feedback).font(.callout) }
-                            Text("在 Chrome 或 Microsoft Edge 中打开目标 ChatGPT 草稿后点击缩略图。Nearpane 只附加截图，结果待核对时会保留原操作。")
-                            Text("若浏览器拒绝 JavaScript，请在其菜单「查看 → 开发者」中开启「允许 Apple 事件中的 JavaScript」，回到目标草稿后再次点击截图。也可直接拖拽原图，不会自动发送。")
+                            Text("打开目标草稿后点击图片即可附加，所需系统权限会在使用时引导；不会自动发送消息。当前点击附加支持 Chrome、Microsoft Edge 中的 ChatGPT，也可直接拖拽原图到其他应用。")
+                            Text("若浏览器提示不允许 JavaScript，请在「查看 → 开发者」中开启「允许 Apple 事件中的 JavaScript」，回到目标草稿后再次点击。结果待确认时请先查看草稿；需要再次使用同一图片，可从历史中重新点击。")
                                 .font(.callout).foregroundStyle(.secondary)
                         } else { Text("当前仅收录截图。附加到草稿须使用已绑定的专用测试会话。") }
                     } else {
@@ -489,6 +490,10 @@ public struct SettingsView: View {
                     }
                     if let issue = tray.issue { Text(issue).foregroundStyle(.secondary) }
                 }.formStyle(.grouped)
+                    .task { _ = await tray.refreshAttachmentAccess() }
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                        Task { _ = await tray.refreshAttachmentAccess() }
+                    }
             }
             #else
             EmptyView()
@@ -498,7 +503,7 @@ public struct SettingsView: View {
             WorkspaceDisplaySettings(host: host, screens: screens, request: requestSecondary,
                                      dismiss: dismissSpaces, stillCurrent: inventory.contains)
                 .padding(.horizontal, 28).padding(.bottom, 24)
-        case .windowRules: WorkspacePolicySettings(host: host, showWindowManagement: navigation.showWindowManagement)
+        case .windowRules: WorkspacePolicySettings(host: host)
         case .windowManagement:
             if let manager = domains?.workRect {
                 CandidateWorkRectView(session: manager, host: host, previewExposure: previewExposure)
@@ -562,7 +567,7 @@ public struct SettingsView: View {
                 Text("按使用需要授权。更改系统权限后，Nearpane 会重新读取当前状态。")
                     .font(.callout).foregroundStyle(.secondary)
                 if !host.isPublicRelease { WindowAccessSteps(showPictures: true) }
-                if let boundary = domains?.boundary { PublicBoundarySettings(boundary: boundary, includesFullscreenAccess: true) }
+                if let boundary = domains?.boundary { PublicBoundarySettings(boundary: boundary, includesFullscreenAccess: true, showsBehaviorToggle: false) }
                 Divider().opacity(0.5)
                 VStack(alignment: .leading, spacing: 12) {
                     Text("模块权限").font(.system(size: 12, weight: .semibold))
@@ -624,26 +629,6 @@ public struct SettingsView: View {
             Text("本屏窗口按比例显示，组合卡保留组内窗口的相对位置。点击成员可将该窗口置前。")
                 .font(.caption).foregroundStyle(.secondary)
             if enabled { WindowAccessSteps(showPictures: host.configuration.showsWindowThumbnails) }
-            Toggle("识别窗口所属桌面（实验性）", isOn: Binding(get: { host.configuration.experimentalSpaceObservation },
-                  set: { host.setExperimentalSpaceObservation($0) })).disabled(!enabled)
-            if #available(macOS 15.2, *), let previews = domains?.windowPreviews {
-                HStack {
-                    Button("选择窗口并拍摄预览…") { previews.choose(host: host) }
-                        .disabled(!enabled || previews.choosing || previews.visibleDisplays.isEmpty || host.configuration.surfaceHidden)
-                    if previews.active {
-                        Button("清除预览") { previews.clear() }
-                    }
-                }
-                if !previews.notice.isEmpty {
-                    Text(previews.notice).font(.caption).foregroundStyle(.secondary)
-                } else if !enabled {
-                    Text("启用「显示本屏窗口」后可选择窗口。").font(.caption).foregroundStyle(.secondary)
-                } else if previews.visibleDisplays.isEmpty || host.configuration.surfaceHidden {
-                    Text("先显示并展开含空间预览的侧栏，再选择窗口。").font(.caption).foregroundStyle(.secondary)
-                } else {
-                    Text("由系统选择器指定一扇窗口。快照仅在内存中保留一分钟。").font(.caption).foregroundStyle(.secondary)
-                }
-            }
             Text("未取得画面权限时，侧栏显示应用与窗口轮廓。")
                 .font(.callout).foregroundStyle(.secondary)
             Section("文字") {

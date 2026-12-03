@@ -171,7 +171,7 @@ struct TrayCaptureSessionTests {
         // Capture retries must neither dismiss it nor authorize attachments.
         #expect(f.module.beginPress(original) == nil)
         let attachmentIssue = try #require(f.module.issue)
-        #expect(attachmentIssue.contains("草稿附加") && attachmentIssue.contains("设置"))
+        #expect(!attachmentIssue.isEmpty && attachmentIssue != denied && !f.module.mayAttach)
         permission.granted = false
         f.controller.submitSelection(f.target)
         try await until { f.module.issue == denied }

@@ -45,7 +45,7 @@ import RiftletCore
             try await Task.sleep(for: .milliseconds(10))
         }
         try #require(tray.connected, "Enabling the official product must connect without a separate reconnect action")
-        #expect(tray.issue == nil && !tray.collectionEnabled && !tray.mayAttach)
+        #expect(tray.issue == nil && !tray.collectionEnabled && tray.savedAttachmentConsent)
         let firstSession = try #require(tray.archiveSession)
         #expect(try await tray.archivePage(offset: 0, session: firstSession).entries.isEmpty)
         #expect(FileManager.default.fileExists(atPath: database.path))
@@ -62,7 +62,7 @@ import RiftletCore
         }
         try #require(tray.connected, "Re-enabling must reopen the original library without a separate reconnect action")
         #expect(tray.archiveSession != firstSession && tray.issue == nil)
-        #expect(!tray.collectionEnabled && !tray.mayAttach)
+        #expect(!tray.collectionEnabled && tray.savedAttachmentConsent)
         tray.stop(); await tray.finishStopping()
         let restored = try ExistingLibrary.open(root)
         #expect(try await restored.store.checkpoint(for: "release-lifecycle") == Data("retained-through-disable".utf8))
