@@ -812,6 +812,12 @@ impl<P: Platform> State<P> {
                 return Err(Fault(TIMEOUT, Why::Uncertain));
             }
             timing.wait_before_retry(clock, || self.sys.wait(Duration::from_millis(4)));
+            if self.sys.now() >= until {
+                // Waking late cannot authorize another WindowServer scope read.
+                a.observation()?;
+                self.failed = true;
+                return Err(Fault(TIMEOUT, Why::Uncertain));
+            }
         }
         let mut hit = 0;
         let mut retrying_miss = false;

@@ -1579,6 +1579,28 @@ fn late_or_incomplete_move_ack_never_starts_full_confirmation() {
 }
 
 #[test]
+fn expired_ack_wait_never_starts_another_scope_read() {
+    for (read_ms, completed_attempts, elapsed_ms) in [(116, 1, 120), (119, 1, 123), (56, 2, 120)] {
+        let (mut state, guard) = move_probe_fixture(false, MoveReadProbe {
+            ack_forward_cost: Duration::from_millis(read_ms),
+            missing_forward_for: DEADLINE,
+            ..Default::default()
+        });
+        let window = state.sys.windows[&1].0;
+        let original = (state.owned[&window].lease, state.owned[&window].witness);
+        let writes = state.sys.moved.len();
+        let destroyed = state.sys.destroyed.len();
+        let result = state.run(&request(1, SHOW, 3), &guard);
+        let probe = state.sys.move_read_probe.as_ref().unwrap();
+        assert_eq!((result.status, result.detail), (TIMEOUT, Why::Uncertain as u32));
+        assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(elapsed_ms));
+        assert_eq!(probe.desktop_calls.get(), completed_attempts, "only in-budget attempts read the opening scope");
+        assert_eq!(probe.see_calls.get(), 0);
+        assert_pending_return(&state, original, writes, destroyed);
+    }
+}
+
+#[test]
 fn timed_out_hide_ack_retains_the_original_for_worker_return() {
     for scope_read in [1, 2] {
         // The move took effect. Either the opening scope or the scope closing

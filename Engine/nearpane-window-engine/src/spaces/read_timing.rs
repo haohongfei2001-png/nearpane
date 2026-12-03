@@ -100,6 +100,7 @@ pub(super) struct MoveConfirmationTiming {
     first_ack_reads: Vec<AckRead>,
     latest_retry_reads: Vec<AckRead>,
     latest_wait: Option<(Duration, Duration)>,
+    pending_wait: Option<(Duration, Duration)>,
     full_view_attempts: u32,
     positive_full_views: u32,
     completed: bool,
@@ -111,12 +112,13 @@ impl MoveConfirmationTiming {
         Self { enabled,
             window, target, began, acknowledgement_budget, confirmation_budget,
             acknowledged: None, ack_attempts: 0, first_ack_reads: Vec::with_capacity(if enabled { 5 } else { 0 }),
-            latest_retry_reads: Vec::new(), latest_wait: None,
+            latest_retry_reads: Vec::new(), latest_wait: None, pending_wait: None,
             full_view_attempts: 0, positive_full_views: 0, completed: false }
     }
     pub(super) fn begin_ack_attempt(&mut self) {
         self.ack_attempts = self.ack_attempts.saturating_add(1);
         self.latest_retry_reads.clear();
+        self.latest_wait = self.pending_wait.take();
     }
     // Keep the first attempt and overwrite the last retry in place. A missing
     // stage means that query was never reached, even when the deadline expired.
@@ -137,7 +139,7 @@ impl MoveConfirmationTiming {
         if !self.enabled { return wait(); }
         let start = now().saturating_duration_since(self.began);
         wait();
-        self.latest_wait = Some((start, now().saturating_duration_since(self.began)));
+        self.pending_wait = Some((start, now().saturating_duration_since(self.began)));
     }
     pub(super) fn acknowledged(&mut self, now: Instant) {
         self.acknowledged = Some(now.saturating_duration_since(self.began));
@@ -171,14 +173,18 @@ impl Drop for MoveConfirmationTiming {
         let first = format_reads(&self.first_ack_reads);
         // Only the failed receipt needs the terminal retry. Its start offset and
         // call durations distinguish a late entry from an expensive native read.
-        let terminal = if self.acknowledged.is_none() && self.ack_attempts > 1 {
-            let wait = self.latest_wait.map_or_else(|| "null".to_owned(), |(start, end)| {
-                format!(r#"{{"startMS":{:.3},"endMS":{:.3}}}"#,
-                    start.as_secs_f64() * 1000.0, end.as_secs_f64() * 1000.0)
-            });
+        let format_wait = |(start, end): (Duration, Duration)| {
+            format!(r#"{{"startMS":{:.3},"endMS":{:.3}}}"#,
+                start.as_secs_f64() * 1000.0, end.as_secs_f64() * 1000.0)
+        };
+        let mut terminal = if self.acknowledged.is_none() && self.ack_attempts > 1 {
+            let wait = self.latest_wait.map_or_else(|| "null".to_owned(), format_wait);
             format!(r#","lastAcknowledgementReads":[{}],"waitBeforeLastAcknowledgement":{wait}"#,
                 format_reads(&self.latest_retry_reads))
         } else { String::new() };
+        if let Some(wait) = self.pending_wait {
+            let _ = write!(terminal, r#","waitWithoutAcknowledgementRetry":{}"#, format_wait(wait));
+        }
         let _ = writeln!(std::io::stderr().lock(), "{{\"event\":\"spacesMoveConfirmation\",\"window\":{},\"pid\":{},\"target\":{},\"completed\":{},\"finalStage\":\"{}\",\"acknowledgementMS\":{},\"acknowledgementBudgetMS\":{:.3},\"confirmationBudgetMS\":{:.3},\"fullViewAttempts\":{},\"positiveFullViews\":{},\"durationMS\":{:.3},\"acknowledgementAttempts\":{},\"firstAcknowledgementReads\":[{}]{}}}",
             self.window.number, self.window.pid, self.target, self.completed, stage, ack,
             self.acknowledgement_budget.as_secs_f64() * 1000.0,
