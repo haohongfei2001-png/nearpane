@@ -115,18 +115,25 @@ class PublicReleaseGates(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "different host build/tag"):
                     release.requires_published_riftlet()
 
-    def test_all_published_101_modules_keep_their_original_source_and_bytes(self):
-        # This is a historical immutable seal, independent of the version being built.
-        pin = release.PUBLISHED_MODULES
-        with patch.multiple(release, VERSION="0.0.0", BUILD=pin["hostBuild"], MODULE_TAG=pin["moduleTag"],
-                            DOWNLOAD_BASE=release.DOWNLOAD_BASE.rsplit("/", 1)[0] + "/" + pin["moduleTag"]):
-            self.check_all_published_101_modules_keep_their_original_source_and_bytes()
+    def test_all_published_modules_keep_their_original_source_and_bytes(self):
+        for version, build in (("0.0.0", 101), ("0.0.2", 107)):
+            tag = f"nearpane-modules-{version}-{build}"
+            with self.subTest(tag=tag), patch.multiple(release, VERSION=version, BUILD=build, MODULE_TAG=tag,
+                    DOWNLOAD_BASE=release.DOWNLOAD_BASE.rsplit("/", 1)[0] + "/" + tag):
+                self.check_all_published_modules_keep_their_original_source_and_bytes(release.published_modules_pin())
+                with tempfile.TemporaryDirectory() as tmp:
+                    source, output = Path(tmp) / "Nearpane.app", Path(tmp) / "candidate"
+                    source.mkdir()
+                    with patch.object(release.sys, "platform", "darwin"), self.assertRaisesRegex(ValueError, "require --reuse-modules-from"):
+                        release.prepare(source, output, "installed-product")
+                    self.assertFalse(output.exists())
+            with patch.multiple(release, BUILD=build + 1, MODULE_TAG=tag), self.assertRaisesRegex(ValueError, "different host build/tag"):
+                release.published_modules_pin()
 
-    def check_all_published_101_modules_keep_their_original_source_and_bytes(self):
+    def check_all_published_modules_keep_their_original_source_and_bytes(self, pin):
         value = catalog()
         for item in value['modules']:
-            item.update(release.PUBLISHED_MODULES['modules'][item['id']])
-        pin = release.PUBLISHED_MODULES
+            item.update(pin['modules'][item['id']])
         metadata = {'NearpaneSourceRevision': pin['sourceRevision']}
         origin = {'executableSHA256': pin['hostExecutableSHA256'], 'bundleTreeSHA256': pin['hostBundleTreeSHA256']}
         release.validate_published_modules(value, metadata, origin)
@@ -135,6 +142,7 @@ class PublicReleaseGates(unittest.TestCase):
             lambda c, m, h: c['modules'][1].update(byteCount=c['modules'][1]['byteCount'] + 1),
             lambda c, m, h: m.update(NearpaneSourceRevision='e' * 40),
             lambda c, m, h: h.update(bundleTreeSHA256='f' * 64),
+            lambda c, m, h: h.update(executableSHA256='f' * 64),
         ):
             changed, identity, verification = copy.deepcopy((value, metadata, origin))
             mutate(changed, identity, verification)
