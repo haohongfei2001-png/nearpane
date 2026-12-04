@@ -9,7 +9,7 @@ from package import AUTOMATION_FILES, package, workspace_tools
 
 
 class CandidatePackageTests(unittest.TestCase):
-    def test_engineering_copy_clears_inherited_runtime_but_certificate_copy_keeps_it(self):
+    def test_ad_hoc_host_clears_runtime_and_certificate_copy_preserves_donor_flags(self):
         revision = "a" * 40
         for identity in ("-", "fixture-certificate"):
             with self.subTest(identity=identity), tempfile.TemporaryDirectory() as folder:
@@ -31,8 +31,12 @@ class CandidatePackageTests(unittest.TestCase):
                     package(source, target, revision, mode="acceptance")
                 signatures = [call.args[0] for call in command.call_args_list if "--sign" in call.args[0]]
                 self.assertEqual(len(signatures), 3)
-                for args in signatures:
-                    self.assertEqual(args[args.index("--options") + 1], "0" if identity == "-" else "runtime")
+                self.assertEqual(signatures[0][signatures[0].index("--options") + 1], "runtime")
+                for args in signatures[1:]:
+                    if identity == "-":
+                        self.assertEqual(args[args.index("--options") + 1], "0")
+                    else:
+                        self.assertNotIn("--options", args)
                 metadata = plistlib.loads((target / "Contents/Info.plist").read_bytes())
                 self.assertEqual(metadata["NearpaneSourceRevision"], revision)
                 self.assertEqual(metadata["NearpaneIndependentStageAcceptance"], 1)

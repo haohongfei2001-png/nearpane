@@ -69,10 +69,11 @@ def package(source: Path, destination: Path, revision: str, *, mode="workspace")
     identity = os.environ.get("NP_ENGINE_FIXTURE_SIGN_IDENTITY", "-")
     # Re-signing without --options can retain the donor's hardened-runtime flag.
     # Ad-hoc Host and Sparkle images have no matching Team ID for library
-    # validation. Clear that flag only for the isolated engineering signature;
-    # certificate-signed copies keep hardened runtime.
-    runtime_options = "0" if identity == "-" else "runtime"
-    subprocess.run(["codesign", "--force", "--sign", identity, "--timestamp=none", "--options", runtime_options,
+    # validation. Clear that flag only on the ad-hoc Host. Certificate-signed
+    # engineering copies preserve the donor's flags; distribution signing owns
+    # hardened runtime and signing all embedded frameworks to the same team.
+    host_runtime_options = ["--options", "0"] if identity == "-" else []
+    subprocess.run(["codesign", "--force", "--sign", identity, "--timestamp=none", "--options", "runtime",
                     "--identifier", "com.holdsnow.nearpane.spaces-engine", worker], check=True, capture_output=True)
     subprocess.run(["codesign", "--verify", "--strict", worker], check=True, capture_output=True)
     # Signing changes bytes, so the final parent seal must describe this exact helper.
@@ -86,7 +87,7 @@ def package(source: Path, destination: Path, revision: str, *, mode="workspace")
     data["NearpaneIndependentStageWorkspace" if mode == "workspace" else "NearpaneIndependentStageAcceptance"] = 1
     plist.write_bytes(plistlib.dumps(data))
     executable = destination / "Contents/MacOS" / data["CFBundleExecutable"]
-    signing = ["codesign", "--force", "--sign", identity, "--timestamp=none", "--options", runtime_options, "--entitlements",
+    signing = ["codesign", "--force", "--sign", identity, "--timestamp=none", *host_runtime_options, "--entitlements",
                str(ROOT / "Resources/NearpaneHost.entitlements"), "--identifier", data["CFBundleIdentifier"]]
     subprocess.run([*signing, executable], check=True, capture_output=True)
     subprocess.run([*signing, destination], check=True, capture_output=True)
