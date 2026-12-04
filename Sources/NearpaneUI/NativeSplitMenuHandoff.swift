@@ -222,8 +222,7 @@ struct NativeSplitResumeStability {
         // A document can also close normally while all companions are returned.
         guard let windows = Self.value(application, kAXWindowsAttribute) as? [AXUIElement] else { return .unavailable }
         if !windows.contains(where: { CFEqual($0, source) }) {
-            guard let numbers = CGWindowListCreate(.optionAll, kCGNullWindowID) as? [NSNumber],
-                  !numbers.contains(where: { $0.uint32Value == key.number }),
+            guard NPReadWindowNumberPresence(key.number) == 0,
                   (try? OrdinaryProcessImage.read(key.pid)) == image else { return .unavailable }
             return .closed
         }
