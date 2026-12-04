@@ -40,37 +40,33 @@ import Testing
 
     @Test func cancellationNeedsOrdinaryHomeAcrossSeparateDirectoryObservations() {
         var state = NativeSplitResumeStability()
-        #expect(!state.permits(.ordinary, observation: 100))
-        #expect(!state.permits(.ordinary, observation: 100))
-        #expect(state.permits(.ordinary, observation: 101))
         // The existing operation's synchronous current checks may reuse its
         // settled observation, but each still reads the actual native state.
-        #expect(state.permits(.ordinary, observation: 101))
+        let outcomes = [state.permits(.ordinary, observation: 100), state.permits(.ordinary, observation: 100),
+                        state.permits(.ordinary, observation: 101), state.permits(.ordinary, observation: 101)]
+        #expect(outcomes == [false, false, true, true])
     }
 
     @Test func nativeTransitionReopenedMenuOrMissingReadRevokesOrdinarySettlement() {
         var state = NativeSplitResumeStability()
-        #expect(!state.permits(.ordinary, observation: 100))
-        #expect(state.permits(.ordinary, observation: 101))
-        #expect(!state.permits(.unavailable, observation: 102))
-        #expect(!state.permits(.ordinary, observation: 102))
-        #expect(!state.permits(.ordinary, observation: 102))
-        #expect(state.permits(.ordinary, observation: 103))
+        let outcomes = [state.permits(.ordinary, observation: 100), state.permits(.ordinary, observation: 101),
+                        state.permits(.unavailable, observation: 102), state.permits(.ordinary, observation: 102),
+                        state.permits(.ordinary, observation: 102), state.permits(.ordinary, observation: 103)]
+        #expect(outcomes == [false, true, false, false, false, true])
     }
 
     @Test(arguments: [NativeSplitResumeStability.Source.minimized, .closed, .exited])
     func aPositiveEndOfTheOriginalSplitIntentDoesNotRetainItsHold(_ source: NativeSplitResumeStability.Source) {
         var state = NativeSplitResumeStability()
-        #expect(!state.permits(.ordinary, observation: 100))
-        #expect(state.permits(source, observation: 100))
-        #expect(!state.permits(.unavailable, observation: 101))
+        let outcomes = [state.permits(.ordinary, observation: 100), state.permits(source, observation: 100),
+                        state.permits(.unavailable, observation: 101)]
+        #expect(outcomes == [false, true, false])
     }
 
     @Test func anOlderDirectoryCannotConfirmTheReturn() {
         var state = NativeSplitResumeStability()
-        #expect(!state.permits(.ordinary, observation: 100))
-        #expect(!state.permits(.ordinary, observation: 99))
-        #expect(!state.permits(.ordinary, observation: 99))
-        #expect(state.permits(.ordinary, observation: 100))
+        let outcomes = [state.permits(.ordinary, observation: 100), state.permits(.ordinary, observation: 99),
+                        state.permits(.ordinary, observation: 99), state.permits(.ordinary, observation: 100)]
+        #expect(outcomes == [false, false, false, true])
     }
 }
