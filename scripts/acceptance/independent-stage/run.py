@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 
 import feedback_capture
 from build import build, ROOT
-from evaluate import host_split_observed, lifecycle_baseline_verified, original_windows_returned, LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
+from evaluate import split_inventory_records, split_inventory_status, host_split_observed, lifecycle_baseline_verified, original_windows_returned, LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import completed_profile, confirm_home_and_workers, full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
 from mixed_measurement import summarize_mixed
 from natural_sibling import ticket_proof, worker_focus_proof
@@ -500,9 +500,9 @@ class PreflightBlocked(RuntimeError):
     pass
 
 
-def ci_workspace(apps, out, env, operation, suffix=""):
+def ci_workspace(apps, out, env, operation, suffix="", argument=None):
     name = "ci-workspace-" + operation + suffix
-    process = execute([apps["CIWorkspace"]["executable"], operation, out / "ci-workspace-state.json"],
+    process = execute([apps["CIWorkspace"]["executable"], operation, argument or out / "ci-workspace-state.json"],
                       out, name, env, 75)
     try:
         receipt = json.loads((out / (name + ".log")).read_text())
@@ -990,6 +990,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     workspace_cleanup = None
     product_launch_attempted = False
     workspace_before_fixtures = None
+    split_inventory_before = split_inventory_after = None
     short_baseline = product_lifecycle_baseline or host_split or product_scenario in ("mixedSelection", "naturalSibling", "lastVisibleYellow", "rapidTakeover", "nativeFullscreenControl", "nativeSplitControl")
     env.pop("NEARPANE_SPLIT_CANCEL_FIXTURE", None)
     if cancel_split:
@@ -1056,6 +1057,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         try:
             if hosted and not original_desktop_diagnostic:
                 phase = "ciWorkspacePreparation"
+                if host_split:
+                    split_inventory_before = ci_workspace(apps, out, env, "inspect-split-inventory", "-before", nonce)
+                    if split_inventory_records(split_inventory_before, nonce) is None:
+                        raise PreflightBlocked("originalAllSpaceInventoryUnavailable")
                 workspace = ci_workspace(apps, out, env, "prepare")
                 if workspace.get("status") != "READY":
                     # A system-UI preparation failure is not a failed platform
@@ -1358,6 +1363,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 secondary_returned = secondary.get("status") == "READY" and secondary.get("cleanup") is True
             if (out / "ci-workspace-state.json").is_file() and secondary_returned:
                 workspace_cleanup = ci_workspace(apps, out, env, "cleanup")
+                if host_split:
+                    split_inventory_after = ci_workspace(apps, out, env, "inspect-split-inventory", "-after", nonce)
     result = evaluate(engine, product, platform_diagnostic)
     result.update(engineReceipt=engine, productReceipt=product, fixtureCleanup=cleanup, hostSampling=sampling_policy,
                   productScenario=product_scenario,
@@ -1368,7 +1375,12 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         result.update(engine="NOT_RUN",productLifecycleBaseline="OBSERVED" if controller_exited_normally
                       and lifecycle_baseline_verified(engine,config) else "INCOMPLETE")
     if host_split:
-        verified = controller_exited_normally and host_split_observed(engine, config, product or {}, cleanup, workspace_cleanup or {})
+        result["ciAllSpaceInventory"] = {
+            "before": split_inventory_before, "after": split_inventory_after,
+            "status": split_inventory_status(split_inventory_before, split_inventory_after, nonce, workspace_cleanup),
+        }
+        verified = controller_exited_normally and host_split_observed(
+            engine, config, product or {}, cleanup, workspace_cleanup or {}, split_inventory_before, split_inventory_after)
         observed = "NATIVE_SPLIT_CANCEL_OBSERVED" if cancel_split else "NATIVE_SPLIT_HOST_OBSERVED"
         result.update(engine="NOT_RUN", R4ProductPath=observed if verified else "INCOMPLETE",
                       qualificationGranted=False, overall="INCOMPLETE")

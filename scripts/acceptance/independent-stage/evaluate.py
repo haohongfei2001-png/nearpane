@@ -166,7 +166,54 @@ def independent_picker_cancelled(split, source, sibling, fixture_nonce, home):
                     and r["nonce"].lower() == fixture_nonce.lower() for r in (first, second)))
 
 
-def host_split_observed(engine, config, product, fixture_cleanup, desktop):
+def split_inventory_records(receipt, nonce):
+    """Two complete typed selector-15 observations from the same original desktop."""
+    if (not isinstance(receipt, dict) or receipt.get("status") != "OBSERVED"
+            or receipt.get("nonce") != nonce or not nonce or receipt.get("selector") != 15
+            or not isinstance(receipt.get("process"), dict) or receipt["process"].get("status") != "PASS"
+            or receipt["process"].get("exit") != 0
+            or any(not isinstance(receipt.get(k), str) or not receipt[k] for k in ("runID", "attempt", "boot"))):
+        return None
+    try:
+        first, second = receipt["samples"]
+        observations = []
+        previous = 0
+        for row in (first, second):
+            started, ended = row["started"], row["ended"]
+            if (not all(type(t) in (int, float) and math.isfinite(t) for t in (started, ended))
+                    or not previous < started <= ended):
+                return None
+            previous = ended
+            ids, kinds = row["numbers"], row["types"]
+            if (not isinstance(ids, list) or not isinstance(kinds, list) or len(ids) != len(kinds)
+                    or not 0 < len(ids) <= 2048 or not all(type(i) is int and i > 0 for i in ids)
+                    or not all(type(k) is int and k >= 0 for k in kinds)):
+                return None
+            # Keep duplicate counts, including native fullscreen IDs. Order in
+            # this global list is not the order of desktops on a display.
+            records = sorted(zip(ids, kinds))
+            if (len(set(ids)) != len(set(records)) or type(row["current"]) is not int
+                    or (row["current"], 0) not in records or not isinstance(row["display"], str) or not row["display"]):
+                return None
+            observations.append((row["display"], row["current"], records))
+        return observations[0] if observations[0] == observations[1] else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def split_inventory_status(before, after, nonce, desktop):
+    first = split_inventory_records(before, nonce)
+    last = split_inventory_records(after, nonce)
+    if (first is None or last is None or first[:2] != last[:2]
+            or any(before[k] != after[k] for k in ("runID", "attempt", "boot"))
+            or before["samples"][-1]["ended"] >= after["samples"][0]["started"]
+            or not isinstance(desktop, dict) or desktop.get("status") != "READY" or desktop.get("cleanup") is not True
+            or desktop.get("originalCurrent") != first[1] or desktop.get("current") != last[1]):
+        return "UNKNOWN"
+    return "PASS" if first[2] == last[2] else "FAIL"
+
+
+def host_split_observed(engine, config, product, fixture_cleanup, desktop, inventory_before=None, inventory_after=None):
     """The original product selection, native pair, and independent return must all belong to this run."""
     try:
         cancelling = "nativeSplitCancelFixture" in config
@@ -174,7 +221,8 @@ def host_split_observed(engine, config, product, fixture_cleanup, desktop):
                 or product["statusBeforeCleanup"] != "FAIL" or product["reasonBeforeCleanup"] != "independentFixtureRequestedCancel"
                 or product["reason"] != "independentFixtureRequestedCancel"):
             return False
-        if (not lifecycle_baseline_verified(engine, config)
+        if (split_inventory_status(inventory_before, inventory_after, config["nonce"], desktop) != "PASS"
+                or not lifecycle_baseline_verified(engine, config)
                 or product["status"] != ("FAIL" if cancelling else "NATIVE_SPLIT_HOST_RETURNED")
                 or product["productScenario"] != "nativeSplitHost" or product["purpose"] != "product"
                 or product["nonce"] != engine["nonce"] or product["hostExit"] != (1 if cancelling else 0)

@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from evaluate import original_menu_tracked, host_split_observed, lifecycle_baseline_verified
+from evaluate import original_menu_tracked, host_split_observed, lifecycle_baseline_verified, split_inventory_status
 
 
 class ProductLifecycleBaselineTests(unittest.TestCase):
@@ -56,6 +56,33 @@ class ProductLifecycleBaselineTests(unittest.TestCase):
         changed=copy.deepcopy(self.engine);changed["baselineFinalObservations"][0]["inventoryBefore"]=[7,1]
         self.assertFalse(lifecycle_baseline_verified(changed,self.config))
 
+    @staticmethod
+    def inventory(start, ids=(1, 4, 4), kinds=(0, 3, 3)):
+        samples = [dict(started=start+i, ended=start+i+.02, current=1, display="original",
+                        numbers=list(ids), types=list(kinds)) for i in (0, 1)]
+        return dict(status="OBSERVED", process=dict(status="PASS", exit=0), nonce="fixture",
+                    selector=15, runID="123", attempt="1", boot="original", samples=samples)
+
+    def test_only_complete_stable_global_inventory_proves_desktop_cleanup(self):
+        before, after = self.inventory(2), self.inventory(8)
+        desktop = dict(status="READY", cleanup=True, current=1, originalCurrent=1)
+        def verdict(final, initial=before):
+            return split_inventory_status(initial, final, "fixture", desktop)
+        self.assertEqual(verdict(after), "PASS")
+        for changed in (self.inventory(8, (1, 4, 4, 21), (0, 3, 3, 3)),
+                        self.inventory(8, (1, 4), (0, 3)), self.inventory(8, (1, 4, 4), (0, 4, 4))):
+            self.assertEqual(verdict(changed), "FAIL")
+        for invalid in (None, {}, dict(after, nonce="other"), dict(after, boot="other"),
+                        dict(after, selector=7), dict(after, samples=after["samples"][:1]),
+                        self.inventory(2), self.inventory(8, (1, 4, 4), (0, 3, -1)),
+                        self.inventory(8, (1, 4, 4), (0, 3, 4))):
+            self.assertEqual(verdict(invalid), "UNKNOWN")
+        unstable = self.inventory(8)
+        unstable["samples"][1]["numbers"].append(21)
+        unstable["samples"][1]["types"].append(3)
+        self.assertEqual(verdict(unstable), "UNKNOWN")
+        self.assertEqual(verdict(after, None), "UNKNOWN")
+
     def test_host_split_needs_a_real_r4_choice_hidden_companions_native_divider_and_independent_cleanup(self):
         choice = dict(step="beforeNativeSplitView", window=10, selection="choice")
         pair = dict(issued=True, originalDividerConfirmed=True)
@@ -72,9 +99,12 @@ class ProductLifecycleBaselineTests(unittest.TestCase):
                          dict(choice,phase="R4SelectionSettled",exactMember=True),split])
         cleanup=[dict(command="ownedWindowQuit",exit=0) for _ in range(2)]
         desktop=dict(status="READY",cleanup=True,current=1,originalCurrent=1)
-        def accepted(product=p, children=cleanup, workspace=desktop):
-            return host_split_observed(self.engine,self.config,product,children,workspace)
+        before, after = self.inventory(2), self.inventory(8)
+        def accepted(product=p, children=cleanup, workspace=desktop, closing=after):
+            return host_split_observed(self.engine,self.config,product,children,workspace,before,closing)
         self.assertTrue(accepted())
+        self.assertFalse(accepted(closing=None))
+        self.assertFalse(accepted(closing=self.inventory(8,(1,4,4,21),(0,3,3,3))))
         for field, value in (("nonce","other"),("cleanup",False),("actualR4Inputs",2),("independentWorkersAndHomeReturned",False)):
             self.assertFalse(accepted(dict(p, **{field:value})))
         for change in ({"pair":dict(pair,issued=False)},{"pair":dict(pair,originalDividerConfirmed=False)},
@@ -106,7 +136,7 @@ class ProductLifecycleBaselineTests(unittest.TestCase):
         def cancelled_ok(row, **change):
             product = dict(p, **refusal, events=p["events"][:-1]+[row])
             product.update(change)
-            return host_split_observed(self.engine,config,product,cleanup,desktop)
+            return host_split_observed(self.engine,config,product,cleanup,desktop,before,after)
         self.assertTrue(cancelled_ok(cancelled))
         self.assertFalse(cancelled_ok(cancelled, reason="productionRestoreIncomplete"))
         self.assertFalse(cancelled_ok(cancelled, independentWorkersAndHomeReturned=False))

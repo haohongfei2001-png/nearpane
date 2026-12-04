@@ -533,8 +533,46 @@ private func signedSystemService(_ pid: pid_t) -> String? {
 }
 
 @main private struct CIWorkspaceMain {
+    // Run in a separate read-only process before preparation or after teardown.
+    // Selector 15 also lists non-managed Spaces and can return duplicate IDs.
+    @MainActor static func splitInventory(_ nonce: String) -> [String: Any] {
+        var result: [String: Any] = ["status": "UNKNOWN", "nonce": nonce, "selector": 15]
+        var samples = [[String: Any]]()
+        do {
+            let ci = try ciIdentity()
+            guard UUID(uuidString: nonce) != nil else { throw Refusal("invalidSplitInventoryNonce") }
+            result["runID"] = ci.run
+            result["attempt"] = ci.attempt
+            result["boot"] = try bootID()
+            for index in 0..<2 {
+                if index > 0 { Thread.sleep(forTimeInterval: 0.09) }
+                let start = ProcessInfo.processInfo.systemUptime
+                let scope = try CISnapshot.read()
+                guard let numbers = NPReadAllSpaceNumbers() as? [UInt64], !numbers.isEmpty else {
+                    throw Refusal("allSpaceNumbersUnavailable")
+                }
+                let types = numbers.map { Int(NPReadCatalogSpaceType($0)) }
+                samples.append(["started": start, "ended": ProcessInfo.processInfo.systemUptime,
+                                "display": scope.display, "current": scope.current,
+                                "numbers": numbers, "types": types])
+                guard types.allSatisfy({ $0 >= 0 }) else { throw Refusal("allSpaceTypeUnavailable") }
+            }
+            result["status"] = "OBSERVED"
+        } catch {
+            result["reason"] = (error as? Refusal)?.reason ?? String(describing: error)
+        }
+        result["samples"] = samples
+        return result
+    }
+
     @MainActor static func main() {
         let arguments = CommandLine.arguments
+        if arguments.count == 3, arguments[1] == "inspect-split-inventory" {
+            let result = splitInventory(arguments[2])
+            guard let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]) else { exit(2) }
+            FileHandle.standardOutput.write(data); FileHandle.standardOutput.write(Data([10]))
+            exit(result["status"] as? String == "OBSERVED" ? 0 : 1)
+        }
         if arguments.count == 3, arguments[1] == "inspect-rapid-cursor" {
             let result = RapidCursorReadback.inspect(arguments[2])
             guard let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]) else { exit(2) }
