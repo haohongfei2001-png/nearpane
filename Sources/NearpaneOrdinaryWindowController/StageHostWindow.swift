@@ -8,7 +8,7 @@ import NearpaneCore
 @MainActor package final class StageHostAccess {
     static let app = "/Applications/Nearpane.app"
     static let executable = app + "/Contents/MacOS/NearpaneHost"
-    private let image: OrdinaryProcessImage, digest: String
+    private let image: OrdinaryProcessImage
 
     static func matches(bundle: String?, root: String, executable: String, expected: String, actual: String) -> Bool {
         let installed = bundle == "com.holdsnow.nearpane.alpha" && root == app && executable == Self.executable
@@ -26,7 +26,7 @@ import NearpaneCore
         guard Self.matches(bundle: Bundle.main.bundleIdentifier, root: Bundle.main.bundleURL.resolvingSymlinksInPath().path,
                   executable: before.executable.path, expected: expectedCDHash, actual: digest),
               try OrdinaryProcessImage.read(getpid()) == before, AXIsProcessTrusted() else { throw StageSwitchError.unavailable }
-        self.image = before; self.digest = digest
+        self.image = before
     }
 
     private static let signedDirectoryReader: Bool = {
@@ -118,8 +118,15 @@ import NearpaneCore
     }
 
     nonisolated func check() throws {
+        // This object exists only after init verified the expected live Host
+        // signature between two identical kernel image reads. Its own running
+        // code identity cannot change and continue executing this instance.
+        // Keep the live process/path/inode and permission checks; repeating
+        // SecCode validation before and after every window's read serialized
+        // 2N identical self-signature queries on the input actor. Target apps
+        // still receive their independent fresh owner/signature checks.
         guard AXIsProcessTrusted(), try OrdinaryProcessImage.read(getpid()) == image,
-              try Self.signing() == digest, !StageManagerPreference.ownsWindowDispatch else { throw StageSwitchError.unavailable }
+              !StageManagerPreference.ownsWindowDispatch else { throw StageSwitchError.unavailable }
     }
 
     /// Read only the returned exact PID/window identity. The complete current-Space candidate
