@@ -3,7 +3,7 @@
   "recordedLocalDate": "2026-12-04",
   "timezone": "Asia/Shanghai",
   "decision": "RELEASE_HOLD",
-  "scope": "Frozen signed/notarized 113 installed; 38 targeted tests in 5 suites, full candidate CI and exact-DMG installation CI passed. Fresh 113 accepted-copy promotion checks and real browser click/repeat attachment remain pending. Actual fullscreen exit/hide recovery passed on 112 and retains that evidence scope. No formal release.",
+  "scope": "Frozen signed/notarized 113 installed; 38 targeted tests in 5 suites, full candidate CI and exact-DMG installation CI passed. Immutable 113 module resources are public, and real product-UI Riftlet removal/download/reenable passed with original files and configuration preserved. Fresh 113 accepted-copy promotion checks and browser click/repeat remain pending; Chrome front-surface ownership remains unconfirmed. Fullscreen exit/hide recovery passed on 112 within its recorded scope. Host/website/feed remain formal 107.",
   "productSource": "98e237e73bee50805647feb6b9cc5f423156fd2b",
   "baseMain": "3aacecfce4f060e6b8aafe8cc722ab3017ddbc72",
   "pullRequest": "https://github.com/haohongfei2001-png/nearpane/pull/43",
@@ -432,7 +432,7 @@
     "isProductionAutomaticUpdateAcceptance": false,
     "isFormalRelease": false,
     "normalExitAndLaunch": true,
-    "processIDAtVerifiedLaunch": 95882,
+    "processIDAtVerifiedLaunch": 97625,
     "retiredCopiesCleanup": {
       "status": "PASS",
       "removedPriorInstalledAppCopies": 3,
@@ -440,6 +440,33 @@
       "matchedFrozenSignedTreesBeforeRemoval": true,
       "profilesBackupsAndFrozenCandidatesPreserved": true,
       "privateReceipt": "retired-app-cleanup.json"
+    },
+    "normalRestartAfterModuleReinstall": {
+      "status": "PASS_NORMAL_EXIT_REOPEN_PRESERVATION",
+      "privateReceipt": "final-restart-preservation.json",
+      "sameSourceBuildAndInstalledSignature": true,
+      "installedCDHash": "a4daa11ad32692b12f3b6539b982ec4c494e7bbf",
+      "processID": 97625,
+      "processBirthEpochSeconds": 1796392758.225399,
+      "moduleReceiptVersions": {
+        "lyrics": "0.0.3",
+        "riftlet": "0.0.3"
+      },
+      "moduleArchiveSHA256": {
+        "lyrics": "7f7905391b9ecba7d1c421fc60bccc4a296c3609c1f4092708481801e30996e3",
+        "riftlet": "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5"
+      },
+      "enabledCheckboxValues": [
+        1,
+        1
+      ],
+      "profileIndexAndConfigurationSHA256Unchanged": true,
+      "originalUserFilesHashMatched": 127,
+      "originalUserFilesTotal": 127,
+      "originalAvailableAssets": 25,
+      "retiredTaskOwnedAssets": 4,
+      "attachmentHistoryEntriesUnchanged": 2,
+      "scope": "Normal restart and persistence only; background Stage Manager thumbnail window geometry is not main-window visual-placement acceptance"
     }
   },
   "production": {
@@ -450,12 +477,48 @@
     "publicScopeExpanded": false,
     "websiteBuild": 107,
     "updateFeedBuild": 107,
-    "newFormalReleasePublished": false
+    "newFormalReleasePublished": false,
+    "githubLatestRelease": 468261741,
+    "publishedModuleResources": {
+      "version": "0.0.3",
+      "build": 113,
+      "release": 469220832,
+      "tag": "nearpane-modules-0.0.3-113",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.3-113",
+      "status": "PUBLISHED_FIXED_RESOURCES",
+      "publishedAt": "2026-12-04T13:47:07Z",
+      "assets": [
+        {
+          "id": 832356439,
+          "name": "Nearpane-0.0.3-113-lyrics.zip",
+          "bytes": 66053,
+          "sha256": "7f7905391b9ecba7d1c421fc60bccc4a296c3609c1f4092708481801e30996e3"
+        },
+        {
+          "id": 832356447,
+          "name": "Nearpane-0.0.3-113-riftlet.zip",
+          "bytes": 284535,
+          "sha256": "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5"
+        },
+        {
+          "id": 832356461,
+          "name": "OfficialModules.json",
+          "bytes": 1290,
+          "sha256": "cd01b74dae87d49dee9fcb2c7cffd096431263e8b966aa216bc1cdc2a9cb050e"
+        }
+      ],
+      "publicHostWebsiteAndFeedAdvanced": false,
+      "immutablePublicationPinRegression": {
+        "status": "PASS",
+        "tests": 15,
+        "applicationSourceOrBuildChanged": false
+      }
+    }
   },
   "remaining": [
     "Verify fresh 113 accepted outbound copy before expiry and return from temporary promotion in real use; original-order/media and cancellation/rejection regression passed. Native input attempt stopped before mouse-down because the pointer changed.",
-    "Real browser click/repeat attachment remains NOT_RUN until an accessible prepared draft is available; complete applicable module download and update checks, inheriting valid unchanged music and fullscreen evidence within their stated scope",
-    "Publish verified immutable module resources first for real Host download testing under the existing 0.0.2 sequence. Publish coordinated Host/website/original-key signed feed only after applicable real-use checks; perform public readback and preserve immutable earlier assets."
+    "Real browser click/repeat attachment remains NOT_RUN until an accessible prepared draft is available; Chrome native foreground-surface ownership remains unconfirmed. Inherit unchanged music and fullscreen evidence only within their recorded scope.",
+    "Immutable 113 module resources are published and the real Riftlet remove/download/reenable cycle passed. Publish Host/website/original-key signed feed only after applicable real-use checks, complete public readback and preserve immutable earlier assets. Host/website/feed still serve 107."
   ],
   "productSourceScope": "Most recent frozen signed, notarized and installed private candidate 113; includes accepted-copy promotion repair, with targeted tests passed and fresh real-use verification pending",
   "integratedMainAtCandidateQualification": "3aacecfce4f060e6b8aafe8cc722ab3017ddbc72",
@@ -684,6 +747,33 @@
       "nativeWindowOwnershipOfFrontSurface": "NOT_CONFIRMED_BEFORE_WINDOW_LEFT_FULLSCREEN",
       "privateReceipt": "current-chrome-fullscreen-read.json",
       "scope": "Separate observation; not a recurrence of the fixed title mismatch and not proof that the front surface is an owned toolbar"
+    },
+    "riftletModuleLifecycle": {
+      "status": "PASS_PRODUCT_UI_REMOVE_DOWNLOAD_REENABLE",
+      "downloadedArchiveSHA256": "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5",
+      "codesignStrict": "PASS",
+      "enabledCheckbox": 1,
+      "removalMarkerCleared": true,
+      "profileIndexAndConfigurationByteHashesUnchanged": true,
+      "existingMediaMatched": 127,
+      "existingMediaTotal": 127,
+      "privateReceipt": "modules-after-reenable.json",
+      "beforeAndAfterUIEvidenceRetained": true
+    },
+    "bundledMusicModuleUpgrade": "PASS_ON_113_EXISTING_PLAYER_EVIDENCE_REMAINS_SCOPED_TO_109",
+    "taskOwnedScreenshotCleanup": {
+      "status": "PASS_PRODUCT_WAREHOUSE_UI_MOVE_TO_TRASH",
+      "count": 4,
+      "originalAvailableAssetsUnchanged": 25,
+      "allOtherRecordsUnchanged": true,
+      "attachmentHistoryEntriesUnchanged": 2,
+      "originalUserFilesHashMatched": 127,
+      "originalUserFilesTotal": 127,
+      "privateOriginalEvidenceCopiesRetained": 4,
+      "immutableAssetRowsRetained": true,
+      "retiredMediaMarkersApplied": true,
+      "privateReceipt": "owned-capture-cleanup.json",
+      "verificationNote": "External cleanup verifier initially expected deleted database rows; corrected to the existing immutable asset-row and retired_media design. No product change or repeated input."
     }
   }
 }

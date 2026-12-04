@@ -9,7 +9,7 @@ notarization, stapling and Gatekeeper checks. The normal 112-to-113 installation
 verified the installed seal and preserved all 127 original file hashes, the
 profile index and host configuration. Its full candidate CI passed 1,297 tests
 in 204 suites; exact-DMG installation CI and 38 targeted tests in 5 suites passed.
-Current development continues in [PR #43](https://github.com/haohongfei2001-png/nearpane/pull/43).
+Work tracked in [PR #43](https://github.com/haohongfei2001-png/nearpane/pull/43).
 The 112 public-presentation repair retains positively window-ID-matched fullscreen
 observations despite title differences. Actual fullscreen exit/hide automatically
 restored the ordinary sidebar. On 112, outbound dragging preserved the original
@@ -47,7 +47,8 @@ Real browser click attachment remains **NOT_RUN** because the connected browser
 cannot supply the originating context for a prepared draft; this is a verification
 connection limit, not a newly imposed product restriction. The official website, public Host and production
 update feed remain **0.0.2 (107)** at
-`3abb28f259099eefddf652243bab1ba4a6e30c74`.
+`3abb28f259099eefddf652243bab1ba4a6e30c74`. The immutable 113 module resources
+are published separately; this did not advance the Host, website or appcast.
 
 Build **113** preserves the existing **109/110/111/112** engineering bytes and avoids the
 **108** engineering identity. No R4
@@ -93,8 +94,21 @@ The compatibility entry matches the precise published receipt and old manifest
 and retains the existing signature, team, bundle and file-integrity checks.
 Current resource inventory and hashes were compared with the exact published 107
 archive. Explicit removal markers, module selection and personal data paths remain
-unchanged. New 113 module archives must have their own versioned
-manifests and URLs; no previously issued archive may be overwritten.
+unchanged. The fixed 113 lyrics/Riftlet archives and `OfficialModules.json` are
+published in [module release 469220832](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.3-113).
+GitHub's latest release remains Host 107, release `468261741`; website and appcast
+were not changed. The publication script pins these immutable resources, with
+15 checks passed; that script-only change does not alter the App source or build.
+
+On installed 113, actual main-window UI removal, download and re-enabling of
+Riftlet passed. The downloaded archive receipt matches
+`3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5`;
+strict code-signature verification passed, the enabled checkbox is 1 and the
+removal marker is cleared. All 127 original file hashes and the profile-index
+and configuration byte hashes are unchanged. Private
+`/private/tmp/nearpane-maturity-live-113/modules-after-reenable.json` and before/after
+UI evidence retain this scope. The bundled 113 music module upgraded normally;
+player behavior still inherits only the previously recorded live-check scope.
 
 The actual current browser attachment implementation covers Chrome/Edge with the
 ChatGPT page adapter. Protocol/source review does not constitute a fresh live
@@ -294,8 +308,29 @@ The current installation is 113, after a normal exit of 112. Private records
 `/private/tmp/nearpane-maturity-live-113/candidate-install.json` and
 `after-launch-preservation.json` bind source `98e237e7`, the matching installed
 seal, all 127 original file hashes and unchanged profile index/configuration.
-The verified post-launch process was PID 95882. This is a private acceptance
-installation, not a formal release or production automatic-update cycle.
+This is a private acceptance installation, not a formal release or production
+automatic-update cycle.
+
+Three retired installed-App copies and three empty staging directories were
+removed only after matching the copies against their frozen signed candidates.
+`retired-app-cleanup.json` records preservation of profiles, backups and frozen
+candidates. The product warehouse UI moved four task-owned screenshots to Trash;
+`owned-capture-cleanup.json` confirms all 25 original available assets, all other
+records, both attachment-history entries and 127/127 original user-file hashes
+are unchanged. Four private original evidence copies are retained. The existing
+design retains immutable asset rows with `retired_media` markers. An external
+verifier's initial row-deletion expectation was corrected without changing the
+product or repeating the input.
+
+After module reinstallation and cleanup, normal exit and reopening passed.
+`final-restart-preservation.json` records the same 113/source `98e237e7` and
+signature CDHash `a4daa11ad32692b12f3b6539b982ec4c494e7bbf`, new PID 97625,
+both 0.0.3 module receipts matching the published 113 archive hashes and both
+enabled checkboxes at 1. Profile-index/configuration hashes, all 127 original
+user-file hashes, 25 original available assets, four task-owned retired assets
+and both attachment-history entries are preserved. This verifies restart and
+persistence; background Stage Manager thumbnail geometry is not evidence of
+main-window visual placement.
 
 The earlier 112 installation, after a normal exit of 111, is preserved in records
 `/private/tmp/nearpane-maturity-live-112/candidate-install.json` and
@@ -364,12 +399,12 @@ The row-gap counterexample likewise needs final-candidate visual verification.
    intent. Targeted cancellation/rejection regression passed. Keep
    physical-trackpad feel separate from the observed paths.
 2. Real browser click/repeat attachment remains NOT_RUN pending an accessible
-   prepared draft. Complete applicable module download/update verification.
-   Inherit unchanged 109 music and 112 fullscreen evidence within their recorded
-   scope; no unrelated full matrix or R4 acceptance is required.
-3. Publish verified immutable module resources first for the real Host download
-   check, following the existing 0.0.2 order; this does not qualify or publish
-   the new Host. After applicable real-use checks, publish Host, website manifest
+   prepared draft; the separate Chrome native front-surface ownership observation
+   remains unconfirmed. Inherit unchanged 109 music and 112 fullscreen evidence
+   within their recorded scope; no unrelated full matrix or R4 acceptance is required.
+3. Immutable 113 module resources are published and the real Riftlet
+   remove/download/reenable cycle passed. After applicable real-use checks,
+   publish Host, website manifest
    and the original-key signed appcast through the existing release pipeline. Read back
    complete public bytes and leave one formal daily installation with its data.
    The new website/download readback remains NOT_RUN until publication. The formal

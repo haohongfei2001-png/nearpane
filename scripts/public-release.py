@@ -107,6 +107,21 @@ PUBLISHED_MODULES_BY_TAG = {
         },
         "lyricsNotaryID": "2c556cdf-0826-4aec-b657-7d3c6554547d",
     },
+    # Release 469220832: immutable 113 modules, published separately from the Host.
+    "nearpane-modules-0.0.3-113": {
+        "hostBuild": 113, "moduleTag": "nearpane-modules-0.0.3-113",
+        "sourceRevision": "98e237e73bee50805647feb6b9cc5f423156fd2b",
+        "hostExecutableSHA256": "611e07b156b1f08fb91c84184ee50eb1de1c28c459a6572032dc9637b9c6e416",
+        "hostBundleTreeSHA256": "53c2be0f00fa2423b97c1e1dd01d37c62764a01e21d66683eae1e3066220442c",
+        "catalogSHA256": "cd01b74dae87d49dee9fcb2c7cffd096431263e8b966aa216bc1cdc2a9cb050e",
+        "modules": {
+            "com.holdsnow.nearpane.lyrictile": {
+                "sha256": "7f7905391b9ecba7d1c421fc60bccc4a296c3609c1f4092708481801e30996e3", "byteCount": 66053},
+            "com.holdsnow.nearpane.riftlet": {
+                "sha256": "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5", "byteCount": 284535},
+        },
+        "lyricsNotaryID": "8ecf813d-30e8-4e2a-a61d-02bff9b4ae6f",
+    },
 }
 
 
