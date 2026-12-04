@@ -38,6 +38,25 @@ import Testing
 
     private func fresh() -> DesktopSnapshot { snapshot(complete: true, revision: 6, began: 13, ended: 14) }
 
+    @Test(arguments: ["same", "sequence", "bindings", "claims", "enrolled", "specialized", "home", "session", "topology", "incomplete"])
+    func aPreparedDirectoryRequiresTheSameOrdinaryHomeAndAnUnenrolledWitness(_ change: String) {
+        var state = StageWindowEngineWitness.InitialReadState()
+        let value = fixture.snapshot([fixture.window(53)], complete: change != "incomplete", accessibility: .partial)
+        switch change {
+        case "sequence": state.sequence = 1
+        case "bindings": state.bindings = 1
+        case "claims": state.claims = 1
+        case "enrolled": state.enrolled = true
+        case "specialized": state.specialized = true
+        default: break
+        }
+        let accepted = StageWindowEngineWitness.acceptsPreparedInitialDirectory(value, display: fixture.display,
+            scope: change == "home" ? .init(display: scope.display, nativeSpace: UUID()) : scope,
+            session: change == "session" ? UUID() : value.sessionID,
+            topology: change == "topology" ? "changed" : value.topologyFingerprint, state: state)
+        #expect(accepted == (change == "same"))
+    }
+
     private func opening(_ first: DesktopSnapshot,
                          state: @MainActor () -> StageWindowEngineWitness.InitialReadState = { .init() },
                          current: @MainActor () -> Bool = { true },

@@ -1371,6 +1371,11 @@ import NearpaneOrdinaryWindowRuntime
         SpacesWorkerLifecycle.trace("group-choice-participants", ["groups": approval.groups.count,
             "lifetimes": approval.lifetimes.count, "selectedMemberIncluded": approval.groups[group]?.contains(saved.id) == true])
         guard approval.groups[group]?.contains(saved.id) == true else { throw StageSwitchError.ownership }
+        // Only the empty-owner cold route can offer its just-completed directory
+        // to this configuration. A held/recovery/projection path reads afresh.
+        // The offer is consumed by this make closure, never by a later owner.
+        var initialDirectory = coldOpeningCurrent()?() == true && snapshot == raw
+            ? feed.prepareInitialDirectory(raw, current: permitted) : nil
         // Choosing a group is the explicit request to schedule its real windows.
         // The same already-qualified Spaces route must not ask for a second click
         // when the candidate is installed with a production attestation.
@@ -1381,6 +1386,8 @@ import NearpaneOrdinaryWindowRuntime
             return true
         }
         let make: (StageEngineEnvironment, StageEngineQualification?) -> StageEngineSession? = { [self] environment, qualification in
+            let preparedDirectory = initialDirectory
+            initialDirectory = nil
             SpacesWorkerLifecycle.trace("group-choice-make-enter")
             guard returnedWitnesses[scope]?.returnedMembersAreBound(in: feed) != false else {
                 SpacesWorkerLifecycle.trace("group-choice-returned-binding-rejected"); return nil
@@ -1401,7 +1408,7 @@ import NearpaneOrdinaryWindowRuntime
                 return unchangedInput
             }
             guard let witness = StageWindowEngineWitness(feed:feed,scope:scope,snapshot:snapshot,authorized:approval.lifetimes,
-                initialSelectionCurrent: permitted,
+                initialSelectionCurrent: permitted, initialDirectory: preparedDirectory,
                 available:environmentCurrent,restoreAvailable:restore,
                 availabilityRejection: { restoring in restoring ? restoreRejection : environmentRejection }) else {
                 SpacesWorkerLifecycle.trace("group-choice-witness-rejected", ["lifetimes": approval.lifetimes.count]); return nil

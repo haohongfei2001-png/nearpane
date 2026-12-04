@@ -21,6 +21,7 @@ import NearpaneOrdinaryWindowRuntime
     let generation = UUID()
     private let available: @MainActor () -> Bool, restoreAvailable: @MainActor () -> Bool
     private var initialSelectionCurrent: (@MainActor () -> Bool)?
+    private var initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?
     private let availabilityRejection: @MainActor (Bool) -> [String: Any]?
     private let authorizedLifetimes: [NativeSpaceWindow: UUID]
     private var leases: [NativeSpaceWindow: OrdinaryFileLease]
@@ -95,7 +96,7 @@ import NearpaneOrdinaryWindowRuntime
         feed?.discardClosingDirectory()
     }
 
-    func willWrite(_ command: StageWindowCommand) { discardDirectoryBoundary() }
+    func willWrite(_ command: StageWindowCommand) { initialDirectory = nil; discardDirectoryBoundary() }
 
     func armFocusDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
                                    within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) {
@@ -175,6 +176,7 @@ import NearpaneOrdinaryWindowRuntime
 
     init?(feed: CurrentDesktopWindows, scope: StageGroupScope, snapshot: DesktopSnapshot, authorized: [NativeSpaceWindow: UUID],
           initialSelectionCurrent: @escaping @MainActor () -> Bool,
+          initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)? = nil,
           available: @escaping @MainActor () -> Bool, restoreAvailable: @escaping @MainActor () -> Bool,
           availabilityRejection: @escaping @MainActor (Bool) -> [String: Any]? = { _ in nil }) {
         guard let physical = snapshot.displays.first(where: { UUID(uuidString:$0.id) == scope.display }),
@@ -190,6 +192,7 @@ import NearpaneOrdinaryWindowRuntime
         acceptedDisplays = snapshot.displays; acceptedSeparateSpaces = separateSpaces
         self.available = available; self.restoreAvailable = restoreAvailable
         self.initialSelectionCurrent = initialSelectionCurrent
+        self.initialDirectory = initialDirectory
         self.availabilityRejection = availabilityRejection
     }
 
@@ -300,7 +303,7 @@ import NearpaneOrdinaryWindowRuntime
             authorizedLifetimes[state.window] == state.lifetime && leases[state.window] != nil
     }
 
-    func beginRelease() { discardDirectoryBoundary(); releaseInput = NativeSelectionPermit.inputCounters() }
+    func beginRelease() { initialDirectory = nil; discardDirectoryBoundary(); releaseInput = NativeSelectionPermit.inputCounters() }
 
     func endedOwnership() {
         cancelMetadataReadScopes()
@@ -514,6 +517,12 @@ import NearpaneOrdinaryWindowRuntime
         var bindings = 0, claims = 0
         var enrolled = false, specialized = false
         var allowsRetry: Bool { sequence == 0 && bindings == 0 && claims == 0 && !enrolled && !specialized }
+    }
+
+    static func acceptsPreparedInitialDirectory(_ snapshot: DesktopSnapshot, display: String, scope: StageGroupScope,
+                                                session: UUID, topology: String, state: InitialReadState) -> Bool {
+        state.allowsRetry && homeCatalog(snapshot, display: display, space: scope.nativeSpace,
+                                        session: session, topology: topology) != nil
     }
 
     struct InitialOpeningCandidate {
@@ -1413,6 +1422,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func cancelMetadataReadScopes() {
+        initialDirectory = nil
         discardDirectoryBoundary()
         for metadata in Array(metadataScopes.keys) { endMetadataReadScope(metadata) }
     }
@@ -1431,6 +1441,9 @@ import NearpaneOrdinaryWindowRuntime
                       heldPreparationCurrent: (@MainActor () -> Bool)? = nil,
                       coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil,
                       transition: MinimizationReadProof? = nil) async throws -> StageWindowSample {
+        // An attempt consumes the offer even if acquiring its read scope fails.
+        let preparedDirectory = initialDirectory
+        initialDirectory = nil
         let metadata: StageMetadataReadScope?
         if supplied == nil || supplied != postWriteScope?.metadata || candidate != nil || measured != nil ||
             transition != nil || heldPreparationCurrent != nil || coordinatedOpening != nil { discardDirectoryBoundary() }
@@ -1443,7 +1456,8 @@ import NearpaneOrdinaryWindowRuntime
         return try await withTaskCancellationHandler {
             try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
                                    within: metadata, heldPreparationCurrent: heldPreparationCurrent,
-                                   coordinatedOpening: coordinatedOpening, transition: transition)
+                                   coordinatedOpening: coordinatedOpening, transition: transition,
+                                   initialDirectory: preparedDirectory)
         } onCancel: { [weak self] in
             if let metadata { Task { @MainActor in self?.endMetadataReadScope(metadata) } }
         }
@@ -1454,7 +1468,8 @@ import NearpaneOrdinaryWindowRuntime
                               within metadata: StageMetadataReadScope?,
                               heldPreparationCurrent: (@MainActor () -> Bool)?,
                               coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)?,
-                              transition: MinimizationReadProof?) async throws -> StageWindowSample {
+                              transition: MinimizationReadProof?,
+                              initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?) async throws -> StageWindowSample {
         let readStarted = ProcessInfo.processInfo.systemUptime
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         let initialAttempt = sequence == 0 && bindings.isEmpty && claims.isEmpty && self.owner == nil
@@ -1623,9 +1638,27 @@ import NearpaneOrdinaryWindowRuntime
             }
             coordinatedStaging = token; staging = token
         }
+        let preparedOpening: DesktopSnapshot?
+        if initialAttempt, activeDirectoryReads == 1, owner.backend == .spaces, candidate == nil, measured == nil,
+           transition == nil, minimizationProof == nil, heldPreparationCurrent == nil, coordinatedOpening == nil,
+           home == nil, enrolledTopology == nil, releaseInput == nil, let metadata,
+           metadataScopes[metadata] == owner, initialSelectionCurrent?() == true,
+           Set(leases.keys) == Set(authorizedLifetimes.keys),
+           authorizedLifetimes.allSatisfy({ key, lifetime in
+               feed.groupLifetime(of: .init(pid: key.pid, birth: key.birth, number: key.number)) == lifetime
+           }), let offered = initialDirectory?(metadata), offered.displays == acceptedDisplays,
+           offered.separateSpaces == acceptedSeparateSpaces,
+           Self.acceptsPreparedInitialDirectory(offered, display: display, scope: scope, session: session, topology: topology,
+               state: .init(sequence: sequence, bindings: bindings.count, claims: claims.count,
+                            enrolled: self.owner != nil || home != nil || enrolledTopology != nil,
+                            specialized: releaseInput != nil)) {
+            preparedOpening = offered
+        } else { preparedOpening = nil }
         let openingRead: DesktopSnapshot?
         if let sharedOpening {
             openingRead = sharedOpening
+        } else if let preparedOpening {
+            openingRead = preparedOpening
         } else if let staging {
             let cancellation = staging.cancellation
             openingRead = await withTaskCancellationHandler {
@@ -2060,6 +2093,7 @@ import NearpaneOrdinaryWindowRuntime
             "openingRosterMetrics": openingRosterMetrics ?? [:], "closingRosterMetrics": closingRosterMetrics ?? [:],
             "openingDirectoryMS": (directoryReady - readStarted) * 1000,
             "sharedOpeningDirectory": sharedOpening != nil,
+            "preparedInitialDirectory": preparedOpening != nil,
             "bindingMS": (bindingsReady - directoryReady) * 1000,
             "physicalWindowsMS": (physicalReady - bindingsReady) * 1000,
             "closingDirectoryMS": (ProcessInfo.processInfo.systemUptime - physicalReady) * 1000])

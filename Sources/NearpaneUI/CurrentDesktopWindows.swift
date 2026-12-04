@@ -783,6 +783,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     @ObservationIgnored private let foregroundPublisher = UUID()
     @ObservationIgnored private var foregroundDisplay: ForegroundDisplay?
     @ObservationIgnored private var latestReadIdentity: ReadIdentity?
+    @ObservationIgnored private var latestSelectionRead: (identity: ReadIdentity, stamp: NativeSidebarNavigation.R4DisplayStamp)?
     @ObservationIgnored private var displayedReadIdentity: ReadIdentity?
     /// A closing directory may be the next observation's opening boundary. The
     /// token carries no physical state or write permission and can be consumed
@@ -794,6 +795,38 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
     @ObservationIgnored private var directoryBoundary: ClosingDirectory?
     @ObservationIgnored var directoryBoundaryClock: (@MainActor () -> TimeInterval)?
+
+    /// The completed cold preparation can supply the first Witness directory,
+    /// once, in the same foreground choice. This retains no physical observation
+    /// or write permission; that new Witness still binds and reads every target
+    /// and obtains a fresh closing directory. An intervening producer, action or
+    /// reservation revocation simply sends the caller down its fresh-read path.
+    func prepareInitialDirectory(_ value: DesktopSnapshot, current: @escaping @MainActor () -> Bool)
+        -> (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)? {
+        guard metadataReservation == nil, let identity = latestReadIdentity, identity.producer != nil,
+              let producer = latestSelectionRead, producer.identity == identity,
+              navigation.isActiveR4DisplayStamp(producer.stamp),
+              initialDirectoryIsCurrent(value, identity: identity), current() else { return nil }
+        var consumed = false
+        return { [weak self] metadata in
+            guard !consumed else { return nil }
+            consumed = true
+            guard let self, metadata.purpose == .witness, self.hasMetadataReadScope(metadata),
+                  self.navigation.isActiveR4DisplayStamp(producer.stamp),
+                  self.initialDirectoryIsCurrent(value, identity: identity), current() else { return nil }
+            return value
+        }
+    }
+
+    private func initialDirectoryIsCurrent(_ value: DesktopSnapshot, identity: ReadIdentity) -> Bool {
+        let now = directoryBoundaryClock?() ?? ProcessInfo.processInfo.systemUptime
+        return !Task.isCancelled && events != nil && observationRequested && sessionAvailable() &&
+            pending == nil && admittedObserver == nil && managementPendingReadID == nil &&
+            identity.epoch == epoch && identity.revision == revision && identity == latestReadIdentity &&
+            managementSnapshot == value && value.sessionID == session && value.revision == revision &&
+            value.isStructurallyValid && value.topologyConsistent && value.native?.catalogComplete == true &&
+            value.native?.windowLimitReached == false && value.nativeIsFresh(now: .now, uptime: now)
+    }
 
     func retainClosingDirectory(_ value: DesktopSnapshot, within metadata: StageMetadataReadScope) -> DirectoryBoundary? {
         directoryBoundary = nil
@@ -1252,6 +1285,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         initialStage = nil
         stageableRead = nil
         latestReadIdentity = nil
+        latestSelectionRead = nil
         displayedReadIdentity = nil
         pending?.task.cancel()
         pending = nil
@@ -1643,12 +1677,13 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         discardForegroundDisplay()
         revision = nativeRequestRevision
         let token = UUID()
-        let identity = ReadIdentity(epoch: expected, revision: revision, producer: token)
-        latestReadIdentity = identity
-        publication?.identity = identity
         // Capture on the actual creator turn. A joining R4 caller cannot turn an
         // older producer into a foreground display publication after the fact.
         let displayStamp = observer == nil ? navigation.activeR4DisplayStamp : nil
+        let identity = ReadIdentity(epoch: expected, revision: revision, producer: token)
+        latestReadIdentity = identity
+        latestSelectionRead = displayStamp.map { (identity, $0) }
+        publication?.identity = identity
         // Only this creator branch can bind an attempt. Shared waiters cannot
         // retroactively stage another producer or reuse its completed result.
         if let idleAttempt, observer == admittedObserver, observer == idleAttempt.observer,

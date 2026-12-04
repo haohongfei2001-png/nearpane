@@ -160,6 +160,63 @@ import Testing
 }
 
 @MainActor struct StageHostForegroundPublicationTests {
+    @Test(.timeLimit(.minutes(1)), arguments: ["same", "partial", "producer", "pending", "failedProducer",
+        "intent", "feedEpoch", "jobEnded", "session", "age", "scopeEnded", "recovery", "cancel"])
+    func aColdPreparedDirectoryIsConsumedOnceOnlyByItsUnchangedForegroundChoice(_ change: String) async throws {
+        let race = ForegroundPublicationRace()
+        let metadata = StageMetadataReadScope(purpose: change == "recovery" ? .restoreShow : .witness)
+        defer { race.feed.endMetadataReadScope(metadata); race.close() }
+        let seed = try await race.start()
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        // A foreground joiner cannot relabel an older observer's directory.
+        #expect(race.feed.prepareInitialDirectory(seed, current: { true }) == nil)
+        let action = race.action()
+        let request = try await race.nextRequest(after: seed.revision)
+        let prepared = race.sample(request, accessibility: change == "partial" ? .partial : .available)
+        race.deliver(request, prepared)
+        #expect(await action.value == prepared)
+        var current = true
+        let offer = try #require(race.feed.prepareInitialDirectory(prepared, current: { current }))
+        try await race.feed.acquireMetadataReadScope(metadata, current: { true })
+        var pending: (Task<DesktopSnapshot?, Never>, DesktopReadRequest)?
+        switch change {
+        case "producer", "pending", "failedProducer":
+            let next = race.action(within: metadata)
+            let request = try await race.nextRequest(after: prepared.revision)
+            if change == "pending" { pending = (next, request) }
+            else {
+                race.deliver(request, change == "failedProducer" ? nil : race.sample(request))
+                _ = await next.value
+            }
+        case "intent": current = false
+        case "feedEpoch": race.feed.invalidate(reason: "prepared-initial-directory-test")
+        case "jobEnded": race.finish(job); try await race.until { race.ended == 1 }
+        case "session": race.sessionAvailable = false
+        case "age":
+            let stale = try #require(prepared.native).endedUptime + 12.1
+            race.feed.directoryBoundaryClock = { stale }
+        case "scopeEnded": race.feed.endMetadataReadScope(metadata)
+        default: break
+        }
+        let received: DesktopSnapshot?
+        if change == "cancel" {
+            let cancelled = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return offer(metadata)
+            }
+            received = await cancelled.value
+        } else { received = offer(metadata) }
+        #expect(received == ((change == "same" || change == "partial") ? prepared : nil))
+        current = true
+        race.feed.directoryBoundaryClock = nil
+        #expect(offer(metadata) == nil)
+        if let pending {
+            race.deliver(pending.1, race.sample(pending.1))
+            _ = await pending.0.value
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func eachPublisherRechecksTheJobAfterAnEarlierPublicationSubmitsANewerChoice() async throws {
         let race = ForegroundPublicationRace()
