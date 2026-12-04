@@ -1,23 +1,29 @@
-# Nearpane 0.0.3 — two-module maturity (113 preparation)
+# Nearpane 0.0.3 — two-module maturity (113 private candidate)
 
 ## Status
 
-**RELEASE HOLD — signed, notarized 112 is installed as a private candidate;
-113 is being prepared. Neither is a formal release.** Source `062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3`
+**RELEASE HOLD — signed, notarized 113 is installed as a private candidate,
+not a formal release.** Source `98e237e73bee50805647feb6b9cc5f423156fd2b`
 completed the native release build, Developer ID signing, accepted Apple
-notarization, stapling and Gatekeeper checks. The normal 111-to-112 installation
+notarization, stapling and Gatekeeper checks. The normal 112-to-113 installation
 verified the installed seal and preserved all 127 original file hashes, the
-profile index and host configuration. Its full candidate CI and exact-DMG
-installation CI both passed, alongside 53 targeted tests.
+profile index and host configuration. Its full candidate CI passed 1,297 tests
+in 204 suites; exact-DMG installation CI and 38 targeted tests in 5 suites passed.
 Current development continues in [PR #43](https://github.com/haohongfei2001-png/nearpane/pull/43).
 The 112 public-presentation repair retains positively window-ID-matched fullscreen
 observations despite title differences. Actual fullscreen exit/hide automatically
-restored the ordinary sidebar. Outbound dragging preserved the original image
-hash without triggering attachment. A remaining design omission leaves an unused,
-unexpired image temporarily promoted after an accepted external copy. Build 113
-will retire only that promotion after an accepted copy, retaining original time
-order and without creating a fictitious attachment operation. Rejected or canceled
-drags must leave the image unchanged. Frozen 112 artifacts remain intact.
+restored the ordinary sidebar. On 112, outbound dragging preserved the original
+image hash without triggering attachment. That image had already expired;
+separate code review found that an unused, unexpired image would remain
+temporarily promoted after an accepted external copy. Frozen 113 implements
+retirement of that promotion only after accepted copy, retaining original time
+order and creating no fictitious attachment operation; targeted tests passed.
+Fresh 113 accepted-drag verification before expiry remains pending. Cancellation
+and rejection are covered by the targeted regression. The actual fullscreen
+recovery evidence remains scoped to 112, whose artifacts are preserved.
+The 113 capture entry attempt stopped before mouse-down when the pointer moved
+after the tool's hover. No capture or drag began; this is unavailable input,
+not a failed product operation or a passing drag result.
 
 Earlier unlocked use of A6/109 reported screenshot ordering and camera/history
 interaction problems. **109 remains preserved, not published.**
@@ -32,6 +38,11 @@ Current 110 checks observed one window capture, three region captures, cancellat
 and downward history/upward camera navigation. These CG-event checks do not
 qualify physical trackpad feel. The separate 112 fullscreen recovery result is
 recorded above.
+A separate 113 observation correctly identified a real Chrome fullscreen window,
+but a native surface ahead of it remained unclassified and the compact rail was
+absent. The window left fullscreen before that surface's native ownership could
+be confirmed. This observation does not establish that it was an owned toolbar,
+and the specific presentation case remains unresolved.
 Real browser click attachment remains **NOT_RUN** because the connected browser
 cannot supply the originating context for a prepared draft; this is a verification
 connection limit, not a newly imposed product restriction. The official website, public Host and production
@@ -59,7 +70,7 @@ This archive remains a private draft; it is not the production update.
 | Main-window restoration | `d8ffbc48` gives the existing autosave name to the owning controller, disables cascading and checks visible-screen bounds after display, while respecting active pointer use and fullscreen. |
 | Cross-application boards | `d0da4921` adds the cross-application flag. Build 112 fixes title mismatch rejecting an exact window-ID fullscreen observation; actual fullscreen exit/hide restored the ordinary sidebar automatically. |
 | Completed screenshots | Disabling the module immediately after its completion callback could discard a screenshot already accepted from the capture engine. Register persistence work in the callback and drain it on stop. |
-| Dragging | The 112 real drag preserved original bytes without an attachment click. Accepted external copy still fails to retire temporary promotion; 113 is being prepared to correct that display state only after accepted copy, preserving rejected/canceled drags and attachment-operation truthfulness. |
+| Dragging | The 112 real drag of an already expired image preserved original bytes without an attachment click. Code review found the missing retirement of temporary promotion for a fresh image. Frozen 113 retires that display state only after accepted copy; targeted regression covers rejected/canceled drags, original chronology/media and no fabricated attachment operation. Fresh 113 drag verification remains pending. |
 | Permission recovery | A superseded permission response could retire a target just prepared by the newer successful response. Ignore superseded results while retaining actual current denial handling. |
 | Attachment feedback | A browser JavaScript restriction could surface only as an unverified-target message. After an actual failure, use the existing read-only, non-prompting probe for the original browser process and explain only confirmed permission causes. Successful attachment does not wait for this diagnosis. |
 | Canceled input | A canceled attachment press could remain recorded as pending work and hold an update. Retire the canceled press without disturbing a subsequent live press. |
@@ -77,7 +88,7 @@ newest-first instruction where their earlier wording conflicted with it.
 
 ## Upgrade and compatibility
 
-Hosts 109–112 and the prepared 113 source can retain an already installed official 107 Riftlet resource bundle.
+Hosts 109–113 can retain an already installed official 107 Riftlet resource bundle.
 The compatibility entry matches the precise published receipt and old manifest
 and retains the existing signature, team, bundle and file-integrity checks.
 Current resource inventory and hashes were compared with the exact published 107
@@ -95,6 +106,16 @@ forward under the constitution.
 
 ## Verification record
 
+- Exact 113 source `98e237e73bee50805647feb6b9cc5f423156fd2b`: full candidate
+  [CI 47340835419](https://github.com/haohongfei2001-png/nearpane/actions/runs/47340835419)
+  passed **1,297 tests in 204 suites**; the authorized-Mac targeted run passed
+  **38 tests in 5 suites**. Exact-DMG
+  [installation CI 47342902714](https://github.com/haohongfei2001-png/nearpane/actions/runs/47342902714)
+  reports **PASS_CLEAN_INSTALL_START_RESTART**, artifact
+  [15847260533](https://github.com/haohongfei2001-png/nearpane/actions/runs/47342902714/artifacts/15847260533),
+  SHA-256 `a137551d1c759c1df6edcf1267fc33432ce8f8df204853501927d77cd9a59d0e`.
+  These results qualify compilation, regression and installation; fresh 113
+  dragging and real browser click/repeat attachment remain pending.
 - Exact 112 source `062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3`: full candidate
   [CI 47336111392](https://github.com/haohongfei2001-png/nearpane/actions/runs/47336111392)
   and exact-DMG [installation CI 47338281145](https://github.com/haohongfei2001-png/nearpane/actions/runs/47338281145)
@@ -183,7 +204,17 @@ forward under the constitution.
   termination were used. Its `decision: HOLD` is the receipt's intentionally
   limited installation scope, not an installation failure or release approval.
 
-### Preserved signed candidates
+### Current and preserved signed candidates
+
+The frozen 113 candidate is retained at
+`/private/tmp/nearpane-public-0.0.3-113-98e237e7` and private draft
+[469190035](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-engineering-0.0.3-113-98e237e7).
+The clean-source package receipt records Developer ID signing,
+`ACCEPTED_APP_MODULE_AND_DMG`, stapling, Gatekeeper `PASS` and decision `HOLD`.
+Its exact DMG, asset `832253127`, is 28,779,106 bytes with SHA-256
+`38d5c5b8b199ab710d1f5036a9637e0bb0b0178dffacaedd3b2fb6260615e130`.
+The package receipt and checksums are assets `832253124` and `832253126`;
+no user data or captures were uploaded.
 
 The frozen 112 candidate is retained at
 `/private/tmp/nearpane-public-0.0.3-112-062e2444` and private draft
@@ -259,7 +290,14 @@ from compilation or model tests alone.
 
 ## Daily installation and bounded real-use evidence
 
-The current installation is 112, after a normal exit of 111. Private records
+The current installation is 113, after a normal exit of 112. Private records
+`/private/tmp/nearpane-maturity-live-113/candidate-install.json` and
+`after-launch-preservation.json` bind source `98e237e7`, the matching installed
+seal, all 127 original file hashes and unchanged profile index/configuration.
+The verified post-launch process was PID 95882. This is a private acceptance
+installation, not a formal release or production automatic-update cycle.
+
+The earlier 112 installation, after a normal exit of 111, is preserved in records
 `/private/tmp/nearpane-maturity-live-112/candidate-install.json` and
 `after-launch-preservation.json` bind source `062e2444`, the verified installed
 seal, all 127 original file hashes and unchanged profile index/configuration.
@@ -280,7 +318,7 @@ unchanged, six installed-module files were updated and one lyrics-cache access
 timestamp changed. Profile identity and host configuration were preserved.
 The earlier 109 installation and music checks below remain valid within their
 stated scope. Music implementation is unchanged from A6/109 through the current
-112 build source; this does not turn untested network recovery, QQ seek or broad
+113 build source; this does not turn untested network recovery, QQ seek or broad
 lyric accuracy into a pass.
 
 After unlocking, the formal 107 process exited normally and the authorized Mac
@@ -309,8 +347,10 @@ later screenshot fixes. The exact 110 source `12e479dc` subsequently completed
 the full CI, signing, notarization and installation checks recorded above.
 Build 111 at `34f1eea` has completed native compilation, Developer ID signing,
 notarization, the 32-test targeted run and exact manual installation with data
-preservation. The later frozen 112 candidate adds the verified public-presentation
-repair and exact-DMG CI. Both remain private candidates, not formal releases.
+preservation. Frozen 112 adds the verified public-presentation repair and exact-DMG
+CI. Current 113 adds the accepted-copy promotion repair, targeted/full CI and
+verified exact installation; its fresh drag check remains pending. These remain
+private candidates, not formal releases.
 
 At the earlier 109 checkpoint, the daily Mac's 25 existing records had identical capture-time and
 insertion orders. The late-import correction therefore fixes a demonstrated code
@@ -319,23 +359,23 @@ The row-gap counterexample likewise needs final-candidate visual verification.
 
 ## Remaining release work
 
-1. Complete and verify accepted external-copy retirement of temporary promotion,
-   preserving original time order, repeat-use intent and canceled/rejected drags.
-   Do not create an attachment operation for a drag. Keep the physical-trackpad
-   feel boundary separate from the already observed paths.
-2. Preserve frozen 112. Produce the repaired 113 candidate and
-   bind its signing, notarization, changed-path checks, exact installation and
-   data preservation to those new bytes. Inherit
-   the unchanged 109 music paths and other valid scoped evidence; no unrelated
-   full matrix or R4 acceptance is required.
-3. Real browser click/repeat attachment remains NOT_RUN pending an accessible
-   prepared draft. Complete applicable module download/update verification,
-   then publish new versioned module archives, Host, website manifest and the
-   original-key signed appcast through the existing release pipeline. Read back
+1. Verify fresh 113 accepted external-copy retirement of temporary promotion
+   before expiry in real use, preserving original time order and repeat-use
+   intent. Targeted cancellation/rejection regression passed. Keep
+   physical-trackpad feel separate from the observed paths.
+2. Real browser click/repeat attachment remains NOT_RUN pending an accessible
+   prepared draft. Complete applicable module download/update verification.
+   Inherit unchanged 109 music and 112 fullscreen evidence within their recorded
+   scope; no unrelated full matrix or R4 acceptance is required.
+3. Publish verified immutable module resources first for the real Host download
+   check, following the existing 0.0.2 order; this does not qualify or publish
+   the new Host. After applicable real-use checks, publish Host, website manifest
+   and the original-key signed appcast through the existing release pipeline. Read back
    complete public bytes and leave one formal daily installation with its data.
    The new website/download readback remains NOT_RUN until publication. The formal
-   107 assets and preserved 109/110/111/112 evidence remain immutable; no public
-   channel should advance while the current real-use issues remain unresolved.
+   107 assets and preserved 109/110/111/112/113 evidence remain immutable; no public
+   Host, website or appcast channel should advance while the current real-use
+   issues remain unresolved.
 
 The compact [verification checkpoint](verification.json) records exact sources,
 CI runs, candidate hashes and the unresolved boundaries for continuation.
