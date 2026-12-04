@@ -89,6 +89,17 @@ enum StageWindowPhysicalReader {
         }
     }
 
+    /// A terminal former worker no longer owns the user's geometry. Cold cleanup
+    /// pins the first current layout and requires the next observation to match;
+    /// the ordinary return reader still proves identity and home membership.
+    static func coldReturnFrame(_ frame: CGRect, matching previous: SurfaceRect?) -> SurfaceRect? {
+        guard frame.width > 0, frame.height > 0,
+              [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite) else { return nil }
+        let current = SurfaceRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
+        guard previous == nil || previous == current else { return nil }
+        return current
+    }
+
     /// Unlike admission and normal switching, this read does not require the home desktop to
     /// be current. It observes only the retained AX window and the real Space membership.
     static func returnedHome(_ id: ManagedWindowID, original: AXUIElement, home: OrdinaryDesktopIdentity,

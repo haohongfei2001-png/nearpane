@@ -74,7 +74,7 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
     package static func confirmsColdSpacesReturn(_ returned: [StageWindowReturn], hiddenSpaces: [UInt64]) async -> Bool {
         guard returned.count <= 64, Set(returned.map { $0.original.window }).count == returned.count,
               let access = try? StageHostAccess(expectedCDHash: signing()) else { return false }
-        var retained = [NativeSpaceWindow: (owner: OrdinaryOwnerIdentity, bundle: String, element: AXUIElement)]()
+        var retained = [NativeSpaceWindow: (owner: OrdinaryOwnerIdentity, bundle: String, element: AXUIElement, frame: SurfaceRect)]()
         var absent = Set<NativeSpaceWindow>()
 
         func sample() throws -> Bool {
@@ -107,13 +107,20 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
                 if let previous = retained[key] {
                     try checkOwner(previous.owner, pid: key.pid, launch: key.birth, bundle: previous.bundle)
                     guard previous.bundle == bundle, CFEqual(previous.element, element) else { return false }
-                } else { retained[key] = (owner, bundle, element) }
+                }
+                // The old worker has positively completed before this cold-only
+                // path runs. A user may already have moved the returned window;
+                // bind its current frame once instead of demanding the old WAL
+                // layout. Both sampling rounds still prove the same real window.
+                guard let fields = OrdinaryFocusAttributes(element),
+                      let frame = StageWindowPhysicalReader.coldReturnFrame(fields.frame, matching: retained[key]?.frame) else { return false }
                 let home = OrdinaryDesktopIdentity(display: item.scope.display.uuidString,
                     record: String(item.nativeID), uuid: item.scope.nativeSpace)
                 let id = ManagedWindowID(pid: key.pid, launch: key.birth, number: key.number, element: UUID())
                 guard try StageWindowPhysicalReader.returnedHome(id, original: element, home: home,
-                    frame: item.original.frame, allowMinimized: item.original.visibility == .minimized) else { return false }
+                    frame: frame, allowMinimized: item.original.visibility == .minimized) else { return false }
                 try checkOwner(owner, pid: key.pid, launch: key.birth, bundle: bundle)
+                if retained[key] == nil { retained[key] = (owner, bundle, element, frame) }
             }
             try access.check()
             return StageWindowPhysicalReader.hiddenSpacesReleased(hiddenSpaces)

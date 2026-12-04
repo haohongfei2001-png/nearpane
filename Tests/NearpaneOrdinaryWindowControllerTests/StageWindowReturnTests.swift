@@ -8,7 +8,7 @@ struct StageWindowReturnTests {
     let home = OrdinaryDesktopIdentity(display: "display", record: "41", uuid: UUID())
     let layout = SurfaceRect(x: 40, y: 60, width: 500, height: 300)
 
-    func matches(forward: [UInt64] = [41], reverse: [UInt32] = [101], actual: CGRect? = nil,
+    func matches(forward: [UInt64] = [41], reverse: [UInt32] = [101], actual: CGRect? = nil, expected: SurfaceRect? = nil,
                  minimized: Bool? = false, allowMinimized: Bool = false, pid: Int32 = 77,
                  number: UInt32 = 101, layer: Int = 0) -> Bool {
         let inventory: [[String: Any]] = [["Display Identifier": "display",
@@ -19,7 +19,7 @@ struct StageWindowReturnTests {
         let cg: [String: Any] = [kCGWindowNumber as String: number, kCGWindowOwnerPID as String: pid,
             kCGWindowLayer as String: layer, kCGWindowBounds as String: transformed.dictionaryRepresentation,
             kCGWindowIsOnscreen as String: false]
-        return StageWindowPhysicalReader.returnedHomeMatches(id, home: home, expected: layout,
+        return StageWindowPhysicalReader.returnedHomeMatches(id, home: home, expected: expected ?? layout,
             frame: actual ?? CGRect(x: layout.x, y: layout.y, width: layout.width, height: layout.height),
             minimized: minimized, allowMinimized: allowMinimized, inventory: inventory,
             forward: forward, reverse: reverse, window: cg)
@@ -44,6 +44,38 @@ struct StageWindowReturnTests {
         #expect(matches(minimized: false, allowMinimized: true))
         #expect(!matches(minimized: nil, allowMinimized: true))
         #expect(!matches(forward: [98], minimized: true, allowMinimized: true))
+    }
+
+    @Test func aCompletedColdOwnerUsesTwoStableCurrentLayoutsWhileHotReturnKeepsItsOriginalLayout() throws {
+        let moved = CGRect(x: 130, y: 90, width: 640, height: 420)
+        let first = try #require(StageWindowPhysicalReader.coldReturnFrame(moved, matching: nil))
+        #expect(first != layout)
+        #expect(matches(actual: moved, expected: first))
+        let second = try #require(StageWindowPhysicalReader.coldReturnFrame(moved, matching: first))
+        #expect(second == first && matches(actual: moved, expected: second))
+        #expect(!matches(actual: moved))
+        for changed in [CGRect(x: 131, y: 90, width: 640, height: 420),
+                        CGRect(x: 130, y: 90, width: 641, height: 420)] {
+            #expect(StageWindowPhysicalReader.coldReturnFrame(changed, matching: first) == nil)
+        }
+        // Accepting the user's newer geometry grants no exception for identity,
+        // hidden membership, or an originally visible window now minimized.
+        #expect(!matches(forward: [41, 98], actual: moved, expected: first))
+        #expect(!matches(reverse: [], actual: moved, expected: first))
+        #expect(!matches(actual: moved, expected: first, pid: 78))
+        #expect(!matches(actual: moved, expected: first, number: 102))
+        #expect(!matches(actual: moved, expected: first, minimized: true))
+        #expect(!matches(actual: moved, expected: first, minimized: nil, allowMinimized: true))
+        #expect(matches(actual: moved, expected: first, minimized: true, allowMinimized: true))
+    }
+
+    @Test func anUnreadableColdReturnLayoutCannotBecomeItsOwnBaseline() {
+        for invalid in [CGRect(x: 0, y: 0, width: 0, height: 200),
+                        CGRect(x: 0, y: 0, width: 200, height: 0),
+                        CGRect(x: .nan, y: 0, width: 200, height: 200),
+                        CGRect(x: 0, y: 0, width: .infinity, height: 200)] {
+            #expect(StageWindowPhysicalReader.coldReturnFrame(invalid, matching: nil) == nil)
+        }
     }
 
     @Test func aMissingManagedRowIsNotEvidenceThatAHiddenSpaceWasDestroyed() {
