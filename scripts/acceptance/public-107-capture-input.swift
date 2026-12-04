@@ -1,8 +1,10 @@
-// Acceptance-only external input for an original-signed Nearpane 107 or frozen 109.
+// Acceptance-only external input for an original-signed Nearpane 107, frozen 109 or source-pinned 110.
 // Build: xcrun swiftc -parse-as-library public-107-capture-input.swift -o /private/tmp/public-107-capture-input
 // Usage: public-107-capture-input preflight|perform /private/tmp/nearpane-<BUILD>-input-<UUID>/request.json
 // Existing requests without release remain 0.0.2 (107). For 109 specify
 // "release":{"version":"0.0.3","build":"109"} and the frozen a6f19bde... source.
+// For 110 specify "release":{"version":"0.0.3","build":"110"} and the exact
+// 40-character sourceRevision; sealedHost verifies it against the signed candidate.
 // This changes only the acceptance tool's admitted identity, never the signed Host.
 // It never launches/activates applications, changes permissions, modifies the Host,
 // reads profile contents, invokes capture internals, or labels posted input PASS.
@@ -136,6 +138,12 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
             guard request.sourceRevision == "a6f19bde38ef0bbf8550c7adad14d318a1726886" else {
                 throw Refusal("frozen109SourceRequired")
             }
+        case ("0.0.3", "110"):
+            // The final candidate SHA includes this tool change. Pin it in the
+            // request and signed Host metadata instead of hard-coding a future SHA.
+            guard validSHA(request.sourceRevision, count: 40) else {
+                throw Refusal("candidate110SourceRequired")
+            }
         default:
             throw Refusal("unsupportedReleaseIdentity")
         }
@@ -154,7 +162,7 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
               validSHA(r.infoSHA256, count: 64) else { throw Refusal("invalidCandidateDigest") }
         // Foundation can canonicalize /private/tmp as /tmp; compare both sides
         // through the same API without changing the two exact allowed App locations.
-        let sourceLength = release.build == "109" ? 8 : 12
+        let sourceLength = release.build == "107" ? 12 : 8
         let candidate = "/private/tmp/nearpane-public-" + release.version + "-" + release.build + "-" +
             String(r.sourceRevision.prefix(sourceLength)) + "/Nearpane.app"
         let expected = URL(fileURLWithPath: candidate).resolvingSymlinksInPath().path
@@ -179,7 +187,7 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         let root = file.deletingLastPathComponent()
         let temporaryRoot = URL(fileURLWithPath: "/private/tmp").resolvingSymlinksInPath().path
         guard root.deletingLastPathComponent().path == temporaryRoot,
-              let prefix = ["nearpane-107-input-", "nearpane-109-input-"].first(where: { root.lastPathComponent.hasPrefix($0) }),
+              let prefix = ["nearpane-107-input-", "nearpane-109-input-", "nearpane-110-input-"].first(where: { root.lastPathComponent.hasPrefix($0) }),
               UUID(uuidString: String(root.lastPathComponent.dropFirst(prefix.count))) != nil,
               file.pathExtension == "json", file.path == file.resolvingSymlinksInPath().path else { throw Refusal("requestPathOutsideTask") }
         var directory = stat(), request = stat()
