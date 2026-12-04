@@ -77,7 +77,7 @@ import Security
     }
     private struct Failure: Error { let reason: String }
 
-    enum ProductScenario: String { case full, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling, lastVisibleYellow, physicalGestures, sidebarPairGeometry, sidebarOverlapGeometry, sidebarPressureTop, sidebarPressureBottom, sidebarPressureLeft, sidebarPressureRight
+    enum ProductScenario: String { case full, nativeSplitHost, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling, lastVisibleYellow, physicalGestures, sidebarPairGeometry, sidebarOverlapGeometry, sidebarPressureTop, sidebarPressureBottom, sidebarPressureLeft, sidebarPressureRight
         var pressureEdge: SurfaceEdge? {
             switch self {
             case .sidebarPressureTop: .top
@@ -285,7 +285,7 @@ import Security
         if let pressureEdge { configuration.edge = pressureEdge }
         configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.desktop || (pressureEdge != nil && $0.id == BuiltinCatalog.screenshots)) }
         let store: any ConfigurationStore
-        if (cohort != nil || [.full, .physicalGestures].contains(productScenario)) && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
+        if (cohort != nil || [.full, .nativeSplitHost, .physicalGestures].contains(productScenario)) && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
             let file = support.appendingPathComponent("host-configuration.json")
             let persisted = FileConfigurationStore(url: file)
             do {
@@ -321,6 +321,7 @@ import Security
         var naturalSiblingReturned = false
         var siblingCleanupProbe: NaturalYellowSibling?
         var failedFixtureYellow: FailedFixtureYellow?
+        var splitHostReturned = false
         var mixedReturned = false
         var geometryReturned = false, pressureReturned = false
         var switchingMeasured = false
@@ -609,6 +610,31 @@ import Security
                         "originalDeadlineUptime": until])
                     guard settled else { throw Failure(reason: "R4SelectionNotSettled") }
                 }
+            }
+            if productScenario == .nativeSplitHost {
+                let first = targets[0]
+                guard let group = groupIDs[first.window.number], config.r4Controller != nil,
+                      let panel = controller.window, let helper = config.systemHelper,
+                      cohort?.permitsHelper(helper) != false else { throw Failure(reason: "originalSplitHostControlsUnavailable") }
+                try await selectR4(0, group: group, visible: [first.window.number], phase: "beforeNativeSplitView", requireSettlement: true)
+                report["foreignWindowReadback"] = true
+                let companions = feed.stageEngine.heldGroups
+                guard companions.count == 2, let anchor = companions.first,
+                      companions.allSatisfy({ $0.owner == anchor.owner && $0.scope == anchor.scope }),
+                      originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: anchor.scope, home: first.home)
+                else { throw Failure(reason: "originalSplitHostScopeUnavailable") }
+                let split = await exerciseSplitView(targets, nonce: config.nonce, helper: helper, output: output,
+                    feed: feed, panels: panels, panel: panel, host: host, display: r4Display, scope: anchor.scope,
+                    cohort: cohort, requireHeldCompanions: true)
+                report["fullScreenSplitView"] = split["status"]
+                record("fullScreenSplitView", split)
+                guard split["status"] as? String == "PASS" else {
+                    throw Failure(reason: split["reason"] as? String ?? "nativeSplitPairOrOriginalReturnUnconfirmed")
+                }
+                splitHostReturned = true
+                report["status"] = "NATIVE_SPLIT_PENDING_RETURN"
+                report["reason"] = "nativeSplitAwaitingHostShutdown"
+                break scenario
             }
             if let edge = pressureEdge {
                 guard let cohort, let first = groupIDs[targets[0].window.number] else { throw Failure(reason:"pressureOriginalCohortRequired") }
@@ -1682,6 +1708,10 @@ import Security
         if naturalSiblingReturned && clean {
             report["status"] = "NATURAL_SIBLING_HOST_RETURNED"; report["reason"] = "awaitingOriginalTicketAndIndependentHome"
         }
+        if splitHostReturned && clean {
+            report["status"] = "NATIVE_SPLIT_HOST_RETURNED"
+            report["reason"] = "nativeSplitObservedAwaitingIndependentWorkersAndDesktopReturn"
+        }
         if mixedReturned && clean {
             report["status"] = "MIXED_SELECTION_HOST_RETURNED"
             report["reason"] = "productReadbackReturnedAwaitingIndependentInventoryAndFixtureExit"
@@ -1713,7 +1743,7 @@ import Security
             }
         }
         save()
-        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned || lastVisibleReturned || gestureSessionReleased || geometryReturned || pressureReturned) && clean ? 0 : (startedWrites ? 1 : 2)
+        return (productPassed || switchingMeasured || rapidSelectionMeasured || splitHostReturned || mixedReturned || naturalSiblingReturned || lastVisibleReturned || gestureSessionReleased || geometryReturned || pressureReturned) && clean ? 0 : (startedWrites ? 1 : 2)
     }
 
     nonisolated private static func cg(_ number: UInt32) -> (pid: Int32, frame: CGRect, visible: Bool)? {
@@ -2263,7 +2293,8 @@ import Security
 
     private static func exerciseSplitView(_ targets: [Target], nonce: UUID, helper: String, output: URL,
                                          feed: CurrentDesktopWindows, panels: DisplayPanels, panel: NSWindow?,
-                                         host: HostSession, display: String, scope: StageGroupScope, cohort: SignedStageProductCohort?) async -> [String: Any] {
+                                         host: HostSession, display: String, scope: StageGroupScope, cohort: SignedStageProductCohort?,
+                                         requireHeldCompanions: Bool = false) async -> [String: Any] {
         let first = targets[0], second = targets[1]
         let root = AXUIElementCreateApplication(first.fixture.pid)
         guard let originalSpaces = NPReadAllSpaceNumbers() as? [UInt64], originalSpaces.contains(first.home),
@@ -2292,11 +2323,22 @@ import Security
                   abs(cg.frame.width - target.frame.width) <= 1, abs(cg.frame.height - target.frame.height) <= 1 else { return nil }
             return id
         }
-        let originallyHeld = Set(targets.compactMap(verifiedHeldSpace))
+        let held = targets.compactMap { target in
+            verifiedHeldSpace(target).map { (target: target, space: $0) }
+        }
+        let originallyHeld = Set(held.map(\.space))
+        let heldRows: [[String: Any]] = held.map { target, space in
+            ["window": target.window.number, "pid": target.fixture.pid, "birth": target.fixture.birth,
+             "home": target.home, "space": space, "group": originalMembers[target.key]?.0.uuidString ?? "",
+             "member": originalMembers[target.key]?.1.uuidString ?? ""]
+        }
+        if requireHeldCompanions, held.map(\.target.key) != targets.dropFirst().map(\.key) {
+            return ["status": "BLOCKED", "reason": "originalCompanionsNotHeldByR4", "heldBeforeMenu": heldRows]
+        }
         let tile = await splitInput("tile", targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort,
                                     originalSpaces: originalSpaces)
         guard tile["issued"] as? Bool == true else {
-            return ["status": "BLOCKED", "reason": tile["reason"] ?? "nativeTileActionNotAccepted", "tile": tile]
+            return ["status": "BLOCKED", "reason": tile["reason"] ?? "nativeTileActionNotAccepted", "tile": tile, "heldBeforeMenu": heldRows]
         }
         func retainedSiblingReceiver() -> (verified: Bool, evidence: [String: Any]) {
             let title = "Nearpane Fixture \(nonce.uuidString.lowercased()) com.holdsnow.stage-engine-fixture-a \(second.window.index)"
@@ -2607,7 +2649,7 @@ import Security
                     (handedBack && pair["status"] as? String == "BLOCKED" && returned != nil ? "BLOCKED" : "FAIL"),
             "reason": residualRequired && !residualAcknowledged ? "remainingOriginalSiblingExitUnconfirmed" :
                 (paired ? "nativeSplitViewMeasured" : pair["reason"] ?? "nativeSplitViewNotConfirmed"),
-            "tile": tile, "pair": pair, "pickerCancellation": pickerCancellation, "nativeFullScreenSpace": halfSpace ?? 0,
+            "heldBeforeMenu": heldRows, "tile": tile, "pair": pair, "pickerCancellation": pickerCancellation, "nativeFullScreenSpace": halfSpace ?? 0,
             "sourceAfterPickerCancel": cancelReturn as Any? ?? NSNull(), "exitRequests": exitRequests, "remainingSiblingReadbacks": residualReads,
             "visitRemainingNativeSpace": visit, "presentedSiblingReadbacks": presentedReads,
             "residualRequired": residualRequired, "residualAcknowledged": residualAcknowledged,

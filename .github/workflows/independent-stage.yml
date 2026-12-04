@@ -41,7 +41,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, product-lifecycle, canary-frontmost, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, yellow-owner-surfaces, yellow-document-control, yellow-responder, yellow-fresh-responder, yellow-owner-and-responder, natural-sibling, last-visible-yellow, rapid-selection, rapid-takeover, rapid-native-fullscreen, native-split-control, native-split-series, mixed-selection, mixed-selection-timing, capture-sample-control, capture-cursor-control, sidebar-differences, sidebar-scroll-remainder, source-compatibility]
+        options: [all, full, native-split-host, product-lifecycle, canary-frontmost, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, yellow-owner-surfaces, yellow-document-control, yellow-responder, yellow-fresh-responder, yellow-owner-and-responder, natural-sibling, last-visible-yellow, rapid-selection, rapid-takeover, rapid-native-fullscreen, native-split-control, native-split-series, mixed-selection, mixed-selection-timing, capture-sample-control, capture-cursor-control, sidebar-differences, sidebar-scroll-remainder, source-compatibility]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -621,7 +621,7 @@ jobs:
           retention-days: 30
       - name: Build complete candidate with embedded tools
         id: candidate
-        if: ${{ !cancelled() && (matrix.lane == 'full' || (matrix.lane == 'product-lifecycle' && !inputs.mixed_donor)) }}
+        if: ${{ !cancelled() && (matrix.lane == 'full' || matrix.lane == 'native-split-host' || (matrix.lane == 'product-lifecycle' && !inputs.mixed_donor)) }}
         env:
           NATIVE_LANE: ${{ matrix.lane }}
         run: |
@@ -668,7 +668,7 @@ jobs:
           python3 -B scripts/acceptance/independent-stage/lifecycle_donor.py "$RUNNER_TEMP/independent-runtime" "$DONOR"
       - name: Foreign-window Spaces and production R4 receipts
         id: product_runtime
-        if: ${{ !cancelled() && (matrix.lane != 'product-lifecycle' || steps.candidate.outcome == 'success') }}
+        if: ${{ !cancelled() && ((matrix.lane != 'product-lifecycle' && matrix.lane != 'native-split-host') || steps.candidate.outcome == 'success') }}
         env:
           PRIOR_JOB_STATUS: ${{ job.status }}
         run: |
@@ -676,14 +676,16 @@ jobs:
           # minimize boundary sooner while retaining all three singleton routes
           # and the unchanged merge/split, physical checks and return sequence.
           iterations=3
-          if [[ '${{ matrix.lane }}' == 'r4-fast' ]]; then iterations=1; fi
+          if [[ '${{ matrix.lane }}' == 'r4-fast' || '${{ matrix.lane }}' == 'native-split-host' ]]; then iterations=1; fi
           arguments=("$RUNNER_TEMP/independent-runtime" --scope runtime --iterations "$iterations")
           if [[ '${{ matrix.lane }}' == 'product-lifecycle' ]]; then arguments+=(--product-lifecycle-baseline); fi
           if [[ '${{ steps.candidate.outcome }}' == success ]]; then
             app='${{ steps.candidate.outputs.app }}'
             test -n "$app"
             test -x "$app/Contents/MacOS/NearpaneHost"
-            arguments+=(--product-host "$app" --product-scenario full)
+            scenario=full
+            if [[ '${{ matrix.lane }}' == 'native-split-host' ]]; then scenario=nativeSplitHost; fi
+            arguments+=(--product-host "$app" --product-scenario "$scenario")
             # Formal release acceptance runs without external stack sampling.
             # Native phase traces remain available without suspending the Host.
             arguments+=(--no-host-sampling)

@@ -109,6 +109,48 @@ def original_windows_returned(engine, config, samples):
         return False
 
 
+def host_split_observed(engine, config, product, fixture_cleanup, desktop):
+    """The original product selection, native pair, and independent return must all belong to this run."""
+    try:
+        if (not lifecycle_baseline_verified(engine, config) or product["status"] != "NATIVE_SPLIT_HOST_RETURNED"
+                or product["productScenario"] != "nativeSplitHost" or product["purpose"] != "product"
+                or product["nonce"] != engine["nonce"] or product["hostExit"] != 0
+                or product["qualificationGranted"] is not False or product["cleanup"] is not True
+                or product["foreignWindowReadback"] is not True or product["fullScreenSplitView"] != "PASS"
+                or product["actualR4Inputs"] != 1 or product["independentWorkersAndHomeReturned"] is not True
+                or product["shutdownReturnReadback"]["confirmed"] is not True
+                or len(product["shutdownReturnReadback"]["observations"]) != 2
+                or len(fixture_cleanup) != 2 or any(r.get("command") != "ownedWindowQuit" or r.get("exit") != 0 for r in fixture_cleanup)
+                or desktop["status"] != "READY" or desktop["cleanup"] is not True or desktop["current"] != desktop["originalCurrent"]):
+            return False
+        source, sibling, peer = engine["enrolledWindows"]
+        events = product["events"]
+        press, = [e for e in events if e.get("phase") == "R4AccessibilityButton"]
+        confirmed, = [e for e in events if e.get("phase") == "R4SwitchConfirmed"]
+        settled, = [e for e in events if e.get("phase") == "R4SelectionSettled"]
+        split, = [e for e in events if e.get("phase") == "fullScreenSplitView"]
+        if (press["route"] != "externalAXPress" or press["newSelection"] is not True
+                or any(e["step"] != "beforeNativeSplitView" or e["window"] != source["number"] or e["selection"] != press["selection"]
+                       for e in (press, confirmed, settled)) or settled["exactMember"] is not True
+                or len(confirmed["observations"]) != 2 or any(read["verified"] is not True for read in confirmed["observations"])):
+            return False
+        held = split["heldBeforeMenu"]
+        if len(held) != 2 or any((row["pid"], row["birth"], row["window"]) != (w["pid"], w["birth"], w["number"])
+                or row["home"] != engine["ordinaryHome"] or row["space"] <= 0 or row["space"] == row["home"]
+                for row, w in zip(held, (sibling, peer))):
+            return False
+        pair, tile = split["pair"], split["tile"]
+        samples = split["splitObservations"]
+        return (split["status"] == "PASS" and tile["issued"] is True and tile["axError"] == 0
+                and pair["issued"] is True and pair.get("axError", 0) == 0 and pair["originalDividerConfirmed"] is True
+                and split["inactiveWindowsHandedBack"] is True and split["sameNativeSpaceAndSplitGeometry"] is True
+                and len(samples) == 2 and all(s["space"] == split["nativeFullScreenSpace"] and
+                    s["windows"] == [source["number"], sibling["number"]] for s in samples)
+                and len(split["sourceReturnBeforeOwnerFocus"]) == 2 and len(split["returnObservations"]) == 2)
+    except (KeyError, TypeError, ValueError, IndexError):
+        return False
+
+
 def evaluate(engine, product=None, platform_diagnostic=None):
     checks = engine.get("checks", {})
     foreign_pass = (engine.get("status") == "FOREIGN_ENGINE_PASS" and engine.get("cleanup") is True

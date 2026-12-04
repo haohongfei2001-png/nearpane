@@ -225,6 +225,8 @@ product runner must independently establish actual native Split View geometry,
 Nearpane handoff and restoration. Unsupported menus, ambiguous selectors and
 unconfirmed pointer hits do not trigger coordinate guessing.
 
+Dispatch `native_lane=native-split-host` to run the native Split View scenario on the complete Release engineering Host. The Controller first reads the original three windows and Space inventory twice without creating an engine. One external accessibility press selects the source through the real R4 sidebar. Before the system menu opens, the Host must prove the other two singleton windows belong to its original held groups, lie in their hidden Spaces, and retain their original frames. It then runs the same native menu, picker, divider and return observations as the full product scenario. The single-arm result requires the original Host worker and profile receipts, an independent window and Space inventory readback, both fixture exits and cleanup of the borrowed desktop. A successful run reports `NATIVE_SPLIT_HOST_OBSERVED`. The full product and crash/restart qualifications have their own gates.
+
 The existing `native-split-control` job also accepts `native_lane=native-split-series`.
 Its direct hosted invocation is `run.py OUTPUT --scope runtime --product-scenario nativeSplitSeries --iterations 1`.
 The three cohorts share one compiled engine archive and one tool kit. Each cohort borrows and returns

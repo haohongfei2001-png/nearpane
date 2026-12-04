@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from evaluate import lifecycle_baseline_verified
+from evaluate import host_split_observed, lifecycle_baseline_verified
 
 
 class ProductLifecycleBaselineTests(unittest.TestCase):
@@ -39,3 +39,32 @@ class ProductLifecycleBaselineTests(unittest.TestCase):
                 self.assertFalse(lifecycle_baseline_verified(changed,self.config))
         changed=copy.deepcopy(self.engine);changed["baselineFinalObservations"][0]["inventoryBefore"]=[7,1]
         self.assertFalse(lifecycle_baseline_verified(changed,self.config))
+
+    def test_host_split_needs_a_real_r4_choice_hidden_companions_native_divider_and_independent_cleanup(self):
+        choice = dict(step="beforeNativeSplitView", window=10, selection="choice")
+        pair = dict(issued=True, originalDividerConfirmed=True)
+        split = dict(phase="fullScreenSplitView", status="PASS", tile=dict(issued=True, axError=0), pair=pair,
+                     heldBeforeMenu=[dict(pid=41,birth=61,window=11,space=14,home=7),dict(pid=42,birth=62,window=12,space=15,home=7)],
+                     inactiveWindowsHandedBack=True, sameNativeSpaceAndSplitGeometry=True, nativeFullScreenSpace=22,
+                     splitObservations=[dict(space=22, windows=[10,11]) for _ in range(2)],
+                     sourceReturnBeforeOwnerFocus=[{},{}], returnObservations=[{},{}])
+        p = dict(status="NATIVE_SPLIT_HOST_RETURNED", productScenario="nativeSplitHost", purpose="product", nonce="fixture",
+                 hostExit=0, qualificationGranted=False, cleanup=True, foreignWindowReadback=True, fullScreenSplitView="PASS",
+                 actualR4Inputs=1, independentWorkersAndHomeReturned=True, shutdownReturnReadback=dict(confirmed=True, observations=[{},{}]),
+                 events=[dict(choice,phase="R4AccessibilityButton",route="externalAXPress",newSelection=True),
+                         dict(choice,phase="R4SwitchConfirmed",observations=[{"verified":True},{"verified":True}]),
+                         dict(choice,phase="R4SelectionSettled",exactMember=True),split])
+        cleanup=[dict(command="ownedWindowQuit",exit=0) for _ in range(2)]
+        desktop=dict(status="READY",cleanup=True,current=1,originalCurrent=1)
+        def accepted(product=p, children=cleanup, workspace=desktop):
+            return host_split_observed(self.engine,self.config,product,children,workspace)
+        self.assertTrue(accepted())
+        for field, value in (("nonce","other"),("cleanup",False),("actualR4Inputs",2),("independentWorkersAndHomeReturned",False)):
+            self.assertFalse(accepted(dict(p, **{field:value})))
+        for change in ({"pair":dict(pair,issued=False)},{"pair":dict(pair,originalDividerConfirmed=False)},
+                       {"splitObservations":[]},{"heldBeforeMenu":list(reversed(split["heldBeforeMenu"]))},
+                       {"status":"BLOCKED"},{"returnObservations":[]}):
+            self.assertFalse(accepted(dict(p,events=p["events"][:-1]+[dict(split,**change)])))
+        self.assertFalse(accepted(dict(p,events=p["events"][1:])))
+        self.assertFalse(accepted(children=cleanup[:1]))
+        self.assertFalse(accepted(workspace=dict(desktop,cleanup=False)))
