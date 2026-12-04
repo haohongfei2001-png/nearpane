@@ -2285,11 +2285,21 @@ import NearpaneOrdinaryWindowRuntime
             throw StageSwitchError.ownership
         }
         let token = revision
-        let observed = try await session.readPreparingHeldSelection(held.scope) {
+        func preparationCurrent() -> Bool {
             self.revision == token && self.engine === engine && engine.session === session &&
                 self.witness === witness && self.granted == granted &&
                 !self.releasing && !self.terminationOwnsLane && current()
         }
+        // The same warm HEALTH + full witness can establish both this card's
+        // original hidden member and the coordinator's initial state. A yielded
+        // successor still needs the existing fresh read on each side of handoff.
+        let preparation: PreparedStageActivation?
+        if !continuing, heldGroups.contains(held) {
+            preparation = try await session.prepareWarmSelection(held.scope, heldPreparationCurrent: preparationCurrent)
+        } else { preparation = nil }
+        let observed: StageWindowSample
+        if let preparation { observed = preparation.sample }
+        else { observed = try await session.readPreparingHeldSelection(held.scope, current: preparationCurrent) }
         guard revision == token, engine.session === session, !releasing, !terminationOwnsLane else {
             throw StageSwitchError.interrupted
         }
@@ -2330,6 +2340,7 @@ import NearpaneOrdinaryWindowRuntime
             witness.preparePictures(leavingFor:held.id)
             defer { witness.endPicturePreparation() }
             try await engine.activate(held.id,member:choice.member,in:held.scope,consent:true,
+                                      preparation: stillParked ? preparation : nil,
                                       resumingFrom: stillParked ? nil : observed, current:current,
                                       newerChoice: { self.revision == token && successor() != nil })
             projectHeld(feed.groups,in:held.scope)

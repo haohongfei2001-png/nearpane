@@ -814,6 +814,17 @@ public enum StageSwitchError: LocalizedError, Equatable {
                          onRetiredMemberFocus: (@MainActor (StageGroupDirectory.Group) -> Void)? = nil,
                          current: @escaping @MainActor () -> Bool = { true },
                          newerChoice: @MainActor () -> Bool = { false }) async throws {
+        try await activate(group, member: member, in: scope, consent: consent, session: session,
+            preparation: nil, resumingFrom: resumingFrom, onRetiredMemberFocus: onRetiredMemberFocus,
+            current: current, newerChoice: newerChoice)
+    }
+
+    func activate(_ group: UUID, member: UUID?, in scope: StageGroupScope,
+                  consent: Bool, session: StageWindowSession, preparation: PreparedStageActivation?,
+                  resumingFrom: StageWindowSample? = nil,
+                  onRetiredMemberFocus: (@MainActor (StageGroupDirectory.Group) -> Void)? = nil,
+                  current: @escaping @MainActor () -> Bool = { true },
+                  newerChoice: @MainActor () -> Bool = { false }) async throws {
         var entryStep = "entry", reachedBackend = false
         defer {
             if !reachedBackend, ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
@@ -848,7 +859,14 @@ public enum StageSwitchError: LocalizedError, Equatable {
         }
         try requireCurrentIntent()
         entryStep = "initial-witness"
-        let warmPreparation = try await (session as? StageEngineSession)?.prepareWarmSelection(scope)
+        let warmPreparation: PreparedStageActivation?
+        if let preparation, resumingFrom == nil {
+            guard let engine = session as? StageEngineSession, preparation.sample.scope == scope else {
+                throw StageSwitchError.interrupted
+            }
+            try engine.validateWarmSelection(preparation, sample: preparation.sample)
+            warmPreparation = preparation
+        } else { warmPreparation = try await (session as? StageEngineSession)?.prepareWarmSelection(scope) }
         var first: StageWindowSample
         if let warmPreparation { first = warmPreparation.sample }
         else { first = try await session.read(scope) }

@@ -123,6 +123,12 @@ import Testing
         if metadataEnabled { metadataEvents.append(("read", metadata)) }
         return try await read(scope, owner: owner)
     }
+    var heldPreparationReads = 0
+    func readPreparingHeldSelection(_ scope: StageGroupScope, owner: StageEngineOwner,
+                                   current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
+        heldPreparationReads += 1
+        return try await read(scope, owner: owner, within: nil)
+    }
     func readPreparingCoordinatedDispatch(_ scope: StageGroupScope, owner: StageEngineOwner,
                                          baseline: StageWindowSample, within metadata: StageMetadataReadScope,
                                          current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
@@ -386,6 +392,114 @@ import Testing
         #expect(fixture.healthCalls == calls && fixture.sequence == sequence)
         session.minimizationPending = { true }
         await #expect(throws: StageSwitchError.interrupted) { try await session.prepareWarmSelection(fixture.scope) }
+    }
+
+    @Test func heldPreparationUsesItsOriginalHostChoiceBeforeTheCoordinatorOwnsTheLane() async throws {
+        let (fixture, session) = try await warmFixture()
+        session.intentIsCurrent = { false }
+        let reads = fixture.sequence, health = fixture.healthCalls
+        var originalChoice = true, order = [String]()
+        fixture.beforeHealth = { order.append("health") }
+        fixture.beforeRead = { order.append("held-witness") }
+        let preparation = try #require(try await session.prepareWarmSelection(fixture.scope,
+            heldPreparationCurrent: { originalChoice }))
+        #expect(order == ["health", "held-witness"] && fixture.heldPreparationReads == 1)
+        #expect(fixture.sequence == reads + 1 && fixture.healthCalls == health + 1)
+        session.intentIsCurrent = { true }
+        try session.validateWarmSelection(preparation, sample: preparation.sample)
+        originalChoice = false
+        // A newer true controller predicate cannot lend a previous click its intent.
+        #expect(throws: StageSwitchError.interrupted) { try session.consumeWarmSelection(preparation, sample: preparation.sample) }
+        #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+    }
+
+    @Test(arguments: [true, false])
+    func heldPreparationRechecksItsHostChoiceAfterBothAwaits(_ duringHealth: Bool) async throws {
+        let (fixture, session) = try await warmFixture()
+        session.intentIsCurrent = { false }
+        let reads = fixture.sequence
+        var current = true
+        if duringHealth { fixture.beforeHealth = { current = false } }
+        else { fixture.beforeRead = { current = false } }
+        await #expect(throws: StageSwitchError.interrupted) {
+            try await session.prepareWarmSelection(fixture.scope, heldPreparationCurrent: { current })
+        }
+        #expect(fixture.sequence == reads + (duringHealth ? 0 : 1))
+        #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+    }
+
+    @Test func heldPreparationLeavesColdDifferentHomeAndRecoveryOnTheirOriginalPath() async throws {
+        let (fixture, session) = try await warmFixture()
+        session.intentIsCurrent = { false }
+        let cold = StageEngineSession(owner: session.owner, witness: fixture, transport: fixture)
+        let reads = fixture.sequence, health = fixture.healthCalls
+        #expect(try await cold.prepareWarmSelection(fixture.scope, heldPreparationCurrent: { true }) == nil)
+        let other = StageGroupScope(display: fixture.scope.display, nativeSpace: UUID())
+        #expect(try await session.prepareWarmSelection(other, heldPreparationCurrent: { true }) == nil)
+        session.beginRelease()
+        #expect(try await session.prepareWarmSelection(fixture.scope, heldPreparationCurrent: { true }) == nil)
+        #expect(fixture.sequence == reads && fixture.healthCalls == health && fixture.heldPreparationReads == 0)
+    }
+
+    @Test func heldSelectionSharesOnlyItsInitialWitnessAndKeepsEveryWriteConfirmation() async throws {
+        var counts = [(reads: UInt64, health: Int, writes: [UInt32], readbacks: Int, afterWrites: [String: Int])]()
+        for share in [false, true] {
+            let (profile, store, _, fixture, groups) = try setup(2)
+            defer { try? FileManager.default.removeItem(at: profile) }
+            let controller = try await spacesController(profile, store, fixture)
+            fixture.metadataEnabled = true
+            let originals = fixture.windows
+            try await activate(groups[0], controller, fixture)
+            let session = try #require(controller.session)
+            let reads = fixture.sequence, health = fixture.healthCalls
+            let writes = fixture.effects.count, ordinary = fixture.ordinaryCommands.count
+            let readbacks = fixture.writtenReadbackIntents.count
+            var afterWrites = [String: Int]()
+            fixture.beforeRead = {
+                let visible = fixture.effects.count - writes, focused = fixture.ordinaryCommands.count - ordinary
+                if visible > 0 || focused > 0 { afterWrites["\(visible):\(focused)", default: 0] += 1 }
+            }
+            let preparation: PreparedStageActivation?
+            if share {
+                preparation = try #require(try await session.prepareWarmSelection(fixture.scope, heldPreparationCurrent: { true }))
+            } else {
+                preparation = nil
+                _ = try await session.readPreparingHeldSelection(fixture.scope, current: { true })
+            }
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id, in: fixture.scope,
+                consent: true, preparation: preparation, current: { true })
+            counts.append((fixture.sequence - reads, fixture.healthCalls - health,
+                fixture.effects.dropFirst(writes).map(\.0), fixture.writtenReadbackIntents.count - readbacks, afterWrites))
+            #expect(store.activeGroup(in: fixture.scope) == groups[1].id && fixture.focus == groups[1].members[0].windowHint)
+            #expect(fixture.metadataActive.isEmpty)
+            fixture.beforeRead = nil
+            try await controller.release()
+            #expect(fixture.windows == originals)
+        }
+        #expect(counts[0].reads == counts[1].reads + 1)
+        #expect(counts[0].health == counts[1].health)
+        #expect(counts[0].writes == counts[1].writes && counts[1].writes == [4, 3])
+        #expect(counts[0].readbacks == counts[1].readbacks && counts[1].readbacks == 2)
+        #expect(counts[0].afterWrites == counts[1].afterWrites)
+    }
+
+    @Test func anInterveningReadRevokesTheHeldPreparationBeforeAnyWindowWrite() async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        let preparation = try #require(try await session.prepareWarmSelection(fixture.scope, heldPreparationCurrent: { true }))
+        _ = try await session.read(fixture.scope)
+        let writes = fixture.effects.count, ordinary = fixture.ordinaryCommands.count
+        let reads = fixture.sequence, health = fixture.healthCalls
+        await #expect(throws: StageSwitchError.interrupted) {
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id, in: fixture.scope,
+                consent: true, preparation: preparation, current: { true })
+        }
+        #expect(fixture.sequence == reads && fixture.healthCalls == health)
+        #expect(fixture.effects.count == writes && fixture.ordinaryCommands.count == ordinary)
+        try await controller.release()
     }
     private func qualification(_ backend: StageWindowBackend, _ comparison: StageEngineComparison? = nil) -> StageEngineQualification {
         .init(backend:backend,environment:environment,evidence:UUID(),

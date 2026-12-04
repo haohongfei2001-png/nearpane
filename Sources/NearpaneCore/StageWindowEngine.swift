@@ -353,13 +353,15 @@ struct PreparedSpacesDispatch {
     }
 }
 
-/// A warm owner is checked before its initial full witness. The receipt only
-/// removes the otherwise redundant post-start witness; every primitive still
-/// obtains its own fresh preflight and independent post-write confirmations.
-struct PreparedStageActivation {
-    let sample: StageWindowSample
+/// A warm owner is checked before its initial full witness. The held-card Host
+/// can pass that same preparation into the coordinator without another initial
+/// witness. Every primitive still obtains its own fresh preflight and independent
+/// post-write confirmations.
+package struct PreparedStageActivation {
+    package let sample: StageWindowSample
     fileprivate let session, token: UUID
     fileprivate let owner: StageEngineOwner
+    fileprivate let heldPreparationCurrent: (@MainActor () -> Bool)?
 }
 
 @MainActor public final class StageEngineSession: StageWindowSession {
@@ -587,31 +589,35 @@ struct PreparedStageActivation {
 
     /// Reorder health ahead of the only initial witness for an already-started
     /// owner. No cached physical sample or earlier health result is reused.
-    func prepareWarmSelection(_ scope: StageGroupScope) async throws -> PreparedStageActivation? {
+    package func prepareWarmSelection(_ scope: StageGroupScope,
+        heldPreparationCurrent: (@MainActor () -> Bool)? = nil) async throws -> PreparedStageActivation? {
         preparedActivation = nil
         guard owner.backend == .spaces, !recovering, let home = preparedBackendHome,
               home.scope == scope else { return nil }
         func current() -> Bool {
             !Task.isCancelled && !closed && !frozen && !recovering &&
-                !minimizationPending() && intentIsCurrent() && qualifiedHiddenState == .stageSpace &&
+                !minimizationPending() && (heldPreparationCurrent?() ?? intentIsCurrent()) && qualifiedHiddenState == .stageSpace &&
                 preparedBackendHome?.scope == home.scope && preparedBackendHome?.nativeID == home.nativeID
         }
         guard current() else { throw StageSwitchError.interrupted }
         try await checkHealth()
         guard current() else { throw StageSwitchError.interrupted }
-        let sample = try await read(scope)
+        let sample: StageWindowSample
+        if heldPreparationCurrent != nil {
+            sample = try await readPreparingHeldSelection(scope, current: current)
+        } else { sample = try await read(scope) }
         guard current(), sample.nativeID == home.nativeID else { throw StageSwitchError.interrupted }
         let token = UUID()
         preparedActivation = token
-        return .init(sample: sample, session: dispatchSession, token: token, owner: owner)
+        return .init(sample: sample, session: dispatchSession, token: token, owner: owner,
+                     heldPreparationCurrent: heldPreparationCurrent)
     }
 
-    func consumeWarmSelection(_ preparation: PreparedStageActivation, sample: StageWindowSample) throws {
-        let token = preparedActivation
-        preparedActivation = nil
+    func validateWarmSelection(_ preparation: PreparedStageActivation, sample: StageWindowSample) throws {
         let observed = preparation.sample
-        guard token == preparation.token, preparation.session == dispatchSession, preparation.owner == owner,
+        guard preparedActivation == preparation.token, preparation.session == dispatchSession, preparation.owner == owner,
               !Task.isCancelled, !closed, !frozen, !recovering, !minimizationPending(), intentIsCurrent(),
+              preparation.heldPreparationCurrent?() != false,
               qualifiedHiddenState == .stageSpace, preparedBackendHome?.scope == sample.scope,
               preparedBackendHome?.nativeID == sample.nativeID,
               observed.scope == sample.scope, observed.generation == sample.generation,
@@ -619,6 +625,11 @@ struct PreparedStageActivation {
               observed.workArea == sample.workArea, observed.windows == sample.windows,
               observed.focus == sample.focus, observed.foreignFocusScope == sample.foreignFocusScope,
               observed.frontToBack == sample.frontToBack else { throw StageSwitchError.interrupted }
+    }
+
+    func consumeWarmSelection(_ preparation: PreparedStageActivation, sample: StageWindowSample) throws {
+        defer { preparedActivation = nil }
+        try validateWarmSelection(preparation, sample: sample)
     }
 
     public func rememberVisible(_ command: StageWindowCommand) async throws {
@@ -1303,13 +1314,25 @@ struct PreparedStageActivation {
                          onActivityWithdrawal: (@MainActor (UUID) -> Void)? = nil,
                          current: @escaping @MainActor () -> Bool,
                          newerChoice: @escaping @MainActor () -> Bool = { false }) async throws {
+        try await activate(group, member: member, in: scope, consent: consent, preparation: nil,
+            resumingFrom: resumingFrom, onRetiredMemberFocus: onRetiredMemberFocus,
+            onActivityWithdrawal: onActivityWithdrawal, current: current, newerChoice: newerChoice)
+    }
+
+    package func activate(_ group: UUID, member: UUID?, in scope: StageGroupScope, consent: Bool,
+                         preparation: PreparedStageActivation?, resumingFrom: StageWindowSample? = nil,
+                         onRetiredMemberFocus: (@MainActor (StageGroupDirectory.Group) -> Void)? = nil,
+                         onActivityWithdrawal: (@MainActor (UUID) -> Void)? = nil,
+                         current: @escaping @MainActor () -> Bool,
+                         newerChoice: @escaping @MainActor () -> Bool = { false }) async throws {
         guard !busy, !releaseRequested else { throw StageSwitchError.busy }
         guard let session, session.qualifiedHiddenState != nil, current() else { throw StageSwitchError.unavailable }
         let token = revision; busy = true; session.intentIsCurrent = current
         session.newerSelectionWaiting = { self.revision == token && !Task.isCancelled && newerChoice() }
         defer { busy = false; session.intentIsCurrent = { false }; session.newerSelectionWaiting = { false } }
         do {
-            try await coordinator.activate(group, member: member, in: scope, consent: consent, session: session, resumingFrom: resumingFrom,
+            try await coordinator.activate(group, member: member, in: scope, consent: consent, session: session,
+                                          preparation: preparation, resumingFrom: resumingFrom,
                                           onRetiredMemberFocus: onRetiredMemberFocus, current: { token == self.revision && current() }, newerChoice: session.newerSelectionWaiting)
             guard token == revision, current() else { throw StageSwitchError.interrupted }
         } catch {
