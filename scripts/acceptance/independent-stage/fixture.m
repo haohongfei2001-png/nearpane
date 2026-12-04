@@ -152,7 +152,13 @@ static NSDictionary *splitPickerOwnerState(void) {
         if(appKit && [name isEqual:@"_NSFullScreenTileDividerWindow"] && w.windowNumber>0) {
             NSRect f=w.frame;
             [dividers addObject:@{@"number":@(w.windowNumber),@"frame":@[@(f.origin.x),@(f.origin.y),@(f.size.width),@(f.size.height)]}];
-        } else if(!appKit || ![name isEqual:@"NSToolbarFullScreenWindow"] || NSHeight(w.frame)>1)clear=NO;
+        } else {
+            // AppKit keeps the auto-hidden toolbar window visible just outside
+            // the display. Its full frame still includes the toolbar height.
+            NSScreen *screen=first.screen;
+            BOOL toolbar=appKit && [name isEqual:@"NSToolbarFullScreenWindow"];
+            if(!toolbar || !screen || NSHeight(NSIntersectionRect(screen.frame,w.frame))>1)clear=NO;
+        }
     }
     return dividers.count ? @{@"unobstructed":[NSNumber numberWithBool:clear],@"dividers":dividers} : nil;
 }
