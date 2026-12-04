@@ -136,6 +136,7 @@ private final class SplitMenuWatch {
     private var attemptedLevels = [Int]()
     private var latest = [Object]()
     private var opened = [Object]()
+    private var transitionReads = [Object]()
     private var before = [Object]()
     init?(root: AXUIElement, source: AXUIElement, left: AXUIElement, pid: pid_t, birth: UInt64,
           record: @escaping (String, Any) -> Void) {
@@ -144,7 +145,8 @@ private final class SplitMenuWatch {
         watch = SplitMenuWatch(root: root, source: source, menus: menus, birth: birth)
     }
 
-    var receipt: Object { ["actions": attempts, "before": before, "latest": latest, "confirmedOpen": opened, "observer": watch.receipt] }
+    var receipt: Object { ["actions": attempts, "before": before, "latest": latest, "confirmedOpen": opened,
+                           "transitionReads": transitionReads, "observer": watch.receipt] }
     func originalChain() -> Bool { OriginalSplitMenus.match(root:root,left:menus.left,pid:menus.pid).map(menus.same) == true }
     private func elements(_ level: Int) -> (item: AXUIElement, menu: AXUIElement, child: AXUIElement, name: String) {
         level == 0 ? (menus.windowItem, menus.windowMenu, menus.fullItem, "windowMenu") :
@@ -219,15 +221,24 @@ private final class SplitMenuWatch {
             before.append(latest[level])
             guard first.closed else { return false }
             guard let error = send(e.item, kAXPressAction, level: level, scope: {
-                observation(level, since: start).closed && scope()
+                observation(level, since: start).closed && originalChain() && !watch.overflow && scope()
             }) else { return false }
             attemptedLevels.append(level)
             guard error == .success else { return false }
             let until = ProcessInfo.processInfo.systemUptime + 0.65
             var verified = false
             while ProcessInfo.processInfo.systemUptime < until {
-                guard scope(), originalChain(), !watch.overflow else { return false }
-                if observation(level, since: start).open {
+                guard !watch.overflow else { return false }
+                // AppKit can acknowledge AXPress before the original menu starts tracking.
+                // Only observe here. No second AXPress or extra settlement deadline is issued.
+                let scopeValid = scope()
+                let chainValid = originalChain()
+                let open = chainValid && observation(level, since: start).open
+                let observedAt = ProcessInfo.processInfo.systemUptime
+                var row: Object = ["level": level, "uptime": observedAt, "scope": scopeValid, "chain": chainValid]
+                if chainValid { row["menu"] = latest[level] }
+                transitionReads.append(row)
+                if scopeValid && open && observedAt <= until && !watch.overflow {
                     opened.append(latest[level])
                     onOpen(level)
                     verified = true
@@ -254,13 +265,18 @@ private final class SplitMenuWatch {
                   let begin = attempts.first(where: { $0["level"] as? Int == level })?["began"] as? Double else { return "unverified" }
             let e = elements(level)
             let sample = observation(level, since: begin)
-            if sample.closed { continue }
+            if sample.closed {
+                guard opened.contains(where: { $0["level"] as? Int == level }) ||
+                        watch.state(e.name, since: begin) == kAXMenuClosedNotification else { return "unverified" }
+                continue
+            }
             guard sample.open, watch.state(e.name, since: begin) == kAXMenuOpenedNotification else { return "unverified" }
             var actions: CFArray?
             guard AXUIElementCopyActionNames(e.menu, &actions) == .success,
                   (actions as? [String])?.contains(kAXCancelAction) == true,
                   send(e.menu, kAXCancelAction, level: level, scope: {
-                      observation(level, since: begin).open && watch.state(e.name, since: begin) == kAXMenuOpenedNotification && scope()
+                      observation(level, since: begin).open && watch.state(e.name, since: begin) == kAXMenuOpenedNotification &&
+                          originalChain() && !watch.overflow && scope()
                   }) == AXError.success else { return "unverified" }
             let until = ProcessInfo.processInfo.systemUptime + 0.4
             var closed = false
