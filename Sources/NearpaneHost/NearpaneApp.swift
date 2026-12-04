@@ -598,6 +598,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             metrics["missionControlReadEndUptime"] = NSNumber(value: interval.end)
         }
         metrics["surfaceHidden"] = NSNumber(value: host.configuration.surfaceHidden)
+        metrics["surfaceHasPlacement"] = NSNumber(value: surface?.hasPlacement == true)
+        metrics["surfaceWindowVisible"] = NSNumber(value: surface?.window?.isVisible == true)
+        metrics["surfaceWindowOcclusionVisible"] = NSNumber(value: surface?.window?.occlusionState.contains(.visible) == true)
+        metrics["applicationHidden"] = NSNumber(value: NSApp.isHidden)
         metrics["visibilityRevision"] = NSNumber(value: host.surfaceVisibilityRevision)
         DistributedNotificationCenter.default().postNotificationName(.init("com.holdsnow.nearpane.preview-metrics.reply"),
             object: nonce.uuidString, userInfo: (metrics as [String: Any]).merging([

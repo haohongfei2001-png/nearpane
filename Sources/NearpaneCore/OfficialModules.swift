@@ -261,7 +261,7 @@ public final class OfficialModuleStore {
         return accepted
     }
 
-    /// Host 105/107/109/110 changes compiled tray/capture code; the resource-only Riftlet
+    /// Host 105/107/109/110/111 changes compiled tray/capture code; the resource-only Riftlet
     /// payload is byte-identical across the reviewed public 101/103/105/107 ZIPs and
     /// the current resource lock. Keep each original manifest's host bounds:
     /// compatibility is granted here by the new Host, not by rewriting a seal.
@@ -269,7 +269,7 @@ public final class OfficialModuleStore {
     /// It neither downloads an old package nor grants arbitrary old versions trust.
     /// New installation/reinstallation still uses this Host's current catalog.
     private func compatibleInstalledArtifacts(_ item: OfficialModuleArtifact) -> [OfficialModuleArtifact] {
-        let supportsPublished107 = catalog?.hostBuild == 109 || catalog?.hostBuild == 110
+        let supportsPublished107 = catalog?.hostBuild == 109 || catalog?.hostBuild == 110 || catalog?.hostBuild == 111
         guard item.id == BuiltinCatalog.screenshots, !item.preinstalled,
               (catalog?.hostBuild == 105 && item.version == "0.0.1") ||
               (catalog?.hostBuild == 107 && item.version == "0.0.2") ||

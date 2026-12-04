@@ -1,9 +1,9 @@
-// Acceptance-only external input for an original-signed Nearpane 107, frozen 109 or source-pinned 110.
+// Acceptance-only external input for an original-signed Nearpane 107, frozen 109 or source-pinned 110/111.
 // Build: xcrun swiftc -parse-as-library public-107-capture-input.swift -o /private/tmp/public-107-capture-input
 // Usage: public-107-capture-input preflight|perform /private/tmp/nearpane-<BUILD>-input-<UUID>/request.json
 // Existing requests without release remain 0.0.2 (107). For 109 specify
 // "release":{"version":"0.0.3","build":"109"} and the frozen a6f19bde... source.
-// For 110 specify "release":{"version":"0.0.3","build":"110"} and the exact
+// For 110/111 specify "release":{"version":"0.0.3","build":"111"} and the exact
 // 40-character sourceRevision; sealedHost verifies it against the signed candidate.
 // This changes only the acceptance tool's admitted identity, never the signed Host.
 // It never launches/activates applications, changes permissions, modifies the Host,
@@ -138,11 +138,11 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
             guard request.sourceRevision == "a6f19bde38ef0bbf8550c7adad14d318a1726886" else {
                 throw Refusal("frozen109SourceRequired")
             }
-        case ("0.0.3", "110"):
+        case ("0.0.3", "110"), ("0.0.3", "111"):
             // The final candidate SHA includes this tool change. Pin it in the
             // request and signed Host metadata instead of hard-coding a future SHA.
             guard validSHA(request.sourceRevision, count: 40) else {
-                throw Refusal("candidate110SourceRequired")
+                throw Refusal("candidate\(release.build)SourceRequired")
             }
         default:
             throw Refusal("unsupportedReleaseIdentity")
@@ -187,7 +187,7 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         let root = file.deletingLastPathComponent()
         let temporaryRoot = URL(fileURLWithPath: "/private/tmp").resolvingSymlinksInPath().path
         guard root.deletingLastPathComponent().path == temporaryRoot,
-              let prefix = ["nearpane-107-input-", "nearpane-109-input-", "nearpane-110-input-"].first(where: { root.lastPathComponent.hasPrefix($0) }),
+              let prefix = ["nearpane-107-input-", "nearpane-109-input-", "nearpane-110-input-", "nearpane-111-input-"].first(where: { root.lastPathComponent.hasPrefix($0) }),
               UUID(uuidString: String(root.lastPathComponent.dropFirst(prefix.count))) != nil,
               file.pathExtension == "json", file.path == file.resolvingSymlinksInPath().path else { throw Refusal("requestPathOutsideTask") }
         var directory = stat(), request = stat()
