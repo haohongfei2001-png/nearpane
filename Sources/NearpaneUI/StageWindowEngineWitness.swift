@@ -513,9 +513,21 @@ import NearpaneOrdinaryWindowRuntime
         return original.count == 1 && original[0] == catalog.current
     }
 
-    func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, owner: StageEngineOwner) -> Bool {
+    /// This is not a failed physical observation. Only the healthy, unchanged
+    /// idle owner can defer its read for a fresh directory; selection, recovery
+    /// and every original-window failure keep their ordinary error paths.
+    struct IdleCatalogUnavailable: Error {
+        let snapshot: DesktopSnapshot
+    }
+
+    func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, owner: StageEngineOwner,
+                                                   verifying: Bool = false) -> Bool {
+        let idleRead = verifying && activeDirectoryReads == 1 && metadataScopes.count == 1 &&
+            metadataScopes.allSatisfy { $0.key.purpose == .witness && $0.value == owner &&
+                feed?.hasMetadataReadScope($0.key) == true }
         guard owner.backend == .spaces, self.owner == .spaces, owner.generation == generation,
-              releaseInput == nil, metadataScopes.isEmpty, pendingDeparture == nil,
+              releaseInput == nil, (metadataScopes.isEmpty && activeDirectoryReads == 0) || idleRead,
+              pendingDeparture == nil,
               let previous = lastSnapshot, let sample = lastSample,
               sample.generation == generation, sample.scope == scope, sample.sequence == sequence,
               sample.windows == lastStates, !bindings.isEmpty, let home,
@@ -1665,6 +1677,16 @@ import NearpaneOrdinaryWindowRuntime
         let heldBindings = bindings, heldClaims = claims, heldLeases = Set(leases.keys)
         let heldHome = home, heldOwner = self.owner, heldSequence = sequence
         let heldStates = lastStates, heldSnapshot = lastSnapshot, heldSample = lastSample
+        func idleCatalogUnavailable(_ snapshot: DesktopSnapshot) -> IdleCatalogUnavailable? {
+            guard !Task.isCancelled, !initialAttempt, candidate == nil, measured == nil, transition == nil,
+                  heldPreparationCurrent == nil, coordinatedOpening == nil, releaseInput == nil,
+                  let metadata, metadata.purpose == .witness, metadataScopes[metadata] == owner,
+                  feed.hasMetadataReadScope(metadata), bindings == heldBindings, claims == heldClaims,
+                  Set(leases.keys) == heldLeases, home == heldHome, self.owner == heldOwner, sequence == heldSequence,
+                  feed.stageEngine.isVerifyingIdleGroup,
+                  feed.stageEngine.retainsIdleOwnerDuringIncompleteCatalog(snapshot) else { return nil }
+            return .init(snapshot: snapshot)
+        }
         func heldContextCurrent() -> Bool {
             guard let heldPreparationCurrent, let metadata, !Task.isCancelled,
                   metadataScopes[metadata] == owner, feed.hasMetadataReadScope(metadata),
@@ -1772,6 +1794,10 @@ import NearpaneOrdinaryWindowRuntime
             } onCancel: { cancellation.cancel() }
         } else { openingRead = await feed.readAfterAction(within: metadata) }
         guard var first = openingRead else { throw StageSwitchError.unavailable }
+        if let pending = idleCatalogUnavailable(first) {
+            step = "idle-opening-catalog-incomplete"; rejectedRoster = first
+            throw pending
+        }
         var directoryReady = ProcessInfo.processInfo.systemUptime
         step = "host-access"
         let access = try hostAccess ?? StageHostAccess(expectedCDHash: owner.environment.hostCDHash)
@@ -2098,7 +2124,15 @@ import NearpaneOrdinaryWindowRuntime
                 "focusesTruncated": focuses.count > 64, "distinctFocusCount": Set(focuses).count]
         }
         step = "closing-roster"; reading = nil
-        guard let last = await feed.readAfterAction(within: metadata), unchanged(),
+        guard let last = await feed.readAfterAction(within: metadata) else { throw StageSwitchError.interrupted }
+        // A closing directory miss cannot conceal any physical change already
+        // observed in this read, including disagreeing or changed focus.
+        if states == heldStates, Set(focuses).count == 1,
+           focuses.allSatisfy({ $0 == heldSample?.focus }), let pending = idleCatalogUnavailable(last) {
+            step = "idle-closing-catalog-incomplete"; rejectedRoster = last
+            throw pending
+        }
+        guard unchanged(),
               let closing = try? await roster(last, access: access, rejected: {
                   rosterRejection = $0; rejectedRoster = last
               }, metrics: tracing ? { closingRosterMetrics = $0 } : nil,

@@ -4,6 +4,137 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct StageHostIdleRefreshSchedulingTests {
+    @Test(arguments: ["complete", "recovered", "directoryStillMissing", "witnessStillMissing"])
+    func aHealthyIdleReadKeepsItsOwnerAcrossOnlyOneDirectoryRetry(_ outcome: String) async throws {
+        let fixture = StageHostGroupProjectionTests()
+        let previous = fixture.snapshot([fixture.window(8)], accessibility: .available)
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        @MainActor func directory(_ revision: UInt64, complete: Bool) -> DesktopSnapshot {
+            fixture.snapshot(complete ? [fixture.window(8)] : [], complete: complete,
+                request: .init(session: previous.sessionID, revision: revision, parentPID: 1,
+                    fixtureWindows: nil, anchors: [], experimentalSpaces: false), accessibility: .partial)
+        }
+        let pending = directory(previous.revision + 1, complete: false)
+        let key = NativeSpaceWindow(pid: 614, birth: 3400, number: 8)
+        let expected = StageWindowSample(scope: scope, generation: UUID(), sequence: 70,
+            workArea: fixture.rect, windows: [key: .init(window: key, lifetime: UUID(), frame: fixture.rect,
+                visibility: .visible)], focus: key, nativeID: 4)
+        var events = [String](), reads = 0
+        let result = try await StageWindowEngineHost.readIdleGroup(scope: scope, current: { true }, retains: {
+            StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog($0, after: previous,
+                scope: scope, permissionsAvailable: true)
+        }, readDirectory: {
+            events.append("fresh directory")
+            return directory(previous.revision + 2, complete: outcome != "directoryStillMissing")
+        }, read: {
+            reads += 1; events.append("full witness")
+            if reads == 1, outcome != "complete" {
+                throw StageWindowEngineWitness.IdleCatalogUnavailable(snapshot: pending)
+            }
+            if outcome == "witnessStillMissing" {
+                throw StageWindowEngineWitness.IdleCatalogUnavailable(
+                    snapshot: directory(previous.revision + 3, complete: false))
+            }
+            return expected
+        })
+        switch outcome {
+        case "complete": #expect(events == ["full witness"])
+        case "directoryStillMissing": #expect(events == ["full witness", "fresh directory"])
+        default: #expect(events == ["full witness", "fresh directory", "full witness"])
+        }
+        if outcome == "complete" || outcome == "recovered" {
+            // Only the independently completed witness, never the refreshed
+            // directory or previous sample, can verify the current group.
+            #expect(result?.sequence == expected.sequence && result?.windows == expected.windows)
+            #expect(result?.focus == key)
+        } else { #expect(result == nil) }
+        #expect(pending.native?.catalogComplete == false && pending.windows.isEmpty)
+    }
+
+    @Test(arguments: [false, true], [StageSwitchError.incomplete, .ownership, .interrupted, .unavailable])
+    func aPhysicalOrSessionFailureIsNeverConvertedIntoIdleRetention(afterDirectoryRetry: Bool,
+        failure: StageSwitchError) async throws {
+        let fixture = StageHostGroupProjectionTests()
+        let pending = fixture.snapshot([], complete: false)
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        var reads = 0, directories = 0, caught: StageSwitchError?
+        do {
+            _ = try await StageWindowEngineHost.readIdleGroup(scope: scope, current: { true }, retains: { _ in true },
+                readDirectory: {
+                    directories += 1
+                    return fixture.snapshot([fixture.window(8)], request: .init(session: pending.sessionID,
+                        revision: pending.revision + 1, parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false))
+                }, read: {
+                    reads += 1
+                    if afterDirectoryRetry, reads == 1 {
+                        throw StageWindowEngineWitness.IdleCatalogUnavailable(snapshot: pending)
+                    }
+                    throw failure
+                })
+        } catch { caught = error as? StageSwitchError }
+        #expect(caught == failure)
+        #expect(reads == (afterDirectoryRetry ? 2 : 1) && directories == (afterDirectoryRetry ? 1 : 0))
+    }
+
+    @Test(arguments: ["missing", "sameRevision", "session", "home", "topology", "display", "stageManager",
+                      "stale", "superseded", "unknownCompleteness"])
+    func theIdleDirectoryRetryCannotAuthorizeAChangedOrUnprovenEnvironment(_ change: String) async throws {
+        let fixture = StageHostGroupProjectionTests()
+        let pending = fixture.snapshot([], complete: false)
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        var current = true, reads = 0, directories = 0, caught: StageSwitchError?
+        do {
+            _ = try await StageWindowEngineHost.readIdleGroup(scope: scope, current: { current }, retains: { _ in true },
+                readDirectory: {
+                    directories += 1
+                    if change == "missing" { return nil }
+                    var next = fixture.snapshot([fixture.window(8)], stage: change == "stageManager", request: .init(session: pending.sessionID,
+                        revision: pending.revision + 1, parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false))
+                    switch change {
+                    case "sameRevision": next.revision = pending.revision
+                    case "session": next.sessionID = UUID()
+                    case "home": next.scopes = [.init(id: "scope", displayID: fixture.display,
+                        records: [.init(id: "4", isCurrent: true, ordinaryUUID: UUID())])]
+                    case "topology": next.topologyFingerprint = "changed"
+                    case "display": next.displays = [.init(id: fixture.display, frame: .init(width: 1000, height: 700),
+                        rotationDegrees: 0, backingScale: 1, usable: .init(width: 1000, height: 700))]
+                    case "stageManager": break
+                    case "stale": next.sampledFrom = pending.sampledFrom
+                    case "superseded": current = false
+                    case "unknownCompleteness":
+                        guard let native = next.native else { Issue.record("Missing fixture evidence"); return nil }
+                        next.native = .init(population: native.population, accessibility: native.accessibility,
+                            spaces: native.spaces, rows: native.rows, windowLimitReached: false,
+                            beganUptime: native.beganUptime, endedUptime: native.endedUptime,
+                            stageManagerEnabled: false, catalogComplete: nil)
+                    default: Issue.record("Unknown idle-directory mutation")
+                    }
+                    return next
+                }, read: {
+                    reads += 1
+                    throw StageWindowEngineWitness.IdleCatalogUnavailable(snapshot: pending)
+                })
+        } catch { caught = error as? StageSwitchError }
+        #expect(caught == .interrupted && reads == 1 && directories == 1)
+    }
+
+    @Test(arguments: ["beforeRead", "afterRead", "noHealthyOwner"])
+    func anIdleMissCannotRefreshWithoutItsOriginalHealthyOwnerAndIntent(_ change: String) async throws {
+        let fixture = StageHostGroupProjectionTests()
+        let pending = fixture.snapshot([], complete: false)
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        var current = change != "beforeRead", reads = 0, directories = 0, rejected = false
+        do {
+            _ = try await StageWindowEngineHost.readIdleGroup(scope: scope, current: { current },
+                retains: { _ in change != "noHealthyOwner" }, readDirectory: { directories += 1; return nil }, read: {
+                    reads += 1
+                    if change == "afterRead" { current = false }
+                    throw StageWindowEngineWitness.IdleCatalogUnavailable(snapshot: pending)
+                })
+        } catch { rejected = true }
+        #expect(rejected && directories == 0 && reads == (change == "beforeRead" ? 0 : 1))
+    }
+
     @Test func anOrdinaryWarmSelectionWithoutIdleRetentionDoesNotReadAnotherDirectory() async throws {
         var reads = 0, intentChecks = 0
         let result = try await StageWindowEngineHost.readRetainedHeldCatalog(nil,

@@ -1881,12 +1881,16 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     "observer": idleAttempt.observer.uuidString])
                 return .init(snapshot: result, producerID: token, stagedFor: idleAttempt.id)
             }
-            if observer != nil, self.navigation.idleGeneration != nil,
+            let idleVerification = (metadata == nil || metadata?.purpose == .witness) &&
+                self.stageEngine.isVerifyingIdleGroup
+            if observer != nil || idleVerification, self.navigation.idleGeneration != nil,
                self.stageEngine.retainsIdleOwnerDuringIncompleteCatalog(result) {
                 // Keep the already bound appearances and group projection. A
                 // global roster miss cannot retire an original held window or
                 // enroll an unconfirmed newcomer. Management still receives
                 // this exact incomplete result; no old proof is substituted.
+                // The same applies inside the original healthy idle witness
+                // and its one directory retry, before either can retire rows.
                 managementResult = result
                 step = "idle-owned-catalog-incomplete"; completed = true
                 return .init(snapshot: result, producerID: token, stagedFor: nil)

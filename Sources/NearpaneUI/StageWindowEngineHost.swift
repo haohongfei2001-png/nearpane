@@ -158,6 +158,9 @@ import NearpaneOrdinaryWindowRuntime
     }
     @ObservationIgnored private var retiredFocusSuccessor: RetiredFocusSuccessor?
     @ObservationIgnored private var heldRefresh: Task<Void,Never>?
+    // Only the current read-only idle verification may retain its owner across
+    // an incomplete directory after the original worker's HEALTH has succeeded.
+    @ObservationIgnored private var idleVerificationCurrent: (@MainActor () -> Bool)?
     private var lastVerifiedAt: TimeInterval = 0
     @ObservationIgnored private var watchers = [(NotificationCenter,NSObjectProtocol)]()
     private(set) var consentRequest: Consent?
@@ -399,26 +402,32 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private func hasRetainedIdleOwner(_ engine: StageWindowEngineController, session: StageEngineSession,
-                                      granted: Consent, witness: StageWindowEngineWitness) -> Bool {
+                                      granted: Consent, witness: StageWindowEngineWitness,
+                                      verifying: Bool = false) -> Bool {
         let owner = session.owner
         return !session.isFrozen && !engine.coordinator.requiresRecovery &&
             engine.coordinator.retainedOwner == owner && granted.scope == witness.scope && granted.evidence == owner.evidence &&
-            heldRefresh == nil && minimizeTask == nil && pendingMinimized.isEmpty &&
+            (heldRefresh == nil || verifying) && minimizeTask == nil && pendingMinimized.isEmpty &&
             !releasing && !recoveryRequested && !terminationOwnsLane && !unreadableLedger &&
             !wallpaperPaused && releaseInput == nil && heldSuccessor == nil &&
             coldReturnTask == nil && !coldReturnPending && !resumeEnqueued
     }
 
+    var isVerifyingIdleGroup: Bool { idleVerificationCurrent?() == true }
+
     func retainsIdleOwnerDuringIncompleteCatalog(_ snapshot: DesktopSnapshot) -> Bool {
+        let verifying = isVerifyingIdleGroup
         guard snapshot.native?.catalogComplete == false,
               idleNoticeWait == nil, NativeSidebarNavigation.shared.idleGeneration != nil,
               let engine, let session = engine.session, let witness, let granted,
               !session.backendFailed,
-              hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness) else { return false }
+              hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness,
+                  verifying: verifying) else { return false }
         // canObserve includes the complete management catalogue. That remains
         // necessary for a new witness, not for retaining this unchanged owner
         // while an idle observer publishes an incomplete window list.
-        guard witness.retainsEnvironmentDuringIncompleteCatalog(snapshot, owner: session.owner) else { return false }
+        guard witness.retainsEnvironmentDuringIncompleteCatalog(snapshot, owner: session.owner,
+            verifying: verifying) else { return false }
         retainedIdleCatalog = .init(snapshot: snapshot, revision: revision, owner: session.owner,
             session: ObjectIdentifier(session), witness: ObjectIdentifier(witness), granted: granted,
             navigationEpoch: NativeSidebarNavigation.shared.ownershipEpoch)
@@ -1646,6 +1655,43 @@ import NearpaneOrdinaryWindowRuntime
         NativeSidebarNavigation.shared.whenIdle { beginHeldRefresh(feed: feed) }
     }
 
+    /// A directory miss during a healthy idle read is not an original-window
+    /// failure. Refresh that directory once, then repeat the full witness only
+    /// after complete native evidence returns. Repeated misses wait for the
+    /// existing observer; physical errors are never converted into a retry.
+    static func readIdleGroup(scope: StageGroupScope, current: @MainActor () -> Bool,
+        retains: @MainActor (DesktopSnapshot) -> Bool,
+        readDirectory: @MainActor () async -> DesktopSnapshot?,
+        read: @MainActor () async throws -> StageWindowSample) async throws -> StageWindowSample? {
+        for attempt in 0..<2 {
+            guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+            do { return try await read() }
+            catch let pending as StageWindowEngineWitness.IdleCatalogUnavailable {
+                guard !Task.isCancelled, current(), retains(pending.snapshot) else { throw pending }
+                guard attempt == 0 else { return nil }
+                let original = pending.snapshot
+                let began = Date(), uptime = ProcessInfo.processInfo.systemUptime
+                guard let next = await readDirectory(), !Task.isCancelled, current(),
+                      next.sessionID == original.sessionID, next.revision > original.revision,
+                      next.sampledFrom > began, next.native.map({ $0.beganUptime > uptime }) == true,
+                      next.isStructurallyValid, next.topologyConsistent,
+                      next.displays == original.displays, next.scopes == original.scopes,
+                      next.separateSpaces == original.separateSpaces,
+                      next.topologyFingerprint == original.topologyFingerprint else { throw StageSwitchError.interrupted }
+                if next.native?.catalogComplete == false {
+                    guard retains(next) else { throw StageSwitchError.interrupted }
+                    return nil
+                }
+                let displays = next.displays.filter { UUID(uuidString: $0.id) == scope.display }
+                guard displays.count == 1, let display = displays.first,
+                      StageWindowEngineWitness.homeCatalog(next, display: display.id, space: scope.nativeSpace,
+                          session: original.sessionID, topology: original.topologyFingerprint) != nil
+                else { throw StageSwitchError.interrupted }
+            }
+        }
+        return nil
+    }
+
     private func beginHeldRefresh(feed: CurrentDesktopWindows) {
         // Do not turn the same incomplete window list into an immediate idle
         // recovery attempt. Yellow/created/closed AX callbacks remain armed;
@@ -1655,13 +1701,16 @@ import NearpaneOrdinaryWindowRuntime
         guard idleNoticeWait == nil, minimizeTask == nil, pendingMinimized.isEmpty, let witness, heldRefresh == nil, let engine, engine.canObserve, let session = engine.session,
               engine.coordinator.retainedOwner == session.owner,
               hasCreation || ProcessInfo.processInfo.systemUptime - lastVerifiedAt > 0.75 else { return }
+        let navigation = NativeSidebarNavigation.shared
+        guard let idle = navigation.idleGeneration else { return }
+        let navigationEpoch = navigation.ownershipEpoch
         let token = revision, scope = witness.scope
         let captures = feed.suspendCapturesForManagement()
         heldRefresh = Task { [weak self,weak feed] in
             defer { captures?.resume() }
             guard let self, let feed else { return }
-            defer { heldRefresh = nil }
-            var healthConfirmed = false
+            defer { idleVerificationCurrent = nil; heldRefresh = nil }
+            var healthConfirmed = false, idleReadSuperseded = false
             @MainActor func consumeArrival() async throws -> Bool {
                 let recorded = try await witness.consumeArrival(in: feed.groups, owner: session.owner) { [weak self] in
                     self?.canObserveArrivals(session, revision: token) == true
@@ -1680,6 +1729,7 @@ import NearpaneOrdinaryWindowRuntime
                       !Task.isCancelled, token == revision, self.engine?.session === session else {
                     throw StageSwitchError.interrupted
                 }
+                guard navigation.idleGeneration == idle, navigation.ownershipEpoch == navigationEpoch else { return }
                 var beganOrdinaryRead = false
                 do {
                     try await session.checkHealth()
@@ -1688,8 +1738,28 @@ import NearpaneOrdinaryWindowRuntime
                     // It can succeed while a genuine new window is waiting, so
                     // consume the original AX event before that ordinary read.
                     if try await consumeArrival() { return }
+                    guard let granted = self.granted else { throw StageSwitchError.ownership }
+                    let owner = session.owner
+                    idleVerificationCurrent = { [weak self, weak feed] in
+                        guard let self, let feed else { return false }
+                        return !Task.isCancelled && self.feed === feed && self.revision == token &&
+                            navigation.idleGeneration == idle && navigation.ownershipEpoch == navigationEpoch &&
+                            self.engine === engine && engine.session === session && session.owner == owner &&
+                            self.witness === witness && self.granted == granted && !session.backendFailed &&
+                            self.idleNoticeWait == nil && self.heldRefresh != nil &&
+                            self.hasRetainedIdleOwner(engine, session: session, granted: granted,
+                                witness: witness, verifying: true)
+                    }
                     beganOrdinaryRead = true
-                    let sample = try await session.read(scope)
+                    guard let sample = try await Self.readIdleGroup(scope: scope,
+                        current: {
+                            if navigation.idleGeneration != idle || navigation.ownershipEpoch != navigationEpoch {
+                                idleReadSuperseded = true
+                            }
+                            return self.isVerifyingIdleGroup
+                        },
+                        retains: { self.retainsIdleOwnerDuringIncompleteCatalog($0) },
+                        readDirectory: { await feed.readAfterAction() }, read: { try await session.read(scope) }) else { return }
                     guard engine.coordinator.observesActiveGroup(sample, owner: session.owner, mayManage: session.mayManage,
                         requiringActiveFocus: !(wallpaperReturnedWithoutFocus && sample.focus == nil)) else {
                         throw StageSwitchError.ownership
@@ -1697,6 +1767,8 @@ import NearpaneOrdinaryWindowRuntime
                     if sample.focus != nil { wallpaperReturnedWithoutFocus = false }
                 } catch {
                     let failure = error
+                    idleVerificationCurrent = nil
+                    if idleReadSuperseded, !session.isFrozen, !session.backendFailed { return }
                     if let closed = try? await witness.closedWindows(), !closed.isEmpty, token == revision, !Task.isCancelled {
                         systemTakesOver()
                         await releaseTask?.value
