@@ -1615,14 +1615,33 @@ import NearpaneOrdinaryWindowRuntime
             guard let self, let feed else { return }
             defer { heldRefresh = nil }
             var healthConfirmed = false
+            @MainActor func consumeArrival() async throws -> Bool {
+                let recorded = try await witness.consumeArrival(in: feed.groups, owner: session.owner) { [weak self] in
+                    self?.canObserveArrivals(session, revision: token) == true
+                }
+                guard recorded else { return false }
+                // A new receiver has no part in the old grant. Return its prior
+                // hides before enrolling the changed roster, then follow the
+                // actual focus. Save resume intent before activity is withdrawn.
+                self.resumeScopes.insert(scope)
+                self.systemTakesOver()
+                self.ordinaryContextObserved()
+                return true
+            }
             do {
                 guard await captures?.drain() ?? true,
                       !Task.isCancelled, token == revision, self.engine?.session === session else {
                     throw StageSwitchError.interrupted
                 }
+                var beganOrdinaryRead = false
                 do {
                     try await session.checkHealth()
                     healthConfirmed = true
+                    // A scoped read deliberately excludes unowned bystanders.
+                    // It can succeed while a genuine new window is waiting, so
+                    // consume the original AX event before that ordinary read.
+                    if try await consumeArrival() { return }
+                    beganOrdinaryRead = true
                     let sample = try await session.read(scope)
                     guard engine.coordinator.observesActiveGroup(sample, owner: session.owner, mayManage: session.mayManage,
                         requiringActiveFocus: !(wallpaperReturnedWithoutFocus && sample.focus == nil)) else {
@@ -1638,22 +1657,14 @@ import NearpaneOrdinaryWindowRuntime
                         feed.changed()
                         return
                     }
-                    guard let source = failure as? StageSwitchError, source == .interrupted || source == .incomplete else {
+                    guard beganOrdinaryRead, let source = failure as? StageSwitchError,
+                          source == .interrupted || source == .incomplete || source == .ownership else {
                         throw failure
                     }
-                    // A newly visible window can reach the desktop reader before its independent AX
-                    // creation notification. Only an original event and two complete reads may admit it.
-                    let recorded = try await witness.consumeArrival(in: feed.groups, owner: session.owner) { [weak self] in
-                        self?.canObserveArrivals(session, revision: token) == true
-                    }
-                    guard recorded else { throw failure }
-                    // A new receiver has no part in the current grant. Preserve the user's focus and
-                    // return the confirmed hides to their owners before accepting a different roster.
-                    // Recording a focused creation clears the old active-group marker.
-                    // Keep this verified scope's resume intent before that marker is consulted.
-                    resumeScopes.insert(scope)
-                    systemTakesOver()
-                    ordinaryContextObserved()
+                    // The event can arrive during the physical read, including
+                    // a complete sample whose actual focus is the new receiver.
+                    // No event or any changed original still rejects the handoff.
+                    guard try await consumeArrival() else { throw failure }
                     return
                 }
                 guard !Task.isCancelled, token == revision, self.engine?.session === session else { return }

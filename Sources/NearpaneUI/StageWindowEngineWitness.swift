@@ -191,8 +191,9 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
     private struct ArrivalWatch {
-        let token: UUID, group: UUID, source: NativeSpaceWindow, monitor: StageHostWindow
-        let directory: StageGroupDirectory
+        let token: UUID, monitor: StageHostWindow
+        let baseline: StageGroupStore.ArrivalBaseline
+        var source: NativeSpaceWindow { baseline.source }
     }
     private var arrivalWatch: ArrivalWatch?, arrivalAttempt: NativeSpaceWindow?, arrivalEpoch: UInt64 = 0
 
@@ -2163,8 +2164,8 @@ import NearpaneOrdinaryWindowRuntime
               let source = bindings[baseline.source], !source.readOnly, authorized[baseline.source] == source.lifetime else {
             cancelArrivals(); return
         }
-        if let watch = arrivalWatch, watch.source == baseline.source, watch.group == baseline.group,
-           watch.directory.hasSameWindowGroups(as: baseline.directory, in: scope) { return }
+        if let watch = arrivalWatch, watch.source == baseline.source,
+           Self.retainsArrivalBaseline(watch.baseline, latest: sample, in: store, generation: generation) { return }
         if arrivalWatch == nil, arrivalAttempt == baseline.source { return }
         cancelArrivals()
         let epoch = arrivalEpoch, token = UUID()
@@ -2174,16 +2175,36 @@ import NearpaneOrdinaryWindowRuntime
         guard current(), epoch == arrivalEpoch, store.directory.hasSameWindowGroups(as: baseline.directory, in: scope) else {
             source.monitor.endCreation(token); return
         }
-        arrivalWatch = .init(token: token, group: baseline.group, source: baseline.source,
-                             monitor: source.monitor, directory: baseline.directory)
+        arrivalWatch = .init(token: token, monitor: source.monitor, baseline: baseline)
+    }
+
+    /// A complete idle read may already see the newly created window's real focus.
+    /// That does not replace the subscription's original focused source. The AX
+    /// creation watch still proves the event and its focus path; this only keeps
+    /// its unchanged old roster available for the two candidate physical reads.
+    static func retainsArrivalBaseline(_ baseline: StageGroupStore.ArrivalBaseline,
+                                       latest: StageWindowSample?, in store: StageGroupStore,
+                                       generation: UUID) -> Bool {
+        let original = baseline.sample
+        guard let latest, original.generation == generation, latest.generation == generation,
+              original.scope == latest.scope, original.nativeID == latest.nativeID,
+              original.workArea == latest.workArea, original.sequence <= latest.sequence,
+              original.windows == latest.windows,
+              original.focus == baseline.source, original.windows[baseline.source]?.visibility == .visible,
+              store.activeGroup(in: original.scope) == baseline.group,
+              store.directory.hasSameWindowGroups(as: baseline.directory, in: original.scope) else { return false }
+        return true
     }
 
     /// Called only from the idle read lane. Provisional reads cannot authorize or publish a target.
     func consumeArrival(in store: StageGroupStore, owner: StageEngineOwner, current: @MainActor () -> Bool) async throws -> Bool {
         discardDirectoryBoundary()
-        guard let watch = arrivalWatch, current(), let feed, let before = lastSample,
-              let baseline = store.arrivalBaseline(before), baseline.group == watch.group,
-              baseline.source == watch.source, store.directory.hasSameWindowGroups(as: watch.directory, in: scope) else { return false }
+        guard let watch = arrivalWatch, current(), let feed, owner.generation == generation,
+              Self.retainsArrivalBaseline(watch.baseline, latest: lastSample, in: store, generation: generation),
+              let source = bindings[watch.source], source.monitor === watch.monitor, !source.readOnly,
+              source.lifetime == watch.baseline.sample.windows[watch.source]?.lifetime,
+              authorizedLifetimes[watch.source] == source.lifetime else { return false }
+        let baseline = watch.baseline
         let epoch = arrivalEpoch
         guard let monitor = try watch.monitor.nextCreation(watch.token) else { return false }
         guard current(), epoch == arrivalEpoch,
