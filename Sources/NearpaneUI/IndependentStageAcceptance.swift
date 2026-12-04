@@ -2538,7 +2538,7 @@ import Security
             return NativeSplitMembership.space(window: number, home: target.home, original: originalSpaces,
                                               source: number == first.window.number, managedKind: { kinds[$0] })
         }
-        var halfSpace: UInt64?, handedBack = false, paired = false
+        var halfSpace: UInt64?, handedBack = false, paired = false, originalPairConfirmed = false
         var pair: [String: Any] = ["status": "NOT_RUN"]
         var pairReadbacks = [[String: Any]](), originalPairReadbacks = [[String: Any]]()
         var lastPairReadback = [String: Any]()
@@ -2643,8 +2643,10 @@ import Security
                             let observation: [String: Any] = ["uptime": ProcessInfo.processInfo.systemUptime, "space": space,
                                 "windows": [first.window.number, second.window.number],
                                 "frames": [a.frame, b.frame].map { [$0.minX, $0.minY, $0.width, $0.height] }]
-                            originalPairReadbacks.append(observation)
-                            if originalPairReadbacks.count > 2 { originalPairReadbacks.removeFirst() }
+                            if !originalPairConfirmed {
+                                originalPairReadbacks.append(observation)
+                                originalPairConfirmed = originalPairReadbacks.count == 2
+                            }
                             // A product assertion can fail after the system has
                             // paired the two original windows. Retain that physical
                             // proof for normal fixture exit, without awarding PASS.
@@ -2657,14 +2659,13 @@ import Security
                             }
                         }
                     }
-                    if !originalsMatched { originalPairReadbacks.removeAll() }
+                    if !originalsMatched && !originalPairConfirmed { originalPairReadbacks.removeAll() }
                     if !matched { pairReadbacks.removeAll() }
                     if pairReadbacks.count == 2 { paired = true; break }
                     try? await Task.sleep(for: .milliseconds(100))
                 }
             }
         }
-        let originalPairConfirmed = originalPairReadbacks.count == 2
         let exitRoute = SplitExitRoute(paired: paired, pair: pair, originalPairConfirmed: originalPairConfirmed)
         var pickerCancellation: [String: Any] = ["status": "NOT_RUN"]
         let originalTile = tile["originalTile"] as? [String: Any]
