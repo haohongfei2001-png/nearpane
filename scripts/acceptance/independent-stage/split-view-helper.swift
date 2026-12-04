@@ -505,7 +505,7 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
 /// This sampler neither supplies a picker hit nor authorizes or delays input to obtain more samples.
 private final class OriginalPanelObservation: @unchecked Sendable {
     private let pid: pid_t, birth: UInt64, number: UInt32, display: CGDirectDisplayID
-    private let nonce: UUID, operation: String, source: UInt32, native: UInt64
+    private let nonce: UUID, operation: String, source: UInt32, native: UInt64?
     private let queue = DispatchQueue(label: "nearpane.acceptance.original-panel")
     private let timer: DispatchSourceTimer
 
@@ -515,12 +515,16 @@ private final class OriginalPanelObservation: @unchecked Sendable {
     }
 
     init?(_ r: SplitRequest, display: CGDirectDisplayID) {
-        guard ["pair", "cancelPicker"].contains(r.operation), let tile = r.originalTile, tile.nonce == r.nonce,
-              tile.fixturePID == r.fixturePID, tile.fixtureBirth == r.fixtureBirth, tile.numbers == r.numbers,
-              tile.home == r.home, let native = r.nativeSpace, native > 0,
-              let uuid = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
-              UUID(uuidString: CFUUIDCreateString(nil, uuid) as String) == tile.display,
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
+              let displayUUID = UUID(uuidString: CFUUIDCreateString(nil, uuid) as String),
               let executable = processPath(getppid()), let born = OverviewProcess.kernelBirth(getppid()) else { return nil }
+        if r.operation == "tile" {
+            guard r.originalSpaces?.contains(r.home) == true, Catalog.read()?.displayUUID == displayUUID else { return nil }
+        } else {
+            guard ["pair", "cancelPicker"].contains(r.operation), let tile = r.originalTile, tile.nonce == r.nonce,
+                  tile.fixturePID == r.fixturePID, tile.fixtureBirth == r.fixtureBirth, tile.numbers == r.numbers,
+                  tile.home == r.home, tile.display == displayUUID, let native = r.nativeSpace, native > 0 else { return nil }
+        }
         let phase = r.hostPhase.map { URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: executable)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         guard let config = Self.object(phase.appendingPathComponent("config.json")),
@@ -542,7 +546,7 @@ private final class OriginalPanelObservation: @unchecked Sendable {
         })
         guard original.count == 1, let panel = original.first else { return nil }
         self.pid = getppid(); self.birth = born; self.number = panel; self.display = display
-        self.nonce = r.nonce; self.operation = r.operation; self.source = r.numbers[0]; self.native = native
+        self.nonce = r.nonce; self.operation = r.operation; self.source = r.numbers[0]; self.native = r.nativeSpace
         self.timer = DispatchSource.makeTimerSource(queue: queue)
     }
 
@@ -565,11 +569,11 @@ private final class OriginalPanelObservation: @unchecked Sendable {
         let all = PreviewCensus.windowRows(number)
         let screen = CGDisplayBounds(display)
         let forward = NPReadWindowSpacesIncludingHidden(source) as? [UInt64]
-        let back = NPReadCatalogSpaceWindowNumbers(native) as? [UInt32]
+        let back = native.flatMap { NPReadCatalogSpaceWindowNumbers($0) as? [UInt32] }
         var row: Object = ["event": "originalPickerPanelRead", "phase": phase, "operation": operation,
             "nonce": nonce.uuidString, "hostPID": pid, "hostBirth": birth, "originalPanel": number,
             "displayID": display, "screenFrame": numericRect(screen), "started": began,
-            "source": source, "nativeSpace": native, "sourceForward": forward as Any? ?? NSNull(),
+            "source": source, "nativeSpace": native as Any? ?? NSNull(), "sourceForward": forward as Any? ?? NSNull(),
             "reverseSourceCount": back?.filter { $0 == source }.count as Any? ?? NSNull(),
             "panelCGVisibleCount": visible?.count as Any? ?? NSNull(), "panelCGDescriptionCount": all?.count as Any? ?? NSNull()]
         let live = getppid() == pid && OverviewProcess.kernelBirth(pid) == birth && CGDisplayIsActive(display) != 0 && !screen.isEmpty
@@ -615,7 +619,7 @@ private final class OriginalPanelObservation: @unchecked Sendable {
     let panelObservation = OriginalPanelObservation(r, display: display)
     panelObservation?.start()
     defer { panelObservation?.finish() }
-    if ["pair", "cancelPicker"].contains(r.operation) { result["originalPanelObserverBound"] = panelObservation != nil }
+    if ["tile", "pair", "cancelPicker"].contains(r.operation) { result["originalPanelObserverBound"] = panelObservation != nil }
     let screenFrame = CGDisplayBounds(display), counters = inputCounters()
     let root = AXUIElementCreateApplication(r.fixturePID)
     _ = AXUIElementSetMessagingTimeout(root, 0.12)
@@ -859,8 +863,8 @@ private final class OriginalPanelObservation: @unchecked Sendable {
         }
         let origin: Double, error: AXError
         if let tracking {
-            guard let sent = tracking.send(checked.0, kAXPressAction, level: 2, scope: {
-                tracking.mayChooseLeft(scope: sameMenuScope) && sourceFocused(r, root: root, source: source) && sameMenuScope()
+            guard let sent = tracking.sendLeft(scope: {
+                sourceFocused(r, root: root, source: source) && sameMenuScope()
             }),
                   let dispatch = tracking.lastDispatch, let began = dispatch["began"] as? Double else {
                 result["menuCleanup"] = await tracking.cancelOwnedMenus(scope: sameMenuScope)
