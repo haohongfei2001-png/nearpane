@@ -30,6 +30,36 @@ struct OverviewRoleSchedulingTests {
         #expect(now <= 0.8)
     }
 
+    @Test func independentOwnerReadsKeepExactResultsAndAnUnavailableOwnerDoesNotDropItsNeighbours() {
+        final class Visits: @unchecked Sendable {
+            let lock = NSLock()
+            private var values = [Int32: Int]()
+            func record(_ pid: Int32) { lock.lock(); defer { lock.unlock() }; values[pid, default: 0] += 1 }
+            var counts: [Int32: Int] { lock.lock(); defer { lock.unlock() }; return values }
+        }
+        let visits = Visits()
+        let targets = (10...22).map { OverviewWindowRole.Target(pid: Int32($0), numbers: [UInt32($0)]) }
+        let result = OverviewWindowRole.scheduleIndependentOwners(targets, deadline: 1, now: { 0 }) { target, deadline in
+            visits.record(target.pid)
+            guard target.pid != 13 else { return nil }
+            var owner = OverviewWindowRole.Owner()
+            owner.windows[UInt32(target.pid)] = .init(ordinary: true, minimized: false, fullscreen: false)
+            return owner
+        }
+        #expect(visits.counts == Dictionary(uniqueKeysWithValues: targets.map { ($0.pid, 1) }))
+        #expect(Set(result.keys) == Set(targets.map(\.pid)).subtracting([13]))
+        #expect(result.allSatisfy { pid, owner in Set(owner.windows.keys) == [UInt32(pid)] })
+    }
+
+    @Test func independentOwnerReadsCannotStartAfterTheOriginalGlobalDeadline() {
+        let targets = (10...22).map { OverviewWindowRole.Target(pid: Int32($0), numbers: [UInt32($0)]) }
+        let result = OverviewWindowRole.scheduleIndependentOwners(targets, deadline: 0.8, now: { 0.8 }) { _, _ in
+            Issue.record("An expired read must not query AX")
+            return .init()
+        }
+        #expect(result.isEmpty)
+    }
+
     @Test func unreadableAndDuplicateSiblingsDoNotEraseOtherExactWindowRoles() {
         var now = 0.0, detailed: [Int] = []
         let numbers: [UInt32?] = [nil, 20, 21, 22, 21, 23]
