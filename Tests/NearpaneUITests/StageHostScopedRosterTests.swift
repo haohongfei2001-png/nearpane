@@ -9,13 +9,13 @@ import Testing
     private let target = NativeSpaceWindow(pid: 614, birth: 3400, number: 80)
 
     private func window(number: UInt32 = 80, pid: Int32 = 614, birth: UInt64? = 3400,
-                        display: String? = nil,
+                        display: String? = nil, rank: Int = 0,
                         membership: WindowMembership = .known(recordIDs: ["4"]),
                         visible: Bool = true, frame: SurfaceRect = .init(x: 20, y: 20, width: 300, height: 200)) -> WindowObservation {
         .init(id: "\(pid)/\(birth ?? 0)/\(number)", displayID: display ?? fixture.display, bounds: frame,
             membership: membership, confidence: .unknown,
             metadata: .init(number: number, pid: pid, launchMicroseconds: birth, element: nil,
-                globalFrame: frame, frontToBack: 0, minimized: nil, fullScreen: nil,
+                globalFrame: frame, frontToBack: rank, minimized: nil, fullScreen: nil,
                 isOnscreen: visible, onActiveDesktop: true, overviewSpaceID: "4", overviewOrdinaryRole: nil))
     }
 
@@ -112,7 +112,7 @@ import Testing
     func catalogExcludedFocusUsesItsMeasuredOrdinaryHomeWithoutBecomingAGroupMember(_ remote: Bool) async throws {
         let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
         let other = StageGroupScope(display: UUID(), nativeSpace: UUID())
-        var first = fixture.snapshot([window(number: 81), window(number: 82)])
+        var first = fixture.snapshot([window(number: 81), window(number: 82, rank: 1)])
         if remote {
             first.displays.append(.init(id: other.display.uuidString, frame: .init(x: 900, width: 900, height: 700),
                                        rotationDegrees: 0, backingScale: 1, usable: .init(width: 900, height: 700)))
@@ -121,6 +121,7 @@ import Testing
         }
         var last = first
         last.revision += 1
+        try #require(first.isStructurallyValid && last.isStructurallyValid)
         let actual = remote ? other : scope
         let home = OrdinaryDesktopIdentity(display: actual.display.uuidString, record: remote ? "16" : "4", uuid: actual.nativeSpace)
         let frame = remote ? SurfaceRect(x: 924, y: 32, width: 320, height: 200) : fixture.rect
