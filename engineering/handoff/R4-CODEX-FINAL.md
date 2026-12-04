@@ -1,5 +1,15 @@
 # R4 空间调度：统一最终接续入口
 
+## 12 月 4 日接续
+
+原 PR #16 仍为 Draft，开工时 HEAD 为 `a5a81af0`。main 已到 `3aacecfc`，已含 PR #27、#40 和 #42。开工提交和 main 分别有 494、129 个对方未含提交。以 main 上 12 月 4 日的宪章和设计裁决为准，R4 功能资格通过后再合入更新的宿主。
+
+实体 Mac17,3 的标准路径实读为 0.0.3（109），PID 54253，birth 1796370830607937。公开官网、GitHub Release 和签名 appcast 均为 0.0.2（107），公开 DMG 全部字节读回匹配。实体当时仅一块活动屏，两次读取之间当前 Space 从全屏 8640 回到普通桌面 4。109 本进程自报的权限仅适用于该进程。原 105 恢复资料保留。[R0 原件](../verification/independent-stage/r0-20261204/README.md)
+
+分屏使用原 R4 工程 Release 宿主、原侧栏按钮及独立受控桌面单独验收。原点击后先核对两个受 R4 持有的原窗，再进入系统分屏。收据将系统左侧命令、原进程和本次 nonce 对应的 AppKit 分隔窗、其 WindowServer 几何、右侧目标实际命中及最终原窗归还分别记录。原 8 次失败都观测到系统工具栏在隐藏时移到屏幕顶边之外，AppKit 仍报可见。夹具已按工具栏与显示器的实际交集判定遮挡。[8 个失败样本中的工具栏与分隔窗](../verification/independent-stage/automatic-r4-split-47108391074/toolbar-frames.json)
+
+已按真实输入 UUID 复算三个已有 Release 的 37 笔选择，分别报告可见焦点、整组可用、尾部延迟和缺测分母。最终源码的受控多组性能、原 Host 崩溃和同资料重启、实体侧栏、两项三指手势以及截图板和音乐板差分资格仍待本轮原生门槛通过。[原始时间、样本量及 p95](../verification/independent-stage/selection-tails-47108391074/README.md)
+
 ## 12 月 3 日交付状态
 
 **0.1.0（108）维持 HOLD。** 原 PR #16 已在原分支集成至源码 `4f15a61f`。基线 main 为 `5f0ad2d5`，PR #27 已合并，PR #40 单独开发 107。21:44（上海）实体 Mac 实读 `/Applications/Nearpane.app/Contents/MacOS/NearpaneHost` 为签名有效的 0.0.2（107），PID 71318，birth 1796301750.571715，源码 `521bdf75`，CDHash `fe5199fc56709e95fffddbb7982021bee5cbb418`。此次读取未向桌面发出动作。公开 appcast 回读 0.0.1（105），SHA-256 为 `2bb4bab0407122c5814fcd139dff2f901f6a42aae13f55a68e61c622c579a48f`。105 的还原包仍有独立签封收据。[实体签名读数](../verification/independent-stage/r4-installation-coordination-20261202/runtime-20261203T134431Z.json) · [105 清单](../../docs/release/0.0.1/FINAL.json)
