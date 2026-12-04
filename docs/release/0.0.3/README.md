@@ -1,6 +1,30 @@
-# Nearpane 0.0.3 — two-module maturity (113 private candidate)
+# Nearpane 0.0.3 — two-module maturity (114 candidate)
 
-## Status
+## Current 114 development
+
+PR #43 is integrated on main. Follow-up [PR #44](https://github.com/haohongfei2001-png/nearpane/pull/44)
+addresses an observed 113 browser handoff defect: an original 3584×1904 screenshot
+was present in an empty ChatGPT draft as a WebP-named, PNG-encoded 2048×1088 preview,
+but the original-dimension comparison did not recognize it. The new Host recognizes
+that bounded resized preview while retaining the exact operation/card/draft binding.
+Only rendered handoff is recognized; upload completion is not inferred and unknown
+input is never automatically replayed. Read-only reconciliation can still use the
+original browser channel for operations created before this update.
+
+114 also preserves the exact already-installed 113 Riftlet resources offline.
+The public desktop reader now follows native ownership links through nested AXGroup
+containers before matching the actual toolbar rectangle. Its experimental Spaces
+inventory path and R4 engine are unchanged. The layout, modules and screenshot
+ordering design remain unchanged: downward scrolling reaches older screenshots;
+upward scrolling returns to the newest end and camera.
+
+Targeted native regression: 37 tests in 4 suites for compiled preview adaptation,
+observation compatibility and module upgrade; 41 tests in 8 desktop-reader suites.
+These checks are not signed-product browser or fullscreen acceptance. 114 still
+requires candidate packaging and the affected live checks. Formal Host, website and
+production update feed remain 0.0.2 (107) until actual qualification and publication.
+
+## Preserved 113 qualification scope
 
 **RELEASE HOLD — signed, notarized 113 is installed as a private candidate,
 not a formal release.** Source `98e237e73bee50805647feb6b9cc5f423156fd2b`
