@@ -42,16 +42,11 @@ private struct OriginalSplitMenus {
                     fullItem: fullItem, fullMenu: fullMenu, left: left)
     }
 
-    func same(_ other: Self) -> Bool {
-        zip([bar, windowItem, windowMenu, fullItem, fullMenu, left],
-            [other.bar, other.windowItem, other.windowMenu, other.fullItem, other.fullMenu, other.left])
-            .allSatisfy { CFEqual($0, $1) }
-    }
 }
 
 private final class SplitMenuWatch {
     private var observer: AXObserver?
-    private let objects: [(String, AXUIElement)]
+    private var objects: [(String, AXUIElement)]
     private let pid: pid_t, birth: UInt64
     private var events = [Object](), registrations = [Object]()
     private let mutex = NSLock()
@@ -102,13 +97,22 @@ private final class SplitMenuWatch {
     }
 
     func stop() { stopSignal.signal() }
+    func bind(_ menus: OriginalSplitMenus) {
+        mutex.withLock {
+            for (name, receiver) in [("fullItem", menus.fullItem), ("fullMenu", menus.fullMenu), ("left", menus.left)] {
+                if let i = objects.firstIndex(where: { $0.0 == name }), !CFEqual(objects[i].1, receiver) {
+                    objects[i] = (name, receiver)
+                }
+            }
+        }
+    }
     private func received(_ element: AXUIElement, _ name: String) {
         let when = ProcessInfo.processInfo.systemUptime
-        guard let pair = objects.first(where: { CFEqual($0.1, element) }) else { return }
         var owner: pid_t = 0
         let ownerStatus = AXUIElementGetPid(element, &owner)
         let original = ownerStatus == .success && owner == pid && OverviewProcess.kernelBirth(pid) == birth
         mutex.withLock {
+            guard let pair = objects.first(where: { CFEqual($0.1, element) }) else { return }
             guard events.count < 24 else { truncated = true; return }
             events.append(["receiver": pair.0, "notification": name, "uptime": when,
                            "ownerStatus": ownerStatus.rawValue, "pid": owner, "original": original])
@@ -130,7 +134,12 @@ private final class SplitMenuWatch {
 }
 
 @MainActor private final class OriginalSplitMenuTracker {
-    let menus: OriginalSplitMenus, watch: SplitMenuWatch
+    private(set) var menus: OriginalSplitMenus
+    let watch: SplitMenuWatch
+    private let initial: OriginalSplitMenus
+    private let windowTitle: String, fullTitle: String, leftTitle: String
+    private var lastChainRead = Object()
+
     let root: AXUIElement
     private var attempts = [Object]()
     private var attemptedLevels = [Int]()
@@ -141,13 +150,85 @@ private final class SplitMenuWatch {
     init?(root: AXUIElement, source: AXUIElement, left: AXUIElement, pid: pid_t, birth: UInt64,
           record: @escaping (String, Any) -> Void) {
         guard let menus = OriginalSplitMenus.match(root: root, left: left, pid: pid, record: record) else { return nil }
-        self.menus = menus; self.root = root
+        guard let windowTitle = value(menus.windowItem, kAXTitleAttribute) as? String, !windowTitle.isEmpty,
+              let fullTitle = value(menus.fullItem, kAXTitleAttribute) as? String, !fullTitle.isEmpty,
+              let leftTitle = value(menus.left, kAXTitleAttribute) as? String, !leftTitle.isEmpty else { return nil }
+        self.windowTitle = windowTitle; self.fullTitle = fullTitle; self.leftTitle = leftTitle
+        self.initial = menus; self.menus = menus; self.root = root
         watch = SplitMenuWatch(root: root, source: source, menus: menus, birth: birth)
     }
 
     var receipt: Object { ["actions": attempts, "before": before, "latest": latest, "confirmedOpen": opened,
-                           "transitionReads": transitionReads, "observer": watch.receipt] }
-    func originalChain() -> Bool { OriginalSplitMenus.match(root:root,left:menus.left,pid:menus.pid).map(menus.same) == true }
+                           "transitionReads": transitionReads, "lastChainRead": lastChainRead, "observer": watch.receipt] }
+    private func originalChain(level: Int) -> Bool {
+        var proof: Object = ["level": level]
+        defer { lastChainRead = proof }
+        func read(_ receiver: AXUIElement, _ key: String, _ detail: String) -> CFTypeRef? {
+            var raw: CFTypeRef?
+            let error = AXUIElementCopyAttributeValue(receiver, key as CFString, &raw)
+            proof[detail + "Read"] = error.rawValue
+            return error == .success ? raw : nil
+        }
+        func same(_ raw: CFTypeRef?, _ receiver: AXUIElement) -> Bool {
+            raw.map { CFGetTypeID($0) == AXUIElementGetTypeID() && CFEqual($0, receiver) } == true
+        }
+        func child(_ parent: AXUIElement, role: String, title: String? = nil, name: String,
+                   original: AXUIElement, fixed: Bool = false) -> AXUIElement? {
+            guard let children = read(parent, kAXChildrenAttribute, name + "Children") as? [AXUIElement],
+                  children.count <= 128 else { return nil }
+            let matches = children.filter { element in
+                var pid: pid_t = 0
+                return AXUIElementGetPid(element, &pid) == .success && pid == initial.pid &&
+                    value(element, kAXRoleAttribute) as? String == role &&
+                    (title == nil || value(element, kAXTitleAttribute) as? String == title)
+            }
+            proof[name + "Count"] = matches.count
+            proof[name + "IncludesInitial"] = children.contains { CFEqual($0, original) }
+            if matches.count != 1 {
+                proof[name + "InitialRole"] = read(original, kAXRoleAttribute, name + "InitialRole") as? String ?? "unavailable"
+            }
+            guard matches.count == 1, let found = matches.first else { return nil }
+            let unchanged = CFEqual(found, original)
+            proof[name + "Initial"] = unchanged
+            guard !fixed || unchanged else { return nil }
+            let rawParent = read(found, kAXParentAttribute, name + "Parent")
+            let correctParent = same(rawParent, parent)
+            proof[name + "ParentMatches"] = correctParent
+            if correctParent { return found }
+            // A shown AXMenu can also expose its live parent through the owning item's
+            // AXShownMenuUIElement. The same menu must remain its unique original child.
+            guard role == kAXMenuRole, same(read(parent, kAXShownMenuUIElementAttribute, name + "Shown"), found)
+            else { return nil }
+            return found
+        }
+        guard same(read(root, kAXMenuBarAttribute, "bar"), initial.bar),
+              let windowItem = child(initial.bar, role: kAXMenuBarItemRole, title: windowTitle, name: "windowItem",
+                                     original: initial.windowItem, fixed: true),
+              let windowMenu = child(windowItem, role: kAXMenuRole, name: "windowMenu",
+                                     original: initial.windowMenu, fixed: true),
+              let fullItem = child(windowMenu, role: kAXMenuItemRole, title: fullTitle, name: "fullItem",
+                                   original: initial.fullItem)
+        else { return false }
+        var fullMenu = menus.fullMenu, left = menus.left
+        if level >= 1 {
+            guard let submenu = child(fullItem, role: kAXMenuRole, name: "fullMenu", original: initial.fullMenu),
+                  let leftItem = child(submenu, role: kAXMenuItemRole, title: leftTitle, name: "left",
+                                       original: initial.left) else { return false }
+            fullMenu = submenu; left = leftItem
+        }
+        // Replaced descendants can only be accepted under the opened, retained Window menu.
+        // Never swap its submenu or action receiver after that submenu has been pressed.
+        if !CFEqual(fullItem, menus.fullItem) || !CFEqual(fullMenu, menus.fullMenu) || !CFEqual(left, menus.left) {
+            guard let start = attempts.first?["began"] as? Double,
+                  watch.state("windowMenu", since: start) == kAXMenuOpenedNotification,
+                  !attemptedLevels.contains(1) || (CFEqual(fullItem, menus.fullItem) && CFEqual(fullMenu, menus.fullMenu))
+            else { return false }
+            menus = .init(pid: initial.pid, bar: initial.bar, windowItem: windowItem, windowMenu: windowMenu,
+                          fullItem: fullItem, fullMenu: fullMenu, left: left)
+            watch.bind(menus)
+        }
+        return true
+    }
     private func elements(_ level: Int) -> (item: AXUIElement, menu: AXUIElement, child: AXUIElement, name: String) {
         level == 0 ? (menus.windowItem, menus.windowMenu, menus.fullItem, "windowMenu") :
             (menus.fullItem, menus.fullMenu, menus.left, "fullMenu")
@@ -211,17 +292,24 @@ private final class SplitMenuWatch {
 
     var lastDispatch: Object? { attempts.last }
 
+    private func parentMenuStillOpen(_ level: Int) -> Bool {
+        guard level == 1 else { return true }
+        guard let start = attempts.first?["began"] as? Double else { return false }
+        return observation(0, since: start).open
+    }
+
     func enter(scope: () -> Bool, onOpen: (Int) -> Void) async -> Bool {
         for level in 0...1 {
+            guard scope(), originalChain(level: level), !watch.overflow else { return false }
             let e = elements(level)
-            guard scope(), originalChain(), !watch.overflow, value(e.item, kAXEnabledAttribute) as? Bool == true,
-                  supportedPress(e.item) else { return false }
+            guard value(e.item, kAXEnabledAttribute) as? Bool == true, supportedPress(e.item) else { return false }
             let start = ProcessInfo.processInfo.systemUptime
             let first = observation(level, since: start)
             before.append(latest[level])
             guard first.closed else { return false }
             guard let error = send(e.item, kAXPressAction, level: level, scope: {
-                observation(level, since: start).closed && originalChain() && !watch.overflow && scope()
+                originalChain(level: level) && CFEqual(e.item, elements(level).item) && parentMenuStillOpen(level) &&
+                    observation(level, since: start).closed && !watch.overflow && scope()
             }) else { return false }
             attemptedLevels.append(level)
             guard error == .success else { return false }
@@ -232,10 +320,10 @@ private final class SplitMenuWatch {
                 // AppKit can acknowledge AXPress before the original menu starts tracking.
                 // Only observe here. No second AXPress or extra settlement deadline is issued.
                 let scopeValid = scope()
-                let chainValid = originalChain()
+                let chainValid = originalChain(level: level)
                 let open = chainValid && observation(level, since: start).open
                 let observedAt = ProcessInfo.processInfo.systemUptime
-                var row: Object = ["level": level, "uptime": observedAt, "scope": scopeValid, "chain": chainValid]
+                var row: Object = ["level": level, "uptime": observedAt, "scope": scopeValid, "chain": chainValid, "relations": lastChainRead]
                 if chainValid { row["menu"] = latest[level] }
                 transitionReads.append(row)
                 if scopeValid && open && observedAt <= until && !watch.overflow {
@@ -251,8 +339,15 @@ private final class SplitMenuWatch {
         return true
     }
 
+    func sendLeft(scope: () -> Bool) -> AXError? {
+        let receiver = menus.left
+        return send(receiver, kAXPressAction, level: 2) {
+            mayChooseLeft(scope: scope) && CFEqual(receiver, menus.left) && scope()
+        }
+    }
+
     func mayChooseLeft(scope: () -> Bool) -> Bool {
-        guard attemptedLevels == [0, 1], scope(), originalChain(), !watch.overflow,
+        guard attemptedLevels == [0, 1], scope(), originalChain(level: 1), !watch.overflow,
               let start = attempts.last?["began"] as? Double, observation(1, since: start).open,
               supportedPress(menus.left), value(menus.left, kAXEnabledAttribute) as? Bool == true else { return false }
         return true
@@ -261,7 +356,7 @@ private final class SplitMenuWatch {
     func cancelOwnedMenus(scope: () -> Bool) async -> String {
         guard !attemptedLevels.isEmpty else { return "noMenuInputIssued" }
         for level in attemptedLevels.reversed() {
-            guard scope(), originalChain(), !watch.overflow,
+            guard scope(), originalChain(level: level), !watch.overflow,
                   let begin = attempts.first(where: { $0["level"] as? Int == level })?["began"] as? Double else { return "unverified" }
             let e = elements(level)
             let sample = observation(level, since: begin)
@@ -276,7 +371,7 @@ private final class SplitMenuWatch {
                   (actions as? [String])?.contains(kAXCancelAction) == true,
                   send(e.menu, kAXCancelAction, level: level, scope: {
                       observation(level, since: begin).open && watch.state(e.name, since: begin) == kAXMenuOpenedNotification &&
-                          originalChain() && !watch.overflow && scope()
+                          originalChain(level: level) && CFEqual(e.menu, elements(level).menu) && !watch.overflow && scope()
                   }) == AXError.success else { return "unverified" }
             let until = ProcessInfo.processInfo.systemUptime + 0.4
             var closed = false
