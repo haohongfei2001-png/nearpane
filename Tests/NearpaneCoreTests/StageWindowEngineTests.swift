@@ -1674,10 +1674,12 @@ import Testing
         for scope in visibility {
             let phases = fixture.metadataEvents.filter { $0.scope == scope }.map(\.phase)
             #expect(phases.first == "begin" && phases.last == "end")
-            #expect(phases.filter { $0 == "op6" }.count == 1 && phases.filter { $0 == "op2" }.count == 1)
+            // Normal visibility shares the activation's entry/final HEALTH;
+            // the primitive still keeps its own read and Rust READBACK scope.
+            #expect(!phases.contains("op6") && phases.filter { $0 == "op2" }.count == 1)
             #expect(phases.filter { $0 == "read" }.count == (committedScopes.contains(scope) ? 4 : 3))
             let write = try #require(phases.firstIndex { $0 == "op3" || $0 == "op4" })
-            #expect(phases[..<write].contains("op6") && phases[..<write].contains("read"))
+            #expect(phases[..<write].contains("read"))
             #expect(phases[phases.index(after: write)...].filter { $0 == "read" }.count == (committedScopes.contains(scope) ? 3 : 2))
         }
         #expect(committedScopes.count == 2)
