@@ -1,6 +1,6 @@
-# Nearpane 0.0.3 — two-module maturity (114 candidate)
+# Nearpane 0.0.3 — two-module maturity (115 candidate)
 
-## Current 114 development
+## Current 115 development
 
 PR #43 is integrated on main. Follow-up [PR #44](https://github.com/haohongfei2001-png/nearpane/pull/44)
 addresses an observed 113 browser handoff defect: an original 3584×1904 screenshot
@@ -11,18 +11,23 @@ Only rendered handoff is recognized; upload completion is not inferred and unkno
 input is never automatically replayed. Read-only reconciliation can still use the
 original browser channel for operations created before this update.
 
-114 also preserves the exact already-installed 113 Riftlet resources offline.
+115 also preserves the exact already-installed 113 Riftlet resources offline.
 The public desktop reader now follows native ownership links through nested AXGroup
 containers before matching the actual toolbar rectangle. Its experimental Spaces
 inventory path and R4 engine are unchanged. The layout, modules and screenshot
 ordering design remain unchanged: downward scrolling reaches older screenshots;
 upward scrolling returns to the newest end and camera.
 
-Targeted native regression: 37 tests in 4 suites for compiled preview adaptation,
+Targeted native regression: 39 tests in 5 suites for compiled preview adaptation,
 observation compatibility and module upgrade; 41 tests in 8 desktop-reader suites.
-These checks are not signed-product browser or fullscreen acceptance. 114 still
+These checks are not signed-product browser or fullscreen acceptance. 115 still
 requires candidate packaging and the affected live checks. Formal Host, website and
 production update feed remain 0.0.2 (107) until actual qualification and publication.
+
+114 was signed as an intermediate candidate but was not installed or published.
+115 additionally corrects the tray feedback for a positively observed handoff:
+“已交给草稿” does not claim remote upload completion. Unknown operations without
+a positive handoff retain the existing recovery guidance and are never replayed.
 
 ## Preserved 113 qualification scope
 
@@ -42,12 +47,14 @@ separate code review found that an unused, unexpired image would remain
 temporarily promoted after an accepted external copy. Frozen 113 implements
 retirement of that promotion only after accepted copy, retaining original time
 order and creating no fictitious attachment operation; targeted tests passed.
-Fresh 113 accepted-drag verification before expiry remains pending. Cancellation
-and rejection are covered by the targeted regression. The actual fullscreen
-recovery evidence remains scoped to 112, whose artifacts are preserved.
-The 113 capture entry attempt stopped before mouse-down when the pointer moved
-after the tool's hover. No capture or drag began; this is unavailable input,
-not a failed product operation or a passing drag result.
+Follow-up real 113 use completed a fresh region screenshot and accepted external
+copy at 9.3 seconds after capture, before its 120-second visibility expiry. The
+receiver received the exact original 8,630 bytes; the image left temporary promotion
+without changing capture time, sequence, image bytes or existing records, and no
+attachment operation was created. Downward history still displayed the image in
+its original time position; upward scrolling restored the camera. Cancellation
+and rejection retain their targeted regression scope. The actual fullscreen
+exit/hide recovery evidence remains scoped to 112, whose artifacts are preserved.
 
 Earlier unlocked use of A6/109 reported screenshot ordering and camera/history
 interaction problems. **109 remains preserved, not published.**
@@ -67,9 +74,11 @@ but a native surface ahead of it remained unclassified and the compact rail was
 absent. The window left fullscreen before that surface's native ownership could
 be confirmed. This observation does not establish that it was an owned toolbar,
 and the specific presentation case remains unresolved.
-Real browser click attachment remains **NOT_RUN** because the connected browser
-cannot supply the originating context for a prepared draft; this is a verification
-connection limit, not a newly imposed product restriction. The official website, public Host and production
+A real 113 native click delivered the large owned image into an empty browser
+draft but exposed the preview-recognition failure described above. New signed
+candidate browser verification remains pending because the connected browser
+cannot supply the originating context for the prepared draft. This is a verification
+connection limit, not a product permission or use restriction. The official website, public Host and production
 update feed remain **0.0.2 (107)** at
 `3abb28f259099eefddf652243bab1ba4a6e30c74`. The immutable 113 module resources
 are published separately; this did not advance the Host, website or appcast.
