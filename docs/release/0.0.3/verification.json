@@ -242,7 +242,7 @@
     "status": "OWNER_CONFIRMED_UNRESOLVED_PRODUCT_ISSUES",
     "ordering": "UNRESOLVED",
     "cameraAndHistoryInteraction": "UNRESOLVED",
-    "observedHistoryTransition": "Tray expanded from 52 to 144 points with the camera remaining at the latest edge, then returned to 52",
+    "observedHistoryTransition": "52 to 144 to 52 points during an operator sequence containing both directions; these snapshots alone do not identify a specific jump or collapse defect",
     "rawPrivateScreenshotsPublished": false,
     "priorSyntheticFailuresRetained": true
   },
@@ -261,8 +261,71 @@
       "nativeObservation": "First order can move the independent probe through NSWindow.standardizeFrame:onScreen; that movement stayed within the visible screen",
       "requiresNewCandidateColdLaunchCheck": true
     },
-    "screenshotRepairs": "IN_PROGRESS_NOT_CLOSED_AT_THIS_CHECKPOINT",
+    "screenshotRepairs": {
+      "source": "9e62b18b2efc038ae69526b7f2dde005f9575d30",
+      "fixes": [
+        "Preserve QueueStore capture/first-seen chronology instead of insertion-completion sequence",
+        "Freeze firstSeenAt before asynchronous importer scheduling",
+        "Anchor the first actually visible row when the viewport begins in a row gap"
+      ],
+      "isCurrentSwallowAndTTLBehaviorPreserved": true,
+      "review": "INDEPENDENT_SOURCE_REVIEW_PASS",
+      "macTests": "PENDING",
+      "realInputAndVisibleResult": "PENDING",
+      "daily25RecordsHadDifferentChronology": false,
+      "earlierPhysicalReportClaimedFullyExplained": false
+    },
     "newCandidateFrozen": false,
-    "oldA6CandidateEvidenceCoversNewCode": false
+    "oldA6CandidateEvidenceCoversNewCode": false,
+    "plannedBuild": 110,
+    "nativeBaseline": {
+      "source": "b989cbb075b4891f5473b35f6a01bfef31590992",
+      "tests": 68,
+      "suites": 9,
+      "targetedTests": "PASS",
+      "completeNativeReleaseBuild": "PASS",
+      "cleanSourceMetadata": true,
+      "version": "0.0.3",
+      "build": 110,
+      "includesScreenshotFix9e62b18b": false,
+      "distributionSigned": false,
+      "notarized": false,
+      "installed": false
+    },
+    "stageManagerFix": {
+      "source": "d0da492147149ed3b24136ad366a30bd2e42e1ca",
+      "file": "Sources/NearpaneUI/EdgeWindowController.swift",
+      "realAppSwitchAndFullscreenCheck": "PENDING_FINAL_CANDIDATE"
+    },
+    "ownerClarification": {
+      "date": "2026-12-04",
+      "temporaryPromotionAllowed": true,
+      "useAndExpiryReturnToOriginalTimePosition": true,
+      "underlyingTimeSequenceAndMediaUnchanged": true,
+      "retainUsedUntilTTLProposalAccepted": false,
+      "authorityCommit": "ce08b3fb"
+    }
+  },
+  "unlockedLiveChecks": {
+    "source": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+    "build": 109,
+    "threeFreshCapturesAndFourthOperationSlot": "OBSERVED_CORRECT",
+    "simulatedHistoryScrollCameraLeftViewport": true,
+    "physicalTrackpadFeelAccepted": false,
+    "musicPausedSeek": {
+      "beforeSeconds": 52.907001495361,
+      "afterSeconds": 83,
+      "stateAfter": "paused"
+    },
+    "musicPlayAdvanceAndRepause": "PASS",
+    "qqOwnedClipAutomaticTakeoverAndOldContentClearing": "OBSERVED_CORRECT",
+    "qqNormalExitReturnedToOriginalPausedMusic": "OBSERVED_CORRECT",
+    "qqSeekControlsTested": false,
+    "originalMusicContextRestored": true,
+    "riftletRealUIDisableAndReenable": "PASS",
+    "musicStayedAvailable": true,
+    "originalFileHashesMatchedAfterLiveChecks": 127,
+    "originalFileCount": 127,
+    "privateRawMediaPublished": false
   }
 }

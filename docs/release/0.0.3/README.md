@@ -1,4 +1,4 @@
-# Nearpane 0.0.3 (109) — two-module maturity
+# Nearpane 0.0.3 — two-module maturity (110 development)
 
 ## Status
 
@@ -13,15 +13,24 @@ installation/restart CI run. That A6/109 candidate is now running on the
 authorized daily Mac with the existing profile and 127 pre-existing media/data
 files preserved.
 
-Unlocked physical use then confirmed unresolved screenshot ordering and
+Unlocked physical use then reported unresolved screenshot ordering and
 camera/history interaction problems. **109 is held rather than published.**
-Follow-up source changes, including the main-window fix `d8ffbc48`, require a new
+The owner subsequently clarified that unused current images may temporarily
+move closer to the camera; use or expiry returns them to their original time
+position. This temporary display order is not itself a defect. The alternative
+proposal to retain used images until expiry was not selected and is not included.
+
+Follow-up fixes correct the Host's replacement of capture-time order with import
+completion order, and a scroll anchor that could select an already invisible row
+when the viewport begins in a row gap. Main-window restoration and Stage Manager
+floating presentation are also corrected. These changes require a new **110**
 candidate; the A6 notarization, installation CI and earlier product tests do not
 qualify those later bytes. The official website, public Host and production
 update feed remain **0.0.2 (107)** at
 `3abb28f259099eefddf652243bab1ba4a6e30c74`.
 
-Build **109** avoids the **108** engineering build observed on PR #16. No R4
+Build **110** preserves the **109** engineering bytes and avoids the **108**
+engineering build observed on PR #16. No R4
 engine paths or unfinished R4 requirements are part of this release.
 
 The original maturity batch was merged through
@@ -36,6 +45,10 @@ This archive remains a private draft; it is not the production update.
 | Area | Confirmed defect and implemented correction |
 | --- | --- |
 | Screenshot and file order | A6 removes a second reversal of an already newest-first collection. Later physical-use feedback still reports incorrect ordering and camera/history behavior; this item is not closed by the source correction or gallery checks. |
+| Capture chronology | Follow-up `9e62b18b` preserves QueueStore's `capturedAt ?? firstSeenAt` time order and stable sequence tie, instead of replacing it with database insertion order. The capture callback fixes its first-seen time before scheduling asynchronous import; the original TTL remains separate. |
+| History anchoring | At a row gap, the prior algorithm could anchor an image already above the viewport. Follow-up `9e62b18b` anchors the first actually visible row and retains its negative inset, including the compact camera row. It retains the existing native scrolling state machine. |
+| Main-window restoration | `d8ffbc48` gives the existing autosave name to the owning controller, disables cascading and checks visible-screen bounds after display, while respecting active pointer use and fullscreen. |
+| Cross-application boards | `d0da4921` retains the floating board's Stage Manager cross-application behavior both at construction and when switching presentation flags; the main window and existing native-fullscreen handoff are unchanged. |
 | Completed screenshots | Disabling the module immediately after its completion callback could discard a screenshot already accepted from the capture engine. Register persistence work in the callback and drain it on stop. |
 | Dragging | Drag intent while an original file was still resolving could become an attachment click. Cancel click intent immediately at the drag threshold, preserve the ongoing drag, and retire stale coordinates when a thumbnail is reused. |
 | Permission recovery | A superseded permission response could retire a target just prepared by the newer successful response. Ignore superseded results while retaining actual current denial handling. |
@@ -207,11 +220,20 @@ update acceptance.
 | Actual ordering and camera/history interaction | The owner's physical-input feedback remains unresolved at this checkpoint. Entering history was observed to expand the tray from 52 to 144 points while the camera remained at the latest edge, followed by a return to 52. Ordering and camera placement require correction and a fresh physical-use check. Passing model/gallery checks do not close these issues. |
 | Main window on the first 109 launch | The window was observed partly beyond the right screen edge; reopening the running app fit it correctly. Follow-up source `d8ffbc48` gives the controller the existing autosave name, disables document-window cascading and fits after show/activation with one bounded layout check. Mouse, live-resize and fullscreen protection remains; there is no persistent focus/move observer. |
 | Main-window verification boundary | A separate native AppKit probe compiled the actual fitting method with Swift 6 and exited normally. It confirmed the fitting geometry and controller autosave ownership, and identified an AppKit `standardizeFrame:onScreen:` movement during first order. It did not exactly reproduce the original off-screen first launch or prove that the two movements share a root cause. Verify normal cold launch/reopen in the new candidate. |
+| Three new captures | Actual images showed blue/red followed by yellow/blue/red, with the operation cell naturally moving to the fourth slot. This confirms that path only; it does not close the owner's physical-input report. |
+| Music controls and return | Real Apple Music stayed paused after a native progress click from 52.907 to 83 seconds; play advanced and pause worked. The owned QQ Music audio became the selected source without a settings change, cleared the prior lyrics/cover, and normal QQ exit returned to the original paused Music context. The original track, playlist, position, volume, shuffle and repeat state were preserved. QQ seek and broad lyric accuracy were not inferred from this check. |
+| Module lifecycle and data | Riftlet was disabled and re-enabled through real UI clicks while music remained available. All 127 original media/data files still matched their pre-upgrade SHA-256 values after these live checks. |
 
-The `d8ffbc48` product change is later than the frozen A6 source. Its source/probe
-checks are not notarization, complete Host compilation or an installed-candidate
-pass. Subsequent screenshot repairs likewise need their own fixed source and
-affected-path verification before the release hold can be lifted.
+Follow-up source `b989cbb0` passed **68 tests in 9 affected suites** on the
+authorized Mac and completed the full native release build with clean source
+metadata for 0.0.3 (110). This baseline does not include the subsequent screenshot
+fix `9e62b18b`, which requires its own targeted verification and incremental build.
+No 110 distribution signing, notarization or installation pass is claimed here.
+
+The daily Mac's 25 existing records currently have identical capture-time and
+insertion orders. The late-import correction therefore fixes a demonstrated code
+path, but has not been established as the cause of the earlier physical session.
+The row-gap counterexample likewise needs final-candidate visual verification.
 
 ## Remaining release work
 
