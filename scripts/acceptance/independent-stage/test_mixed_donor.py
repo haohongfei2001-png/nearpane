@@ -39,6 +39,21 @@ class MixedDonorTests(unittest.TestCase):
             with self.subTest(key=key), patch.dict(obj, {key: invalid}), self.assertRaises(ValueError):
                 self.check()
 
+    def test_split_fixture_reuses_the_exact_release_from_its_original_source_job(self):
+        lane = "native-split-host"
+        branch = "codex/pr16-native-split-" + self.sha[:8]
+        self.run["head_branch"] = self.artifact["workflow_run"]["head_branch"] = branch
+        self.job["name"] = "Independent Stage (" + lane + ")"
+        self.artifact["name"] = f"nearpane-independent-stage-{self.sha}-{lane}"
+        def check():
+            return donor.provenance(4, self.sha, self.run, [self.job], [self.artifact], split=True)
+        self.assertEqual(check()["sourceBranch"], branch)
+        for obj, key, other in [(self.job, "head_sha", "a" * 40),
+                                (self.artifact["workflow_run"], "head_branch", donor.BRANCH),
+                                (self.run, "head_branch", "codex/pr16-native-split-00000000")]:
+            with self.subTest(key=key), patch.dict(obj, {key: other}), self.assertRaises(ValueError):
+                check()
+
     def test_donor_spec_requires_an_exact_revision(self):
         self.assertEqual(donor.donor_spec("46531804549@" + self.sha), (46531804549, self.sha))
         for arg in ("12@main", "-1@" + self.sha, "12@" + self.sha + "/.."):

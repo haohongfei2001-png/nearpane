@@ -43,14 +43,18 @@ def donor_spec(spec):
     return int(match[1]), match[2]
 
 
-def provenance(run_id, revision, run, jobs, artifacts):
+def provenance(run_id, revision, run, jobs, artifacts, *, split=False):
     repo = run["repository"]
+    lane = "native-split-host" if split else LANE
+    branches = {BRANCH}
+    if split:
+        branches.add("codex/pr16-native-split-" + revision[:8])
     require(run["id"] == run_id and run["head_sha"] == revision and run["status"] == "completed"
-            and run["event"] == "workflow_dispatch" and run["path"] == WORKFLOW and run["head_branch"] == BRANCH
+            and run["event"] == "workflow_dispatch" and run["path"] == WORKFLOW and run["head_branch"] in branches
             and repo["full_name"] == run["head_repository"]["full_name"] == REPO
             and repo["id"] == run["head_repository"]["id"] and run["run_attempt"] == 1,
             "donor repository, run, branch, workflow, attempt or revision mismatch")
-    selected = [job for job in jobs if job["name"] == f"Independent Stage ({LANE})"]
+    selected = [job for job in jobs if job["name"] == f"Independent Stage ({lane})"]
     require(len(selected) == 1 and selected[0]["run_id"] == run_id
             and selected[0]["head_sha"] == revision and selected[0]["run_attempt"] == 1,
             "donor job identity mismatch")
@@ -58,18 +62,18 @@ def provenance(run_id, revision, run, jobs, artifacts):
     for name in ("Build complete candidate with embedded tools", "Preserve every terminal result and candidate"):
         require([step["conclusion"] for step in steps if step["name"] == name] == ["success"],
                 f"missing successful donor step: {name}")
-    name = f"nearpane-independent-stage-{revision}-{LANE}"
+    name = f"nearpane-independent-stage-{revision}-{lane}"
     matching = [item for item in artifacts if item["name"] == name]
     require(len(matching) == 1, "missing or ambiguous candidate artifact")
     item = matching[0]
     origin = item["workflow_run"]
-    require(origin["id"] == run_id and origin["head_sha"] == revision and origin["head_branch"] == BRANCH
+    require(origin["id"] == run_id and origin["head_sha"] == revision and origin["head_branch"] == run["head_branch"]
             and origin["repository_id"] == origin["head_repository_id"] == repo["id"]
             and item["expired"] is False and re.fullmatch(r"sha256:[0-9a-f]{64}", item["digest"])
             and type(item["id"]) is int and item["id"] > 0 and item["size_in_bytes"] > 0,
             "artifact origin, expiry or digest mismatch")
     return {"runID": run_id, "runAttempt": 1, "productRevision": revision, "workflow": WORKFLOW,
-            "lane": LANE, "jobID": selected[0]["id"], "jobConclusion": selected[0]["conclusion"],
+            "lane": lane, "sourceBranch": run["head_branch"], "jobID": selected[0]["id"], "jobConclusion": selected[0]["conclusion"],
             "artifactID": item["id"], "artifactName": name, "artifactSHA256": item["digest"][7:],
             "artifactSize": item["size_in_bytes"]}
 
@@ -149,11 +153,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("donor")
+    parser.add_argument("--split-lane", choices=("native-split-host", "native-split-cancel"))
     args = parser.parse_args()
     os.umask(0o077)
     out = args.output.resolve()
     out.mkdir(exist_ok=False)
-    summary = {"schema": 1, "productScenario": "mixedSelection", "iterations": 3, "qualificationGranted": False}
+    scenario = {"native-split-host": "nativeSplitHost", "native-split-cancel": "nativeSplitCancel"}.get(args.split_lane, "mixedSelection")
+    iterations = 1 if args.split_lane else 3
+    summary = {"schema": 1, "productScenario": scenario, "iterations": iterations, "qualificationGranted": False}
     try:
         require(os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
                 and os.environ.get("GITHUB_REPOSITORY") == REPO and os.environ.get("GITHUB_REF_NAME") == BRANCH
@@ -164,7 +171,7 @@ def main():
         summary.update(revision=revision, harnessRevision=harness)
         prefix = f"runs/{run_id}"
         receipt = provenance(run_id, revision, api(prefix), api(prefix + "/attempts/1/jobs?per_page=100")["jobs"],
-                             api(prefix + "/artifacts?per_page=100")["artifacts"])
+                             api(prefix + "/artifacts?per_page=100")["artifacts"], split=bool(args.split_lane))
         if subprocess.run(["git", "cat-file", "-e", revision + "^{commit}"], cwd=ROOT, capture_output=True).returncode:
             subprocess.run(["git", "fetch", "--no-tags", "--depth=1", f"https://github.com/{REPO}.git", revision],
                            cwd=ROOT, check=True)
@@ -182,7 +189,7 @@ def main():
             receipt.update(details)
             atomic(out / "donor.json", receipt)
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-            mode = env.setdefault("NEARPANE_R4_FEEDBACK_FRAMES", "1")
+            mode = env.setdefault("NEARPANE_R4_FEEDBACK_FRAMES", "0" if args.split_lane else "1")
             require(mode in ("0", "1"), "invalid feedback observer mode")
             summary["externalFeedbackObserver"] = "requested" if mode == "1" else "disabledByRequest"
             summary["toolchain"] = select_toolchain(env)
@@ -191,8 +198,11 @@ def main():
             archive = Path((out / "build-controller-engine.log").read_text().splitlines()[-1]).resolve(strict=True)
             require(bundle_identity(app, revision) == receipt["originalBundle"], "supplied Release changed")
             summary["externalControllerArchiveSHA256"] = digest(archive)
-            summary["runtime"] = runtime_checks(out / "runtime", env, archive, app, 3, revision,
-                                                host_sampling=False, product_scenario="mixedSelection")
+            summary["runtime"] = runtime_checks(out / "runtime", env, archive, app, iterations, revision,
+                                                host_sampling=False, product_scenario=scenario)
+            if args.split_lane:
+                required = "NATIVE_SPLIT_HOST_OBSERVED" if scenario == "nativeSplitHost" else "NATIVE_SPLIT_CANCEL_OBSERVED"
+                return 0 if summary["runtime"].get("R4ProductPath") == required else 1
             observed = frame_coverage(summary["runtime"])
             summary["feedbackPresentedBySelection"] = observed
             positive = any(row["available"] > 0 for row in observed.values())
