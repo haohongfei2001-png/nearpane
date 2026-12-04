@@ -69,7 +69,9 @@ struct TrayDisplayPreferences: Codable, Equatable {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
     func isCurrent(_ row: AssetRecord, at now: Date) -> Bool {
-        guard row.visibility == .visible else { return false }
+        // A draft operation keeps its durable visibility and transfer state,
+        // but does not retire this tile or restart its original display clock.
+        guard row.visibility != .removed else { return false }
         return screenshotSeconds.map { now < row.image.importedAt.addingTimeInterval($0) } ?? true
     }
 }

@@ -298,11 +298,12 @@ struct TrayCaptureSessionTests {
         let ticket = try await f.store.beginTraySelection(assetID: id, expectedRevision: row.visibilityRevision, fromHistory: false)
         await f.store.endTraySelection(ticket)
         await f.module.refresh()
-        try #require(f.module.hasRecentHistory)
+        #expect(f.module.visibleIDs == [id])
         let session = f.controller.activeSessionID
         f.module.dismissCaptureMenuIfIdle()
         f.module.visibilityNow = { Date().addingTimeInterval(3600) }
         f.module.recomputeVisibleScreenshots()
+        #expect(f.module.hasRecentHistory && f.module.visibleIDs.isEmpty)
         #expect(f.controller.activeSessionID == session && f.controller.isActive)
         #expect(f.module.expanded && f.module.captureSelection == .region)
         #expect(f.module.slots.contains(.camera))

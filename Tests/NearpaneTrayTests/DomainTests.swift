@@ -308,7 +308,7 @@ struct TrayDomainTests {
         #expect(await adapter.observations == 0)
         module.stop(); await module.finishStopping()
     }
-    @Test func oneStoreOwnsUnknownReconciliationRevivalRetryAndPositiveSwallow() async throws {
+    @Test func oneStoreOwnsReconciliationAndKeepsSubmittedTilesUntilTheirDeadline() async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -336,7 +336,7 @@ struct TrayDomainTests {
         }
         try await click()
         #expect(try await store.asset(id: image.id)?.status == .unknown)
-        #expect(module.rows.map(\.id) == [image.id] && module.swallowing.isEmpty)
+        #expect(module.rows.map(\.id) == [image.id])
         let old = try #require(try await store.asset(id: image.id)?.activeOperationID)
         try await click()
         #expect(await adapter.appends == 1)
@@ -349,20 +349,14 @@ struct TrayDomainTests {
         try await click()
         #expect(await adapter.appends == 2)
         #expect(try await store.asset(id: image.id)?.visibilityReason == .uploadStarted)
-        #expect(module.swallowing == [image.id])
-        // The swallow animation settles in a separately scheduled MainActor task.
-        // Await its terminal presentation state, not an assumed scheduler latency.
-        let settledBy = ContinuousClock.now.advanced(by: .seconds(2))
-        while (!module.rows.isEmpty || !module.swallowing.isEmpty), ContinuousClock.now < settledBy {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(module.rows.isEmpty)
-        #expect(module.swallowing.isEmpty)
+        #expect(module.visibleIDs == [image.id])
+        #expect(try await store.asset(id: image.id)?.image.importedAt == image.importedAt)
+        #expect(module.latestSlots == [.shot(image.id), .camera])
         #expect(try await store.history().count == 1)
         #expect(try await store.asset(id: image.id)?.status != .used)
         module.disconnect()
         await module.connect()
-        #expect(module.rows.isEmpty && !module.mayAttach)
+        #expect(module.visibleIDs == [image.id] && !module.mayAttach)
         #expect(await adapter.appends == 2)
         module.stop()
     }

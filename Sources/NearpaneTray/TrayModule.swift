@@ -41,7 +41,6 @@ public final class TrayModule: HostModule {
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
     @ObservationIgnored private var acceptedRows: [UUID: Int64] = [:]
-    @ObservationIgnored private var settle: Task<Void, Never>?
     @ObservationIgnored private var observe: Task<Void, Never>?
     @ObservationIgnored private var pressTask: Task<TargetLease, Error>?
     @ObservationIgnored private var resolvingPresses: [UUID: Task<TargetLease, Error>] = [:]
@@ -55,7 +54,6 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private let activationNotifications: NotificationCenter
     /// The warehouse reads the original store; current/history are not separate stores or modes.
     private(set) var warehouseRows: [AssetRecord] = []
-    @ObservationIgnored private var exitingRows: [AssetRecord] = []
     @ObservationIgnored private var screenshotExpiry: Task<Void, Never>?
     @ObservationIgnored private var lifecycleObservers: [(NotificationCenter, NSObjectProtocol)] = []
     @ObservationIgnored var visibilityNow: () -> Date = { .now }
@@ -189,7 +187,6 @@ public final class TrayModule: HostModule {
 
     private(set) var rows: [AssetRecord] = []
     public var visibleIDs: [UUID] { rows.map(\.id) }
-    private(set) var swallowing = Set<UUID>()
     private(set) var expanded = false
     public private(set) var active = false
     public private(set) var connected = false
@@ -586,14 +583,13 @@ public final class TrayModule: HostModule {
         automationPermissionState = .unavailable; checkedAttachmentBrowser = nil
         browserJavaScriptDenied = false
         exposureChanged?(false)
-        settle?.cancel(); settle = nil
         screenshotExpiry?.cancel(); screenshotExpiry = nil
         for (center, token) in lifecycleObservers { center.removeObserver(token) }
         lifecycleObservers = []
-        rows = []; warehouseRows = []; exitingRows = []; historyScrollOffset = 0; browsingWarehouse = false
+        rows = []; warehouseRows = []; historyScrollOffset = 0; browsingWarehouse = false
         warehouseScrollAnchor = nil
         reattachmentIntents = [:]
-        acceptedRows = [:]; swallowing = []; expanded = false
+        acceptedRows = [:]; expanded = false
         captureSelection = nil; captureSessionActive = false
         captureEntry = false; mayAttach = false; connected = false; connecting = false; generalIssue = nil; captureIssue = nil
         backgroundAttachmentIssue = nil
@@ -819,9 +815,7 @@ public final class TrayModule: HostModule {
         screenshotExpiry?.cancel(); screenshotExpiry = nil
         guard active, connected else { return }
         let now = visibilityNow()
-        let current = warehouseRows.filter { displayPreferences.isCurrent($0, at: now) }
-        let ids = Set(current.map(\.id))
-        rows = (current + exitingRows.filter { swallowing.contains($0.id) && !ids.contains($0.id) })
+        rows = warehouseRows.filter { displayPreferences.isCurrent($0, at: now) }
             .sorted { $0.sequence > $1.sequence }
         guard let duration = displayPreferences.screenshotSeconds else { return }
         let next = rows.map { $0.image.importedAt.addingTimeInterval(duration) }.min()
@@ -983,29 +977,27 @@ public final class TrayModule: HostModule {
     }
     func archiveRestoration(_ record: AssetRecord, session: UUID) async -> String? {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
-        if (try? await owner.store.canRestoreToQueue(record.id)) == true { return "恢复到托盘" }
+        // History is already usable in the continuous tray. Changing durable
+        // visibility alone cannot renew an expired presentation deadline.
         if let id = record.activeOperationID, (try? await owner.store.attachmentRecoverySource(operationID: id)) != nil {
             return "核对后重新附加"
         }
         return nil
     }
     func restoreArchiveImage(_ record: AssetRecord, session: UUID, confirmedRecovery: Bool) async -> Bool {
-        guard session == archiveSession, let owner = owner ?? archiveOwner else { return false }
+        guard session == archiveSession, let owner = owner ?? archiveOwner,
+              confirmedRecovery, let operation = record.activeOperationID else { return false }
         do {
-            if try await owner.store.canRestoreToQueue(record.id) {
-                try await owner.store.restoreToQueue(record.id)
-            } else {
-                guard confirmedRecovery, let operation = record.activeOperationID else { return false }
-                let staged = try await owner.store.stageAttachmentForReattach(operationID: operation)
-                reattachmentIntents[record.id] = (staged.visibilityRevision, operation)
-            }
+            let staged = try await owner.store.stageAttachmentForReattach(operationID: operation)
+            reattachmentIntents[record.id] = (staged.visibilityRevision, operation)
             archiveRevision &+= 1
             if active, connected {
-                // Restoring a record does not reset the continuous scroll anchor.
+                // Preparing a checked reattachment does not reset the display
+                // deadline or continuous scroll anchor and never sends input.
                 await refresh()
             }
             return true
-        } catch { generalIssue = "暂时无法恢复此截图；原图和原操作均已保留。"; return false }
+        } catch { generalIssue = "暂时无法准备再次附加；原图和原操作均已保留。"; return false }
     }
 
     /// Browsing saved captures has its own short-lived store ownership. It never
@@ -1052,9 +1044,11 @@ public final class TrayModule: HostModule {
         }
     }
     func beginPress(_ row: AssetRecord, eventUptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> TrayPress? {
+        // Reusing an attached tile is a fresh explicit selection even while it
+        // remains in the latest row. Durable visibility still fences old attempts.
         let history = (row.visibility == .swallowed || row.visibility == .archived)
             && warehouseRows.contains { $0.id == row.id && $0.visibilityRevision == row.visibilityRevision }
-        guard active, !hidden, !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
+        guard active, !hidden, let owner, history || acceptedRows[row.id] == row.visibilityRevision,
               row.status != .missing, history || (row.status != .used && row.status != .transferring) else { return nil }
         guard mayAttach else {
             if productAttachments { return attachmentAccessPress(row, fromHistory: history) }
@@ -1255,15 +1249,6 @@ public final class TrayModule: HostModule {
             let next = try await owner.store.assets(includeUsed: true)
                 .filter { $0.visibility != .removed }
                 .sorted { $0.sequence > $1.sequence }
-            var starts = Set<UUID>()
-            let nextByID = Dictionary(uniqueKeysWithValues: next.map { ($0.id, $0) })
-            for previous in rows {
-                if let record = nextByID[previous.id], record.visibility == .swallowed,
-                   record.visibilityReason == .uploadStarted, let operation = record.activeOperationID,
-                   try await owner.store.uploadStartReceipt(for: operation)?.outcome == .uploadStarted {
-                    starts.insert(previous.id)
-                }
-            }
             guard self.owner === owner, request == revision else { return }
             if productAttachments, let id = currentFeedbackAsset {
                 let feedback = try await owner.feedback(for: id, live: feedbackFromCurrentConnection)
@@ -1275,21 +1260,9 @@ public final class TrayModule: HostModule {
             }
             acceptedRows = Dictionary(uniqueKeysWithValues: next.filter { $0.visibility == .visible }
                 .map { ($0.id, $0.visibilityRevision) })
-            exitingRows = rows.filter { starts.contains($0.id) }
             warehouseRows = next
-            settle?.cancel(); swallowing = starts
             recomputeVisibleScreenshots()
             prepareAttachments()
-            if !starts.isEmpty {
-                // A proven upload START may animate; its old target has already
-                // lost click admission. This never treats UNKNOWN as success.
-                settle = Task { [weak self] in
-                    do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
-                    guard let self, self.owner === owner, request == revision else { return }
-                    swallowing = []; exitingRows = []
-                    recomputeVisibleScreenshots()
-                }
-            }
         } catch {
             if self.owner === owner && request == revision {
                 acceptedRows = [:]

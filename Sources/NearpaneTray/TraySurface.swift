@@ -9,7 +9,6 @@ private typealias ViewState<T> = State<T>
 public struct TraySurface: View {
     let module: TrayModule
     let left: Bool
-    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var displayScale
     @ViewState private var receivingFiles = false
@@ -124,7 +123,6 @@ public struct TraySurface: View {
         let size = TrayLayout.fitted(pixels: .init(width: row.image.pixelWidth, height: row.image.pixelHeight),
                                      cell: .init(width: cell.width - 2 * inset, height: cell.height - 2 * inset))
         let radius = min(size.width * 4 / 114, size.height / 2)
-        let leaving = module.swallowing.contains(row.id)
         return ZStack(alignment: .center) {
             TrayImage(row: row, size: size, module: module)
                 .opacity(module.flyingID == row.id ? 0 : 1)
@@ -141,9 +139,6 @@ public struct TraySurface: View {
                 }
                 .frame(width: size.width, height: size.height)
                 .overlay { ThumbnailHit(row: row, module: module, arrivalID: module.arrival?.id, left: left) }
-                .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
-                .opacity(leaving ? 0 : 1)
-                .animation(reducedMotion ? nil : .easeIn(duration: 0.12), value: leaving)
         }.frame(width: cell.width, height: cell.height)
     }
     private func statusSymbol(_ state: QueueStatus) -> String? {
