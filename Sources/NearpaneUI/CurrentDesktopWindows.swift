@@ -104,6 +104,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     private(set) var groupIssue: String?
     @ObservationIgnored var splitPresentationChanged: (() -> Void)?
     private(set) var pairedDisplays = Set<String>()
+    private(set) var splitPickerDisplays = Set<String>()
+    @ObservationIgnored private var pickerCatalogs = [String: NativeSplitMembership.PickerCatalog]()
     @ObservationIgnored private var splitObservationAllowed = false
     @ObservationIgnored private var fullscreenHint = false
     @ObservationIgnored private var nativeFullscreenSeen = false
@@ -119,13 +121,15 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         if !allowed {
             sampleNextSpace = false
             nativeFullscreenSeen = false
-            publishPairs([])
+            pickerCatalogs.removeAll()
+            publishSplitPresentation([])
         }
         updateObservation()
     }
 
-    private func publishPairs(_ displays: Set<String>) {
-        guard displays != pairedDisplays else { return }
+    private func publishSplitPresentation(_ displays: Set<String>, pickers: Set<String> = []) {
+        guard displays != pairedDisplays || pickers != splitPickerDisplays else { return }
+        splitPickerDisplays = pickers
         pairedDisplays = displays
         Task { [weak self] in self?.splitPresentationChanged?() }
     }
@@ -140,9 +144,70 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 value.currentSplitView(on: display.id, now: .now, uptime: uptime) == nil ? nil : display.id
             })
         } ?? []
-        publishPairs(pairs)
+        if let fresh, fresh.isStructurallyValid, fresh.native?.spaces == .observed,
+           fresh.native?.stageManagerEnabled == false {
+            let pickers = observeSplitPickers(in: fresh)
+            publishSplitPresentation(pairs, pickers: pickers)
+        } else {
+            // An unreadable publication is not a dismissal of a witnessed chooser.
+            publishSplitPresentation(pairs, pickers: splitPickerDisplays)
+        }
         sampleNextSpace = false
         if !observationRequested { updateObservation() }
+    }
+
+    private func observeSplitPickers(in snapshot: DesktopSnapshot) -> Set<String> {
+        let records = snapshot.scopes.flatMap(\.records)
+        var kinds = [UInt64: Int]()
+        for record in records {
+            // A listed record of unknown kind cannot be the unlisted type-3 companion.
+            let kind = record.nativeKind?.rawValue ?? record.observedNativeType.flatMap(Int.init(exactly:)) ?? -1
+            guard let id = UInt64(record.id), kinds.updateValue(kind, forKey: id) == nil else { return splitPickerDisplays }
+        }
+        var pickers = Set<String>()
+        pickerCatalogs = pickerCatalogs.filter { id, _ in snapshot.displays.contains { $0.id == id } }
+        for screen in snapshot.displays {
+            guard let display = UUID(uuidString: screen.id),
+                  let directory = snapshot.scopes.first(where: { $0.displayID == screen.id }),
+                  let current = directory.records.first(where: \.isCurrent), let home = UInt64(current.id) else {
+                if splitPickerDisplays.contains(screen.id) { pickers.insert(screen.id) }
+                continue
+            }
+            guard let uuid = current.ordinaryUUID else {
+                if current.nativeKind == .fullscreen || current.observedNativeType == 4 {
+                    pickerCatalogs.removeValue(forKey: screen.id)
+                } else if splitPickerDisplays.contains(screen.id) {
+                    pickers.insert(screen.id)
+                }
+                continue
+            }
+            let scope = StageGroupScope(display: display, nativeSpace: uuid)
+            let fullscreen = Set(directory.records.compactMap { record -> UInt64? in
+                guard !record.isCurrent, let id = UInt64(record.id), kinds[id] == 4 else { return nil }
+                return id
+            })
+            var catalog = pickerCatalogs[screen.id].flatMap { $0.scope == scope ? $0 : nil }
+                ?? .init(scope: scope, fullscreen: fullscreen)
+            catalog.update(fullscreen: fullscreen)
+            defer { pickerCatalogs[screen.id] = catalog }
+            if let source = catalog.presented, !source.departed() {
+                pickers.insert(screen.id)
+                continue
+            }
+            catalog.presented = nil
+            guard !catalog.appeared.isEmpty else { continue }
+            let registered = groups.groups(in: scope).flatMap { $0.members.map(\.windowHint) }
+            if let source = NativeSplitMembership.pickerSource(on: screen, home: home, appeared: catalog.appeared,
+                                                             kinds: kinds, registered: registered) {
+                catalog.presented = source
+                pickers.insert(screen.id)
+                if !splitPickerDisplays.contains(screen.id) {
+                    IndependentStageTrace.record("native-split-picker-presented", ["display": screen.id, "home": home,
+                        "space": source.space, "pid": source.window.pid, "birth": source.window.birth, "window": source.window.number])
+                }
+            }
+        }
+        return pickers
     }
 
     func tracks(_ token: UUID, at location: NativeSidebarWindowLocation) -> Bool {
@@ -1186,7 +1251,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         snapshot = nil
         revokeManagementObservation()
         nativeFullscreenSeen = false
-        publishPairs([])
+        if !preservingOriginalWindows { pickerCatalogs.removeAll() }
+        publishSplitPresentation([], pickers: preservingOriginalWindows ? splitPickerDisplays : [])
         if preservingOriginalWindows && splitObservationAllowed {
             sampleNextSpace = true
             updateObservation()
@@ -1216,7 +1282,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     private var observationRequested: Bool {
-        panelRequested || managementRequested || stageOwnershipObserved || (splitObservationAllowed && (fullscreenHint || sampleNextSpace || nativeFullscreenSeen))
+        panelRequested || managementRequested || stageOwnershipObserved || (splitObservationAllowed && (fullscreenHint || sampleNextSpace || nativeFullscreenSeen || !splitPickerDisplays.isEmpty))
     }
 
     private func updateObservation() {

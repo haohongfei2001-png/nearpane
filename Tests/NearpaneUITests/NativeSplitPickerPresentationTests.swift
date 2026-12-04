@@ -1,0 +1,101 @@
+import AppKit
+import NearpaneCore
+import Testing
+@testable import NearpaneUI
+
+struct NativeSplitPickerPresentationTests {
+    private let display = CGRect(x: 0, y: 0, width: 1024, height: 768)
+    private let home = StageGroupScope(display: UUID(), nativeSpace: UUID())
+
+    // In 47301718191, source #52 had forward [20, 16] while ordinary 12 stayed current.
+    private func nativeSpace(window: UInt32 = 52, forward: [UInt64] = [20, 16],
+                             original: [UInt64] = [12], managed: [UInt64: Int] = [12: 0, 16: 4],
+                             raw: [UInt64: Int] = [12: 0, 16: 4, 20: 3],
+                             reverse: [UInt64: [UInt32]] = [12: [], 16: [52], 20: [52]]) -> UInt64? {
+        NativeSplitMembership.resolve(window: window, home: 12, original: original, forward: forward, source: true,
+                                      managedKind: { managed[$0] }, rawKind: { raw[$0] ?? -1 }, members: { reverse[$0] })
+    }
+
+    @Test func newPickerSpaceIsScopedToTheOriginalDisplayAndHome() {
+        var catalog = NativeSplitMembership.PickerCatalog(scope: home, fullscreen: [7])
+        catalog.update(fullscreen: [7])
+        #expect(catalog.appeared.isEmpty)
+        catalog.update(fullscreen: [7, 16])
+        #expect(catalog.appeared == [16])
+        catalog.update(fullscreen: [16])
+        #expect(catalog.appeared == [16])
+        catalog.update(fullscreen: [])
+        #expect(catalog.appeared.isEmpty)
+
+        let anotherHome = StageGroupScope(display: home.display, nativeSpace: UUID())
+        let anotherDisplay = StageGroupScope(display: UUID(), nativeSpace: home.nativeSpace)
+        for scope in [anotherHome, anotherDisplay] {
+            // The new scope starts with its own existing fullscreen catalog.
+            var other = NativeSplitMembership.PickerCatalog(scope: scope, fullscreen: [16])
+            other.update(fullscreen: [16])
+            #expect(other.scope != catalog.scope)
+            #expect(other.appeared.isEmpty)
+        }
+    }
+
+    @Test func originalFullHeightPaneIsDistinctFromTheTargetAndOrdinaryPanel() {
+        #expect(NativeSplitMembership.pane(CGRect(x: 0, y: 0, width: 510, height: 768), on: display))
+        #expect(NativeSplitMembership.pane(CGRect(x: 514, y: 0, width: 510, height: 768), on: display))
+        let target = CGRect(x: 400, y: 386, width: 250, height: 202)
+        let ordinaryPanel = CGRect(x: 778, y: 35, width: 240, height: 568)
+        let otherDisplay = CGRect(x: 1024, y: 0, width: 1024, height: 768)
+        for frame in [target, ordinaryPanel, display, .zero, CGRect(x: 4, y: 0, width: 510, height: 768),
+                      CGRect(x: 0, y: 0, width: 510, height: 740)] {
+            #expect(!NativeSplitMembership.pane(frame, on: display))
+        }
+        #expect(!NativeSplitMembership.pane(CGRect(x: 0, y: 0, width: 510, height: 768), on: otherDisplay))
+    }
+
+    @Test func aMissingOrOneSidedReadCannotDismissTheOriginalPicker() {
+        let pane = NativeSplitMembership.PickerSource(window: .init(pid: 34559, birth: 1796375420182301, number: 52), space: 16)
+        #expect(!pane.departed(forward: { nil }, members: { [] }))
+        #expect(!pane.departed(forward: { [12] }, members: { nil }))
+        #expect(!pane.departed(forward: { [20, 16] }, members: { [] }))
+        #expect(!pane.departed(forward: { [12] }, members: { [52] }))
+        var reads: [[UInt64]] = [[12], [20, 16]]
+        #expect(!pane.departed(forward: { reads.removeFirst() }, members: { [] }))
+        #expect(pane.departed(forward: { [12] }, members: { [] }))
+        var catalog = NativeSplitMembership.PickerCatalog(scope: home, fullscreen: [7])
+        catalog.update(fullscreen: [7, 16])
+        catalog.presented = pane
+        catalog.update(fullscreen: [16])
+        #expect(catalog.presented == pane)
+        catalog.update(fullscreen: [7])
+        #expect(catalog.presented == nil)
+    }
+
+    @MainActor @Test func confirmedPickerWithdrawsTheOrdinarySurfaceUntilItCloses() {
+        // nil delegates back to the ordinary/fullscreen planner, including its user preferences.
+        let sequence: [PanelContent?] = [false, true, false].map {
+            DisplayPanels.nativeSplitContent(.full, picker: $0, paired: false)
+        }
+        #expect(sequence == [nil, .hidden, nil])
+        #expect(DisplayPanels.nativeSplitContent(.full, picker: false, paired: true) == .spacesOnly)
+        #expect(DisplayPanels.nativeSplitContent(.spacesOnly, picker: false, paired: true) == .spacesOnly)
+        #expect(DisplayPanels.nativeSplitContent(.toolsOnly, picker: false, paired: true) == .hidden)
+        #expect(DisplayPanels.nativeSplitContent(.hidden, picker: false, paired: true) == .hidden)
+        #expect(DisplayPanels.nativeSplitContent(.full, picker: true, paired: true) == .hidden)
+    }
+
+    @Test func originalSourceMustBeInTheNewNativeSpaceAndItsPrivateCompanion() {
+        #expect(nativeSpace() == 16)
+        #expect(nativeSpace(forward: [16, 20]) == 16)
+        #expect(nativeSpace(window: 54) == nil)
+        #expect(nativeSpace(forward: [20, 20]) == nil)
+        #expect(nativeSpace(forward: [12, 16]) == nil)
+        #expect(nativeSpace(original: [12, 16]) == nil)
+        #expect(nativeSpace(managed: [12: 0, 16: 0]) == nil)
+        #expect(nativeSpace(managed: [12: 0, 16: 4, 20: 3]) == nil)
+        #expect(nativeSpace(raw: [12: 0, 16: 4, 20: 4]) == nil)
+        #expect(nativeSpace(reverse: [12: [52], 16: [52], 20: [52]]) == nil)
+        #expect(nativeSpace(reverse: [12: [], 16: [54], 20: [52]]) == nil)
+        #expect(nativeSpace(reverse: [12: [], 16: [52, 52], 20: [52]]) == nil)
+        #expect(nativeSpace(reverse: [12: [], 16: [52], 20: [52, 54]]) == nil)
+        #expect(nativeSpace(reverse: [12: [], 16: [52]]) == nil)
+    }
+}

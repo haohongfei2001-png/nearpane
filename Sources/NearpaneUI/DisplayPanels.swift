@@ -474,6 +474,12 @@ import NearpaneCore
         }
     }
 
+    static func nativeSplitContent(_ ordinary: PanelContent, picker: Bool, paired: Bool) -> PanelContent? {
+        if picker { return .hidden }
+        guard paired else { return nil }
+        return ordinary == .full || ordinary == .spacesOnly ? .spacesOnly : .hidden
+    }
+
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
         // A click may unfold the panel once. Later observation ticks must leave it
@@ -487,12 +493,16 @@ import NearpaneCore
         for screen in screens {
             demand[screen.id] = host.bus.desktop?.presentationDemand(for: screen.id, now: now, uptime: uptime) ?? .init()
         }
-        let canDispatch = windowDispatchEligible && !host.configuration.surfaceHidden &&
-            prefs.contains { $0.id == BuiltinCatalog.desktop && $0.enabled }
+        let spacesShown = !host.configuration.surfaceHidden && prefs.contains { $0.id == BuiltinCatalog.desktop && $0.enabled }
+        let canDispatch = windowDispatchEligible && spacesShown
         let feed = pointer.windowPreviews?.currentDesktop
         let fullscreenHint = demand.values.contains { $0.blocked }
-        feed?.configureSplitObservation(allowed: canDispatch, fullscreenHint: canDispatch && fullscreenHint)
+        // Keep observing an already witnessed picker during a transient Dock read.
+        // A presentation hold never makes window dispatch eligible.
+        let keepPicker = spacesShown && !suspended && !systemManagesWindows && feed?.splitPickerDisplays.isEmpty == false
+        feed?.configureSplitObservation(allowed: canDispatch || keepPicker, fullscreenHint: canDispatch && fullscreenHint)
         let paired = canDispatch ? feed?.pairedDisplays ?? [] : []
+        let pickers = feed?.splitPickerDisplays ?? []
         for id in paired {
             // The fullscreen management hold still applies. Only the read-only surface
             // may be presented for two positively identified, system-managed panes.
@@ -521,8 +531,8 @@ import NearpaneCore
         let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) && ($0.id != BuiltinCatalog.lyrics || lyricsActive) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in
             let content: PanelContent
-            if paired.contains(plan.id) {
-                content = plan.content == .full || plan.content == .spacesOnly ? .spacesOnly : .hidden
+            if let native = Self.nativeSplitContent(plan.content, picker: pickers.contains(plan.id), paired: paired.contains(plan.id)) {
+                content = native
             } else if fullscreenAtReopen.contains(plan.id) || suppressed.contains(plan.id) || suspended || host.configuration.surfaceHidden {
                 content = .hidden
             }
@@ -541,7 +551,7 @@ import NearpaneCore
             }.map(\.id))
             let covered = Set(plans.filter {
                 (!paired.contains($0.id) && fullscreenAtReopen.contains($0.id)) ||
-                    suppressed.contains($0.id) || demand[$0.id]?.blocked == true || !windowDispatchEligible ||
+                    pickers.contains($0.id) || suppressed.contains($0.id) || demand[$0.id]?.blocked == true || !windowDispatchEligible ||
                     (!$0.primary && $0.content == .hidden)
             }.map(\.id))
             previews.setSystemCoverage(covered, eligible: eligible)
@@ -590,7 +600,7 @@ import NearpaneCore
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {
-            fullscreen.present(on: screen, allowed: !suspended && missionControl != .exposed && !paired.contains(screen.id) && !primary.captureSuppressed)
+            fullscreen.present(on: screen, allowed: !suspended && missionControl != .exposed && !paired.contains(screen.id) && !pickers.contains(screen.id) && !primary.captureSuppressed)
         } else { fullscreen.hide() }
 
         func place(_ controller: EdgeWindowController, on screen: ScreenGeometry, plan: DisplaySurfacePlan) {
