@@ -127,6 +127,37 @@ import Security
                 "onscreenDockLayerWindows": dock.map { windowMetadata($0) }])
     }
 
+    /// Keep the actual pointer in the already-qualified system menu strip while
+    /// checking an owned full-display capture. This adds no surface exemption:
+    /// every cursor-layer row must still pass the existing live-owner, size and
+    /// menu-only bounds rule. The fixture caller restores its original pointer.
+    static func parkPointerForOwnedCapture(on screen: NSScreen) async throws {
+        guard let scope = activeScope else { throw failure("No active owned capture scope", detail: [:]) }
+        let height = max(screen.frame.maxY - screen.visibleFrame.maxY,
+            max(NSApp.mainMenu?.menuBarHeight ?? 0, NSStatusBar.system.thickness))
+        guard height.isFinite, height > 0, height < screen.frame.height else {
+            throw failure("No measured system menu strip for the pointer", detail: [:])
+        }
+        let point = NSPoint(x: screen.frame.minX + min(80, screen.frame.width / 2),
+                            y: screen.frame.maxY - height / 2)
+        guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else {
+            throw failure("The pointer did not reach the measured menu strip", detail: [:])
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+        while ContinuousClock.now < deadline {
+            if let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]],
+               hypot(NSEvent.mouseLocation.x - point.x, NSEvent.mouseLocation.y - point.y) <= 1,
+               rows.filter({ ($0[kCGWindowLayer as String] as? NSNumber)?.intValue == Int(CGWindowLevelForKey(.cursorWindow)) })
+                   .allSatisfy { allowsSystemMenuWindow($0) } {
+                scope.record(["point": NSStringFromPoint(point), "screenFrame": NSStringFromRect(screen.frame),
+                    "measuredMenuHeight": height, "surfaceAdmissionRulesUnchanged": true], key: "pointerParkingProofs")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        throw failure("The cursor surface did not settle inside the qualified menu strip", detail: [:])
+    }
+
     /// A system surface is not exempt merely because of its owner name or layer.
     /// Every physically visible part must fit inside a real menu strip. The
     /// cursor layer also requires a small original footprint and an exact live
@@ -162,7 +193,7 @@ import Security
         return true
     }
 
-    private static func verifiedAppleMenuOwner(_ pid: pid_t) -> Bool {
+    static func verifiedAppleMenuOwner(_ pid: pid_t) -> Bool {
         let allowed = [
             "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer": "com.apple.WindowServer",
             "/System/Library/CoreServices/SystemUIServer.app/Contents/MacOS/SystemUIServer": "com.apple.systemuiserver",
@@ -209,6 +240,46 @@ import Security
             let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]] ?? []
             return rows.contains { WindowIdentity($0) == self }
         }
+    }
+
+    /// This identifies a known system cover for a private button-sized crop.
+    /// It makes no claim about that cover's pixels or its full-screen opacity.
+    struct MenuScreenshotCover: Equatable {
+        let number: Int
+        let pid: Int32
+        let birth: UInt64
+        let frame: CGRect
+        let layer, sharing: Int
+        let alpha: Double
+        var receipt: [String: Any] {
+            ["windowID": number, "ownerPID": pid, "ownerBirthMicroseconds": birth,
+             "quartzBounds": NSStringFromRect(frame), "layer": layer, "sharing": sharing,
+             "windowServerAlpha": alpha, "exactAppleScreenshotOwnerVerified": true,
+             "pixelContribution": "unverified; private measured-button crop must independently match the production glyph",
+             "wholeOverlayZeroAlphaClaimed": false]
+        }
+    }
+
+    static func menuScreenshotCover(_ row: [String: Any], display: CGRect) -> MenuScreenshotCover? {
+        guard let window = WindowIdentity(row), window.frame == display,
+              window.layer == NSWindow.Level.mainMenu.rawValue, [1, 2].contains(window.sharing),
+              let alphaValue = row[kCGWindowAlpha as String] as? NSNumber,
+              CFGetTypeID(alphaValue) != CFBooleanGetTypeID() else { return nil }
+        let alpha = alphaValue.doubleValue
+        guard alpha.isFinite, alpha > 0, alpha <= 1 else { return nil }
+        func birth() -> UInt64? {
+            var value = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+            guard proc_pidinfo(window.pid, PROC_PIDTBSDINFO, 0, &value, size) == size,
+                  value.pbi_pid == UInt32(window.pid), value.pbi_uid == getuid() else { return nil }
+            return value.pbi_start_tvsec * 1_000_000 + value.pbi_start_tvusec
+        }
+        let path = "/System/Library/CoreServices/screencaptureui.app/Contents/MacOS/screencaptureui"
+        guard let started = birth(), started > 0,
+              verifiedAppleOwner(window.pid, path: path, identifier: "com.apple.screencaptureui"),
+              birth() == started else { return nil }
+        return .init(number: window.id, pid: window.pid, birth: started, frame: window.frame,
+                     layer: window.layer, sharing: window.sharing, alpha: alpha)
     }
 
     /// A pixel qualification, not an owner-name exemption. Some live Screenshot

@@ -287,6 +287,7 @@ public final class EmbeddedModules {
     }
 
     public func setFullscreenInteractionVisible(_ visible: Bool) {
+        guard fullscreenInteractionVisible != visible else { return }
         fullscreenInteractionVisible = visible
         updateInteractionExposure()
     }

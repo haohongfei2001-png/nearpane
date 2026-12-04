@@ -1,0 +1,134 @@
+{
+  "availableDisplays" : [
+    {
+      "backingScale" : 2,
+      "frame" : "{{0, 0}, {1470, 956}}",
+      "visibleFrame" : "{{0, 0}, {1470, 923}}"
+    }
+  ],
+  "checks" : [
+    {
+      "detail" : {
+        "backingScale" : 2,
+        "commonOuterEdge" : "right",
+        "edgeInset" : 6,
+        "expectedHorizontalTrayHeight" : 52,
+        "frameObservation" : {
+
+        },
+        "frameSource" : "Actual NSVisualEffectView material frames",
+        "moduleFrames" : [
+          "{{1224, 868}, {240, 52}}",
+          "{{1224, 668}, {240, 192}}"
+        ],
+        "moduleGap" : 8,
+        "panel" : "{{1224, 667}, {240, 253}}",
+        "panelLevel" : 3,
+        "safeFrame" : "{{0, 0}, {1470, 923}}",
+        "topInset" : 3,
+        "trayCardIndices" : [
+          0
+        ]
+      },
+      "name" : "visual-0-both-right-light",
+      "passed" : false
+    }
+  ],
+  "composited" : false,
+  "desktopPrivacy" : {
+    "allowedMenuSurfaceProofs" : [
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      }
+    ],
+    "applicationActive" : true,
+    "currentSystemPresentationOptions" : 2,
+    "nativeCapturePositiveControl" : {
+      "file" : "window-1-system-reference.png",
+      "nonce" : "7d15040e-9a2e-4fd9-bc60-d6e530176d7e",
+      "nonzeroAlpha" : 561667,
+      "ownerPID" : 95610,
+      "pixels" : [
+        932,
+        638
+      ],
+      "qualifiedBy" : "window-1-native-match; same native screencapture -l channel",
+      "sha256" : "35f415e97e1943f7c370fc183d2d49632b555592462eb60414e95abfa8867d5f",
+      "windowID" : 132626
+    },
+    "onscreenDockLayerWindows" : 0,
+    "originalPresentationOptions" : 0,
+    "pointerParkingProofs" : [
+      {
+        "measuredMenuHeight" : 33,
+        "point" : "{80, 939.5}",
+        "screenFrame" : "{{0, 0}, {1470, 956}}",
+        "surfaceAdmissionRulesUnchanged" : true
+      }
+    ],
+    "preferencesChanged" : false,
+    "privateProbeImagesRetained" : false,
+    "restore" : "Caller restores the original application presentation options on every exit",
+    "scope" : "Owned region\/full-screen and visual fixture only; window-selection regression ran with Dock visible",
+    "systemMenuScope" : "Existing mainMenu\/statusBar owners; public cursorWindow layer additionally requires an exact live Apple menu owner, original bounds no larger than twice the measured menu height, and all physically visible pixels inside menu strips",
+    "zeroContributionScope" : "Only live Apple-signed screencaptureui, layer 24, stable readable full-display window; a fresh original native PNG must have every alpha sample exactly zero at each pre\/post capture guard"
+  },
+  "error" : "visual-0-both-right-light",
+  "menu" : {
+
+  },
+  "pictures" : [
+
+  ],
+  "privacy" : "Opaque owned floating-level cover; own PID, nonce-authenticated targets, authenticated bounded menu bars and fresh all-zero-alpha proofs for the exact live Apple Screenshot overlay may precede it; every screenshot has pre\/post guards",
+  "profile" : "Same nonce-bound disposable host; module\/display preferences and application presentation options restored; user profile and persistent OS settings untouched",
+  "reduceTransparency" : false,
+  "renderFallback" : false,
+  "schema" : 1,
+  "scope" : "Production EdgeWindowController with Dock temporarily hidden; actual native material frames and WindowServer pixels; isolated lyric fixture, not real-player or normal-Dock avoidance qualification",
+  "sourceCommit" : "6b454f637c559e3b6583967e6eb7f10b81bdb4a1",
+  "status" : "FAIL"
+}

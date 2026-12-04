@@ -5,6 +5,14 @@ import RiftletUI
 import RiftletAdapters
 import RiftletCapture
 
+/// A read-only diagnosis bound to the browser process present at the press.
+/// Constructing it does not send an Apple Event; it runs only after failure.
+@MainActor
+struct TrayAttachmentFailureProbe {
+    let browser: AttachmentBrowser
+    let run: @MainActor () async -> ChromeSetupConnectionProbe.Result
+}
+
 /// One host-owned store with the upstream importer and transfer coordinator.
 /// A new product profile creates its own library; standalone data is never required.
 @MainActor
@@ -24,14 +32,24 @@ final class TrayOwner {
     let pinTarget: () throws -> Task<TargetLease, Error>
     var pinAtEvent: ((TimeInterval) throws -> Task<TargetLease, Error>)?
     var webAdapter: WebAttachmentAdapter?
+    var attachmentFailureProbe: @MainActor () -> TrayAttachmentFailureProbe? = { nil }
     let checkPermission: (Bool, String?) async -> AutomationPermissionState
+    var permissionSessionForClick: @MainActor () -> String? = {
+        guard let app = NSWorkspace.shared.frontmostApplication, let bundle = app.bundleIdentifier,
+              AttachmentBrowser(rawValue: bundle) != nil else { return nil }
+        return ChromeProcessIdentity.read(pid: app.processIdentifier, applicationID: bundle)?.session
+    }
     private var captureController: (any TrayInteractiveCapture)?
     private let makeInteractiveCapture: @MainActor (URL) -> any TrayInteractiveCapture
     private var selectedCapture: TrayCapture?
     private(set) var activeCapture: TrayCapture? {
-        didSet { if oldValue != activeCapture { captureSessionChanged(activeCapture) } }
+        didSet {
+            if oldValue != activeCapture {
+                captureSessionChanged(activeCapture, activeCapture != nil || captureController?.isActive == true)
+            }
+        }
     }
-    var captureSessionChanged: (TrayCapture?) -> Void = { _ in }
+    var captureSessionChanged: (TrayCapture?, Bool) -> Void = { _, _ in }
     var captureIssueChanged: ((String?) -> Void)?
     private var captureIssueRevision: UInt64 = 0
     let magnetEnabled: Bool
@@ -118,7 +136,22 @@ final class TrayOwner {
                 let target = try liveWeb.targetForClick(eventUptime: uptime)
                 return Task { target }
             }
+            owner.attachmentFailureProbe = {
+                guard let app = NSWorkspace.shared.frontmostApplication,
+                      let bundle = app.bundleIdentifier, let browser = AttachmentBrowser(rawValue: bundle),
+                      let process = ChromeProcessIdentity.read(pid: app.processIdentifier, applicationID: bundle) else { return nil }
+                // The probe never selects a draft, requests permission, or
+                // dispatches input. A restarted process yields unavailable.
+                return .init(browser: browser, run: { await ChromeSetupConnectionProbe.check(process) })
+            }
         }
+        // A terminated explicit delete may have committed retirement just
+        // before moving the file. Archive-only opens hold the same lock and
+        // must also recover the unchanged local original; a disabled module
+        // must not make those saved bytes inaccessible. No collector or
+        // external attachment starts here. Files already in the Trash remain
+        // retired because their original media path is absent.
+        try await owner.importer.reconcileInterruptedMoves()
         // An explicit connection owns the original lock: finish already-journaled local imports
         // before projecting the queue. Never reinterpret an interrupted external transfer as a new click.
         if recoverImports {
@@ -270,7 +303,8 @@ final class TrayOwner {
                             self.publishCaptureIssue("未取得截图，队列保持不变。")
                             return
                         }
-                        await self.importCapture(target, directory: output, issueRevision: self.captureIssueRevision)
+                        await self.importCapture(target, directory: output, firstSeenAt: Date(),
+                                                 issueRevision: self.captureIssueRevision)
                     }
                     activeCapture = .system
                     exposureChanged(true)
@@ -286,19 +320,32 @@ final class TrayOwner {
             captureController = controller
             selectedCapture = action
             controller.onCapture = { [weak self] capture in
-                guard let self else { return }
+                guard let self, !cancelled else { return }
+                // The controller admits one completed request at a time. Freeze
+                // its first observation before asynchronous importer scheduling;
+                // storage completion must not choose the screenshot's order.
+                let firstSeenAt = Date()
                 let issueRevision = self.captureIssueRevision
                 let screen = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == capture.displayID }
                 let source = capture.displayIDs.count == 1 ? screen.map { RiftArrivalSource(rect: capture.rect,
                     displayID: capture.displayID, displayFrame: $0.frame, backingScale: $0.backingScaleFactor) } : nil
-                Task { [weak self] in
-                    await self?.importCapture(capture.sourceURL, directory: output, source: source, issueRevision: issueRevision)
+                // Completion hands ownership of this PNG to the tray now, not
+                // when the scheduled task happens to run. A same-turn stop or
+                // update must wait for it, just as it waits for an accepted drop.
+                workCount += 1
+                Task {
+                    defer { self.endWork() }
+                    await self.importCapture(capture.sourceURL, directory: output, firstSeenAt: firstSeenAt,
+                                             source: source, issueRevision: issueRevision)
                 }
             }
             controller.onCaptureVisibilityChanged = { [weak self] in self?.exposureChanged($0) }
-            controller.onStateChange = { [weak self] state in
+            controller.onStateChange = { [weak self] _ in
                 guard let self else { return }
-                activeCapture = state == .idle ? nil : selectedCapture
+                // Selection/capture sub-states are not session boundaries. Only the
+                // controller's durable session liveness decides whether the board
+                // remains in capture mode while the next shot is being prepared.
+                activeCapture = captureController?.isActive == true ? selectedCapture : nil
             }
             controller.onCancel = { [weak self] in
                 self?.selectedCapture = nil
@@ -327,13 +374,13 @@ final class TrayOwner {
         else if let message { report(message) }
     }
 
-    private func importCapture(_ url: URL, directory: URL, source: RiftArrivalSource? = nil,
+    private func importCapture(_ url: URL, directory: URL, firstSeenAt: Date, source: RiftArrivalSource? = nil,
                                issueRevision: UInt64) async {
-        guard !cancelled else { return }
+        // Both callers already admitted this completed image and retain a work
+        // count. Closing cancels future capture, never a PNG handed over to us.
         do {
-            let row = try await performWork {
-                try await importer.importBuiltInScreenshot(original: url, outputDirectory: directory)
-            }
+            let row = try await importer.importBuiltInScreenshot(original: url, outputDirectory: directory,
+                                                                firstSeenAt: firstSeenAt)
             // An earlier import must not dismiss a later capture failure.
             // Attachment feedback has its own lifetime in the module.
             if !cancelled, captureIssueRevision == issueRevision { publishCaptureIssue(nil) }

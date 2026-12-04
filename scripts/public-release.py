@@ -119,7 +119,7 @@ PUBLISHED_RIFTLET_BY_TAG = {
 # Public release 462330008 already owns all three resource byte streams. A new
 # Host may use these compatible modules; its source revision is independent of
 # the modules' original signed build provenance. Never regenerate this tag.
-PUBLISHED_MODULES = {
+PUBLISHED_MODULES_101 = {
     "hostBuild": 101, "moduleTag": "nearpane-modules-0.0.0-101",
     "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
     "hostExecutableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
@@ -132,6 +132,40 @@ PUBLISHED_MODULES = {
             "sha256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81", "byteCount": 284533},
     },
     "lyricsNotaryID": "059bb9fd-c47c-4b13-9685-0af9b5ecb39b",
+}
+
+# Release 466183873: the automatic-update 107 Host and its published resources.
+PUBLISHED_MODULES_BY_TAG = {
+    PUBLISHED_MODULES_101["moduleTag"]: PUBLISHED_MODULES_101,
+    "nearpane-modules-0.0.2-107": {
+        "hostBuild": 107, "moduleTag": "nearpane-modules-0.0.2-107",
+        "sourceRevision": "67dbc199de948c3a7a1b02cb0b0223470856b3ef",
+        "hostExecutableSHA256": "ae849b926aa89d0cd544814011d81a2814dd6f7d35b74ee0c6eeddaf0d8d7416",
+        "hostBundleTreeSHA256": "435d811b5a57fec586cdb59628a134325d5f58ee10558a3d9ede7baf33d9080c",
+        "catalogSHA256": "e5b57231745914aa3d68062dfec9ba0876530041d8941681a6630a6877e47311",
+        "modules": {
+            "com.holdsnow.nearpane.lyrictile": {
+                "sha256": "b872aa0a06b1241464ee82ac8647b101ba0373aef018497b25905502da2c4756", "byteCount": 66064},
+            "com.holdsnow.nearpane.riftlet": {
+                "sha256": "2f4da6c07785fa8da0b0d15ae32eb18fb26fd291f88d4ca89ebe63f6c4c2ef11", "byteCount": 284530},
+        },
+        "lyricsNotaryID": "2c556cdf-0826-4aec-b657-7d3c6554547d",
+    },
+    # Release 469220832: immutable 113 modules, published separately from the Host.
+    "nearpane-modules-0.0.3-113": {
+        "hostBuild": 113, "moduleTag": "nearpane-modules-0.0.3-113",
+        "sourceRevision": "98e237e73bee50805647feb6b9cc5f423156fd2b",
+        "hostExecutableSHA256": "611e07b156b1f08fb91c84184ee50eb1de1c28c459a6572032dc9637b9c6e416",
+        "hostBundleTreeSHA256": "53c2be0f00fa2423b97c1e1dd01d37c62764a01e21d66683eae1e3066220442c",
+        "catalogSHA256": "cd01b74dae87d49dee9fcb2c7cffd096431263e8b966aa216bc1cdc2a9cb050e",
+        "modules": {
+            "com.holdsnow.nearpane.lyrictile": {
+                "sha256": "7f7905391b9ecba7d1c421fc60bccc4a296c3609c1f4092708481801e30996e3", "byteCount": 66053},
+            "com.holdsnow.nearpane.riftlet": {
+                "sha256": "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5", "byteCount": 284535},
+        },
+        "lyricsNotaryID": "8ecf813d-30e8-4e2a-a61d-02bff9b4ae6f",
+    },
 }
 
 
@@ -412,10 +446,17 @@ def verify_module_archive_paths(archive, bundle_name):
         require(zipped.testzip() is None, "Published module archive CRC failure")
 
 
+def published_modules_pin():
+    pin = PUBLISHED_MODULES_BY_TAG.get(MODULE_TAG)
+    if pin is not None:
+        require((BUILD, MODULE_TAG) == (pin["hostBuild"], pin["moduleTag"]),
+                "Frozen modules belong to a different host build/tag")
+    return pin
+
+
 def validate_published_modules(catalog, metadata, verification):
-    pin = PUBLISHED_MODULES
-    require((BUILD, MODULE_TAG) == (pin["hostBuild"], pin["moduleTag"]),
-            "Frozen modules belong to a different host build/tag")
+    pin = published_modules_pin()
+    require(pin is not None, "No frozen modules are registered for this build/tag")
     validate_catalog(catalog)
     require(metadata.get("NearpaneSourceRevision") == pin["sourceRevision"] and
             verification.get("executableSHA256") == pin["hostExecutableSHA256"] and
@@ -438,23 +479,26 @@ def compare_music_payloads(staged, published):
 
 
 def reuse_published_modules(candidate, app, output, lock):
-    pin = PUBLISHED_MODULES
+    pin = published_modules_pin()
+    require(pin is not None, "No frozen modules are registered for this build/tag")
     original_app = candidate / "Nearpane.app"
     require(original_app.is_dir() and not original_app.is_symlink(), "Reuse needs the original signed Nearpane.app")
     metadata = info(original_app)
     require((metadata.get("CFBundleIdentifier"), metadata.get("CFBundleShortVersionString"), metadata.get("CFBundleVersion"))
             == (HOST_ID, VERSION, str(BUILD)), "Incorrect original module Host identity")
-    # This exact historical Host had manual updates. Do not relax the new Host's
-    # automatic-update verifier to accept it; validate this immutable origin only.
-    verification = {"executableSHA256": sha(original_app / "Contents/MacOS/NearpaneHost"),
-                    "bundleTreeSHA256": inventory_digest(original_app)}
+    if MODULE_TAG == PUBLISHED_MODULES_101["moduleTag"]:
+        # The 101 source Host predates automatic updates.
+        bundle_signature(original_app, HOST_ID, distribution=True)
+        signed_binary_inventory(original_app, distribution=True)
+        verification = {"executableSHA256": sha(original_app / "Contents/MacOS/NearpaneHost"),
+                        "bundleTreeSHA256": inventory_digest(original_app)}
+    else:
+        verification = verify_app(original_app, distribution=True)
     catalog_path = original_app / "Contents/Resources/OfficialModules.json"
     require(sha(catalog_path) == pin["catalogSHA256"] and
             sha(candidate / "OfficialModules.json") == pin["catalogSHA256"], "Published catalog bytes changed")
     catalog = json.loads(catalog_path.read_bytes())
     validate_published_modules(catalog, metadata, verification)
-    bundle_signature(original_app, HOST_ID, distribution=True)
-    signed_binary_inventory(original_app, distribution=True)
     cmd("/usr/bin/xcrun", "stapler", "validate", original_app)
     notary = json.loads((candidate / "notary/lyrics.json").read_bytes())
     require(notary.get("id") == pin["lyricsNotaryID"] and notary.get("status") == "Accepted" and
@@ -740,16 +784,17 @@ def qualification_gate(output, *, prepublish):
 
 
 def previous_catalog(raw, version, build):
-    require(version == "0.0.1" and type(build) is int and 102 <= build <= 105, "Invalid predecessor release identity")
+    require(release_versions.supported_predecessor(version, build) and build < BUILD,
+            "Invalid predecessor release identity or non-increasing Host build")
     require(0 < len(raw) <= 65536, "Unexpected predecessor catalog size")
     catalog = json.loads(raw)
     require(isinstance(catalog, dict) and catalog.get("format") == 1 and type(catalog.get("hostBuild")) is int and catalog["hostBuild"] == build,
-            "Expected the 0.0.1 predecessor catalog")
+            "Expected the original predecessor catalog")
     members = catalog.get("modules")
-    require(isinstance(members, list) and len(members) == 2, "Expected the two 0.0.1 modules")
+    require(isinstance(members, list) and len(members) == 2, "Expected the two predecessor modules")
     for slug, identifier, bundle, bundled in MODULES[:2]:
         matches = [row for row in members if isinstance(row, dict) and row.get("id") == identifier]
-        require(len(matches) == 1, "Missing or duplicate 0.0.1 module")
+        require(len(matches) == 1, "Missing or duplicate predecessor module")
         item = matches[0]
         name = f"Nearpane-{version}-{build}-{slug}.zip"
         require(item.get("teamID") == TEAM and item.get("version") == version
@@ -759,16 +804,17 @@ def previous_catalog(raw, version, build):
                 and item.get("archiveName") == name and item.get("url") ==
                 f"https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-{version}-{build}/" + name
                 and type(item.get("byteCount")) is int and 0 < item["byteCount"] <= 128 * 1024 * 1024
-                and re.fullmatch(r"[a-f0-9]{64}", item.get("sha256", "")), "Invalid 0.0.1 module seal")
+                and re.fullmatch(r"[a-f0-9]{64}", item.get("sha256", "")), "Invalid predecessor module seal")
 
 
 def read_predecessor(app):
-    require(app.is_dir() and not app.is_symlink(), "Expected the original 0.0.1 Nearpane.app")
+    require(app.is_dir() and not app.is_symlink(), "Expected the original signed predecessor Nearpane.app")
     bundle_signature(app, HOST_ID, distribution=True)
     cmd("xcrun", "stapler", "validate", app)
     prior = info(app)
     require(prior.get("CFBundleIdentifier") == HOST_ID and re.fullmatch(r"[1-9]\d*", prior.get("CFBundleVersion", ""))
-            and prior.get("NearpaneReleasePreset") == prior.get("CFBundleShortVersionString") == "0.0.1"
+            and prior.get("NearpaneReleasePreset") == prior.get("CFBundleShortVersionString")
+            and release_versions.supported_predecessor(prior.get("CFBundleShortVersionString"), int(prior["CFBundleVersion"]))
             and prior.get("NearpaneSourceState") == "clean" and re.fullmatch(r"[a-f0-9]{40}", prior.get("NearpaneSourceRevision", "")), "Incorrect predecessor Host")
     catalog = app / "Contents/Resources/OfficialModules.json"
     require(catalog.is_file() and catalog.resolve() == catalog and catalog.stat().st_size <= 65536,
@@ -797,11 +843,11 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
             require(qualification_pin.is_file() and qualification_pin.stat().st_size <= 4096, "Invalid R4 pin file")
             pin = validate_pin(json.loads(qualification_pin.read_bytes()))
     require(not (reuse_riftlet_from and reuse_modules_from), "Choose only one module reuse input")
-    require(reuse_modules_from is None or (BUILD, MODULE_TAG) ==
-            (PUBLISHED_MODULES["hostBuild"], PUBLISHED_MODULES["moduleTag"]),
+    pin = published_modules_pin()
+    require(reuse_modules_from is None or pin is not None,
             "Frozen modules belong to a different host build/tag")
-    require(identity == "-" or MODULE_TAG != PUBLISHED_MODULES["moduleTag"] or reuse_modules_from is not None,
-            "Published build-101 modules require --reuse-modules-from with the original signed candidate")
+    require(identity == "-" or pin is None or reuse_modules_from is not None,
+            "Published modules require --reuse-modules-from with the original signed candidate")
     require(reuse_riftlet_from is None or requires_published_riftlet(),
             "No frozen Riftlet resource is registered for this build/tag; another tag's seal cannot be reused")
     require(identity == "-" or not requires_published_riftlet() or reuse_riftlet_from is not None or reuse_modules_from is not None,
@@ -932,8 +978,9 @@ def verify_app(app, *, distribution):
             "A module payload remains embedded outside the official module manager")
     catalog = json.loads((resources / "OfficialModules.json").read_bytes())
     validate_catalog(catalog)
-    if distribution and MODULE_TAG == PUBLISHED_MODULES["moduleTag"]:
-        require(sha(resources / "OfficialModules.json") == PUBLISHED_MODULES["catalogSHA256"],
+    pin = published_modules_pin()
+    if distribution and pin is not None:
+        require(sha(resources / "OfficialModules.json") == pin["catalogSHA256"],
                 "The published module catalog cannot be regenerated")
     expected = {item["archiveName"] for item in catalog["modules"] if item["preinstalled"]}
     require({p.name for p in (resources / "BundledModules").iterdir()} == expected, "Incorrect preinstalled module archive inventory")
@@ -1078,9 +1125,11 @@ def notarize_candidate(output, profile, identity):
         if receipt_name == "lyrics" and not record.exists() and report.get("moduleReuse", {}).get("format") == 2:
             reused = report["moduleReuse"]
             prior = reused.get("musicNotarization", {})
-            require(reused.get("publishedSourceRevision") == PUBLISHED_MODULES["sourceRevision"] and
-                    prior.get("id") == PUBLISHED_MODULES["lyricsNotaryID"] and prior.get("status") == "Accepted" and
-                    prior.get("archiveSHA256") == PUBLISHED_MODULES["modules"]["com.holdsnow.nearpane.lyrictile"]["sha256"]
+            pin = published_modules_pin()
+            require(pin is not None and reused.get("moduleTag") == MODULE_TAG and
+                    reused.get("publishedSourceRevision") == pin["sourceRevision"] and
+                    prior.get("id") == pin["lyricsNotaryID"] and prior.get("status") == "Accepted" and
+                    prior.get("archiveSHA256") == pin["modules"]["com.holdsnow.nearpane.lyrictile"]["sha256"]
                     == sha(archive), "Reused music notarization does not bind the frozen module bytes")
             write_json(record, dict(prior, reusedPublishedModule=True))
         if record.exists():
@@ -1309,21 +1358,36 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
                 "R4 target Mac, kernel, SIP and physical console qualification are required")
     checks = receipt.get("checks", {})
     require(set(checks) == set(REQUIRED_CHECKS), "Acceptance checklist is incomplete or contains unknown gates")
+    accepted_limitations = []
     for name in REQUIRED_CHECKS:
         check = checks[name]
+        limitation = None
+        if "acceptedLimitation" in check:
+            decision = check["acceptedLimitation"]
+            # An unfinished subjective confirmation may receive a recorded release
+            # decision. A known behavior failure must remain FAIL, never PARTIAL.
+            require(name == "system_screenshot_collection" and check.get("status") == "PARTIAL" and
+                    isinstance(decision, dict) and decision.get("scope") == "physical_trackpad_subjective_feel" and
+                    all(isinstance(decision.get(key), str) and decision[key].strip()
+                        for key in ("rationale", "decidedBy")),
+                    "Unsupported or incomplete accepted limitation: " + name)
+            limitation = {"check": name, "status": "PARTIAL",
+                          **{key: decision[key] for key in ("scope", "rationale", "decidedBy")}}
         if prepublish and name == "website_download_readback" and check.get("status") == "NOT_RUN":
             continue
-        require(check.get("status") == "PASS" and check.get("evidence"), "Acceptance is incomplete: " + name)
+        require((check.get("status") == "PASS" or limitation is not None) and check.get("evidence"),
+                "Acceptance is incomplete: " + name)
         for evidence in check["evidence"]:
             relative = Path(evidence.get("path", ""))
             require(not relative.is_absolute() and ".." not in relative.parts and relative.parts, "Invalid evidence path")
             path = evidence_root / relative
             require(path.is_file() and not path.is_symlink() and evidence_root.resolve() in path.resolve().parents
                     and sha(path) == evidence.get("sha256"), "Evidence missing or changed: " + str(relative))
-
-
         if R4 and name in R4_QUALIFICATION:
             verify_r4_proof(name, check, evidence_root, package)
+        if limitation is not None:
+            accepted_limitations.append(limitation)
+    return accepted_limitations
 
 
 def verify_r4_module_set(output, report):
@@ -1407,7 +1471,7 @@ def final_gate(output, acceptance, *, prepublish=False):
         require(path.is_file() and sha(path) == expected["sha256"] and path.stat().st_size == expected["byteCount"],
                 "A final downloadable artifact changed: " + name)
     receipt = json.loads(acceptance.read_bytes())
-    validate_acceptance(receipt, report, acceptance.parent, prepublish=prepublish)
+    limitations = validate_acceptance(receipt, report, acceptance.parent, prepublish=prepublish)
     if R4:
         verify_r4_module_set(output,report)
         from r4_public_assets import readback
@@ -1426,7 +1490,12 @@ def final_gate(output, acceptance, *, prepublish=False):
                 receipt["r4Environment"].get("evidenceID") == report["r4Qualification"]["evidenceID"],
                 "Physical release acceptance and signed qualification must identify the same measured Host and evidence")
     report.update(decision="READY_FOR_PUBLIC_READBACK" if prepublish else "GO",
-                  realProductAcceptance="PASS", acceptanceSHA256=sha(acceptance))
+                  realProductAcceptance="ACCEPTED_WITH_LIMITATION" if limitations else "PASS",
+                  acceptanceSHA256=sha(acceptance))
+    if limitations:
+        report["acceptedLimitations"] = limitations
+    else:
+        report.pop("acceptedLimitations", None)
     write_json(output / ("release-readiness.json" if prepublish else "release-verification.json"), report)
     return report
 
@@ -1440,7 +1509,7 @@ def main():
     build.add_argument("--reuse-riftlet-from", type=Path,
                        help="Original signed candidate directory containing the frozen Riftlet ZIP for the current module tag")
     build.add_argument("--reuse-modules-from", type=Path,
-                       help="Original 7f signed build-101 directory; reuse both published ZIPs and the catalog byte-for-byte")
+                       help="Original signed candidate for this module tag; reuse both published ZIPs and the catalog byte-for-byte")
     build.add_argument("--upgrade-from", type=Path, help="R4 only: signed, stapled predecessor Nearpane.app with its original module catalog")
     build.add_argument("--qualification-pin", type=Path, help="R4 only: independent physical authority public DER and preallocated evidence ID JSON")
     if R4:
@@ -1463,7 +1532,9 @@ def main():
     notary = sub.add_parser("notarize"); notary.add_argument("output", type=Path)
     notary.add_argument("--keychain-profile", required=True); notary.add_argument("--identity", default="installed-product")
     gate = sub.add_parser("gate"); gate.add_argument("output", type=Path); gate.add_argument("--acceptance", type=Path, required=True)
-    gate.add_argument("--prepublish", action="store_true", help="Permit only the final website download readback to remain NOT_RUN; never returns GO")
+    gate.add_argument("--prepublish", action="store_true",
+                      help="Permit only the final website download readback to remain NOT_RUN; "
+                           "keep any supported PARTIAL decision explicit; never returns GO")
     args = parser.parse_args()
     if args.operation == "prepare": result = prepare(args.app.resolve(), args.output.absolute(), args.identity,
         args.reuse_riftlet_from.resolve() if args.reuse_riftlet_from else None,

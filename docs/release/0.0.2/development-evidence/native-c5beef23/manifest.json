@@ -1,0 +1,885 @@
+{
+  "schema": 1,
+  "sourceCommit": "c5beef23271085d1608b7901da2d30a40e24465e",
+  "parentCommit": "c5beef23271085d1608b7901da2d30a40e24465e",
+  "status": "ORIGINAL_NATIVE_PASS_AND_MENU_FAIL_PRESERVED",
+  "sourceDirectory": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23",
+  "files": [
+    {
+      "name": "01-ordinary-before-fullscreen-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/01-ordinary-before-fullscreen-capture-diagnostic.json",
+      "bytes": 4575,
+      "sha256": "04f7dded57db7c30e8705a1a56b66c545568a0c2eaa0564e0aee14d5297de362",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "01-ordinary-before-fullscreen.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/01-ordinary-before-fullscreen.png",
+      "bytes": 52608,
+      "sha256": "0304462f65826c3d6403ddbbf817cd9b1fbf4eef5765e64797a9e04d90906615",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        506
+      ]
+    },
+    {
+      "name": "02-right-rail-light-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/02-right-rail-light-capture-diagnostic.json",
+      "bytes": 4515,
+      "sha256": "f4a6214fac6ba4219e5f37b2b5253a337324f10eadb1a47c57bde4aa47fd8dc2",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "02-right-rail-light.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/02-right-rail-light.png",
+      "bytes": 8947,
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "03-right-rail-dark-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/03-right-rail-dark-capture-diagnostic.json",
+      "bytes": 4513,
+      "sha256": "0b2536b9c91066adf1b14dd18e90c58ddefea02a5c098946089f0fa7d5a4eaf6",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "03-right-rail-dark.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/03-right-rail-dark.png",
+      "bytes": 8763,
+      "sha256": "de2a30354968874c9fdaed0dbae18338a0ed8639ce712cadde20f83260a431ff",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "04-expand-keyframe-00.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/04-expand-keyframe-00.png",
+      "bytes": 9075,
+      "sha256": "c3a7673e2d2db60b8c773e057dbc534fa8e7aca64aed1d4424030715fdc234fb",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "04-expand-keyframe-01.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/04-expand-keyframe-01.png",
+      "bytes": 10207,
+      "sha256": "06b9d322d2860d7e407c84007453f49decb19eb443a66927b8dedfe9c2220308",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "04-expand-keyframe-02.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/04-expand-keyframe-02.png",
+      "bytes": 57529,
+      "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "04-expand-keyframe-03.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/04-expand-keyframe-03.png",
+      "bytes": 57529,
+      "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "04-expand-keyframe-04.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/04-expand-keyframe-04.png",
+      "bytes": 57529,
+      "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "04-expand-keyframe-05.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/04-expand-keyframe-05.png",
+      "bytes": 57529,
+      "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "04-right-expanded-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/04-right-expanded-capture-diagnostic.json",
+      "bytes": 4552,
+      "sha256": "376d9fe94eef042573bc9ae5a361fe56263586187ec477afa8f5c6c1d22db876",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "04-right-expanded.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/04-right-expanded.png",
+      "bytes": 57529,
+      "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "05-fullscreen-window-capture-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/05-fullscreen-window-capture-capture-diagnostic.json",
+      "bytes": 4588,
+      "sha256": "aac5f73bb352a1eb1c0c9d00f6243a6346194718f1915ce7417430f91341b69a",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "05-fullscreen-window-capture.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/05-fullscreen-window-capture.png",
+      "bytes": 58952,
+      "sha256": "5b3b9ceeef67f2e45670da0fc0c1a1ac4f85e0a62ebc27735cad8df27bf4b51e",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "06-fullscreen-region-capture-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/06-fullscreen-region-capture-capture-diagnostic.json",
+      "bytes": 4588,
+      "sha256": "b8239090a4ef22c8a7b0982424c64d7f258dd72148a0c207e436a10e8543655c",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "06-fullscreen-region-capture.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/06-fullscreen-region-capture.png",
+      "bytes": 58573,
+      "sha256": "adf5c498236d5062e18c59123896736332008d608466b4922fc5a10dc617f33d",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "07-fullscreen-screen-capture-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/07-fullscreen-screen-capture-capture-diagnostic.json",
+      "bytes": 4588,
+      "sha256": "a18ed9541b9a9b736079b71e0f6e1e2b9894c7c3648bc0053f800a63cc692b34",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "07-fullscreen-screen-capture.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/07-fullscreen-screen-capture.png",
+      "bytes": 58806,
+      "sha256": "6be8b1aaf3001e44ce87440647d20f3126ca8991ca03e210f8e88d0bbd63acec",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "08-rail-with-reachable-cancel-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/08-rail-with-reachable-cancel-capture-diagnostic.json",
+      "bytes": 4549,
+      "sha256": "01d8fe62b1f4436c0415e47c87ae879ef3d6b83f2c007955a24934d4b7d4af07",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "08-rail-with-reachable-cancel.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/08-rail-with-reachable-cancel.png",
+      "bytes": 8431,
+      "sha256": "18a7b87908b224bf5c6e1cb4e98787ad77fbd49444554055925da7ecd1efe5ec",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "09-right-cancelled-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/09-right-cancelled-capture-diagnostic.json",
+      "bytes": 4513,
+      "sha256": "8da562c98c93d27b507611892bcdea042a2152e0227144b1a9b5f4ff68b0bdf8",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "09-right-cancelled.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/09-right-cancelled.png",
+      "bytes": 8947,
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "10a-paused-lyrics-quiet-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/10a-paused-lyrics-quiet-capture-diagnostic.json",
+      "bytes": 4564,
+      "sha256": "a308a22366f2fd6835e72428116de362119645fa7929f6872f813ae51f2140dd",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "10a-paused-lyrics-quiet.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/10a-paused-lyrics-quiet.png",
+      "bytes": 57529,
+      "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "10b-paused-lyrics-native-hover-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/10b-paused-lyrics-native-hover-capture-diagnostic.json",
+      "bytes": 4578,
+      "sha256": "bebb6373cbc44dec0bce51ef40cc92dfe4f0d203143213b7115a7c0ba87e0276",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "10b-paused-lyrics-native-hover.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/10b-paused-lyrics-native-hover.png",
+      "bytes": 61535,
+      "sha256": "dffc9d37c6fc42230556cbaeecca5b2223b97af0840f5f31549ea95d34a975ba",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "10c-paused-lyrics-returned-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/10c-paused-lyrics-returned-capture-diagnostic.json",
+      "bytes": 4570,
+      "sha256": "0407193c97f0f6d4c6837c784a7ce6aab27820695e43f0c0a87e80acd8d1169e",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "10c-paused-lyrics-returned.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/10c-paused-lyrics-returned.png",
+      "bytes": 57529,
+      "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "11-collapse-keyframe-00.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/11-collapse-keyframe-00.png",
+      "bytes": 57439,
+      "sha256": "bc505d6d41cb71a7411acce8bbd39bc51235ff45e77c4dcb83d9de5c2dcc5620",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "11-collapse-keyframe-01.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/11-collapse-keyframe-01.png",
+      "bytes": 10281,
+      "sha256": "dddcd336be63f84d755ef71347be1ebe42f7a05385c8a66e1f656a26ed2b97ed",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        172,
+        256
+      ]
+    },
+    {
+      "name": "11-collapse-keyframe-02.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/11-collapse-keyframe-02.png",
+      "bytes": 8947,
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "11-collapse-keyframe-03.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/11-collapse-keyframe-03.png",
+      "bytes": 8947,
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "11-collapse-keyframe-04.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/11-collapse-keyframe-04.png",
+      "bytes": 8947,
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "11-collapse-keyframe-05.png",
+      "kind": "native-animation-keyframe",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/11-collapse-keyframe-05.png",
+      "bytes": 8947,
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "12-left-expanded-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/12-left-expanded-capture-diagnostic.json",
+      "bytes": 4510,
+      "sha256": "a82a4aefb98aa07b8a9d5cb3654dc6fd4969bc5c3cca5d326d5e3d3d1ea1c5bc",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "12-left-expanded.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/12-left-expanded.png",
+      "bytes": 57572,
+      "sha256": "24c85e7b4d5746def8cc39fe995f8e196cbd0f7dd8eb1a277d4a779579e4d29a",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        592
+      ]
+    },
+    {
+      "name": "12-left-rail-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/12-left-rail-capture-diagnostic.json",
+      "bytes": 4465,
+      "sha256": "4a1699703f2e5aa2f9445c0f1c527212adc1b1a9a2223d84815a9285137703ec",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "12-left-rail.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/12-left-rail.png",
+      "bytes": 8947,
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        88,
+        164
+      ]
+    },
+    {
+      "name": "13-top-expanded-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/13-top-expanded-capture-diagnostic.json",
+      "bytes": 4549,
+      "sha256": "cee8332ca18c639301b78728117929f4b4453a7dfc5af01dc86b54576596731c",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "13-top-expanded.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/13-top-expanded.png",
+      "bytes": 62664,
+      "sha256": "a19129c0f46bab26dbe27230c44a58a93b16a5b1fa837042e335313c84dbd5ce",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        896,
+        472
+      ]
+    },
+    {
+      "name": "13-top-rail-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/13-top-rail-capture-diagnostic.json",
+      "bytes": 4499,
+      "sha256": "18f8f8ef7cfae0bce0da77b2341a1f1532ecf4015805a5a553d951d6f4be5fde",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "13-top-rail.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/13-top-rail.png",
+      "bytes": 8493,
+      "sha256": "44fa4b9a4af161c0bb68cbc38fc7ab5abdf899e079cb953bfa94fb0360b2d2e4",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        164,
+        88
+      ]
+    },
+    {
+      "name": "14-bottom-expanded-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/14-bottom-expanded-capture-diagnostic.json",
+      "bytes": 4555,
+      "sha256": "2d5f891df4a652b75c9651f825046a1c62edf826f20802812ccfbe7743f1e5b7",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "14-bottom-expanded.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/14-bottom-expanded.png",
+      "bytes": 62566,
+      "sha256": "0defed36ca1309d3f3c275fc4a3a0fa0eb706f28d9357e74ba914eb92b6aa7d0",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        896,
+        472
+      ]
+    },
+    {
+      "name": "14-bottom-rail-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/14-bottom-rail-capture-diagnostic.json",
+      "bytes": 4505,
+      "sha256": "172c068c4d0492fb309a943a852b0c8749692736766b1c1d793614b3da8c94f8",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "14-bottom-rail.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/14-bottom-rail.png",
+      "bytes": 8493,
+      "sha256": "44fa4b9a4af161c0bb68cbc38fc7ab5abdf899e079cb953bfa94fb0360b2d2e4",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        164,
+        88
+      ]
+    },
+    {
+      "name": "16-ordinary-returned-capture-diagnostic.json",
+      "kind": "native-capture-diagnostic",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/16-ordinary-returned-capture-diagnostic.json",
+      "bytes": 4557,
+      "sha256": "82e726e6bd111572fb2cb33babf9bd398d0d41088539c0d00a7d6b9e49e955b7",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "16-ordinary-returned.png",
+      "kind": "native-state-image",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/16-ordinary-returned.png",
+      "bytes": 52608,
+      "sha256": "0304462f65826c3d6403ddbbf817cd9b1fbf4eef5765e64797a9e04d90906615",
+      "originalBytesPreserved": true,
+      "pixelSize": [
+        480,
+        506
+      ]
+    },
+    {
+      "name": "menu/menu-receipt.json",
+      "kind": "menu-original-failure-json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/menu-c5beef23/menu-receipt.json",
+      "bytes": 1170,
+      "sha256": "9167844bd4189ee8ebab28ba5e56d3a06108d064198a45bddcf70d8683891b52",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "menu/runner.json",
+      "kind": "menu-original-failure-json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/menu-c5beef23/runner.json",
+      "bytes": 581,
+      "sha256": "ce96d5f8419f8be9dd861c8ae83affacabc497e44fd993eb22bd835bc4b4d59c",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "menu/visual-menu-icon-diagnostic.json",
+      "kind": "menu-original-failure-json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/menu-c5beef23/visual-menu-icon-diagnostic.json",
+      "bytes": 5185,
+      "sha256": "cad2e2947354fc85f60e4ab2d512d2ee34bc4bff9b249397d766cfddefc5d282",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "receipt.json",
+      "kind": "native-session-original",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/receipt.json",
+      "bytes": 85827,
+      "sha256": "a4b6fc6607e260d19fbfe937750e99ec3f0b1131a7b2b7b1d215ece9637c1f29",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "runner.json",
+      "kind": "native-session-original",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/runner.json",
+      "bytes": 839,
+      "sha256": "ef765a0f05d93cbae4374fecc746f2ffba13e44fe44d7453da9b60f83eb519f2",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "target-manifest.json",
+      "kind": "native-session-original",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-c5beef23/target-manifest.json",
+      "bytes": 803,
+      "sha256": "ee19d22babda74185fe2a07a79aeb15f0c70e04e4da6782863574655cbbff8fe",
+      "originalBytesPreserved": true
+    }
+  ],
+  "originalFileCount": 56,
+  "originalBytes": 1293136,
+  "nativeResult": {
+    "status": "PASS",
+    "checks": 96,
+    "passed": 96,
+    "ownedStateImages": 19,
+    "captureDiagnostics": 19,
+    "transitionKeyframes": 12,
+    "targetBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+    "sourceBinarySHA256": "036aacdf10ff55a6f331502e84cea0f15567c0b2ce285e6c4104f26ea2681949",
+    "fixtureBinarySHA256": "db324c541794bfb32625037f1f2bf375bbaaae153a606f82cb5d37beb859fc7f",
+    "signingIdentity": "ad-hoc",
+    "sourceAppModified": false,
+    "publicReleaseModified": false,
+    "scope": "Candidate-only DEBUG native fixture; not the ordinary signed 107 application or public release qualification."
+  },
+  "emptyDesktop": {
+    "currentRun": {
+      "reason": "session_nonce_not_enabled",
+      "requested": false,
+      "status": "not_exercised"
+    },
+    "currentRestorationEntries": 0,
+    "inheritedSourceCommit": "34eec9a73256eb85a6380c8f6b0c73a73b3c91c2",
+    "priorReceipt": "docs/release/0.0.2/development-evidence/native-34eec9a7/receipt.json",
+    "priorReceiptSHA256": "98108a4dea6f839a54c2968f55f260e8cf11f7de418358b76b639fe99fd1621e",
+    "priorRestoration": "docs/release/0.0.2/development-evidence/native-34eec9a7/empty-desktop-restoration.json",
+    "priorRestorationSHA256": "6b1919ea541d016ed5fd834501b4aef6717cb301c97b8cadda8b96033a5bce95",
+    "scope": "The real empty-desktop-return exercise and nine-application restoration were performed in r18. No empty-desktop exercise or visibility mutation is claimed for this incremental c5 run."
+  },
+  "nativeAnchorReadback": {
+    "expectedAppKitScreenFrames": {
+      "np.fullscreen.open.capture": "{{1426, 879}, {32, 32}}",
+      "np.fullscreen.open.lyrics": "{{1426, 841}, {32, 32}}",
+      "np.fullscreen.close": "{{1426, 879}, {32, 32}}"
+    },
+    "observationsPerIdentifier": {
+      "np.fullscreen.open.capture": 12,
+      "np.fullscreen.open.lyrics": 12,
+      "np.fullscreen.close": 12
+    },
+    "totalObservedControlFrames": 36,
+    "mismatches": 0,
+    "sampleFields": [
+      "nativeControlsAtRequest",
+      "nativeControlsAtCompletion",
+      "nativeFrameAtRequest",
+      "nativeFrameAtCompletion"
+    ],
+    "scope": "Only controls actually exposed in each sample are counted. Expanded state exposes close at the capture anchor; both rail entries are not claimed visible throughout the transition. Values are observed samples, not a continuous position trace.",
+    "collapseKeyframe01": {
+      "completedAfterMouseUpMS": 346.8887915369123,
+      "file": "11-collapse-keyframe-01.png",
+      "method": "WindowServer SCScreenshotManager",
+      "nativeControlsAtCompletion": [
+        {
+          "appKitScreenFrame": "{{1426, 879}, {32, 32}}",
+          "identifier": "np.fullscreen.open.capture"
+        },
+        {
+          "appKitScreenFrame": "{{1426, 841}, {32, 32}}",
+          "identifier": "np.fullscreen.open.lyrics"
+        }
+      ],
+      "nativeControlsAtRequest": [
+        {
+          "appKitScreenFrame": "{{1426, 879}, {32, 32}}",
+          "identifier": "np.fullscreen.open.capture"
+        },
+        {
+          "appKitScreenFrame": "{{1426, 841}, {32, 32}}",
+          "identifier": "np.fullscreen.open.lyrics"
+        }
+      ],
+      "nativeFrameAtCompletion": "{{1420, 835}, {44, 82}}",
+      "nativeFrameAtRequest": "{{1378, 789}, {86, 128}}",
+      "pixelsHigh": 256,
+      "pixelsWide": 172,
+      "requestedAfterMouseUpMS": 299.37066650018096,
+      "sha256": "dddcd336be63f84d755ef71347be1ebe42f7a05385c8a66e1f656a26ed2b97ed"
+    }
+  },
+  "stateImageComparison": {
+    "priorSourceCommit": "34eec9a73256eb85a6380c8f6b0c73a73b3c91c2",
+    "identicalStateImages": 19,
+    "priorReviewFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/manual-review.json",
+    "priorReviewSHA256": "496d64fb639ec842c6a8deb542b796a5826c17bb4ee2298ba9a83d5bfb1498ff",
+    "files": [
+      {
+        "file": "01-ordinary-before-fullscreen.png",
+        "sha256": "0304462f65826c3d6403ddbbf817cd9b1fbf4eef5765e64797a9e04d90906615",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/01-ordinary-before-fullscreen.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "02-right-rail-light.png",
+        "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/02-right-rail-light.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "03-right-rail-dark.png",
+        "sha256": "de2a30354968874c9fdaed0dbae18338a0ed8639ce712cadde20f83260a431ff",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/03-right-rail-dark.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "04-right-expanded.png",
+        "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/04-right-expanded.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "05-fullscreen-window-capture.png",
+        "sha256": "5b3b9ceeef67f2e45670da0fc0c1a1ac4f85e0a62ebc27735cad8df27bf4b51e",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/05-fullscreen-window-capture.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "06-fullscreen-region-capture.png",
+        "sha256": "adf5c498236d5062e18c59123896736332008d608466b4922fc5a10dc617f33d",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/06-fullscreen-region-capture.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "07-fullscreen-screen-capture.png",
+        "sha256": "6be8b1aaf3001e44ce87440647d20f3126ca8991ca03e210f8e88d0bbd63acec",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/07-fullscreen-screen-capture.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "08-rail-with-reachable-cancel.png",
+        "sha256": "18a7b87908b224bf5c6e1cb4e98787ad77fbd49444554055925da7ecd1efe5ec",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/08-rail-with-reachable-cancel.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "09-right-cancelled.png",
+        "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/09-right-cancelled.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "10a-paused-lyrics-quiet.png",
+        "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/10a-paused-lyrics-quiet.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "10b-paused-lyrics-native-hover.png",
+        "sha256": "dffc9d37c6fc42230556cbaeecca5b2223b97af0840f5f31549ea95d34a975ba",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/10b-paused-lyrics-native-hover.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "10c-paused-lyrics-returned.png",
+        "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/10c-paused-lyrics-returned.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "12-left-rail.png",
+        "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/12-left-rail.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "12-left-expanded.png",
+        "sha256": "24c85e7b4d5746def8cc39fe995f8e196cbd0f7dd8eb1a277d4a779579e4d29a",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/12-left-expanded.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "13-top-rail.png",
+        "sha256": "44fa4b9a4af161c0bb68cbc38fc7ab5abdf899e079cb953bfa94fb0360b2d2e4",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/13-top-rail.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "13-top-expanded.png",
+        "sha256": "a19129c0f46bab26dbe27230c44a58a93b16a5b1fa837042e335313c84dbd5ce",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/13-top-expanded.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "14-bottom-rail.png",
+        "sha256": "44fa4b9a4af161c0bb68cbc38fc7ab5abdf899e079cb953bfa94fb0360b2d2e4",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/14-bottom-rail.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "14-bottom-expanded.png",
+        "sha256": "0defed36ca1309d3f3c275fc4a3a0fa0eb706f28d9357e74ba914eb92b6aa7d0",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/14-bottom-expanded.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      },
+      {
+        "file": "16-ordinary-returned.png",
+        "sha256": "0304462f65826c3d6403ddbbf817cd9b1fbf4eef5765e64797a9e04d90906615",
+        "comparison": "EXACT_BYTES_IDENTICAL",
+        "priorFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/16-ordinary-returned.png",
+        "priorReviewStatus": "REVIEWED",
+        "currentReview": "PRIOR_NAMED_STATE_REVIEW_BY_IDENTICAL_BYTES; not freshly re-viewed"
+      }
+    ],
+    "scope": "Exact image bytes inherit only the corresponding named-state visual review. This does not transfer prior transition findings or claim fresh individual review."
+  },
+  "transitionComparison": {
+    "identicalKeyframes": 9,
+    "changedKeyframes": [
+      {
+        "file": "04-expand-keyframe-01.png",
+        "currentSHA256": "06b9d322d2860d7e407c84007453f49decb19eb443a66927b8dedfe9c2220308",
+        "priorSHA256": "af8b66300005d9eb2024a57068d3a224ec531c25751a9aebb37e66a5e26efe05"
+      },
+      {
+        "file": "11-collapse-keyframe-01.png",
+        "currentSHA256": "dddcd336be63f84d755ef71347be1ebe42f7a05385c8a66e1f656a26ed2b97ed",
+        "priorSHA256": "dd8a94e64a5400a1c7586928e55f7133cb0aab36a89cecc994ac3deb1666d981"
+      },
+      {
+        "file": "11-collapse-keyframe-02.png",
+        "currentSHA256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+        "priorSHA256": "a0e6acb3245ee027180c280ec9fdba8a9796d933bfdbff4083f338180b0d36bc"
+      }
+    ]
+  },
+  "manualReview": {
+    "reviewer": "Release lead (/root)",
+    "freshlyViewedCurrentImages": [
+      {
+        "file": "11-collapse-keyframe-01.png",
+        "sha256": "dddcd336be63f84d755ef71347be1ebe42f7a05385c8a66e1f656a26ed2b97ed",
+        "finding": "Visible sampled-canvas padding remains. The request frame is 86x128 points and completion frame is 44x82 points, with identical exposed-control screen anchors at both reads. Padding alone does not establish content drift."
+      }
+    ],
+    "otherCurrentImagesFreshlyReviewed": false,
+    "stableStates": "19 state images match the previously reviewed r18 originals byte for byte.",
+    "animationContinuity": "NOT_QUALIFIED_AS_CONTINUOUS_VIDEO_OR_ACTUAL_DURATION",
+    "timingLimitation": "AX traversal and asynchronous ScreenCaptureKit capture perturb sample timing. The PNG canvas can retain request-time dimensions while the native panel changes before completion. No actual animation duration or uninterrupted smoothness conclusion is claimed."
+  },
+  "menuResult": {
+    "status": "FAIL",
+    "sourceCommit": "c5beef23271085d1608b7901da2d30a40e24465e",
+    "runnerExitCode": 3,
+    "qualifiedImages": 0,
+    "imageFilesCopied": 0,
+    "rawFailureFiles": [
+      "menu/menu-receipt.json",
+      "menu/runner.json",
+      "menu/visual-menu-icon-diagnostic.json"
+    ],
+    "scope": "Original bounded menu-glyph failure retained unchanged. No private menu-bar pixels or full AX tree are archived. Independent system-overflow diagnosis belongs to a separate release-lead record."
+  },
+  "privacy": {
+    "copiedPixels": "Only the explicitly listed owned fixture windows and transition keyframes.",
+    "privateMenuImageReferencedButNotOpenedOrCopied": true,
+    "fullAXTreesCopied": false,
+    "wholeDesktopImagesCopied": false
+  },
+  "limitations": {
+    "playback": "Authored paused lyric fixture checks model/selection continuity; no actual player or remote lyric claim",
+    "capture": "Real screenshot selection/mode changes and cancellation; no screenshot is intentionally committed",
+    "display": "Real connected display geometry; all four edges on the owned target display. Physical display rotation and hotplug are not simulated or claimed",
+    "system": "Actual enter/exit of an owned native-fullscreen window. Mission Control, Dock and trackpad gestures are not synthesized or claimed",
+    "visual": "Raw WindowServer state images and timed transition keyframes require visual review; matching hashes/counts do not qualify visual polish"
+  }
+}

@@ -54,7 +54,7 @@ struct OfficialModulesTests {
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
-    @Test(arguments: [101, 103])
+    @Test(arguments: [101, 103, 105, 107])
     func upgradeKeepsThePublishedRiftletResourcesUsableOffline(previousBuild: Int) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -63,6 +63,7 @@ struct OfficialModulesTests {
         try await original.install(BuiltinCatalog.screenshots)
         try fixture.markRiftletAsPublished(previousBuild)
         let receipt = try Data(contentsOf: fixture.receipt(fixture.riftlet))
+        let manifest = try Data(contentsOf: fixture.installed(fixture.riftlet).appendingPathComponent("Contents/Info.plist"))
         let payload = try Data(contentsOf: fixture.payload(fixture.riftlet))
         let personal = fixture.userData.appendingPathComponent("retained-screenshot.png")
         let personalBytes = Data([0x89, 0x50, 0x4e, 0x47, 4, 5, 6])
@@ -70,10 +71,10 @@ struct OfficialModulesTests {
         let probe = ModuleInstallProbe()
         let upgraded = fixture.store(signature: { _, item in
             if item.id == BuiltinCatalog.screenshots {
-                #expect(item.version == (previousBuild == 101 ? "0.0.0" : "0.0.1"))
-                #expect(item.sha256 == (previousBuild == 101 ? ModuleInstallFixture.published101SHA : ModuleInstallFixture.published103SHA))
+                #expect(item.version == (ModuleInstallFixture.publishedVersion(previousBuild)))
+                #expect(item.sha256 == ModuleInstallFixture.publishedSHA(previousBuild))
                 #expect(item.bundleIdentifier == "com.holdsnow.nearpane.module.riftlet")
-                #expect(item.maximumHostBuild == 105)
+                #expect(item.minimumHostBuild == previousBuild && item.maximumHostBuild == previousBuild)
             }
         }, fetch: { _ in
             probe.fetched(); throw OfficialModuleError.unavailable
@@ -82,15 +83,16 @@ struct OfficialModulesTests {
         await upgraded.prepare()
 
         #expect(probe.fetches == 0)
-        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: previousBuild == 101 ? "0.0.0" : "0.0.1"))
+        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: ModuleInstallFixture.publishedVersion(previousBuild)))
         #expect(upgraded.permitsStart(BuiltinCatalog.screenshots))
         #expect(upgraded.permitsStart(BuiltinCatalog.lyrics))
         #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == receipt)
+        #expect(try Data(contentsOf: fixture.installed(fixture.riftlet).appendingPathComponent("Contents/Info.plist")) == manifest)
         #expect(try Data(contentsOf: fixture.payload(fixture.riftlet)) == payload)
         #expect(try Data(contentsOf: personal) == personalBytes)
     }
 
-    @Test(arguments: [101, 103])
+    @Test(arguments: [101, 103, 105, 107])
     func failedCurrentPackageDownloadRetainsTheCompatiblePreviousInstallation(previousBuild: Int) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -106,13 +108,13 @@ struct OfficialModulesTests {
 
         await #expect(throws: OfficialModuleError.unavailable) { try await upgraded.install(BuiltinCatalog.screenshots) }
 
-        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: previousBuild == 101 ? "0.0.0" : "0.0.1"))
+        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: ModuleInstallFixture.publishedVersion(previousBuild)))
         #expect(upgraded.permitsStart(BuiltinCatalog.screenshots))
         #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == before)
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
-    @Test(arguments: [101, 103], ["receipt", "version", "signature"])
+    @Test(arguments: [101, 103, 105, 107], ["receipt", "version", "signature", "minimumHostBuild", "maximumHostBuild", "moduleID"])
     func legacyCompatibilityNeverAcceptsUnknownOrInvalidResources(previousBuild: Int, failure: String) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -120,6 +122,14 @@ struct OfficialModulesTests {
         try await original.install(BuiltinCatalog.screenshots)
         try fixture.markRiftletAsPublished(previousBuild, sha: failure == "receipt" ? String(repeating: "0", count: 64) : nil,
                                           version: failure == "version" ? "0.0.1-unreviewed" : nil)
+        if ["minimumHostBuild", "maximumHostBuild", "moduleID"].contains(failure) {
+            let path = fixture.installed(fixture.riftlet).appendingPathComponent("Contents/Info.plist")
+            var manifest = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: path), format: nil) as? [String: Any])
+            if failure == "minimumHostBuild" { manifest["NearpaneMinimumHostBuild"] = 100 }
+            if failure == "maximumHostBuild" { manifest["NearpaneMaximumHostBuild"] = PublicReleasePreset.build }
+            if failure == "moduleID" { manifest["NearpaneModuleID"] = BuiltinCatalog.lyrics }
+            try PropertyListSerialization.data(fromPropertyList: manifest, format: .xml, options: 0).write(to: path, options: .atomic)
+        }
         let probe = ModuleInstallProbe()
         let upgraded = fixture.store(signature: { _, item in
             if item.id == BuiltinCatalog.screenshots, failure == "signature" { throw OfficialModuleError.signature }
@@ -133,6 +143,36 @@ struct OfficialModulesTests {
         #expect(!upgraded.isInstalled(BuiltinCatalog.screenshots))
         #expect(probe.fetches == 0)
         #expect(FileManager.default.fileExists(atPath: fixture.payload(fixture.riftlet).path))
+    }
+
+    @Test(arguments: [101, 103, 105, 107])
+    func compatibleLegacyResourcesRespectDeletionAndExplicitReinstallUsesCurrentCatalog(previousBuild: Int) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let original = fixture.store()
+        try await original.install(BuiltinCatalog.screenshots)
+        try fixture.markRiftletAsPublished(previousBuild)
+        // A deletion interrupted after recording intent leaves a complete,
+        // otherwise-compatible old package. Compatibility must not revive it.
+        try Data("removed\n".utf8).write(to: fixture.tombstone(fixture.riftlet), options: .atomic)
+        let probe = ModuleInstallProbe()
+        let upgraded = fixture.store(fetch: { url in
+            #expect(url == fixture.riftlet.url)
+            probe.fetched()
+            return try fixture.download(for: url)
+        })
+        await upgraded.prepare()
+        #expect(upgraded.state(BuiltinCatalog.screenshots) == .notInstalled)
+        #expect(!upgraded.permitsStart(BuiltinCatalog.screenshots) && probe.fetches == 0)
+
+        try await upgraded.install(BuiltinCatalog.screenshots)
+        #expect(probe.fetches == 1)
+        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: PublicReleasePreset.version))
+        #expect(upgraded.permitsStart(BuiltinCatalog.screenshots))
+        #expect(!FileManager.default.fileExists(atPath: fixture.tombstone(fixture.riftlet).path))
+        let receipt = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: fixture.receipt(fixture.riftlet))) as? [String: Any])
+        #expect(receipt["archiveSHA256"] as? String == fixture.riftlet.sha256)
+        #expect(receipt["version"] as? String == PublicReleasePreset.version)
     }
 
     @Test(arguments: [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots])
@@ -612,7 +652,19 @@ struct OfficialModulesTests {
         #expect(store.spacesWorker() == nil)
     }
 
-    @Test(arguments: [102, 103, 104, 105], ["verified", "missing", "wrongDigest", "wrongBuild", "inherited103"])
+    @Test(arguments: [107, 109, 110, 111, 112, 113])
+    func currentPublicCatalogsRemainValidAlongsideTheR4Preset(_ build: Int) throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let catalog = OfficialModuleCatalog(format: 1, hostBuild: build, modules: fixture.successorModules(build: build))
+        let valid = try catalog.validated(for: build)
+        #expect(valid.modules.count == 2)
+        #expect(valid.modules.allSatisfy { $0.version == (build == 107 ? "0.0.2" : "0.0.3") })
+        #expect(!valid.modules.contains { $0.id == BuiltinCatalog.desktop })
+        #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: PublicReleasePreset.r4Build) }
+    }
+
+    @Test(arguments: [102, 103, 104, 105, 107, 113], ["verified", "missing", "wrongDigest", "wrongBuild", "inherited103", "signature"])
     func r4UpgradesOnlyTheOriginalSignedPredecessorRiftlet(_ build: Int, _ scenario: String) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -622,6 +674,11 @@ struct OfficialModulesTests {
             fetch: { try fixture.download(for: $0) }, extract: ModuleInstallFixture.extractValidBundle)
         try await store.install(BuiltinCatalog.screenshots)
         if scenario == "inherited103" { try fixture.markRiftletAsPublished(103) }
+        let priorReceipt = try Data(contentsOf: fixture.receipt(fixture.riftlet))
+        let priorPayload = try Data(contentsOf: fixture.payload(fixture.riftlet))
+        let personal = fixture.userData.appendingPathComponent("retained-screenshot.png")
+        let personalBytes = Data([0x89, 0x50, 0x4e, 0x47, 9, 8, 7])
+        try personalBytes.write(to: personal)
         let migration = fixture.bundled.deletingLastPathComponent().appendingPathComponent("UpgradeModules")
         try FileManager.default.createDirectory(at: migration, withIntermediateDirectories: false)
         let next = fixture.successorModules()
@@ -630,17 +687,29 @@ struct OfficialModulesTests {
         let bytes = try JSONEncoder().encode(previous)
         let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         if scenario != "missing" { try bytes.write(to: migration.appendingPathComponent("PredecessorOfficialModules.json")) }
-        let trusted = scenario == "verified" || (scenario == "inherited103" && build == 105)
+        // 113 is a supported donor identity, but historical R4 108 cannot
+        // downgrade it. Once a newer successor is reviewed, the same fixture
+        // verifies its offline migration without hard-coding that future build.
+        let trusted = build < PublicReleasePreset.r4Build && (scenario == "verified" ||
+            (scenario == "inherited103" && [105, 107, 113].contains(build)))
         try fixture.archiveBytes.write(to: migration.appendingPathComponent(next[1].archiveName))
         let updated = OfficialModuleStore(root: fixture.root, catalog: catalog, hostBuild: PublicReleasePreset.r4Build,
             bundledDirectory: fixture.bundled, predecessor: (scenario == "wrongBuild" ? 101 : build, scenario == "wrongDigest" ? String(repeating: "0", count: 64) : hash),
-            verifySignature: { _, _ in },
+            verifySignature: { _, artifact in
+                if scenario == "signature", artifact.id == BuiltinCatalog.screenshots {
+                    throw OfficialModuleError.signature
+                }
+            },
             fetch: { _ in throw OfficialModuleError.unavailable }, extract: ModuleInstallFixture.extractValidBundle)
         await updated.prepare()
         let receipt = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: fixture.receipt(next[1]))) as? [String: Any])
-        #expect(receipt["version"] as? String == (trusted ? "0.1.0" : "0.0.1"))
+        let oldReceipt = try #require(try JSONSerialization.jsonObject(with: priorReceipt) as? [String: Any])
+        #expect(receipt["version"] as? String == (trusted ? PublicReleasePreset.r4Version : oldReceipt["version"] as? String))
         #expect(updated.isInstalled(BuiltinCatalog.screenshots) == trusted)
         #expect(updated.state(BuiltinCatalog.desktop) == .notInstalled)
+        #expect(try Data(contentsOf: personal) == personalBytes)
+        #expect(try Data(contentsOf: fixture.payload(fixture.riftlet)) == priorPayload)
+        if !trusted { #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == priorReceipt) }
     }
 
     @Test func qualificationStagesAnAuthenticatedWorkerInANewProfileWithoutGrantingStart() async throws {
@@ -780,6 +849,22 @@ struct OfficialModulesTests {
 private struct ModuleInstallFixture: Sendable {
     static let published101SHA = "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
     static let published103SHA = "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464"
+    static let published105SHA = "d589fc39f477cc23892131265f8b6132c6bebdfadbaabe292d0f4564fc97db44"
+    static func publishedSHA(_ build: Int) -> String {
+        switch build {
+        case 101: published101SHA
+        case 103: published103SHA
+        case 105: published105SHA
+        default: "2f4da6c07785fa8da0b0d15ae32eb18fb26fd291f88d4ca89ebe63f6c4c2ef11"
+        }
+    }
+    static func publishedVersion(_ build: Int) -> String {
+        switch build {
+        case 101: "0.0.0"
+        case 103, 105: "0.0.1"
+        default: "0.0.2"
+        }
+    }
     let base: URL
     let root: URL
     let bundled: URL
@@ -807,10 +892,11 @@ private struct ModuleInstallFixture: Sendable {
         let sha = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         func artifact(music: Bool) -> OfficialModuleArtifact {
             let name = music ? "LyricTile" : "Riftlet"
-            let archive = name + "-0.0.0.zip"
+            let slug = music ? "lyrics" : "riftlet"
+            let archive = "Nearpane-\(PublicReleasePreset.version)-\(PublicReleasePreset.build)-\(slug).zip"
             let releaseTag = "nearpane-modules-\(PublicReleasePreset.version)-\(PublicReleasePreset.build)"
             return .init(id: music ? BuiltinCatalog.lyrics : BuiltinCatalog.screenshots,
-                         bundleIdentifier: "com.holdsnow.nearpane.module." + (music ? "lyrics" : "riftlet"),
+                         bundleIdentifier: "com.holdsnow.nearpane.module." + slug,
                          version: PublicReleasePreset.version, bundleName: name + ".nearmodule", archiveName: archive,
                          sha256: sha, byteCount: Int64(bytes.count),
                          url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/" + releaseTag + "/" + archive)!,
@@ -826,10 +912,12 @@ private struct ModuleInstallFixture: Sendable {
     }
 
     func successorModules(build: Int = PublicReleasePreset.r4Build) -> [OfficialModuleArtifact] {
-        let version = build < PublicReleasePreset.r4Build ? "0.0.1" : "0.1.0"
+        let isR4 = build == PublicReleasePreset.r4Build
+        let version = isR4 ? PublicReleasePreset.r4Version :
+            (build == 101 ? "0.0.0" : (build <= 105 ? "0.0.1" : (build == 107 ? "0.0.2" : "0.0.3")))
         let definitions = [(BuiltinCatalog.lyrics, "lyrics", "LyricTile"), (BuiltinCatalog.screenshots, "riftlet", "Riftlet"),
                            (BuiltinCatalog.desktop, "spaces", "Spaces")]
-        return definitions.prefix(build < PublicReleasePreset.r4Build ? 2 : 3).map { id, slug, name in
+        return definitions.prefix(isR4 ? 3 : 2).map { id, slug, name in
             let archive = "Nearpane-\(version)-\(build)-" + slug + ".zip"
             return OfficialModuleArtifact(id: id, bundleIdentifier: "com.holdsnow.nearpane.module." + slug,
                 version: version, bundleName: name + ".nearmodule", archiveName: archive,
@@ -869,18 +957,21 @@ private struct ModuleInstallFixture: Sendable {
         return file
     }
 
-    /// Signature verification remains injected; this models on-disk 101/103
+    /// Signature verification remains injected; this models on-disk 101/103/105
     /// identity for upgrade routing, not a real signed release artifact.
     func markRiftletAsPublished(_ build: Int, sha: String? = nil, version: String? = nil) throws {
-        try #require([101, 103].contains(build))
-        let sha = sha ?? (build == 101 ? Self.published101SHA : Self.published103SHA)
-        let version = version ?? (build == 101 ? "0.0.0" : "0.0.1")
+        try #require([101, 103, 105, 107].contains(build))
+        let sha = sha ?? Self.publishedSHA(build)
+        let version = version ?? Self.publishedVersion(build)
         var saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: receipt(riftlet))) as? [String: Any])
         saved["archiveSHA256"] = sha; saved["version"] = version
         try JSONSerialization.data(withJSONObject: saved).write(to: receipt(riftlet), options: .atomic)
         let info = installed(riftlet).appendingPathComponent("Contents/Info.plist")
         var manifest = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: info), format: nil) as? [String: Any])
         manifest["CFBundleShortVersionString"] = version
+        manifest["CFBundleVersion"] = String(build)
+        manifest["NearpaneMinimumHostBuild"] = build
+        manifest["NearpaneMaximumHostBuild"] = build
         try PropertyListSerialization.data(fromPropertyList: manifest, format: .xml, options: 0).write(to: info, options: .atomic)
     }
 
@@ -892,7 +983,9 @@ private struct ModuleInstallFixture: Sendable {
         try FileManager.default.createDirectory(at: required.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("test resource".utf8).write(to: required)
         try Data(contentsOf: archive).write(to: resources.appendingPathComponent("payload.bin"))
-        let info = ["CFBundleIdentifier": item.bundleIdentifier, "CFBundleShortVersionString": item.version]
+        let info: [String: Any] = ["CFBundleIdentifier": item.bundleIdentifier, "CFBundleShortVersionString": item.version,
+            "CFBundleVersion": String(item.minimumHostBuild), "NearpaneModuleID": item.id,
+            "NearpaneMinimumHostBuild": item.minimumHostBuild, "NearpaneMaximumHostBuild": item.maximumHostBuild]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
     }
 

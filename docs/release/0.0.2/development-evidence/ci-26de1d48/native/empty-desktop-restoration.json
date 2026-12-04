@@ -1,0 +1,51 @@
+{
+  "applications" : [
+    {
+      "currentlyHidden" : false,
+      "eligibleForTemporaryHide" : true,
+      "hiddenObservedAfterRequest" : true,
+      "hideAccepted" : false,
+      "hideRequested" : true,
+      "originallyHidden" : false,
+      "pid" : 364,
+      "restorationOwed" : true,
+      "restoreAccepted" : false,
+      "restoreRequestCount" : 1,
+      "restoreRequested" : true,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : false,
+      "eligibleForTemporaryHide" : false,
+      "hiddenObservedAfterRequest" : false,
+      "hideAccepted" : false,
+      "hideRequested" : false,
+      "originallyHidden" : false,
+      "pid" : 28200,
+      "restorationOwed" : false,
+      "restoreAccepted" : false,
+      "restoreRequestCount" : 0,
+      "restoreRequested" : false,
+      "terminated" : false
+    },
+    {
+      "currentlyHidden" : false,
+      "eligibleForTemporaryHide" : false,
+      "hiddenObservedAfterRequest" : false,
+      "hideAccepted" : false,
+      "hideRequested" : false,
+      "originallyHidden" : false,
+      "pid" : 28204,
+      "restorationOwed" : false,
+      "restoreAccepted" : false,
+      "restoreRequestCount" : 0,
+      "restoreRequested" : false,
+      "terminated" : false
+    }
+  ],
+  "restoredOrTerminated" : true,
+  "restoreRequested" : true,
+  "schema" : 2,
+  "scope" : "Original-visible applications on the retained NSRunningApplication instances for which this trial issued hide, regardless of synchronous Bool returns; no process was quit or relaunched",
+  "visibilityVerifiedAcrossRunLoopTurns" : true
+}

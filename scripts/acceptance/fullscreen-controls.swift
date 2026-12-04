@@ -55,7 +55,7 @@ func box(_ e:AXUIElement)->CGRect? {
 // foreground witness, its process generation, the secondary display and a deadline.
 func verifyLiveWitness() {
     guard a.count == 10 else { return }
-    guard ["read", "np.fullscreen.open.workspace", "np.fullscreen.open.voice", "np.fullscreen.close"].contains(a[3]),
+    guard ["read", "np.fullscreen.open.workspace", "np.fullscreen.open.voice", "np.fullscreen.open.capture", "np.fullscreen.open.lyrics", "np.fullscreen.open.notes", "np.fullscreen.open.clock", "np.fullscreen.close"].contains(a[3]),
           let witness = Int32(a[4]), let launch = UInt64(a[5]), let number = UInt32(a[6]),
           let run = UUID(uuidString: a[7]), let display = UUID(uuidString: a[8]),
           let until = Double(a[9]), until.isFinite, until > ProcessInfo.processInfo.systemUptime,
@@ -220,6 +220,7 @@ if a[3] == "read-appearance" {
 }
 
 let commands = ["np.fullscreen.open.workspace": "AXPress", "np.fullscreen.open.voice": "AXPress", "np.fullscreen.open.capture": "AXPress",
+                "np.fullscreen.open.lyrics": "AXPress", "np.fullscreen.open.notes": "AXPress", "np.fullscreen.open.clock": "AXPress",
                 "np.fullscreen.close": "AXPress", "np.fullscreen.move": "AXDecrement"]
 let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
 guard front != nil, front != pid else { stop("test panel stole foreground") }
@@ -243,6 +244,11 @@ if command == "read" {
     print(String(decoding:try JSONSerialization.data(withJSONObject:receipt),as:UTF8.self))
 } else {
     guard let action = commands[command] else { stop("unsupported control") }
+    if a.count == 10, ["np.fullscreen.open.capture", "np.fullscreen.open.lyrics", "np.fullscreen.open.notes", "np.fullscreen.open.clock"].contains(command) {
+        // V2.4 entries only reveal existing boards. The old standalone capture
+        // button started a picker and is outside this observation-only grant.
+        guard known.contains("np.fullscreen.rail") else { stop("module entry is not the shared V2.4 rail") }
+    }
     let controls = nodes.filter { string($0,"AXIdentifier") == command }
     guard controls.count == 1, let control = controls.first, let frame = box(control), !frame.isEmpty,
           rect.contains(frame) else { stop("no unique control inside panel: " + command) }

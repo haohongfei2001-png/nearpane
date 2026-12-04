@@ -1,0 +1,29 @@
+{
+  "actionUptime": 1112874.7867074583,
+  "axError": 0,
+  "bounds": [
+    275,
+    149,
+    920,
+    692
+  ],
+  "bundleID": "com.holdsnow.nearpane.alpha",
+  "bundlePath": "/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app",
+  "command": "press",
+  "controlBounds": [
+    651.5,
+    611,
+    44,
+    20
+  ],
+  "description": "",
+  "identifier": "settings-public-boundary-enabled",
+  "issued": true,
+  "ok": true,
+  "pid": 27969,
+  "processBirth": 1796149615226155,
+  "role": "AXCheckBox",
+  "schema": 1,
+  "uptime": 1112874.7197276251,
+  "windowID": 133269
+}

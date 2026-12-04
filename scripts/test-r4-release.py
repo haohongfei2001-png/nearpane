@@ -22,6 +22,17 @@ with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
 
 
 class SuccessorTests(unittest.TestCase):
+    @staticmethod
+    def predecessor_catalog(version, build):
+        modules = []
+        for slug, identifier, bundle, bundled in release.MODULES[:2]:
+            archive = f"Nearpane-{version}-{build}-{slug}.zip"
+            modules.append(dict(id=identifier, bundleName=bundle, preinstalled=bundled, teamID=release.TEAM,
+                bundleIdentifier="com.holdsnow.nearpane.module." + slug, archiveName=archive, minimumHostBuild=build,
+                maximumHostBuild=build, version=version, sha256="1" * 64, byteCount=64,
+                url=f"https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-{version}-{build}/" + archive))
+        return dict(format=1, hostBuild=build, modules=modules)
+
     def test_engineering_signing_clears_runtime_without_weakening_distribution(self):
         identity = "1" * 40
         listing = f'  1) {identity} "Developer ID Application: Fixture ({release.TEAM})"'
@@ -128,7 +139,7 @@ class SuccessorTests(unittest.TestCase):
         self.assertEqual([m[0] for m in release.MODULES if m[3]], ["lyrics"])
         self.assertIn("NearpaneSpacesEngine", release.FORBIDDEN_HELPERS)
         self.assertEqual({name for name, _ in release.R4_HOST_HELPERS}, {"NearpaneSpaceAction", "NearpaneCornerGuardian"})
-        self.assertNotEqual(release.MODULE_TAG, release.PUBLISHED_MODULES["moduleTag"])
+        self.assertNotEqual(release.MODULE_TAG, release.PUBLISHED_MODULES_101["moduleTag"])
         self.assertFalse(release.requires_published_riftlet())
 
     def test_trackpad_gate_binds_round_trips_to_the_signed_candidate(self):
@@ -208,22 +219,51 @@ class SuccessorTests(unittest.TestCase):
                 release.validate_pin(invalid)
 
     def test_predecessor_seals_follow_actual_host_and_reject_module_or_track_substitution(self):
-        for build in (102, 103, 104):
-            modules = []
-            for slug, identifier, bundle, bundled in release.MODULES[:2]:
-                archive = f"Nearpane-0.0.1-{build}-{slug}.zip"
-                modules.append(dict(id=identifier, bundleName=bundle, preinstalled=bundled, teamID=release.TEAM,
-                    bundleIdentifier="com.holdsnow.nearpane.module." + slug, archiveName=archive, minimumHostBuild=build,
-                    maximumHostBuild=build, version="0.0.1", sha256="1" * 64, byteCount=64,
-                    url=f"https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-{build}/" + archive))
-            previous = dict(format=1, hostBuild=build, modules=modules)
-            release.previous_catalog(json.dumps(previous).encode(), "0.0.1", build)
-            with self.assertRaises(ValueError):
-                release.previous_catalog(json.dumps(previous).encode(), "0.0.1", build + 1)
-            for changes in ({"url": "https://example.invalid/file"}, {"version": "0.1.0"}, {"sha256": ""},
-                            {"teamID": ""}, {"maximumHostBuild": build + 1}, {"archiveName": "../other.zip"}):
+        # This local test successor is deliberately newer than 113. It does not
+        # reserve a release build or make the historical R4 108 a valid update.
+        with patch.object(release, "BUILD", 114):
+            for version, build in (("0.0.0", 101), ("0.0.1", 102), ("0.0.1", 103), ("0.0.1", 104),
+                                   ("0.0.1", 105), ("0.0.2", 107), ("0.0.3", 113)):
+                previous = self.predecessor_catalog(version, build)
+                modules = previous["modules"]
+                release.previous_catalog(json.dumps(previous).encode(), version, build)
                 with self.assertRaises(ValueError):
-                    release.previous_catalog(json.dumps(dict(previous, modules=[modules[0], dict(modules[1], **changes)])).encode(), "0.0.1", build)
+                    release.previous_catalog(json.dumps(previous).encode(), version, build + 1)
+                for changes in ({"url": "https://example.invalid/file"}, {"version": "0.1.0"}, {"sha256": ""},
+                                {"teamID": ""}, {"maximumHostBuild": build + 1}, {"archiveName": "../other.zip"}):
+                    with self.assertRaises(ValueError):
+                        release.previous_catalog(json.dumps(dict(previous, modules=[modules[0], dict(modules[1], **changes)])).encode(), version, build)
+        raw = json.dumps(self.predecessor_catalog("0.0.3", 113)).encode()
+        for build in (108, 113):
+            with patch.object(release, "BUILD", build), self.assertRaises(ValueError):
+                release.previous_catalog(raw, "0.0.3", 113)
+
+    def test_predecessor_host_keeps_signature_source_and_original_catalog_binding(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            app = Path(temporary) / "Nearpane.app"
+            catalog = app / "Contents/Resources/OfficialModules.json"
+            catalog.parent.mkdir(parents=True)
+            raw = json.dumps(self.predecessor_catalog("0.0.3", 113)).encode()
+            catalog.write_bytes(raw)
+            metadata = dict(CFBundleIdentifier=release.HOST_ID, CFBundleVersion="113", CFBundleShortVersionString="0.0.3",
+                            NearpaneReleasePreset="0.0.3", NearpaneSourceState="clean", NearpaneSourceRevision="a" * 40)
+            with patch.object(release, "BUILD", 114), patch.object(release, "info", return_value=metadata), \
+                    patch.object(release, "cmd") as command, patch.object(release, "bundle_signature") as signature:
+                copied, pin = release.read_predecessor(app)
+                self.assertEqual(copied, raw)
+                self.assertEqual(pin, dict(version="0.0.3", build=113, sourceRevision="a" * 40,
+                                           catalogSHA256=release.hashlib.sha256(raw).hexdigest()))
+                self.assertEqual(signature.call_count, 2)
+                signature.assert_called_with(app, release.HOST_ID, distribution=True)
+                command.assert_called_once_with("xcrun", "stapler", "validate", app)
+                for changes in ({"NearpaneSourceState": "dirty"}, {"NearpaneSourceRevision": ""},
+                                {"NearpaneReleasePreset": "0.0.2"}, {"CFBundleIdentifier": "foreign.host"},
+                                {"CFBundleVersion": "115"}):
+                    with patch.object(release, "info", return_value=dict(metadata, **changes)), self.assertRaises(ValueError):
+                        release.read_predecessor(app)
+                signature.side_effect = ValueError("Invalid Developer ID signature")
+                with self.assertRaisesRegex(ValueError, "signature"):
+                    release.read_predecessor(app)
 
     def test_freeze_reads_published_feed_main_and_immutable_pending_manifest_and_rejects_ties(self):
         import plistlib
@@ -270,8 +310,11 @@ class SuccessorTests(unittest.TestCase):
         pending = dict(source="pendingHost", version="0.0.2", build=107)
         v.verify_predecessor(dict(live, sources=rows + [pending]), pin)
         for publication in ("publicWebsite", "publicFeed"):
-            with self.assertRaisesRegex(ValueError, "published predecessor"):
-                v.verify_predecessor(dict(live, sources=rows + [dict(pending, source=publication)]), pin)
+            published = dict(pending, source=publication, releaseSourceRevision="c" * 40)
+            inventory = dict(live, sources=rows + [published])
+            with self.assertRaises(ValueError):
+                v.verify_predecessor(inventory, pin)
+            v.verify_predecessor(inventory, dict(version="0.0.2", build=107, sourceRevision="c" * 40))
         with self.assertRaises(ValueError):
             v.verify_predecessor(live, dict(version="0.0.1", build=102))
         rows[0] = dict(source="publicFeed", version="0.0.1", build=103)
@@ -285,6 +328,30 @@ class SuccessorTests(unittest.TestCase):
         rows[1]["build"] = release.BUILD
         with self.assertRaises(ValueError):
             v.verify_predecessor(live, pin, measured_revision="a" * 40)
+
+    def test_current_predecessor_accepts_feed_history_but_rejects_stale_wrong_or_nonincreasing_donors(self):
+        v = release.release_versions
+        rows = [dict(source="publicFeed", version=version, build=build)
+                for version, build in (("0.0.0", 101), ("0.0.1", 105), ("0.0.2", 107), ("0.0.3", 113))]
+        rows += [dict(source="publicWebsite", version="0.0.3", build=113, releaseSourceRevision="c" * 40),
+                 dict(source="mainHost", version="0.0.3", build=113)]
+        live = dict(version="0.1.0", build=114, sources=rows)
+        pin = dict(version="0.0.3", build=113, sourceRevision="c" * 40)
+        v.verify_predecessor(live, pin)
+        for wrong in (None, dict(version="0.0.2", build=107), dict(pin, sourceRevision="d" * 40),
+                      dict(pin, version="0.0.2"), dict(pin, build=112), dict(pin, build=114)):
+            with self.assertRaises(ValueError):
+                v.verify_predecessor(live, wrong)
+        for build in (108, 113):
+            with self.assertRaises(ValueError):
+                v.verify_predecessor(dict(live, build=build), pin)
+        # The signed 113 Host can be a reviewed donor while the website still
+        # serves 107. The inventory must actually contain that Host identity.
+        prior_live = dict(live, sources=[r for r in rows if r["source"] == "mainHost" or r["build"] <= 107])
+        v.verify_predecessor(prior_live, pin)
+        unknown = dict(source="publicFeed", version="0.0.4", build=112)
+        with self.assertRaises(ValueError):
+            v.verify_predecessor(dict(live, sources=rows + [unknown]), pin)
 
     def test_signed_host_must_launch_and_refuse_both_unqualified_operations(self):
         app = Path("/candidate/Nearpane.app")

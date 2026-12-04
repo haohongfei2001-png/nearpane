@@ -1,0 +1,178 @@
+{
+  "format": 1,
+  "kind": "PUBLIC_RESOURCE_COMPATIBILITY_READBACK",
+  "observedAtUTC": "2026-12-01T11:22:33.854608+00:00",
+  "decision": "MATCH_WITHIN_REVIEWED_RESOURCE_SCOPE",
+  "scope": "Immutable public Riftlet 101/103/105 resource ZIP comparison against each other and the current Host resource lock; source evidence for build 107 installed-module compatibility, not 0.0.2 release acceptance.",
+  "checkoutRevisionAtReview": "0ad7defd325907f52ba817d49a5eac35ce065a5e",
+  "checkoutScope": "Current working tree; final 107 candidate source and artifact identity must be recorded separately.",
+  "archives": [
+    {
+      "build": 101,
+      "version": "0.0.0",
+      "archiveName": "Nearpane-0.0.0-101-riftlet.zip",
+      "archiveURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-riftlet.zip",
+      "archiveSHA256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+      "byteCount": 284533,
+      "archivePinMatched": true,
+      "originalManifest": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+        "CFBundleName": "Riftlet",
+        "CFBundlePackageType": "BNDL",
+        "CFBundleShortVersionString": "0.0.0",
+        "CFBundleVersion": "101",
+        "NearpaneModuleID": "com.holdsnow.nearpane.riftlet",
+        "NearpaneMinimumHostBuild": 101,
+        "NearpaneMaximumHostBuild": 101,
+        "LSMinimumSystemVersion": "26.0"
+      },
+      "resourceFileCount": 14,
+      "resourcesMapSHA256": "93e549fb70638cdf2110c87972e9e505d73202cad98896632adc91b981188231"
+    },
+    {
+      "build": 103,
+      "version": "0.0.1",
+      "archiveName": "Nearpane-0.0.1-103-riftlet.zip",
+      "archiveURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-103/Nearpane-0.0.1-103-riftlet.zip",
+      "archiveSHA256": "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464",
+      "byteCount": 284542,
+      "archivePinMatched": true,
+      "originalManifest": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+        "CFBundleName": "Riftlet",
+        "CFBundlePackageType": "BNDL",
+        "CFBundleShortVersionString": "0.0.1",
+        "CFBundleVersion": "103",
+        "NearpaneModuleID": "com.holdsnow.nearpane.riftlet",
+        "NearpaneMinimumHostBuild": 103,
+        "NearpaneMaximumHostBuild": 103,
+        "LSMinimumSystemVersion": "26.0"
+      },
+      "resourceFileCount": 14,
+      "resourcesMapSHA256": "93e549fb70638cdf2110c87972e9e505d73202cad98896632adc91b981188231"
+    },
+    {
+      "build": 105,
+      "version": "0.0.1",
+      "archiveName": "Nearpane-0.0.1-105-riftlet.zip",
+      "archiveURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-105/Nearpane-0.0.1-105-riftlet.zip",
+      "archiveSHA256": "d589fc39f477cc23892131265f8b6132c6bebdfadbaabe292d0f4564fc97db44",
+      "byteCount": 284541,
+      "archivePinMatched": true,
+      "originalManifest": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+        "CFBundleName": "Riftlet",
+        "CFBundlePackageType": "BNDL",
+        "CFBundleShortVersionString": "0.0.1",
+        "CFBundleVersion": "105",
+        "NearpaneModuleID": "com.holdsnow.nearpane.riftlet",
+        "NearpaneMinimumHostBuild": 105,
+        "NearpaneMaximumHostBuild": 105,
+        "LSMinimumSystemVersion": "26.0"
+      },
+      "resourceFileCount": 14,
+      "resourcesMapSHA256": "93e549fb70638cdf2110c87972e9e505d73202cad98896632adc91b981188231"
+    }
+  ],
+  "resourceMapsEqual": true,
+  "resourceMapEncoding": "UTF-8 JSON object from Contents/Resources-relative regular-file path to lowercase SHA-256; keys sorted, compact separators comma/colon, no terminal newline. Directory ZIP entries excluded.",
+  "sharedResourcesMap": {
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build57-observation-fingerprint.dat": "c691e6b7bd848bc8e1fb994aa9efd2dc7419b8b73549c0c1e31eb09499287e8a",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/chatgpt-web-20261027.js": "72a7f8174d5eefa3cdcbd466408ebd5a35d236e585bcfc14b330eb3a95bbf995",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build58-observation-fingerprint.dat": "d05979dfae4b702d907b1f7f50a6312f9d7c25a5c6b484ed493bbfd39d9f6fbb",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/legacy-web-observe.js": "9a60f99e806289213e9df8bd9812337ebf58e334cd996679ef3a5de394805848",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build56-observation-fingerprint.dat": "ed470481df5373d0e702c87087785235d080fb75b85ea27f1e07408e0357ae52",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build59-observation-fingerprint.dat": "19677788b6a846b2868e0159d8467f9de37544a2ffc24bfd1676b499314580f5",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build60-observation-fingerprint.dat": "3b0e9863be0e542c816f7688f9a880e1a2811e979d33636a611fa8127b76fde6",
+    "Riftlet_RiftletAdapters.bundle/Contents/Resources/build61-observation-fingerprint.dat": "e11bbf207a9649b390944a6024409ba399a638924b0ff4210366c8e0cefdc9c6",
+    "Riftlet_RiftletAdapters.bundle/Contents/Info.plist": "c2f3a678873cd3d4a20bd5695405c9109c07549aca21451933d98cf03cfb819f",
+    "Upstream/riftlet/ThirdPartyNotices/Screenshoss/LICENSE": "ba6e7da08b1ae572908ac282b6ed1b5c2771ca7d619a9ad2bb173979e69df816",
+    "Upstream/riftlet/ThirdPartyNotices/Sukurini/LICENSE": "ef3e7d889124843952688376a12817992a6942190820005096ab71b17d703091",
+    "Upstream/riftlet/ThirdPartyNotices/Sukurini/NOTICE": "ab71755fa2afdb52fc3f4e773f595241d86b19778c6f93a90335021c84566721",
+    "Upstream/riftlet/ThirdPartyNotices/Tendedero/LICENSE": "03543f9ce9dddb3f7e06afcda9f62386d364c357f897ee0ee7ad5d0fdb6b483d",
+    "Upstream/riftlet/source.json": "ef444f08304ecd03eac8c8c77c560516566c8641fd2bfa5462a2ed769ce6adc8"
+  },
+  "currentResourceLock": {
+    "path": "Dependencies/domains.lock.json",
+    "sha256": "9f0e072c3baf60e553b4dd474321328e9b7cca2721243866db3771701f0a6776",
+    "repository": "haohongfei2001-png/Riftlet",
+    "commit": "51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f",
+    "treeSHA256": "26e7c95bb0e2b8588adacd7e97943be93b3d53e1f9b5890b82f5f9f082e05d83",
+    "adapterResourceCount": 8,
+    "adapterResourcesMatchAllThreeArchives": true,
+    "files": {
+      "Sources/RiftletAdapters/Resources/build56-observation-fingerprint.dat": {
+        "resourcePath": "Riftlet_RiftletAdapters.bundle/Contents/Resources/build56-observation-fingerprint.dat",
+        "expectedSHA256": "ed470481df5373d0e702c87087785235d080fb75b85ea27f1e07408e0357ae52",
+        "observedSHA256": "ed470481df5373d0e702c87087785235d080fb75b85ea27f1e07408e0357ae52",
+        "matches": true
+      },
+      "Sources/RiftletAdapters/Resources/build57-observation-fingerprint.dat": {
+        "resourcePath": "Riftlet_RiftletAdapters.bundle/Contents/Resources/build57-observation-fingerprint.dat",
+        "expectedSHA256": "c691e6b7bd848bc8e1fb994aa9efd2dc7419b8b73549c0c1e31eb09499287e8a",
+        "observedSHA256": "c691e6b7bd848bc8e1fb994aa9efd2dc7419b8b73549c0c1e31eb09499287e8a",
+        "matches": true
+      },
+      "Sources/RiftletAdapters/Resources/build58-observation-fingerprint.dat": {
+        "resourcePath": "Riftlet_RiftletAdapters.bundle/Contents/Resources/build58-observation-fingerprint.dat",
+        "expectedSHA256": "d05979dfae4b702d907b1f7f50a6312f9d7c25a5c6b484ed493bbfd39d9f6fbb",
+        "observedSHA256": "d05979dfae4b702d907b1f7f50a6312f9d7c25a5c6b484ed493bbfd39d9f6fbb",
+        "matches": true
+      },
+      "Sources/RiftletAdapters/Resources/build59-observation-fingerprint.dat": {
+        "resourcePath": "Riftlet_RiftletAdapters.bundle/Contents/Resources/build59-observation-fingerprint.dat",
+        "expectedSHA256": "19677788b6a846b2868e0159d8467f9de37544a2ffc24bfd1676b499314580f5",
+        "observedSHA256": "19677788b6a846b2868e0159d8467f9de37544a2ffc24bfd1676b499314580f5",
+        "matches": true
+      },
+      "Sources/RiftletAdapters/Resources/build60-observation-fingerprint.dat": {
+        "resourcePath": "Riftlet_RiftletAdapters.bundle/Contents/Resources/build60-observation-fingerprint.dat",
+        "expectedSHA256": "3b0e9863be0e542c816f7688f9a880e1a2811e979d33636a611fa8127b76fde6",
+        "observedSHA256": "3b0e9863be0e542c816f7688f9a880e1a2811e979d33636a611fa8127b76fde6",
+        "matches": true
+      },
+      "Sources/RiftletAdapters/Resources/build61-observation-fingerprint.dat": {
+        "resourcePath": "Riftlet_RiftletAdapters.bundle/Contents/Resources/build61-observation-fingerprint.dat",
+        "expectedSHA256": "e11bbf207a9649b390944a6024409ba399a638924b0ff4210366c8e0cefdc9c6",
+        "observedSHA256": "e11bbf207a9649b390944a6024409ba399a638924b0ff4210366c8e0cefdc9c6",
+        "matches": true
+      },
+      "Sources/RiftletAdapters/Resources/chatgpt-web-20261027.js": {
+        "resourcePath": "Riftlet_RiftletAdapters.bundle/Contents/Resources/chatgpt-web-20261027.js",
+        "expectedSHA256": "72a7f8174d5eefa3cdcbd466408ebd5a35d236e585bcfc14b330eb3a95bbf995",
+        "observedSHA256": "72a7f8174d5eefa3cdcbd466408ebd5a35d236e585bcfc14b330eb3a95bbf995",
+        "matches": true
+      },
+      "Sources/RiftletAdapters/Resources/legacy-web-observe.js": {
+        "resourcePath": "Riftlet_RiftletAdapters.bundle/Contents/Resources/legacy-web-observe.js",
+        "expectedSHA256": "9a60f99e806289213e9df8bd9812337ebf58e334cd996679ef3a5de394805848",
+        "observedSHA256": "9a60f99e806289213e9df8bd9812337ebf58e334cd996679ef3a5de394805848",
+        "matches": true
+      }
+    },
+    "upstreamSourceReceiptEqualsCurrentSourceReceipt": true,
+    "sourceReceiptComparison": "Decoded Upstream/riftlet/source.json equals scripts/domain_resources.py source_receipt(current riftlet pin). This comparison is semantic JSON equality; raw byte equality is established separately across the three published archives."
+  },
+  "method": [
+    "Downloaded the complete three immutable GitHub release URLs anonymously into a task-owned review directory.",
+    "Matched complete ZIP bytes and byte count to the reviewed release pins, read original Info.plist without extraction or rewriting, and verified ZIP CRCs.",
+    "Hashed each of the fourteen Contents/Resources files and compared the entire relative-path/hash mappings across 101, 103 and 105.",
+    "Matched all eight adapter payload files to the current dependency lock and compared the public upstream source receipt to the current packaging input."
+  ],
+  "compatibilityBoundary": {
+    "hostBuild": 107,
+    "hostVersion": "0.0.2",
+    "alreadyInstalledOnly": true,
+    "legacyManifestHostBoundsRemainOriginal": true,
+    "newInstallOrReinstallUsesCurrent107Catalog": true,
+    "existingReceiptManifestAndResourceBytesAreNotRewritten": true,
+    "signatureAndManifestChecksRemainRequiredAtEveryStart": true,
+    "deletionTombstonesRemainAuthoritative": true
+  },
+  "notPerformed": [
+    "No macOS codesign, notarization, Gatekeeper or live module-start validation was executed by this comparison. Published historical signing assertions remain in their original release receipts.",
+    "No 107 module archive has been downloaded or compared here. Recheck final 107 resource identity when the exact signed candidate is available.",
+    "No claim that host-compiled capture/warehouse code is unchanged. Those changes are outside this resource-only ZIP and require their own 0.0.2 tests.",
+    "No user profile, screenshot library, lyric body or personal input file was read."
+  ]
+}

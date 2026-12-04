@@ -1,0 +1,20 @@
+{
+  "scope": "Restore original Music state and normal Host quit after real signed fullscreen failure",
+  "musicContextExactlyPreserved": true,
+  "musicPaused": "paused",
+  "positionSeconds": 52.907001495361,
+  "musicOrdinaryWindowClosed": true,
+  "hostQuitIssued": true,
+  "hostQuitRawAccepted": true,
+  "originalHostPIDGone": true,
+  "profileWriterReleased": true,
+  "boundaryStillDisabled": true,
+  "journal": {
+    "format": 1,
+    "windows": []
+  },
+  "stageManagerReadReturnCode": 0,
+  "stageManagerGloballyEnabled": "1",
+  "configurationBytesUnchanged": true,
+  "finishedUnix": 1796149023.315487
+}

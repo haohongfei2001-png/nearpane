@@ -45,7 +45,7 @@ import RiftletCore
             try await Task.sleep(for: .milliseconds(10))
         }
         try #require(tray.connected, "Enabling the official product must connect without a separate reconnect action")
-        #expect(tray.issue == nil && !tray.collectionEnabled && !tray.mayAttach)
+        #expect(tray.issue == nil && !tray.collectionEnabled && tray.savedAttachmentConsent)
         let firstSession = try #require(tray.archiveSession)
         #expect(try await tray.archivePage(offset: 0, session: firstSession).entries.isEmpty)
         #expect(FileManager.default.fileExists(atPath: database.path))
@@ -62,7 +62,7 @@ import RiftletCore
         }
         try #require(tray.connected, "Re-enabling must reopen the original library without a separate reconnect action")
         #expect(tray.archiveSession != firstSession && tray.issue == nil)
-        #expect(!tray.collectionEnabled && !tray.mayAttach)
+        #expect(!tray.collectionEnabled && tray.savedAttachmentConsent)
         tray.stop(); await tray.finishStopping()
         let restored = try ExistingLibrary.open(root)
         #expect(try await restored.store.checkpoint(for: "release-lifecycle") == Data("retained-through-disable".utf8))
@@ -141,5 +141,78 @@ import RiftletCore
         #expect(!FileManager.default.fileExists(atPath: unavailableResources.path))
         #expect(try await saved.store.checkpoint(for: "retained-content") == Data("personal-history".utf8))
         tray.closeArchive(); await tray.finishStopping()
+    }
+
+    @Test func archiveRestoreUsesTheSavedDeadlineAndRechecksItBeforeExecution() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        var now = base.addingTimeInterval(20)
+        var selected: [AssetRecord] = []
+        for index in 0..<3 {
+            let imported = index == 0 ? base.addingTimeInterval(-20) : base
+            let image = ImportedAsset(sourceKey: "restore-\(index)", fileName: "restore-\(index).png",
+                sha256: String(repeating: "a", count: 64), byteCount: 10, pixelWidth: 10, pixelHeight: 10,
+                mediaType: "image/png", firstSeenAt: imported, importedAt: imported, origin: .synthetic)
+            let row = try await store.importAsset(image)
+            let ticket = try await store.beginTraySelection(assetID: row.id, expectedRevision: row.visibilityRevision, fromHistory: false)
+            await store.endTraySelection(ticket)
+            selected.append(try #require(try await store.asset(id: row.id)))
+        }
+        try TrayDisplayPreferences(screenshotSeconds: 30).save(in: root)
+        func makeModule() -> TrayModule {
+            let module = TrayModule { change, report in
+                TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                    pin: { Issue.record("Archive restoration attempted target input"); throw LibraryError.incompatible },
+                    permission: { _, _ in .denied }, notify: change, report: report)
+            }
+            module.visibilityNow = { now }
+            return module
+        }
+        let expired = selected[0], recent = selected[1], expiring = selected[2]
+        let passive = makeModule()
+        await passive.openArchive()
+        let archiveSession = try #require(passive.archiveSession)
+        #expect(!passive.active && !passive.connected && !passive.collectionEnabled)
+        // This image is older than the saved 30s period, but younger than the
+        // default 120s. A fresh archive-only owner must read the saved setting.
+        #expect(await passive.archiveRestoration(expired, session: archiveSession) == nil)
+        #expect(!(await passive.restoreArchiveImage(expired, session: archiveSession, confirmedRecovery: false)))
+        #expect(try await store.asset(id: expired.id)?.visibilityRevision == expired.visibilityRevision)
+        #expect(await passive.archiveRestoration(recent, session: archiveSession) == "恢复到托盘")
+        passive.closeArchive(); await passive.finishStopping()
+
+        let active = makeModule()
+        try active.start(); await active.connect()
+        defer { active.stop() }
+        let session = try #require(active.archiveSession)
+        #expect(await active.restoreArchiveImage(recent, session: session, confirmedRecovery: false))
+        #expect(active.visibleIDs == [recent.id])
+        #expect(try await store.asset(id: recent.id)?.image.importedAt == recent.image.importedAt)
+        #expect(await active.archiveRestoration(expiring, session: session) == "恢复到托盘")
+        now = base.addingTimeInterval(30)
+        // The old detail can still hold an offered action when the deadline
+        // passes. Executing it must neither mutate visibility nor claim success.
+        #expect(!(await active.restoreArchiveImage(expiring, session: session, confirmedRecovery: false)))
+        #expect(await active.archiveRestoration(expiring, session: session) == nil)
+        #expect(try await store.asset(id: expiring.id)?.visibilityRevision == expiring.visibilityRevision)
+        active.recomputeVisibleScreenshots()
+        #expect(active.visibleIDs.isEmpty && active.warehouseRows.count == 3)
+        let after = try await store.assets(includeUsed: true)
+        #expect(after.map(\.sequence) == selected.map(\.sequence))
+        #expect(after.map(\.image.importedAt) == selected.map(\.image.importedAt))
+        active.stop(); await active.finishStopping()
+
+        let malformed = Data("invalid-settings".utf8)
+        let settings = root.appendingPathComponent(TrayDisplayPreferences.filename)
+        try malformed.write(to: settings)
+        let readable = makeModule()
+        await readable.openArchive()
+        let readableSession = try #require(readable.archiveSession)
+        #expect(try await readable.archivePage(offset: 0, session: readableSession).entries.count == 3)
+        #expect(!readable.active && !readable.connected && !readable.collectionEnabled)
+        #expect(try Data(contentsOf: settings) == malformed)
+        readable.closeArchive(); await readable.finishStopping()
     }
 }

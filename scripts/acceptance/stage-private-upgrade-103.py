@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Stage reviewed private-feed helpers for an explicit 103/104/105 candidate. Never sign, upload, launch or touch profiles.
+"""Stage reviewed private-feed helpers for an explicit version/build pair. Never sign, upload, launch or touch profiles.
 
 Default is read-only. --stage writes only a new private helper directory and its
 command plan. The operator separately runs the reviewed commands on the Mac.
+The enrolled predecessor is private build 100; this is not a 105-to-107 trial.
 """
 import argparse
 import ast
@@ -23,6 +24,7 @@ PINS = {
     "build100-update-baseline.py": "223aae38a2a0c6c213d5b103fc1ce863a8192afc5a1f57d0888482869713743f",
 }
 ACCEPTANCE = Path("/private/tmp/nearpane-auto-update-20261129/acceptance")
+TARGETS = frozenset({("0.0.1", 103), ("0.0.1", 104), ("0.0.1", 105), ("0.0.2", 107)})
 
 
 def require(ok, reason):
@@ -38,15 +40,16 @@ def sha(path):
         return digest.hexdigest()
 
 
-def adapt(name, raw, target_build=103, *, r4_version=None):
+def adapt(name, raw, target_build=103, target_version="0.0.1", *, r4_version=None):
     if r4_version is None:
-        require(target_build in (103, 104, 105), "Unreviewed target build")
+        require((target_version, target_build) in TARGETS, "Unreviewed target version/build pair")
     else:
         import sys
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         from r4_release_versions import reviewed_preset
         require((r4_version, target_build) == reviewed_preset(Path(__file__).resolve().parents[2]), "Unreviewed R4 target")
-    version = r4_version or "0.0.1"
+        require(target_version in ("0.0.1", r4_version), "Conflicting target versions")
+        target_version = r4_version
     require(hashlib.sha256(raw).hexdigest() == PINS[name], "Legacy helper differs: " + name)
     if name == "build100-update-baseline.py":
         return None  # The original enrolled, compiled predecessor stays unchanged.
@@ -61,9 +64,9 @@ def adapt(name, raw, target_build=103, *, r4_version=None):
             except (SyntaxError, ValueError):
                 value = None
             if value in ("0.0.0", "101"):
-                replacement = repr({"0.0.0": version, "101": str(target_build)}[value])
+                replacement = repr({"0.0.0": target_version, "101": str(target_build)}[value])
             elif isinstance(value, str) and "0.0.0 (101)" in value:
-                replacement = repr(value.replace("0.0.0 (101)", f"{version} ({target_build})"))
+                replacement = repr(value.replace("0.0.0 (101)", f"{target_version} ({target_build})"))
         if replacement is not None:
             token = token._replace(string=replacement)
             changed += 1
@@ -75,25 +78,26 @@ def adapt(name, raw, target_build=103, *, r4_version=None):
 
 
 def plan(args):
-    target_build = args.target_build
+    target_build, target_version = args.target_build, args.target_version
+    require((target_version, target_build) in TARGETS, "Unreviewed target version/build pair")
     candidate, legacy, output = args.candidate.resolve(strict=True), args.legacy_acceptance.resolve(strict=True), args.output.absolute()
     require(not output.exists() and not output.is_symlink(), "Use a new private staging directory")
     require(ACCEPTANCE.resolve(strict=True) in output.resolve().parents, "Feed must stay inside the enrolled acceptance boundary")
     report = json.loads((candidate / "package-verification.json").read_bytes())
     require((report.get("version"), report.get("build"), report.get("signing"), report.get("sourceState"),
              report.get("notarization"), report.get("gatekeeper")) ==
-            ("0.0.1", target_build, "DEVELOPER_ID", "clean", "ACCEPTED_APP_MODULE_AND_DMG", "PASS"),
-            f"Expected frozen notarized {target_build}")
+            (target_version, target_build, "DEVELOPER_ID", "clean", "ACCEPTED_APP_MODULE_AND_DMG", "PASS"),
+            f"Expected frozen notarized {target_version} ({target_build})")
     source = report["sourceRevision"]
     require(re.fullmatch(r"[a-f0-9]{40}", source) and args.release_id > 0 and args.target_asset_id > 0, "Invalid source/asset identity")
-    archive = candidate / f"Nearpane-0.0.1-{target_build}-arm64.zip"
+    archive = candidate / f"Nearpane-{target_version}-{target_build}-arm64.zip"
     record = report["artifacts"][archive.name]
     require(sha(archive) == record["sha256"] and archive.stat().st_size == record["byteCount"], "Frozen ZIP changed")
     with zipfile.ZipFile(archive) as package:
         info = plistlib.loads(package.read("Nearpane.app/Contents/Info.plist"))
     require((info.get("CFBundleShortVersionString"), info.get("CFBundleVersion"), info.get("NearpaneSourceRevision")) ==
-            ("0.0.1", str(target_build), source), "ZIP source/version differs from candidate")
-    staged = {name: adapt(name, (legacy / name).read_bytes(), target_build) for name in PINS}
+            (target_version, str(target_build), source), "ZIP source/version differs from candidate")
+    staged = {name: adapt(name, (legacy / name).read_bytes(), target_build, target_version) for name in PINS}
     feed = output / "feed"
     command = ["python3", str(output / "prepare-private-update-fixture.py"),
                "--release-id", str(args.release_id), "--target-asset-id", str(args.target_asset_id),
@@ -103,7 +107,8 @@ def plan(args):
                "--output", str(feed), "--minimum-validity-seconds", "1200",
                "--minimum-feed-validity-seconds", "240", "--execute"]
     result = {"scope": f"prepare_private_engineering_100_to_{target_build}_commands_only", "targetSource": source,
-              "targetBuild": target_build,
+              "baselineBuild": 100, "targetVersion": target_version, "targetBuild": target_build,
+              "baselineScope": "Original enrolled private build 100 only; not a public 105-to-107 upgrade qualification",
               "legacyHelperSHA256": PINS, "feedCommand": command,
               "sealOnlyCommand": ["python3", str(legacy / "build100-update-baseline.py"), "--seal-only",
                                   "--run", "upgrade-001", "--feed-url-file", str(feed / "feed-url.txt"),
@@ -123,8 +128,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--legacy-acceptance", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
-    parser.add_argument("--target-build", type=int, choices=(103, 104, 105), default=103,
-                        help="Expected frozen candidate build; specify 105 for the current successor candidate")
+    parser.add_argument("--target-version", choices=("0.0.1", "0.0.2"), default="0.0.1",
+                        help="Expected frozen candidate version; 107 requires explicit --target-version 0.0.2")
+    parser.add_argument("--target-build", type=int, choices=(103, 104, 105, 107), default=103,
+                        help="Reviewed build paired with target version; use --target-version 0.0.2 --target-build 107")
     parser.add_argument("--release-id", type=int, required=True)
     parser.add_argument("--target-asset-id", type=int, required=True)
     parser.add_argument("--output", type=Path, required=True)

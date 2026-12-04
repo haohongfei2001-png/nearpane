@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900"><defs><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity=".93"/><stop offset="1" stop-color="#f6f6f6" stop-opacity=".82"/></linearGradient><linearGradient id="darkglass" x2="0" y2="1"><stop stop-color="#303030" stop-opacity=".96"/><stop offset="1" stop-color="#242424" stop-opacity=".92"/></linearGradient></defs>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f4f4f1" stroke="none" stroke-width="1" opacity="1"/>
+<text x="56" y="47" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="13" font-weight="600" fill="#666" text-anchor="start">NEARPANE  /  PRODUCT DESIGN AUTHORITY</text>
+<text x="56" y="106" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="35" font-weight="650" fill="#171717" text-anchor="start">状态转换：呈现变化，任务持续</text>
+<text x="56" y="144" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="400" fill="#686868" text-anchor="start">全屏观察来自真实系统；短暂曝光与视图交接不能被误当作业务结束。</text>
+<line x1="56" y1="167" x2="1384" y2="167" stroke="#d6d6d0" stroke-width="1" stroke-linecap="round"/>
+<text x="56" y="862" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#666" text-anchor="start">V2.4   ·   0.0.2   ·   2026-12-01   /   DESIGN — 非运行截图</text>
+<text x="1384" y="862" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#666" text-anchor="end">11 / 12</text>
+<rect x="56" y="246" width="290" height="150" rx="18" fill="#fff" stroke="#d6d6d0" stroke-width="1" opacity="1"/>
+<text x="78" y="304" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="20" font-weight="600" fill="#222" text-anchor="start">普通桌面</text>
+<text x="78" y="344" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#666" text-anchor="start">完整侧栏 · 持续避让</text>
+<rect x="431" y="246" width="290" height="150" rx="18" fill="#fff" stroke="#d6d6d0" stroke-width="1" opacity="1"/>
+<text x="453" y="304" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="20" font-weight="600" fill="#222" text-anchor="start">原生全屏 · 收起</text>
+<text x="453" y="344" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#666" text-anchor="start">窄条 · 无 Spaces · 免避让</text>
+<rect x="806" y="246" width="290" height="150" rx="18" fill="#fff" stroke="#d6d6d0" stroke-width="1" opacity="1"/>
+<text x="828" y="304" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="20" font-weight="600" fill="#222" text-anchor="start">原生全屏 · 展开</text>
+<text x="828" y="344" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#666" text-anchor="start">原板直接使用 · 同领域实例</text>
+<line x1="352" y1="321" x2="416" y2="321" stroke="#888" stroke-width="2" stroke-linecap="round"/>
+<path d="M407 315 L416 321 L407 327" stroke="#888" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="727" y1="307" x2="791" y2="307" stroke="#888" stroke-width="2" stroke-linecap="round"/>
+<path d="M782 301 L791 307 L782 313" stroke="#888" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="791" y1="336" x2="727" y2="336" stroke="#888" stroke-width="2" stroke-linecap="round"/>
+<path d="M736 330 L727 336 L736 342" stroke="#888" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="365" y="283" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="13" font-weight="400" fill="#777" text-anchor="start">进入</text>
+<text x="735" y="281" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="13" font-weight="400" fill="#777" text-anchor="start">点开</text>
+<text x="735" y="366" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="13" font-weight="400" fill="#777" text-anchor="start">收起</text>
+<rect x="56" y="480" width="1328" height="75" rx="12" fill="#e8e8e2" stroke="none" stroke-width="1" opacity="1"/>
+<text x="80" y="524" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="600" fill="#333" text-anchor="start">截图曝光</text>
+<text x="320" y="524" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="400" fill="#555" text-anchor="start">短暂藏板，结束后恢复原展开意图。</text>
+<rect x="56" y="580" width="1328" height="75" rx="12" fill="#e8e8e2" stroke="none" stroke-width="1" opacity="1"/>
+<text x="80" y="624" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="600" fill="#333" text-anchor="start">新屏幕 / 唤醒</text>
+<text x="320" y="624" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="400" fill="#555" text-anchor="start">重新确认安全区与原生状态，保留偏好。</text>
+<rect x="56" y="680" width="1328" height="75" rx="12" fill="#e8e8e2" stroke="none" stroke-width="1" opacity="1"/>
+<text x="80" y="724" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="600" fill="#333" text-anchor="start">退出 / 更新</text>
+<text x="320" y="724" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="17" font-weight="400" fill="#555" text-anchor="start">等待已接受任务落盘，再正常恢复与关闭。</text>
+</svg>

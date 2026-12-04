@@ -54,6 +54,9 @@ public final class LyricAppModel: ObservableObject {
     private let artworkDecoder = LyricArtworkDecoder()
     private let lease: TileSessionLease
     private let defaults: UserDefaults
+    private let lookupUptime: () -> TimeInterval
+    private var nextLyricRetryUptime: TimeInterval?
+    private var lyricRetryAttempt = 0
     private var adjustment: LyricDomain.UserTimingAdjustment?
     private var seekSelection: LyricDomain.Selection?
     private var updateTask: Task<Void, Never>?
@@ -91,8 +94,10 @@ public final class LyricAppModel: ObservableObject {
 
     // Internal composition keeps async regression tests on the real repository without
     // starting a player or acquiring the production session lease.
-    init(repository: LyricRepository, defaults: UserDefaults, helperDirectory: URL? = nil) {
+    init(repository: LyricRepository, defaults: UserDefaults, helperDirectory: URL? = nil,
+         lookupUptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.defaults = defaults
+        self.lookupUptime = lookupUptime
         settings = LyricSettings.load(from: defaults)
         playback = PlaybackController(helperDirectory: helperDirectory)
         self.repository = repository
@@ -368,7 +373,9 @@ public final class LyricAppModel: ObservableObject {
         presentation = page
         if page == .candidates { searchCandidates() }
     }
-    public func retryLyrics() { if let selection = snapshot.selection { resolve(selection) } }
+    public func retryLyrics() {
+        if let selection = snapshot.selection { resolve(selection, ignoringNegativeCache: true) }
+    }
     public var canRejectCurrentLyrics: Bool {
         document?.source.providerID != "local" && document?.source.providerRecordID != nil
     }
@@ -535,6 +542,15 @@ public final class LyricAppModel: ObservableObject {
         }
         if (changed || metadataChanged), presentation == .candidates,
            lyricRequestKind == .automatic || !isResolving { searchCandidates() }
+        // Reuse the existing player heartbeat instead of adding a network
+        // poller. A transient outage must recover for the current song without
+        // requiring a track change or a visit to Settings. Only read-only
+        // automatic lookup retries; explicit imports and choices take priority.
+        if let retryAt = nextLyricRetryUptime, lookupUptime() >= retryAt,
+           settings.onlineLyrics, !isResolving, document == nil,
+           lyricRequestKind == .automatic, let selection = update.selection {
+            resolve(selection, recovering: true)
+        }
         refreshFrame(); restartTimeline()
     }
     private func clearArtwork() {
@@ -577,13 +593,15 @@ public final class LyricAppModel: ObservableObject {
             return left.offset < right.offset
         }.map(\.element)
     }
-    private func resolve(_ selection: LyricDomain.Selection) {
+    private func resolve(_ selection: LyricDomain.Selection, recovering: Bool = false,
+                         ignoringNegativeCache: Bool = false) {
         guard isCurrent(selection) else { return }
+        if !recovering { lyricRetryAttempt = 0 }
         let requestID = beginLyricRequest()
         let candidateID = candidateRequestID
         lyricTask = Task { [weak self, repository] in
             do {
-                let resolution = try await repository.resolve(selection)
+                let resolution = try await repository.resolve(selection, ignoringNegativeCache: ignoringNegativeCache)
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
                 switch resolution {
                 case .document(let document): await self.accept(document, for: selection, requestID: requestID)
@@ -602,6 +620,7 @@ public final class LyricAppModel: ObservableObject {
         guard isCurrent(selection, lyricRequest: requestID) else { return }
         if document?.contentHash != value.contentHash { cancelAdjustment() }
         document = value; adjustment = timing; advanceMS = timing?.userAdvanceMS ?? 0
+        nextLyricRetryUptime = nil; lyricRetryAttempt = 0
         isResolving = false; lyricFailure = nil; actionMessage = nil; browsedCueIndex = nil; hasRejectedLyrics = false
         refreshFrame(); restartTimeline()
     }
@@ -609,6 +628,19 @@ public final class LyricAppModel: ObservableObject {
         guard isCurrent(selection, lyricRequest: requestID) else { return }
         isResolving = false; lyricFailure = Self.message(for: error); refreshFrame()
         if reportAction { actionMessage = Self.message(for: error) }
+        if !reportAction, lyricRequestKind == .automatic, settings.onlineLyrics, document == nil,
+           let delay = Self.lyricRecoveryDelay(for: error, attempt: lyricRetryAttempt) {
+            nextLyricRetryUptime = lookupUptime() + delay
+            lyricRetryAttempt = min(lyricRetryAttempt + 1, 4)
+        }
+    }
+    static func lyricRecoveryDelay(for error: Error, attempt: Int) -> TimeInterval? {
+        guard let failure = error as? LyricDomain.SourceFailure else { return nil }
+        switch failure {
+        case .transportUnavailable: return min(60, 5 * pow(2, Double(max(0, min(attempt, 4)))))
+        case .rateLimited(let seconds): return max(5, Double(seconds))
+        default: return nil
+        }
     }
     private func beginLyricRequest(kind: LyricRequestKind = .automatic) -> UUID {
         cancelLyricRequest()
@@ -618,6 +650,7 @@ public final class LyricAppModel: ObservableObject {
         return lyricRequestID
     }
     private func cancelLyricRequest() {
+        nextLyricRetryUptime = nil
         lyricRequestID = UUID()
         lyricTask?.cancel(); lyricTask = nil
     }

@@ -1,0 +1,36 @@
+{
+  "automaticRetry": false,
+  "businessResult": "NOT_OBSERVED",
+  "control": {
+    "description": "\u663e\u793a\u9690\u85cf\u83dc\u5355\u680f\u9879\u76ee",
+    "enabled": true,
+    "owner": {
+      "birthMicros": 391368,
+      "birthSeconds": 1794786957,
+      "bundleID": "com.apple.MenuBarAgent",
+      "bundlePath": "/System/Library/CoreServices/MenuBarAgent.app",
+      "kernelExecutable": "/System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent",
+      "liveAppleSignature": true,
+      "liveCDHash": "39a66aacf8ee90fdab75bd226eae800b94fd55ba",
+      "pid": 688
+    },
+    "point": [
+      862.25,
+      16
+    ],
+    "quartzFrame": [
+      853.5,
+      1,
+      17.5,
+      30
+    ],
+    "role": "AXButton",
+    "sameElementSystemHit": true
+  },
+  "gestureStarted": false,
+  "performRequested": false,
+  "postedEvents": [],
+  "schema": 1,
+  "scope": "Exact live Apple menu overflow button only; no AXPress, application launch, settings, keyboard, or close action",
+  "status": "READY_NO_EVENTS"
+}

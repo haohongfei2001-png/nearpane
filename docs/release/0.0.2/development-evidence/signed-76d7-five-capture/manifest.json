@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "status": "SCOPED_OBSERVATIONS_ARCHIVED_NOT_RELEASE_PASS",
+  "product": {
+    "version": "0.0.2",
+    "build": 107,
+    "sourceRevision": "76d7b7762cebef44b841ef96a53842bc955cf926",
+    "sourceState": "clean",
+    "executableSHA256": "363063dd0f9ba225e52560b64681fe8a66b9ef5c7f8fac34e9ef15dafb8359a6",
+    "liveCDHash": "7ae515a3bba743d7480e90aa26edaa5aa5590a9a",
+    "signing": "DEVELOPER_ID",
+    "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+    "gatekeeper": "PASS",
+    "releaseDecision": "HOLD"
+  },
+  "helper": {
+    "commit": "76673777bb814cbe4e49caf8fe062ce23d42fd43",
+    "scope": "External pointer/cancel acceptance adapter; not a product rebuild. Earlier helper refusals and build provenance are retained."
+  },
+  "privateArchive": {
+    "releaseID": 465995623,
+    "tag": "nearpane-engineering-0.0.2-107-76d7b7762ceb",
+    "assetID": 821501971,
+    "name": "Nearpane-0.0.2-107-76d7b7762ceb-five-capture-evidence.zip",
+    "byteCount": 2656998,
+    "sha256": "cd2c1c6edbdbd2be60796752def663d3a308e85e6bfcbb54afd3e16f71c5b664",
+    "serverDigest": "sha256:cd2c1c6edbdbd2be60796752def663d3a308e85e6bfcbb54afd3e16f71c5b664",
+    "draft": true
+  },
+  "archiveEntryCount": 160,
+  "scopedResults": {
+    "windowCaptureInputs": 5,
+    "postedEventsPerSuccessfulCapture": 3,
+    "sameLiveProcessAndSelectionSurfaceObserved": true,
+    "savedSequences": [
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "originalImages": 5,
+    "imageDimensions": [
+      1920,
+      1200
+    ],
+    "sharedOwnedTargetImageSHA256": "29a7a0d2c2d6ee1646fed8922d771bd41dc1a2fbb1481c375df52c3d4cd4bb00",
+    "actualCancelInputIssued": true,
+    "cameraEntryObservedAfterCancel": true,
+    "selectionSurfaceVisibleAfterCancel": false,
+    "normalBoardLevelAfterCancel": 3,
+    "expiredOriginalsExistWithUnchangedHashes": 5,
+    "visualReviewStatus": "SCOPED_VISUAL_REVIEW_COMPLETE_NOT_RELEASE_GATE"
+  },
+  "visualLimits": [
+    "Two native-window state-change recordings contain three complete frames each; they are not full-desktop compositor recordings.",
+    "The new thumbnail has a sampled grey placeholder before the next complete frame approximately 51.46 ms / 71.40 ms later.",
+    "No whole-board blank or missing cancel control was observed in those six complete frames; continuous smoothness and all desktop alpha/z-order behavior remain outside this evidence.",
+    "The expiry check proves the five original image bytes still exist; it does not qualify history scrolling or physical trackpad experience."
+  ],
+  "retainedRejectedInputs": [
+    {
+      "path": "raw/tray/02-shot-01-input.json",
+      "issued": false,
+      "ok": false,
+      "reason": "hostNotFrontmostOrCancelBoardNotRaised",
+      "outcome": null
+    },
+    {
+      "path": "raw/tray/02-shot-01-native-input.json",
+      "issued": false,
+      "ok": false,
+      "reason": "cancelBoardNotRaised",
+      "outcome": null
+    },
+    {
+      "path": "raw/tray/02-shot-01-rechecked-input.json",
+      "issued": false,
+      "ok": false,
+      "reason": "hostNotFrontmostOrCancelBoardNotRaised",
+      "outcome": null
+    },
+    {
+      "path": "raw/tray/03-shot-01-input.json",
+      "issued": false,
+      "ok": false,
+      "reason": "pinnedWindowChangedOrNotVisible",
+      "outcome": null
+    },
+    {
+      "path": "raw/tray/04-cancel-input.json",
+      "issued": false,
+      "ok": false,
+      "reason": "inputPointNotOwnedByEnrolledWindow",
+      "outcome": null
+    },
+    {
+      "path": "raw/tray/04-cancel-visible-native-input.json",
+      "issued": false,
+      "ok": false,
+      "reason": "cancelHitDoesNotResolveToObservedButton",
+      "outcome": null
+    }
+  ],
+  "sourceRegression": {
+    "tests": 55,
+    "suites": 4,
+    "result": "PASS",
+    "evidenceRecordedWithCommit": "c59de07194b85b3c1ce5692eb3d8e0ec27a021db",
+    "productPathsUnchangedBetweenRecordedRepairAndSignedSource": [
+      "Sources",
+      "Products/LyricTile",
+      "Engine",
+      "Resources",
+      "Dependencies",
+      "Package.swift"
+    ],
+    "scope": "Affected source-level regression, including native collection-view cases; not signed-product business acceptance."
+  },
+  "excludedScopes": [
+    "attachments and browser business results",
+    "06 scrolling requests and receipts",
+    "physical trackpad experience",
+    "region/fullscreen capture completion",
+    "full product release qualification"
+  ],
+  "keyEvidence": [
+    {
+      "archivePath": "RAW-MANIFEST.json",
+      "byteCount": 28850,
+      "sha256": "e9284c2effe4f7637af81ee71c53a5fb26ef07418d7365dce0368a9cde9e2456"
+    },
+    {
+      "archivePath": "capture-scope-summary.json",
+      "byteCount": 49984,
+      "sha256": "83393d75c4af096b99f589ca63436fae55eecf8267790fe6e72bd38f7aec302c"
+    },
+    {
+      "archivePath": "tool-snapshot-manifest.json",
+      "byteCount": 7098,
+      "sha256": "02c2137f7e757507034d98f35d686aed1a0223f7a5ae6b2fb7b96b8f961f33ae"
+    },
+    {
+      "archivePath": "raw/candidate/package-verification.json",
+      "byteCount": 4910,
+      "sha256": "ed452450bce34a3162c834045b14b7089cfb77a42c823d076e131624d3a59f17"
+    },
+    {
+      "archivePath": "raw/installed-product/installation.json",
+      "byteCount": 805,
+      "sha256": "212c55f69b1ae674a72a925a3385d95441707bc5c1ee41a1746849efca43c2fc"
+    },
+    {
+      "archivePath": "raw/installed-product/identity.json",
+      "byteCount": 1076,
+      "sha256": "f83ca38ec0ff671786e6742eb6c9c4653abcb8f01d9699ed3db1fd545d72b03f"
+    },
+    {
+      "archivePath": "raw/installed-product/installed-gatekeeper.txt",
+      "byteCount": 67,
+      "sha256": "f1407b50fc8447eae18a88319a82b0daf1f99366b32bf324b0dac0f4c70fd208"
+    },
+    {
+      "archivePath": "raw/source-regression/source-regression-20261202.log",
+      "byteCount": 23537,
+      "sha256": "d250058fccf29b5bc7f7dfebe52a99571d12ce16d65c47e5b0fdd66b64842be3"
+    },
+    {
+      "archivePath": "raw/tray/five-saved-assets.json",
+      "byteCount": 5368,
+      "sha256": "020e0d74fcad0e261281d2183e3f05cc4ceb1cfa07f57f7724960d24e6f6dd43"
+    },
+    {
+      "archivePath": "raw/tray/expired-originals-check.json",
+      "byteCount": 1353,
+      "sha256": "7fc79669f6ca3302f4aac45089bae36e713f40b292781a37a97cb019af1cba60"
+    },
+    {
+      "archivePath": "raw/tray/visual-review.json",
+      "byteCount": 27134,
+      "sha256": "de2312262bc05523aa348ecc6456b86f95136763ed43557ffffcf6d14de74b47"
+    },
+    {
+      "archivePath": "raw/tray/03-shot-01-ready-input.json",
+      "byteCount": 815,
+      "sha256": "13eb254b792ad258a4c9e4769107a80043aa92a95abe4a2e05d8734a73aba07a"
+    },
+    {
+      "archivePath": "raw/tray/03-shot-02-input.json",
+      "byteCount": 813,
+      "sha256": "0b52fd54027d4178bb4558b42f6797b32a2d9be7d743101257d72cf5ac260d96"
+    },
+    {
+      "archivePath": "raw/tray/03-shot-03-input.json",
+      "byteCount": 813,
+      "sha256": "7b47fbebf25a5fd8d68d54b2e5f640aebb6460f2df9033ad356e8447d36bb9a2"
+    },
+    {
+      "archivePath": "raw/tray/03-shot-04-input.json",
+      "byteCount": 813,
+      "sha256": "2487795845a907315a148da8a8916687d0a4a28838ac8db31d13a80a39f7e818"
+    },
+    {
+      "archivePath": "raw/tray/03-shot-05-input.json",
+      "byteCount": 813,
+      "sha256": "d4a5148b197e02f863fa5d675f214d391cd3a7b5f42bf7397a318c20380f7605"
+    },
+    {
+      "archivePath": "raw/tray/03-shot-02-animation/manifest.json",
+      "byteCount": 3457,
+      "sha256": "fa2ab15fcf601a691cff687f7835371ec1b5fb6e38acc5ca8d489b8904c7d231"
+    },
+    {
+      "archivePath": "raw/tray/03-shot-05-animation/manifest.json",
+      "byteCount": 3465,
+      "sha256": "fd628a50310d6634a2f6cde35434bf9bad4507c70425d8916418a7eb9570ba05"
+    },
+    {
+      "archivePath": "raw/tray/04-cancel-windowserver-input.json",
+      "byteCount": 830,
+      "sha256": "2dda8958e76cabe42fd328ae9f6d618d578b8b5d01e40a911b135c38686bdb15"
+    },
+    {
+      "archivePath": "raw/tray/04-after-cancel-tree.json",
+      "byteCount": 5803,
+      "sha256": "01fc2e85f1b6004fabb3ad2f11d77cc37b0387c6362a12d9f668297198761534"
+    },
+    {
+      "archivePath": "raw/tray/04-after-cancel-windows.json",
+      "byteCount": 802,
+      "sha256": "c4ef968bafbdf26dede64b6fb17bb844c33f1e8ce545cefd47164d83623f6e05"
+    },
+    {
+      "archivePath": "tool-provenance/public-107-capture-input.commit-76673777.swift",
+      "byteCount": 37300,
+      "sha256": "3be546fff1bc0605933e286422950bddb6d30010ed4fd582a345bd0a978f0be7"
+    }
+  ]
+}

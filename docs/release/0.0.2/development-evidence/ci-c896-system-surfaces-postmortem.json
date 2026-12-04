@@ -1,0 +1,413 @@
+{
+  "axGlobalBudgetSeconds": 8,
+  "axTimeoutSeconds": 0.06,
+  "childLimitPerOwner": 12,
+  "dateUTC": "2026-12-01T17:02:47Z",
+  "displayReadStatus": 0,
+  "displays": [
+    {
+      "frame": {
+        "height": 768,
+        "width": 1024,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1
+    }
+  ],
+  "displayStateChanged": false,
+  "elapsedSeconds": 0.07726908333336269,
+  "existingAccessibilityPermission": true,
+  "inventoryAfterAvailable": true,
+  "inventoryBeforeAvailable": true,
+  "kind": "readOnlyPostmortemSystemSurfaces",
+  "omittedPositiveLayerCount": 0,
+  "permissionPrompts": false,
+  "pixelsRetained": false,
+  "positiveInventoriesMatch": true,
+  "positiveLayerCountAfter": 5,
+  "positiveLayerCountBefore": 5,
+  "qualification": "DIAGNOSTIC_ONLY_NOT_ACCEPTANCE",
+  "schemaVersion": 1,
+  "surfaceLimit": 12,
+  "surfaces": [
+    {
+      "alpha": 1,
+      "coversDisplayIDs": [
+        1
+      ],
+      "frame": {
+        "height": 768,
+        "width": 1024,
+        "x": 0,
+        "y": 0
+      },
+      "layer": 20,
+      "onscreen": true,
+      "owner": {
+        "accessibility": {
+          "children": {
+            "copyStatus": 0,
+            "count": 1,
+            "limit": 12,
+            "nodes": [
+              {
+                "identifier": {
+                  "status": -25212
+                },
+                "ownerPID": 350,
+                "ownerStatus": 0,
+                "role": {
+                  "status": 0,
+                  "truncated": false,
+                  "value": "AXList"
+                },
+                "subrole": {
+                  "status": -25212
+                },
+                "timeoutStatus": 0
+              }
+            ],
+            "status": 0,
+            "truncated": false
+          },
+          "identifier": {
+            "status": -25212
+          },
+          "ownerPID": 350,
+          "ownerStatus": 0,
+          "role": {
+            "status": 0,
+            "truncated": false,
+            "value": "AXApplication"
+          },
+          "subrole": {
+            "status": -25212
+          },
+          "timeoutStatus": 0,
+          "windows": {
+            "status": -25205
+          }
+        },
+        "kernelAfter": {
+          "birthMicroseconds": 1796143764731169,
+          "bsdInfoBytes": 136,
+          "executablePath": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+          "expectedBSDInfoBytes": 136,
+          "pathBytes": 57,
+          "pid": 350,
+          "uid": 501
+        },
+        "kernelBefore": {
+          "birthMicroseconds": 1796143764731169,
+          "bsdInfoBytes": 136,
+          "executablePath": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+          "expectedBSDInfoBytes": 136,
+          "pathBytes": 57,
+          "pid": 350,
+          "uid": 501
+        },
+        "sameKernelImageDuringOwnerRead": true,
+        "signing": {
+          "appleRequirementStatus": 0,
+          "guestStatus": 0,
+          "identifier": "com.apple.dock",
+          "liveAppleRequirementPassed": true,
+          "liveAppleValidityStatus": 0,
+          "liveStaticCodeStatus": 0,
+          "liveValidityStatus": 0,
+          "signingInformationStatus": 0
+        }
+      },
+      "ownerPID": 350,
+      "sameCGSurfaceAfterOwnerRead": true,
+      "sharing": 1,
+      "windowID": 6
+    },
+    {
+      "alpha": 1,
+      "coversDisplayIDs": [],
+      "frame": {
+        "height": 30,
+        "width": 31,
+        "x": 807,
+        "y": 0
+      },
+      "layer": 25,
+      "onscreen": true,
+      "owner": {
+        "accessibility": {
+          "children": {
+            "count": 0,
+            "limit": 12,
+            "nodes": [],
+            "status": 0,
+            "truncated": false
+          },
+          "identifier": {
+            "status": -25212
+          },
+          "ownerPID": 352,
+          "ownerStatus": 0,
+          "role": {
+            "status": 0,
+            "truncated": false,
+            "value": "AXApplication"
+          },
+          "subrole": {
+            "status": -25205
+          },
+          "timeoutStatus": 0,
+          "windows": {
+            "count": 0,
+            "status": 0
+          }
+        },
+        "kernelAfter": {
+          "birthMicroseconds": 1796143764757194,
+          "bsdInfoBytes": 136,
+          "executablePath": "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+          "expectedBSDInfoBytes": 136,
+          "pathBytes": 75,
+          "pid": 352,
+          "uid": 501
+        },
+        "kernelBefore": {
+          "birthMicroseconds": 1796143764757194,
+          "bsdInfoBytes": 136,
+          "executablePath": "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+          "expectedBSDInfoBytes": 136,
+          "pathBytes": 75,
+          "pid": 352,
+          "uid": 501
+        },
+        "sameKernelImageDuringOwnerRead": true,
+        "signing": {
+          "appleRequirementStatus": 0,
+          "guestStatus": 0,
+          "identifier": "com.apple.controlcenter",
+          "liveAppleRequirementPassed": true,
+          "liveAppleValidityStatus": 0,
+          "liveStaticCodeStatus": 0,
+          "liveValidityStatus": 0,
+          "signingInformationStatus": 0
+        }
+      },
+      "ownerPID": 352,
+      "sameCGSurfaceAfterOwnerRead": true,
+      "sharing": 1,
+      "windowID": 25
+    },
+    {
+      "alpha": 1,
+      "coversDisplayIDs": [],
+      "frame": {
+        "height": 30,
+        "width": 42,
+        "x": 838,
+        "y": 0
+      },
+      "layer": 25,
+      "onscreen": true,
+      "owner": {
+        "accessibility": {
+          "children": {
+            "count": 0,
+            "limit": 12,
+            "nodes": [],
+            "status": 0,
+            "truncated": false
+          },
+          "identifier": {
+            "status": -25212
+          },
+          "ownerPID": 352,
+          "ownerStatus": 0,
+          "role": {
+            "status": 0,
+            "truncated": false,
+            "value": "AXApplication"
+          },
+          "subrole": {
+            "status": -25205
+          },
+          "timeoutStatus": 0,
+          "windows": {
+            "count": 0,
+            "status": 0
+          }
+        },
+        "kernelAfter": {
+          "birthMicroseconds": 1796143764757194,
+          "bsdInfoBytes": 136,
+          "executablePath": "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+          "expectedBSDInfoBytes": 136,
+          "pathBytes": 75,
+          "pid": 352,
+          "uid": 501
+        },
+        "kernelBefore": {
+          "birthMicroseconds": 1796143764757194,
+          "bsdInfoBytes": 136,
+          "executablePath": "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+          "expectedBSDInfoBytes": 136,
+          "pathBytes": 75,
+          "pid": 352,
+          "uid": 501
+        },
+        "sameKernelImageDuringOwnerRead": true,
+        "signing": {
+          "appleRequirementStatus": 0,
+          "guestStatus": 0,
+          "identifier": "com.apple.controlcenter",
+          "liveAppleRequirementPassed": true,
+          "liveAppleValidityStatus": 0,
+          "liveStaticCodeStatus": 0,
+          "liveValidityStatus": 0,
+          "signingInformationStatus": 0
+        }
+      },
+      "ownerPID": 352,
+      "sameCGSurfaceAfterOwnerRead": true,
+      "sharing": 1,
+      "windowID": 19
+    },
+    {
+      "alpha": 1,
+      "coversDisplayIDs": [],
+      "frame": {
+        "height": 30,
+        "width": 144,
+        "x": 880,
+        "y": 0
+      },
+      "layer": 25,
+      "onscreen": true,
+      "owner": {
+        "accessibility": {
+          "children": {
+            "count": 0,
+            "limit": 12,
+            "nodes": [],
+            "status": 0,
+            "truncated": false
+          },
+          "identifier": {
+            "status": -25212
+          },
+          "ownerPID": 352,
+          "ownerStatus": 0,
+          "role": {
+            "status": 0,
+            "truncated": false,
+            "value": "AXApplication"
+          },
+          "subrole": {
+            "status": -25205
+          },
+          "timeoutStatus": 0,
+          "windows": {
+            "count": 0,
+            "status": 0
+          }
+        },
+        "kernelAfter": {
+          "birthMicroseconds": 1796143764757194,
+          "bsdInfoBytes": 136,
+          "executablePath": "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+          "expectedBSDInfoBytes": 136,
+          "pathBytes": 75,
+          "pid": 352,
+          "uid": 501
+        },
+        "kernelBefore": {
+          "birthMicroseconds": 1796143764757194,
+          "bsdInfoBytes": 136,
+          "executablePath": "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+          "expectedBSDInfoBytes": 136,
+          "pathBytes": 75,
+          "pid": 352,
+          "uid": 501
+        },
+        "sameKernelImageDuringOwnerRead": true,
+        "signing": {
+          "appleRequirementStatus": 0,
+          "guestStatus": 0,
+          "identifier": "com.apple.controlcenter",
+          "liveAppleRequirementPassed": true,
+          "liveAppleValidityStatus": 0,
+          "liveStaticCodeStatus": 0,
+          "liveValidityStatus": 0,
+          "signingInformationStatus": 0
+        }
+      },
+      "ownerPID": 352,
+      "sameCGSurfaceAfterOwnerRead": true,
+      "sharing": 1,
+      "windowID": 15
+    },
+    {
+      "alpha": 1,
+      "coversDisplayIDs": [],
+      "frame": {
+        "height": 30,
+        "width": 1024,
+        "x": 0,
+        "y": 0
+      },
+      "layer": 24,
+      "onscreen": true,
+      "owner": {
+        "accessibility": {
+          "children": {
+            "status": -25204
+          },
+          "identifier": {
+            "status": -25204
+          },
+          "ownerPID": 162,
+          "ownerStatus": 0,
+          "role": {
+            "status": -25204
+          },
+          "subrole": {
+            "status": -25204
+          },
+          "timeoutStatus": 0,
+          "windows": {
+            "status": -25204
+          }
+        },
+        "kernelAfter": {
+          "bsdInfoBytes": 0,
+          "errno": 1,
+          "expectedBSDInfoBytes": 136,
+          "pid": 162
+        },
+        "kernelBefore": {
+          "bsdInfoBytes": 0,
+          "errno": 1,
+          "expectedBSDInfoBytes": 136,
+          "pid": 162
+        },
+        "sameKernelImageDuringOwnerRead": false,
+        "signing": {
+          "appleRequirementStatus": 0,
+          "guestStatus": 0,
+          "identifier": "com.apple.WindowServer",
+          "liveAppleRequirementPassed": true,
+          "liveAppleValidityStatus": 0,
+          "liveStaticCodeStatus": 0,
+          "liveValidityStatus": 0,
+          "signingInformationStatus": 0
+        }
+      },
+      "ownerPID": 162,
+      "sameCGSurfaceAfterOwnerRead": true,
+      "sharing": 1,
+      "windowID": 17
+    }
+  ],
+  "systemVersion": "Version 26.7.2 (Build 25G332)",
+  "titlesRetained": false
+}

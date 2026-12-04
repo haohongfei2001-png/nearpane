@@ -39,18 +39,59 @@ extension DesktopSnapshot {
                   display.frame.geometry.intersection(m.globalFrame.geometry) == m.globalFrame.geometry,
                   let coverage = m.globalFrame.geometry.intersection(workArea),
                   coverage.componentError(from: workArea) <= 2,
-                  visible.allSatisfy({ ($0.metadata?.frontToBack ?? -1) >= m.frontToBack })
+                  visible.allSatisfy({ ($0.metadata?.frontToBack ?? -1) >= m.frontToBack ||
+                      $0.isToolbarSurface(of: candidate, identity: window) })
             else { return .unknown }
             return .native(window: window)
         }
 
         guard !hasCurrentFullscreenSpace(on: displayID) else { return .unknown }
+        // A missing/filtered work-window list cannot prove an empty desktop.
+        // This separate reader receipt covers the original, unfiltered CG lists;
+        // it resumes presentation only and deliberately has no Space identity.
+        if visible.isEmpty, native.emptyDesktopDisplayIDs?.contains(displayID) == true {
+            return .ordinary(workspace: nil)
+        }
+
         let workspace = native.rows.first(where: { $0.displayID == displayID })
             .flatMap { workspaceID(display: displayID, record: $0.recordID) }
-        guard !visible.isEmpty || workspace != nil, visible.allSatisfy({
-            $0.metadata?.fullScreen == false && fullscreenSampleIdentity($0) != nil
-        }) else { return .unknown }
-        return .ordinary(workspace: workspace)
+        guard !visible.isEmpty || workspace != nil else { return .unknown }
+        if visible.allSatisfy({ $0.metadata?.fullScreen == false && fullscreenSampleIdentity($0) != nil }) {
+            return .ordinary(workspace: workspace)
+        }
+
+        // Stage Manager keeps small peripheral CG surfaces without matching AX
+        // windows. They must not indefinitely retain a prior fullscreen hold
+        // after a positively identified ordinary foreground window returns.
+        // This exception releases presentation only; it supplies no Space or
+        // window-management identity and does not alter the native branch above.
+        guard native.stageManagerEnabled == true,
+              let foreground = visible.min(by: { ($0.metadata?.frontToBack ?? -1) < ($1.metadata?.frontToBack ?? -1) }),
+              foreground.displayID == displayID, foreground.metadata?.fullScreen == false,
+              foreground.metadata?.isOnscreen == true, foreground.metadata?.onActiveDesktop == true,
+              fullscreenSampleIdentity(foreground) != nil,
+              visible.allSatisfy({
+                  ($0.metadata?.fullScreen == false && fullscreenSampleIdentity($0) != nil) ||
+                      isPeripheralStageManagerSurface($0, behind: foreground, on: display)
+              }) else { return .unknown }
+        return .ordinary(workspace: nil)
+    }
+
+    private func isPeripheralStageManagerSurface(_ window: WindowObservation, behind foreground: WindowObservation,
+                                                  on display: DisplayObservation) -> Bool {
+        guard window.displayID == display.id, window.confidence == .unknown,
+              let m = window.metadata, let front = foreground.metadata,
+              m.pid > 0, m.number > 0, (m.launchMicroseconds ?? 0) > 0,
+              m.frontToBack > front.frontToBack, m.isOnscreen == true, m.onActiveDesktop == true,
+              m.element == nil, m.axFrame == nil, m.axStandardWindowNumber == nil,
+              m.fullScreen == nil, m.minimized == nil, m.fullscreenToolbarOwner == nil else { return false }
+        let frame = m.globalFrame.geometry, screen = display.frame.geometry
+        let limit = min(240, min(screen.width, screen.height) / 4)
+        guard frame.isValid, frame.width <= limit, frame.height <= limit,
+              screen.intersection(frame) == frame, frame.intersection(front.globalFrame.geometry) == nil else { return false }
+        // A small central work window is still unknown. Only the outer side
+        // bands qualify; size alone does not identify a thumbnail or its owner.
+        return frame.maxX <= screen.x + limit || frame.x >= screen.maxX - limit
     }
 
     private func fullscreenSampleIdentity(_ window: WindowObservation) -> ManagedWindowID? {
@@ -59,5 +100,28 @@ extension DesktopSnapshot {
               m.axStandardWindowNumber == m.number, let launch = m.launchMicroseconds, launch > 0,
               let element = m.element else { return nil }
         return .init(pid: m.pid, launch: launch, number: m.number, element: element)
+    }
+}
+
+extension WindowObservation {
+    /// AppKit can draw a native window's toolbar in a separate layer-zero CG
+    /// window. Only the reader's explicit AX parent receipt permits that surface
+    /// in front of its own fullscreen owner; geometry alone is never sufficient.
+    func isToolbarSurface(of candidate: WindowObservation, identity: ManagedWindowID) -> Bool {
+        guard confidence == .unknown, displayID == candidate.displayID,
+              let m = metadata, let parent = candidate.metadata,
+              m.fullscreenToolbarOwner == identity, m.number != identity.number,
+              m.pid == identity.pid, m.launchMicroseconds == identity.launch,
+              parent.pid == identity.pid, parent.launchMicroseconds == identity.launch,
+              parent.number == identity.number, parent.element == identity.element,
+              parent.axStandardWindowNumber == parent.number, parent.fullScreen == true,
+              parent.minimized == false, parent.presentation == .confirmed,
+              candidate.confidence == .geometryOnly || candidate.confidence == .corroboratedMetadata,
+              m.element == nil, m.axFrame == nil, m.axStandardWindowNumber == nil,
+              m.fullScreen == nil, m.minimized == nil, m.isOnscreen == true, m.onActiveDesktop == true,
+              m.globalFrame != parent.globalFrame,
+              parent.globalFrame.geometry.intersection(m.globalFrame.geometry) == m.globalFrame.geometry
+        else { return false }
+        return true
     }
 }

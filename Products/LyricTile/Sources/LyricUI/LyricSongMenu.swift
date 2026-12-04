@@ -41,6 +41,9 @@ struct LyricSongMenu: NSViewRepresentable {
             add(LyricLocalization.text("打开播放器", "Open player"), "player", to: menu, enabled: model.snapshot.player != nil)
             add(LyricLocalization.text("完整歌词", "Full lyrics"), "full", to: menu, enabled: model.document != nil)
             menu.addItem(.separator())
+            if model.document == nil && model.settings.onlineLyrics {
+                add(LyricLocalization.text("重新查找歌词", "Retry lyric lookup"), "retry", to: menu, enabled: !model.isResolving)
+            }
             add(LyricLocalization.text("选择歌词版本…", "Choose lyric version…"), "versions", to: menu)
             add(LyricLocalization.text("时间校准…", "Adjust timing…"), "timing", to: menu, enabled: model.document != nil)
             add(LyricLocalization.text("导入歌词…", "Import lyrics…"), "import", to: menu)
@@ -59,6 +62,7 @@ struct LyricSongMenu: NSViewRepresentable {
             switch item.representedObject as? String {
             case "player": model.openPlayer()
             case "full": model.show(.fullLyrics)
+            case "retry": model.retryLyrics()
             case "versions": model.show(.candidates)
             case "timing": model.show(.adjustment)
             case "import": model.importLyrics()

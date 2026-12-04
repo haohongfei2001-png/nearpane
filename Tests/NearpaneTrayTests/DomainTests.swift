@@ -112,6 +112,78 @@ private enum DelayedAttachmentFeedback: CaseIterable, Sendable {
 
 @MainActor @Suite(.serialized)
 struct TrayDomainTests {
+    @Test func successfulDragShelvesOnlyItsFrozenImageWithoutChangingChronologyOrAttachments() async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let media = dir.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let now = Date()
+        var originals = [String: Data]()
+        for index in 0..<3 {
+            let name = "drag-\(index).png", file = media.appendingPathComponent("drag-\(index).png")
+            try makePNG(file)
+            let bytes = try Data(contentsOf: file)
+            originals[name] = bytes
+            _ = try await store.importAsset(ImportedAsset(sourceKey: name, fileName: name,
+                sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+                byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17, mediaType: "image/png",
+                capturedAt: now.addingTimeInterval(Double(index - 3)), firstSeenAt: now,
+                importedAt: now, origin: .synthetic))
+        }
+        let adapter = Transport()
+        let module = TrayModule { change, report in
+            TrayOwner(store: store, root: dir, adapter: adapter, policy: .init(), captureEntry: true,
+                pin: { Issue.record("Dragging must not resolve an attachment target"); throw CancellationError() },
+                permission: { _, _ in .denied }, notify: change, report: report)
+        }
+        try module.start()
+        defer { module.stop() }
+        await module.connect()
+        let session = try #require(module.archiveSession)
+        let before = try await store.assets(includeUsed: true)
+        let dragged = try #require(module.rows.first)
+        let replacement = try #require(module.rows.dropFirst().first)
+        let motherOrder = module.warehouseRows.map(\.id)
+        let view = ThumbnailHit.HitView(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        view.module = module; view.row = dragged
+
+        let rejectedOperations: [NSDragOperation] = [[], .move]
+        for operation in rejectedOperations {
+            view.activeDrag = (module, dragged, session)
+            #expect(view.finishDrag(operation) == nil)
+            let unchanged = try #require(try await store.asset(id: dragged.id))
+            #expect(unchanged.visibility == .visible && unchanged.visibilityRevision == dragged.visibilityRevision)
+            #expect(unchanged.lastInteractionAt == dragged.lastInteractionAt)
+        }
+        await module.finishDrag(dragged, session: UUID())
+        #expect(try await store.asset(id: dragged.id)?.visibility == .visible)
+
+        view.activeDrag = (module, dragged, session)
+        view.row = replacement
+        view.abort() // A completed system drag still refers to the original image.
+        let completed = try #require(view.finishDrag(.copy))
+        await completed.value
+        #expect(view.finishDrag(.copy) == nil)
+        let shelved = try #require(try await store.asset(id: dragged.id))
+        #expect(shelved.visibility == .swallowed && shelved.visibilityReason == .traySelection)
+        #expect(shelved.status == .pending && shelved.activeOperationID == nil)
+        #expect(module.rows.map(\.id) == motherOrder.filter { $0 != dragged.id })
+        #expect(module.warehouseRows.map(\.id) == motherOrder)
+        #expect(try await store.asset(id: replacement.id)?.visibility == .visible)
+        let after = try await store.assets(includeUsed: true)
+        #expect(after.map(\.id) == before.map(\.id) && after.map(\.sequence) == before.map(\.sequence))
+        for (original, retained) in zip(before, after) {
+            #expect(retained.image.capturedAt == original.image.capturedAt && retained.image.firstSeenAt == original.image.firstSeenAt)
+            #expect(retained.image.importedAt == original.image.importedAt && retained.image.sha256 == original.image.sha256)
+            #expect(try Data(contentsOf: media.appendingPathComponent(retained.image.fileName)) == originals[retained.image.fileName])
+        }
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
+        #expect(await adapter.appends == 0)
+        #expect(await adapter.observations == 0)
+        module.stop(); await module.finishStopping()
+    }
+
     @Test func archiveGroupsByLocalCaptureDayAndKeepsQueueOrderWithinEachSection() async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -232,6 +304,55 @@ struct TrayDomainTests {
         try module.start()
         await module.connect()
         #expect(openings == 2 && module.connected)
+        module.stop(); await module.finishStopping()
+    }
+
+    @Test func expiredUnknownArchiveRecoveryRequiresConfirmationAndDoesNotReplayInput() async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"))
+        let imported = Date(timeIntervalSince1970: 1_800_000_000)
+        let image = ImportedAsset(sourceKey: "expired-recovery", fileName: "expired-recovery.png",
+            sha256: String(repeating: "a", count: 64), byteCount: 7, pixelWidth: 40, pixelHeight: 17,
+            mediaType: "image/png", firstSeenAt: imported, importedAt: imported, origin: .synthetic)
+        let record = try await store.importAsset(image)
+        let target = TargetLease(adapterID: "chatgpt-web", surface: .webChat, applicationID: "com.google.Chrome",
+            sessionID: "recovery-fixture", windowID: "1", tabID: "2", documentID: "doc", composerID: "editor",
+            draftGeneration: "draft", clickBindingID: UUID())
+        let operation = try await store.prepare(assetID: image.id, target: target)
+        // Exercise the real independent-input journal and unknown state, not a
+        // synthetic success receipt or a claim of live browser attachment.
+        let invocation = try await store.markIndependentFileInputIntent(operation.id, ownerID: UUID())
+        try await store.markUnknown(operation.id, reason: "Recovery fixture lost its reply")
+        let unknown = try #require(try await store.asset(id: image.id))
+        let ticket = try await store.beginTraySelection(assetID: image.id,
+            expectedRevision: unknown.visibilityRevision, fromHistory: false)
+        await store.endTraySelection(ticket)
+        let unresolved = try #require(try await store.asset(id: image.id))
+        let adapter = Transport()
+        let module = TrayModule { change, report in
+            TrayOwner(store: store, root: dir, adapter: adapter, policy: .init(), captureEntry: true,
+                pin: { Issue.record("Preparing recovery must not pin a new target"); throw LibraryError.incompatible },
+                permission: { _, _ in .denied }, notify: change, report: report)
+        }
+        module.visibilityNow = { imported.addingTimeInterval(3600) }
+        try module.start(); await module.connect()
+        defer { module.stop() }
+        let session = try #require(module.archiveSession)
+        #expect(module.visibleIDs.isEmpty)
+        #expect(await module.archiveRestoration(unresolved, session: session) == "核对后重新附加")
+        #expect(!(await module.restoreArchiveImage(unresolved, session: session, confirmedRecovery: false)))
+        #expect(try await store.asset(id: image.id)?.visibilityRevision == unresolved.visibilityRevision)
+        #expect(await module.restoreArchiveImage(unresolved, session: session, confirmedRecovery: true))
+        let staged = try #require(try await store.asset(id: image.id))
+        #expect(staged.visibility == .visible && staged.visibilityRevision > unresolved.visibilityRevision)
+        #expect(staged.activeOperationID == operation.id && staged.status == .unknown)
+        #expect(staged.image.importedAt == imported && staged.image.firstSeenAt == imported && staged.sequence == record.sequence)
+        #expect(module.visibleIDs.isEmpty && module.slots.contains(.shot(image.id)))
+        #expect(try await store.operation(id: operation.id)?.phase == .unknown)
+        #expect(try await store.dispatchInvocationID(for: operation.id) == invocation)
+        #expect(await adapter.appends == 0)
+        #expect(await adapter.observations == 0)
         module.stop(); await module.finishStopping()
     }
 
@@ -1024,8 +1145,9 @@ extension TrayDomainTests {
             let tray = module(store)
             try tray.start()
             await tray.connect()
-            #expect(!tray.mayAttach && checks == 0 && captures == 0)
-            await tray.authorizeAttachments()
+            // A fresh product profile accepts the user's click without a second
+            // settings opt-in. Opening it still performs no attachment input.
+            #expect(tray.mayAttach && checks == 0 && captures == 0)
             let pressRow = try #require(tray.rows.first)
             let press = try #require(tray.beginPress(pressRow))
             await tray.finishPress(press)
@@ -1034,7 +1156,7 @@ extension TrayDomainTests {
             let expected: String
             switch outcome {
             case .unknown: expected = "结果未知"
-            case .uploadStarted: expected = "尚无完成回执"
+            case .uploadStarted: expected = "已开始上传"
             case .verifiedReady: expected = "已附加到草稿"
             default: expected = "附加失败"
             }
@@ -1145,6 +1267,30 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
+    @Test func settingsAuthorizationExcludesHeadlessBrowsersWithoutGuessingBetweenInteractiveInstances() throws {
+        func candidate(_ pid: pid_t, _ arguments: [String]?) -> TrayPermissionBrowserSelection.Candidate {
+            .init(identity: PermissionBrowserIdentity(pid: pid, launched: Date(timeIntervalSince1970: Double(pid))),
+                  headless: arguments.map(TrayPermissionBrowserSelection.hasHeadlessSwitch))
+        }
+        let headless = candidate(82376, ["Chrome", "--headless=new", "--remote-debugging-port=9333"])
+        let interactive = candidate(87774, ["Chrome", "--no-startup-window"])
+        let secondInteractive = candidate(87775, ["Chrome", "--user-data-dir=another-profile"])
+        #expect(TrayPermissionBrowserSelection.select([headless, interactive], foregroundPID: 34446) == interactive.identity)
+        #expect(TrayPermissionBrowserSelection.select([headless], foregroundPID: 34446) == nil)
+        #expect(TrayPermissionBrowserSelection.select([interactive, secondInteractive], foregroundPID: 34446) == nil)
+        #expect(TrayPermissionBrowserSelection.select([interactive, secondInteractive], foregroundPID: 87774) == interactive.identity)
+        #expect(TrayPermissionBrowserSelection.select([candidate(82376, nil), interactive], foregroundPID: 34446) == nil)
+
+        // An environment value or an argument after "--" must not masquerade as a launch switch.
+        var argc: Int32 = 2
+        var raw = withUnsafeBytes(of: &argc) { Array($0) }
+        raw += Array("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\0\0Chrome\0--no-startup-window\0EXAMPLE=--headless=new\0".utf8)
+        let arguments = try #require(TrayPermissionBrowserSelection.launchArguments(raw))
+        #expect(arguments == ["Chrome", "--no-startup-window"])
+        #expect(!TrayPermissionBrowserSelection.hasHeadlessSwitch(arguments))
+        #expect(!TrayPermissionBrowserSelection.hasHeadlessSwitch(["Chrome", "--", "--headless=new"]))
+    }
+
     @Test func attachmentSettingsRequestsSystemConsentOnlyAfterAnUndecidedPassiveCheck() async {
         actor Checker: AutomationPermissionChecking {
             let current: AutomationPermissionState
@@ -1201,7 +1347,7 @@ extension TrayDomainTests {
             state = result
             await first.authorizeAttachments()
             #expect(first.attachmentAccessNotice?.contains(reason) == true)
-            #expect(!first.mayAttach && !first.savedAttachmentConsent)
+            #expect(!first.mayAttach && first.savedAttachmentConsent)
         }
         state = .granted
         await first.authorizeAttachments()
@@ -1214,7 +1360,7 @@ extension TrayDomainTests {
         try next.start(); await next.connect()
         #expect(!next.mayAttach && next.savedAttachmentConsent && checks == before)
         state = .granted
-        await next.authorizeAttachments()
+        await next.refreshAttachmentAccess()
         #expect(next.mayAttach && next.attachmentAccessNotice == nil)
         await next.disableAttachments()
         #expect(!next.savedAttachmentConsent && !next.mayAttach && pins == 0)
@@ -1222,7 +1368,71 @@ extension TrayDomainTests {
         next.stop(); await next.finishStopping()
     }
 
-    @Test func aLatePermissionReplyCannotReenableAttachmentsAfterExplicitDisable() async throws {
+    @Test(arguments: [false, true])
+    func anExplicitClickRequestsMissingAccessButNeverReplaysAfterThePrompt(initiallyDisabled: Bool) async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let image = ImportedAsset(sourceKey: "click-consent", fileName: "one.png", sha256: String(repeating: "a", count: 64),
+                                  byteCount: 7, pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let media = dir.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        try Data("fixture".utf8).write(to: media.appendingPathComponent(image.fileName))
+        let transport = Transport()
+        var state = AutomationPermissionState.notRequested, pins = 0, requests = [Bool]()
+        let tray = TrayModule(productAttachments: true) { change, report in
+            let owner = TrayOwner(store: store, root: dir, adapter: transport, policy: .init(), captureEntry: true,
+                pin: {
+                    pins += 1
+                    guard state == .granted else { throw DraftAutomationUnavailable(state: state) }
+                    return Task { try await transport.captureTarget() }
+                }, permission: { ask, session in
+                    requests.append(ask)
+                    #expect(session == "test")
+                    if ask { state = .granted }
+                    return state
+                }, notify: change, report: report)
+            owner.permissionSessionForClick = { "test" }
+            return owner
+        }
+        try tray.start(); await tray.connect()
+        if initiallyDisabled {
+            await tray.disableAttachments()
+            await tray.refreshAttachmentAccess()
+            #expect(!tray.mayAttach && requests.isEmpty)
+        }
+        let dragged = try #require(tray.beginPress(row))
+        #expect(dragged.requestsAttachmentAccess && requests.isEmpty)
+        tray.cancelPress(dragged)
+        await tray.finishPress(dragged)
+        #expect(requests.isEmpty)
+        let clicked = try #require(tray.beginPress(row))
+        await tray.finishPress(clicked)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while (!tray.mayAttach || tray.issue?.contains("已就绪") != true), ContinuousClock.now < deadline {
+            await Task.yield()
+        }
+        try #require(tray.mayAttach && tray.issue?.contains("已就绪") == true)
+        #expect(requests == [true])
+        #expect(pins == (initiallyDisabled ? 0 : 1))
+        #expect(try await store.asset(id: image.id)?.activeOperationID == nil)
+        #expect(await transport.appends == 0)
+        #expect(tray.visibleIDs == [image.id])
+
+        // The original press is finished. Only this new physical choice can
+        // resolve a destination and start one attachment operation.
+        let freshRow = try #require(tray.rows.first)
+        let fresh = try #require(tray.beginPress(freshRow))
+        await tray.finishPress(fresh)
+        #expect(pins == (initiallyDisabled ? 1 : 2))
+        #expect(await transport.appends == 1)
+        #expect(try await store.asset(id: image.id)?.activeOperationID != nil)
+        tray.stop(); await tray.finishStopping()
+    }
+
+    @Test(arguments: [false, true])
+    func aLatePermissionReplyCannotReenableAttachmentsAfterExplicitDisable(readOnly: Bool) async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -1235,7 +1445,10 @@ extension TrayDomainTests {
                       }, notify: change, report: report)
         }
         try tray.start(); await tray.connect()
-        let checking = Task { await tray.authorizeAttachments() }
+        let checking = Task {
+            if readOnly { _ = await tray.refreshAttachmentAccess() }
+            else { await tray.authorizeAttachments() }
+        }
         var entry = entered.stream.makeAsyncIterator()
         _ = try #require(await entry.next())
         await tray.disableAttachments()
@@ -1247,7 +1460,44 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
-    @Test func revokedAutomationAtMouseDownRefusesHeldAndSubsequentClicksUntilExplicitRecheck() async throws {
+    @Test(arguments: [false, true])
+    func aSuspendedPermissionCheckDoesNotKeepTheStoppedLibraryLocked(readOnly: Bool) async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let entered = AsyncStream<Void>.makeStream()
+        var answer: CheckedContinuation<AutomationPermissionState, Never>?
+        let tray = TrayModule(productAttachments: true) { change, report in
+            let library = try ExistingLibrary.open(dir, createIfMissing: true)
+            return TrayOwner(store: library.store, root: dir, adapter: UnavailableAdapter(), policy: .init(),
+                captureEntry: true, ownership: library.lock, pin: { throw LibraryError.incompatible },
+                permission: { _, _ in
+                    await withCheckedContinuation { answer = $0; entered.continuation.yield() }
+                }, notify: change, report: report)
+        }
+        defer { answer?.resume(returning: .granted); tray.stop() }
+        try tray.start(); await tray.connect()
+        let checking = Task {
+            if readOnly { _ = await tray.refreshAttachmentAccess() }
+            else { await tray.authorizeAttachments(expectedSession: "fixture") }
+        }
+        var entry = entered.stream.makeAsyncIterator()
+        _ = try #require(await entry.next())
+
+        tray.stop(); await tray.finishStopping()
+        // The system check is deliberately still suspended. A normal reopen
+        // must succeed now, without waiting, retrying or force-closing a lock.
+        let reopened = try ExistingLibrary.open(dir)
+        #expect(!tray.active && !tray.connected && !tray.mayAttach)
+        reopened.lock.close()
+
+        let reply = try #require(answer)
+        answer = nil
+        reply.resume(returning: .granted)
+        await checking.value
+        #expect(!tray.active && !tray.connected && !tray.mayAttach && !tray.savedAttachmentConsent)
+    }
+
+    @Test func revokedAutomationRejectsHeldClicksAndSystemRestorationAutomaticallyRecovers() async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -1271,13 +1521,15 @@ extension TrayDomainTests {
         #expect(tray.beginPress(row) == nil && !tray.mayAttach && tray.savedAttachmentConsent)
         #expect(tray.attachmentAccessNotice?.contains("系统设置") == true)
         await tray.finishPress(held)
-        #expect(tray.beginPress(row) == nil && pins == 2)
+        let retry = try #require(tray.beginPress(row))
+        #expect(retry.requestsAttachmentAccess && pins == 2)
+        tray.cancelPress(retry)
         tray.disconnect(); await tray.connect()
         #expect(!tray.mayAttach && tray.savedAttachmentConsent && pins == 2)
         #expect(try await store.asset(id: image.id)?.activeOperationID == nil)
         #expect(await transport.appends == 0)
         state = .granted
-        await tray.authorizeAttachments()
+        await tray.refreshAttachmentAccess()
         #expect(tray.mayAttach && tray.attachmentAccessNotice == nil)
         tray.stop(); await tray.finishStopping()
     }

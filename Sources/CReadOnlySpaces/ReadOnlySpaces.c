@@ -103,6 +103,19 @@ static int readOnlyABISupported(void) {
 #endif
 }
 
+static int axWindowNumberABISupported(void) {
+#if defined(__arm64__)
+    char build[64] = {0};
+    size_t length = sizeof(build);
+    if (sysctlbyname("kern.osversion", build, &length, NULL, 0)) return 0;
+    // This AX identity bridge has no Space structures or engine operations.
+    // A supported build permits only the symbol/result checks below.
+    return NPAXWindowNumberABIAllowsBuild(build, length);
+#else
+    return 0;
+#endif
+}
+
 static void resolveGetters(void) {
     void *handle = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LOCAL | RTLD_LAZY);
     if (!handle) return;
@@ -238,11 +251,12 @@ CFArrayRef NPReadWindowSpacesIncludingHidden(uint32_t window) {
 }
 
 uint32_t NPReadAXWindowNumber(CFTypeRef element) {
-    if (!readOnlyABISupported() || !element || CFGetTypeID(element) != AXUIElementGetTypeID()) return 0;
-    typedef int32_t (*ReadNumber)(CFTypeRef, uint32_t *);
+    if (!element || CFGetTypeID(element) != AXUIElementGetTypeID() || !axWindowNumberABISupported()) return 0;
+    _Static_assert(sizeof(AXError) == sizeof(int32_t) && sizeof(CGWindowID) == sizeof(uint32_t), "unreviewed AX identity ABI");
+    typedef AXError (*ReadNumber)(AXUIElementRef, CGWindowID *);
     ReadNumber readNumber = (ReadNumber)dlsym(RTLD_DEFAULT, "_AXUIElementGetWindow");
-    uint32_t number = 0;
-    if (readNumber && readNumber(element, &number) == kAXErrorSuccess && number > 0) return number;
+    CGWindowID number = kCGNullWindowID;
+    if (readNumber && readNumber((AXUIElementRef)element, &number) == kAXErrorSuccess && number > 0) return number;
     return 0;
 }
 

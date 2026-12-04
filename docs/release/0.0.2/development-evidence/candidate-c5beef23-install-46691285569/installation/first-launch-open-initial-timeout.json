@@ -1,0 +1,14 @@
+{
+  "arguments": [
+    "/usr/bin/open",
+    "/Users/runner/work/_temp/nearpane-install-1fb912901aa44cf8afd69ca699bf448d/Applications/Nearpane.app"
+  ],
+  "exitCode": null,
+  "finishedAt": "2026-12-01T16:33:36.163363+00:00",
+  "pid": 1670,
+  "requestedAt": "2026-12-01T16:33:06.140249+00:00",
+  "status": "TIMEOUT",
+  "stderr": "first-launch-open.stderr",
+  "stdout": "first-launch-open.stdout",
+  "timeoutSeconds": 30
+}

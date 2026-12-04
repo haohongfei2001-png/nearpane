@@ -1,0 +1,40 @@
+{
+  "automaticRetry" : false,
+  "businessResult" : "NOT_OBSERVED",
+  "control" : {
+    "description" : "显示隐藏菜单栏项目",
+    "enabled" : true,
+    "owner" : {
+      "birthMicros" : 391368,
+      "birthSeconds" : 1794786957,
+      "bundleID" : "com.apple.MenuBarAgent",
+      "bundlePath" : "\/System\/Library\/CoreServices\/MenuBarAgent.app",
+      "kernelExecutable" : "\/System\/Library\/CoreServices\/MenuBarAgent.app\/Contents\/MacOS\/MenuBarAgent",
+      "liveAppleSignature" : true,
+      "liveCDHash" : "39a66aacf8ee90fdab75bd226eae800b94fd55ba",
+      "pid" : 688
+    },
+    "point" : [
+      862.25,
+      16
+    ],
+    "quartzFrame" : [
+      853.5,
+      1,
+      17.5,
+      30
+    ],
+    "role" : "AXButton",
+    "sameElementSystemHit" : true
+  },
+  "gestureStarted" : true,
+  "performRequested" : true,
+  "postedEvents" : [
+    "mouseMoved",
+    "leftMouseDown",
+    "leftMouseUp"
+  ],
+  "schema" : 1,
+  "scope" : "Exact live Apple menu overflow button only; no AXPress, application launch, settings, keyboard, or close action",
+  "status" : "EVENTS_POSTED"
+}

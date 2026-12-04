@@ -5,8 +5,6 @@ import UniformTypeIdentifiers
 private typealias ViewState<T> = State<T>
 struct WorkspacePolicySettings: View {
     let host: HostSession
-    // Compatibility with the former caller while the latest Host settings merge.
-    var showWindowManagement: () -> Void = {}
     @ViewState private var choosingApplication = false
     @ViewState private var applicationError: String?
     private enum ApplicationRule: Hashable { case automatic, naturalSize, centered, excluded }

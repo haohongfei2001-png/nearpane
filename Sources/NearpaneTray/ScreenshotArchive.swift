@@ -126,4 +126,19 @@ actor ScreenshotArchiveMedia {
             kCGImageSourceShouldCacheImmediately: true
         ] as CFDictionary)
     }
+
+    /// This is the verified Nearpane-owned media leaf, never the import source
+    /// remembered in a journal. Trash preserves a user's ordinary recovery path.
+    func trashOriginal(_ image: ImportedAsset, root: URL,
+                       using move: @Sendable (URL) throws -> Void) throws {
+        guard originalBytes(image, root: root) != nil,
+              root.standardizedFileURL == root.resolvingSymlinksInPath() else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        guard media.standardizedFileURL == media.resolvingSymlinksInPath() else {
+            throw CocoaError(.fileReadNoPermission)
+        }
+        try move(media.appendingPathComponent(image.fileName))
+    }
 }

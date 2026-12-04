@@ -5,6 +5,21 @@ import AppKit
 import CPlayerBridge
 #endif
 
+/// The final claim is the dispatch boundary. Cancellation can revoke queued
+/// work until that point; an Apple Event already dispatched cannot be recalled.
+final class PauseRecoveryPermit: @unchecked Sendable {
+    private let lock = NSLock()
+    private var available = true
+    func invalidate() { lock.withLock { available = false } }
+    func claimDispatch() -> Bool {
+        lock.withLock {
+            guard available else { return false }
+            available = false
+            return true
+        }
+    }
+}
+
 final class AppleEventClient: @unchecked Sendable {
     static let revision = "holdsnow-appleevents-v3"
     private let queue = DispatchQueue(label: "com.holdsnow.lyrictile.apple-events", qos: .utility)
@@ -41,8 +56,9 @@ final class AppleEventClient: @unchecked Sendable {
             else { position = nil }
         }
         let artworkData = response.artworkBase64.flatMap { Data(base64Encoded: $0) }
-        // Scripts can declare a route while an individual ad/stream cannot execute
-        // it. Readback failures revoke that operation for the current recording.
+        // Scripts can declare a route while an individual ad/stream cannot
+        // execute it. Keep source restrictions; a delayed acknowledgement alone
+        // does not permanently revoke a user's ability to try again.
         let hasTrack = response.title?.isEmpty == false || response.trackID?.isEmpty == false
         let restricted = (response.trackID ?? response.spotifyURL ?? "").hasPrefix("spotify:ad:")
         let capabilities = TransportCapabilities(canPlay: state != .unknown,
@@ -73,6 +89,25 @@ final class AppleEventClient: @unchecked Sendable {
         let response = try JSONDecoder().decode(BridgeResponse.self, from: data)
         try response.checkError(phase: "bridge_command_response", process: process)
         guard response.accepted == true else { throw PlaybackError.notConfirmed(LyricLocalization.text("播放器没有确认接收", "The player did not confirm the command.")) }
+        #else
+        throw PlaybackError.unavailable(LyricLocalization.text("Apple Events 需要 macOS。", "Apple Events requires macOS."))
+        #endif
+    }
+    func pauseIfSameRecording(_ observation: PlayerObservation, permit: PauseRecoveryPermit) async throws {
+        #if os(macOS)
+        let process = observation.process
+        guard let trackID = observation.platformID, !trackID.isEmpty else { throw PlaybackError.selectionChanged }
+        try Task.checkCancellation()
+        try NativePlayerIdentityPolicy.validate(process, observedStart: LTPProcessStartMicros(process.pid), phase: "before_pause_recovery")
+        let data: Data = await withCheckedContinuation { continuation in
+            queue.async {
+                continuation.resume(returning: LTPPausePlayerIfCurrentTrack(process.pid, process.startMicros,
+                    process.player == .spotify, trackID, { permit.claimDispatch() }))
+            }
+        }
+        let response = try JSONDecoder().decode(BridgeResponse.self, from: data)
+        try response.checkError(phase: "pause_recovery_response", process: process)
+        guard response.accepted == true else { throw PlaybackError.notConfirmed(LyricLocalization.text("播放器没有确认接收暂停", "The player did not accept the pause command.")) }
         #else
         throw PlaybackError.unavailable(LyricLocalization.text("Apple Events 需要 macOS。", "Apple Events requires macOS."))
         #endif

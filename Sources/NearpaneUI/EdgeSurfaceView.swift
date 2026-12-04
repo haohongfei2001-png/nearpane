@@ -34,6 +34,13 @@ public struct EdgeSurfaceView: View {
         SurfaceGlassLevels(settings.glass, dark: scheme == .dark, reduceTransparency: reduceTransparency).innerMaterial
     }
     private var selectedEdge: SurfaceEdge { display?.presentationEdge ?? settings.edge ?? host.configuration.edge }
+    private var protectsFullscreenCapture: Bool {
+        #if canImport(NearpaneTray)
+        display?.isFullscreenPresentation == true && modules?.tray.captureSessionActive == true
+        #else
+        false
+        #endif
+    }
 
     public var body: some View {
         GeometryReader { geometry in
@@ -60,43 +67,61 @@ public struct EdgeSurfaceView: View {
             let visibleLayout = layout.translated(x: horizontal && overflows ? scrollOffset : 0,
                                                   y: !horizontal && overflows ? scrollOffset : 0)
             // Each module owns its material. The gaps have no full-sidebar shell.
-            ScrollView(horizontal ? .horizontal : .vertical) {
-                moduleContents(layout: layout, width: horizontal ? geometry.size.height : geometry.size.width)
-                    .frame(width: horizontal ? max(geometry.size.width, layout.contentWidth) : geometry.size.width,
-                           height: horizontal ? geometry.size.height : max(geometry.size.height, layout.contentHeight),
-                           alignment: .topLeading)
-                    .background {
-                        GeometryReader { content in
-                            let rect = content.frame(in: .named("nearpane-module-scroll"))
-                            Color.clear.preference(key: SidebarScrollOffsetKey.self,
-                                value: Double(horizontal ? rect.minX : rect.minY))
+            ScrollViewReader { reader in
+                ScrollView(horizontal ? .horizontal : .vertical) {
+                    moduleContents(layout: layout, width: horizontal ? geometry.size.height : geometry.size.width)
+                        .frame(width: horizontal ? max(geometry.size.width, layout.contentWidth) : geometry.size.width,
+                               height: horizontal ? geometry.size.height : max(geometry.size.height, layout.contentHeight),
+                               alignment: .topLeading)
+                        .background {
+                            GeometryReader { content in
+                                let rect = content.frame(in: .named("nearpane-module-scroll"))
+                                Color.clear.preference(key: SidebarScrollOffsetKey.self,
+                                    value: Double(horizontal ? rect.minX : rect.minY))
+                            }
                         }
-                    }
-                    .overlayScrollbars()
-            }
-            .scrollIndicators(overflows ? .automatic : .hidden)
-            .coordinateSpace(name: "nearpane-module-scroll")
-            .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] value in
-                offset.wrappedValue = value
-            }
-            .accessibilityIdentifier("sidebar-module-scroll")
-            .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
-            .clipped()
-            .onChange(of: visibleLayout, initial: true) { _, next in
-                display?.updateMaterial?(next, notesHeight)
-            }
-            .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
-            .onChange(of: selectedEdge) { _, _ in scrollOffset = 0 }
-            #if canImport(NearpaneTray)
-            .contentShape(Rectangle())
-            .simultaneousGesture(SpatialTapGesture().onEnded { event in
-                let r = visibleLayout.screenshots
-                if !CGRect(x: r.x, y: r.y, width: r.width, height: r.height).contains(event.location) {
-                    modules?.tray.dismissCaptureMenuIfIdle()
+                        .overlayScrollbars()
                 }
-            })
-            #endif
+                // A fitted sidebar stays aligned with its material while its
+                // child trays scroll. Oversized sidebars still scroll normally.
+                .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
+                .scrollIndicators(overflows ? .automatic : .hidden)
+                .scrollDisabled(protectsFullscreenCapture)
+                .coordinateSpace(name: "nearpane-module-scroll")
+                .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] value in
+                    offset.wrappedValue = value
+                }
+                .accessibilityIdentifier("sidebar-module-scroll")
+                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
+                .clipped()
+                .onChange(of: visibleLayout, initial: true) { _, next in
+                    display?.updateMaterial?(next, notesHeight)
+                }
+                .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
+                .onChange(of: selectedEdge) { _, _ in scrollOffset = 0 }
+                .onChange(of: display?.revealModuleID, initial: true) { _, id in
+                    guard let id = protectsFullscreenCapture ? BuiltinCatalog.screenshots : id else { return }
+                    // Rail entries reveal the original board, never a preview or a second domain.
+                    DispatchQueue.main.async { reader.scrollTo(id, anchor: horizontal ? .leading : .top) }
+                }
+                .onChange(of: protectsFullscreenCapture, initial: true) { _, active in
+                    guard display?.isFullscreenPresentation == true else { return }
+                    // An active selector cannot strand the real three-mode cancel control
+                    // outside the outer viewport. Restore the requested board after exit.
+                    guard let id = active ? BuiltinCatalog.screenshots : display?.revealModuleID else { return }
+                    DispatchQueue.main.async { reader.scrollTo(id, anchor: horizontal ? .leading : .top) }
+                }
+                #if canImport(NearpaneTray)
+                .contentShape(Rectangle())
+                .simultaneousGesture(SpatialTapGesture().onEnded { event in
+                    let r = visibleLayout.screenshots
+                    if !CGRect(x: r.x, y: r.y, width: r.width, height: r.height).contains(event.location) {
+                        modules?.tray.dismissCaptureMenuIfIdle()
+                    }
+                })
+                #endif
+            }
         }
         .productAccent(host.configuration.accent)
         .nativeVerificationAccessibility()
@@ -111,7 +136,7 @@ public struct EdgeSurfaceView: View {
                         Button("语音仓库…") { modules?.openManagementPage?(BuiltinCatalog.voice, "library") }
                         Button("语音设置…") { modules?.openManagementPage?(BuiltinCatalog.voice, nil) }
                     }
-                    .place(in: layout.voice)
+                    .place(in: layout.voice).id(BuiltinCatalog.voice)
             }
             if layout.screenshots.width > 0, layout.screenshots.height > 0 {
                 screenshots
@@ -120,23 +145,23 @@ public struct EdgeSurfaceView: View {
                         Button("截图仓库…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, "library") }
                         Button("截图设置…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, nil) }
                     }
-                    .place(in: layout.screenshots)
+                    .place(in: layout.screenshots).id(BuiltinCatalog.screenshots)
             }
             #if canImport(NearpaneLyricsModule)
             if let lyrics = modules?.lyrics, let rect = layout.additionalTools[BuiltinCatalog.lyrics] {
                 HostLyricsCard(lyrics: lyrics)
                 .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.lyrics)
-                .place(in: rect)
+                .place(in: rect).id(BuiltinCatalog.lyrics)
             }
             #endif
             if let rect = layout.additionalTools[BuiltinCatalog.memo], let notebook = modules?.notebook {
                 notes(notebook)
                 .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.memo)
-                .place(in: rect)
+                .place(in: rect).id(BuiltinCatalog.memo)
             }
             if let rect = layout.additionalTools[BuiltinCatalog.clock] {
                 clock(horizontal: layout.isHorizontal)
-                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.clock).place(in: rect)
+                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.clock).place(in: rect).id(BuiltinCatalog.clock)
             }
             if let rail = layout.moduleRail { moduleRail(width: rail.width, height: rail.height).place(in: rail) }
             // Stay mounted at zero height as an observer so an empty display can

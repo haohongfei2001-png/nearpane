@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900"><defs><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity=".93"/><stop offset="1" stop-color="#f6f6f6" stop-opacity=".82"/></linearGradient><linearGradient id="darkglass" x2="0" y2="1"><stop stop-color="#303030" stop-opacity=".96"/><stop offset="1" stop-color="#242424" stop-opacity=".92"/></linearGradient></defs>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f4f4f1" stroke="none" stroke-width="1" opacity="1"/>
+<text x="56" y="47" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="13" font-weight="600" fill="#666" text-anchor="start">NEARPANE  /  PRODUCT DESIGN AUTHORITY</text>
+<text x="56" y="106" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="35" font-weight="650" fill="#171717" text-anchor="start">精简侧栏：只留下此刻有用的入口</text>
+<text x="56" y="144" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="400" fill="#686868" text-anchor="start">右侧默认纵向；左右镜像，上下横向。每枚入口都指向原来可以直接使用的板。</text>
+<line x1="56" y1="167" x2="1384" y2="167" stroke="#d6d6d0" stroke-width="1" stroke-linecap="round"/>
+<text x="56" y="862" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#666" text-anchor="start">V2.4   ·   0.0.2   ·   2026-12-01   /   DESIGN — 非运行截图</text>
+<text x="1384" y="862" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#666" text-anchor="end">03 / 12</text>
+<rect x="56" y="207" width="460" height="380" rx="18" fill="#dcded7" stroke="none" stroke-width="1" opacity="1"/>
+<g transform="translate(226 246) scale(2.2)">
+<g transform="translate(0 0) scale(1)">
+<rect x="0" y="0" width="44" height="82" rx="14" fill="url(#glass)" stroke="#fff" stroke-width="0.7" opacity="1"/>
+<g transform="translate(6 6) scale(1.0)">
+<path d="M7 10 H11 L13 7 H20 L22 10 H25 V24 H7 Z" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="16" cy="17" r="4" fill="#262626"/>
+<circle cx="16" cy="17" r="2.5" fill="#eee"/>
+</g>
+<g transform="translate(6 44) scale(1.0)">
+<path d="M14 23 V9 L24 7 V21 M14 13 L24 11" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="10.5" cy="24" rx="3.5" ry="2.5" fill="#262626"/><ellipse cx="20.5" cy="22" rx="3.5" ry="2.5" fill="#262626"/>
+</g>
+</g>
+</g>
+<text x="78" y="634" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">浅色</text>
+<text x="78" y="662" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#6a6a6a" text-anchor="start">中性玻璃，不添加主题底色</text>
+<rect x="566" y="207" width="460" height="380" rx="18" fill="#1b1c1a" stroke="none" stroke-width="1" opacity="1"/>
+<g transform="translate(736 246) scale(2.2)">
+<g transform="translate(0 0) scale(1)">
+<rect x="0" y="0" width="44" height="82" rx="14" fill="url(#darkglass)" stroke="#ffffff" stroke-width="0.7" opacity="1"/>
+<g transform="translate(6 6) scale(1.0)">
+<path d="M7 10 H11 L13 7 H20 L22 10 H25 V24 H7 Z" stroke="#eee" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="16" cy="17" r="4" fill="#eee"/>
+<circle cx="16" cy="17" r="2.5" fill="#303030"/>
+</g>
+<g transform="translate(6 44) scale(1.0)">
+<path d="M14 23 V9 L24 7 V21 M14 13 L24 11" stroke="#eee" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="10.5" cy="24" rx="3.5" ry="2.5" fill="#eee"/><ellipse cx="20.5" cy="22" rx="3.5" ry="2.5" fill="#eee"/>
+</g>
+</g>
+</g>
+<text x="588" y="634" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">深色</text>
+<text x="588" y="662" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#6a6a6a" text-anchor="start">中性玻璃，不添加主题底色</text>
+<text x="1110" y="229" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">精确尺寸</text>
+<text x="1110" y="270" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="400" fill="#555" text-anchor="start">厚度 44 pt</text>
+<text x="1110" y="310" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="400" fill="#555" text-anchor="start">入口 32 × 32 pt</text>
+<text x="1110" y="350" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="400" fill="#555" text-anchor="start">间距 / 内边距 6 pt</text>
+<text x="1110" y="390" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="400" fill="#555" text-anchor="start">圆角 14 pt</text>
+<text x="1110" y="430" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="400" fill="#555" text-anchor="start">两个入口长 82 pt</text>
+<text x="1110" y="527" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="18" font-weight="600" fill="#222" text-anchor="start">上下边缘</text>
+<g transform="translate(1110 557) scale(2.2)">
+<g transform="translate(0 0) scale(1)">
+<rect x="0" y="0" width="82" height="44" rx="14" fill="url(#glass)" stroke="#fff" stroke-width="0.7" opacity="1"/>
+<g transform="translate(6 6) scale(1.0)">
+<path d="M7 10 H11 L13 7 H20 L22 10 H25 V24 H7 Z" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="16" cy="17" r="4" fill="#262626"/>
+<circle cx="16" cy="17" r="2.5" fill="#eee"/>
+</g>
+<g transform="translate(44 6) scale(1.0)">
+<path d="M14 23 V9 L24 7 V21 M14 13 L24 11" stroke="#262626" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="10.5" cy="24" rx="3.5" ry="2.5" fill="#262626"/><ellipse cx="20.5" cy="22" rx="3.5" ry="2.5" fill="#262626"/>
+</g>
+</g>
+</g>
+<text x="1110" y="698" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="14" font-weight="400" fill="#666" text-anchor="start">同一序列，不旋转文字</text>
+</svg>

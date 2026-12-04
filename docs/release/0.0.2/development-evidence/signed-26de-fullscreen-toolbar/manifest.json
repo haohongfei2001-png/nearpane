@@ -1,0 +1,105 @@
+{
+  "scope": "Original signed 26de native fullscreen FAILURE and exact restoration; no rail PASS",
+  "privateSourceRoot": "/private/tmp/nearpane-v002-fullscreen26-ccxfhcp4",
+  "sourceRevision": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "files": {
+    "host.json": {
+      "bytes": 790,
+      "sha256": "2b189aa9b2d5a84c4f40bfb7252f12d351d875c2873444d53851d1d339f156dd"
+    },
+    "session.json": {
+      "bytes": 1324,
+      "sha256": "6c463649ce57b3e729f16edf234dd908824c6e20fa4bb9430c2b5164bab741c5"
+    },
+    "music-fullscreen-enter.json": {
+      "bytes": 419,
+      "sha256": "bc1c01307e7439e5be0c2b1e04297e12eddcbefb6a1436a49e1806d83c176509"
+    },
+    "fullscreen-pointer-center-reader.json": {
+      "bytes": 1888,
+      "sha256": "52c54a5f2c929d16bbbcdc6c27485af00078e59b4cb5c832073abd5be60711ed"
+    },
+    "fullscreen-pointer-center-host.json": {
+      "bytes": 432,
+      "sha256": "270ebbdb17ce5efb8d4b3717c83c3ef893c6a4b9232266207b8c0213b8016551"
+    },
+    "music-chrome-pointer.json": {
+      "bytes": 3286,
+      "sha256": "5a7bbe9052bc8b2fbca4c3000a4dd609729dedbfae5e56b4b5cc2eaacc7c54cb"
+    },
+    "music-toolbar-relation.json": {
+      "bytes": 1069,
+      "sha256": "3edb54c654fbc6950e53803dcd6c2c697387bac831632457ad58a16926e0187c"
+    },
+    "music-native-exit.json": {
+      "bytes": 417,
+      "sha256": "b8654a5be35d269ad71cb992fd67fffd0a22c1b74e65a4b2a9191cc5b29ef053"
+    },
+    "music-native-exit-readback.json": {
+      "bytes": 419,
+      "sha256": "babbafd3249f1d5e5be5b156ac44a791b151af540a67cd7400b3f4abc1c761f7"
+    },
+    "music-reopened-window-close.json": {
+      "bytes": 176,
+      "sha256": "05712a6c8d7b6dcdbb5d3f732e4ddf2bfc4a49526d4f958fdb876df66a7eb48c"
+    },
+    "restoration.json": {
+      "bytes": 603,
+      "sha256": "414076fe86f9a5d66d3984bb36f74725f977177dee47d8bfd77a6aa421c99f01"
+    },
+    "final-native-state.json": {
+      "bytes": 170,
+      "sha256": "37fef750149213c4db2e3e186076c0874549935715912f741ddb3fa73363fddd"
+    },
+    "MusicToolbarRelation.swift": {
+      "bytes": 4661,
+      "sha256": "b55bb5f3aa8e94da26921c0d280f5d5f48e860e7bae198ec9bfed419ba96e62d"
+    },
+    "MusicChromeRead.swift": {
+      "bytes": 4044,
+      "sha256": "0c9222259a564f515391b9fce4d1cac8997b39d8b2f9d7a7b9c4df6c35c2a220"
+    },
+    "fullscreen-sample-0-target.json": {
+      "bytes": 416,
+      "sha256": "27312db9643dbd665726097c20edcae04b42a67470f5601ba3cac1b8b93feb3c"
+    },
+    "fullscreen-sample-0-reader.json": {
+      "bytes": 1887,
+      "sha256": "d0e919bf0bee237564f54772a3620b35db6d7ba3ecd35f8952f0c5407fc1ca0d"
+    },
+    "fullscreen-sample-0-host.json": {
+      "bytes": 432,
+      "sha256": "3e356f37cca42dfd36f3268164f004f23507124d004966f1b0d0bf438df79e46"
+    },
+    "fullscreen-sample-1-target.json": {
+      "bytes": 416,
+      "sha256": "236c9028714690fea8f31fd2eefa82dc394634f9b40a09e819ab0ffc75be0112"
+    },
+    "fullscreen-sample-1-reader.json": {
+      "bytes": 1885,
+      "sha256": "05621e63f33df3102875bfe54490dede2298d425de91b0dc7fde5afde1271101"
+    },
+    "fullscreen-sample-1-host.json": {
+      "bytes": 432,
+      "sha256": "9613e5f8afacc7ee3e320f1dae6c73e55651ae5ec7600f6883ab2fbd2f1582d4"
+    },
+    "fullscreen-sample-2-target.json": {
+      "bytes": 416,
+      "sha256": "48af5df94dd9e140d9ceebb1e814e814c23f229a6fb4b2e05664565e93639919"
+    },
+    "fullscreen-sample-2-reader.json": {
+      "bytes": 1888,
+      "sha256": "708c636bca83a8e018da008d26f34b91fbc58cc6baedb42848ece0470fef853a"
+    },
+    "fullscreen-sample-2-host.json": {
+      "bytes": 432,
+      "sha256": "e0d01aed9afe23cc9c7146c049be54e14e02a4d721e15335107fbe568c028be7"
+    }
+  },
+  "privatePlayerContinuityFilesRetained": [
+    "music-before.json",
+    "music-still-fullscreen.json",
+    "music-after.json"
+  ],
+  "privacy": "No player titles, lyrics, persistent recording or playlist IDs are included in this archive. Full continuity originals remain in the private source directory."
+}

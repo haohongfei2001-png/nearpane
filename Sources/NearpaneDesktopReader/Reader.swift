@@ -46,7 +46,8 @@ struct Reader {
     }
 
     func windowList(overview: Bool = false, backgroundInventory: SpaceInventory? = nil,
-                    ownerDeadline: Double? = nil, traceOwnerBoundary: String? = nil, openingList: List? = nil) throws -> List {
+                    ownerDeadline: Double? = nil, traceOwnerBoundary: String? = nil, openingList: List? = nil,
+                    presentation: ((EmptyDesktopPresentationInventory?, [[String: Any]]) -> Void)? = nil) throws -> List {
         let fixture = request.fixtureWindows.map(Set.init), anchors = Set(request.anchors.map(\.number))
         let requested = fixture.map { $0.union(anchors) }
         let descriptions: CFArray?
@@ -57,6 +58,9 @@ struct Reader {
             descriptions = CGWindowListCopyWindowInfo([overview ? .optionAll : .optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
         }
         guard var list = descriptions as? [[String: Any]] else { throw DesktopActionError.unsupported }
+        if let presentation {
+            presentation(!overview && fixture == nil ? EmptyDesktopPresentationInventory(rows: list) : nil, list)
+        }
         var result = List()
         if overview {
             result.census = .init()
@@ -240,20 +244,23 @@ struct Reader {
     private struct ReadAX {
         var values = [Int32: [AXWindowMetadata]]()
         var fullScreen = [UUID: Bool]()
+        var fullscreenToolbars = [UUID: [AXFullscreenToolbar]]()
         var status: AXReadStatus = .available
     }
 
     private func accessibility(_ windows: [CGWindowMetadata], deadline: Double) -> ReadAX {
         var result = ReadAX()
         guard AXIsProcessTrusted() else { result.status = .denied; return result }
-        let reader = AXMetadataReader(titleToken: titleToken)
+        let reader = AXMetadataReader(titleToken: titleToken, cgWindows: windows)
         var seen = Set<Int32>()
         for window in windows where seen.insert(window.process.pid).inserted {
             guard clock.systemUptime < deadline else { result.status = .partial; break }
             var issues = [MetadataIssue]()
             let first = reader.read(window.process, deadline: deadline, issues: &issues)
             let states = reader.fullScreen
+            let toolbars = reader.fullscreenToolbars
             reader.fullScreen.removeAll()
+            reader.fullscreenToolbars.removeAll()
             let second = reader.read(window.process, deadline: deadline, issues: &issues)
             guard issues.isEmpty, first == second, clock.systemUptime <= deadline,
                   first.allSatisfy({ states[$0.elementToken] == reader.fullScreen[$0.elementToken] }),
@@ -262,6 +269,7 @@ struct Reader {
             }
             result.values[window.process.pid] = second
             result.fullScreen.merge(reader.fullScreen) { _, new in new }
+            result.fullscreenToolbars.merge(FullscreenToolbarEvidence.matchingReads(toolbars, reader.fullscreenToolbars)) { _, new in new }
         }
         return result
     }
@@ -325,7 +333,20 @@ struct Reader {
         #endif
         let build = clock.operatingSystemVersionString
         let stageBefore = StageManagerPreference.read()
-        let from = Date(), start = clock.systemUptime, before = try Topology(), list = try windowList()
+        #if DEBUG
+        var emptyDiagnostic = EmptyDesktopReadDiagnostic()
+        #endif
+        var firstPresentation: EmptyDesktopPresentationInventory?
+        let from = Date(), start = clock.systemUptime, before = try Topology()
+        let screenshotBefore = request.fixtureWindows == nil ? ScreenshotPresentationOwner.read(deadline: start + 0.25) : nil
+        let dockBefore = request.fixtureWindows == nil ? DockPresentationOwner.read(
+            deadline: min(start + 0.5, clock.systemUptime + 0.25)) : nil
+        let list = try windowList(presentation: { inventory, raw in
+            firstPresentation = inventory
+            #if DEBUG
+            EmptyDesktopPresentationInventory.diagnoseRead("first", rows: raw, inventory: inventory, into: &emptyDiagnostic)
+            #endif
+        })
         var status: SpaceReadStatus = .disabled
         if request.experimentalSpaces {
             switch NPReadOnlySpacesOpen() {
@@ -340,7 +361,20 @@ struct Reader {
         let ax = accessibility(list.windows, deadline: start + 1.25)
         let second = first?.inventory == nil ? nil : SpaceBoundary.read(displays: before.displays, windowIDs: ids)
         let activeAfter = activeNumbers()
-        let again = try windowList(), topology = try Topology(), end = clock.systemUptime
+        var secondPresentation: EmptyDesktopPresentationInventory?
+        let again = try windowList(presentation: { inventory, raw in
+            secondPresentation = inventory
+            #if DEBUG
+            EmptyDesktopPresentationInventory.diagnoseRead("second", rows: raw, inventory: inventory, into: &emptyDiagnostic)
+            #endif
+        }), topology = try Topology()
+        let screenshotAfter = screenshotBefore == nil ? nil : ScreenshotPresentationOwner.read(
+            deadline: min(start + 2.8, clock.systemUptime + 0.25))
+        let screenshotOwner = ScreenshotPresentationOwner.matching(screenshotBefore, screenshotAfter)
+        let dockAfter = dockBefore == nil ? nil : DockPresentationOwner.read(
+            deadline: min(start + 2.8, clock.systemUptime + 0.25))
+        let dockOwner = DockPresentationOwner.matching(dockBefore, dockAfter)
+        let end = clock.systemUptime
         let stageAfter = StageManagerPreference.read()
         let stable = before == topology && list == again && stageBefore == stageAfter && end-start <= 3
         if status == .observed {
@@ -357,7 +391,12 @@ struct Reader {
         var windows = [WindowObservation]()
         var candidates = request.anchors.filter { $0.witness == .ownedWindow }
         let elements = ax.values.sorted { $0.key < $1.key }.flatMap(\.value)
-        let matches = WindowMatcher.matches(cg: list.windows, ax: elements)
+        // A presentation-only read has no Space membership or action grants.
+        // Keep experimental inventory and all action-side identity checks on
+        // their existing matchers; only fullscreen display follows title changes.
+        let matches = request.experimentalSpaces
+            ? WindowMatcher.matches(cg: list.windows, ax: elements)
+            : DesktopPresentationWindowMatching.matches(cg: list.windows, ax: elements)
         for (index, entry) in list.windows.enumerated() {
             if entry.process.pid == request.parentPID && request.fixtureWindows?.contains(entry.windowID) != true { continue }
             let slices = try before.geometry.slices(of: entry.frame)
@@ -395,20 +434,62 @@ struct Reader {
                 candidates.append(.init(number: entry.windowID, displayID: display.id, globalFrame: data.globalFrame, witness: .appKitActiveList))
             }
         }
+        if stable, ax.status == .available, request.fixtureWindows == nil, !list.limited {
+            let owners = FullscreenToolbarEvidence.owners(in: windows, toolbars: ax.fullscreenToolbars)
+            for index in windows.indices {
+                if let number = windows[index].metadata?.number { windows[index].metadata?.fullscreenToolbarOwner = owners[number] }
+            }
+        }
         let rows = boundary?.confirmedRows(displays: before.displays, separateSpaces: before.separateSpaces,
             complete: stable && !list.limited, candidates: candidates, windows: list.windows, parent: request.parentPID) ?? []
+        // This independent receipt does not change List equality, ordinary Space
+        // witnesses, memberships or any existing management admission condition.
+        let emptyDisplays = stable && !list.limited && ax.status == .available && request.fixtureWindows == nil
+            ? firstPresentation?.emptyDisplays(comparedTo: secondPresentation, displays: before.displays,
+                parentPID: request.parentPID, toolWindows: Set(request.presentationToolWindows ?? []),
+                screenshotOwner: screenshotOwner, dockOwner: dockOwner) ?? [] : []
+        let ordinaryEmptyDisplays = emptyDisplays.filter { id in
+            !scopes.contains { scope in
+                scope.displayID == id && scope.records.contains { $0.isCurrent && $0.nativeKind == .fullscreen }
+            }
+        }
+        var evidence = DesktopReadEvidence(population: request.fixtureWindows == nil ? .workWindows : .markedFixture,
+            accessibility: ax.status, spaces: status, rows: rows, windowLimitReached: list.limited,
+            beganUptime: start, endedUptime: end, stageManagerEnabled: stageBefore == stageAfter ? stageAfter : nil,
+            emptyDesktopDisplayIDs: status == .unstable ? [] : ordinaryEmptyDisplays)
+        #if DEBUG
+        emptyDiagnostic.reasons["readerGate"] = !stable ? "unstableWorkInventoryOrTopology" : list.limited ? "windowLimit" :
+            ax.status != .available ? "accessibilityUnavailable" : request.fixtureWindows != nil ? "fixture" :
+            status == .unstable ? "unstableSpaces" : "eligible"
+        firstPresentation?.diagnoseComparison(comparedTo: secondPresentation, displays: before.displays,
+            parentPID: request.parentPID, toolWindows: Set(request.presentationToolWindows ?? []),
+            screenshotOwner: screenshotOwner, dockOwner: dockOwner, into: &emptyDiagnostic)
+        emptyDiagnostic.reasons["screenshotOwner"] = screenshotBefore == nil ? "beforeUnavailable" :
+            screenshotAfter == nil ? "afterUnavailable" : screenshotOwner == nil ? "identityChanged" : "sameLiveAppleNoninteractiveOwner"
+        if let screenshotOwner {
+            emptyDiagnostic.reasons["screenshotOwnerPID"] = String(screenshotOwner.image.pid)
+            emptyDiagnostic.reasons["screenshotOwnerBirth"] = String(screenshotOwner.image.birth)
+        }
+        emptyDiagnostic.reasons["dockOwner"] = dockBefore == nil ? "beforeUnavailable" :
+            dockAfter == nil ? "afterUnavailable" : dockOwner == nil ? "identityChanged" : "sameLiveAppleOrdinaryDock"
+        if let dockOwner {
+            emptyDiagnostic.reasons["dockOwnerPID"] = String(dockOwner.image.pid)
+            emptyDiagnostic.reasons["dockOwnerBirth"] = String(dockOwner.image.birth)
+        }
+        evidence.emptyDesktopDiagnostic = emptyDiagnostic
+        #endif
         return .observed(request, from: from, to: Date(), build: build, topology: before.fingerprint, consistent: stable && status != .unstable,
-                         separateSpaces: before.separateSpaces, displays: before.displays, scopes: scopes, windows: windows,
-                         evidence: .init(population: request.fixtureWindows == nil ? .workWindows : .markedFixture, accessibility: ax.status,
-                                         spaces: status, rows: rows, windowLimitReached: list.limited, beganUptime: start, endedUptime: end,
-                                         stageManagerEnabled: stageBefore == stageAfter ? stageAfter : nil))
+                         separateSpaces: before.separateSpaces, displays: before.displays, scopes: scopes, windows: windows, evidence: evidence)
     }
 }
 
 @main enum DesktopReader {
     @MainActor static func validate(_ request: DesktopReadRequest, overview: Bool) throws {
         guard request.version == 1, request.revision > 0, request.parentPID == getppid(),
-              request.anchors.count <= 16, (request.fixtureWindows?.count ?? 0) <= 32 else { throw DesktopActionError.unsupported }
+              request.anchors.count <= 16, (request.fixtureWindows?.count ?? 0) <= 32,
+              (request.presentationToolWindows?.count ?? 0) <= 2,
+              Set(request.presentationToolWindows ?? []).count == (request.presentationToolWindows?.count ?? 0),
+              request.presentationToolWindows?.allSatisfy({ $0 > 0 }) != false else { throw DesktopActionError.unsupported }
         if let targets = request.sidebarAuditWindows {
             var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
             guard overview, (1...2).contains(targets.count), Set(targets).count == targets.count,

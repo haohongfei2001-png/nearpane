@@ -1,45 +1,46 @@
 import NearpaneCore
+import AppKit
+import ApplicationServices
 import SwiftUI
+
+private typealias ViewState<Value> = State<Value>
 
 struct FullscreenToolPreferencesView: View {
     let host: HostSession, display: String
+    var openPermissions: (() -> Void)? = nil
+    @ViewState private var accessibilityTrusted = AXIsProcessTrusted()
 
-    private func preference<T>(_ key: WritableKeyPath<FullscreenToolSettings, T>) -> Binding<T> {
+    private var enabled: Binding<Bool> {
         Binding(get: {
-            (host.configuration.displays[display] ?? DisplaySettings()).fullscreenTools[keyPath: key]
+            (host.configuration.displays[display] ?? DisplaySettings()).fullscreenTools.enabled
         }, set: { value in
             var latest = host.configuration.displays[display] ?? DisplaySettings()
-            latest.fullscreenTools[keyPath: key] = value
+            latest.fullscreenTools.setEnabledByUser(value)
             host.setDisplaySettings(latest, id: display)
         })
     }
 
     var body: some View {
         Section("原生全屏") {
-            if let status = host.fullscreenStatus[display] {
+            Toggle("在全屏中显示精简侧栏", isOn: enabled)
+                .accessibilityIdentifier("np.fullscreen.enabled")
+            Text("精简侧栏贴在同一屏幕边缘。点击图标展开原来的工具板，再次收起时保留截图和音乐状态；全屏时不预留桌面空间。")
+                .font(.caption).foregroundStyle(.secondary)
+            if (host.configuration.displays[display]?.fullscreenTools ?? .init()).enabled && !accessibilityTrusted {
+                Text("精简侧栏尚未就绪：需要辅助功能权限以识别原生全屏。音乐播放与截图收录仍可使用。")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("np.fullscreen.permission-needed")
+                if let openPermissions {
+                    Button("查看辅助功能权限…", action: openPermissions)
+                        .accessibilityIdentifier("np.fullscreen.open-permissions")
+                }
+            } else if !host.isPublicRelease, let status = host.fullscreenStatus[display] {
                 Text(status).font(.caption).foregroundStyle(.secondary)
             }
-            Toggle("显示精简工具状态条", isOn: preference(\.enabled))
-                .accessibilityIdentifier("np.fullscreen.enabled")
-            if host.configuration.displays[display]?.fullscreenTools.enabled == true {
-                Picker("状态条位置", selection: preference(\.corner)) {
-                    Text("左上").tag(FullscreenStripCorner.topLeft)
-                    Text("右上").tag(FullscreenStripCorner.topRight)
-                    Text("左下").tag(FullscreenStripCorner.bottomLeft)
-                    Text("右下").tag(FullscreenStripCorner.bottomRight)
-                }
-                if host.configuration.displays[display]?.toolAnchor != nil {
-                    Button("恢复浮层默认位置") {
-                        var latest = host.configuration.displays[display] ?? DisplaySettings()
-                        latest.toolAnchor = nil
-                        host.setDisplaySettings(latest, id: display)
-                    }
-                }
-                Text("确认全屏后，点击状态条展开已启用的工具。模块顺序与侧栏一致；Spaces 在全屏时收起。")
-                    .font(.caption).foregroundStyle(.secondary)
-                Text("关闭浮层只收起界面，正在进行的收音等操作仍由对应模块控制。")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+        }
+        .onAppear { accessibilityTrusted = AXIsProcessTrusted() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            accessibilityTrusted = AXIsProcessTrusted()
         }
     }
 }

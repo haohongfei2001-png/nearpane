@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "scope": "Read-only analysis of the original failed run. No rerun or product behavior qualification.",
+  "rawStatus": "FAIL",
+  "passedChecks": 6,
+  "refusalCounts": {
+    "ownedAXWindowsUnavailable": 1,
+    "ownedAXWindowIdentityChanged": 23
+  },
+  "minimizeCommandAcknowledged": "7071897e-8501-4b09-bf60-d264b56f7a2e",
+  "actualMiniaturizeEvents": [
+    {
+      "command": "7071897e-8501-4b09-bf60-d264b56f7a2e",
+      "kind": "windowDidMiniaturize",
+      "uptime": 1111572.25147675,
+      "windows": [
+        {
+          "frameAppKit": [
+            0,
+            0,
+            1224,
+            923
+          ],
+          "identifier": "nearpane-boundary-owned-0",
+          "index": 0,
+          "minimized": true,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 1",
+          "visible": false,
+          "windowID": 133219
+        },
+        {
+          "frameAppKit": [
+            0,
+            90,
+            1224,
+            763
+          ],
+          "identifier": "nearpane-boundary-owned-1",
+          "index": 1,
+          "minimized": false,
+          "nativeFullscreen": false,
+          "title": "Nearpane Boundary Acceptance 2",
+          "visible": true,
+          "windowID": 133220
+        }
+      ]
+    }
+  ],
+  "deminiaturizeEventCount": 0,
+  "minimizeEventMatchesAcknowledgedCommand": true,
+  "finalTargetWindows": [
+    {
+      "frameAppKit": [
+        0,
+        0,
+        1224,
+        923
+      ],
+      "identifier": "nearpane-boundary-owned-0",
+      "index": 0,
+      "minimized": true,
+      "nativeFullscreen": false,
+      "title": "Nearpane Boundary Acceptance 1",
+      "visible": false,
+      "windowID": 133219
+    },
+    {
+      "frameAppKit": [
+        70,
+        90,
+        1400,
+        763
+      ],
+      "identifier": "nearpane-boundary-owned-1",
+      "index": 1,
+      "minimized": false,
+      "nativeFullscreen": false,
+      "title": "Nearpane Boundary Acceptance 2",
+      "visible": true,
+      "windowID": 133220
+    }
+  ],
+  "lastDockBeforeMinimize": {
+    "directChildrenStable": true,
+    "dock": {
+      "birth": 1794786957587871,
+      "bundleID": "com.apple.dock",
+      "bundlePath": "/System/Library/CoreServices/Dock.app",
+      "executablePath": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+      "pid": 697
+    },
+    "endUptime": 1111569.9918895,
+    "issued": false,
+    "marker": null,
+    "ok": true,
+    "os": "Version 27.0 (Build 26A428)",
+    "schema": 1,
+    "startUptime": 1111569.96040125,
+    "visibility": "ordinary"
+  },
+  "completedNormalQuitWasCleanupOnly": true,
+  "minimizedRestoreFrameAfterDeminiaturize": "NOT_OBSERVED",
+  "observerRoleSubrolePIDAtRefusal": "NOT_RECORDED_BY_OLD_HELPER",
+  "productRecoveryBugProven": false,
+  "externalRestoration": {
+    "controlCenterAXWindows": {
+      "count": 0,
+      "status": 0
+    },
+    "hostPIDs": [],
+    "musicPID": 71702,
+    "musicStillOriginalRunning": true,
+    "selectedOnscreenWindows": [],
+    "targetPIDs": [],
+    "stageManagerPreference": "1"
+  },
+  "ownedProfileWriterLockReadback": {
+    "lsofExit": 1,
+    "holdingPIDs": [],
+    "source": "Separate read-only lsof observation after normal Host/target exit; no lock content changed."
+  }
+}

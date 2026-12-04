@@ -101,7 +101,7 @@ def verify(app, sid):
                     ui = json.loads(control(pid, row["tool"], binary, "read"))
                     se.require(ui["frontPID"] == int(initial_front), "Foreground changed while reading the fullscreen controls")
                     controls = ui["controls"]
-                    if "np.fullscreen.open.workspace" in controls:
+                    if "np.fullscreen.open.workspace" in controls or "np.fullscreen.rail" in controls:
                         raise ValueError("BLOCKED: the legacy 300 by 100 synthetic backdrop cannot contain the unified workspace; use the enrolled native fullscreen verifier")
                     shown = "np.fullscreen.close" if expanded else "np.fullscreen.open.voice"
                     hidden = "np.fullscreen.open.voice" if expanded else "np.fullscreen.close"

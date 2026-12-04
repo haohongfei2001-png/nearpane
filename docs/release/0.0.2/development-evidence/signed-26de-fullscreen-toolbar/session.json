@@ -1,0 +1,44 @@
+{
+  "command": "inspect",
+  "console": {
+    "available": true,
+    "idleSeconds": 273.881180542,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "currentAppPID": 71702,
+  "finishedAt": "2026-12-01T18:10:09Z",
+  "finishedUptime": 1111843.1981632917,
+  "frontmostBefore": {
+    "available": true,
+    "birthMicros": 81177,
+    "birthSeconds": 1796110017,
+    "bundleID": "com.apple.Music",
+    "bundlePath": "/System/Applications/Music.app",
+    "executablePath": "/System/Applications/Music.app/Contents/MacOS/Music",
+    "liveCDHash": "89b6d6349becfeb80a5474d02b6ca4cf90192960",
+    "liveSignatureValid": true,
+    "pid": 71702,
+    "stillFrontmost": true,
+    "uid": 501
+  },
+  "issued": false,
+  "ok": true,
+  "schema": 1,
+  "startedAt": "2026-12-01T18:10:08Z",
+  "startedUptime": 1111842.822383125,
+  "target": {
+    "birthMicros": 764351,
+    "birthSeconds": 1796148608,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app",
+    "executablePath": "/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "592f18bc47e870425f0bdbc33fcd3b248fca6c8c",
+    "liveSignatureValid": true,
+    "pid": 26667,
+    "uid": 501
+  }
+}

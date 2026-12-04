@@ -12,6 +12,8 @@ public struct TraySurface: View {
     let horizontal: Bool
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var displayScale
+    @ViewState private var receivingFiles = false
     @Namespace private var morph
     let settings: DisplaySettings
     public init(_ module: TrayModule, left: Bool) { self.init(module,left:left,settings:.init()) }
@@ -26,14 +28,17 @@ public struct TraySurface: View {
             let viewport = CGSize(width: outer.size.width, height: max(0, outer.size.height - feedbackHeight))
             let board = TrayBoardViewport(size: viewport, naturalRows: module.rowCount,
                                           horizontal: horizontal, settings: settings)
-            let pad = board.padding, cell = board.cell
+            let pad = board.padding
             let slots = module.slots
-            let entryHeight: CGFloat? = module.hasCompactLatestRow ? (cell.width < 80 ? 57 : 40) : nil
+            let width = TrayLayout.warehouseCellWidth(viewport: board.naturalSize.width, padding: pad,
+                                                      gap: board.columnGap, displayScale: displayScale)
+            let cell = CGSize(width: width, height: board.cell.height)
+            let entryHeight: CGFloat? = module.hasCompactLatestRow ? (width < 80 ? 57 : 40) : nil
             VStack(spacing: 0) {
                 TrayWarehouseScroll(module: module, slots: slots, viewport: viewport, cell: cell,
                                     columnGap: board.columnGap, rowGap: board.rowGap, padding: pad,
                                     compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
-                                    captureActive: module.captureSelection != nil) { slot, itemSize in
+                                    captureActive: module.captureSessionActive) { slot, itemSize in
                     AnyView(slotView(slot, cell: itemSize, unit: board.naturalSize.width / 246))
                 }
                 .frame(width: viewport.width, height: viewport.height)
@@ -46,24 +51,18 @@ public struct TraySurface: View {
                 }
             }
             .contentShape(Rectangle())
-            .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
+            .background { TrayCaptureWindowLevel(active: module.captureSessionActive) }
             .onHover { inside in if inside { module.prepareAttachments() } }
-            .onDrop(of: [.fileURL], isTargeted: nil) { providers in
-                let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
-                guard !files.isEmpty else { return false }
-                Task {
-                    for provider in files {
-                        let url: URL? = await withCheckedContinuation { resume in
-                            provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
-                                resume.resume(returning: data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) })
-                            }
-                        }
-                        if let url, url.isFileURL { await module.importFiles([url]) }
-                    }
+            .overlay {
+                if receivingFiles {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(.primary.opacity(contrast == .increased ? 0.75 : 0.38), lineWidth: 1.5)
+                        .padding(1).allowsHitTesting(false).accessibilityHidden(true)
                 }
-                return true
             }
-            .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘").accessibilityIdentifier("tray-content")
+            .onDrop(of: [.fileURL], isTargeted: $receivingFiles) { module.importDroppedFiles($0) }
+            .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘，可拖入文件")
+            .accessibilityIdentifier("tray-content")
             .onExitCommand { module.collapseMenu() }
         }
     }
@@ -93,22 +92,6 @@ public struct TraySurface: View {
                                         .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                                 }.buttonStyle(TrayEntryStyle()).accessibilityLabel("开始" + module.defaultCapture.label).accessibilityIdentifier("tray-camera-entry")
                             }
-                        case .folder:
-                            Button {
-                                let picker = NSOpenPanel()
-                                picker.canChooseDirectories = false; picker.canChooseFiles = true
-                                picker.allowsMultipleSelection = true
-                                picker.prompt = "添加文件"
-                                picker.begin { response in
-                                    if response == .OK { Task { await module.importFiles(picker.urls) } }
-                                }
-                            } label: {
-                                Image(systemName: "folder.badge.plus").font(.system(size: 18, weight: .regular))
-                                    .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                            }.buttonStyle(TrayEntryStyle())
-                                .help("添加文件，也可直接拖入")
-                                .accessibilityLabel("添加文件或拖入文件").accessibilityIdentifier("tray-file-drop")
                         case .file(let id):
                             if let file = module.files.first(where: { $0.id == id }) {
                                 VStack(spacing: 2) {
@@ -226,6 +209,37 @@ struct TrayCaptureControls: View {
         .clipped()
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: module.captureSelection)
         .accessibilityAction(named: "退出截图") { module.collapseMenu() }
+    }
+}
+
+/// The compact full-screen presentation uses the same cancel cover and the
+/// same live capture session. It never creates a second controller or mode.
+public struct TrayCaptureCancelControl: View {
+    private let module: TrayModule
+    private let size: CGFloat
+    private let permitsAction: () -> Bool
+
+    public init(module: TrayModule, size: CGFloat = 32, permitsAction: @escaping () -> Bool = { true }) {
+        self.module = module; self.size = size; self.permitsAction = permitsAction
+    }
+
+    public var body: some View {
+        Button {
+            if permitsAction() { module.collapseMenu() }
+        } label: {
+            TrayCancelCover(size: CGSize(width: size, height: size))
+        }
+        .buttonStyle(TrayEntryStyle(radius: 6))
+        .frame(width: size, height: size)
+        .help(module.activeCaptureFeedback.map { $0 + "\n点击退出截图。" } ?? "退出截图")
+        .accessibilityLabel("退出截图")
+        .accessibilityIdentifier("fullscreen-capture-cancel")
+    }
+}
+
+public extension View {
+    func trayCaptureControlLevel(active: Bool) -> some View {
+        background { TrayCaptureWindowLevel(active: active) }
     }
 }
 
@@ -414,7 +428,7 @@ private struct TrayImage: View {
 
 /// Freeze both the screenshot and the draft on mouse-down. Reflow can never make mouse-up
 /// append the replacement under the pointer. The upstream gate is shared by all cells.
-private struct ThumbnailHit: NSViewRepresentable {
+struct ThumbnailHit: NSViewRepresentable {
     let row: AssetRecord
     let module: TrayModule
     let arrivalID: UUID?
@@ -465,6 +479,7 @@ private struct ThumbnailHit: NSViewRepresentable {
         var dragURL: URL?
         var dragImage: NSImage?
         var dragLoad: Task<Void, Never>?
+        var activeDrag: (module: TrayModule, row: AssetRecord, session: UUID)?
         private var tracking: NSTrackingArea?
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
@@ -476,6 +491,7 @@ private struct ThumbnailHit: NSViewRepresentable {
         override var needsPanelToBecomeKey: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) {
+            abort()
             downPoint = convert(event.locationInWindow, from: nil)
             guard let row, let module, !module.localOnly, let window,
                   module.pointer.begin(assetID: row.id, screenPoint: window.convertPoint(toScreen: event.locationInWindow),
@@ -493,20 +509,48 @@ private struct ThumbnailHit: NSViewRepresentable {
             Task { await module.finishPress(press) }
         }
         override func mouseDragged(with event: NSEvent) {
-            guard let downPoint, let dragURL else { return }
+            guard let downPoint else { return }
             let point = convert(event.locationInWindow, from: nil)
             guard hypot(point.x - downPoint.x, point.y - downPoint.y) >= 4 else { return }
+            // A slow original-file read must not turn an intended drag into an
+            // attachment click on mouse-up. Keep tracking this drag while the
+            // verified original becomes ready, but retire its click immediately.
+            cancelAttachmentPress()
+            guard let dragURL else { return }
             self.downPoint = nil
-            abort()
+            // AppKit can finish after SwiftUI has reused or dismantled this cell.
+            // Keep the actual source image and library session, never the later row.
+            activeDrag = nil
+            if let row, let module, let session = module.archiveSession {
+                activeDrag = (module, row, session)
+            }
             // A verified original file, independent of all browser permissions.
             let item = NSDraggingItem(pasteboardWriter: dragURL as NSURL)
             item.setDraggingFrame(bounds, contents: dragImage ?? NSWorkspace.shared.icon(forFile: dragURL.path))
             beginDraggingSession(with: [item], event: event, source: self)
         }
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+        func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+            _ = finishDrag(operation)
+        }
+        func finishDrag(_ operation: NSDragOperation) -> Task<Void, Never>? {
+            let completed = activeDrag
+            activeDrag = nil
+            guard operation == .copy, let completed else { return nil }
+            return Task { await completed.module.finishDrag(completed.row, session: completed.session) }
+        }
         override func scrollWheel(with event: NSEvent) { super.scrollWheel(with: event) }
         func abort() {
-            if let held { module?.cancelPress(held); module?.pointer.cancel() }
+            cancelAttachmentPress()
+            // Retire an earlier mouse-down. A system drag already in flight keeps
+            // its frozen activeDrag until AppKit reports completion or cancellation.
+            downPoint = nil
+        }
+        private func cancelAttachmentPress() {
+            if let held {
+                if let module { module.cancelPress(held); module.pointer.cancel() }
+                else { held.target.cancel() }
+            }
             held = nil
         }
         override func accessibilityPerformPress() -> Bool {
