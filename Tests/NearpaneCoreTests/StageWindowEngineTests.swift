@@ -35,6 +35,14 @@ import Testing
     func mayManage(_ state: StageWindowState) -> Bool { canManage }
     let scope = StageGroupScope(display:UUID(),nativeSpace:UUID()), epoch = UUID()
     var displayArea = SurfaceRect(width:1200,height:950)
+    var automaticLayoutArea: SurfaceRect?
+    func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
+                         currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext? {
+        guard scope == self.scope, currentWorkArea == displayArea, let area = automaticLayoutArea else { return nil }
+        return .init(area: area, windows: Dictionary(uniqueKeysWithValues: windows.map {
+            ($0, StageWindowLayoutConstraint(canResize: true))
+        }))
+    }
     var sequence: UInt64 = 0, windows = [NativeSpaceWindow:StageWindowState](), focus: NativeSpaceWindow?
     var focuslessApplication: StageFocuslessApplication?
     var nativeFocusEndpoint: StageNativeFocusEndpoint?
@@ -1842,9 +1850,9 @@ import Testing
     @Test func aRequiredLayoutWriteKeepsTheFinalChecksAfterTheActualPlacement() async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
-        let target = groups[0].members[0]
-        try store.saveObservedActivity(nil, in: fixture.scope, expected: store.directory,
-            verifiedLayouts: [target.id: .init(x: 0, y: 0, width: 0.5, height: 1)])
+        // A pending first layout requires a real placement. A stale stored frame
+        // must no longer override a window the user has already arranged onscreen.
+        fixture.automaticLayoutArea = fixture.displayArea
         fixture.metadataEnabled = true
         let controller = try await spacesController(profile, store, fixture)
         var sealedBeforePlacement = false
@@ -1855,7 +1863,7 @@ import Testing
         }
         try await activate(groups[0], controller, fixture)
         #expect(sealedBeforePlacement && fixture.metadataActive.isEmpty)
-        #expect(fixture.ordinaryEffects == [.place(.init(x: 0, y: 0, width: 600, height: 950))])
+        #expect(fixture.ordinaryEffects == [.place(fixture.displayArea)])
         let journal = try readJournal(profile)
         #expect(store.activeGroup(in: fixture.scope) == groups[0].id && journal.pending == nil)
         fixture.beforeMetadataEnd = nil
@@ -1984,9 +1992,16 @@ import Testing
         #expect(controller.coordinator.verifiedActivity(in: fixture.scope, ownedBy: otherOwner) == nil)
         #expect(controller.coordinator.verifiedActivity(in: .init(display: fixture.scope.display, nativeSpace: UUID()), ownedBy: owner) == nil)
 
+        // The initial selection could not obtain sizing information. Let its
+        // pending first layout become available now, so failure is injected
+        // after a required native placement rather than relying on a missing
+        // saved frame to force an otherwise observation-only reselection.
+        fixture.automaticLayoutArea = fixture.displayArea
+        fixture.ordinaryEffects.removeAll()
         var interrupted = false
         fixture.duringRead = {
-            guard controller.coordinator.requiresRecovery else { return }
+            guard controller.coordinator.requiresRecovery,
+                  fixture.ordinaryEffects.contains(where: { if case .place = $0 { return true }; return false }) else { return }
             interrupted = true
             // The native transition removes the ordinary catalogue from the
             // witness. The worker itself has not reported a backend failure.
@@ -2004,6 +2019,7 @@ import Testing
         }
         do { try await failed.value; Issue.record("An incomplete directory cannot commit the selection") } catch { }
         #expect(interrupted)
+        #expect(fixture.ordinaryEffects == [.place(fixture.displayArea)])
         #expect(withdrawn == (scenario == "unavailable" ? [group.id] : []))
         #expect(store.activeGroup(in: fixture.scope) == nil)
         #expect(controller.session?.isFrozen == true)
@@ -2217,8 +2233,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: profile) }
         let controller = try await spacesController(profile, store, fixture)
         if boundary == "layout" {
-            try store.saveObservedActivity(nil, in: fixture.scope, expected: store.directory,
-                verifiedLayouts: [groups[0].members[0].id: .init(x: 0, y: 0, width: 0.5, height: 1)])
+            fixture.automaticLayoutArea = fixture.displayArea
             fixture.beforeRead = {
                 guard let entry = try? readJournal(profile).pending?.entries.last,
                       case .place = entry.action, entry.after != nil else { return }
