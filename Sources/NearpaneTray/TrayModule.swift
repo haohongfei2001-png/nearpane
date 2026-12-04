@@ -17,6 +17,7 @@ struct TrayPress {
     var fromHistory = false
     var targetFailureNotice: String? = nil
     var requestsAttachmentAccess = false
+    var failureProbe: TrayAttachmentFailureProbe? = nil
 }
 
 /// An ephemeral view of Riftlet's durable visibility/operations, not a Host queue.
@@ -51,6 +52,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var importWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var browserActivation: NSObjectProtocol?
+    @ObservationIgnored private let activationNotifications: NotificationCenter
     /// The warehouse reads the original store; current/history are not separate stores or modes.
     private(set) var warehouseRows: [AssetRecord] = []
     @ObservationIgnored private var exitingRows: [AssetRecord] = []
@@ -71,8 +73,9 @@ public final class TrayModule: HostModule {
     private(set) var fileImports = 0
     var latestSlots: [TrayContentSlot] {
         let capacity = files.isEmpty ? (captureEntry ? 3 : 4) : (captureEntry ? 2 : 3)
-        // Within the latest block, the newest collected screenshot adjoins the camera.
-        let newest = Array(rows.prefix(capacity).reversed())
+        // The owner requires newest first throughout the tray. The camera moves
+        // after the visible images; it must not reverse their acquisition order.
+        let newest = Array(rows.prefix(capacity))
         return TrayContentSlot.visible(shots: newest.map(\.id), files: files.map(\.id),
                                        camera: !connected || captureEntry)
     }
@@ -213,6 +216,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var attachmentRefresh = UUID()
     @ObservationIgnored private var attachmentClick = UUID()
     @ObservationIgnored private var attachmentAccessTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var attachmentDiagnosisTask: Task<Void, Never>?
     @ObservationIgnored private var permissionInspection = UUID()
     @ObservationIgnored private var consentSave: Task<Bool, Never>?
     private static let consentKey = "nearpane-draft-attachments-enabled-v1"
@@ -429,8 +433,10 @@ public final class TrayModule: HostModule {
         fileStore = TrayFileStore(root: product ? existingRoot.appendingPathComponent("files", isDirectory: true)
             : existingRoot.deletingLastPathComponent().appendingPathComponent("Nearpane/Tray Files", isDirectory: true))
     }
-    init(productAttachments: Bool = false, fileStore: (any TrayFileStorage)? = nil, archiveOpen: Open? = nil, open: @escaping Open) {
+    init(productAttachments: Bool = false, fileStore: (any TrayFileStorage)? = nil, archiveOpen: Open? = nil,
+         activationNotifications: NotificationCenter? = nil, open: @escaping Open) {
         self.productAttachments = productAttachments
+        self.activationNotifications = activationNotifications ?? NSWorkspace.shared.notificationCenter
         self.fileStore = fileStore
         self.open = open
         self.openReadOnlyArchive = archiveOpen ?? open
@@ -543,7 +549,7 @@ public final class TrayModule: HostModule {
             if epoch == entry {
                 await restoreCollection(in: value)
                 if productAttachments {
-                    browserActivation = NSWorkspace.shared.notificationCenter.addObserver(
+                    browserActivation = activationNotifications.addObserver(
                         forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
                         Task { @MainActor in self?.prepareAttachments(invalidate: true) }
                     }
@@ -553,7 +559,7 @@ public final class TrayModule: HostModule {
         } catch { if epoch == entry { generalIssue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
     }
     public func disconnect() {
-        if let browserActivation { NSWorkspace.shared.notificationCenter.removeObserver(browserActivation) }
+        if let browserActivation { activationNotifications.removeObserver(browserActivation) }
         browserActivation = nil
         attachmentAccessTask?.cancel(); attachmentAccessTask = nil
         attachmentClick = UUID(); attachmentRefresh = UUID()
@@ -753,20 +759,23 @@ public final class TrayModule: HostModule {
         if value { cancelInteraction(); cancelArrival() }
         prepareAttachments(invalidate: value)
     }
-    func prepareAttachments(invalidate: Bool = false) {
-        guard let owner, owner.webAdapter != nil else { return }
+    @discardableResult func prepareAttachments(invalidate: Bool = false) -> Task<Void, Never>? {
+        guard let owner, owner.webAdapter != nil else { return nil }
         guard active, !hidden, mayAttach || (productAttachments && savedAttachmentConsent) else {
-            owner.webAdapter?.retirePreparedTargets(); return
+            owner.webAdapter?.retirePreparedTargets(); return nil
         }
         let checkPermission = owner.checkPermission
-        Task { [weak self, weak owner] in
+        return Task { [weak self, weak owner] in
             guard let self, owner != nil, self.owner === owner, active, !hidden else { return }
             let allowed: Bool
             if productAttachments { allowed = await refreshAttachmentAccess() }
             else { allowed = await checkPermission(false, nil) == .granted }
             guard let owner, self.owner === owner, active, !hidden, mayAttach, let web = owner.webAdapter else { return }
             if allowed { web.prepareForUpcomingClick(invalidate: invalidate, maintain: !warehouseRows.isEmpty) }
-            else { web.retirePreparedTargets() }
+            // The product refresh already retires targets for a current denial.
+            // It also returns false for a superseded check: that stale reply must
+            // not revoke the newer check's successfully prepared draft.
+            else if !productAttachments { web.retirePreparedTargets() }
         }
     }
 
@@ -826,11 +835,17 @@ public final class TrayModule: HostModule {
 
     func cancelInteraction() {
         interaction = UUID()
+        attachmentDiagnosisTask?.cancel(); attachmentDiagnosisTask = nil
         for task in resolvingPresses.values { abandonPressTarget(task) }
         resolvingPresses.removeAll()
         pointer.cancel(); if let pressTask { abandonPressTarget(pressTask) }; pressTask = nil; owner?.cancelPresses()
     }
-    func cancelPress(_ press: TrayPress) { abandonPressTarget(press.target) }
+    func cancelPress(_ press: TrayPress) {
+        abandonPressTarget(press.target)
+        // A drag ends this press. Its cancelled target is not pending work
+        // that should hold a normal quit or update indefinitely.
+        if pressTask?.isCancelled == true { pressTask = nil }
+    }
     private func abandonPressTarget(_ target: Task<TargetLease, Error>) {
         target.cancel()
         guard let web = owner?.webAdapter else { return }
@@ -838,6 +853,7 @@ public final class TrayModule: HostModule {
     }
     private func dismissBoardAttachmentFeedback() {
         feedbackPresentationEpoch = UUID()
+        attachmentDiagnosisTask?.cancel(); attachmentDiagnosisTask = nil
         presentedFeedbackAsset = nil
         presentedAttachmentFeedback = nil
         presentsGeneralIssue = false
@@ -1055,7 +1071,8 @@ public final class TrayModule: HostModule {
             generalIssue = nil
             pressTask = target
             return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
-                         feedbackEpoch: feedbackEpoch, target: target, fromHistory: history)
+                         feedbackEpoch: feedbackEpoch, target: target, fromHistory: history,
+                         failureProbe: owner.attachmentFailureProbe())
         } catch ImportedAttachmentError.previousAttempt {
             generalIssue = "这张截图已有旧版附加记录。请在原草稿核对结果。"
             return nil
@@ -1098,11 +1115,16 @@ public final class TrayModule: HostModule {
             guard productAttachments else { return nil }
             return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
                          feedbackEpoch: feedbackEpoch,
-                         target: Task { throw error }, fromHistory: history, targetFailureNotice: notice)
+                         target: Task { throw error }, fromHistory: history, targetFailureNotice: notice,
+                         failureProbe: owner.attachmentFailureProbe())
         }
     }
     func finishPress(_ press: TrayPress) async {
         guard let owner, press.epoch == interaction else { press.target.cancel(); return }
+        guard !press.target.isCancelled else {
+            if pressTask?.isCancelled == true { pressTask = nil }
+            return
+        }
         pressTask = nil
         if press.requestsAttachmentAccess {
             guard !press.target.isCancelled else { return }
@@ -1157,15 +1179,48 @@ public final class TrayModule: HostModule {
             guard interaction == press.epoch else { return }
             receiveAttachmentIssue(entry.notice, feedbackEpoch: press.feedbackEpoch)
         } catch {
+            let cancelled = press.target.isCancelled || error is CancellationError
             owner.authority.cancel(id: click)
             abandonPressTarget(press.target)
             guard interaction == press.epoch else { return }
-            receiveAttachmentIssue(press.targetFailureNotice ?? "未能确认附加；请检查原草稿。截图和原操作均已保留。",
-                                   feedbackEpoch: press.feedbackEpoch)
+            let notice = press.targetFailureNotice ?? "未能确认附加；请检查原草稿。截图和原操作均已保留。"
+            receiveAttachmentIssue(notice, feedbackEpoch: press.feedbackEpoch)
             await refresh()
+            if !cancelled { diagnoseAttachmentFailure(press, owner: owner, replacing: notice) }
         }
         if let ticket { await owner.store.endTraySelection(ticket) }
         prepareAttachments()
+    }
+    private func diagnoseAttachmentFailure(_ press: TrayPress, owner: TrayOwner, replacing notice: String) {
+        guard productAttachments, let probe = press.failureProbe,
+              active, !hidden, self.owner === owner, interaction == press.epoch,
+              feedbackPresentationEpoch == press.feedbackEpoch, !captureSessionActive,
+              generalIssue == notice else { return }
+        attachmentDiagnosisTask?.cancel()
+        attachmentDiagnosisTask = Task { [weak self, weak owner] in
+            guard !Task.isCancelled else { return }
+            let result = await probe.run()
+            guard let self, !Task.isCancelled, let owner, self.owner === owner,
+                  self.active, !self.hidden, self.interaction == press.epoch,
+                  self.feedbackPresentationEpoch == press.feedbackEpoch, !self.captureSessionActive,
+                  self.generalIssue == notice else { return }
+            let browser = probe.browser == .chrome ? "Chrome" : "Edge"
+            let message: String
+            switch result {
+            case .javaScriptDisabled:
+                self.browserJavaScriptDenied = true
+                message = "请在 \(browser)「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
+            case .permissionDenied:
+                message = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制 \(browser)，再点截图重试；原图已保留。"
+            case .permissionNotRequested:
+                message = "尚未允许 Nearpane 控制 \(browser)。请再点截图，在 macOS 提示中授权后重试；原图已保留。"
+            case .ready, .noWindow, .unavailable:
+                // A changed or unreadable draft is not evidence of a denied
+                // permission. Keep the original failure and its drag fallback.
+                return
+            }
+            self.receiveAttachmentIssue(message, feedbackEpoch: press.feedbackEpoch)
+        }
     }
     private func scheduleObservation(_ value: TrayOwner, feedbackEpoch: UUID) {
         guard observe == nil else { return }

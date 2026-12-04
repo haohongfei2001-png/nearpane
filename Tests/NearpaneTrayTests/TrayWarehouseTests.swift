@@ -84,8 +84,7 @@ struct TrayWarehouseTests {
         #expect(try await store.assets().count == 2) // Expiry is presentation, not a database mutation.
         tray.setScreenshotDisplaySeconds(300)
         #expect(tray.visibleIDs == [recent.id, old.id])
-        let camera = try #require(tray.latestSlots.firstIndex(of: .camera))
-        #expect(tray.latestSlots[camera - 1] == .shot(recent.id))
+        #expect(tray.latestSlots == [.shot(recent.id), .shot(old.id), .camera])
         tray.stop(); await tray.finishStopping()
 
         let reopened = module(root, store: store)
@@ -101,25 +100,25 @@ struct TrayWarehouseTests {
         reopened.stop(); await reopened.finishStopping()
     }
 
-    @Test func newestIsAdjacentToCameraAndEveryScreenshotExistsExactlyOnceForZeroThroughForty() async throws {
+    @Test func newestIsFirstAndEveryScreenshotRemainsInAcquisitionOrderForZeroThroughForty() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-warehouse-order-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
         let tray = module(root, store: store)
         try tray.start(); await tray.connect()
         #expect(tray.slots == [.camera] && tray.rowCount == 1)
-        var newest: UUID?
+        var acquired: [UUID] = []
         for index in 0..<40 {
             let added = image(index, at: Date())
-            newest = added.id; _ = try await store.importAsset(added); await tray.refresh()
+            acquired.append(added.id); _ = try await store.importAsset(added); await tray.refresh()
             let shots = tray.slots.compactMap { if case .shot(let id) = $0 { return id }; return nil }
-            #expect(shots.count == index + 1 && Set(shots).count == shots.count)
+            #expect(shots == Array(acquired.reversed()))
             #expect(tray.slots.filter { $0 == .camera }.count == 1)
             let camera = try #require(tray.latestSlots.firstIndex(of: .camera))
-            #expect(tray.latestSlots[camera - 1] == .shot(added.id))
+            #expect(tray.latestSlots.first == .shot(added.id))
             if index >= 2 { #expect(camera == 3) }
         }
-        #expect(tray.visibleIDs.first == newest)
+        #expect(tray.visibleIDs.first == acquired.last)
         tray.stop(); await tray.finishStopping()
     }
 
@@ -517,7 +516,7 @@ struct TrayWarehouseTests {
         await tray.importFiles(originals)
         #expect(tray.files.count == 7)
         let reachable = tray.slots.compactMap { if case .file(let id) = $0 { return id }; return nil }
-        #expect(reachable.count == 7 && Set(reachable).count == 7)
+        #expect(reachable == tray.files.map(\.id) && reachable.count == 7 && Set(reachable).count == 7)
         #expect(tray.hasScrollableOverflow)
         let now = Date().addingTimeInterval(90)
         tray.visibilityNow = { now }

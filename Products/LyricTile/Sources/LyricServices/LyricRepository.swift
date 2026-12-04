@@ -59,7 +59,7 @@ public actor LyricRepository {
         onlineRevision &+= 1
     }
 
-    public func resolve(_ selection: LyricDomain.Selection) async throws -> LyricResolution {
+    public func resolve(_ selection: LyricDomain.Selection, ignoringNegativeCache: Bool = false) async throws -> LyricResolution {
         try activate(selection)
         try loadIfNeeded()
         let fingerprint = selection.recording.fingerprint
@@ -72,7 +72,10 @@ public actor LyricRepository {
         if let cached = try cachedDocument(for: selection.recording) { return .document(cached) }
         guard onlineEnabled else { return .notFound }
         let negativeKey = negativeCacheKey(selection.recording)
-        if let until = index.notFoundUntil[negativeKey], until > Date() { return .notFound }
+        // A user explicitly trying again must reach the service. Positive
+        // caches, saved bindings, online consent and provider rate limits still
+        // apply; only the earlier "not found" shortcut is bypassed.
+        if !ignoringNegativeCache, let until = index.notFoundUntil[negativeKey], until > Date() { return .notFound }
         let state = networkRequestState
         let descriptor = await provider.descriptor()
         try ensureNetworkCurrent(selection, state: state)

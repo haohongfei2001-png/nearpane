@@ -56,8 +56,9 @@ final class AppleEventClient: @unchecked Sendable {
             else { position = nil }
         }
         let artworkData = response.artworkBase64.flatMap { Data(base64Encoded: $0) }
-        // Scripts can declare a route while an individual ad/stream cannot execute
-        // it. Readback failures revoke that operation for the current recording.
+        // Scripts can declare a route while an individual ad/stream cannot
+        // execute it. Keep source restrictions; a delayed acknowledgement alone
+        // does not permanently revoke a user's ability to try again.
         let hasTrack = response.title?.isEmpty == false || response.trackID?.isEmpty == false
         let restricted = (response.trackID ?? response.spotifyURL ?? "").hasPrefix("spotify:ad:")
         let capabilities = TransportCapabilities(canPlay: state != .unknown,

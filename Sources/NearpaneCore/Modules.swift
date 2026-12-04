@@ -150,7 +150,10 @@ public final class ModuleRegistry {
         guard !enabled || mayStart(id) else { throw RegistryError.notInstalled }
         preferences[index].enabled = enabled
         if enabled {
-            if runtimes[id] == nil { start(id) }
+            // The start guard above validates the sealed package. There is no
+            // suspension before creation, so repeating it would run the same
+            // synchronous signature check twice for one click.
+            if runtimes[id] == nil { startValidated(id) }
         } else {
             stop(id)
         }
@@ -252,8 +255,12 @@ public final class ModuleRegistry {
     }
 
     private func start(_ id: String) {
-        guard let factory = factories[id] else { return }
         guard mayStart(id) else { states[id] = .degraded; return }
+        startValidated(id)
+    }
+
+    private func startValidated(_ id: String) {
+        guard let factory = factories[id] else { return }
         states[id] = .enabling
         let runtime = factory()
         runtimes[id] = runtime

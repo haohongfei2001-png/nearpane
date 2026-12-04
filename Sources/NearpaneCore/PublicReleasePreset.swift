@@ -5,8 +5,8 @@ public enum PublicReleasePreset {
     public static var isActive: Bool { Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == version }
     public static let moduleIDs: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
     public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics]
-    public static let version = "0.0.2"
-    public static let build = 107
+    public static let version = "0.0.3"
+    public static let build = 109
     public static let teamID = "ZB9D4T66QB"
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
 }

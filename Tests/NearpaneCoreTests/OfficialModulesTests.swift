@@ -54,7 +54,7 @@ struct OfficialModulesTests {
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
-    @Test(arguments: [101, 103, 105])
+    @Test(arguments: [101, 103, 105, 107])
     func upgradeKeepsThePublishedRiftletResourcesUsableOffline(previousBuild: Int) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -71,7 +71,7 @@ struct OfficialModulesTests {
         let probe = ModuleInstallProbe()
         let upgraded = fixture.store(signature: { _, item in
             if item.id == BuiltinCatalog.screenshots {
-                #expect(item.version == (previousBuild == 101 ? "0.0.0" : "0.0.1"))
+                #expect(item.version == (ModuleInstallFixture.publishedVersion(previousBuild)))
                 #expect(item.sha256 == ModuleInstallFixture.publishedSHA(previousBuild))
                 #expect(item.bundleIdentifier == "com.holdsnow.nearpane.module.riftlet")
                 #expect(item.minimumHostBuild == previousBuild && item.maximumHostBuild == previousBuild)
@@ -83,7 +83,7 @@ struct OfficialModulesTests {
         await upgraded.prepare()
 
         #expect(probe.fetches == 0)
-        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: previousBuild == 101 ? "0.0.0" : "0.0.1"))
+        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: ModuleInstallFixture.publishedVersion(previousBuild)))
         #expect(upgraded.permitsStart(BuiltinCatalog.screenshots))
         #expect(upgraded.permitsStart(BuiltinCatalog.lyrics))
         #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == receipt)
@@ -92,7 +92,7 @@ struct OfficialModulesTests {
         #expect(try Data(contentsOf: personal) == personalBytes)
     }
 
-    @Test(arguments: [101, 103, 105])
+    @Test(arguments: [101, 103, 105, 107])
     func failedCurrentPackageDownloadRetainsTheCompatiblePreviousInstallation(previousBuild: Int) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -108,13 +108,13 @@ struct OfficialModulesTests {
 
         await #expect(throws: OfficialModuleError.unavailable) { try await upgraded.install(BuiltinCatalog.screenshots) }
 
-        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: previousBuild == 101 ? "0.0.0" : "0.0.1"))
+        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: ModuleInstallFixture.publishedVersion(previousBuild)))
         #expect(upgraded.permitsStart(BuiltinCatalog.screenshots))
         #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == before)
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
-    @Test(arguments: [101, 103, 105], ["receipt", "version", "signature", "minimumHostBuild", "maximumHostBuild", "moduleID"])
+    @Test(arguments: [101, 103, 105, 107], ["receipt", "version", "signature", "minimumHostBuild", "maximumHostBuild", "moduleID"])
     func legacyCompatibilityNeverAcceptsUnknownOrInvalidResources(previousBuild: Int, failure: String) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -145,7 +145,7 @@ struct OfficialModulesTests {
         #expect(FileManager.default.fileExists(atPath: fixture.payload(fixture.riftlet).path))
     }
 
-    @Test(arguments: [101, 103, 105])
+    @Test(arguments: [101, 103, 105, 107])
     func compatibleLegacyResourcesRespectDeletionAndExplicitReinstallUsesCurrentCatalog(previousBuild: Int) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -648,7 +648,15 @@ private struct ModuleInstallFixture: Sendable {
         switch build {
         case 101: published101SHA
         case 103: published103SHA
-        default: published105SHA
+        case 105: published105SHA
+        default: "2f4da6c07785fa8da0b0d15ae32eb18fb26fd291f88d4ca89ebe63f6c4c2ef11"
+        }
+    }
+    static func publishedVersion(_ build: Int) -> String {
+        switch build {
+        case 101: "0.0.0"
+        case 103, 105: "0.0.1"
+        default: "0.0.2"
         }
     }
     let base: URL
@@ -728,9 +736,9 @@ private struct ModuleInstallFixture: Sendable {
     /// Signature verification remains injected; this models on-disk 101/103/105
     /// identity for upgrade routing, not a real signed release artifact.
     func markRiftletAsPublished(_ build: Int, sha: String? = nil, version: String? = nil) throws {
-        try #require([101, 103, 105].contains(build))
+        try #require([101, 103, 105, 107].contains(build))
         let sha = sha ?? Self.publishedSHA(build)
-        let version = version ?? (build == 101 ? "0.0.0" : "0.0.1")
+        let version = version ?? Self.publishedVersion(build)
         var saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: receipt(riftlet))) as? [String: Any])
         saved["archiveSHA256"] = sha; saved["version"] = version
         try JSONSerialization.data(withJSONObject: saved).write(to: receipt(riftlet), options: .atomic)

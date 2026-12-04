@@ -5,6 +5,40 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct ModuleRegistryTests {
+    @Test func eachStartValidatesOnceAndARejectedRestartKeepsTheModuleDisabled() throws {
+        let diagnostics = Diagnostics()
+        let bus = SnapshotBus(diagnostics: diagnostics)
+        var validations = 0
+        var allowed = true
+        let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics, mayStart: { _ in
+            validations += 1
+            return allowed
+        })
+        let runtime = TrackingModule()
+        try registry.register(.init(id: "a", name: "Test", symbol: "circle")) { runtime }
+        try registry.setEnabled("a", true)
+        #expect(validations == 1)
+        #expect(runtime.starts == 1)
+
+        try registry.setEnabled("a", false)
+        allowed = false
+        #expect(throws: RegistryError.notInstalled) { try registry.setEnabled("a", true) }
+        #expect(validations == 2)
+        #expect(runtime.starts == 1)
+        #expect(registry.preferences.first?.enabled == false)
+        #expect(registry.states["a"] == .disabled)
+
+        allowed = true
+        try registry.setEnabled("a", true)
+        #expect(validations == 3)
+        #expect(runtime.starts == 2)
+        registry.stopAll()
+        registry.startEnabled()
+        #expect(validations == 4)
+        #expect(runtime.starts == 3)
+        registry.stopAll()
+    }
+
     @Test func testEnableDisableIdempotenceAndPreferencesSurviveShutdown() async throws {
         let h = RegistryHarness()
         let runtime = TrackingModule()

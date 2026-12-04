@@ -71,7 +71,7 @@ enum TrayContentSlot: Equatable, Hashable {
         let images = shots.map(Self.shot), docs = files.map(Self.file)
         let entry: [Self] = camera ? [.camera] : []
         if images.isEmpty {
-            return entry + Array(docs.prefix(limit - entry.count).reversed())
+            return entry + Array(docs.prefix(limit - entry.count))
         }
         if docs.isEmpty {
             return Array(images.prefix(limit - entry.count)) + entry
@@ -81,7 +81,7 @@ enum TrayContentSlot: Equatable, Hashable {
         if limit == 2 { return camera ? [images[0], .camera] : [images[0], docs[0]] }
         let count = min(images.count, limit - entry.count - 1)
         let remaining = limit - count - entry.count
-        let tail = Array(docs.prefix(remaining).reversed())
+        let tail = Array(docs.prefix(remaining))
         return Array(images.prefix(count)) + entry + tail
     }
 }

@@ -339,14 +339,33 @@ public struct SettingsView: View {
                                  message: "请在「模块」中选择可用的工具。已有资料会继续保留。")
         } else if host.isPublicRelease, let id = navigation.moduleID,
                   domains?.installation?.isInstalled(id) != true {
-            MainWindowEmptyState(symbol: "arrow.down.circle", title: "下载后即可使用",
-                                 message: "点击右上角「下载」。Nearpane 会校验官方模块，安装完成后即可启用。")
+            moduleInstallationGuidance(id)
         } else if host.isPublicRelease, let id = navigation.moduleID,
                   host.registry.preferences.first(where: { $0.id == id })?.enabled != true {
             MainWindowEmptyState(symbol: "pause.circle", title: "模块已停用",
                                  message: "点击右上角重新启用。原有资料仍可在「仓库」中查看。")
         } else {
             pageContent
+        }
+    }
+
+    @ViewBuilder private func moduleInstallationGuidance(_ id: String) -> some View {
+        let installation = domains?.installation
+        switch installation?.state(id) ?? .notInstalled {
+        case .downloading:
+            MainWindowEmptyState(symbol: "arrow.down.circle", title: "正在下载模块",
+                                 message: "下载并安装完成后即可启用。你可以继续使用其他模块。")
+        case .verifying:
+            MainWindowEmptyState(symbol: "shippingbox", title: "正在安装模块",
+                                 message: "Nearpane 正在校验并安装官方模块，已有设置和历史内容会继续保留。")
+        default:
+            if installation?.hasBundledArchive(id) == true {
+                MainWindowEmptyState(symbol: "shippingbox", title: "重新安装后即可使用",
+                                     message: "点击右上角「重新安装」，即可恢复 Nearpane 随附的音乐板，无需下载。已有设置和历史内容会继续保留。")
+            } else {
+                MainWindowEmptyState(symbol: "arrow.down.circle", title: "下载后即可使用",
+                                     message: "点击右上角的下载按钮。安装完成后即可启用，已有设置和历史内容会继续保留。")
+            }
         }
     }
 
@@ -451,9 +470,11 @@ public struct SettingsView: View {
                             Button("重新核对原截图目录") { Task { await tray.recheckCollection() } }
                             Button("忘记原截图目录") { tray.stopCollecting() }
                         }
-                        Button("断开资料库") {
-                            tray.disconnect()
-                            if domains?.candidate == true { host.setCandidateTrayConnected(false) }
+                        if !host.isPublicRelease {
+                            Button("断开资料库") {
+                                tray.disconnect()
+                                if domains?.candidate == true { host.setCandidateTrayConnected(false) }
+                            }
                         }
                         if !tray.localOnly {
                             if tray.productAttachments && (!tray.mayAttach || tray.attachmentAccessNotice != nil) {
