@@ -140,6 +140,7 @@ import NearpaneOrdinaryWindowRuntime
     }
     private var withdrawnActivity: WithdrawnActivity?
     private var resumeScopes = Set<StageGroupScope>()
+    @ObservationIgnored private var nativeSplitMenus = [StageGroupScope: (menu: NativeSplitMenuHandoff, home: UInt64)]()
     private var resumeEnqueued = false
     private var lastResumeAttempt: TimeInterval = 0
     private enum WallpaperState: Equatable { case ordinary, showing, returning }
@@ -296,6 +297,7 @@ import NearpaneOrdinaryWindowRuntime
                 unreadableLedger = false
             } catch { engine = nil; unreadableLedger = true }
         } else { engine = nil; unreadableLedger = false }
+        minimizeObserver.nativeSplitMenuOpened = { [weak self] menu in self?.nativeSplitMenuOpened(menu) }
     }
 
     func attach(to feed: CurrentDesktopWindows) {
@@ -798,6 +800,31 @@ import NearpaneOrdinaryWindowRuntime
         engine.invalidate(source: source, file: file, line: line)
     }
 
+    private func nativeSplitMenuOpened(_ menu: NativeSplitMenuHandoff) {
+        guard !releasing, !terminationOwnsLane, !wallpaperPaused, let engine, engine.canObserve,
+              let session = engine.session, session.owner.backend == .spaces, !session.isFrozen,
+              let feed, let witness, let granted, granted.scope == witness.scope,
+              granted.evidence == session.owner.evidence,
+              heldGroups.contains(where: { $0.owner == session.owner && $0.scope == witness.scope }),
+              let active = feed.groups.activeGroup(in: witness.scope),
+              let group = feed.groups.groups(in: witness.scope).first(where: { $0.id == active }),
+              group.verifiedActive == true, group.needsReorganization != true else { return }
+        let original = NativeSpaceWindow(pid: menu.key.pid, birth: menu.key.birth, number: menu.key.number)
+        guard let lifetime = granted.lifetimes[original],
+              let member = group.members.first(where: { $0.windowHint == original }),
+              feed.groups.isBound(member, to: lifetime), let home = menu.originalHome(in: witness.scope),
+              menu.stillFocusedInMenu() else { return }
+        nativeSplitMenus[witness.scope] = (menu, home)
+        traceLifecycle("native-split-menu-handoff", fields: ["original": Self.traceKey(menu.key), "home": home,
+            "scope": witness.scope.display.uuidString, "owner": session.owner.generation.uuidString])
+        systemTakesOver(source: "original-native-split-submenu")
+    }
+
+    private func splitMenuAllowsResume(_ scope: StageGroupScope) -> Bool {
+        guard let held = nativeSplitMenus[scope] else { return true }
+        return held.menu.permitsResume(home: held.home, scope: scope)
+    }
+
     func systemTakesOver(nativeSpaceChanged: Bool = false, source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
         traceLifecycle("host-system-takeover", source: source, file: file, line: line)
         wallpaperState = .ordinary
@@ -848,7 +875,7 @@ import NearpaneOrdinaryWindowRuntime
         let scopes = resumeScopes.filter { scope in
             management?.permitsStageEngine(on: scope.display.uuidString) == true &&
             returnedWitnesses[scope]?.homeCatalog(snapshot) != nil &&
-            returnedWitnesses[scope]?.returnedMembersAreBound(in: feed) == true
+            returnedWitnesses[scope]?.returnedMembersAreBound(in: feed) == true && splitMenuAllowsResume(scope)
         }
         guard !scopes.isEmpty else { return }
         lastResumeAttempt = now
@@ -868,7 +895,7 @@ import NearpaneOrdinaryWindowRuntime
             for scope in scopes {
                 guard sameInput(), !self.holdsDispatch else { return }
                 let current: @MainActor () -> Bool = { [weak self] in
-                    sameInput() && self?.resumeScopes.contains(scope) == true &&
+                    sameInput() && self?.resumeScopes.contains(scope) == true && self?.splitMenuAllowsResume(scope) == true &&
                     self?.management?.permitsStageEngine(on: scope.display.uuidString) == true
                 }
                 guard current(), let first = await feed.readAfterAction(), current(),
@@ -968,6 +995,7 @@ import NearpaneOrdinaryWindowRuntime
         wallpaperReturnedWithoutFocus = false
         withdrawnActivity = nil
         resumeScopes.removeAll()
+        nativeSplitMenus.removeAll()
         await beginRelease(source: source, file: file, line: line)?.value
         if !holdsDispatch { updateReleasedObservation() }
     }
@@ -989,6 +1017,7 @@ import NearpaneOrdinaryWindowRuntime
         wallpaperReturnedWithoutFocus = false
         withdrawnActivity = nil
         resumeScopes.removeAll()
+        nativeSplitMenus.removeAll()
         terminationOwnsLane = true
         guard !unreadableLedger else { return false }
         guard engine?.holdsWindowDispatch == true || releasing else {
@@ -1380,6 +1409,7 @@ import NearpaneOrdinaryWindowRuntime
             projectHeld(feed.groups,in:scope)
             await armArrivals(in: feed, revision: token)
             resumeScopes.remove(scope)
+            nativeSplitMenus.removeValue(forKey: scope)
             if withdrawnActivity?.scope == scope { withdrawnActivity = nil }
             completed = true
             return true

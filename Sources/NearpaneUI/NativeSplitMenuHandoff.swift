@@ -1,0 +1,133 @@
+import AppKit
+import ApplicationServices
+import CReadOnlySpaces
+import NearpaneCore
+import NearpaneOrdinaryWindowRuntime
+
+/// A menu-open notice can arrive before AppKit enumerates the documents it
+/// will offer for Split View. Retain the actual menu bar item and source so
+/// an ordinary focus refresh cannot hide those documents during the chooser.
+@MainActor struct NativeSplitMenuHandoff {
+    let key: DesktopWindowKey
+    let source: AXUIElement
+    struct Selection {
+        let windowItem: AXUIElement
+        let fullItem: AXUIElement
+    }
+    let selection: Selection
+
+    private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+        var result: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success else { return nil }
+        return result
+    }
+
+    private static func element(_ value: CFTypeRef?) -> AXUIElement? {
+        guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return (value as! AXUIElement)
+    }
+
+    private static func hasRole(_ item: AXUIElement, _ role: String, pid: pid_t) -> Bool {
+        var owner: pid_t = 0
+        return AXUIElementGetPid(item, &owner) == .success && owner == pid &&
+            value(item, kAXRoleAttribute) as? String == role
+    }
+
+    private static func title(_ title: String?, matches keys: [String]) -> Bool {
+        guard let title else { return false }
+        let appKit = Bundle(for: NSApplication.self)
+        return keys.contains { key in
+            key == title || appKit.localizedString(forKey: key, value: key, table: "MenuCommands") == title
+        }
+    }
+
+    static func hasNativeTileChoices(_ options: [String?]) -> Bool {
+        options.count == 2 &&
+            options.filter { title($0, matches: ["Left of Screen", "Tile Window to Left of Screen"]) }.count == 1 &&
+            options.filter { title($0, matches: ["Right of Screen", "Tile Window to Right of Screen"]) }.count == 1
+    }
+
+    /// Descend through the two actually selected, original menu items. The
+    /// reported menu must be the very submenu owning both native tile choices.
+    static func opened(_ menu: AXUIElement, pid: pid_t) -> Selection? {
+        guard hasRole(menu, kAXMenuRole, pid: pid),
+              let options = value(menu, kAXChildrenAttribute) as? [AXUIElement], options.count == 2 else { return nil }
+        func enabledAction(_ option: AXUIElement) -> Bool {
+            var actions: CFArray?
+            return hasRole(option, kAXMenuItemRole, pid: pid) &&
+                value(option, kAXEnabledAttribute) as? Bool == true &&
+                AXUIElementCopyActionNames(option, &actions) == .success &&
+                (actions as? [String])?.contains(kAXPressAction) == true
+        }
+        guard let bar = element(value(AXUIElementCreateApplication(pid), kAXMenuBarAttribute)),
+              hasRole(bar, kAXMenuBarRole, pid: pid) else { return nil }
+        func selected(_ parent: AXUIElement, role: String, titles: [String]) -> AXUIElement? {
+            guard let selected = value(parent, kAXSelectedChildrenAttribute) as? [AXUIElement], selected.count == 1,
+                  let item = selected.first, hasRole(item, role, pid: pid),
+                  title(value(item, kAXTitleAttribute) as? String, matches: titles),
+                  let children = value(parent, kAXChildrenAttribute) as? [AXUIElement],
+                  children.filter({ CFEqual($0, item) }).count == 1 else { return nil }
+            return item
+        }
+        func onlyMenu(_ item: AXUIElement) -> AXUIElement? {
+            guard let children = value(item, kAXChildrenAttribute) as? [AXUIElement],
+                  children.count == 1, let only = children.first, hasRole(only, kAXMenuRole, pid: pid) else { return nil }
+            return only
+        }
+        guard let window = selected(bar, role: kAXMenuBarItemRole, titles: ["Window", "窗口", "視窗"]),
+              let windowMenu = onlyMenu(window),
+              let full = selected(windowMenu, role: kAXMenuItemRole, titles: ["Full Screen", "Full Screen Tile"]),
+              let current = onlyMenu(full), CFEqual(current, menu), options.allSatisfy(enabledAction),
+              hasNativeTileChoices(options.map { value($0, kAXTitleAttribute) as? String }) else { return nil }
+        return Selection(windowItem: window, fullItem: full)
+    }
+
+    func stillFocusedInMenu() -> Bool {
+        guard Self.value(selection.fullItem, kAXSelectedAttribute) as? Bool == true,
+              Self.value(selection.windowItem, kAXSelectedAttribute) as? Bool == true,
+              let focus = try? FrontFocus(), focus.pid == key.pid, let current = focus.element else { return false }
+        return CFEqual(current, source)
+    }
+
+    func originalHome(in scope: StageGroupScope) -> UInt64? {
+        guard let spaces = NPReadWindowSpacesIncludingHidden(key.number) as? [UInt64],
+              spaces.count == 1, let home = spaces.first, ordinary(home: home, scope: scope) else { return nil }
+        return home
+    }
+
+    private func ordinary(home: UInt64, scope: StageGroupScope) -> Bool {
+        guard (try? OrdinaryProcessImage.read(key.pid))?.launch == key.birth,
+              NPReadAXWindowNumber(source) == key.number,
+              Self.value(source, "AXFullScreen") as? Bool == false,
+              Self.value(source, kAXMinimizedAttribute) as? Bool == false,
+              let rows = NPReadInventory() as? [[String: Any]] else { return false }
+        guard Self.currentOrdinaryHome(rows, home: home, scope: scope),
+              NPReadWindowSpacesIncludingHidden(key.number) as? [UInt64] == [home],
+              (NPReadCatalogSpaceWindowNumbers(home) as? [UInt32])?.filter({ $0 == key.number }).count == 1
+        else { return false }
+        return true
+    }
+
+    static func currentOrdinaryHome(_ rows: [[String: Any]], home: UInt64, scope: StageGroupScope) -> Bool {
+        let displays = rows.filter { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == scope.display }
+        guard home > 0, displays.count == 1, let display = displays.first,
+              let current = display["Current Space"] as? [String: Any], current["id64"] as? UInt64 == home,
+              current["type"] as? Int == 0, let spaces = display["Spaces"] as? [[String: Any]] else { return false }
+        let original = spaces.filter { $0["id64"] as? UInt64 == home }
+        return original.count == 1 && original.first?["type"] as? Int == 0 &&
+            (original.first?["uuid"] as? String).flatMap(UUID.init(uuidString:)) == scope.nativeSpace
+    }
+
+    func permitsResume(home: UInt64, scope: StageGroupScope) -> Bool {
+        // A reused PID cannot retain this menu. An unreadable owner alone is
+        // insufficient to discard the hold on automatic scheduling.
+        if kill(key.pid, 0) == -1 && errno == ESRCH { return true }
+        if let image = try? OrdinaryProcessImage.read(key.pid), image.launch != key.birth { return true }
+        guard Self.value(selection.windowItem, kAXSelectedAttribute) as? Bool == false else { return false }
+        // A document can also close normally while all companions are returned.
+        guard let windows = Self.value(AXUIElementCreateApplication(key.pid), kAXWindowsAttribute) as? [AXUIElement] else { return false }
+        if !windows.contains(where: { CFEqual($0, source) }),
+           let forward = NPReadWindowSpacesIncludingHidden(key.number) as? [UInt64], forward.isEmpty { return true }
+        return ordinary(home: home, scope: scope)
+    }
+}

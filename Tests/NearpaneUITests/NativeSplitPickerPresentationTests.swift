@@ -7,6 +7,29 @@ struct NativeSplitPickerPresentationTests {
     private let display = CGRect(x: 0, y: 0, width: 1024, height: 768)
     private let home = StageGroupScope(display: UUID(), nativeSpace: UUID())
 
+    @MainActor @Test func earlyHandoffRequiresBothDifferentNativeTileCommands() {
+        #expect(NativeSplitMenuHandoff.hasNativeTileChoices(["Left of Screen", "Right of Screen"]))
+        #expect(NativeSplitMenuHandoff.hasNativeTileChoices(["Tile Window to Right of Screen", "Tile Window to Left of Screen"]))
+        for titles: [String?] in [[], ["Left of Screen"], ["Left of Screen", nil],
+                                  ["Left of Screen", "Left of Screen"], ["Left", "Right"],
+                                  ["Full Screen", "Zoom"], ["Left of Screen", "Right of Screen", "Zoom"]] {
+            #expect(!NativeSplitMenuHandoff.hasNativeTileChoices(titles))
+        }
+    }
+
+    @MainActor @Test func menuReturnUsesTheRegisteredDisplayAndCurrentOrdinarySpace() {
+        let space: [String: Any] = ["id64": UInt64(12), "type": 0, "uuid": home.nativeSpace.uuidString]
+        let display: [String: Any] = ["Display Identifier": home.display.uuidString, "Current Space": space, "Spaces": [space]]
+        #expect(NativeSplitMenuHandoff.currentOrdinaryHome([display], home: 12, scope: home))
+        #expect(!NativeSplitMenuHandoff.currentOrdinaryHome([display, display], home: 12, scope: home))
+        #expect(!NativeSplitMenuHandoff.currentOrdinaryHome([display], home: 16, scope: home))
+        for edit: [String: Any] in [["Current Space": ["id64": UInt64(12), "type": 4]],
+                                    ["Spaces": [space, space]], ["Display Identifier": UUID().uuidString],
+                                    ["Spaces": [["id64": UInt64(12), "type": 0, "uuid": UUID().uuidString]]]] {
+            #expect(!NativeSplitMenuHandoff.currentOrdinaryHome([display.merging(edit) { _, new in new }], home: 12, scope: home))
+        }
+    }
+
     // In 47301718191, source #52 had forward [20, 16] while ordinary 12 stayed current.
     private func nativeSpace(window: UInt32 = 52, forward: [UInt64] = [20, 16],
                              original: [UInt64] = [12], managed: [UInt64: Int] = [12: 0, 16: 4],

@@ -52,6 +52,7 @@ struct IndependentStageMinimizeOrder {
     private var preparing = [pid_t: UUID]()
     private var sampling = Set<pid_t>()
     private var order = IndependentStageMinimizeOrder()
+    var nativeSplitMenuOpened: ((NativeSplitMenuHandoff) -> Void)?
     private var minimized: Minimized?, changed: Changed?
     private var noticeRead: NoticeRead?
     private var pendingNotices = [DesktopWindowKey: UUID]()
@@ -410,7 +411,7 @@ struct IndependentStageMinimizeOrder {
             }
             elements[key] = element; states[key] = state
         }
-        for notification in [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification] {
+        for notification in [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification, kAXMenuOpenedNotification] {
             _ = AXObserverAddNotification(observer, app, notification as CFString, nil)
         }
         guard Set(elements.keys) == keys, (try? OrdinaryProcessImage.read(pid)) == image else { return nil }
@@ -450,6 +451,19 @@ struct IndependentStageMinimizeOrder {
                     "observerMatchEvaluated": true, "matchedObserver": false, "originalMatchEvaluated": false,
                     "registeredProcessCount": registrations.count])
             }
+            return
+        }
+        if event == kAXMenuOpenedNotification {
+            guard let opened = nativeSplitMenuOpened, let pid = registration.keys.first?.pid,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                  let selection = NativeSplitMenuHandoff.opened(element, pid: pid),
+                  let focus = try? FrontFocus(), focus.pid == pid, let source = focus.element,
+                  let (key, original) = registration.elements.first(where: { CFEqual($0.value, source) }),
+                  desired[pid]?.contains(key) == true,
+                  (try? OrdinaryProcessImage.read(pid))?.launch == key.birth,
+                  let read = Self.read(key, element: original), read.onscreen, !read.minimized else { return }
+            Self.trace("native-split-menu-original-focused", ["original": Self.keyFacts(key)])
+            opened(.init(key: key, source: original, selection: selection))
             return
         }
         if event == kAXWindowCreatedNotification || event == kAXFocusedWindowChangedNotification {
