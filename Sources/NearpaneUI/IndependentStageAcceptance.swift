@@ -2380,9 +2380,9 @@ import Security
             }
             try? await Task.sleep(for: .milliseconds(100))
         }
-        if handedBack {
+        if handedBack, let pickerSpace = halfSpace, let originalTile = tile["originalTile"] as? [String: Any] {
             pair = await splitInput("pair", targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort,
-                                    originalSpaces: originalSpaces)
+                                    originalSpaces: originalSpaces, originalPicker: (pickerSpace, originalTile))
             let issued = pair["issued"] as? Bool == true && (pair["axError"] as? Int).map({ $0 == 0 }) != false
             if issued || pair["alreadyTogether"] as? Bool == true {
                 let pairDeadline = ContinuousClock.now.advanced(by: .seconds(7))

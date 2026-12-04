@@ -407,10 +407,15 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
     }
 }
 
-// Scope Escape to the authenticated original chooser itself when no eligible
-// document thumbnail exists. A divider is never used as a target for pairing.
-private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIElement, screen: CGRect, checking: (String) -> Void)
-    -> (number: UInt32, sample: Double, cancel: AXUIElement?, evidence: Object)? {
+private struct PickerDividerObservation {
+    let number: UInt32, sample: Double, frame: CGRect, layer: Int
+    let rows: [Object], evidence: Object
+}
+
+// This is a read of the fixture's actual framework-created window and its
+// WindowServer surface. It does not authorize an action on either document.
+private func physicalDivider(_ r: SplitRequest, source: AXUIElement, screen: CGRect, checking: (String) -> Void)
+    -> PickerDividerObservation? {
     checking("scopedFixtureState")
     guard let directory = r.fixtureDirectory, let tile = r.originalTile,
           let path = realPath(directory) else { return nil }
@@ -429,11 +434,24 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
     guard let ax = splitFrame(source), let left = liveFrame(r, index: 0),
           let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly,kCGNullWindowID) as? [Object],
           let row = rows.first(where: { $0[kCGWindowNumber as String] as? UInt32 == divider.number }),
-          row[kCGWindowOwnerPID as String] as? pid_t == r.fixturePID, row[kCGWindowLayer as String] as? Int == 0,
+          row[kCGWindowOwnerPID as String] as? pid_t == r.fixturePID, let layer = row[kCGWindowLayer as String] as? Int,
           row[kCGWindowIsOnscreen as String] as? Bool == true, row[kCGWindowAlpha as String] as? Double == 1,
           let bounds = row[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation:bounds) else { return nil }
     let appKit = CGRect(x:divider.frame[0],y:divider.frame[1],width:divider.frame[2],height:divider.frame[3])
     guard SplitPickerGeometry.originalDivider(screen:screen,leftAX:ax,leftCG:left,appKitFrame:appKit,cgFrame:frame) else {return nil}
+    let evidence: Object = ["pid":state.pid,"birth":state.birth,"source":r.numbers[0],"sibling":r.numbers[1],
+        "nonce":state.nonce.uuidString,"divider":divider.number,"appKitDividerFrame":divider.frame,
+        "cgDividerFrame":numericRect(frame),"layer":layer,"sourceAXFrame":numericRect(ax),"sourceCGFrame":numericRect(left),
+        "unobstructedFixture":state.nativeSplitPicker.unobstructed,"sampleUptime":state.uptime,"readEnd":ProcessInfo.processInfo.systemUptime]
+    return .init(number:divider.number,sample:state.uptime,frame:frame,layer:layer,rows:rows,evidence:evidence)
+}
+
+// Escape additionally needs the original chooser to own both the physical
+// hit and the AX receiver. Seeing its divider alone is insufficient.
+private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIElement, screen: CGRect, checking: (String) -> Void)
+    -> (number: UInt32, sample: Double, cancel: AXUIElement?, evidence: Object)? {
+    guard let divider = physicalDivider(r, source:source, screen:screen, checking:checking), divider.layer == 0 else { return nil }
+    let frame = divider.frame, rows = divider.rows
     checking("topVisibleDivider")
     let center = CGPoint(x:frame.midX,y:frame.midY)
     // Unknown entries or occlusion at the actual native divider fail closed.
@@ -476,12 +494,11 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
         node=keyPoint(current)
     }
     guard boundHit else {return nil}
-    let evidence: Object = ["pid":state.pid,"birth":state.birth,"source":r.numbers[0],"sibling":r.numbers[1],
-        "divider":divider.number,"appKitDividerFrame":divider.frame,"cgDividerFrame":numericRect(frame),
-        "sourceAXFrame":numericRect(ax),"sourceCGFrame":numericRect(left),"dividerOwnsCGHit":true,
-        "focusedOriginalDocument":true,"unobstructedFixture":state.nativeSplitPicker.unobstructed,
-        "boundAXCancelAvailable":cancel != nil,"sampleUptime":state.uptime,"readEnd":ProcessInfo.processInfo.systemUptime]
-    return (divider.number,state.uptime,cancel,evidence)
+    var evidence = divider.evidence
+    evidence["dividerOwnsCGHit"] = true
+    evidence["focusedOriginalDocument"] = true
+    evidence["boundAXCancelAvailable"] = cancel != nil
+    return (divider.number,divider.sample,cancel,evidence)
 }
 
 @MainActor private func perform(_ r: SplitRequest) async -> Object {
@@ -718,6 +735,18 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
                         presentNativeHalf: Catalog.read()?.current == r.home,
                         owners: owners, markerOnly: markerOnly, requiresMarkerIdentifier: true)
     }
+    func pairDivider(_ key: String) -> PickerDividerObservation? {
+        guard let tile = r.originalTile, tile.nonce == r.nonce, tile.fixturePID == r.fixturePID,
+              tile.fixtureBirth == r.fixtureBirth, tile.numbers == r.numbers, tile.home == r.home,
+              tile.input == counters, r.nativeSpace == split, let fresh = Catalog.read(),
+              fresh.current == r.home, fresh.displayUUID == tile.display, fresh.ordinaryUUID == tile.homeUUID,
+              originalSourceSplit() == split, beforeInput() else { return nil }
+        let observation = physicalDivider(r, source:source, screen:screenFrame) { result[key + "Boundary"] = $0 }
+        result[key] = observation?.evidence
+        return observation
+    }
+    let needsDivider = r.operation == "pair" && r.originalTile != nil
+    let firstDivider = needsDivider ? pairDivider("openingDivider") : nil
     let match = readPicker()
     result["route"] = match.route; result["pickerEvidence"] = match.evidence
     result["labelMatches"] = match.labelled
@@ -783,6 +812,14 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
         return result
     }
     guard match.press != nil || match.click != nil else { return blocked(match.reason) }
+    if needsDivider {
+        guard let firstDivider, let second = pairDivider("closingDivider"),
+              firstDivider.number == second.number, firstDivider.frame == second.frame,
+              firstDivider.layer == second.layer, firstDivider.sample <= second.sample else {
+            return blocked("originalTileDividerUnconfirmed")
+        }
+        result["originalDividerConfirmed"] = true
+    }
     let verified = readPicker(markerOnly: match.byMarker)
     result["recheckEvidence"] = verified.evidence
     guard beforeInput(), NSWorkspace.shared.frontmostApplication?.processIdentifier == front,
