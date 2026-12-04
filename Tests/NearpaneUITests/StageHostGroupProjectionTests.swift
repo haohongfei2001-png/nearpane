@@ -103,7 +103,7 @@ private final class ProjectionReadProbe: @unchecked Sendable {
         #expect(StageWindowEngineWitness.homeCatalog(incomplete, display: display, space: space,
             session: previous.sessionID, topology: previous.topologyFingerprint) == nil)
         // The retention decision alone never creates a new owner or a group.
-        let feed = CurrentDesktopWindows(read: { _ in nil }, sessionAvailable: { true }, fingerprint: { nil })
+        let feed = CurrentDesktopWindows(read: { _ in throw StageSwitchError.unavailable }, sessionAvailable: { true }, fingerprint: { nil })
         #expect(!feed.stageEngine.retainsIdleOwnerDuringIncompleteCatalog(incomplete))
         #expect(feed.stageEngine.heldGroups.isEmpty)
     }
