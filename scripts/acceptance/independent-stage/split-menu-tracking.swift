@@ -32,10 +32,10 @@ private struct OriginalSplitMenus {
             record?(name + "OriginalOwnerAndRole", originalRole)
             guard originalRole else { return nil }
             record?("initialReadBoundary", name + "Children")
-            raw = nil
-            let childrenStatus = AXUIElementCopyAttributeValue(parent, kAXChildrenAttribute as CFString, &raw)
+            var childrenRaw: CFTypeRef?
+            let childrenStatus = AXUIElementCopyAttributeValue(parent, kAXChildrenAttribute as CFString, &childrenRaw)
             record?(name + "ChildrenRead", childrenStatus.rawValue)
-            guard childrenStatus == .success, let children = raw as? [AXUIElement] else { return nil }
+            guard childrenStatus == .success, let children = childrenRaw as? [AXUIElement] else { return nil }
             record?(name + "Children", children.count)
             guard children.count <= 128 else { return nil }
             let matches = children.filter { CFEqual($0, item) }.count
