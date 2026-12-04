@@ -576,6 +576,16 @@ private final class OriginalPanelObservation: @unchecked Sendable {
             "source": source, "nativeSpace": native as Any? ?? NSNull(), "sourceForward": forward as Any? ?? NSNull(),
             "reverseSourceCount": back?.filter { $0 == source }.count as Any? ?? NSNull(),
             "panelCGVisibleCount": visible?.count as Any? ?? NSNull(), "panelCGDescriptionCount": all?.count as Any? ?? NSNull()]
+        // Keep the full, read-only inventory on both sides of each native operation.
+        // An empty type-3 Space has no implied owner or deletion authority.
+        if phase == "opening" || phase == "closing" {
+            let before = NPReadAllSpaceNumbers() as? [UInt64]
+            let kinds = before?.map { id -> Object in ["id": id, "type": Int(NPReadCatalogSpaceType(id))] }
+            let after = NPReadAllSpaceNumbers() as? [UInt64]
+            row["allSpacesBefore"] = before as Any? ?? NSNull()
+            row["allSpaceTypes"] = kinds as Any? ?? NSNull()
+            row["allSpacesAfter"] = after as Any? ?? NSNull()
+        }
         let live = getppid() == pid && OverviewProcess.kernelBirth(pid) == birth && CGDisplayIsActive(display) != 0 && !screen.isEmpty
         var classification = "UNKNOWN"
         if let original = all?.first, all?.count == 1, original[kCGWindowNumber as String] as? UInt32 == number,
