@@ -1,10 +1,26 @@
 import copy
 import unittest
 
-from evaluate import host_split_observed, lifecycle_baseline_verified
+from evaluate import original_menu_tracked, host_split_observed, lifecycle_baseline_verified
 
 
 class ProductLifecycleBaselineTests(unittest.TestCase):
+    def test_received_original_menu_and_left_timings(self):
+        source = dict(pid=41, birth=61, number=10)
+        actions = [dict(level=i, action="AXPress", error=0, began=t, ended=t + 1) for i, t in enumerate([2, 6, 9])]
+        before = [dict(level=i, uptime=t, presentation="closed") for i, t in enumerate([1, 5])]
+        opened = [dict(level=i, uptime=t, presentation="open", exactChildHit=True) for i, t in enumerate([4, 8])]
+        trace = dict(observer=dict(started=True, overflow=False), actions=actions, before=before, confirmedOpen=opened)
+        tile = dict(menuOwnerPID=41, menuOwnerBirth=61, menuSource=10, leftPressBegan=9, leftPressEnded=10, menuTracking=trace)
+        self.assertTrue(original_menu_tracked(tile, source))
+        self.assertFalse(original_menu_tracked(dict(tile, leftPressBegan=8), source))
+        self.assertFalse(original_menu_tracked(tile, dict(source, birth=60)))
+        for change in (dict(observer=dict(started=True, overflow=True)), dict(actions=actions[1:]),
+                       dict(before=[dict(before[0], presentation="unknown"), before[1]]),
+                       dict(confirmedOpen=[opened[0], dict(opened[1], uptime=11)]),
+                       dict(confirmedOpen=[opened[0], dict(opened[1], exactChildHit=False)])):
+            self.assertFalse(original_menu_tracked(dict(tile, menuTracking=dict(trace, **change)), source))
+
     def setUp(self):
         owners=[dict(pid=p,birth=p+20,executable=f"/kit/{p}",directory=f"/fixtures/{p}",windows=[
               {"index":i,"number":n} for i,n in enumerate(numbers)]) for p,numbers in ((41,(10,11)),(42,(12,)))]

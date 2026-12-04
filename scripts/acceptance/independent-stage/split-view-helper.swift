@@ -1,6 +1,6 @@
 // A scoped adapter around the existing native menu and signed picker readers.
-// It issues at most one system action. The product harness proves handoff, actual
-// Split View membership/geometry and restoration; an issued input is never PASS.
+// Each request targets one original system operation. The hosted menu path may open
+// its two ancestors before the single tile selection. Physical readbacks prove the result.
 import AppKit
 import ApplicationServices
 import Foundation
@@ -687,8 +687,66 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
               AXUIElementGetPid(checked.0, &owner) == .success, owner == r.fixturePID,
               beforeInput(), sourceFocused(r, root: root, source: source),
               Catalog.read()?.current == r.home, membership(r.numbers[0], r.home) else { return blocked("systemMenuChangedBeforeInput") }
-        let origin = ProcessInfo.processInfo.systemUptime
-        let error = AXUIElementPerformAction(checked.0, kAXPressAction as CFString)
+        let trackingRequested = ProcessInfo.processInfo.environment["NEARPANE_SPLIT_TRACK_WINDOW_MENU"] == "1"
+        var tracking: OriginalSplitMenuTracker?
+        func sameMenuScope() -> Bool {
+            guard beforeInput(), let displayUUID = catalog.displayUUID, let homeUUID = catalog.ordinaryUUID,
+                  let now = Catalog.read(), now.current == r.home, now.kinds[r.home] == 0,
+                  now.displayUUID == displayUUID, now.ordinaryUUID == homeUUID,
+                  membership(r.numbers[0], r.home), let retained = window(r, index: 0, root: root),
+                  CFEqual(retained, source), value(retained, "AXFullScreen") as? Bool == false,
+                  let physical = liveFrame(r, index: 0), let logical = splitFrame(retained),
+                  SplitPickerGeometry.near(physical, cg), SplitPickerGeometry.near(logical, ax),
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == r.fixturePID
+            else { return false }
+            return true
+        }
+        if trackingRequested {
+            guard AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.12) == .success else {
+                return blocked("originalMenuReadTimeoutUnavailable")
+            }
+            var chain: Object = [:]
+            tracking = OriginalSplitMenuTracker(root: root, source: source, left: checked.0, pid: r.fixturePID,
+                                               birth: r.fixtureBirth) { chain[$0] = $1 }
+            result["originalMenuChain"] = chain
+            result["menuOwnerPID"] = r.fixturePID
+            result["menuOwnerBirth"] = r.fixtureBirth
+            result["menuSource"] = r.numbers[0]
+            guard tracking != nil else { return blocked("originalWindowFullscreenSubmenuChainUnavailable") }
+        }
+        defer { tracking?.watch.stop() }
+        if let tracker = tracking {
+            let opened = await tracker.enter(scope: sameMenuScope) { level in
+                if probe {
+                    traceTileBoundary(r, root: root, source: source,
+                                      stage: level == 0 ? "originalWindowMenuOpen" : "originalFullScreenSubmenuOpen")
+                }
+            }
+            guard opened else {
+                result["menuCleanup"] = await tracker.cancelOwnedMenus(scope: sameMenuScope)
+                result["menuTracking"] = tracker.receipt
+                return blocked("originalMenuTrackingOrFinalReceiverUnverified")
+            }
+        }
+        let origin: Double, error: AXError
+        if let tracking {
+            guard let sent = tracking.send(checked.0, kAXPressAction, level: 2, scope: {
+                tracking.mayChooseLeft(scope: sameMenuScope) && sourceFocused(r, root: root, source: source) && sameMenuScope()
+            }),
+                  let dispatch = tracking.lastDispatch, let began = dispatch["began"] as? Double else {
+                result["menuCleanup"] = await tracking.cancelOwnedMenus(scope: sameMenuScope)
+                result["menuTracking"] = tracking.receipt
+                return blocked("originalLeftItemUnavailableImmediatelyBeforePress")
+            }
+            origin = began
+            error = sent
+            result["leftPressBegan"] = began
+            result["leftPressEnded"] = dispatch["ended"]
+            if error != .success { result["menuCleanup"] = await tracking.cancelOwnedMenus(scope: sameMenuScope) }
+        } else {
+            origin = ProcessInfo.processInfo.systemUptime
+            error = AXUIElementPerformAction(checked.0, kAXPressAction as CFString)
+        }
         if error == .success, let displayID = catalog.displayUUID, let homeUUID = catalog.ordinaryUUID {
             result["originalTile"] = ["nonce": r.nonce.uuidString, "fixturePID": r.fixturePID, "fixtureBirth": r.fixtureBirth,
                 "numbers": r.numbers, "home": r.home, "began": origin, "input": counters,
@@ -702,6 +760,7 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
                 traceTileBoundary(r, root: root, source: source, stage: "afterMenu" + String(milliseconds))
             }
         }
+        if let tracking { result["menuTracking"] = tracking.receipt }
         result["status"] = "ISSUED"; result["issued"] = true; result["axError"] = error.rawValue
         result["route"] = "systemFullscreenLeftMenuAXPress"
         return result

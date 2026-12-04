@@ -69,7 +69,8 @@ def build(archive: Path, out: Path, *, controller_only=False, signed_measurement
     if not controller_only:
         native = HERE.parent / "native-spaces"
         reader, source, helper = out / "reader.o", out / "SplitViewHelper.swift", out / "SplitViewHelper"
-        source.write_text((HERE / "split-view-helper.swift").read_text() + "\n" + (native / "lifecycle-menu.swift").read_text())
+        source.write_text("\n".join(path.read_text() for path in
+            [HERE / "split-view-helper.swift", HERE / "split-menu-tracking.swift", native / "lifecycle-menu.swift"]))
         read_only = ROOT / "Sources/CReadOnlySpaces"
         execute(["xcrun", "clang", "-c", str(read_only / "ReadOnlySpaces.c"), "-I", str(read_only / "include"),
                  "-o", str(reader)])
@@ -79,7 +80,7 @@ def build(archive: Path, out: Path, *, controller_only=False, signed_measurement
                         str(header), "-Xcc", "-I" + str(read_only / "include"), "-Xcc", "-I" + str(HERE),
                         str(ROOT / "Sources/NearpaneUI/WallpaperRevealMonitor.swift"), str(HERE / "wallpaper-input-probe.swift"),
                         str(ROOT / "Sources/NearpaneUI/NativeSplitMembership.swift"),
-                        str(source), str(HERE / "system-space-tiles.swift"), str(native / "split-picker-geometry.swift"),
+                        str(source), str(HERE / "split-menu-presentation.swift"), str(HERE / "system-space-tiles.swift"), str(native / "split-picker-geometry.swift"),
                         str(native / "split-picker.swift"), str(HERE.parent / "observe-secondary-space-controls.swift"),
                         str(reader), "-framework", "ColorSync", "-o", str(helper)])
         identifier = "com.holdsnow.nearpane.independent-stage-split-helper"

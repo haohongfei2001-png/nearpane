@@ -990,6 +990,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     product_launch_attempted = False
     workspace_before_fixtures = None
     short_baseline = product_lifecycle_baseline or host_split or product_scenario in ("mixedSelection", "naturalSibling", "lastVisibleYellow", "rapidTakeover", "nativeFullscreenControl", "nativeSplitControl")
+    if host_split:
+        config["trackOriginalSplitMenus"] = True
+        env["NEARPANE_SPLIT_TRACK_WINDOW_MENU"] = "1"
+        env["NEARPANE_SPLIT_BOUNDARY_DIAGNOSTIC"] = "1"
     if split_control:
         config["nativeSplitControl"] = True
         if native_split_pairs is not None:

@@ -35,3 +35,9 @@
 ## 同一 full 的逐笔时间
 
 复用随包保存的原始产品结果和导航日志，按选择 UUID 和步骤关联。22 次输入中，首次观测到窗口变化有 19 次，中位 359.594 ms。整组可用、两次物理确认、事务任务结束、保留任务结束和当笔输入实际排队各有 22 次，中位分别为 961.442、1040.303、1199.879、1199.581 和 8.430 ms。没有采到可归因的反馈呈帧。这是一轮混合顺序的工程测量，不能据此给签封 108 或快速输入作性能承诺。[逐笔时间、9 次 warm 单窗及原始文件摘要](selection-timing.json)
+
+## 原“窗口”菜单打开时的观测
+
+这八次由 helper 从 fixture 的 AX 菜单树定位 Left 并直接执行 AXPress。收据未记录 Window 菜单和 Full Screen 子菜单实际显示，也没有左选项动作之前送达的原应用菜单通知，无法据此判断 Host 能否提前归还同伴。
+
+`nativeSplitHost` 短臂现在从同一原前台 fixture 的 Window 菜单栏项开始，依次核实原 Full Screen 子菜单和 Left 接收者。每层操作前确认关闭，操作后核对屏幕命中原子项并取得显示、选中或本次打开通知。独立观察线程仅给原应用和原源窗注册通知。原始 `split-tile-receipt.json` 的 `menuTracking.actions` 给出三次 AXPress 的调用起止，`observer.events[].uptime` 是回调到达时刻，`before` 和 `confirmedOpen` 保留当时的 AX 状态及返回码。两次菜单打开后，`split-tile.stderr.log` 分别记录原两窗 membership、原焦点、可见 CG frame 与当前 Space。拒绝后只对已证在本次动作后打开的原菜单检查 AXCancel，结果单列为 `menuCleanup`。通知缺失、提前还窗、选择器接纳第二窗与完整归还均按该次实际读数判断。无 Host 的成功对照仍可按原直接菜单路径复核。

@@ -109,6 +109,30 @@ def original_windows_returned(engine, config, samples):
         return False
 
 
+def original_menu_tracked(tile, source):
+    """The helper opened the two verified original ancestors before it pressed Left."""
+    try:
+        trace = tile["menuTracking"]
+        actions = trace["actions"]
+        before, opened = trace["before"], trace["confirmedOpen"]
+        if ((tile["menuOwnerPID"], tile["menuOwnerBirth"], tile["menuSource"]) !=
+                (source["pid"], source["birth"], source["number"])
+                or trace["observer"]["started"] is not True or trace["observer"]["overflow"] is not False
+                or [row["level"] for row in actions] != [0, 1, 2]
+                or [row["level"] for row in before] != [0, 1] or [row["level"] for row in opened] != [0, 1]
+                or any(row["action"] != "AXPress" or row["error"] != 0 for row in actions)
+                or any(row["presentation"] != "closed" for row in before)
+                or any(row["presentation"] != "open" or row["exactChildHit"] is not True for row in opened)):
+            return False
+        times = [before[0]["uptime"], actions[0]["began"], actions[0]["ended"], opened[0]["uptime"],
+                 before[1]["uptime"], actions[1]["began"], actions[1]["ended"], opened[1]["uptime"],
+                 actions[2]["began"], actions[2]["ended"]]
+        return (all(type(t) in (int, float) and math.isfinite(t) and t > 0 for t in times)
+                and times == sorted(times) and times[-2:] == [tile["leftPressBegan"], tile["leftPressEnded"]])
+    except (KeyError, TypeError, IndexError):
+        return False
+
+
 def host_split_observed(engine, config, product, fixture_cleanup, desktop):
     """The original product selection, native pair, and independent return must all belong to this run."""
     try:
@@ -141,6 +165,8 @@ def host_split_observed(engine, config, product, fixture_cleanup, desktop):
             return False
         pair, tile = split["pair"], split["tile"]
         samples = split["splitObservations"]
+        if config.get("trackOriginalSplitMenus") and not original_menu_tracked(tile, source):
+            return False
         return (split["status"] == "PASS" and tile["issued"] is True and tile["axError"] == 0
                 and pair["issued"] is True and pair.get("axError", 0) == 0 and pair["originalDividerConfirmed"] is True
                 and split["inactiveWindowsHandedBack"] is True and split["sameNativeSpaceAndSplitGeometry"] is True
