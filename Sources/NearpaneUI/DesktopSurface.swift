@@ -559,6 +559,8 @@ struct DesktopSurface: View {
                 "entryDisposition": entryRejection ?? "current"])
             guard currentAtEntry else { throw StageSwitchError.interrupted }
             guard feed.stageEngine.routesGroupChoice else { throw StageSwitchError.unavailable }
+            let selectionSnapshot = try await feed.stageEngine.prepareDisplaySelection(member, in: feed, current: valid) ?? snapshot
+            guard valid() else { throw StageSwitchError.interrupted }
             if let cold = feed.stageEngine.coldOpeningCurrent() {
                 let originalCurrent: @MainActor () -> Bool = {
                     if let original = member.originalWindow, let location = member.location {
@@ -567,7 +569,7 @@ struct DesktopSurface: View {
                     return true
                 }
                 if originalCurrent() {
-                    let focused = try await DesktopWindowSelection.focusVisibleColdMember(member, in: snapshot,
+                    let focused = try await DesktopWindowSelection.focusVisibleColdMember(member, in: selectionSnapshot,
                         current: { valid() && cold() && originalCurrent() }, timing: .init(id: token))
                     if focused { IndependentStageTrace.record("group-cold-focus-confirmed", ["job": token.uuidString, "window": member.key.number]) }
                 }

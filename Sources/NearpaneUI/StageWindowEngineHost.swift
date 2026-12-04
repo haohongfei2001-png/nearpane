@@ -732,12 +732,76 @@ import NearpaneOrdinaryWindowRuntime
     var blocksWindowDispatch: Bool { terminationOwnsLane || holdsDispatch }
     var routesGroupChoice: Bool { productCohort != nil || candidateMode || !admissions.isEmpty || blocksWindowDispatch }
 
+    private func canHandOffDisplay(to scope: StageGroupScope) -> Bool {
+        guard productCohort == nil, let engine, let session = engine.session, let witness, let granted,
+              session.owner.backend == .spaces, witness.scope.display != scope.display,
+              engine.canAttemptOwnedRelease else { return false }
+        // A completed predecessor may leave a queued successor hint. Returning
+        // that owner does not reuse its idle proof or the predecessor's choice.
+        return !session.isFrozen && !engine.coordinator.requiresRecovery &&
+            engine.coordinator.retainedOwner == session.owner && granted.scope == witness.scope &&
+            granted.evidence == session.owner.evidence && minimizeTask == nil && pendingMinimized.isEmpty &&
+            !releasing && !recoveryRequested && !terminationOwnsLane && !unreadableLedger &&
+            !wallpaperPaused && releaseInput == nil && coldReturnTask == nil && !coldReturnPending && !resumeEnqueued
+    }
+
     func offersGroupSelection(on source: NativeSidebarDestination) -> Bool {
         guard source.kind == .ordinary, let display = UUID(uuidString: source.display) else { return false }
+        let scope = StageGroupScope(display: display, nativeSpace: source.uuid)
         return !wallpaperPaused && observedCapability != nil && !needsReassessment && !recoveryRequested && !unreadableLedger &&
             !releasing && !terminationOwnsLane && engine?.coordinator.requiresRecovery == false &&
-            engine?.session?.isFrozen != true && (witness?.matches(.init(display: display, nativeSpace: source.uuid)) ?? true) &&
+            engine?.session?.isFrozen != true && ((witness?.matches(scope) ?? true) || canHandOffDisplay(to: scope)) &&
             management?.permitsStageEngine(on: source.display) == true
+    }
+
+    /// A single owner follows an explicit selection onto another display only
+    /// after returning every original window on the previous display. This does
+    /// not retain simultaneous hidden workgroups on both displays.
+    func prepareDisplaySelection(_ member: NativeSidebarMember, in feed: CurrentDesktopWindows,
+                                 current: @escaping @MainActor () -> Bool) async throws -> DesktopSnapshot? {
+        guard let location = member.location else { throw StageSwitchError.incomplete }
+        guard let existing = witness, existing.scope.display != location.display else { return nil }
+        await heldRefresh?.value
+        guard !Task.isCancelled, current(), self.feed === feed else { throw StageSwitchError.interrupted }
+        guard let original = witness else { return nil }
+        guard original.scope.display != location.display else { return nil }
+        guard offersGroupSelection(on: member.source), let engine, let session = engine.session,
+              canHandOffDisplay(to: .init(display: location.display, nativeSpace: location.spaceUUID)) else {
+            throw StageSwitchError.busy
+        }
+        let previousOwner = session.owner
+        return try await Self.readAfterDisplayReturn(member, current: current, returnWindows: {
+            guard current(), self.witness === original, self.engine === engine, engine.session === session,
+                  engine.coordinator.retainedOwner == previousOwner else { return false }
+            // Keep the original grant/receivers until the existing physical
+            // return and worker terminal checks have completed successfully.
+            await self.release(source: "explicit-display-selection")
+            return self.engine === engine && engine.session == nil && self.witness == nil &&
+                !self.blocksWindowDispatch && !self.recoveryRequested && !engine.coordinator.requiresRecovery &&
+                engine.coordinator.retainedOwner == nil
+        }, read: { await feed.readAfterAction() })
+    }
+
+    /// This read proves the original click still names the same current home
+    /// after return. It grants no new owner; ordinary cold selection supplies
+    /// the retained AX bindings and complete physical proofs that follow.
+    static func readAfterDisplayReturn(_ member: NativeSidebarMember, current: @MainActor () -> Bool,
+        returnWindows: @MainActor () async -> Bool,
+        read: @MainActor () async -> DesktopSnapshot?) async throws -> DesktopSnapshot {
+        guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+        guard await returnWindows() else { throw StageSwitchError.recoveryRequired }
+        guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+        let began = Date(), uptime = ProcessInfo.processInfo.systemUptime
+        guard let fresh = await read(), !Task.isCancelled, current(),
+              fresh.sampledFrom > began, fresh.native.map({ $0.beganUptime > uptime }) == true,
+              let catalog = StageWindowEngineWitness.homeCatalog(fresh, display: member.source.display,
+                  space: member.source.uuid, session: member.source.session, topology: member.source.topology),
+              catalog.current.id == member.source.space,
+              fresh.windows.filter({ $0.metadata?.number == member.key.number }).count == 1,
+              let selected = member.resolve(fresh), selected.membership == .known(recordIDs: [member.source.space]),
+              selected.metadata?.isOnscreen == true, selected.metadata?.minimized != true,
+              selected.metadata?.fullScreen != true else { throw StageSwitchError.interrupted }
+        return fresh
     }
 
     func observeDirectory(_ candidates: [StageGroupWindow], in store: StageGroupStore) throws {
@@ -1334,8 +1398,8 @@ import NearpaneOrdinaryWindowRuntime
             throw bindingRejected("group/member", hasLiveWindow: true)
         }
         let scope = StageGroupScope(display:window.display,nativeSpace:space)
-        // The live worker owns one certified home. A click on a different monitor must leave
-        // that home intact until a worker can independently verify simultaneous display dispatch.
+        // Cross-display selection must finish prepareDisplaySelection's physical
+        // return first. A single owner never controls both display homes at once.
         if let witness, witness.scope.display != scope.display { throw StageSwitchError.busy }
         phase = "environment"
         guard let env = StageWindowEngineAttestation.installedEnvironment(snapshot) else {

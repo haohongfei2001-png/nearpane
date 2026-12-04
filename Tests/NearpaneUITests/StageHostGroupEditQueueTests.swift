@@ -40,6 +40,117 @@ import Testing
         return false
     }
 
+    private func displaySelectionWindow(_ fixture: StageHostGroupProjectionTests, change: String = "") -> WindowObservation {
+        var window = fixture.window(change == "number" ? 9 : 8,
+            membership: change == "membership" ? .known(recordIDs: ["4", "5"]) : nil)
+        window.metadata = .init(number: change == "number" ? 9 : 8, pid: change == "pid" ? 615 : 614,
+            launchMicroseconds: change == "birth" ? 3401 : 3400, element: nil, globalFrame: fixture.rect, frontToBack: 0,
+            minimized: change == "minimized", fullScreen: change == "fullscreen", isOnscreen: change != "offscreen",
+            onActiveDesktop: true, overviewSpaceID: "4", overviewOrdinaryRole: true)
+        return window
+    }
+
+    private func displaySelection(_ fixture: StageHostGroupProjectionTests, before: DesktopSnapshot) throws -> NativeSidebarMember {
+        let source = NativeSidebarDestination(session: before.sessionID, topology: before.topologyFingerprint,
+            display: fixture.display, space: "4", uuid: fixture.space)
+        return try #require(NativeSidebarMember(displaySelectionWindow(fixture), source: source))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anotherDisplayIsReadOnlyAfterTheOriginalReturnActuallyCompletes() async throws {
+        let fixture = StageHostGroupProjectionTests()
+        let before = fixture.snapshot([displaySelectionWindow(fixture)], accessibility: .available)
+        let member = try displaySelection(fixture, before: before)
+        let hold = EditQueueLatch(), signal = EditQueueSignal()
+        defer { hold.open() }
+        var returning = false, returned = false, reads = 0
+        let task = Task {
+            try await StageWindowEngineHost.readAfterDisplayReturn(member, current: { true }, returnWindows: {
+                returning = true; signal.changed(); await hold.wait()
+                returned = true
+                return true
+            }, read: {
+                #expect(returned)
+                reads += 1
+                return fixture.snapshot([displaySelectionWindow(fixture)], request: .init(session: before.sessionID,
+                    revision: before.revision + 1, parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false),
+                    accessibility: .available)
+            })
+        }
+        defer { task.cancel() }
+        try await signal.until { returning }
+        #expect(!returned && reads == 0)
+        hold.open()
+        let fresh = try await task.value
+        #expect(returned && reads == 1 && fresh.revision > before.revision)
+        #expect(member.resolve(fresh)?.metadata?.launchMicroseconds == member.key.birth)
+    }
+
+    @Test(arguments: ["beforeReturn", "duringReturn", "duringRead", "returnUnconfirmed"])
+    func aDisplayHandoffCannotContinueAfterNewInputOrAnUnconfirmedReturn(_ boundary: String) async throws {
+        let fixture = StageHostGroupProjectionTests()
+        let before = fixture.snapshot([displaySelectionWindow(fixture)], accessibility: .available)
+        let member = try displaySelection(fixture, before: before)
+        let originalInput: [UInt32] = [1, 2, 3, 4, 5]
+        var input = boundary == "beforeReturn" ? [2, 2, 3, 4, 5] : originalInput
+        var originalOwnerRetained = true, returns = 0, reads = 0
+        var failure: StageSwitchError?
+        do {
+            _ = try await StageWindowEngineHost.readAfterDisplayReturn(member, current: { input == originalInput }, returnWindows: {
+                returns += 1
+                if boundary == "returnUnconfirmed" { return false }
+                originalOwnerRetained = false
+                if boundary == "duringReturn" { input[0] += 1 }
+                return true
+            }, read: {
+                reads += 1
+                if boundary == "duringRead" { input[0] += 1 }
+                return fixture.snapshot([displaySelectionWindow(fixture)], request: .init(session: before.sessionID,
+                    revision: before.revision + 1, parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false),
+                    accessibility: .available)
+            })
+        } catch { failure = error as? StageSwitchError }
+        #expect(failure == (boundary == "returnUnconfirmed" ? .recoveryRequired : .interrupted))
+        #expect(returns == (boundary == "beforeReturn" ? 0 : 1))
+        #expect(reads == (boundary == "duringRead" ? 1 : 0))
+        #expect(originalOwnerRetained == (boundary == "beforeReturn" || boundary == "returnUnconfirmed"))
+    }
+
+    @Test(arguments: ["pid", "birth", "number", "membership", "home", "display", "topology", "session",
+                      "duplicate", "stale", "missing", "incomplete", "fullscreen", "minimized", "offscreen"])
+    func theNextDisplayStillNeedsTheOriginalReceiverAndActualHome(_ change: String) async throws {
+        let fixture = StageHostGroupProjectionTests()
+        let before = fixture.snapshot([displaySelectionWindow(fixture)], accessibility: .available)
+        let member = try displaySelection(fixture, before: before)
+        var returns = 0, reads = 0, failure: StageSwitchError?
+        do {
+            _ = try await StageWindowEngineHost.readAfterDisplayReturn(member, current: { true }, returnWindows: {
+                returns += 1
+                return true
+            }, read: {
+                reads += 1
+                if change == "missing" { return nil }
+                if change == "stale" { return before }
+                let window = displaySelectionWindow(fixture, change: change)
+                var fresh = fixture.snapshot([window], complete: change != "incomplete",
+                    request: .init(session: change == "session" ? UUID() : before.sessionID,
+                        revision: before.revision + 1, parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false),
+                    accessibility: .available)
+                switch change {
+                case "home": fresh.scopes = [.init(id: "scope", displayID: fixture.display,
+                    records: [.init(id: "4", isCurrent: true, ordinaryUUID: UUID())])]
+                case "display": fresh.windows[0] = .init(id: window.id, displayID: UUID().uuidString,
+                    bounds: window.bounds, membership: window.membership, confidence: window.confidence, metadata: window.metadata)
+                case "topology": fresh.topologyFingerprint = "changed"
+                case "duplicate": fresh.windows.append(window)
+                default: break
+                }
+                return fresh
+            })
+        } catch { failure = error as? StageSwitchError }
+        #expect(failure == .interrupted && returns == 1 && reads == 1)
+    }
+
     @Test(arguments: [false, true])
     func rejectedSubmissionHasExactlyOneOutcome(systemOwnsLane: Bool) {
         let activity = EditQueueActivity(), navigation = activity.navigation
