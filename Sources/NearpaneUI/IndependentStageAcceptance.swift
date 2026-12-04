@@ -2369,11 +2369,47 @@ import Security
         return result
     }
 
+    struct SplitDesktop: Equatable {
+        let id: UInt64
+        let kind: Int
+    }
+
+    /// The native fullscreen current record can contain only its ID. Its type
+    /// comes from the unique row on that same display, as in the product reader.
+    /// A contradictory header, duplicate ID, or changed display remains unknown.
+    static func splitDesktop(_ raw: [[String: Any]]?, display: UUID) -> SplitDesktop? {
+        func integer(_ raw: Any?) -> NSNumber? {
+            guard let value = raw as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(),
+                  ["c", "s", "i", "l", "q", "C", "S", "I", "L", "Q"].contains(String(cString: value.objCType)) else { return nil }
+            return value
+        }
+        func identifier(_ row: [String: Any]) -> UInt64? {
+            let values = ["id64", "ManagedSpaceID"].compactMap { row[$0] }
+            guard !values.isEmpty else { return nil }
+            let numbers = values.compactMap { integer($0).flatMap { UInt64($0.stringValue) } }
+            guard numbers.count == values.count, let id = numbers.first, id > 0,
+                  numbers.allSatisfy({ $0 == id }) else { return nil }
+            return id
+        }
+        guard let raw, raw.count == 1, let row = raw.first,
+              (row["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == display,
+              let current = row["Current Space"] as? [String: Any], let id = identifier(current),
+              let spaces = row["Spaces"] as? [[String: Any]], !spaces.isEmpty, spaces.count <= 256 else { return nil }
+        var kinds = [UInt64: Int]()
+        for space in spaces {
+            guard let number = identifier(space), let value = integer(space["type"]),
+                  let kind = Int(value.stringValue), kind >= 0, kinds.updateValue(kind, forKey: number) == nil else { return nil }
+        }
+        guard let kind = kinds[id] else { return nil }
+        if let declared = current["type"], integer(declared)?.intValue != kind { return nil }
+        return SplitDesktop(id: id, kind: kind)
+    }
+
     enum SplitExitRoute: String {
         case confirmedPair, originalChooser, unknownPairState
 
-        init(paired: Bool, pair: [String: Any]) {
-            if paired {
+        init(paired: Bool, pair: [String: Any], originalPairConfirmed: Bool = false) {
+            if paired || originalPairConfirmed {
                 self = .confirmedPair
             } else if pair.count == 1, pair["status"] as? String == "NOT_RUN" {
                 self = .originalChooser
@@ -2424,6 +2460,9 @@ import Security
                                          requireHeldCompanions: Bool = false) async -> [String: Any] {
         let first = targets[0], second = targets[1]
         let root = AXUIElementCreateApplication(first.fixture.pid)
+        func splitCurrentDesktop() -> SplitDesktop? {
+            splitDesktop(NPReadInventory() as? [[String: Any]], display: scope.display)
+        }
         guard let originalSpaces = NPReadAllSpaceNumbers() as? [UInt64], originalSpaces.contains(first.home),
               let sourceAX = fixtureReceiver(first, root: root), let siblingAX = fixtureReceiver(second, root: root) else {
             return ["status": "BLOCKED", "reason": "originalSplitInventoryOrReceiverUnavailable"]
@@ -2501,7 +2540,9 @@ import Security
         }
         var halfSpace: UInt64?, handedBack = false, paired = false
         var pair: [String: Any] = ["status": "NOT_RUN"]
-        var pairReadbacks = [[String: Any]](), halfReadbacks = [[String: Any]](), companionReturnReadbacks = [[String: Any]]()
+        var pairReadbacks = [[String: Any]](), originalPairReadbacks = [[String: Any]]()
+        var lastPairReadback = [String: Any]()
+        var halfReadbacks = [[String: Any]](), companionReturnReadbacks = [[String: Any]]()
         let panelNumber = panel.flatMap { UInt32(exactly: $0.windowNumber) }
         func readPanelCoverage(_ row: inout [String: Any]) -> Bool {
             guard var number = panelNumber, number > 0, panel?.windowNumber == Int(number),
@@ -2536,7 +2577,7 @@ import Security
             panels.update(screens: SystemScreens.geometry())
             let sourceSpace = nativeMembership(first)
             let now = ProcessInfo.processInfo.systemUptime, date = Date(), snapshot = host.bus.desktop
-            let current = currentDesktop()
+            let current = splitCurrentDesktop()
             var row: [String: Any] = ["started": started, "sampled": now, "source": first.window.number,
                 "sourceNativeSpace": sourceSpace as Any? ?? NSNull(), "originalPanel": panelNumber as Any? ?? NSNull(),
                 "sourceForward": (NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64]) as Any? ?? NSNull(),
@@ -2576,30 +2617,55 @@ import Security
             if issued || pair["alreadyTogether"] as? Bool == true {
                 let pairDeadline = ContinuousClock.now.advanced(by: .seconds(7))
                 while ContinuousClock.now < pairDeadline {
-                    var matched = false
-                    if let space = halfSpace, currentDesktop()?.id == space, nativeSpaceKind(space) == 4,
-                       [first, second].allSatisfy({ target in
-                           nativeMembership(target) == space
-                       }), let a = cg(first.window.number), let b = cg(second.window.number), a.visible, b.visible {
+                    var matched = false, originalsMatched = false
+                    let raw = NPReadInventory() as? [[String: Any]]
+                    let current = splitDesktop(raw, display: scope.display)
+                    let aSpace = nativeMembership(first), bSpace = nativeMembership(second)
+                    let a = cg(first.window.number), b = cg(second.window.number)
+                    let header = raw?.first?["Current Space"] as? [String: Any]
+                    lastPairReadback = ["uptime": ProcessInfo.processInfo.systemUptime,
+                        "current": current?.id as Any? ?? NSNull(), "currentType": current?.kind as Any? ?? NSNull(),
+                        "currentHeaderHasType": header?["type"] != nil,
+                        "currentHeader": header?.filter { ["id64", "ManagedSpaceID", "type"].contains($0.key) } as Any? ?? NSNull(),
+                        "sourceNativeMembership": aSpace as Any? ?? NSNull(), "siblingNativeMembership": bSpace as Any? ?? NSNull(),
+                        "sourceVisible": a?.visible as Any? ?? NSNull(), "siblingVisible": b?.visible as Any? ?? NSNull(),
+                        "sourceFrame": a.map { [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height] } as Any? ?? NSNull(),
+                        "siblingFrame": b.map { [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height] } as Any? ?? NSNull()]
+                    if let space = halfSpace, current?.id == space, current?.kind == 4, nativeSpaceKind(space) == 4,
+                       aSpace == space, bSpace == space, let a, let b, a.visible, b.visible {
                         let halves = [a.frame, b.frame].sorted { $0.minX < $1.minX }, screen = CGDisplayBounds(CGMainDisplayID())
                         let geometry = abs(halves[0].maxX - halves[1].minX) < 30 && abs(a.frame.height - b.frame.height) < 40 &&
                             min(a.frame.height, b.frame.height) > screen.height * 0.8 &&
                             halves[1].maxX - halves[0].minX > screen.width * 0.9
-                        if geometry, panel?.isVisible == false,
-                           await waitForState([targets[2]], visible: [], focus: nil, seconds: 0.3, allAtHome: true) != nil {
-                            matched = true
-                            pairReadbacks.append(["uptime": ProcessInfo.processInfo.systemUptime, "space": space,
+                        lastPairReadback["splitGeometry"] = geometry
+                        if geometry, splitCurrentDesktop() == current {
+                            originalsMatched = true
+                            let observation: [String: Any] = ["uptime": ProcessInfo.processInfo.systemUptime, "space": space,
                                 "windows": [first.window.number, second.window.number],
-                                "frames": [a.frame, b.frame].map { [$0.minX, $0.minY, $0.width, $0.height] }])
+                                "frames": [a.frame, b.frame].map { [$0.minX, $0.minY, $0.width, $0.height] }]
+                            originalPairReadbacks.append(observation)
+                            if originalPairReadbacks.count > 2 { originalPairReadbacks.removeFirst() }
+                            // A product assertion can fail after the system has
+                            // paired the two original windows. Retain that physical
+                            // proof for normal fixture exit, without awarding PASS.
+                            let clear = readPanelCoverage(&lastPairReadback)
+                            let thirdHome = await waitForState([targets[2]], visible: [], focus: nil, seconds: 0.3, allAtHome: true) != nil
+                            lastPairReadback["thirdWindowReturnedHome"] = thirdHome
+                            if clear && thirdHome {
+                                matched = true
+                                pairReadbacks.append(observation)
+                            }
                         }
                     }
+                    if !originalsMatched { originalPairReadbacks.removeAll() }
                     if !matched { pairReadbacks.removeAll() }
                     if pairReadbacks.count == 2 { paired = true; break }
                     try? await Task.sleep(for: .milliseconds(100))
                 }
             }
         }
-        let exitRoute = SplitExitRoute(paired: paired, pair: pair)
+        let originalPairConfirmed = originalPairReadbacks.count == 2
+        let exitRoute = SplitExitRoute(paired: paired, pair: pair, originalPairConfirmed: originalPairConfirmed)
         var pickerCancellation: [String: Any] = ["status": "NOT_RUN"]
         let originalTile = tile["originalTile"] as? [String: Any]
         if exitRoute == .originalChooser, let originalTile, let halfSpace, nativeMembership(first) == halfSpace {
@@ -2709,7 +2775,7 @@ import Security
                     "nativeReverse": (NPReadCatalogSpaceWindowNumbers(half) as? [UInt32]) as Any? ?? NSNull()]
         }
         func presentedSibling(_ half: UInt64, input: [UInt32]) -> [String: Any] {
-            let space = nativeMembership(second), current = currentDesktop(), window = cg(second.window.number)
+            let space = nativeMembership(second), current = splitCurrentDesktop(), window = cg(second.window.number)
             let whole = window.map { $0.visible && $0.pid == second.fixture.pid && near($0.frame, CGDisplayBounds(CGMainDisplayID()), 2) } == true
             let sourceHome = sourceAtHome(visible: false)
             let state = ownerState(second, nonce: nonce), stamp = state?["uptime"] as? Double
@@ -2736,7 +2802,7 @@ import Security
                   exitRoute == .confirmedPair || (exitRoute == .originalChooser && target.key == first.key) else { continue }
             var residual = false, splitHID: [UInt32]?
             if nativeMembership(target) != halfSpace {
-                guard target.window.number == second.window.number, paired, sourceReturned else { continue }
+                guard target.window.number == second.window.number, exitRoute == .confirmedPair, sourceReturned else { continue }
                 residualRequired = true
                 let input = NativeSelectionPermit.inputCounters()
                 splitHID = input
@@ -2774,7 +2840,7 @@ import Security
                       let members = NPReadCatalogSpaceWindowNumbers(halfSpace) as? [UInt32],
                       members.filter({ $0 == first.window.number }).count == 1,
                       !targets.dropFirst().contains(where: { members.contains($0.window.number) }),
-                      exitRoute.permitsUnpairedSourceExit(native: halfSpace, current: currentDesktop()?.id,
+                      exitRoute.permitsUnpairedSourceExit(native: halfSpace, current: splitCurrentDesktop()?.id,
                           forward: NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64],
                           frame: observed.frame, screen: CGDisplayBounds(CGMainDisplayID())) else { continue }
             }
@@ -2807,6 +2873,7 @@ import Security
             "residualRequired": residualRequired, "residualAcknowledged": residualAcknowledged,
             "inactiveWindowsHandedBack": handedBack, "sameNativeSpaceAndSplitGeometry": paired,
             "halfObservations": halfReadbacks, "companionReturnObservations": companionReturnReadbacks, "splitObservations": pairReadbacks,
+            "originalPairConfirmed": originalPairConfirmed, "originalPairObservations": originalPairReadbacks, "lastPairReadback": lastPairReadback,
             "sourceReturnBeforeOwnerFocus": sourceReturn?["readbacks"] as? [[String: Any]] ?? [],
             "ownerFocusCommandIssued": ownerFocusCommandIssued, "ownerFocusCommandAcknowledged": ownerFocusAcknowledged,
             "nativeAutomaticFocusSelection": "NOT_PROVEN", "focusedGroupResumedAfterOwnerFocusCommand": returned != nil,

@@ -114,6 +114,38 @@ import Testing
         #expect(Route(paired: true, pair: ["status": "ISSUED", "issued": true]) == .confirmedPair)
     }
 
+    @Test func nativeSplitCurrentTypeComesFromItsUniqueDisplayRoster() {
+        let display = UUID()
+        let ordinary: [String: Any] = ["id64": UInt64(12), "type": 0]
+        let native: [String: Any] = ["id64": UInt64(16), "type": 4]
+        func read(_ current: [String: Any], spaces: [[String: Any]]? = nil, owner: UUID? = nil)
+            -> IndependentStageAcceptance.SplitDesktop? {
+            IndependentStageAcceptance.splitDesktop([["Display Identifier": (owner ?? display).uuidString,
+                "Current Space": current, "Spaces": spaces ?? [ordinary, native]]], display: display)
+        }
+        let split = IndependentStageAcceptance.SplitDesktop(id: 16, kind: 4)
+        #expect(read(["id64": UInt64(16)]) == split)
+        #expect(read(["ManagedSpaceID": UInt64(16)]) == split)
+        #expect(read(["id64": UInt64(16), "ManagedSpaceID": UInt64(16), "type": 4]) == split)
+        #expect(read(["id64": UInt64(16), "type": 0]) == nil)
+        #expect(read(["id64": UInt64(16), "ManagedSpaceID": UInt64(12)]) == nil)
+        #expect(read(["id64": UInt64(16)], spaces: [ordinary]) == nil)
+        #expect(read(["id64": UInt64(16)], spaces: [ordinary, native, native]) == nil)
+        #expect(read(["id64": UInt64(16)], owner: UUID()) == nil)
+        #expect(read(["id64": UInt64(16), "type": true]) == nil)
+        #expect(read(["id64": 16.5]) == nil)
+    }
+
+    @Test func aConfirmedOriginalSplitStillExitsAfterASeparateProductAssertionFails() {
+        typealias Route = IndependentStageAcceptance.SplitExitRoute
+        let issued: [String: Any] = ["status": "ISSUED", "operation": "pair", "issued": true]
+        // Run 47404674749 had the original 51/53 pair in native Space 16,
+        // but failed the complete product assertion and issued no exit request.
+        #expect(Route(paired: false, pair: issued, originalPairConfirmed: false) == .unknownPairState)
+        #expect(Route(paired: false, pair: issued, originalPairConfirmed: true) == .confirmedPair)
+        #expect(Route(paired: false, pair: ["status": "NOT_RUN"]) == .originalChooser)
+    }
+
     @Test func splitVisitRequiresTheOriginalInputAndExactNativeTileReceipt() {
         let nonce = UUID(), input: [UInt32] = [2, 0, 0, 4, 1]
         let receipt: [String: Any] = ["operation": "visitOriginalSplitSibling", "nonce": nonce.uuidString.lowercased(),
