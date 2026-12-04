@@ -18,7 +18,8 @@ import NearpaneOrdinaryWindowRuntime
 
     private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var result: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success else { return nil }
+        guard AXUIElementSetMessagingTimeout(element, 0.06) == .success,
+              AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success else { return nil }
         return result
     }
 
