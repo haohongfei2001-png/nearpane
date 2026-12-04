@@ -106,6 +106,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     private(set) var pairedDisplays = Set<String>()
     private(set) var splitPickerDisplays = Set<String>()
     @ObservationIgnored private var pickerCatalogs = [String: NativeSplitMembership.PickerCatalog]()
+    var hasSplitPickerBaseline: Bool { !pickerCatalogs.isEmpty }
     @ObservationIgnored private var splitObservationAllowed = false
     @ObservationIgnored private var fullscreenHint = false
     @ObservationIgnored private var nativeFullscreenSeen = false
@@ -144,7 +145,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 value.currentSplitView(on: display.id, now: .now, uptime: uptime) == nil ? nil : display.id
             })
         } ?? []
-        if let fresh, fresh.isStructurallyValid, fresh.native?.spaces == .observed,
+        if let fresh, fresh.isStructurallyValid, fresh.native?.spaces == .observed, fresh.native?.catalogComplete == true,
            fresh.native?.stageManagerEnabled == false {
             let pickers = observeSplitPickers(in: fresh)
             publishSplitPresentation(pairs, pickers: pickers)

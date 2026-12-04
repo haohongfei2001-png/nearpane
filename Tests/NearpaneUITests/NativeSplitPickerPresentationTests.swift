@@ -93,6 +93,23 @@ struct NativeSplitPickerPresentationTests {
         #expect(catalog.presented == nil)
     }
 
+    @MainActor @Test func aWithdrawnAppKitPanelMustBeRemovedIfItsOwnWindowServerRowStillIntersects() {
+        let row: [String: Any] = [kCGWindowNumber as String: UInt32(68), kCGWindowOwnerPID as String: pid_t(3445),
+            kCGWindowIsOnscreen as String: true, kCGWindowAlpha as String: 1.0,
+            kCGWindowBounds as String: CGRect(x: 778, y: 35, width: 240, height: 376).dictionaryRepresentation]
+        func intersects(_ visible: [[String: Any]]?, number: UInt32 = 68, owner: pid_t = 3445,
+                        screen: CGRect? = nil) -> Bool {
+            DisplayPanels.pickerPanelOnScreen(number: number, owner: owner, visible: visible, displays: [screen ?? display])
+        }
+        #expect(intersects([row]))
+        #expect(!intersects([row], number: 69))
+        #expect(!intersects([row], owner: 3446))
+        #expect(!intersects([row], screen: CGRect(x: -1024, y: 0, width: 1024, height: 768)))
+        #expect(!intersects(nil))
+        #expect(!intersects([]))
+        #expect(!intersects([row, row]))
+    }
+
     @MainActor @Test func confirmedPickerWithdrawsTheOrdinarySurfaceUntilItCloses() {
         // nil delegates back to the ordinary/fullscreen planner, including its user preferences.
         let sequence: [PanelContent?] = [false, true, false].map {

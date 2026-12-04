@@ -382,7 +382,12 @@ import NearpaneCore
                 "readStart": missionControlReadInterval?.start as Any? ?? NSNull(),
                 "readEnd": missionControlReadInterval?.end as Any? ?? NSNull()])
         }
-        let stage = pointer.windowPreviews?.currentDesktop?.stageEngine
+        let feed = pointer.windowPreviews?.currentDesktop
+        if shouldKeepPickerBaseline(feed) {
+            // Hold the reader before system takeover or setVisible(false) can drop its last observer.
+            feed?.configureSplitObservation(allowed: true, fullscreenHint: true)
+        }
+        let stage = feed?.stageEngine
         if dispositionChanged {
             switch disposition {
             case .wallpaper: stage?.setWallpaperHeld(true)
@@ -480,6 +485,23 @@ import NearpaneCore
         return ordinary == .full || ordinary == .spacesOnly ? .spacesOnly : .hidden
     }
 
+    private func shouldKeepPickerBaseline(_ feed: CurrentDesktopWindows?) -> Bool {
+        missionControl == .unknown && !stopped && !withdrawingForTermination && !suspended && !systemManagesWindows &&
+            !wallpaperHeld && !wallpaperAwaitingOrdinary && !host.configuration.surfaceHidden &&
+            host.registry.preferences.contains { $0.id == BuiltinCatalog.desktop && $0.enabled } &&
+            feed?.hasSplitPickerBaseline == true
+    }
+
+    static func pickerPanelOnScreen(number: UInt32, owner: pid_t, visible: [[String: Any]]?, displays: [CGRect]) -> Bool {
+        guard let visible, visible.count == 1, let row = visible.first,
+              row[kCGWindowNumber as String] as? UInt32 == number, row[kCGWindowOwnerPID as String] as? pid_t == owner,
+              row[kCGWindowIsOnscreen as String] as? Bool == true,
+              let alpha = row[kCGWindowAlpha as String] as? Double, alpha > 0,
+              let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+              let frame = CGRect(dictionaryRepresentation: bounds), !frame.isEmpty else { return false }
+        return displays.contains { !$0.intersection(frame).isEmpty }
+    }
+
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
         // A click may unfold the panel once. Later observation ticks must leave it
@@ -497,10 +519,13 @@ import NearpaneCore
         let canDispatch = windowDispatchEligible && spacesShown
         let feed = pointer.windowPreviews?.currentDesktop
         let fullscreenHint = demand.values.contains { $0.blocked }
-        // Keep observing an already witnessed picker during a transient Dock read.
-        // A presentation hold never makes window dispatch eligible.
-        let keepPicker = spacesShown && !suspended && !systemManagesWindows && feed?.splitPickerDisplays.isEmpty == false
-        feed?.configureSplitObservation(allowed: canDispatch || keepPicker, fullscreenHint: canDispatch && fullscreenHint)
+        // The signed Dock reader may be temporarily unavailable as the native Space appears.
+        // Keep the pre-existing ordinary baseline visible to the metadata reader during that gap.
+        let canReadPicker = spacesShown && !suspended && !systemManagesWindows
+        let keepBaseline = shouldKeepPickerBaseline(feed)
+        let keepPicker = canReadPicker && feed?.splitPickerDisplays.isEmpty == false
+        feed?.configureSplitObservation(allowed: canDispatch || keepBaseline || keepPicker,
+                                        fullscreenHint: (canDispatch && fullscreenHint) || keepBaseline)
         let paired = canDispatch ? feed?.pairedDisplays ?? [] : []
         let pickers = feed?.splitPickerDisplays ?? []
         for id in paired {
@@ -611,6 +636,17 @@ import NearpaneCore
                 controller.toggleTemporaryExpansion()
             }
             present(controller)
+            if pickers.contains(screen.id), plan.content == .hidden, let panel = controller.window,
+               !panel.isVisible, let number = UInt32(exactly: panel.windowNumber), number > 0 {
+                var id = number
+                let visible = NPReadVisibleWindowDescriptions(&id, 1) as? [[String: Any]]
+                let displays = NSScreen.screens.compactMap {
+                    ($0.deviceDescription[.init("NSScreenNumber")] as? NSNumber).map { CGDisplayBounds($0.uint32Value) }
+                }
+                if Self.pickerPanelOnScreen(number: number, owner: getpid(), visible: visible, displays: displays) {
+                    panel.orderOut(nil)
+                }
+            }
         }
     }
     // Observe mouse-down only while an on-demand destination is actually shown.
