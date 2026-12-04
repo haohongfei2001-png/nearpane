@@ -37,6 +37,63 @@ struct TargetedCurrentFocusTests {
         #expect(CurrentFocusScope.topology(nil, for: scope) == .fullRosterRequired)
     }
 
+    @Test func multipleDisplaysSelectOnlyTheUniqueTargetInventoryInEitherOrder() {
+        let first: [String: Any] = ["id64": UInt64(41), "type": 0, "uuid": a.uuidString]
+        let second: [String: Any] = ["id64": UInt64(53), "type": 4, "uuid": b.uuidString]
+        let target: [String: Any] = ["Display Identifier": display, "Current Space": first, "Spaces": [first, second]]
+        let otherHome: [String: Any] = ["id64": UInt64(72), "type": 0, "uuid": UUID().uuidString]
+        let other: [String: Any] = ["Display Identifier": UUID().uuidString, "Current Space": otherHome, "Spaces": [otherHome]]
+        #expect(CurrentFocusScope.inventory([target, other], for: scope) == .confirmed)
+        #expect(CurrentFocusScope.inventory([other, target], for: scope) == .confirmed)
+        #expect(CurrentFocusScope.inventory([other], for: scope) == .changed)
+        #expect(CurrentFocusScope.inventory([target, other, target], for: scope) == .fullRosterRequired)
+        #expect(CurrentFocusScope.inventory([target, other, other], for: scope) == .fullRosterRequired)
+        var mixed = target
+        mixed["Current Space"] = otherHome
+        #expect(CurrentFocusScope.inventory([other, mixed], for: scope) == .changed)
+        mixed = target
+        mixed["Spaces"] = [first, otherHome, second]
+        #expect(CurrentFocusScope.inventory([mixed, other], for: scope) == .changed)
+        mixed = target
+        mixed["Spaces"] = [first, second, first]
+        #expect(CurrentFocusScope.inventory([other, mixed], for: scope) == .fullRosterRequired)
+        mixed = target
+        mixed["Display Identifier"] = "unreadable"
+        #expect(CurrentFocusScope.inventory([other, mixed], for: scope) == .fullRosterRequired)
+    }
+
+    @Test func physicalDiagnosticsFollowTheTargetAndTheWholeTopologyStillMustMatch() throws {
+        let screen = SurfaceRect(width: 1470, height: 956)
+        let usable = SurfaceRect(x: 0, y: 33, width: 1470, height: 923)
+        let target = DisplayObservation(id: display, frame: screen, rotationDegrees: 0, backingScale: 2, usable: usable)
+        let other = DisplayObservation(id: UUID().uuidString, frame: .init(x: 1470, width: 1920, height: 1080),
+                                       rotationDegrees: 0, backingScale: 1, usable: .init(width: 1920, height: 1080))
+        let expected = try #require(OrdinaryFocusScope(display: display, topology: fingerprint, order: order,
+                                                       physicalDisplay: target, separateSpaces: true))
+        for displays in [[target, other], [other, target]] {
+            let trace = CurrentFocusScope.Trace(includeConfirmed: true)
+            #expect(CurrentFocusScope.physical((displays, true, fingerprint), for: expected, point: .opening, trace: trace) == .confirmed)
+            #expect(trace.findings.allSatisfy { $0.state == .confirmed })
+            #expect(trace.findings.contains { $0.reason == .physicalDisplayCount && $0.expected == 1 && $0.observed == 1 })
+        }
+        let opening = CurrentFocusScope.physical(([other, target], true, fingerprint), for: expected,
+                                                point: .opening, trace: .init())
+        var movedOther = other
+        movedOther.usable = .init(y: 24, width: 1920, height: 1056)
+        let trace = CurrentFocusScope.Trace()
+        let closing = CurrentFocusScope.physical(([movedOther, target], true, String(repeating: "b", count: 64)),
+                                                for: expected, point: .closing, trace: trace)
+        #expect(CurrentFocusScope.decide(opening, closing) == .changed)
+        #expect(trace.findings.map(\.reason) == [.physicalTopology])
+        for displays in [[other], [target, other, target]] {
+            let missingOrRepeated = CurrentFocusScope.Trace()
+            #expect(CurrentFocusScope.physical((displays, true, "changed"), for: expected,
+                                              point: .closing, trace: missingOrRepeated) == .changed)
+            #expect(missingOrRepeated.findings.contains { $0.reason == .physicalDisplayCount && $0.state == .changed })
+            #expect(!missingOrRepeated.findings.contains { $0.reason == .physicalFrame || $0.reason == .usableFrame })
+        }
+    }
+
     @Test func bothDirectionsAndTheOriginalAXAndSurfaceMustAgree() {
         func membership(_ forward: [UInt64]?, _ reverse: [UInt32]?) -> OrdinaryFocusScopeEvidence {
             CurrentFocusScope.membership(number: 75, record: 41, forward: forward, reverse: reverse)

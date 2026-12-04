@@ -46,8 +46,10 @@ package enum CurrentFocusScope {
         guard let rows, !rows.isEmpty, let display = UUID(uuidString: scope.desktop.display) else { return note(.spaceInventory, .fullRosterRequired) }
         let displays = rows.compactMap { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) }
         guard displays.count == rows.count, Set(displays).count == rows.count else { return note(.displaySet, .fullRosterRequired, rows.count, Set(displays).count) }
-        guard displays == [display] else { return note(.displaySet, .changed, 1, displays.count) }
-        let row = rows[0]
+        // The scope belongs to one display; the native inventory covers the whole
+        // machine. The full physical fingerprint is checked before and after this read.
+        guard let index = displays.firstIndex(of: display) else { return note(.displaySet, .changed, 1, 0) }
+        let row = rows[index]
         guard let current = row["Current Space"] as? [String: Any], let currentNumber = current["id64"] as? UInt64 else {
             return note(.currentRecord, .fullRosterRequired)
         }
@@ -114,9 +116,12 @@ package enum CurrentFocusScope {
             func note(_ reason: Finding.Reason, _ agree: Bool, _ wanted: Int? = nil, _ observed: Int? = nil) {
                 _ = trace.note(point, reason, agree ? .confirmed : .changed, wanted, observed)
             }
-            note(.physicalDisplayCount, actual.displays.count == 1, 1, actual.displays.count)
-            if let screen = actual.displays.first {
-                note(.physicalDisplayID, expected.id == screen.id)
+            let target = UUID(uuidString: scope.desktop.display)
+            let matches = actual.displays.filter { UUID(uuidString: $0.id) == target }
+            // Count and explain the selected display, not an assumed single-display topology.
+            note(.physicalDisplayCount, matches.count == 1, 1, matches.count)
+            if matches.count == 1, let screen = matches.first {
+                note(.physicalDisplayID, UUID(uuidString: expected.id) == UUID(uuidString: screen.id))
                 let mask = frameMask(screen.frame, expected.frame)
                 note(.physicalFrame, mask == 0, 0, mask)
                 if let a = screen.usable, let b = expected.usable {
