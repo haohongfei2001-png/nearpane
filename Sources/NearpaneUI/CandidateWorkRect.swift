@@ -95,8 +95,9 @@ import SwiftUI
     }
     private weak var host: HostSession?
     var stageWindowPreferences: WorkspacePreferences? {
-        guard let host, host.unsavedWorkspacePreferences == nil else { return nil }
-        return host.configuration.workspaces
+        // A failed save keeps the draft in settings; dispatch continues to use
+        // the last saved rules, including application exclusions.
+        host?.configuration.workspaces
     }
 
     func stageLayoutArea(on display: String, currentWorkArea: SurfaceRect) -> SurfaceRect? {

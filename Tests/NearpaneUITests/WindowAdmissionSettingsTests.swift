@@ -75,6 +75,44 @@ import Testing
         #expect(WorkspacePolicySettings.exclusionIdentifier(at: root.appendingPathComponent("absent.app")) == nil)
     }
 
+    @Test func failedRuleSaveKeepsTheSavedApplicationExclusionUntilRetry() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let parent = root.appendingPathComponent("preferences")
+        let backup = root.appendingPathComponent("saved-preferences")
+        let store = FileConfigurationStore(url: parent.appendingPathComponent("configuration.json"))
+        let host = HostSession(store: store)
+        await host.start()
+        defer { host.stop() }
+        let manager = CandidateWorkRect(support: root.appendingPathComponent("window-control"))
+        manager.connect(to: host)
+        var saved = host.workspacePreferencesDraft
+        saved.excludedApps.insert("test.excluded")
+        saved.applicationLayouts = ["test.centered": .centered]
+        try #require(host.setWorkspacePreferences(saved))
+
+        // Preserve the saved file, but make its original parent unwritable as a
+        // directory. This exercises the real failed atomic save and UI draft.
+        try fm.moveItem(at: parent, to: backup)
+        try Data([1]).write(to: parent, options: .withoutOverwriting)
+        var draft = saved
+        draft.excludedApps.remove("test.excluded")
+        draft.applicationLayouts = ["test.centered": .naturalSize]
+        #expect(!host.setWorkspacePreferences(draft))
+        #expect(host.unsavedWorkspacePreferences == draft)
+        let effective = try #require(manager.stageWindowPreferences)
+        #expect(effective == saved)
+        #expect(StageWindowEngineHost.applicationRuleExcludes(.init(pid: 52, birth: 8, number: 123),
+            preferences: effective, application: (birth: 8, bundle: "test.excluded")))
+
+        try fm.removeItem(at: parent)
+        try fm.moveItem(at: backup, to: parent)
+        #expect(host.setWorkspacePreferences(host.workspacePreferencesDraft))
+        #expect(host.unsavedWorkspacePreferences == nil && manager.stageWindowPreferences == draft)
+        #expect(try store.load().workspaces == draft)
+    }
+
     @Test func rulesRequireFreshRetainedIdentityAndNeverStartManagement() async {
         let reader = Reader(), selection = AdmissionSelection(reader: reader)
         let store = MemoryConfigurationStore(), host = HostSession(store: store)
