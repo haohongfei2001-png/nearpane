@@ -199,7 +199,8 @@ def main():
             require(bundle_identity(app, revision) == receipt["originalBundle"], "supplied Release changed")
             summary["externalControllerArchiveSHA256"] = digest(archive)
             summary["runtime"] = runtime_checks(out / "runtime", env, archive, app, iterations, revision,
-                                                host_sampling=False, product_scenario=scenario)
+                                                host_sampling=False, product_scenario=scenario,
+                                                trace_policy="diagnostic" if args.split_lane else "production")
             if args.split_lane:
                 required = "NATIVE_SPLIT_HOST_OBSERVED" if scenario == "nativeSplitHost" else "NATIVE_SPLIT_CANCEL_OBSERVED"
                 return 0 if summary["runtime"].get("R4ProductPath") == required else 1

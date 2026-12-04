@@ -446,7 +446,7 @@ jobs:
         run: |
           python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/mixed-selection" --scope runtime \
             --product-host "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
-            --product-scenario mixedSelection --iterations 3 --no-host-sampling
+            --product-scenario mixedSelection --iterations 3 --no-host-sampling --trace-policy production
       - name: Preserve selection, return and original failure evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
