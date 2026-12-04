@@ -745,7 +745,8 @@ struct OfficialModulesTests {
                     try Data(contentsOf: input).write(to: binary)
                     try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
                     let info: [String: Any] = ["CFBundleIdentifier": item.bundleIdentifier,
-                        "CFBundleShortVersionString": item.version, "NearpaneStageEngineABI": 1,
+                        "CFBundleShortVersionString": item.version, "CFBundleVersion": String(PublicReleasePreset.r4Build),
+                        "NearpaneModuleID": item.id, "NearpaneStageEngineABI": 1,
                         "NearpaneMinimumHostBuild": PublicReleasePreset.r4Build, "NearpaneMaximumHostBuild": PublicReleasePreset.r4Build, "NearpaneSpacesEngineSHA256": fingerprint]
                     try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
                         .write(to: contents.appendingPathComponent("Info.plist"))

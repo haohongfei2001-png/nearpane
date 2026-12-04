@@ -604,8 +604,8 @@ struct TrayWarehouseTests {
         defer { TrayWarehouseScroll.dismantleNSView(scroll, coordinator: coordinator) }
         let slots: [TrayContentSlot] = (0..<3).map { _ in .shot(UUID()) } + [.camera]
             + (0..<12).map { _ in .shot(UUID()) }
-        func update(captureActive: Bool) {
-            coordinator.update(TrayWarehouseScroll(module: tray, slots: slots, viewport: NSSize(width: 120, height: 144),
+        func update(captureActive: Bool, width: CGFloat = 120) {
+            coordinator.update(TrayWarehouseScroll(module: tray, slots: slots, viewport: NSSize(width: width, height: 144),
                 cell: NSSize(width: 111, height: 63), columnGap: 6, rowGap: 6, padding: 6,
                 compactEntryHeight: nil, hasOverflow: true, captureActive: captureActive) { _, _ in AnyView(EmptyView()) }, in: scroll)
         }
@@ -614,7 +614,8 @@ struct TrayWarehouseTests {
         scroll.contentView.scroll(to: NSPoint(x: 50, y: 160)); coordinator.userScrolled(in: scroll)
         let anchor = tray.warehouseScrollAnchor
         update(captureActive: true)
-        let camera = try #require(layout.layoutAttributesForItem(at: IndexPath(item: 3, section: 0))).frame
+        let camera = try #require(collection.collectionViewLayout?.layoutAttributesForItem(at: IndexPath(item: 3, section: 0))).frame
+        #expect(camera == NSRect(x: 123, y: 75, width: 111, height: 63))
         #expect(scroll.contentView.bounds.contains(camera))
         #expect(!scroll.hasHorizontalScroller)
         update(captureActive: false)
@@ -623,6 +624,10 @@ struct TrayWarehouseTests {
         scroll.contentView.scroll(to: NSPoint(x: 60, y: 160)); coordinator.userScrolled(in: scroll)
         update(captureActive: false)
         #expect(scroll.contentView.bounds.minX == 60) // A redraw must not rewind native horizontal input.
+        update(captureActive: false, width: 240)
+        let expandedCamera = try #require(collection.collectionViewLayout?.layoutAttributesForItem(at: IndexPath(item: 3, section: 0))).frame
+        #expect(expandedCamera == camera) // Returning to the full-width board must preserve both columns.
+        #expect(scroll.contentView.bounds.minY == 160 && !scroll.hasHorizontalScroller)
     }
 
     @Test func activeCaptureShowsTheWholeCancelCellWhenOnlyOneContentRowFits() throws {

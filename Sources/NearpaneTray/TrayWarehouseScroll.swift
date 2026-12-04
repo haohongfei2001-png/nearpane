@@ -162,6 +162,54 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             return constrained
         }
     }
+
+    /// FlowLayout wraps using the scroll view's visible width even when its
+    /// document is wider. Under horizontal pressure, retain the board's two
+    /// columns explicitly so the camera and the scroll anchor share one geometry.
+    /// Only intersecting rows supply attributes; native cell reuse is unchanged.
+    @MainActor final class NaturalColumnsLayout: NSCollectionViewLayout {
+        private var geometry: TrayWarehouseScrollGeometry?
+        private var columnGap: CGFloat = 0
+        private var contentSize: CGSize = .zero
+
+        func configure(geometry: TrayWarehouseScrollGeometry, columnGap: CGFloat, contentSize: CGSize) {
+            self.geometry = geometry
+            self.columnGap = columnGap
+            self.contentSize = contentSize
+            invalidateLayout()
+        }
+
+        override func prepare() { super.prepare() }
+        override var collectionViewContentSize: NSSize { contentSize }
+        override func shouldInvalidateLayout(forBoundsChange newBounds: NSRect) -> Bool { false }
+
+        override func layoutAttributesForItem(at indexPath: IndexPath) -> NSCollectionViewLayoutAttributes? {
+            guard let geometry, indexPath.section == 0, indexPath.item < geometry.slots.count,
+                  let collectionView, collectionView.numberOfSections > 0,
+                  indexPath.item < collectionView.numberOfItems(inSection: 0) else { return nil }
+            let attributes = NSCollectionViewLayoutAttributes(forItemWith: indexPath)
+            attributes.frame = CGRect(x: geometry.padding + CGFloat(indexPath.item % 2) * (geometry.cell.width + columnGap),
+                y: geometry.rowTop(indexPath.item / 2), width: geometry.cell.width, height: geometry.size(at: indexPath.item).height)
+            return attributes
+        }
+
+        override func layoutAttributesForElements(in rect: NSRect) -> [NSCollectionViewLayoutAttributes] {
+            guard let geometry, geometry.rowCount > 0, geometry.pitch > 0 else { return [] }
+            func row(at y: CGFloat) -> Int {
+                if y < geometry.rowTop(1) { return 0 }
+                if y >= geometry.rowTop(geometry.rowCount - 1) { return geometry.rowCount - 1 }
+                return 1 + Int(floor((y - geometry.rowTop(1)) / geometry.pitch))
+            }
+            let first = row(at: rect.minY), last = row(at: rect.maxY)
+            guard first <= last else { return [] }
+            return (first * 2..<min(geometry.slots.count, (last + 1) * 2)).compactMap { index in
+                guard let attributes = layoutAttributesForItem(at: IndexPath(item: index, section: 0)),
+                      attributes.frame.intersects(rect) else { return nil }
+                return attributes
+            }
+        }
+    }
+
     @MainActor final class Coordinator: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
         weak var scroll: CaptureAwareScrollView?
         weak var module: TrayModule?
@@ -308,8 +356,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         }
 
         func update(_ value: TrayWarehouseScroll, in scroll: CaptureAwareScrollView) {
-            guard let collection = scroll.documentView as? NSCollectionView,
-                  let layout = collection.collectionViewLayout as? NSCollectionViewFlowLayout else { return }
+            guard let collection = scroll.documentView as? NSCollectionView else { return }
             updating = true
             defer { updating = false }
 
@@ -321,6 +368,12 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             let previousGeometry = geometry
             let next = TrayWarehouseScrollGeometry(slots: value.slots, cell: value.cell, gap: value.rowGap,
                 padding: value.padding, compactEntryHeight: value.compactEntryHeight)
+            let documentWidth = max(value.viewport.width, 2 * value.padding + 2 * value.cell.width + value.columnGap)
+            let height = next.documentHeight(viewport: value.viewport.height, hasOverflow: value.hasOverflow)
+            let needsNaturalColumns = documentWidth > value.viewport.width + 0.5
+            let layoutReplaced = needsNaturalColumns
+                ? !(collection.collectionViewLayout is NaturalColumnsLayout)
+                : !(collection.collectionViewLayout is NSCollectionViewFlowLayout)
             let slotsChanged = slots != value.slots
             let columnGapChanged = lastColumnGap != value.columnGap
             let geometryChanged = (previousGeometry.map {
@@ -367,7 +420,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             }
             if !value.captureActive { value.module.warehouseScrollAnchor = anchor }
 
-            let layoutChanged = slotsChanged || geometryChanged || viewportChanged || moduleChanged || overflowChanged
+            let layoutChanged = slotsChanged || geometryChanged || viewportChanged || moduleChanged || overflowChanged || layoutReplaced
             let restoreOffset = (layoutChanged || captureTransition) && !(viewportOnly && interacting)
             if layoutChanged || captureTransition { updateGeneration &+= 1 }
             let generation = updateGeneration
@@ -379,7 +432,6 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             hasOverflow = value.hasOverflow
             // Pressure changes the viewport, not the two natural columns. Keep
             // main's native momentum and retained history anchor on both axes.
-            let documentWidth = max(value.viewport.width, 2 * value.padding + 2 * value.cell.width + value.columnGap)
             let maximumX = max(0, documentWidth - value.viewport.width)
             if value.captureActive, let camera = value.slots.firstIndex(of: .camera) {
                 let x = CGFloat(camera % 2) * (value.cell.width + value.columnGap)
@@ -398,16 +450,30 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 (scroll.contentView as? CaptureAwareClipView)?.captureOffset = nil
             }
 
-            if geometryChanged || slotsChanged {
-                layout.itemSize = value.cell
-                layout.minimumInteritemSpacing = value.columnGap
-                layout.minimumLineSpacing = value.rowGap
-            }
             if viewportChanged { scroll.frame.size = value.viewport }
-            let height = next.documentHeight(viewport: value.viewport.height, hasOverflow: value.hasOverflow)
+            let layout: NSCollectionViewLayout
+            if needsNaturalColumns {
+                let natural = collection.collectionViewLayout as? NaturalColumnsLayout ?? NaturalColumnsLayout()
+                if layoutChanged || documentHeight != height {
+                    natural.configure(geometry: next, columnGap: value.columnGap,
+                                      contentSize: CGSize(width: documentWidth, height: height))
+                }
+                layout = natural
+            } else {
+                let flow = collection.collectionViewLayout as? NSCollectionViewFlowLayout ?? NSCollectionViewFlowLayout()
+                if geometryChanged || slotsChanged || layoutReplaced {
+                    flow.itemSize = value.cell
+                    flow.minimumInteritemSpacing = value.columnGap
+                    flow.minimumLineSpacing = value.rowGap
+                }
+                if layoutChanged || documentHeight != height {
+                    flow.sectionInset = NSEdgeInsets(top: value.padding, left: value.padding,
+                        bottom: value.padding + max(0, height - next.contentHeight), right: value.padding)
+                }
+                layout = flow
+            }
+            if layoutReplaced { collection.collectionViewLayout = layout }
             if layoutChanged || documentHeight != height {
-                layout.sectionInset = NSEdgeInsets(top: value.padding, left: value.padding,
-                    bottom: value.padding + max(0, height - next.contentHeight), right: value.padding)
                 collection.frame = CGRect(origin: .zero, size: CGSize(width: documentWidth, height: height))
                 documentHeight = height
             }
