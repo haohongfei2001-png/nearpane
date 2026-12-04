@@ -104,6 +104,36 @@ struct DesktopSurface: View {
         var resolved = false
     }
 
+    static func presentedWindows(_ windows: [WindowObservation], groups: [StageGroupDirectory.Group],
+                                 permits: (NativeSpaceWindow) -> Bool) -> [WindowObservation] {
+        // A mixed group remains intact until its original windows have returned.
+        // Do not expose its remaining members as cards which cannot yet activate.
+        let waiting = Set(groups.filter { !$0.members.allSatisfy({ permits($0.windowHint) }) }
+            .flatMap { $0.members.map(\.windowHint) })
+        return windows.filter { window in
+            guard let key = DesktopWindowKey(window) else { return true }
+            let identity = NativeSpaceWindow(pid: key.pid, birth: key.birth, number: key.number)
+            return permits(identity) && !waiting.contains(identity)
+        }
+    }
+
+    private func presentedWindows(_ observed: [WindowObservation], feed: CurrentDesktopWindows?, on display: String) -> [WindowObservation] {
+        guard let feed else { return observed }
+        let groups = UUID(uuidString: display).map { feed.groups.groups(on: $0) } ?? []
+        let windows = Self.presentedWindows(observed, groups: groups, permits: feed.stageEngine.permitsApplicationRule)
+        return feed.ordered(windows, on: display)
+    }
+
+    private func presentedHeldGroups(in feed: CurrentDesktopWindows, on display: String,
+                                     nativeSpace: UUID) -> [StageWindowEngineHost.HeldGroup] {
+        feed.stageEngine.heldGroups.filter { held in
+            guard held.scope.display.uuidString.caseInsensitiveCompare(display) == .orderedSame,
+                  held.scope.nativeSpace == nativeSpace,
+                  let group = feed.groups.groups(in: held.scope).first(where: { $0.id == held.id }) else { return false }
+            return feed.stageEngine.permitsApplicationRules(in: group)
+        }
+    }
+
     /// Pure presentation accounting. The outer layout can keep this view mounted
     /// at zero height, so a new observed group can make a previously empty strip reappear.
     private var previewMetrics: PreviewMetrics {
@@ -136,7 +166,7 @@ struct DesktopSurface: View {
         let observed = native.population == .markedFixture
             ? snapshot.currentDesktopWindows(on: screen.id, now: now, uptime: uptime)
             : snapshot.activeSpaceWindows(on: screen.id, now: now, uptime: uptime)
-        let windows = feed?.ordered(observed, on: screen.id) ?? observed
+        let windows = presentedWindows(observed, feed: feed, on: screen.id)
         let catalog = NativeSpaceCatalog(snapshot, displayID: screen.id, now: now, uptime: uptime)
         let current = catalog.flatMap { map in
             map.rows.first(where: { $0.record.isCurrent }).flatMap { NativeSidebarDestination($0, in: map) }
@@ -150,12 +180,13 @@ struct DesktopSurface: View {
             } else { identities.insert("window:\(row.id.pid):\(row.id.number)") }
         }
         if let feed, let current {
-            for held in feed.stageEngine.heldGroups where held.scope.display.uuidString.caseInsensitiveCompare(screen.id) == .orderedSame && held.scope.nativeSpace == current.uuid {
+            for held in presentedHeldGroups(in: feed, on: screen.id, nativeSpace: current.uuid) {
                 identities.insert("group:" + held.id.uuidString)
             }
             if picturesPresented, let gallery = feed.stageGallery, let id = UUID(uuidString: screen.id) {
                 let scope = StageGroupScope(display: id, nativeSpace: current.uuid)
-                for group in feed.groups.groups(in: scope) where !identities.contains("group:" + group.id.uuidString) {
+                for group in feed.groups.groups(in: scope) where !identities.contains("group:" + group.id.uuidString) &&
+                    feed.stageEngine.permitsApplicationRules(in: group) {
                     if let picture = gallery.observedGroups[group.id], picture.matches(snapshot),
                        group.needsReorganization != true, Set(group.members.map(\.id)) == Set(picture.members.map(\.id)),
                        picture.members.contains(where: { gallery.observedImage($0.key, group: group.id, snapshot: snapshot, permitted: true) != nil }) {
@@ -260,7 +291,7 @@ struct DesktopSurface: View {
                         ? snapshot.currentDesktopWindows(on: screen.id, now: now, uptime: uptime)
                         : snapshot.activeSpaceWindows(on: screen.id, now: now, uptime: uptime)
                     let split = snapshot.currentSplitView(on: screen.id, now: now, uptime: uptime)
-                    let windows = feed?.ordered(observed, on: screen.id) ?? observed
+                    let windows = presentedWindows(observed, feed: feed, on: screen.id)
                     let catalog = NativeSpaceCatalog(snapshot, displayID: screen.id, now: now, uptime: uptime)
                     GeometryReader { area in
                         let current = catalog.flatMap { map in
@@ -327,15 +358,15 @@ struct DesktopSurface: View {
         } else {
             if !windows.isEmpty { windowList(windows,snapshot:snapshot,screen:screen,width:previewSize.width,source:current,now:now,uptime:uptime) }
             if let feed, let current {
-                ForEach(feed.stageEngine.heldGroups.filter { $0.scope.display.uuidString.caseInsensitiveCompare(screen.id) == .orderedSame &&
-                    $0.scope.nativeSpace == current.uuid }) { held in
+                ForEach(presentedHeldGroups(in: feed, on: screen.id, nativeSpace: current.uuid)) { held in
                     heldCard(held, feed:feed, snapshot:snapshot, screen:screen)
                 }
                 if picturesPresented, let gallery = feed.stageGallery, let displayID = UUID(uuidString:screen.id) {
                     let scope = StageGroupScope(display:displayID,nativeSpace:current.uuid)
                     let visible = Set(feed.visibleGroups(in:snapshot,on:screen).values.map(\.id))
                     let held = Set(feed.stageEngine.heldGroups.map(\.id))
-                    ForEach(feed.groups.groups(in:scope).filter { !visible.contains($0.id) && !held.contains($0.id) }) { group in
+                    ForEach(feed.groups.groups(in:scope).filter { !visible.contains($0.id) && !held.contains($0.id) &&
+                        feed.stageEngine.permitsApplicationRules(in: $0) }) { group in
                         if let picture = gallery.observedGroups[group.id], picture.matches(snapshot),
                            group.needsReorganization != true, Set(group.members.map(\.id)) == Set(picture.members.map(\.id)) {
                             observedCard(group,picture:picture,gallery:gallery,snapshot:snapshot,screen:screen)

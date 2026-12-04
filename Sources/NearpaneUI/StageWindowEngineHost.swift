@@ -49,7 +49,7 @@ import NearpaneOrdinaryWindowRuntime
         return cohort.grant.permits(window: key, in: cohort.grant.request.scope) ||
             (terminationOwnsLane && !holdsDispatch && pressureProjection.contains(key))
     }
-    private func permitsApplicationRule(_ key: NativeSpaceWindow) -> Bool {
+    func permitsApplicationRule(_ key: NativeSpaceWindow) -> Bool {
         guard let preferences = layoutPreferences else { return true }
         guard !preferences.windows.contains(where: { id, rule in
             rule == .exclude && id.pid == key.pid && id.launch == key.birth && id.number == key.number
@@ -57,6 +57,31 @@ import NearpaneOrdinaryWindowRuntime
         guard !preferences.excludedApps.isEmpty else { return true }
         guard let bundle = NSRunningApplication(processIdentifier: key.pid)?.bundleIdentifier else { return false }
         return !preferences.excludedApps.contains(bundle)
+    }
+    func permitsApplicationRules(in group: StageGroupDirectory.Group) -> Bool {
+        group.members.allSatisfy { permitsApplicationRule($0.windowHint) }
+    }
+    static func applicationRuleExcludes(_ key: NativeSpaceWindow, preferences: WorkspacePreferences,
+                                       application: (birth: UInt64, bundle: String)?) -> Bool {
+        if preferences.windows.contains(where: { id, rule in
+            rule == .exclude && id.pid == key.pid && id.launch == key.birth && id.number == key.number
+        }) { return true }
+        guard let application, application.birth == key.birth else { return false }
+        return preferences.excludedApps.contains(application.bundle)
+    }
+    private func excludedGroupMembers(in store: StageGroupStore) -> Set<NativeSpaceWindow> {
+        guard let preferences = layoutPreferences,
+              !preferences.excludedApps.isEmpty || preferences.windows.values.contains(.exclude) else { return [] }
+        let windows = Set(store.directory.displays.flatMap { $0.groups.flatMap { $0.members.map(\.windowHint) } })
+        var applications = [Int32: (birth: UInt64, bundle: String)]()
+        if !preferences.excludedApps.isEmpty {
+            for pid in Set(windows.map(\.pid)) {
+                guard let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
+                      preferences.excludedApps.contains(bundle), let birth = AdmissionBirth.read(pid)?.start else { continue }
+                applications[pid] = (birth, bundle)
+            }
+        }
+        return Set(windows.filter { Self.applicationRuleExcludes($0, preferences: preferences, application: applications[$0.pid]) })
     }
     private func cohortAvailable(_ environment: StageEngineEnvironment?) -> Bool {
         guard let cohort = productCohort, let environment, let profile else { return false }
@@ -668,8 +693,42 @@ import NearpaneOrdinaryWindowRuntime
 
     func observeDirectory(_ candidates: [StageGroupWindow], in store: StageGroupStore) throws {
         guard !wallpaperPaused else { return }
+        try reconcileApplicationExclusions(excludedGroupMembers(in: store), in: store)
         if !blocksWindowDispatch { try store.observe(candidates) }
         else if let scope = witness?.scope { try store.observe(candidates, preserving: scope.display) }
+    }
+
+    func reconcileApplicationExclusions(_ excluded: Set<NativeSpaceWindow>, in store: StageGroupStore) throws {
+        guard !excluded.isEmpty else { return }
+        let affected = Set(store.directory.displays.flatMap { display in
+            display.groups.compactMap { group -> StageGroupScope? in
+                guard let space = group.nativeSpace, group.members.contains(where: { excluded.contains($0.windowHint) }) else { return nil }
+                return .init(display: display.id, nativeSpace: space)
+            }
+        })
+        if blocksWindowDispatch {
+            // The existing grant and retained originals remain the authority for
+            // return. New application preferences never rewrite that authority.
+            if !releasing, !terminationOwnsLane, engine?.session?.isFrozen == false {
+                systemTakesOver(source: "application-rule-changed")
+            }
+            resumeScopes.subtract(affected)
+            return
+        }
+        let returned = returnedWitnesses.values.filter { witness in
+            excluded.contains { witness.lifetime(of: $0) != nil }
+        }
+        if !returned.isEmpty {
+            guard let feed, returned.allSatisfy({ $0.returnedMembersAreBound(in: feed) }) else { return }
+        }
+        let removed = try store.exclude(excluded) { key in
+            engine?.coordinator.permitsRetirement(of: key) != false && witness?.hasVisibilityClaim(key) != true
+        }
+        guard !removed.isEmpty else { return }
+        granted = nil
+        consentRequest = nil
+        resumeScopes.subtract(affected)
+        updateReleasedObservation()
     }
 
     private func retire(_ departures: [StageWindowDeparture], from store: StageGroupStore) throws -> Bool {

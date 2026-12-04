@@ -374,6 +374,32 @@ public struct StageGroupWindow: Equatable, Sendable {
 
     public func boundWindows(of pid: Int32) -> [NativeSpaceWindow: UUID] { bindings.filter { $0.key.pid == pid } }
 
+    /// An explicit application rule removes scheduling membership only after the
+    /// caller has returned every owned original. Remaining members keep their real
+    /// layout; changing an exclusion must not retile a user's arranged workgroup.
+    @discardableResult package func exclude(_ windows: Set<NativeSpaceWindow>,
+                                           unowned: (NativeSpaceWindow) -> Bool) throws -> Set<NativeSpaceWindow> {
+        let present = Set(directory.displays.flatMap { $0.groups.flatMap { $0.members.map(\.windowHint) } })
+        let removed = Set(windows.intersection(present).filter(unowned))
+        guard !removed.isEmpty else { return [] }
+        var next = directory
+        for d in next.displays.indices {
+            for g in next.displays[d].groups.indices {
+                var group = next.displays[d].groups[g]
+                guard group.members.contains(where: { removed.contains($0.windowHint) }) else { continue }
+                group.members.removeAll { removed.contains($0.windowHint) }
+                if !group.members.contains(where: { $0.id == group.selectedMember }) { group.selectedMember = nil }
+                group.verifiedActive = nil
+                group.needsAutomaticLayout = false
+                next.displays[d].groups[g] = group
+            }
+            next.displays[d].groups.removeAll { $0.members.isEmpty }
+        }
+        try commit(next)
+        for window in removed { bindings.removeValue(forKey: window) }
+        return removed
+    }
+
     /// A disappearing preview, a missing display or an app PID alone cannot remove a directory member.
     @discardableResult public func retire(_ departed: [StageWindowDeparture],
                                           unowned: (NativeSpaceWindow) -> Bool) throws -> Set<NativeSpaceWindow> {

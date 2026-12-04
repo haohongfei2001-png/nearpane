@@ -70,6 +70,40 @@ import Testing
         #expect(store.groups(on: first).allSatisfy { $0.members.count == 1 })
     }
 
+    @Test func applicationExclusionWaitsForReturnAndKeepsTheRemainingManualLayout() throws {
+        let scope = StageGroupScope(display: first, nativeSpace: UUID()), store = StageGroupStore(profile: nil)
+        let windows = (1...3).map { number in
+            let original = window(UInt32(number), display: first)
+            return StageGroupWindow(display: first, identity: original.identity, lifetime: original.lifetime,
+                layout: original.layout, nativeSpace: scope.nativeSpace)
+        }
+        try store.observe(windows)
+        try store.join(windows[1], to: windows[0])
+        try store.join(windows[2], to: windows[0])
+        let group = try #require(store.groups(in: scope).first)
+        let manual = Dictionary(uniqueKeysWithValues: group.members.enumerated().map { index, member in
+            (member.id, SurfaceRect(x: Double(index) * 0.15, y: 0.1, width: 0.4, height: 0.7))
+        })
+        try store.commitActivity(group.id, preferred: group.members[1].id, in: scope,
+            expected: store.directory, verifiedLayouts: manual, automaticLayoutApplied: true)
+        let before = store.directory
+        #expect(try store.exclude([windows[1].identity], unowned: { _ in false }).isEmpty)
+        #expect(store.directory == before && store.isBound(group.members[1], to: windows[1].lifetime))
+
+        #expect(try store.exclude([windows[1].identity], unowned: { _ in true }) == [windows[1].identity])
+        let remaining = try #require(store.groups(in: scope).first)
+        #expect(remaining.id == group.id && remaining.members.map(\.id) == [group.members[0].id, group.members[2].id])
+        #expect(remaining.members.allSatisfy { $0.layout == manual[$0.id] })
+        #expect(remaining.selectedMember == nil && remaining.verifiedActive == nil && remaining.needsAutomaticLayout == false)
+        #expect(store.isBound(group.members[0], to: windows[0].lifetime) && store.isBound(group.members[2], to: windows[2].lifetime))
+        #expect(!store.isBound(group.members[1], to: windows[1].lifetime))
+        try store.observe([windows[0], windows[2]])
+        #expect(store.groups(in: scope) == [remaining])
+        #expect(try store.exclude([windows[1].identity], unowned: { _ in true }).isEmpty)
+        #expect(try store.exclude([windows[0].identity, windows[2].identity], unowned: { _ in true }).count == 2)
+        #expect(store.groups(in: scope).isEmpty)
+    }
+
     @Test func reopenAndReusedNumberNeedExplicitBindingAndKeepLayout() throws {
         let profile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: profile) }
