@@ -113,7 +113,7 @@ private final class ProjectionReadProbe: @unchecked Sendable {
         #expect(!feed.stillGroups(second.member, in: group.id, appearance: second.lifetime))
     }
 
-    @Test(arguments: ["none", "unselectedFrame", "newInputDuringRead"])
+    @Test(arguments: ["none", "unselectedFrame", "newInputDuringRead", "physicalFailure"])
     func aCurrentClickRebindsEveryLiveGroupOnlyAfterTwoUnchangedPhysicalReads(change: String) async throws {
         let profile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: profile) }
@@ -152,14 +152,37 @@ private final class ProjectionReadProbe: @unchecked Sendable {
         #expect(current.allSatisfy(feed.groups.needsRebinding))
         #expect(zip(old, current).allSatisfy { pair in pair.0.lifetime != pair.1.lifetime })
         var reads = [UInt32]()
+        var visits = [UInt32: Int](), activeReads = 0
+        var finishedFirstRound = Set<UInt32>()
+        var roundWaiters = [CheckedContinuation<Void, Never>]()
         var inputIsCurrent = true
         do {
             let fresh = try await feed.prepareGroupSelection(member, group: requested, appearance: appearance, current: { inputIsCurrent }) { key, home in
                 #expect(home.uuid == space && home.record == "4")
+                visits[key.number, default: 0] += 1
+                let round = visits[key.number]!
+                if round == 2 { #expect(finishedFirstRound == Set([8, 9, 10])) }
                 reads.append(key.number)
-                await Task.yield()
-                if change == "newInputDuringRead", reads.count == 6 { inputIsCurrent = false }
-                let changed = change == "unselectedFrame" && reads.count == 6
+                activeReads += 1
+                defer {
+                    activeReads -= 1
+                    if round == 1 { finishedFirstRound.insert(key.number) }
+                }
+                // All three real-reader stand-ins must enter the same round;
+                // no second directory/round may begin while any is pending.
+                await withCheckedContinuation { continuation in
+                    roundWaiters.append(continuation)
+                    if roundWaiters.count == 3 {
+                        #expect(activeReads == 3)
+                        let waiting = roundWaiters
+                        roundWaiters.removeAll()
+                        for pending in waiting { pending.resume() }
+                    }
+                }
+                let unselectedSecondRead = key.number == 10 && round == 2
+                if change == "newInputDuringRead", unselectedSecondRead { inputIsCurrent = false }
+                if change == "physicalFailure", unselectedSecondRead { throw StageSwitchError.incomplete }
+                let changed = change == "unselectedFrame" && unselectedSecondRead
                 return seen(key.number, bounds: changed ? .init(x: 25, y: 32, width: 320, height: 200) : rect)
             }
             #expect(change == "none")
@@ -175,7 +198,8 @@ private final class ProjectionReadProbe: @unchecked Sendable {
             #expect(change != "none" && error is StageSwitchError)
             #expect(current.allSatisfy(feed.groups.needsRebinding))
         }
-        #expect(reads == [8, 9, 10, 8, 9, 10])
+        #expect(reads.count == 6 && reads.prefix(3).sorted() == [8, 9, 10] && reads.suffix(3).sorted() == [8, 9, 10])
+        #expect(activeReads == 0 && roundWaiters.isEmpty)
         #expect(feed.groups.directory == directory && !feed.stageEngine.holdsDispatch)
     }
 

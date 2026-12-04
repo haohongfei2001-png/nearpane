@@ -665,30 +665,36 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         if supplied == nil { native = try StageHostAccess.directoryReader() }
         else { native = nil }
         func physical(_ roster: RebindingRoster, phase: String) async throws -> [NativeSpaceWindow: StageWindowState] {
-            var values = [NativeSpaceWindow: StageWindowState]()
-            for window in roster.windows {
+            let observations = try await StagePhysicalReadBatch.read(roster.windows.map(\.identity)) { identity in
                 step = phase + "-before-read"
-                guard valid(), !stageEngine.blocksWindowDispatch else { throw StageSwitchError.interrupted }
+                guard valid(), !self.stageEngine.blocksWindowDispatch else { throw StageSwitchError.interrupted }
                 let observed: StageWindowPhysicalObservation?
                 step = phase + "-read"
                 do {
                     let began = ProcessInfo.processInfo.systemUptime
-                    defer { awaits.append(["step": step, "window": window.identity.number,
+                    defer { awaits.append(["step": phase + "-read", "window": identity.number,
                         "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1000]) }
                     if let supplied {
-                        observed = try await supplied(window.identity, roster.home)
+                        observed = try await supplied(identity, roster.home)
                     } else if let native {
                         // Pure AX/CG/Space reads must not prevent the UI from
                         // receiving real input or fresh system-ownership samples.
-                        let identity = window.identity, home = roster.home
+                        let home = roster.home
                         observed = try await Task.detached(priority: .userInitiated) { try native(identity, home) }.value
                     } else { throw StageSwitchError.unavailable }
                 }
                 step = phase + "-verify"
-                guard valid(), !stageEngine.blocksWindowDispatch, let read = observed,
-                      read.id.pid == window.identity.pid, read.id.launch == window.identity.birth, read.id.number == window.identity.number,
+                guard valid(), !self.stageEngine.blocksWindowDispatch, let read = observed,
+                      read.id.pid == identity.pid, read.id.launch == identity.birth, read.id.number == identity.number,
                       read.membership == UInt64(roster.home.record), read.onscreen, !read.minimized,
-                      read.frame == roster.frames[window.identity] else { throw StageSwitchError.interrupted }
+                      read.frame == roster.frames[identity] else { throw StageSwitchError.interrupted }
+                return read
+            }
+            // A failed or cancelled batch drains every started native read and
+            // publishes no partial observations to the rebinding transaction.
+            var values = [NativeSpaceWindow: StageWindowState]()
+            for window in roster.windows {
+                guard let read = observations[window.identity] else { throw StageSwitchError.interrupted }
                 values[window.identity] = .init(window: window.identity, lifetime: window.lifetime, frame: read.frame, visibility: .visible)
             }
             return values
