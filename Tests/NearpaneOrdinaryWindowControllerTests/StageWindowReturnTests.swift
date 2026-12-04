@@ -72,8 +72,8 @@ struct StageWindowReturnTests {
     @Test func anUnreadableColdReturnLayoutCannotBecomeItsOwnBaseline() {
         for invalid in [CGRect(x: 0, y: 0, width: 0, height: 200),
                         CGRect(x: 0, y: 0, width: 200, height: 0),
-                        CGRect(x: .nan, y: 0, width: 200, height: 200),
-                        CGRect(x: 0, y: 0, width: .infinity, height: 200)] {
+                        CGRect(x: CGFloat.nan, y: 0, width: 200, height: 200),
+                        CGRect(x: 0, y: 0, width: CGFloat.infinity, height: 200)] {
             #expect(StageWindowPhysicalReader.coldReturnFrame(invalid, matching: nil) == nil)
         }
     }
