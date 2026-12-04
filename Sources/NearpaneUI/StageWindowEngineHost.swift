@@ -179,6 +179,12 @@ import NearpaneOrdinaryWindowRuntime
     private var releaseTask: Task<Void,Never>?
     private var releasing: Bool { releaseTask != nil }
     private var recoveryRequested = false
+    private struct RetainedIdleCatalog {
+        let snapshot: DesktopSnapshot, revision: UInt64, owner: StageEngineOwner
+        let session, witness: ObjectIdentifier
+        let granted: Consent, navigationEpoch: UUID
+    }
+    private var retainedIdleCatalog: RetainedIdleCatalog?
     // The native Space notification can arrive after the in-flight selection has
     // already withdrawn the last confirmed group. This permits a fresh focus read
     // after the original worker returns. It never selects the remembered group.
@@ -408,7 +414,11 @@ import NearpaneOrdinaryWindowRuntime
         // canObserve includes the complete management catalogue. That remains
         // necessary for a new witness, not for retaining this unchanged owner
         // while an idle observer publishes an incomplete window list.
-        return witness.retainsEnvironmentDuringIncompleteCatalog(snapshot, owner: session.owner)
+        guard witness.retainsEnvironmentDuringIncompleteCatalog(snapshot, owner: session.owner) else { return false }
+        retainedIdleCatalog = .init(snapshot: snapshot, revision: revision, owner: session.owner,
+            session: ObjectIdentifier(session), witness: ObjectIdentifier(witness), granted: granted,
+            navigationEpoch: NativeSidebarNavigation.shared.ownershipEpoch)
+        return true
     }
 
     func idleObserverReadContext(navigation: NativeSidebarNavigation) -> CurrentDesktopWindows.IdleObserverReadContext? {
@@ -475,6 +485,7 @@ import NearpaneOrdinaryWindowRuntime
     /// Initial sample, wake/unlock and display notifications re-evaluate the installed environment.
     /// They never enroll a new writer or infer that a pre-restart AX reference survived.
     func observeEnvironment(_ snapshot: DesktopSnapshot?) {
+        if snapshot?.native?.catalogComplete != false { retainedIdleCatalog = nil }
         reconcileColdSpacesOwner()
         guard productCohort != nil || candidateMode || !Self.shipped.isEmpty, let profile else { return }
         if wallpaperPaused {
@@ -891,6 +902,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func freeze(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
+        retainedIdleCatalog = nil
         coldOpeningRevision = UUID()
         traceLifecycle("host-freeze", source: source, file: file, line: line)
         retiredFocusSuccessor = nil
@@ -1087,6 +1099,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private func beginRelease(source: String = #function, file: StaticString = #fileID, line: UInt = #line) -> Task<Void,Never>? {
+        retainedIdleCatalog = nil
         traceLifecycle("host-release-requested", source: source, file: file, line: line)
         if let releaseTask { return releaseTask }
         guard let engine, engine.holdsWindowDispatch else { return nil }
@@ -2362,6 +2375,51 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
 
+    /// One fresh directory for an already proved idle retention. This supplies
+    /// no window or write authority; the unchanged warm proof follows it.
+    static func readRetainedHeldCatalog(_ retained: DesktopSnapshot?, scope: StageGroupScope,
+        current: @MainActor () -> Bool, read: @MainActor () async -> DesktopSnapshot?) async throws -> DesktopSnapshot? {
+        guard let retained else { return nil }
+        guard !Task.isCancelled, current(), retained.native?.catalogComplete == false else { throw StageSwitchError.interrupted }
+        let displays = retained.displays.filter { UUID(uuidString: $0.id) == scope.display }
+        guard displays.count == 1, let display = displays.first else { throw StageSwitchError.interrupted }
+        let began = Date(), uptime = ProcessInfo.processInfo.systemUptime
+        guard let fresh = await read(), !Task.isCancelled, current(),
+              fresh.sessionID == retained.sessionID, fresh.revision > retained.revision,
+              fresh.sampledFrom > began, fresh.native.map({ $0.beganUptime > uptime }) == true,
+              fresh.isStructurallyValid, fresh.topologyConsistent, fresh.native?.windowLimitReached == false,
+              fresh.displays == retained.displays, fresh.scopes == retained.scopes,
+              fresh.separateSpaces == retained.separateSpaces,
+              StageWindowEngineWitness.homeCatalog(fresh, display: display.id,
+                  space: scope.nativeSpace, session: retained.sessionID, topology: retained.topologyFingerprint) != nil
+        else { throw StageSwitchError.interrupted }
+        return fresh
+    }
+
+    private func refreshRetainedHeldCatalog(in feed: CurrentDesktopWindows, engine: StageWindowEngineController,
+        session: StageEngineSession, witness: StageWindowEngineWitness, granted: Consent,
+        selectionToken: UUID, current: @escaping @MainActor () -> Bool) async throws {
+        let retained = retainedIdleCatalog
+        retainedIdleCatalog = nil // One opportunity, including cancellation or a failed native read.
+        guard let retained, feed.managementSnapshot == retained.snapshot else { return }
+        let navigation = NativeSidebarNavigation.shared
+        @MainActor func sameOwnerAndIntent() -> Bool {
+            !Task.isCancelled && current() && navigation.isCurrent(selectionToken) &&
+                navigation.ownershipEpoch == retained.navigationEpoch && self.feed === feed &&
+                self.revision == retained.revision && self.engine === engine && engine.session === session &&
+                session.owner == retained.owner && ObjectIdentifier(session) == retained.session &&
+                self.witness === witness && ObjectIdentifier(witness) == retained.witness &&
+                self.granted == granted && granted == retained.granted && !session.backendFailed &&
+                self.idleNoticeWait == nil && self.hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness)
+        }
+        guard sameOwnerAndIntent(), witness.retainsEnvironmentDuringIncompleteCatalog(retained.snapshot, owner: session.owner)
+        else { throw StageSwitchError.interrupted }
+        let fresh = try await Self.readRetainedHeldCatalog(retained.snapshot, scope: witness.scope,
+            current: sameOwnerAndIntent, read: { await feed.readAfterAction() })
+        guard let fresh, sameOwnerAndIntent(), feed.managementSnapshot == fresh, feed.revision == fresh.revision
+        else { throw StageSwitchError.interrupted }
+    }
+
     /// The row represents an explicitly owned, independently read group. Its pixel stream and drag source
     /// remain absent while hidden. Recheck the whole roster before the existing coordinator can dispatch.
     func chooseHeld(_ held: HeldGroup, member stamp: StageGroupDeparture.Stamp?, ownedSelection: OwnedMemberSelection? = nil,
@@ -2395,6 +2453,10 @@ import NearpaneOrdinaryWindowRuntime
             self.revision == token && self.engine === engine && engine.session === session &&
                 self.witness === witness && self.granted == granted &&
                 !self.releasing && !self.terminationOwnsLane && current()
+        }
+        if !continuing {
+            try await refreshRetainedHeldCatalog(in: feed, engine: engine, session: session, witness: witness,
+                granted: granted, selectionToken: selectionToken, current: preparationCurrent)
         }
         // The same warm HEALTH + full witness can establish both this card's
         // original hidden member and the coordinator's initial state. A yielded
