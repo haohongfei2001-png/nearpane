@@ -2630,11 +2630,14 @@ import NearpaneOrdinaryWindowRuntime
 /// activation does not grant access to a window or launch a worker.
 extension StageWindowEngineHost: HostModule {
     var moduleStatus: String {
-        if unreadableLedger || coldReturnPending || recoveryRequested { return "等待确认原窗口已归还。" }
-        if releasing { return "正在归还窗口。" }
+        if unreadableLedger || coldReturnPending || recoveryRequested { return "窗口恢复尚未完成，暂时无法切换窗口组。" }
+        if releasing { return "正在恢复窗口。" }
+        if PublicReleasePreset.isR4 && !officialModuleActive { return "空间调度已停用。" }
+        if StageManagerPreference.read() == true { return "请先关闭系统台前调度，再使用 Nearpane 窗口组。" }
+        if feed?.managementSnapshot?.native?.accessibility == .denied { return "请允许辅助功能访问，以切换和排列窗口。" }
         if engine?.session != nil { return "正在管理当前桌面的窗口组。" }
         if observedCapability == .spaces && !needsReassessment { return "可在侧栏选择窗口组。" }
-        return "当前设备或显示器配置尚未确认可切换窗口组。"
+        return "暂时无法读取当前桌面，请稍后重试。"
     }
 
     func start() throws {

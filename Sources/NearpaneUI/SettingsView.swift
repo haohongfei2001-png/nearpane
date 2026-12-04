@@ -531,6 +531,13 @@ public struct SettingsView: View {
                 Form {
                     LabeledContent("空间调度", value: domains?.windowPreviews.currentDesktop?.stageEngine.moduleStatus ?? "无法读取当前桌面。")
                     Button("查看权限") { navigation.showPermissions() }
+                    if StageManagerPreference.read() == true {
+                        Button("打开桌面与程序坞设置") {
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.Desktop-Settings.extension") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                    }
                 }.formStyle(.grouped)
             } else if let manager = domains?.workRect {
                 CandidateWorkRectView(session: manager, host: host, previewExposure: previewExposure)
