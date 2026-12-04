@@ -358,8 +358,8 @@
         "compiledSHA256": "965c2d71b44abad3c1dc097ee972c86ceb03004fd3d85a1c0799dd65175ff32c"
       },
       "warehouseCore": {
-        "patchSHA256": "0fe89ce2de133d6e771f7ca9cad3004fd1eeadead8aca389e740d4ec24d97840",
-        "compiledSHA256": "7fd8aa04b93ecf51d5d8ee187f41b7e9519fd110277c179fdd3b7492cd54edec"
+        "patchSHA256": "408b4e24aeddbae93cbf2d553c819a618a8bd1e03225f4064fd1b13ce4ac637e",
+        "compiledSHA256": "6e6a674785c2f221514027f5f665288157273a5cfa23d2847cf60368cac14d0d"
       }
     }
   }

@@ -183,7 +183,7 @@ private typealias ViewState<T> = State<T>
                     let removed = await module.deleteArchiveImage(entry.record, session: session)
                     deleting = false
                     if selected == entry.id {
-                        copyNotice = removed ? nil : "暂时无法删除。截图正在使用、附加结果待核对或原图不可用时，请稍后重试。"
+                        copyNotice = removed ? nil : "暂时无法删除。请稍后重试，或检查原图是否仍可访问。"
                     }
                 }
             } label: { Label(deleting ? "正在移到废纸篓…" : "移到废纸篓", systemImage: "trash") }

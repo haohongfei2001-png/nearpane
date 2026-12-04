@@ -72,6 +72,81 @@ struct ScreenshotArchiveDeletionTests {
         await fixture.close()
     }
 
+    private func unresolvedInput(_ fixture: Fixture) async throws -> (TransferOperation, UUID, UUID, TransferReceipt) {
+        let target = TargetLease(adapterID: "simulation", surface: .simulation, applicationID: "fixture",
+            sessionID: "fixture", windowID: "window", documentID: "document", composerID: "composer", draftGeneration: "draft")
+        let operation = try await fixture.store.prepare(assetID: fixture.image.id, target: target)
+        let owner = UUID()
+        let invocation = try await fixture.store.markIndependentFileInputIntent(operation.id, ownerID: owner)
+        let receipt = TransferReceipt(operationID: operation.id, assetID: fixture.image.id, attempt: operation.attempt,
+            assetSHA256: fixture.image.sha256, target: target, outcome: .inputTriggered, profileID: "simulation-v1",
+            belongsToOriginalDraft: true, reason: "Input observed; conclusive completion is unavailable")
+        _ = try await fixture.store.apply(receipt)
+        try await fixture.store.markUnknown(operation.id, reason: receipt.reason)
+        return (operation, invocation, owner, receipt)
+    }
+
+    @Test(arguments: [false, true])
+    func explicitDeleteWaitsForActualInputButNotForUnknownRemoteOutcome(appendReturned: Bool) async throws {
+        let fixture = try Fixture()
+        _ = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        let (operation, invocation, owner, receipt) = try await unresolvedInput(fixture)
+        let current = try #require(try await fixture.store.asset(id: fixture.image.id))
+        // UNKNOWN can coexist with the native call still executing. Its live
+        // reservation, not its receipt label, protects the file during that call.
+        #expect(try await fixture.store.inputExecutionIsActive(for: operation.id))
+        #expect(await !fixture.module.deleteArchiveImage(current, session: session))
+        #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
+        if appendReturned {
+            try await fixture.store.recordAppendReturned(receipt, invocationID: invocation, ownerID: owner)
+        } else {
+            try await fixture.store.recordInputExecutionReturned(operationID: operation.id, invocationID: invocation, ownerID: owner)
+        }
+        let before = try await fixture.store.operation(id: operation.id)
+        let callKey = "transfer-dispatch-call-v1:" + operation.id.uuidString
+        let call = try await fixture.store.checkpoint(for: callKey)
+        #expect(before?.phase == .unknown)
+        #expect(try await fixture.store.uploadStartReceipt(for: operation.id) == nil)
+        #expect(await fixture.module.deleteArchiveImage(current, session: session))
+        #expect(try await fixture.store.operation(id: operation.id) == before)
+        #expect(try await fixture.store.receipt(for: operation.id) == receipt)
+        #expect(try await fixture.store.checkpoint(for: callKey) == call)
+        #expect(try await fixture.store.isRetiredMedia(current.id))
+        #expect(try await fixture.store.asset(id: current.id)?.image == current.image)
+        #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(fixture.media.lastPathComponent)) == fixture.bytes)
+        #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
+        await fixture.close()
+    }
+
+    @Test func aRestartedUnknownDoesNotKeepADeadInputLeaseOrRewriteItsAudit() async throws {
+        let fixture = try Fixture()
+        _ = try await fixture.open()
+        let (operation, _, _, receipt) = try await unresolvedInput(fixture)
+        fixture.module.stop(); await fixture.module.finishStopping()
+        // This fixture issued no transport call. A fresh store models opening
+        // the profile after the original process crashed without a return record.
+        let reopened = try QueueStore(databaseURL: fixture.root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let current = try #require(try await reopened.asset(id: fixture.image.id))
+        let before = try await reopened.operation(id: operation.id)
+        let callKey = "transfer-dispatch-call-v1:" + operation.id.uuidString
+        let call = try await reopened.checkpoint(for: callKey)
+        #expect(try await reopened.inputExecutionIsActive(for: operation.id))
+        try await reopened.retireUserSelectedMedia(current.id, revision: current.visibilityRevision, batch: UUID())
+        #expect(try await reopened.isRetiredMedia(current.id))
+        #expect(try await reopened.operation(id: operation.id) == before)
+        #expect(try await reopened.receipt(for: operation.id) == receipt)
+        #expect(try await reopened.checkpoint(for: callKey) == call)
+        #expect(try await reopened.inputExecutionIsActive(for: operation.id))
+        let trash = fixture.trash
+        try await ScreenshotArchiveMedia.shared.trashOriginal(fixture.image, root: fixture.root, using: { source in
+            try FileManager.default.moveItem(at: source, to: trash.appendingPathComponent(source.lastPathComponent))
+        })
+        #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(fixture.media.lastPathComponent)) == fixture.bytes)
+        #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
+        await fixture.close()
+    }
+
     @Test func failedTrashMoveRestoresTheOriginalVisibilityWithoutLosingBytes() async throws {
         let fixture = try Fixture()
         let row = try await fixture.open()
@@ -99,7 +174,15 @@ struct ScreenshotArchiveDeletionTests {
         #expect(await !fixture.module.deleteArchiveImage(row, session: UUID()))
         #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
         #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
+        let target = TargetLease(adapterID: "simulation", surface: .simulation, applicationID: "fixture",
+            sessionID: "fixture", windowID: "window", documentID: "document", composerID: "composer", draftGeneration: "draft")
+        let prepared = try await fixture.store.prepare(assetID: row.id, target: target)
         #expect(await fixture.module.deleteArchiveImage(row, session: session))
+        // A later drain of this old prepared slot cannot dispatch retired media.
+        await #expect(throws: (any Error).self) {
+            try await fixture.store.markIndependentFileInputIntent(prepared.id, ownerID: UUID())
+        }
+        #expect(try await fixture.store.operation(id: prepared.id)?.phase == .prepared)
         await fixture.close()
     }
 
