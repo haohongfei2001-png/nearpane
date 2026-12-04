@@ -794,16 +794,33 @@ private final class OriginalPanelObservation: @unchecked Sendable {
               Catalog.read()?.current == r.home, membership(r.numbers[0], r.home) else { return blocked("systemMenuChangedBeforeInput") }
         let trackingRequested = ProcessInfo.processInfo.environment["NEARPANE_SPLIT_TRACK_WINDOW_MENU"] == "1"
         var tracking: OriginalSplitMenuTracker?
+        var scopeFailures = [Object]()
         func sameMenuScope() -> Bool {
-            guard beforeInput(), let displayUUID = catalog.displayUUID, let homeUUID = catalog.ordinaryUUID,
+            func reject(_ field: String, _ details: Object = [:]) -> Bool {
+                if scopeFailures.count < 12 {
+                    var row = details
+                    row["field"] = field
+                    row["uptime"] = ProcessInfo.processInfo.systemUptime
+                    scopeFailures.append(row)
+                    result["originalMenuScopeFailures"] = scopeFailures
+                }
+                return false
+            }
+            guard beforeInput() else { return reject("fixtureSessionOrInput", ["inputCounters": inputCounters(), "initialCounters": counters]) }
+            guard let displayUUID = catalog.displayUUID, let homeUUID = catalog.ordinaryUUID,
                   let now = Catalog.read(), now.current == r.home, now.kinds[r.home] == 0,
-                  now.displayUUID == displayUUID, now.ordinaryUUID == homeUUID,
-                  membership(r.numbers[0], r.home), let retained = window(r, index: 0, root: root),
-                  CFEqual(retained, source), value(retained, "AXFullScreen") as? Bool == false,
-                  let physical = liveFrame(r, index: 0), let logical = splitFrame(retained),
-                  SplitPickerGeometry.near(physical, cg), SplitPickerGeometry.near(logical, ax),
-                  NSWorkspace.shared.frontmostApplication?.processIdentifier == r.fixturePID
-            else { return false }
+                  now.displayUUID == displayUUID, now.ordinaryUUID == homeUUID else { return reject("originalDesktop") }
+            guard membership(r.numbers[0], r.home) else { return reject("originalMembership") }
+            guard let retained = window(r, index: 0, root: root), CFEqual(retained, source) else {
+                var raw: CFTypeRef?
+                let status = AXUIElementCopyAttributeValue(root, kAXWindowsAttribute as CFString, &raw)
+                let numbers = (raw as? [AXUIElement])?.map { NPReadAXWindowNumber($0) }
+                return reject("originalWindow", ["windowsRead": status.rawValue, "windowNumbers": numbers as Any? ?? NSNull()])
+            }
+            guard value(retained, "AXFullScreen") as? Bool == false else { return reject("ordinaryWindow") }
+            guard let physical = liveFrame(r, index: 0), let logical = splitFrame(retained),
+                  SplitPickerGeometry.near(physical, cg), SplitPickerGeometry.near(logical, ax) else { return reject("originalFrames") }
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == r.fixturePID else { return reject("frontmostOwner") }
             return true
         }
         if trackingRequested {
