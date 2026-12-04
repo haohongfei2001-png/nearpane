@@ -110,17 +110,21 @@ struct NativeSplitPickerPresentationTests {
         #expect(!intersects([row, row]))
     }
 
-    @MainActor @Test func confirmedPickerWithdrawsTheOrdinarySurfaceUntilItCloses() {
+    @MainActor @Test func nativePickerAndPairWithdrawR4UntilTheOrdinaryHomeReturns() {
         // nil delegates back to the ordinary/fullscreen planner, including its user preferences.
-        let sequence: [PanelContent?] = [false, true, false].map {
-            DisplayPanels.nativeSplitContent(.full, picker: $0, paired: false)
+        let sequence: [PanelContent?] = [(false, false), (true, false), (false, true), (false, false)].map {
+            DisplayPanels.nativeSplitContent(.full, picker: $0.0, paired: $0.1)
         }
-        #expect(sequence == [nil, .hidden, nil])
-        #expect(DisplayPanels.nativeSplitContent(.full, picker: false, paired: true) == .spacesOnly)
-        #expect(DisplayPanels.nativeSplitContent(.spacesOnly, picker: false, paired: true) == .spacesOnly)
-        #expect(DisplayPanels.nativeSplitContent(.toolsOnly, picker: false, paired: true) == .hidden)
-        #expect(DisplayPanels.nativeSplitContent(.hidden, picker: false, paired: true) == .hidden)
+        #expect(sequence == [nil, .hidden, .hidden, nil])
+        #expect(DisplayPanels.nativeSplitContent(.spacesOnly, picker: false, paired: true) == .hidden)
+        #expect(DisplayPanels.nativeSplitContent(.compact, picker: false, paired: true) == .hidden)
         #expect(DisplayPanels.nativeSplitContent(.full, picker: true, paired: true) == .hidden)
+        // R4 cannot replace the screenshot/file or music presentation policy
+        // with a blanket veto. Their native fullscreen tool path remains separate.
+        for toolContent in [PanelContent.toolsOnly, .voiceOnly, .trayOnly, .hidden] {
+            #expect(DisplayPanels.nativeSplitContent(toolContent, picker: false, paired: true) == nil)
+            #expect(DisplayPanels.nativeSplitContent(toolContent, picker: true, paired: false) == nil)
+        }
     }
 
     @Test func originalSourceMustBeInTheNewNativeSpaceAndItsPrivateCompanion() {

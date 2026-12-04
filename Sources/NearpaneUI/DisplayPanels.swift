@@ -462,11 +462,11 @@ import NearpaneCore
     /// A Dock ordinary reading only rules out Mission Control. A withdrawn edge
     /// panel can otherwise order front in a fullscreen Space before the desktop
     /// provider publishes its new work-window sample.
-    private func checkReopeningPanels(_ plans: [DisplaySurfacePlan], paired: Set<String>) {
+    private func checkReopeningPanels(_ plans: [DisplaySurfacePlan]) {
         fullscreenAtReopen.formIntersection(plans.map(\.id))
         let reopening = plans.filter { plan in
             let panel = plan.primary ? primary : secondary[plan.id]
-            return plan.content != .hidden && !paired.contains(plan.id) &&
+            return plan.content != .hidden &&
                 (fullscreenAtReopen.contains(plan.id) || panel?.window?.isVisible != true)
         }
         guard !reopening.isEmpty, let rows = readSpaceInventory() else { return }
@@ -487,9 +487,14 @@ import NearpaneCore
     }
 
     static func nativeSplitContent(_ ordinary: PanelContent, picker: Bool, paired: Bool) -> PanelContent? {
-        if picker { return .hidden }
-        guard paired else { return nil }
-        return ordinary == .full || ordinary == .spacesOnly ? .spacesOnly : .hidden
+        guard picker || paired else { return nil }
+        // A confirmed native pair still belongs to macOS. Never reopen the R4
+        // gallery over it. Tool-only presentations keep the main product policy;
+        // native fullscreen tools have their own explicit expansion path.
+        switch ordinary {
+        case .full, .compact, .spacesOnly: return .hidden
+        case .toolsOnly, .voiceOnly, .trayOnly, .hidden: return nil
+        }
     }
 
     private func shouldKeepPickerBaseline(_ feed: CurrentDesktopWindows?) -> Bool {
@@ -535,12 +540,6 @@ import NearpaneCore
                                         fullscreenHint: (canDispatch && fullscreenHint) || keepBaseline)
         let paired = canDispatch ? feed?.pairedDisplays ?? [] : []
         let pickers = feed?.splitPickerDisplays ?? []
-        for id in paired {
-            // The fullscreen management hold still applies. Only the read-only surface
-            // may be presented for two positively identified, system-managed panes.
-            demand[id] = DisplayDemand(spaces: 1, windows: 2, blocked: false, complete: true)
-            demand[id]?.hasCurrentDesktopWindows = true
-        }
         let lyricsActive = (domains?.lyricsHeight ?? 0) > 0 && prefs.contains { $0.id == BuiltinCatalog.lyrics && $0.enabled }
         let auxiliaryTools = prefs.contains { $0.enabled && ($0.id == BuiltinCatalog.memo || $0.id == BuiltinCatalog.clock) }
             || !host.registry.pinnedModules.isEmpty
@@ -551,7 +550,7 @@ import NearpaneCore
             tray: prefs.contains { $0.id == BuiltinCatalog.screenshots && $0.enabled }, lyrics: lyricsActive,
             auxiliaryTools: auxiliaryTools,
             spacesEnabled: prefs.contains { $0.id == BuiltinCatalog.desktop && $0.enabled }, uptime: uptime)
-        checkReopeningPanels(ordinary, paired: paired)
+        checkReopeningPanels(ordinary)
         let ids = Set(ordinary.map(\.id))
         let identified = screens.filter { ids.contains($0.id) }
         fullscreen.updateTopology(identified, uptime: uptime)
@@ -583,7 +582,7 @@ import NearpaneCore
                 allowsPictures && host.configuration.displays[$0.id]?.spacesDismissed != true
             }.map(\.id))
             let covered = Set(plans.filter {
-                (!paired.contains($0.id) && fullscreenAtReopen.contains($0.id)) ||
+                fullscreenAtReopen.contains($0.id) || paired.contains($0.id) ||
                     pickers.contains($0.id) || suppressed.contains($0.id) || demand[$0.id]?.blocked == true || !windowDispatchEligible ||
                     (!$0.primary && $0.content == .hidden)
             }.map(\.id))
@@ -633,7 +632,7 @@ import NearpaneCore
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {
-            fullscreen.present(on: screen, allowed: !suspended && missionControl != .exposed && !paired.contains(screen.id) && !pickers.contains(screen.id),
+            fullscreen.present(on: screen, allowed: !suspended && missionControl != .exposed && !pickers.contains(screen.id),
                                concealedForCapture: primary.captureSuppressed)
         } else { fullscreen.hide() }
 
