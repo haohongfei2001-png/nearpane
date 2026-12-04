@@ -85,6 +85,10 @@ def package(source: Path, destination: Path, revision: str, *, mode="workspace")
     for key in ("NearpaneIndependentStageWorkspace", "NearpaneIndependentStageAcceptance"):
         data.pop(key, None)
     data["NearpaneIndependentStageWorkspace" if mode == "workspace" else "NearpaneIndependentStageAcceptance"] = 1
+    if mode == "workspace":
+        # This separately identified engineering app uses its Workspace catalog.
+        # A public donor's preset would otherwise hide Spaces before startup.
+        data.pop("NearpaneReleasePreset", None)
     plist.write_bytes(plistlib.dumps(data))
     executable = destination / "Contents/MacOS" / data["CFBundleExecutable"]
     signing = ["codesign", "--force", "--sign", identity, "--timestamp=none", *host_runtime_options, "--entitlements",

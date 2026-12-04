@@ -22,6 +22,7 @@ class CandidatePackageTests(unittest.TestCase):
                 (source / "Contents/MacOS/NearpaneHost").write_bytes(b"fixture-host")
                 (source / "Contents/Info.plist").write_bytes(plistlib.dumps({
                     "CFBundleExecutable": "NearpaneHost",
+                    "NearpaneReleasePreset": "0.0.3",
                     "NearpaneStageEngineSourceRevision": revision,
                     "NearpaneStageEngineSourceState": "clean",
                     "NearpaneSpacesEngineSHA256": hashlib.sha256(worker.read_bytes()).hexdigest(),
@@ -41,6 +42,54 @@ class CandidatePackageTests(unittest.TestCase):
                 self.assertEqual(metadata["NearpaneSourceRevision"], revision)
                 self.assertEqual(metadata["NearpaneIndependentStageAcceptance"], 1)
                 self.assertNotIn("NearpaneIndependentStageWorkspace", metadata)
+                self.assertEqual(metadata["NearpaneReleasePreset"], "0.0.3")
+
+    def test_workspace_uses_its_own_catalog_before_signing_without_changing_public_donor(self):
+        revision = "a" * 40
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            source, target = root / "Source.app", root / "Workspace.app"
+            metadata = self.sealed_runtime(source)
+            worker = source / "Contents/Helpers/NearpaneSpacesEngine"
+            worker.write_bytes(b"fixture-worker")
+            (source / "Contents/MacOS").mkdir()
+            (source / "Contents/MacOS/NearpaneHost").write_bytes(b"fixture-host")
+            for name in ("Nearpane_SaytileKit.bundle", "Riftlet_RiftletAdapters.bundle"):
+                (source / "Contents/Resources" / name).mkdir()
+            metadata.update(
+                CFBundleExecutable="NearpaneHost",
+                CFBundleIdentifier="com.holdsnow.nearpane.alpha",
+                CFBundleShortVersionString="0.0.3",
+                CFBundleVersion="113",
+                NearpaneReleasePreset="0.0.3",
+                NearpaneStageEngineSourceRevision=revision,
+                NearpaneStageEngineSourceState="clean",
+                NearpaneSpacesEngineSHA256=hashlib.sha256(worker.read_bytes()).hexdigest(),
+            )
+            donor = plistlib.dumps(metadata)
+            (source / "Contents/Info.plist").write_bytes(donor)
+            signed_host_metadata = []
+
+            def sign(command, **_):
+                if "--sign" in command and "com.holdsnow.nearpane.independent-stage-candidate" in command:
+                    current = plistlib.loads((target / "Contents/Info.plist").read_bytes())
+                    self.assertNotIn("NearpaneReleasePreset", current)
+                    signed_host_metadata.append(current)
+
+            with patch.dict("package.os.environ", {"NP_ENGINE_FIXTURE_SIGN_IDENTITY": "-"}), \
+                 patch("package.subprocess.run", side_effect=sign):
+                package(source, target, revision, mode="workspace")
+            self.assertEqual((source / "Contents/Info.plist").read_bytes(), donor)
+            self.assertEqual(len(signed_host_metadata), 2)
+            actual = plistlib.loads((target / "Contents/Info.plist").read_bytes())
+            self.assertNotIn("NearpaneReleasePreset", actual)
+            self.assertEqual(actual["CFBundleIdentifier"], "com.holdsnow.nearpane.independent-stage-candidate")
+            self.assertEqual(actual["NearpaneIndependentStageWorkspace"], 1)
+            self.assertNotIn("NearpaneIndependentStageAcceptance", actual)
+            for key in ("CFBundleShortVersionString", "CFBundleVersion", "NearpaneStageEngineSourceRevision",
+                        "NearpaneStageEngineSourceState", "NearpaneAutomationSHA256", "NearpaneSpacesEngineSHA256"):
+                self.assertEqual(actual[key], metadata[key])
+            self.assertEqual(actual["NearpaneSourceRevision"], revision)
 
     def test_old_or_modified_donor_is_not_relabelled_or_copied(self):
         revision = "a" * 40
