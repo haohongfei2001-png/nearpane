@@ -133,14 +133,53 @@ def original_menu_tracked(tile, source):
         return False
 
 
+def independent_picker_cancelled(split, source, sibling, fixture_nonce, home):
+    # The unchanged product scenario expects a pair and deliberately reports
+    # BLOCKED for this input. Its original cancellation and physical return
+    # receipts, not that expected refusal, establish the separate cancel result.
+    pair, cancel = split["pair"], split["pickerCancellation"]
+    native = split["nativeFullScreenSpace"]
+    original = split["tile"]["originalTile"]
+    if (split["status"] != "BLOCKED" or split["exitRoute"] != "originalChooser"
+            or split["sameNativeSpaceAndSplitGeometry"] is not False or split["splitObservations"] != []
+            or split["exitRequests"] != [] or split["residualRequired"] is not False
+            or type(native) is not int or native <= 0 or native == home
+            or original["nonce"].lower() != fixture_nonce.lower() or original["home"] != home
+            or original["fixturePID"] != source["pid"] or original["fixtureBirth"] != source["birth"]
+            or original["numbers"] != [source["number"], sibling["number"]]
+            or any(r["cancelFixtureNonce"].lower() != fixture_nonce.lower() or r["nativeSpace"] != native
+                   or r["source"] != source["number"] for r in (pair, cancel))
+            or pair["operation"] != "pair" or pair["status"] != "BLOCKED" or pair["issued"] is not False
+            or pair["reason"] != "independentFixtureRequestedCancel"
+            or cancel["operation"] != "cancelPicker" or cancel["status"] != "ISSUED" or cancel["issued"] is not True
+            or cancel.get("axError", 0) != 0 or split["sourceAfterPickerCancel"]["returned"] is not True
+            or len(split["sourceAfterPickerCancel"]["readbacks"]) != 2):
+        return False
+    if cancel.get("input") == "escapeToVerifiedOriginalPicker":
+        return bool(cancel["pickerEvidence"] and cancel["recheckEvidence"])
+    if cancel.get("route") not in ("originalNativeDividerAXCancel", "escapeToOriginalNativeDividerPicker"):
+        return False
+    first, second = cancel["dividerReads"]
+    return (0 < first["sampleUptime"] < second["sampleUptime"]
+            and all(r["divider"] == cancel["divider"] and r["pid"] == source["pid"] and r["birth"] == source["birth"]
+                    and r["source"] == source["number"] and r["sibling"] == sibling["number"]
+                    and r["nonce"].lower() == fixture_nonce.lower() for r in (first, second)))
+
+
 def host_split_observed(engine, config, product, fixture_cleanup, desktop):
     """The original product selection, native pair, and independent return must all belong to this run."""
     try:
-        if (not lifecycle_baseline_verified(engine, config) or product["status"] != "NATIVE_SPLIT_HOST_RETURNED"
+        cancelling = "nativeSplitCancelFixture" in config
+        if cancelling and (config["nativeSplitCancelFixture"] != engine["nonce"]
+                or product["statusBeforeCleanup"] != "FAIL" or product["reasonBeforeCleanup"] != "independentFixtureRequestedCancel"
+                or product["reason"] != "independentFixtureRequestedCancel"):
+            return False
+        if (not lifecycle_baseline_verified(engine, config)
+                or product["status"] != ("FAIL" if cancelling else "NATIVE_SPLIT_HOST_RETURNED")
                 or product["productScenario"] != "nativeSplitHost" or product["purpose"] != "product"
-                or product["nonce"] != engine["nonce"] or product["hostExit"] != 0
+                or product["nonce"] != engine["nonce"] or product["hostExit"] != (1 if cancelling else 0)
                 or product["qualificationGranted"] is not False or product["cleanup"] is not True
-                or product["foreignWindowReadback"] is not True or product["fullScreenSplitView"] != "PASS"
+                or product["foreignWindowReadback"] is not True or product["fullScreenSplitView"] != ("BLOCKED" if cancelling else "PASS")
                 or product["actualR4Inputs"] != 1 or product["independentWorkersAndHomeReturned"] is not True
                 or product["shutdownReturnReadback"]["confirmed"] is not True
                 or len(product["shutdownReturnReadback"]["observations"]) != 2
@@ -167,13 +206,17 @@ def host_split_observed(engine, config, product, fixture_cleanup, desktop):
         samples = split["splitObservations"]
         if config.get("trackOriginalSplitMenus") and not original_menu_tracked(tile, source):
             return False
-        return (split["status"] == "PASS" and tile["issued"] is True and tile["axError"] == 0
+        if (tile["issued"] is not True or tile["axError"] != 0 or split["inactiveWindowsHandedBack"] is not True
+                or len(split["sourceReturnBeforeOwnerFocus"]) != 2 or len(split["returnObservations"]) != 2):
+            return False
+        if cancelling:
+            return independent_picker_cancelled(split, source, sibling, config["nativeSplitCancelFixture"], engine["ordinaryHome"])
+        return (split["status"] == "PASS"
                 and pair["issued"] is True and pair.get("axError", 0) == 0 and pair["originalDividerConfirmed"] is True
-                and split["inactiveWindowsHandedBack"] is True and split["sameNativeSpaceAndSplitGeometry"] is True
+                and split["sameNativeSpaceAndSplitGeometry"] is True
                 and len(samples) == 2 and all(s["space"] == split["nativeFullScreenSpace"] and
-                    s["windows"] == [source["number"], sibling["number"]] for s in samples)
-                and len(split["sourceReturnBeforeOwnerFocus"]) == 2 and len(split["returnObservations"]) == 2)
-    except (KeyError, TypeError, ValueError, IndexError):
+                    s["windows"] == [source["number"], sibling["number"]] for s in samples))
+    except (AttributeError, KeyError, TypeError, ValueError, IndexError):
         return False
 
 

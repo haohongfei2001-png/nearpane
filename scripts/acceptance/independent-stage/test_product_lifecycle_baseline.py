@@ -84,3 +84,37 @@ class ProductLifecycleBaselineTests(unittest.TestCase):
         self.assertFalse(accepted(dict(p,events=p["events"][1:])))
         self.assertFalse(accepted(children=cleanup[:1]))
         self.assertFalse(accepted(workspace=dict(desktop,cleanup=False)))
+
+        # The frozen Host still expects a pair. Its one documented refusal is
+        # expected here, only alongside a separately confirmed chooser cancellation.
+        n = self.engine["nonce"]
+        a, b, _ = self.engine["enrolledWindows"]
+        invitation = dict(cancelFixtureNonce=n, nativeSpace=22, source=a["number"])
+        withheld = dict(invitation, issued=False, operation="pair", status="BLOCKED", reason="independentFixtureRequestedCancel")
+        original = dict(nonce=n, home=self.engine["ordinaryHome"], fixturePID=a["pid"], fixtureBirth=a["birth"],
+                        numbers=[a["number"], b["number"]])
+        divider = dict(divider=61, pid=a["pid"], birth=a["birth"], source=a["number"], sibling=b["number"], nonce=n)
+        implicit = dict(invitation, operation="cancelPicker", issued=True, status="ISSUED", divider=61,
+                        route="escapeToOriginalNativeDividerPicker", dividerReads=[dict(divider, sampleUptime=i) for i in (1, 2)])
+        cancelled = dict(split, status="BLOCKED", tile=dict(split["tile"],originalTile=original), pair=withheld,
+                         exitRoute="originalChooser", pickerCancellation=implicit, exitRequests=[], residualRequired=False,
+                         splitObservations=[], sameNativeSpaceAndSplitGeometry=False,
+                         sourceAfterPickerCancel={"returned":True,"readbacks":[{},{}]})
+        refusal = dict(status="FAIL", reason="independentFixtureRequestedCancel", statusBeforeCleanup="FAIL",
+                       reasonBeforeCleanup="independentFixtureRequestedCancel", fullScreenSplitView="BLOCKED", hostExit=1)
+        config = dict(self.config, nativeSplitCancelFixture=n)
+        def cancelled_ok(row, **change):
+            product = dict(p, **refusal, events=p["events"][:-1]+[row])
+            product.update(change)
+            return host_split_observed(self.engine,config,product,cleanup,desktop)
+        self.assertTrue(cancelled_ok(cancelled))
+        self.assertFalse(cancelled_ok(cancelled, reason="productionRestoreIncomplete"))
+        self.assertFalse(cancelled_ok(cancelled, independentWorkersAndHomeReturned=False))
+        for change in (dict(pair=dict(withheld,issued=True)), dict(pair=dict(withheld,source=b["number"])),
+                       dict(exitRequests=[{"issued":True}]), dict(exitRoute="unknownPairState"),
+                       dict(tile=dict(cancelled["tile"],originalTile=dict(original,home=99))),
+                       dict(sourceAfterPickerCancel={"returned":False,"readbacks":[]}),
+                       dict(pickerCancellation=dict(implicit,issued=False)),
+                       dict(pickerCancellation=dict(implicit,dividerReads=[dict(divider,sampleUptime=1)]*2)),
+                       dict(pickerCancellation=dict(implicit,cancelFixtureNonce="unrelated"))):
+            self.assertFalse(cancelled_ok(dict(cancelled,**change)))

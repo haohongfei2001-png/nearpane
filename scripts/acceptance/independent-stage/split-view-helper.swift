@@ -804,6 +804,20 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
         result[key] = observation?.evidence
         return observation
     }
+    // A separate disposable cohort asks the original Host to cancel at precisely
+    // the point where it would otherwise pair. No picker input has been posted.
+    if let cancelNonce = ProcessInfo.processInfo.environment["NEARPANE_SPLIT_CANCEL_FIXTURE"] {
+        guard UUID(uuidString: cancelNonce) == r.nonce, let tile = r.originalTile,
+              tile.nonce == r.nonce, tile.fixturePID == r.fixturePID, tile.fixtureBirth == r.fixtureBirth,
+              tile.numbers == r.numbers, tile.home == r.home, tile.input == counters,
+              r.nativeSpace == split, catalog.current == r.home, catalog.ordinaryUUID == tile.homeUUID,
+              catalog.displayUUID == tile.display, catalog.kinds[split] == 4, beforeInput()
+        else { return blocked("independentCancelOriginalContextUnavailable") }
+        result["cancelFixtureNonce"] = r.nonce.uuidString
+        result["nativeSpace"] = split
+        result["source"] = r.numbers[0]
+        if r.operation == "pair" { return blocked("independentFixtureRequestedCancel") }
+    }
     let needsDivider = r.operation == "pair" && r.originalTile != nil
     let firstDivider = needsDivider ? pairDivider("openingDivider") : nil
     let match = readPicker()

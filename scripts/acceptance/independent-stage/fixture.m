@@ -248,6 +248,10 @@ static void command(void) {
     NSInteger index=[request[@"index"] integerValue]; NSString *action=request[@"action"];
     if (index<0 || (NSUInteger)index>=documents.count || ![action isKindOfClass:NSString.class]) return;
     if (physicalGestureReceipt && ![action isEqual:@"quit"]) return;
+    // During explicit chooser cancellation only the original picker can receive
+    // the exit input. A Host request for an ordinary toggle remains unacknowledged.
+    if ([NSProcessInfo.processInfo.environment[@"NEARPANE_SPLIT_CANCEL_FIXTURE"] isEqual:nonce] &&
+        ([action isEqual:@"fullscreen"] || [action isEqual:@"exitSplitSibling"])) return;
     NSWindow *w=documents[(NSUInteger)index];
     pendingFocus=-1;
     if (signedPressure && [action hasPrefix:@"pressure"]) {
