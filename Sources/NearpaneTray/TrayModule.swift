@@ -73,8 +73,8 @@ public final class TrayModule: HostModule {
     private(set) var fileImports = 0
     var latestSlots: [TrayContentSlot] {
         let capacity = files.isEmpty ? (captureEntry ? 3 : 4) : (captureEntry ? 2 : 3)
-        // The owner requires newest first throughout the tray. The camera moves
-        // after the visible images; it must not reverse their acquisition order.
+        // Current unused images are temporarily promoted near the camera. Keep
+        // their capture order; returning to history never changes the mother order.
         let newest = Array(rows.prefix(capacity))
         return TrayContentSlot.visible(shots: newest.map(\.id), files: files.map(\.id),
                                        camera: !connected || captureEntry)
@@ -85,9 +85,9 @@ public final class TrayModule: HostModule {
         // File drops retain their separate lifetime and operation semantics,
         // but overflow must remain reachable in the same physical board.
         let overflowFiles = files.map { TrayContentSlot.file($0.id) }.filter { !visible.contains($0) }
-        let older = warehouseRows.map { TrayContentSlot.shot($0.id) }.filter { !visible.contains($0) }
-        if !(older.isEmpty && overflowFiles.isEmpty), result.count % 2 != 0 { result.append(.spacer) }
-        return result + overflowFiles + older
+        let history = warehouseRows.map { TrayContentSlot.shot($0.id) }.filter { !visible.contains($0) }
+        if !(history.isEmpty && overflowFiles.isEmpty), result.count % 2 != 0 { result.append(.spacer) }
+        return result + overflowFiles + history
     }
     var hasCompactLatestRow: Bool {
         latestSlots.count <= 2 && !latestSlots.contains { if case .shot = $0 { return true }; return false }
@@ -822,7 +822,7 @@ public final class TrayModule: HostModule {
         let current = warehouseRows.filter { displayPreferences.isCurrent($0, at: now) }
         let ids = Set(current.map(\.id))
         rows = (current + exitingRows.filter { swallowing.contains($0.id) && !ids.contains($0.id) })
-            .sorted { $0.sequence > $1.sequence }
+            .sorted(by: Self.newerCapture)
         guard let duration = displayPreferences.screenshotSeconds else { return }
         let next = rows.map { $0.image.importedAt.addingTimeInterval(duration) }.min()
         // A bounded wall-clock refresh also catches time-zone/manual clock changes.
@@ -831,6 +831,14 @@ public final class TrayModule: HostModule {
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
             self?.recomputeVisibleScreenshots()
         }
+    }
+
+    /// Match QueueStore's immutable sort_at, sequence ordering. A late import or
+    /// journal recovery may receive a larger sequence without being a newer shot.
+    private nonisolated static func newerCapture(_ lhs: AssetRecord, _ rhs: AssetRecord) -> Bool {
+        let left = lhs.image.capturedAt ?? lhs.image.firstSeenAt
+        let right = rhs.image.capturedAt ?? rhs.image.firstSeenAt
+        return left == right ? lhs.sequence > rhs.sequence : left > right
     }
 
     func cancelInteraction() {
@@ -1250,11 +1258,12 @@ public final class TrayModule: HostModule {
         let request = revision
         let feedbackEpoch = feedbackPresentationEpoch
         do {
-            // One metadata snapshot in the original durable store. Sequence is
-            // acquisition order; importedAt independently determines visibility.
-            let next = try await owner.store.assets(includeUsed: true)
+            // QueueStore already orders by capture/first-seen time, then sequence.
+            // Reverse that mother order for newest-first presentation; an import's
+            // completion sequence alone must not replace its original position.
+            let next = Array(try await owner.store.assets(includeUsed: true)
                 .filter { $0.visibility != .removed }
-                .sorted { $0.sequence > $1.sequence }
+                .reversed())
             var starts = Set<UUID>()
             let nextByID = Dictionary(uniqueKeysWithValues: next.map { ($0.id, $0) })
             for previous in rows {

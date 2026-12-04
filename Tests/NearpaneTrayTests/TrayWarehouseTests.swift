@@ -7,10 +7,11 @@ import RiftletCore
 
 @MainActor @Suite(.serialized)
 struct TrayWarehouseTests {
-    private func image(_ index: Int, at date: Date) -> ImportedAsset {
+    private func image(_ index: Int, at date: Date, capturedAt: Date? = nil, importedAt: Date? = nil) -> ImportedAsset {
         .init(sourceKey: "warehouse-\(index)", fileName: "warehouse-\(index).png",
               sha256: String(repeating: "a", count: 64), byteCount: 10, pixelWidth: 40, pixelHeight: 20,
-              mediaType: "image/png", firstSeenAt: date, importedAt: date, origin: .synthetic)
+              mediaType: "image/png", capturedAt: capturedAt, firstSeenAt: date,
+              importedAt: importedAt ?? date, origin: .synthetic)
     }
     private func module(_ root: URL, store: QueueStore, files: (any TrayFileStorage)? = nil) -> TrayModule {
         TrayModule(fileStore: files) { changed, report in
@@ -120,6 +121,141 @@ struct TrayWarehouseTests {
         }
         #expect(tray.visibleIDs.first == acquired.last)
         tray.stop(); await tray.finishStopping()
+    }
+
+    @Test func lateImportKeepsCaptureTimeOrderInTheCurrentTrayAndExpiredHistory() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-capture-order-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let base = Date(timeIntervalSince1970: 1_800_000_000), imported = base.addingTimeInterval(100)
+        let newest = image(0, at: base.addingTimeInterval(95), capturedAt: base.addingTimeInterval(90), importedAt: imported)
+        let firstTie = image(1, at: base.addingTimeInterval(99), capturedAt: base.addingTimeInterval(80), importedAt: imported)
+        let fallback = image(2, at: base.addingTimeInterval(70), importedAt: imported)
+        let laterTie = image(3, at: base.addingTimeInterval(98), capturedAt: base.addingTimeInterval(80), importedAt: imported)
+        let delayed = image(4, at: imported, capturedAt: base.addingTimeInterval(10), importedAt: imported)
+        // These are real SQLite imports: the oldest capture completes last and
+        // receives the highest sequence. Equal capture times use that stable tie.
+        for value in [newest, firstTie, fallback, laterTie, delayed] { _ = try await store.importAsset(value) }
+        let before = try await store.assets(includeUsed: true)
+        let expected = [newest.id, laterTie.id, firstTie.id, fallback.id, delayed.id]
+        #expect(before.map(\.id) == Array(expected.reversed()))
+        #expect(before.first?.sequence == 5 && before.last?.sequence == 1)
+        let tray = module(root, store: store)
+        var now = imported
+        tray.visibilityNow = { now }
+        try tray.start(); await tray.connect()
+        defer { tray.stop() }
+        tray.setScreenshotDisplaySeconds(60)
+        #expect(tray.warehouseRows.map(\.id) == expected)
+        #expect(tray.visibleIDs == expected)
+        #expect(tray.latestSlots == expected.prefix(3).map(TrayContentSlot.shot) + [.camera])
+        now = imported.addingTimeInterval(61); tray.recomputeVisibleScreenshots()
+        #expect(tray.visibleIDs.isEmpty && tray.latestSlots == [.camera])
+        #expect(tray.slots == [.camera, .spacer] + expected.map(TrayContentSlot.shot))
+        let after = try await store.assets(includeUsed: true)
+        #expect(after.map(\.id) == before.map(\.id) && after.map(\.sequence) == before.map(\.sequence))
+        #expect(after.map(\.image.capturedAt) == before.map(\.image.capturedAt))
+        #expect(after.map(\.image.firstSeenAt) == before.map(\.image.firstSeenAt))
+        #expect(after.map(\.image.importedAt) == before.map(\.image.importedAt))
+        tray.stop(); await tray.finishStopping()
+    }
+
+    @Test func usedAndExpiredImagesReturnToTheirOriginalOrderWithoutMovingTheVisibleGapAnchor() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-promotion-return-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let old = (0..<7).map { image($0, at: base.addingTimeInterval(Double($0) - 300)) }
+        let current = (7..<11).map { image($0, at: base.addingTimeInterval(Double($0 - 7) * 10)) }
+        let one = current[0], two = current[1], three = current[2], four = current[3]
+        for value in old + current { _ = try await store.importAsset(value) }
+        let before = try await store.assets(includeUsed: true)
+        let motherOrder = Array(before.map(\.id).reversed())
+        let olderSlots = old.reversed().map { TrayContentSlot.shot($0.id) }
+        let tray = module(root, store: store)
+        var now = base.addingTimeInterval(35)
+        tray.visibilityNow = { now }
+        try tray.start(); await tray.connect()
+        defer { tray.stop() }
+        tray.setScreenshotDisplaySeconds(60)
+
+        let coordinator = TrayWarehouseScroll.Coordinator()
+        let scroll = TrayWarehouseScroll.CaptureAwareScrollView(frame: NSRect(x: 0, y: 0, width: 240, height: 144))
+        scroll.borderType = .noBorder; scroll.hasHorizontalScroller = false
+        scroll.contentView = TrayWarehouseScroll.CaptureAwareClipView()
+        let collection = NSCollectionView(), layout = NSCollectionViewFlowLayout()
+        collection.collectionViewLayout = layout
+        collection.register(TrayWarehouseScroll.WarehouseItem.self, forItemWithIdentifier: TrayWarehouseScroll.WarehouseItem.identifier)
+        collection.dataSource = coordinator; collection.delegate = coordinator
+        scroll.documentView = collection; coordinator.scroll = scroll
+        func update() {
+            coordinator.update(TrayWarehouseScroll(module: tray, slots: tray.slots, viewport: NSSize(width: 240, height: 144),
+                cell: NSSize(width: 111, height: 63), columnGap: 6, rowGap: 6, padding: 6,
+                compactEntryHeight: tray.hasCompactLatestRow ? 40 : nil,
+                hasOverflow: true, captureActive: false) { _, _ in AnyView(EmptyView()) }, in: scroll)
+        }
+        func relativeY(of id: UUID) throws -> CGFloat {
+            let index = try #require(tray.slots.firstIndex(of: .shot(id)))
+            let frame = try #require(layout.layoutAttributesForItem(at: IndexPath(item: index, section: 0))).frame
+            return frame.minY - scroll.contentView.bounds.minY
+        }
+        func expectProjection(_ slots: [TrayContentSlot]) {
+            #expect(tray.slots == slots)
+            #expect(tray.warehouseRows.map(\.id) == motherOrder)
+            #expect(tray.slots.filter { $0 == .camera }.count == 1)
+            let shots = tray.slots.compactMap { if case .shot(let id) = $0 { return id }; return nil }
+            #expect(shots.count == motherOrder.count && Set(shots) == Set(motherOrder))
+        }
+        func select(_ image: ImportedAsset) async throws {
+            // Exercise durable selection visibility, without claiming a browser
+            // received an attachment or manufacturing an upload-start receipt.
+            let row = try #require(try await store.asset(id: image.id))
+            let ticket = try await store.beginTraySelection(assetID: image.id,
+                expectedRevision: row.visibilityRevision, fromHistory: false)
+            await store.endTraySelection(ticket)
+            await tray.refresh()
+        }
+        expectProjection([.shot(four.id), .shot(three.id), .shot(two.id), .camera, .shot(one.id)] + olderSlots)
+        update()
+        // Row one ends at 138. At this boundary it is entirely offscreen;
+        // the first visible image is `one`, six points below the viewport top.
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 138)); coordinator.userScrolled(in: scroll)
+        let anchor = try #require(tray.warehouseScrollAnchor)
+        let visibleY = try relativeY(of: one.id)
+        #expect(anchor.slot == .shot(one.id) && anchor.offsetWithinRow == -6 && visibleY == 6)
+        try await select(two)
+        expectProjection([.shot(four.id), .shot(three.id), .shot(one.id), .camera, .shot(two.id)] + olderSlots)
+        update()
+        #expect(tray.warehouseScrollAnchor == anchor)
+        #expect(abs(try relativeY(of: one.id) - visibleY) <= 0.5)
+        #expect(scroll.contentView.bounds.minY == 69)
+
+        try await select(four)
+        expectProjection([.shot(three.id), .shot(one.id), .camera, .spacer, .shot(four.id), .shot(two.id)] + olderSlots)
+        now = base.addingTimeInterval(61); tray.recomputeVisibleScreenshots()
+        expectProjection([.shot(three.id), .camera, .shot(four.id), .shot(two.id), .shot(one.id)] + olderSlots)
+        try await select(three)
+        expectProjection([.camera, .spacer] + motherOrder.map(TrayContentSlot.shot))
+        let after = try await store.assets(includeUsed: true)
+        #expect(after.map(\.id) == before.map(\.id) && after.map(\.sequence) == before.map(\.sequence))
+        #expect(after.map(\.image.importedAt) == before.map(\.image.importedAt))
+        #expect(after.map(\.image.firstSeenAt) == before.map(\.image.firstSeenAt))
+        tray.stop(); await tray.finishStopping()
+    }
+
+    @Test(arguments: [false, true])
+    func rowGapAnchorsTheFirstVisibleImageWithItsNegativeInset(compact: Bool) throws {
+        let first = UUID()
+        let geometry = TrayWarehouseScrollGeometry(slots: [.camera, .spacer, .shot(first), .shot(UUID())],
+            cell: .init(width: 111, height: 63), gap: 6, padding: 6, compactEntryHeight: compact ? 40 : nil)
+        let bottom = geometry.rowTop(0) + geometry.size(at: 0).height
+        #expect(geometry.anchor(at: bottom - 0.25)?.slot == .camera)
+        for offset in [bottom, bottom + 2, bottom + 5.75, bottom + 6] {
+            let anchor = try #require(geometry.anchor(at: offset))
+            #expect(anchor.slot == .shot(first))
+            #expect(anchor.offsetWithinRow == offset - geometry.rowTop(1))
+            #expect(geometry.offset(for: anchor) == offset)
+        }
     }
 
     @Test func pixelAnchorSurvivesNewArrivalsAndExpiredLatestBlockWithoutPaging() throws {

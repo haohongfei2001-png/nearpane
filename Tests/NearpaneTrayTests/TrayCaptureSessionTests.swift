@@ -272,6 +272,31 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func completedScreenshotKeepsItsHandoffTimeBeforeImporterScheduling() async throws {
+        let f = try CaptureFixture(); try await f.open()
+        let accept = try #require(f.controller.onCapture)
+        var handoff: ClosedRange<Date>?
+        f.controller.onCapture = { capture in
+            let before = Date()
+            accept(capture)
+            handoff = before...Date()
+            // Keep this synchronous callback occupied briefly, so its importer
+            // Task cannot supply a later first-seen time when it finally runs.
+            Thread.sleep(forTimeInterval: 0.03)
+        }
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { handoff != nil && !f.module.visibleIDs.isEmpty }
+        let interval = try #require(handoff)
+        let saved = try await f.store.assets(includeUsed: true)
+        let row = try #require(saved.first)
+        #expect(saved.count == 1 && row.image.capturedAt == nil)
+        #expect(interval.contains(row.image.firstSeenAt))
+        #expect(row.image.importedAt > interval.upperBound)
+        await f.close()
+    }
+
     @Test func exitDuringCountdownPreventsExposureAndPreservesSavedDefault() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.controller.updateOptions(.init(delay: 20))
