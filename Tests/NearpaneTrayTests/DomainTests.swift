@@ -112,6 +112,78 @@ private enum DelayedAttachmentFeedback: CaseIterable, Sendable {
 
 @MainActor @Suite(.serialized)
 struct TrayDomainTests {
+    @Test func successfulDragShelvesOnlyItsFrozenImageWithoutChangingChronologyOrAttachments() async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let media = dir.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let now = Date()
+        var originals = [String: Data]()
+        for index in 0..<3 {
+            let name = "drag-\(index).png", file = media.appendingPathComponent("drag-\(index).png")
+            try makePNG(file)
+            let bytes = try Data(contentsOf: file)
+            originals[name] = bytes
+            _ = try await store.importAsset(ImportedAsset(sourceKey: name, fileName: name,
+                sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+                byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17, mediaType: "image/png",
+                capturedAt: now.addingTimeInterval(Double(index - 3)), firstSeenAt: now,
+                importedAt: now, origin: .synthetic))
+        }
+        let adapter = Transport()
+        let module = TrayModule { change, report in
+            TrayOwner(store: store, root: dir, adapter: adapter, policy: .init(), captureEntry: true,
+                pin: { Issue.record("Dragging must not resolve an attachment target"); throw CancellationError() },
+                permission: { _, _ in .denied }, notify: change, report: report)
+        }
+        try module.start()
+        defer { module.stop() }
+        await module.connect()
+        let session = try #require(module.archiveSession)
+        let before = try await store.assets(includeUsed: true)
+        let dragged = try #require(module.rows.first)
+        let replacement = try #require(module.rows.dropFirst().first)
+        let motherOrder = module.warehouseRows.map(\.id)
+        let view = ThumbnailHit.HitView(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        view.module = module; view.row = dragged
+
+        let rejectedOperations: [NSDragOperation] = [[], .move]
+        for operation in rejectedOperations {
+            view.activeDrag = (module, dragged, session)
+            #expect(view.finishDrag(operation) == nil)
+            let unchanged = try #require(try await store.asset(id: dragged.id))
+            #expect(unchanged.visibility == .visible && unchanged.visibilityRevision == dragged.visibilityRevision)
+            #expect(unchanged.lastInteractionAt == dragged.lastInteractionAt)
+        }
+        await module.finishDrag(dragged, session: UUID())
+        #expect(try await store.asset(id: dragged.id)?.visibility == .visible)
+
+        view.activeDrag = (module, dragged, session)
+        view.row = replacement
+        view.abort() // A completed system drag still refers to the original image.
+        let completed = try #require(view.finishDrag(.copy))
+        await completed.value
+        #expect(view.finishDrag(.copy) == nil)
+        let shelved = try #require(try await store.asset(id: dragged.id))
+        #expect(shelved.visibility == .swallowed && shelved.visibilityReason == .traySelection)
+        #expect(shelved.status == .pending && shelved.activeOperationID == nil)
+        #expect(module.rows.map(\.id) == motherOrder.filter { $0 != dragged.id })
+        #expect(module.warehouseRows.map(\.id) == motherOrder)
+        #expect(try await store.asset(id: replacement.id)?.visibility == .visible)
+        let after = try await store.assets(includeUsed: true)
+        #expect(after.map(\.id) == before.map(\.id) && after.map(\.sequence) == before.map(\.sequence))
+        for (original, retained) in zip(before, after) {
+            #expect(retained.image.capturedAt == original.image.capturedAt && retained.image.firstSeenAt == original.image.firstSeenAt)
+            #expect(retained.image.importedAt == original.image.importedAt && retained.image.sha256 == original.image.sha256)
+            #expect(try Data(contentsOf: media.appendingPathComponent(retained.image.fileName)) == originals[retained.image.fileName])
+        }
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
+        #expect(await adapter.appends == 0)
+        #expect(await adapter.observations == 0)
+        module.stop(); await module.finishStopping()
+    }
+
     @Test func archiveGroupsByLocalCaptureDayAndKeepsQueueOrderWithinEachSection() async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }

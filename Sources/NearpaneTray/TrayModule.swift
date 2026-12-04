@@ -931,6 +931,25 @@ public final class TrayModule: HostModule {
         guard let owner else { completion(nil); return }
         owner.thumbnails.image(for: row.image, maxPixelSize: pixels, completion: completion)
     }
+    func finishDrag(_ row: AssetRecord, session: UUID) async {
+        guard session == archiveSession, let owner, row.visibility == .visible else { return }
+        do {
+            // A destination-accepted copy shelves this image without claiming an
+            // attachment receipt. The existing visibility transaction preserves
+            // its status, original chronology and media and creates no operation.
+            try await owner.performWork {
+                let ticket = try await owner.store.beginTraySelection(assetID: row.id,
+                    expectedRevision: row.visibilityRevision, fromHistory: false, entireWarehouse: true)
+                await owner.store.endTraySelection(ticket)
+            }
+            guard self.owner === owner, session == archiveSession else { return }
+            generalIssue = nil
+            await refresh()
+        } catch {
+            guard self.owner === owner, session == archiveSession else { return }
+            generalIssue = "图片已拖出，但托盘显示暂时未能更新。"
+        }
+    }
     func archivePage(offset: Int, session: UUID) async throws -> ScreenshotArchivePage {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { throw CancellationError() }
         let batch = try await owner.store.historySnapshot(limit: ScreenshotArchivePage.size + 1, offset: offset)

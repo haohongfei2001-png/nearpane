@@ -480,6 +480,7 @@ struct ThumbnailHit: NSViewRepresentable {
         var dragURL: URL?
         var dragImage: NSImage?
         var dragLoad: Task<Void, Never>?
+        var activeDrag: (module: TrayModule, row: AssetRecord, session: UUID)?
         private var tracking: NSTrackingArea?
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
@@ -518,16 +519,32 @@ struct ThumbnailHit: NSViewRepresentable {
             cancelAttachmentPress()
             guard let dragURL else { return }
             self.downPoint = nil
+            // AppKit can finish after SwiftUI has reused or dismantled this cell.
+            // Keep the actual source image and library session, never the later row.
+            activeDrag = nil
+            if let row, let module, let session = module.archiveSession {
+                activeDrag = (module, row, session)
+            }
             // A verified original file, independent of all browser permissions.
             let item = NSDraggingItem(pasteboardWriter: dragURL as NSURL)
             item.setDraggingFrame(bounds, contents: dragImage ?? NSWorkspace.shared.icon(forFile: dragURL.path))
             beginDraggingSession(with: [item], event: event, source: self)
         }
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+        func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+            _ = finishDrag(operation)
+        }
+        func finishDrag(_ operation: NSDragOperation) -> Task<Void, Never>? {
+            let completed = activeDrag
+            activeDrag = nil
+            guard operation == .copy, let completed else { return nil }
+            return Task { await completed.module.finishDrag(completed.row, session: completed.session) }
+        }
         override func scrollWheel(with event: NSEvent) { super.scrollWheel(with: event) }
         func abort() {
             cancelAttachmentPress()
-            // A recycled cell must never continue a drag begun on its old image.
+            // Retire an earlier mouse-down. A system drag already in flight keeps
+            // its frozen activeDrag until AppKit reports completion or cancellation.
             downPoint = nil
         }
         private func cancelAttachmentPress() {
