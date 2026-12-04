@@ -326,17 +326,26 @@ public struct StageGroupWindow: Equatable, Sendable {
 
     /// Called only by the coordinator once a whole-transaction independent readback is complete.
     func commitActivity(_ group: UUID, preferred: UUID, in scope: StageGroupScope,
-                        expected: StageGroupDirectory, verifiedLayouts: [UUID: SurfaceRect] = [:], automaticLayoutApplied: Bool = false) throws {
+                        expected: StageGroupDirectory, verifiedLayouts: [UUID: SurfaceRect] = [:], automaticLayoutApplied: Bool = false,
+                        departingFocus: (group: UUID, member: UUID)? = nil) throws {
         try saveObservedActivity((group, preferred), in: scope, expected: expected, verifiedLayouts: verifiedLayouts,
-                                 completedLayout: automaticLayoutApplied ? group : nil)
+                                 completedLayout: automaticLayoutApplied ? group : nil, departingFocus: departingFocus)
     }
 
     /// A verified partial switch may preserve departing frames without publishing an active group.
     func saveObservedActivity(_ active: (group: UUID, member: UUID)?, in scope: StageGroupScope,
-                              expected: StageGroupDirectory, verifiedLayouts: [UUID: SurfaceRect], completedLayout: UUID? = nil) throws {
+                              expected: StageGroupDirectory, verifiedLayouts: [UUID: SurfaceRect], completedLayout: UUID? = nil,
+                              departingFocus: (group: UUID, member: UUID)? = nil) throws {
         guard directory.hasSameWindowGroups(as: expected, in: scope) else { throw StageGroupError.changedFile }
         var next = directory
         guard let d = next.displays.firstIndex(where: { $0.id == scope.display }) else { throw StageGroupError.staleBinding }
+        if let departingFocus {
+            guard let g = next.displays[d].groups.firstIndex(where: { $0.id == departingFocus.group && $0.nativeSpace == scope.nativeSpace }),
+                  next.displays[d].groups[g].needsReorganization != true,
+                  next.displays[d].groups[g].members.contains(where: { $0.id == departingFocus.member })
+            else { throw StageGroupError.staleBinding }
+            next.displays[d].groups[g].selectedMember = departingFocus.member
+        }
         if let active {
             guard let g = next.displays[d].groups.firstIndex(where: { $0.id == active.group && $0.nativeSpace == scope.nativeSpace }),
                   next.displays[d].groups[g].needsReorganization != true,

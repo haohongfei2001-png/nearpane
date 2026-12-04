@@ -1010,6 +1010,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
             }
         }
         var last = first
+        var departingFocus: (group: UUID, member: UUID)?
         func requireFocus(_ sample: StageWindowSample, _ expected: NativeSpaceWindow?, deferringToMinimization: Bool = true) throws {
             guard sample.focus == expected else {
                 if !deferringToMinimization || (session as? StageEngineSession)?.minimizationPending() != true {
@@ -1051,7 +1052,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 layouts[member] = frame
             }
             let activeBefore = onRetiredMemberFocus == nil ? nil : store.groups(in: scope).first { $0.id == group && $0.verifiedActive == true }
-            try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts)
+            try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts,
+                                           departingFocus: departingFocus)
             try update { $0.pending = nil }
             // A queued click on this same two-or-more-member card can arrive after
             // its focus write but before this verified prefix clears active status.
@@ -1419,7 +1421,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         owner: owner, group: completing.command.group, member: completing.command.member, nativeID: first.nativeID))
                 }
             }
-            try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts)
+            try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts,
+                                           departingFocus: departingFocus)
             try engine.commitMinimizationTransition(minimized, observed: observed)
             try update { $0.pending = nil }
             last = observed
@@ -1440,7 +1443,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
             }
             try update { $0.pending?.verifiedDirectoryCommit = true }
             try store.commitActivity(group, preferred: preferred.id, in: scope, expected: directory,
-                                     verifiedLayouts: verifiedLayouts, automaticLayoutApplied: automaticLayout != nil)
+                                     verifiedLayouts: verifiedLayouts, automaticLayoutApplied: automaticLayout != nil,
+                                     departingFocus: departingFocus)
             try update { $0.pending = nil }
             selectionCommitted = true
         }
@@ -1521,6 +1525,18 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 try requireFocus(pre, last.focus)
                 guard pre.foreignFocusScope == last.foreignFocusScope, pre.windows == last.windows,
                       pre.windows[id] == before else { throw StageSwitchError.interrupted }
+                // These are the existing two complete physical observations
+                // before our first write. Preserve the user's actual group
+                // member, rather than a previous sidebar-selected member. Later
+                // focus writes cannot replace it, and an external focus supplies
+                // no remembered member. Persist only at the normal commit below.
+                if mechanism == .stageSpace, ledger.pending?.entries.isEmpty == true,
+                   pre.foreignFocusScope == nil, let focused = pre.focus,
+                   pre.windows[focused]?.visibility == .visible, pre.windows[focused]?.hiddenSpaceID == nil,
+                   let departing = groups.first(where: { $0.id != group && $0.members.contains { $0.windowHint == focused } }),
+                   let member = departing.members.first(where: { $0.windowHint == focused }) {
+                    departingFocus = (departing.id, member.id)
+                }
                 last = pre
                 try update { $0.pending?.entries.append(.init(action: action, before: before, intent: primitive, group: owningGroup.id, member: member.id)) }
                 guard epoch == token else { throw StageSwitchError.interrupted }

@@ -88,6 +88,7 @@ struct StageGroupAutomaticLayoutTests {
     var windows = [NativeSpaceWindow: StageWindowState](), focus: NativeSpaceWindow?
     var order = [NativeSpaceWindow](), writes = [(StageWindowAction, NativeSpaceWindow)]()
     var sizingAvailable = true
+    var beforeRead: (() -> Void)?
     init() {
         engineOwner = .init(spacesCandidate: .init(osBuild: "26A428", engineRevision: String(repeating: "a", count: 40),
             hostCDHash: String(repeating: "b", count: 40), hardware: "fixture", topology: "fixture",
@@ -96,6 +97,7 @@ struct StageGroupAutomaticLayoutTests {
     func checkHealth() throws {}
     func read(_ scope: StageGroupScope) throws -> StageWindowSample {
         sequence += 1
+        beforeRead?()
         return .init(scope: self.scope, generation: engineOwner!.generation, sequence: sequence, workArea: layoutWork,
                      windows: windows, focus: focus, nativeID: 5, frontToBack: order.filter { windows[$0]?.visibility == .visible })
     }
@@ -126,10 +128,10 @@ struct StageGroupAutomaticLayoutTests {
 }
 
 @Suite @MainActor struct StageGroupAutomaticLayoutIntegrationTests {
-    private func fixture() throws -> (URL, StageGroupStore, StageGroupCoordinator, AutomaticLayoutSession) {
+    private func fixture(_ count: Int = 2) throws -> (URL, StageGroupStore, StageGroupCoordinator, AutomaticLayoutSession) {
         let profile = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         let store = StageGroupStore(profile: profile), runtime = AutomaticLayoutSession()
-        for member in layoutMembers(2) {
+        for member in layoutMembers(count) {
             let frame = SurfaceRect(x: Double(member.windowHint.number) * 50, y: 60, width: 500, height: 400)
             let state = StageWindowState(window: member.windowHint, lifetime: UUID(), frame: frame, visibility: .visible)
             runtime.windows[state.window] = state
@@ -139,6 +141,81 @@ struct StageGroupAutomaticLayoutTests {
         }
         runtime.focus = runtime.order.first
         return (profile, store, try StageGroupCoordinator(store: store, profile: profile), runtime)
+    }
+
+    private func pairedFixture() throws -> (URL, StageGroupStore, StageGroupCoordinator, AutomaticLayoutSession) {
+        let result = try fixture(3), store = result.1, runtime = result.3
+        let groups = store.groups(in: runtime.scope)
+        func live(_ member: StageGroupDirectory.Member) throws -> StageGroupWindow {
+            let state = try #require(runtime.windows[member.windowHint])
+            return .init(display: runtime.scope.display, identity: state.window, lifetime: state.lifetime,
+                layout: StageGroupWindow.relativeFrame(state.frame, in: layoutWork), nativeSpace: runtime.scope.nativeSpace)
+        }
+        try store.join(live(groups[1].members[0]), to: live(groups[0].members[0]))
+        return result
+    }
+
+    @Test(arguments: [false, true])
+    func returningToAGroupKeepsItsLastRealFocusUnlessTheUserSelectsAnotherMember(_ explicitlySelectsFirst: Bool) async throws {
+        let (profile, store, coordinator, runtime) = try pairedFixture()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let groups = store.groups(in: runtime.scope), group = groups[0], other = groups[1]
+        let a = group.members[0], b = group.members[1]
+        try await coordinator.activate(group.id, member: a.id, in: runtime.scope, consent: true, session: runtime)
+        #expect(store.groups(in: runtime.scope)[0].selectedMember == a.id)
+
+        // The user moves the real windows and clicks B directly, without a
+        // sidebar action. Its frame and front position are both genuine input.
+        let aFrame = SurfaceRect(x: 120, y: 90, width: 600, height: 410)
+        let bFrame = SurfaceRect(x: 240, y: 170, width: 650, height: 480)
+        runtime.windows[a.windowHint]?.frame = aFrame
+        runtime.windows[b.windowHint]?.frame = bFrame
+        runtime.focus = b.windowHint
+        runtime.order.removeAll { $0 == b.windowHint }; runtime.order.insert(b.windowHint, at: 0)
+        runtime.writes.removeAll()
+        try await coordinator.activate(other.id, member: nil, in: runtime.scope, consent: true, session: runtime)
+        #expect(store.groups(in: runtime.scope)[0].selectedMember == b.id)
+        #expect(StageGroupStore(profile: profile).groups(in: runtime.scope)[0].selectedMember == b.id)
+        #expect(runtime.writes.filter { $0.0 == .focus }.map { $0.1 } == [other.members[0].windowHint])
+
+        let layoutReads = runtime.layoutReads
+        runtime.writes.removeAll()
+        try await coordinator.activate(group.id, member: explicitlySelectsFirst ? a.id : nil,
+            in: runtime.scope, consent: true, session: runtime)
+        let preferred = explicitlySelectsFirst ? a : b, back = explicitlySelectsFirst ? b : a
+        #expect(runtime.focus == preferred.windowHint)
+        #expect(runtime.order.filter { runtime.windows[$0]?.visibility == .visible } == [preferred.windowHint, back.windowHint])
+        #expect(store.groups(in: runtime.scope)[0].selectedMember == preferred.id)
+        #expect(runtime.windows[a.windowHint]?.frame == aFrame && runtime.windows[b.windowHint]?.frame == bFrame)
+        #expect(runtime.layoutReads == layoutReads)
+        #expect(!runtime.writes.contains { if case .place = $0.0 { return true }; return false })
+    }
+
+    @Test(arguments: ["changedBetweenReads", "externalFocus"])
+    func anUnstableOrExternalFocusCannotReplaceTheGroupsRememberedMember(_ change: String) async throws {
+        let (profile, store, coordinator, runtime) = try pairedFixture()
+        defer { runtime.beforeRead = nil; try? FileManager.default.removeItem(at: profile) }
+        let groups = store.groups(in: runtime.scope), group = groups[0], other = groups[1]
+        let a = group.members[0], b = group.members[1]
+        try await coordinator.activate(group.id, member: a.id, in: runtime.scope, consent: true, session: runtime)
+        runtime.focus = b.windowHint
+        runtime.order.removeAll { $0 == b.windowHint }; runtime.order.insert(b.windowHint, at: 0)
+        if change == "changedBetweenReads" {
+            var reads = 0
+            runtime.beforeRead = {
+                reads += 1
+                if reads == 2 { runtime.focus = a.windowHint }
+            }
+            await #expect(throws: StageSwitchError.interrupted) {
+                try await coordinator.activate(other.id, member: nil, in: runtime.scope, consent: true, session: runtime)
+            }
+            #expect(reads == 2)
+        } else {
+            runtime.focus = .init(pid: 999, birth: 9900, number: 99)
+            try await coordinator.activate(other.id, member: nil, in: runtime.scope, consent: true, session: runtime)
+        }
+        #expect(store.groups(in: runtime.scope)[0].selectedMember == a.id)
+        #expect(StageGroupStore(profile: profile).groups(in: runtime.scope)[0].selectedMember == a.id)
     }
 
     @Test func firstSelectionTilesOnceAndReturningRestoresTheLatestManualGeometry() async throws {
