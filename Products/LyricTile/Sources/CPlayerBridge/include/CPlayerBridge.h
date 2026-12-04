@@ -7,6 +7,10 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT NSData *LTPReadPlayer(int32_t pid, uint64_t expectedStart, BOOL spotify, BOOL includeArtwork);
 /// accepted=true means delivery only; Swift must verify the resulting player state.
 FOUNDATION_EXPORT NSData *LTPCommandPlayer(int32_t pid, uint64_t expectedStart, BOOL spotify, NSString *command, double positionSeconds);
+/// One explicit pause after an unintended seek resume. Rechecks the exact track
+/// ID and kernel birth inside the serial bridge operation; never toggles playback.
+FOUNDATION_EXPORT NSData *LTPPausePlayerIfCurrentTrack(int32_t pid, uint64_t expectedStart, BOOL spotify,
+    NSString *expectedTrackID, BOOL (^claimDispatch)(void));
 FOUNDATION_EXPORT void LTPReleasePlayers(void);
 /// Kernel process start time; zero means identity could not be established.
 FOUNDATION_EXPORT uint64_t LTPProcessStartMicros(int32_t pid);

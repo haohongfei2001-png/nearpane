@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "exitCode": 0,
+  "error": null,
+  "sourceCommit": "34eec9a73256eb85a6380c8f6b0c73a73b3c91c2",
+  "fixtureSession": "586a90e9-883c-4190-90ad-58f5538b0db1",
+  "sourceBinarySHA256": "fabe45aec10650b7efecd7860c1d9902a4c601b45eb13d77140183e2dd9bdb28",
+  "binarySHA256": "44f0189dc94ace342a9723c4d7599a8181b4ca4e1dbec247be8a97d81bf1d5d8",
+  "targetBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+  "targetBinarySHA256": "940863c1f6bacdeec20f63eecec1a4e9074f53cd805c5c6647352e65fa9099bd",
+  "targetInfoSHA256": "f816a4588d91a9988cf6e8aca2ef8c7a25febb319eca5bb44c9bd6f33efd70aa",
+  "signingIdentity": "ad-hoc",
+  "sourceAppModified": false,
+  "publicReleaseModified": false,
+  "emptyDesktopReturnRequested": true,
+  "scope": "Candidate-only native input/pixel/result verification; not a release qualification"
+}

@@ -9,6 +9,8 @@ private typealias ViewState<T> = State<T>
     var referenceHeight: Double?
     var referenceWidth: Double?
     var presentationEdge: SurfaceEdge?
+    var revealModuleID: String?
+    var isFullscreenPresentation = false
     var content: PanelContent = .full
     var secondary = false
     var sizeForm: PanelSizeForm = .full
@@ -556,21 +558,19 @@ struct DesktopSurface: View {
     }
 
     private func saveName(_ edit: NameEdit, text: String) {
-        guard canNavigate, let generation = navigation.idleGeneration, let feed = display?.pointer?.windowPreviews?.currentDesktop else { return }
+        guard canNavigate, let generation = navigation.idleGeneration,
+              let feed = display?.pointer?.windowPreviews?.currentDesktop,
+              let location = edit.member.location else { return }
         Task { @MainActor in
-            let captures = feed.suspendCapturesForManagement()
-            defer { captures?.resume() }
             do {
-                guard await captures?.drain() ?? true, canNavigate, navigation.idleGeneration == generation else {
+                guard canNavigate, navigation.idleGeneration == generation,
+                      nameLifetimes(edit.group, feed: feed) == edit.lifetimes else {
                     throw StageGroupError.staleBinding
                 }
-                guard let fresh = await feed.readNow(), canNavigate, navigation.idleGeneration == generation,
-                      let catalog = edit.member.source.resolve(fresh), catalog.current.id == edit.member.source.space,
-                      let w = feed.groupWindow(edit.member, in: fresh), let space = w.nativeSpace,
-                      feed.visibleGroups(in: fresh, on: catalog.display)[w.identity] == edit.group,
-                      nameLifetimes(edit.group, feed: feed) == edit.lifetimes else { throw StageGroupError.staleBinding }
-                // Naming updates only the directory. It must not release parked windows or request a dispatch grant.
-                try feed.groups.rename(edit.group, in: .init(display: w.display, nativeSpace: space), to: text)
+                // Rename only the exact saved directory entry. The store checks its scope and
+                // complete membership before committing; no window observation or capture drain
+                // is needed for this metadata-only edit, and no dispatch authority is acquired.
+                try feed.groups.rename(edit.group, in: .init(display: location.display, nativeSpace: location.spaceUUID), to: text)
                 selectionIssue = nil
             } catch { selectionIssue = error.localizedDescription }
         }

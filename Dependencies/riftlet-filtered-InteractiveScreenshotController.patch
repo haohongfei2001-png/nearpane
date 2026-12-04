@@ -54,25 +54,28 @@
 +            window: selectedWindow, topology: currentDisplays))
 @@ -352,0 +385 @@
 +                defer { file.pendingOutput?.discardUnlessAcknowledged() }
-@@ -367 +400,6 @@
+@@ -367,2 +400,6 @@
 -                self.onCapture?(result)
+-                if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
 +                guard let onCapture = self.onCapture else { return }
 +                // There is no suspension or state callback between admission
 +                // and delivery. Cancellation before here discards only our own
 +                // provisional file; cancellation afterward retains this result.
 +                try file.pendingOutput?.acknowledge()
 +                onCapture(result)
-@@ -390 +428 @@
+@@ -376 +412,0 @@
+-                if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
+@@ -390 +426 @@
 -            guard windows().contains(selected) else {
 +            guard windows().contains(where: { $0.id == selected.id && $0.ownerPID == selected.ownerPID }) else {
-@@ -400 +438,2 @@
+@@ -400 +436,2 @@
 -        if request.mode != .window {
 +        let hideHost = request.mode != .window && !capturer.excludesHostWindows
 +        if hideHost {
-@@ -410 +449 @@
+@@ -410 +447 @@
 -        if request.mode != .window { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
 +        if hideHost { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
-@@ -459,14 +498,2 @@
+@@ -459,14 +496,2 @@
 -        let ownPID = ProcessInfo.processInfo.processIdentifier
 -        return info.compactMap { value in
 -            guard let id = (value[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
@@ -89,13 +92,13 @@
 -        }
 +        return InteractiveScreenshotWindowDiscovery.windows(from: info, primaryScreenTop: top,
 +            excludingPID: ProcessInfo.processInfo.processIdentifier)
-@@ -486 +512,0 @@
+@@ -486 +510,0 @@
 -        level = InteractiveScreenshotController.selectionWindowLevel
-@@ -488,0 +515,3 @@
+@@ -488,0 +513,3 @@
 +        // AppKit resets a newly floating NSPanel to the floating level (3).
 +        // Assign the intended selection level after enabling that behavior.
 +        level = InteractiveScreenshotController.selectionWindowLevel
-@@ -536,0 +566,6 @@
+@@ -536,0 +564,6 @@
 +        if mode == .fullScreen {
 +            // WindowServer mouse-down hit testing skips fully transparent
 +            // pixels. Keep a neutral 8-bit-visible input surface inside the

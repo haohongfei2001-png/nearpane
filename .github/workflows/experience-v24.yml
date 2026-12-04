@@ -1,0 +1,107 @@
+name: Nearpane V2.4 experience regression
+on:
+  push:
+    branches: [feature/0.0.2-experience-v24]
+    paths:
+      - Package.swift
+      - Sources/**
+      - Products/**
+      - Tests/**
+      - Engine/**
+      - Resources/**
+      - Dependencies/**
+      - scripts/**
+      - .github/workflows/experience-v24.yml
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Full regression, or only the changed gallery using a freshly built candidate
+        type: choice
+        default: full
+        options: [full, gallery]
+permissions:
+  contents: read
+concurrency:
+  group: experience-v24-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: native-cache
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: experience-v24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            experience-v24-${{ runner.os }}-${{ runner.arch }}-
+            experience-v23-${{ runner.os }}-${{ runner.arch }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Prepare the pinned engine dependencies
+        run: |
+          cargo --version
+          CARGO_HOME="$PWD/.build/window-engine/cargo-home" cargo fetch --manifest-path Engine/nearpane-window-engine/Cargo.toml --locked
+      - name: Verify changed product contracts
+        if: ${{ inputs.scope != 'gallery' }}
+        env:
+          NEARPANE_VISUAL_V24_SAMPLE_DIR: ${{ github.workspace }}/build/experience-v24/components
+        run: |
+          mkdir -p build/experience-v24
+          set -o pipefail
+          python3 -B scripts/test-dependencies.py 2>&1 | tee build/experience-v24/dependencies.log
+          bash scripts/test.sh --no-parallel --filter 'NearpaneTrayTests|NearpaneLyricsTests|EmptyDesktopPresentation|Fullscreen|DisplayPresentation|IntegratedHostTests|MenuBarIconTests|PublicReleasePresetTests|PublicBoundaryPolicyTests|PublicBoundaryRecoveryTests|SystemWindowDispatchTests|OfficialModulesTests|SidebarNaturalExtent|WorkbenchVisual|LayoutTests|PanelSizingTests' 2>&1 | tee build/experience-v24/tests.log
+      - name: Build the isolated candidate
+        if: ${{ success() }}
+        run: |
+          mkdir -p build/experience-v24
+          set -o pipefail
+          bash scripts/build-app.sh debug 2>&1 | tee build/experience-v24/build.log
+          python3 -B scripts/verify-packages.py build/debug/Nearpane.app | tee build/experience-v24/package.log
+          ditto -c -k --keepParent build/debug/Nearpane.app build/experience-v24/Nearpane-candidate.zip
+      - name: Exercise the real native board in an isolated profile
+        if: ${{ success() && inputs.scope != 'gallery' }}
+        run: python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --empty-desktop
+      - name: Record read-only system-surface identities after native acceptance
+        if: ${{ always() && inputs.scope != 'gallery' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          mkdir -p build/experience-v24
+          xcrun swift scripts/acceptance/ci-system-surfaces.swift > build/experience-v24/system-surfaces-postmortem.json 2> build/experience-v24/system-surfaces-postmortem.log
+      - name: Recheck inherited desktop capture contracts
+        if: ${{ !cancelled() && inputs.scope != 'gallery' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: python3 -B scripts/acceptance/experience-v23.py build/debug/Nearpane.app --output build/experience-v24/desktop-native
+      - name: Check the complete native desktop layout
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/debug/Nearpane.app
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-v24-${{ github.sha }}
+          path: |
+            build/experience-v24
+            build/sidebar-desktop-evidence

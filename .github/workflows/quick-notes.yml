@@ -21,9 +21,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   host:
-    # The 0.0.1 release includes only music and screenshots/files. Its dedicated
-    # native workflow covers the changed Host surfaces; notes remain unreleased.
-    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' }}
+    # The 0.0.x experience releases include only music and screenshots/files. Their dedicated
+    # native workflows cover the changed Host surfaces; notes remain unreleased.
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:

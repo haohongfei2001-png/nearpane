@@ -25,6 +25,62 @@ struct PublicBoundaryPolicyTests {
         #expect(!restarted.owns(.init(x: 200, y: 150, width: 800, height: 500)))
     }
 
+    @Test func completedWindowServerGeometryRequiresTheSameWindowAndProcessGeneration() {
+        let original = SurfaceRect(x: 0, y: 33, width: 1470, height: 923)
+        let applied = SurfaceRect(x: 0, y: 33, width: 1224, height: 923)
+        let record = PublicBoundaryRecord(pid: 42, launch: 8, window: 7, bundle: "test.application",
+                                          original: original, applied: applied)
+        let correct = PublicBoundaryRecoverySample(pid: 42, launch: 8, window: 7, frame: original)
+        #expect(PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: correct, after: correct,
+            visibleAreas: [original], ordinaryConfirmed: true))
+        #expect(!PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: nil, after: correct,
+            visibleAreas: [original], ordinaryConfirmed: true))
+        #expect(!PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: correct, after: nil,
+            visibleAreas: [original], ordinaryConfirmed: true))
+        // Native fullscreen can have this same WindowServer frame while its
+        // ordinary restore frame is still adjusted. Unknown is not ordinary.
+        #expect(!PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: correct, after: correct,
+            visibleAreas: [original], ordinaryConfirmed: false))
+        #expect(!PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: correct, after: correct,
+            visibleAreas: [original], ordinaryConfirmed: true, readableAXFrame: applied))
+        #expect(!PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: correct, after: correct,
+            visibleAreas: [], ordinaryConfirmed: true))
+
+        let rejected = [
+            PublicBoundaryRecoverySample(pid: 43, launch: 8, window: 7, frame: original),
+            PublicBoundaryRecoverySample(pid: 42, launch: 9, window: 7, frame: original),
+            PublicBoundaryRecoverySample(pid: 42, launch: 8, window: 10, frame: original),
+            PublicBoundaryRecoverySample(pid: 42, launch: 8, window: 7, frame: applied),
+            PublicBoundaryRecoverySample(pid: 42, launch: 8, window: 7,
+                frame: .init(x: 0.5, y: 33, width: 1470, height: 923)),
+            PublicBoundaryRecoverySample(pid: 42, launch: 8, window: 7,
+                frame: .init(x: 0, y: 33, width: .infinity, height: 923))
+        ]
+        for sample in rejected {
+            #expect(!PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: correct, after: sample,
+                visibleAreas: [original], ordinaryConfirmed: true))
+            #expect(!PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: sample, after: correct,
+                visibleAreas: [original], ordinaryConfirmed: true))
+        }
+        let stillAdjusted = PublicBoundaryRecoverySample(pid: 42, launch: 8, window: 7, frame: applied)
+        #expect(!PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: stillAdjusted, after: stillAdjusted,
+            visibleAreas: [original], ordinaryConfirmed: true))
+    }
+
+    @Test func completedRecoveryMustMatchTheSafeTargetAfterADisplayDisconnect() throws {
+        let original = SurfaceRect(x: -2000, y: 20, width: 900, height: 600)
+        let visible = SurfaceRect(x: 0, y: 33, width: 1470, height: 923)
+        let record = PublicBoundaryRecord(pid: 42, launch: 8, window: 7, bundle: "test.application",
+                                          original: original, applied: .init(x: 0, y: 33, width: 800, height: 600))
+        let offscreen = PublicBoundaryRecoverySample(pid: 42, launch: 8, window: 7, frame: original)
+        #expect(!PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: offscreen, after: offscreen,
+            visibleAreas: [visible], ordinaryConfirmed: true))
+        let target = try #require(PublicBoundaryPolicy.recoveryTarget(original, visibleAreas: [visible]))
+        let restored = PublicBoundaryRecoverySample(pid: 42, launch: 8, window: 7, frame: target)
+        #expect(PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: restored, after: restored,
+            visibleAreas: [visible], ordinaryConfirmed: true))
+    }
+
     private let screen = ScreenGeometry(id: "display", frame: .init(width: 1440, height: 900),
                                         visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
 

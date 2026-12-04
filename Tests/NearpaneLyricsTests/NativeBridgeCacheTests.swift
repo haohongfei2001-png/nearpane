@@ -30,7 +30,8 @@ struct NativeBridgeCacheTests {
         let expected = ["unknownExpectedBirthRejected", "initialConnectionVerified", "transientLookupAbsencePreservesReadAndSingleCommand",
             "reusedPIDRejectsOldReadAndCommand", "newConnectionStillNeedsAppKitIdentity", "wrongBundleRejected",
             "identityChangeDuringCreationRejected", "unknownKernelBirthRetiresCache", "wrongPlayerCannotReuseCache",
-            "explicitReleaseNeedsFreshIdentity"]
+            "explicitReleaseNeedsFreshIdentity", "pauseRecoveryRequiresAnExactTrack", "pauseRecoveryRechecksKernelBirth",
+            "pauseRecoverySendsOneExplicitPause", "pauseRecoveryHonorsRevocationAfterTrackRead"]
         #expect(Set(checks.keys) == Set(expected))
         for name in expected { #expect(checks[name] == true, "\(name)") }
     }
@@ -55,6 +56,10 @@ struct NativeBridgeCacheTests {
     static uint64_t fakeBirth = 100000100;
     static BOOL missingApplication, wrongBundle, changeDuringCreation;
     static NSUInteger applicationLookups, connections, commands;
+    static NSString *fakeTrackID;
+    static BOOL changeDuringTrackRead;
+    static BOOL revokeDuringTrackRead, pausePermit;
+    static NSUInteger pauseCommands, playCommands;
     static int testProcessInfo(int pid, int flavor, uint64_t arg, void *buffer, int size) {
         if (pid != 4242 || flavor != PROC_PIDTBSDINFO || size != sizeof(struct proc_bsdinfo) || !fakeBirth) return 0;
         struct proc_bsdinfo *info = buffer; memset(info, 0, size);
@@ -91,10 +96,14 @@ struct NativeBridgeCacheTests {
         return [self new];
     }
     - (unsigned int)playerState { return 0x6b505353; }
-    - (SBObject *)currentTrack { return nil; }
-    - (void)play { commands++; }
-    - (void)playOnce:(BOOL)once { commands++; }
-    - (void)pause { commands++; }
+    - (SBObject *)currentTrack {
+        if (changeDuringTrackRead) fakeBirth++;
+        if (revokeDuringTrackRead) pausePermit = NO;
+        return (SBObject *)(fakeTrackID ? @{ @"persistentID": fakeTrackID, @"id": fakeTrackID } : nil);
+    }
+    - (void)play { commands++; playCommands++; }
+    - (void)playOnce:(BOOL)once { commands++; playCommands++; }
+    - (void)pause { commands++; pauseCommands++; }
     - (void)nextTrack { commands++; }
     - (void)previousTrack { commands++; }
     @end
@@ -113,6 +122,8 @@ struct NativeBridgeCacheTests {
     static void reset(void) {
         LTPReleasePlayers(); fakeBirth = 100000100; missingApplication = wrongBundle = changeDuringCreation = NO;
         applicationLookups = connections = commands = 0;
+        fakeTrackID = nil; changeDuringTrackRead = NO; pauseCommands = playCommands = 0;
+        revokeDuringTrackRead = NO; pausePermit = YES;
     }
     int main(void) { @autoreleasepool {
         NSMutableDictionary *checks = [NSMutableDictionary dictionary];
@@ -135,6 +146,21 @@ struct NativeBridgeCacheTests {
         checks[@"wrongPlayerCannotReuseCache"] = @(seeded && !nextOK(fakeBirth, YES) && !commands && !entries.count);
         reset(); seeded = readOK(fakeBirth, NO); LTPReleasePlayers(); missingApplication = YES;
         checks[@"explicitReleaseNeedsFreshIdentity"] = @(seeded && !readOK(fakeBirth, NO) && !commands && !entries.count);
+        reset(); fakeTrackID = @"new-track";
+        NSDictionary *wrongTrack = decode(LTPPausePlayerIfCurrentTrack(4242, fakeBirth, NO, @"old-track", ^{ return pausePermit; }));
+        NSDictionary *missingTrack = decode(LTPPausePlayerIfCurrentTrack(4242, fakeBirth, NO, @"", ^{ return pausePermit; }));
+        checks[@"pauseRecoveryRequiresAnExactTrack"] = @([wrongTrack[@"errorCode"] intValue] == -10001 &&
+            [missingTrack[@"errorCode"] intValue] == -10001 && !commands);
+        reset(); fakeTrackID = @"same-track"; changeDuringTrackRead = YES;
+        NSDictionary *changedBirth = decode(LTPPausePlayerIfCurrentTrack(4242, fakeBirth, NO, @"same-track", ^{ return pausePermit; }));
+        checks[@"pauseRecoveryRechecksKernelBirth"] = @([changedBirth[@"errorCode"] intValue] == -600 && !commands);
+        reset(); fakeTrackID = @"same-track";
+        NSDictionary *paused = decode(LTPPausePlayerIfCurrentTrack(4242, fakeBirth, NO, @"same-track", ^{ return pausePermit; }));
+        checks[@"pauseRecoverySendsOneExplicitPause"] = @([paused[@"accepted"] boolValue] && commands == 1 &&
+            pauseCommands == 1 && !playCommands);
+        reset(); fakeTrackID = @"same-track"; revokeDuringTrackRead = YES;
+        NSDictionary *revoked = decode(LTPPausePlayerIfCurrentTrack(4242, fakeBirth, NO, @"same-track", ^{ return pausePermit; }));
+        checks[@"pauseRecoveryHonorsRevocationAfterTrackRead"] = @([revoked[@"errorCode"] intValue] == -10001 && !commands);
         for (NSString *key in checks.allKeys) checks[key] = [checks[key] boolValue] ? @YES : @NO;
         NSData *result = [NSJSONSerialization dataWithJSONObject:checks options:0 error:nil];
         fwrite(result.bytes, 1, result.length, stdout); putchar('\n'); return 0;

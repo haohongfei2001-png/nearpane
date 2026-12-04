@@ -27,6 +27,8 @@ private struct Refusal: Error {
 }
 
 @main @MainActor struct PublicNativeInput {
+    private static var lastInputState: [String: Any] = [:]
+
     struct Pin: Decodable {
         let pid: Int32
         let birthSeconds, birthMicros: UInt64
@@ -127,20 +129,33 @@ private struct Refusal: Error {
               try birth(pin.pid) == expected, !app.isTerminated else { throw Refusal("liveSignatureOrProcessChanged") }
     }
     static func consoleAndInput(ownedLeftButton: Bool = false) throws {
-        let modifiers: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand, .maskHelp, .maskSecondaryFn]
+        // On the observed macOS 27 session the Fn flag remained set while every
+        // key, including Fn (63), was up. A flag alone is not evidence of an
+        // operator holding Fn; the actual key-state check below still refuses it.
+        let modifiers: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand, .maskHelp]
+        let flags = CGEventSource.flagsState(.combinedSessionState)
+        let heldKeys = (UInt16(0)...UInt16(127)).filter { CGEventSource.keyState(.combinedSessionState, key: $0) }
+        let buttons = NSEvent.pressedMouseButtons
+        let accessibilityTrusted = AXIsProcessTrusted()
+        let eventPostPermitted = CGPreflightPostEventAccess()
+        lastInputState = [
+            "flagsRaw": flags.rawValue, "blockingModifierFlagsRaw": flags.intersection(modifiers).rawValue,
+            "secondaryFnFlag": flags.contains(.maskSecondaryFn), "numericPadFlag": flags.contains(.maskNumericPad),
+            "nonCoalescedFlag": flags.contains(.maskNonCoalesced), "fnKeyCode": 63,
+            "fnKeyDown": heldKeys.contains(63), "heldKeyCodes": heldKeys.map { Int($0) },
+            "mouseButtons": buttons, "expectedMouseButtons": ownedLeftButton ? 1 : 0,
+            "accessibilityTrusted": accessibilityTrusted, "eventPostPermitted": eventPostPermitted
+        ]
         guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
               (session[kCGSessionUserIDKey as String] as? NSNumber)?.uint32Value == getuid(),
               session[kCGSessionOnConsoleKey as String] as? Bool == true,
               session[kCGSessionLoginDoneKey as String] as? Bool == true,
               session["CGSSessionScreenIsLocked"] as? Bool != true,
-              AXIsProcessTrusted(), CGPreflightPostEventAccess(),
-              NSEvent.pressedMouseButtons == (ownedLeftButton ? 1 : 0),
-              CGEventSource.flagsState(.combinedSessionState).intersection(modifiers).isEmpty else {
+              accessibilityTrusted, eventPostPermitted,
+              buttons == (ownedLeftButton ? 1 : 0), flags.intersection(modifiers).isEmpty else {
             throw Refusal("consolePermissionOrHeldInput")
         }
-        for key in UInt16(0)...UInt16(127) {
-            guard !CGEventSource.keyState(.combinedSessionState, key: key) else { throw Refusal("keyboardKeyHeld") }
-        }
+        guard heldKeys.isEmpty else { throw Refusal("keyboardKeyHeld") }
         // During our drag, our own down/move events must not be mistaken for
         // another operator. Held keys, console and cursor checks remain active.
         if ownedLeftButton { return }
@@ -432,6 +447,7 @@ private struct Refusal: Error {
             receipt["reason"] = (error as? Refusal)?.reason ?? "requestOrNativeReadFailed"
             code = 2
         }
+        receipt["inputState"] = lastInputState
         if let bytes = try? JSONSerialization.data(withJSONObject: receipt, options: [.sortedKeys]) {
             FileHandle.standardOutput.write(bytes + Data("\n".utf8))
         }

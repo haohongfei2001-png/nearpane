@@ -70,6 +70,9 @@ struct TrayDisplayPreferences: Codable, Equatable {
     }
     func isCurrent(_ row: AssetRecord, at now: Date) -> Bool {
         guard row.visibility == .visible else { return false }
-        return screenshotSeconds.map { now < row.image.importedAt.addingTimeInterval($0) } ?? true
+        return isWithinScreenshotDisplayPeriod(row.image, at: now)
+    }
+    func isWithinScreenshotDisplayPeriod(_ image: ImportedAsset, at now: Date) -> Bool {
+        screenshotSeconds.map { now < image.importedAt.addingTimeInterval($0) } ?? true
     }
 }

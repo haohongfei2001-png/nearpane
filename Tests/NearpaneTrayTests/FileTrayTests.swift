@@ -1,4 +1,6 @@
 import Foundation
+import AppKit
+import UniformTypeIdentifiers
 import Testing
 @testable import NearpaneTray
 
@@ -30,11 +32,12 @@ private actor PausedFileStore: TrayFileStorage {
 struct FileTrayTests {
     @Test func mixedSlotsRetainBothLatestItemsAndNeverAddEmptyFrames() {
         let a = UUID(), b = UUID(), c = UUID(), d = UUID()
-        #expect(TrayContentSlot.visible(shots: [], files: [], camera: true) == [.camera, .folder])
-        #expect(TrayContentSlot.visible(shots: [a], files: [b], camera: true) == [.shot(a), .camera, .folder, .file(b)])
+        #expect(TrayContentSlot.visible(shots: [], files: [], camera: true) == [.camera])
+        #expect(TrayContentSlot.visible(shots: [a], files: [b], camera: true) == [.shot(a), .camera, .file(b)])
         #expect(TrayContentSlot.visible(shots: [a, b], files: [c, d], camera: true) == [.shot(a), .shot(b), .camera, .file(c)])
-        #expect(TrayContentSlot.visible(shots: [], files: [a, b, c, d], camera: true) == [.camera, .file(c), .file(b), .file(a)])
-        #expect(TrayContentSlot.visible(shots: [a, b], files: [c, d], camera: true, capacity: 2) == [.shot(a), .file(c)])
+        #expect(TrayContentSlot.visible(shots: [], files: [a, b, c, d], camera: true) == [.camera, .file(a), .file(b), .file(c)])
+        #expect(TrayContentSlot.visible(shots: [a, b], files: [c, d], camera: true, capacity: 2) == [.shot(a), .camera])
+        #expect(TrayContentSlot.visible(shots: [], files: [], camera: false).isEmpty)
     }
 
     @Test func storedFilesDoNotExpireAndSameNamedImportsKeepTheirOwnBytes() async throws {
@@ -89,5 +92,56 @@ struct FileTrayTests {
         for file in items {
             #expect(try Data(contentsOf: file.url) == Data(file.url.lastPathComponent.utf8))
         }
+    }
+
+    @Test @MainActor func acceptedDropOwnsSlowProvidersBeforeShutdownAndPreservesEveryOriginal() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let originals = ["slow.txt", "second.txt"].map { root.appendingPathComponent($0) }
+        for url in originals { try Data(url.lastPathComponent.utf8).write(to: url) }
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let module = TrayModule(fileStore: store, open: { _, _ in throw CancellationError() })
+        let signal = AsyncStream<Void>.makeStream()
+        let delayed = DeferredDropProvider(entered: signal.continuation)
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) { completion in
+            delayed.hold(completion)
+            return nil
+        }
+        try module.start()
+        #expect(module.importDroppedFiles([provider, NSItemProvider(object: originals[1] as NSURL)]))
+        // Acceptance itself reserves the complete batch, before a URL exists.
+        #expect(await module.updateRequiresTrayToFinish())
+        var entered = signal.stream.makeAsyncIterator()
+        _ = await entered.next()
+        module.stop()
+        #expect(!module.importDroppedFiles([NSItemProvider(object: originals[0] as NSURL)]))
+        var stopped = false
+        let stopping = Task { await module.finishStopping(); stopped = true }
+        await Task.yield()
+        #expect(!stopped)
+        delayed.finish(with: originals[0].dataRepresentation)
+        await stopping.value
+        #expect(stopped && module.fileImports == 0 && module.files.isEmpty)
+        let saved = try await store.recent()
+        #expect(Set(saved.map { $0.url.lastPathComponent }) == Set(originals.map(\.lastPathComponent)))
+        for url in originals { #expect(try Data(contentsOf: url) == Data(url.lastPathComponent.utf8)) }
+        for file in saved { #expect(try Data(contentsOf: file.url) == Data(file.url.lastPathComponent.utf8)) }
+    }
+}
+
+private final class DeferredDropProvider: @unchecked Sendable {
+    private let lock = NSLock()
+    private var completion: ((Data?, (any Error)?) -> Void)?
+    let entered: AsyncStream<Void>.Continuation
+    init(entered: AsyncStream<Void>.Continuation) { self.entered = entered }
+    func hold(_ value: @escaping (Data?, (any Error)?) -> Void) {
+        lock.lock(); completion = value; lock.unlock()
+        entered.yield()
+    }
+    func finish(with data: Data) {
+        lock.lock(); let value = completion; completion = nil; lock.unlock()
+        value?(data, nil)
     }
 }

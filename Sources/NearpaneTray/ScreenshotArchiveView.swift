@@ -47,6 +47,7 @@ private typealias ViewState<T> = State<T>
     @ViewState private var copyNotice: String?
     @ViewState private var restoration: String?
     @ViewState private var confirmingRecovery = false
+    @ViewState private var deleting = false
 
     var body: some View {
         Group {
@@ -86,6 +87,9 @@ private typealias ViewState<T> = State<T>
             do {
                 let next = try await module.archivePage(offset: pageNumber * ScreenshotArchivePage.size, session: session)
                 try Task.checkCancellation()
+                if next.entries.isEmpty, pageNumber > 0 {
+                    page = nil; pageNumber -= 1; return
+                }
                 page = next
                 if !next.entries.contains(where: { $0.id == selected }) { selected = nil }
                 failed = false
@@ -93,6 +97,7 @@ private typealias ViewState<T> = State<T>
                 if !Task.isCancelled { failed = true; page = nil }
             }
         }
+        .onChange(of: selected) { _, _ in copyNotice = nil }
     }
 
     private struct LoadKey: Equatable {
@@ -172,14 +177,27 @@ private typealias ViewState<T> = State<T>
             Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight) px · \(ByteCountFormatter.string(fromByteCount: entry.record.image.byteCount, countStyle: .file))")
                 .foregroundStyle(.secondary)
             Text([entry.visibility, entry.attachment].compactMap { $0 }.joined(separator: " · "))
+            Button(role: .destructive) {
+                deleting = true
+                Task {
+                    let removed = await module.deleteArchiveImage(entry.record, session: session)
+                    deleting = false
+                    if selected == entry.id {
+                        copyNotice = removed ? nil : "暂时无法删除。截图正在使用、附加结果待核对或原图不可用时，请稍后重试。"
+                    }
+                }
+            } label: { Label(deleting ? "正在移到废纸篓…" : "移到废纸篓", systemImage: "trash") }
+                .disabled(deleting)
+                .help("将 Nearpane 保存的原图移到废纸篓；外部原文件和已有附件不受影响。")
+                .accessibilityIdentifier("screenshot-library-delete")
             if let restoration {
                 if confirmingRecovery {
-                    Text("请先检查原草稿里的已有附件，避免重复。恢复后需要再次点击托盘中的原图，才会尝试附加。")
+                    Text("请先检查原草稿里的已有附件，避免重复。核对后仍需再次点击托盘中的原图；到期图片可在托盘历史中找到。")
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("已核对，恢复到托盘") {
+                    Button("已核对，准备重新附加") {
                         Task {
                             copyNotice = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: true)
-                                ? "已恢复到托盘，返回原草稿后再点击原图。" : "未能恢复，原图已保留。"
+                                ? "已准备重新附加，请返回原草稿后再点击原图。" : "未能准备再次附加，原图已保留。"
                             confirmingRecovery = false
                         }
                     }
@@ -190,6 +208,7 @@ private typealias ViewState<T> = State<T>
                             Task {
                                 copyNotice = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: false)
                                     ? "已恢复到托盘" : "未能恢复，原图已保留。"
+                                self.restoration = await module.archiveRestoration(entry.record, session: session)
                             }
                         }
                     }.accessibilityIdentifier("screenshot-library-restore")

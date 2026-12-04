@@ -1,0 +1,65 @@
+{
+  "accessibility": true,
+  "applications": [
+    {
+      "birth": 1794786966028677,
+      "bundleID": "io.github.clash-verge-rev.clash-verge-rev",
+      "bundlePath": "/Applications/Clash Verge.app",
+      "executablePath": "/Applications/Clash Verge.app/Contents/MacOS/clash-verge",
+      "hidden": false,
+      "pid": 966
+    },
+    {
+      "birth": 1795498997565172,
+      "bundleID": "com.google.Chrome",
+      "bundlePath": "/Applications/Google Chrome.app",
+      "executablePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "hidden": false,
+      "pid": 87774
+    },
+    {
+      "birth": 1795791863591469,
+      "bundleID": "com.microsoft.edgemac",
+      "bundlePath": "/Applications/Microsoft Edge.app",
+      "executablePath": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+      "hidden": false,
+      "pid": 62872
+    }
+  ],
+  "foreignVisibleOrdinaryWindows": [
+    {
+      "pid": 62872,
+      "windowID": 132341
+    },
+    {
+      "pid": 62872,
+      "windowID": 122958
+    },
+    {
+      "pid": 966,
+      "windowID": 133280
+    },
+    {
+      "pid": 966,
+      "windowID": 235
+    },
+    {
+      "pid": 87774,
+      "windowID": 123707
+    }
+  ],
+  "frontmost": {
+    "birth": 1794786957628325,
+    "bundleID": "com.apple.finder",
+    "bundlePath": "/System/Library/CoreServices/Finder.app",
+    "executablePath": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+    "pid": 702
+  },
+  "hostProcesses": [],
+  "issued": false,
+  "ok": true,
+  "os": "Version 27.0 (Build 26A428)",
+  "postEvent": true,
+  "schema": 1,
+  "uptime": 1112876.920779875
+}

@@ -7,20 +7,52 @@ const assert = require('node:assert/strict');
 
 const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../release.json'), 'utf8'));
 assert(['HOLD', 'READY_FOR_PUBLIC_READBACK', 'GO'].includes(manifest.status));
+const repository = 'https://github.com/haohongfei2001-png/nearpane';
+// These immutable, previously published products remain available while a new
+// release is on HOLD. They must never substitute for the current download CTA.
+const historicalReleases = [{ version: '0.0.1', build: 105 }, { version: '0.0.0', build: 101 }];
 
 async function assertRelease(page, expected) {
-  const dmgs = await page.$$eval('a[href$=".dmg"]', links => links.map(link => link.href));
+  const ctas = await page.$$eval('a[data-download-link]', links => links.map(link => ({
+    href: link.href, visible: link.getClientRects().length > 0 && getComputedStyle(link).visibility === 'visible'
+  })));
+  assert(ctas.length > 0 && ctas.every(link => link.visible), 'Current release links must remain reachable');
+  const dmgs = await page.$$eval('a[href$=".dmg"]', links => links.map(link => {
+    const paragraph = link.closest('p');
+    let heading = paragraph?.previousElementSibling;
+    while (heading && !heading.matches('h2')) heading = heading.previousElementSibling;
+    return {
+      href: link.href, current: link.hasAttribute('data-download-link'), label: link.textContent,
+      visible: link.getClientRects().length > 0 && getComputedStyle(link).visibility === 'visible',
+      historyHeading: heading?.textContent,
+      relatedLinks: [...(paragraph?.querySelectorAll('a') || [])].map(item => item.href)
+    };
+  }));
+  const history = dmgs.filter(link => !link.current);
+  for (const link of history) {
+    const release = historicalReleases.find(item => link.href === `${repository}/releases/download/nearpane-v${item.version}/Nearpane-${item.version}-${item.build}-arm64.dmg`);
+    assert(release, `Unrecognized historical package: ${link.href}`);
+    assert(link.visible && link.historyHeading?.includes('历史正式版本'), 'Historical downloads need a visible, separate historical label');
+    assert(link.label.includes(release.version) && link.label.includes(String(release.build)), 'Historical download must name its own version and build');
+    assert(link.relatedLinks.includes(`${repository}/releases/tag/nearpane-v${release.version}`), 'Historical download must retain its original release and verification record');
+  }
+  assert.equal(new Set(history.map(link => link.href)).size, history.length, 'Historical download entries must not duplicate');
   const status = await page.$eval('[data-release-status]', node => node.textContent);
   if (expected.status === 'HOLD') {
-    assert.deepEqual(dmgs, []);
-    assert.match(status, /正在准备/);
-    return;
+    const fallbacks = [repository, new URL('#download', page.url()).href, new URL('release-notes.html', page.url()).href];
+    assert(ctas.every(link => fallbacks.includes(link.href)), 'HOLD must preserve a valid information link without enabling a current package download');
+    assert(dmgs.every(link => !link.current), 'HOLD must not expose an unqualified current package');
+    // Published pages keep neutral fallback copy when no current release qualifies.
+    const fallbackStatus = new URL(page.url()).pathname.endsWith('/release-notes.html')
+      ? '下载状态暂未载入' : '当前版本与下载状态见发行说明';
+    assert.equal(status, fallbackStatus);
+    return history.length;
   }
   const target = expected.download.url;
-  const ctas = await page.$$eval('a[data-download-link]', links => links.map(link => link.href));
-  assert(ctas.length > 0 && ctas.every(url => url === target));
-  assert(dmgs.length > 0 && dmgs.every(url => url === target));
+  assert(ctas.every(link => link.href === target), 'Every current CTA must use the exact qualified manifest URL');
+  assert.equal(dmgs.filter(link => link.current && link.href === target).length, ctas.length);
   assert.equal(status, `Nearpane ${expected.version} · ${expected.status === 'GO' ? '正式发行' : '发布验证中'}`);
+  return history.length;
 }
 
 (async () => {
@@ -57,7 +89,10 @@ async function assertRelease(page, expected) {
       page.on('requestfailed', request => heroImageRequests.push(request.url()));
       assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
       assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
-      assert.equal(await page.$eval('.hero-media-bottom span', node => node.textContent.includes('用手势感受切换')), true);
+      const heroCaption = await page.$eval('.hero-media-bottom span', node => node.textContent);
+      assert.match(heroCaption, /示意/);
+      assert.match(heroCaption, /尚未开放/, 'The preserved Spaces/voice demo must not imply released capabilities');
+      assert.equal(await page.$eval('.hero-media-bottom a', node => node.getAttribute('href')), '#spaces');
       await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
       report.screenshots.push(viewport.name + '-hero.png');
       await page.$eval('#music', el => el.scrollIntoView());
@@ -71,7 +106,7 @@ async function assertRelease(page, expected) {
       await (await page.$('.music-showcase')).screenshot({ path: path.join(out, viewport.name + '-reading.png') });
       report.screenshots.push(viewport.name + '-reading.png');
       await page.goto(report.baseURL + 'release-notes.html', { waitUntil: 'networkidle0' });
-      await assertRelease(page, manifest);
+      assert.equal(await assertRelease(page, manifest), historicalReleases.length);
       assert.equal(await page.$eval('.release-integrity', el => el.hidden), manifest.status === 'HOLD');
       if (manifest.status !== 'HOLD') {
         assert.equal(await page.$eval('[data-release-sha256]', el => el.textContent), manifest.download.sha256);
@@ -84,9 +119,9 @@ async function assertRelease(page, expected) {
         assert(response && (response.ok() || response.status() === 304), file + ': HTTP ' + response?.status());
         assert(await page.$('h1'));
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        if (file === 'help.html' && viewport.name === 'desktop') {
-          await page.screenshot({ path: path.join(out, 'desktop-help.png') });
-          report.screenshots.push('desktop-help.png');
+        if (file === 'help.html' && viewport.name === 'desktop-1440') {
+          await page.screenshot({ path: path.join(out, viewport.name + '-help.png') });
+          report.screenshots.push(viewport.name + '-help.png');
         }
       }
       report.checks.push({ viewport: viewport.name, size: [viewport.width, viewport.height], musicImmediatelyAfterHero: true, heroWindowPreviewCount: 4, heroSpaceCount: 4, realImagesLoaded: true, modeSwitchPassed: true, releaseState: manifest.status, downloadLinksMatchManifest: true, allHelpPagesLoadWithoutOverflow: true });
@@ -105,10 +140,10 @@ async function assertRelease(page, expected) {
         return request.continue();
       });
       await holdPage.goto(report.baseURL + 'release-notes.html', { waitUntil: 'networkidle0' });
-      await assertRelease(holdPage, hold);
+      assert.equal(await assertRelease(holdPage, hold), historicalReleases.length);
       assert(await holdPage.$eval('.release-integrity', el => el.hidden));
       await holdPage.close();
-      report.checks.push({ releaseState: 'HOLD', fixtureManifest: true, exposesNoDownload: true });
+      report.checks.push({ releaseState: 'HOLD', fixtureManifest: true, currentReleaseDownloadsDisabled: true, historicalDownloadsRetained: historicalReleases.length });
     }
     assert.equal(report.errors.length, 0);
     fs.writeFileSync(path.join(out, 'verification.json'), JSON.stringify(report, null, 2) + '\n');

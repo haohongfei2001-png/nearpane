@@ -220,7 +220,8 @@ public struct LyricPanelView: View {
         }
     }
 
-    /// Keep the artwork and title at the same position in both compact states.
+    /// The quiet compact state uses its full reading width. Artwork belongs to
+    /// the existing hover/accessible control state, including songs without lyrics.
     private var compactPanel: some View {
         VStack(spacing: 4) {
             trackSummary(interactive: model.controlsVisible, artworkSize: 36)
@@ -230,7 +231,6 @@ public struct LyricPanelView: View {
             } else {
                 Text(compactCaption).font(.system(size: 11)).foregroundStyle(secondary)
                     .lineLimit(1)
-                    .padding(.leading, 44)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
         }
@@ -273,7 +273,7 @@ public struct LyricPanelView: View {
                     .help(LyricLocalization.text("打开\(model.snapshot.player?.displayName ?? "播放器")", "Open \(model.snapshot.player?.displayName ?? "player")"))
                     .accessibilityLabel(LyricLocalization.text("打开\(model.snapshot.player?.displayName ?? "播放器")", "Open \(model.snapshot.player?.displayName ?? "player")"))
                     .focused($controlsFocused)
-            } else { artwork(size: artworkSize) }
+            }
             VStack(alignment: .leading, spacing: 2) {
                 if interactive { LyricSongMenu(model: model, dark: dark).frame(height: 16) }
                 else {
@@ -309,6 +309,7 @@ public struct LyricPanelView: View {
             }
         }
         .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: 7))
+        .background(LyricAuxiliaryLayoutMarker(id: "lyric-artwork"))
         .accessibilityHidden(true)
     }
 
@@ -355,6 +356,7 @@ public struct LyricPanelView: View {
                         }
                     })
                     .controlSize(.mini).tint(primary).disabled(!model.canSeek)
+                    .accessibilityIdentifier("lyric-track-position")
                     .accessibilityLabel(LyricLocalization.text("歌曲进度", "Track position")).focused($controlsFocused)
                 } else {
                     GeometryReader { geometry in

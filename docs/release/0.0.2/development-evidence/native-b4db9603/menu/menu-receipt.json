@@ -1,0 +1,30 @@
+{
+  "checks" : [
+    {
+      "name" : "menu-only-authenticated-session",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "error" : "An unauthenticated front surface intersects the small status-button rectangle"
+      },
+      "name" : "native-menu-icon-geometry-privacy-and-glyph",
+      "passed" : false
+    }
+  ],
+  "composited" : false,
+  "error" : "An unauthenticated front surface intersects the small status-button rectangle",
+  "matrixChecksRun" : false,
+  "menuInteractionTested" : false,
+  "pictures" : [
+
+  ],
+  "privacy" : "Only the measured status-button rectangle; owned opaque cover below the signed system menu strip; every intersecting front surface authenticated before and after capture; no zero-contribution exception",
+  "productChecksRun" : false,
+  "profile" : "Nonce-bound disposable host; no product, Dock, display or appearance preferences changed",
+  "renderFallback" : false,
+  "schema" : 1,
+  "scope" : "MENU_ICON_ONLY",
+  "sourceCommit" : "b4db9603b7c814e7ee4ff8f78d234cbd1a5b5ed0",
+  "status" : "FAIL"
+}

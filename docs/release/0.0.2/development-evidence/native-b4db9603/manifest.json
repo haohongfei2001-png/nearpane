@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "sourceCommit": "b4db9603b7c814e7ee4ff8f78d234cbd1a5b5ed0",
+  "status": "ORIGINAL_FAILS_PRESERVED",
+  "sourceDirectories": [
+    "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-b4db9603",
+    "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/menu-b4db9603"
+  ],
+  "files": [
+    {
+      "name": "receipt.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-b4db9603/receipt.json",
+      "bytes": 95003,
+      "sha256": "73ecfca48b00e1940b18dfceff460532374ad867bf3ae9983a022c1eea9933b2",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "runner.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-b4db9603/runner.json",
+      "bytes": 855,
+      "sha256": "763369fa62fece5ef308d6e458aef47294df1da54de47617c66c225f11c36aa7",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "empty-desktop-restoration.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/native-b4db9603/empty-desktop-restoration.json",
+      "bytes": 4791,
+      "sha256": "969815b70357fe0498dff8a63a3f2b654811563e0f4477f3f29aa78ab57dd2f0",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "menu/menu-receipt.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/menu-b4db9603/menu-receipt.json",
+      "bytes": 1047,
+      "sha256": "2036a7bd6c048de0f131140ae60baba4ba5ba79b0b2e8d85aa8e3bc67a9b7a95",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "menu/runner.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/menu-b4db9603/runner.json",
+      "bytes": 598,
+      "sha256": "1e13280dc90b8deb36ee493b6eed5db6b2b7ef3a5a734558929daa03b184151e",
+      "originalBytesPreserved": true
+    },
+    {
+      "name": "menu/visual-menu-icon-diagnostic.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/menu-b4db9603/visual-menu-icon-diagnostic.json",
+      "bytes": 1054,
+      "sha256": "b56a0fddf12b49da0c788e92a9e9e4e09c3acdf6bc421892faf40cf23ef1ac79",
+      "originalBytesPreserved": true
+    }
+  ],
+  "privacyReview": "Selected JSON contains owned fixture identities, binary hashes, geometry, process IDs and anonymous visibility readbacks; no personal document, track, lyric or third-party application-name inventory was found. No source JSON was redacted or reserialized.",
+  "nativeQualification": {
+    "status": "FAIL",
+    "checks": 105,
+    "passed": 103,
+    "failedNames": [
+      "timeout-native-exit-restores-empty-desktop",
+      "failure-context-before-target-cleanup"
+    ],
+    "failure": "Native state did not complete: native-exit-restores-empty-desktop",
+    "emptyDesktopObservation": "unknown",
+    "emptyDesktopDisplayIDs": [],
+    "ordinaryPanelVisible": false,
+    "cleanupOriginalVisibleApplications": 9,
+    "cleanupActualHiddenCount": 0,
+    "cleanupTerminatedCount": 0,
+    "cleanupVerifiedAcrossRunLoopTurns": true,
+    "scope": "Candidate fixture interaction and cleanup evidence; not original-signed build 107 or release qualification."
+  },
+  "menuQualification": {
+    "status": "FAIL",
+    "qualification": "UNQUALIFIED",
+    "failure": "An unauthenticated front surface intersects the small status-button rectangle",
+    "qualifiedImages": 0,
+    "menuInteractionTested": false,
+    "scope": "Bounded status-button attempt; no visual menu acceptance."
+  },
+  "pngsCopied": false,
+  "originalFailuresChanged": false
+}

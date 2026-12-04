@@ -1,0 +1,426 @@
+warning: use of deprecated method `std::sync::atomic::Atomic::<u32>::fetch_update`: renamed to `try_update` for consistency
+   --> src/corner/tap.rs:131:14
+    |
+131 |             .fetch_update(Ordering::SeqCst, Ordering::Relaxed, |old| {
+    |              ^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+    |
+131 -             .fetch_update(Ordering::SeqCst, Ordering::Relaxed, |old| {
+131 +             .try_update(Ordering::SeqCst, Ordering::Relaxed, |old| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> src/runtime.rs:41:8
+   |
+41 |     id.fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| v.checked_add(1))
+   |        ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+41 -     id.fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| v.checked_add(1))
+41 +     id.try_update(Ordering::AcqRel, Ordering::Acquire, |v| v.checked_add(1))
+   |
+
+warning: multiple associated items are never used
+   --> src/corner/geometry.rs:62:18
+    |
+ 55 | impl Rect {
+    | --------- associated items in this implementation
+...
+ 62 |     pub const fn from_parts(origin: Point, size: Size) -> Self {
+    |                  ^^^^^^^^^^
+...
+ 67 |     pub const fn origin(&self) -> Point {
+    |                  ^^^^^^
+...
+ 92 |     pub fn area(&self) -> f64 {
+    |            ^^^^
+...
+134 |     pub fn union(&self, other: &Rect) -> Rect {
+    |            ^^^^^
+...
+145 |     pub fn translate(&self, dx: f64, dy: f64) -> Rect {
+    |            ^^^^^^^^^
+...
+150 |     pub fn with_origin(&self, origin: Point) -> Rect {
+    |            ^^^^^^^^^^^
+...
+155 |     pub fn centered_on(&self, center: Point) -> Rect {
+    |            ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `TITLE_BAR_HEIGHT` is never used
+  --> src/corner/park.rs:54:11
+   |
+54 | pub const TITLE_BAR_HEIGHT: f64 = 28.0;
+   |           ^^^^^^^^^^^^^^^^
+
+warning: constant `FALLBACK_SIZE` is never used
+  --> src/corner/park.rs:62:11
+   |
+62 | pub const FALLBACK_SIZE: Size = Size::new(800.0, 600.0);
+   |           ^^^^^^^^^^^^^
+
+warning: function `park_frame` is never used
+   --> src/corner/park.rs:100:8
+    |
+100 | pub fn park_frame(size: Size, display: Rect) -> Rect {
+    |        ^^^^^^^^^^
+
+warning: struct `ProbeSample` is never constructed
+   --> src/corner/park.rs:169:12
+    |
+169 | pub struct ProbeSample {
+    |            ^^^^^^^^^^^
+
+warning: function `shown_area` is never used
+   --> src/corner/park.rs:179:8
+    |
+179 | pub fn shown_area(landed: Rect, display: Rect) -> f64 {
+    |        ^^^^^^^^^^
+
+warning: function `best_request` is never used
+   --> src/corner/park.rs:187:8
+    |
+187 | pub fn best_request(
+    |        ^^^^^^^^^^^^
+
+warning: variant `Ignored` is never constructed
+   --> src/corner/park.rs:307:5
+    |
+303 | pub enum Slivers {
+    |          ------- variant in this enum
+...
+307 |     Ignored,
+    |     ^^^^^^^
+    |
+    = note: `Slivers` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `is_parked` is never used
+   --> src/corner/park.rs:312:8
+    |
+312 | pub fn is_parked(frame: Rect, display: Rect) -> bool {
+    |        ^^^^^^^^^
+
+warning: function `is_sliver` is never used
+   --> src/corner/park.rs:346:8
+    |
+346 | pub fn is_sliver(frame: Rect, display: Rect) -> bool {
+    |        ^^^^^^^^^
+
+warning: function `is_parked_at` is never used
+   --> src/corner/park.rs:386:8
+    |
+386 | pub fn is_parked_at(frame: Rect, display: Rect, corner: Corner) -> bool {
+    |        ^^^^^^^^^^^^
+
+warning: function `is_parked_in` is never used
+   --> src/corner/park.rs:413:8
+    |
+413 | pub fn is_parked_in(frame: Rect, display: Rect, visible: Rect) -> bool {
+    |        ^^^^^^^^^^^^
+
+warning: function `is_parked_anywhere` is never used
+   --> src/corner/park.rs:437:8
+    |
+437 | pub fn is_parked_anywhere(frame: Rect, display: Rect) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: constant `GRAB_WIDTH` is never used
+   --> src/corner/park.rs:445:11
+    |
+445 | pub const GRAB_WIDTH: f64 = PARK_MARGIN + 16.0;
+    |           ^^^^^^^^^^
+
+warning: constant `CORNER_PIECE_WIDTH` is never used
+   --> src/corner/park.rs:451:11
+    |
+451 | pub const CORNER_PIECE_WIDTH: f64 = 1.5 * GRAB_WIDTH;
+    |           ^^^^^^^^^^^^^^^^^^
+
+warning: constant `CORNER_PIECE_HEIGHT` is never used
+   --> src/corner/park.rs:454:11
+    |
+454 | pub const CORNER_PIECE_HEIGHT: f64 = 2.0 * MACOS_KEEPS_TITLE;
+    |           ^^^^^^^^^^^^^^^^^^^
+
+warning: function `is_corner_piece_in` is never used
+   --> src/corner/park.rs:465:8
+    |
+465 | pub fn is_corner_piece_in(frame: Rect, display: Rect, visible: Rect, corner: Corner) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `corner_piece` is never used
+   --> src/corner/park.rs:473:4
+    |
+473 | fn corner_piece(frame: Rect, area: Rect, corner: Corner) -> bool {
+    |    ^^^^^^^^^^^^
+
+warning: function `onto_visible` is never used
+   --> src/corner/park.rs:498:8
+    |
+498 | pub fn onto_visible(frame: Rect, visible: Rect) -> Rect {
+    |        ^^^^^^^^^^^^
+
+warning: function `clamp_to_visible` is never used
+   --> src/corner/park.rs:526:8
+    |
+526 | pub fn clamp_to_visible(frame: Rect, visible: Rect) -> Rect {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `reach_in` is never used
+   --> src/corner/park.rs:549:8
+    |
+549 | pub fn reach_in(frame: Rect, visible: Rect, display: Rect, parks: impl Fn(Rect) -> bool) -> Rect {
+    |        ^^^^^^^^
+
+warning: function `between` is never used
+   --> src/corner/park.rs:570:4
+    |
+570 | fn between(v: f64, lo: f64, hi: f64) -> f64 {
+    |    ^^^^^^^
+
+warning: function `fallback` is never used
+   --> src/corner/park.rs:575:4
+    |
+575 | fn fallback(visible: Rect) -> Rect {
+    |    ^^^^^^^^
+
+warning: function `center_size` is never used
+   --> src/corner/park.rs:584:4
+    |
+584 | fn center_size(size: Size, visible: Rect) -> Rect {
+    |    ^^^^^^^^^^^
+
+warning: associated items `even` and `max` are never used
+  --> src/corner/patch.rs:20:18
+   |
+18 | impl Reach {
+   | ---------- associated items in this implementation
+19 |     /// The same reach on every side (`[windows] corner_patch_reach` set to a number).
+20 |     pub const fn even(r: f64) -> Self {
+   |                  ^^^^
+...
+42 |     pub fn max(self, o: Self) -> Self {
+   |            ^^^
+
+warning: constant `ACTIVE_REACH` is never used
+  --> src/corner/patch.rs:91:11
+   |
+91 | pub const ACTIVE_REACH: Reach = Reach::even(60.0);
+   |           ^^^^^^^^^^^^
+
+warning: function `steady_rect` is never used
+   --> src/corner/patch.rs:121:8
+    |
+121 | pub fn steady_rect(prev: Option<Rect>, next: Rect, slack: Reach) -> Rect {
+    |        ^^^^^^^^^^^
+
+warning: function `zones` is never used
+  --> src/corner/sliver.rs:59:8
+   |
+59 | pub fn zones(displays: impl IntoIterator<Item = (Rect, Rect, Corner)>) -> Vec<Rect> {
+   |        ^^^^^
+
+warning: function `zone_owner` is never used
+  --> src/corner/sliver.rs:74:8
+   |
+74 | pub fn zone_owner(front_to_back: &[Listed], zone: Rect, own_pid: i32, shield: &Shield) -> Option<Listed> {
+   |        ^^^^^^^^^^
+
+warning: method `seen_through` is never used
+   --> src/corner/sliver.rs:125:12
+    |
+112 | impl DockBar {
+    | ------------ method in this implementation
+...
+125 |     pub fn seen_through(&self, pid: i32, layer: i64, bounds: Rect, at: Point) -> bool {
+    |            ^^^^^^^^^^^^
+
+warning: constant `DOCK_REACH` is never used
+   --> src/corner/sliver.rs:148:11
+    |
+148 | pub const DOCK_REACH: f64 = 160.0;
+    |           ^^^^^^^^^^
+
+warning: function `dock_reach` is never used
+   --> src/corner/sliver.rs:154:8
+    |
+154 | pub fn dock_reach(bar: Rect, window: Rect) -> Rect {
+    |        ^^^^^^^^^^
+
+warning: `nearpane-window-engine` (lib) generated 34 warnings (run `cargo fix --lib -p nearpane-window-engine` to apply 2 suggestions)
+    Finished `release` profile [optimized] target(s) in 0.08s
+haohongfei2001-png/saytile@7c0df4728b113c17297a0cded20472de4ffc3337 | 130 files | sha256 f7879d82fc743c40f87d50992b99e03a5e5215f0947f3935530d56c1eda50c71 | verified cache
+haohongfei2001-png/Riftlet@51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f | 103 files | sha256 26e7c95bb0e2b8588adacd7e97943be93b3d53e1f9b5890b82f5f9f082e05d83 | verified cache
+{"version": "2.10.1", "sha256": "4c2e48a3e50ebcc2c88a58a4c7264a1a99c3c31857ce754357afb9cdb323022a", "framework": "/private/tmp/nearpane-0.0.2-acceptance/.build/update-runtime/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"}
+Building for debugging...
+[0/11] Write sources
+[1/11] Write swift-version--1AB21518FC5DEDBE.txt
+[3/5] Compiling NearpaneTrayTests TrayCaptureSessionTests.swift
+/private/tmp/nearpane-0.0.2-acceptance/Tests/NearpaneTrayTests/TrayCaptureSessionTests.swift:376:17: warning: 'windows' mutated after capture by sendable closure
+365 |     @Test func windowMovementKeepsItsIdentityAndUsesItsCurrentBounds() async throws {
+366 |         let initial = InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 100, y: 200, width: 400, height: 240))
+367 |         var windows = [initial]
+    |             `- note: variable defined here
+368 |         let f = try CaptureFixture(defaultMode: .window, windows: { windows })
+    |                                                                   | `- note: capturing use
+    |                                                                   `- note: variable captured by sendable closure
+369 |         try await f.open()
+370 |         f.controller.pointerDown(at: CGPoint(x: 200, y: 300))
+    :
+374 |         try await until { f.output.pending != nil }
+375 |         #expect(f.output.requests.first?.target.window == moved)
+376 |         windows = [.init(id: 41, ownerPID: 2026, rect: CGRect(x: 104, y: 204, width: 420, height: 250))]
+    |                 `- warning: 'windows' mutated after capture by sendable closure
+377 |         try f.output.finish(in: f.root)
+378 |         try await until { f.module.rows.count == 1 }
+
+/private/tmp/nearpane-0.0.2-acceptance/Tests/NearpaneTrayTests/TrayCaptureSessionTests.swift:390:17: warning: 'windows' mutated after capture by sendable closure
+384 |         let first = InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 100, y: 200, width: 400, height: 240))
+385 |         let second = InteractiveScreenshotWindow(id: 42, ownerPID: 2026, rect: CGRect(x: 250, y: 100, width: 400, height: 260))
+386 |         var windows = [first, second]
+    |             `- note: variable defined here
+387 |         let f = try CaptureFixture(defaultMode: .window, windows: { windows })
+    |                                                                   | `- note: capturing use
+    |                                                                   `- note: variable captured by sendable closure
+388 |         try await f.open()
+389 |         f.controller.pointerDown(at: CGPoint(x: 300, y: 250))
+390 |         windows = [second, first]
+    |                 `- warning: 'windows' mutated after capture by sendable closure
+391 |         f.controller.pointerUp(at: CGPoint(x: 300, y: 250))
+392 |         #expect(f.output.requests.isEmpty)
+[4/5] Emitting module NearpaneTrayTests
+[4/6] Write Objects.LinkFileList
+[5/6] Linking NearpanePackageTests
+Build complete! (17.07s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite TrayWarehouseTests started.
+◇ Suite TrayDomainTests started.
+◇ Suite TrayCaptureSessionTests started.
+◇ Suite CaptureConsentTests started.
+◇ Test deadlinesArePerImportAndSettingsRestartWakeDoNotDeleteOrResetThem() started.
+◇ Test screenshotPermissionRecoveryClearsOnlyItsOwnFeedback() started.
+◇ Test restartRestoresOnlyTheSelectedSystemFolderAndStopRevokesConsent() started.
+◇ Test archiveGroupsByLocalCaptureDayAndKeepsQueueOrderWithinEachSection() started.
+◇ Test firstUseDistinguishesMissingWrongAndUnreadableScreenshotLocations() started.
+◇ Test replacedOrRenamedDirectoryNeverInheritsPriorPickerConsent() started.
+◇ Test liveDirectoryChangePausesUntilOriginalPickerGrantCanBeRechecked() started.
+✔ Test replacedOrRenamedDirectoryNeverInheritsPriorPickerConsent() passed after 0.121 seconds.
+✔ Test archiveGroupsByLocalCaptureDayAndKeepsQueueOrderWithinEachSection() passed after 0.134 seconds.
+◇ Test archiveReadsEveryCaptureInSourceOrderWithoutTouchingQueueOrDrafts() started.
+✔ Test firstUseDistinguishesMissingWrongAndUnreadableScreenshotLocations() passed after 0.153 seconds.
+✔ Test liveDirectoryChangePausesUntilOriginalPickerGrantCanBeRechecked() passed after 0.160 seconds.
+✔ Test restartRestoresOnlyTheSelectedSystemFolderAndStopRevokesConsent() passed after 0.167 seconds.
+✔ Suite CaptureConsentTests passed after 0.167 seconds.
+✔ Test deadlinesArePerImportAndSettingsRestartWakeDoNotDeleteOrResetThem() passed after 0.169 seconds.
+◇ Test newestIsAdjacentToCameraAndEveryScreenshotExistsExactlyOnceForZeroThroughForty() started.
+✔ Test archiveReadsEveryCaptureInSourceOrderWithoutTouchingQueueOrDrafts() passed after 0.077 seconds.
+◇ Test disabledScreenshotLibraryReadsCopiesAndDragsWithoutStartingServices() started.
+✔ Test disabledScreenshotLibraryReadsCopiesAndDragsWithoutStartingServices() passed after 0.038 seconds.
+◇ Test archivePreviewReadsRegisteredPixelsAndRefusesReplacedOrLinkedMedia() started.
+✔ Test archivePreviewReadsRegisteredPixelsAndRefusesReplacedOrLinkedMedia() passed after 0.003 seconds.
+◇ Test chromeScriptRefusalIsDiagnosedOnlyAtTheGuardBeforeAnyInput() started.
+✔ Test chromeScriptRefusalIsDiagnosedOnlyAtTheGuardBeforeAnyInput() passed after 0.015 seconds.
+◇ Test oneStoreOwnsUnknownReconciliationRevivalRetryAndPositiveSwallow() started.
+✔ Test newestIsAdjacentToCameraAndEveryScreenshotExistsExactlyOnceForZeroThroughForty() passed after 0.151 seconds.
+◇ Test pixelAnchorSurvivesNewArrivalsAndExpiredLatestBlockWithoutPaging() started.
+✔ Test pixelAnchorSurvivesNewArrivalsAndExpiredLatestBlockWithoutPaging() passed after 0.001 seconds.
+◇ Test singleHistoricalImageKeepsItsSizeAndScrollPositionWhenTheEmptyBoardExpands() started.
+✔ Test singleHistoricalImageKeepsItsSizeAndScrollPositionWhenTheEmptyBoardExpands() passed after 0.001 seconds.
+◇ Test arrivalExpiryAndFeedbackPressureKeepTheHistoricalAnchorUntilTheUserScrolls() started.
+✔ Test screenshotPermissionRecoveryClearsOnlyItsOwnFeedback() passed after 0.456 seconds.
+◇ Test activeCoverFollowsNextModeWithoutChangingPendingShotOrFixedSlots() started.
+✔ Test oneStoreOwnsUnknownReconciliationRevivalRetryAndPositiveSwallow() passed after 0.204 seconds.
+◇ Test staleDraftAndCancelledPressNeverInput() started.
+2026-12-02 15:55:02.212 swiftpm-testing-helper[21498:36733127] Logging once: <NSCollectionViewFlowLayout: 0x74b4a98280> reported item LayoutAttributes with out-of-bounds indexPath <NSIndexPath: 0x8069a7c025d54f74> {length = 2, path = 0 - 18} (numberOfSections=1, numberOfItemsInSection[0]=18; ignoring them: <NSCollectionViewLayoutAttributes: 0x74b48c8b00> index path: (<NSIndexPath: 0x8069a7c025d54f74> {length = 2, path = 0 - 18}); frame = (6 604; 111 63); 
+✔ Test staleDraftAndCancelledPressNeverInput() passed after 0.025 seconds.
+◇ Test revokedAutomationBetweenPressAndTransferRetainsTheQueueWithoutReplay() started.
+✔ Test activeCoverFollowsNextModeWithoutChangingPendingShotOrFixedSlots() passed after 0.055 seconds.
+◇ Test cancelDiscardsLateOutputWithoutEndingTheNextSession() started.
+✔ Test revokedAutomationBetweenPressAndTransferRetainsTheQueueWithoutReplay() passed after 0.024 seconds.
+◇ Test hideAndShowWhileDraftResolutionIsPendingCannotReplayTheClick() started.
+✔ Test arrivalExpiryAndFeedbackPressureKeepTheHistoricalAnchorUntilTheUserScrolls() passed after 0.223 seconds.
+◇ Test activeCaptureShowsTheWholeCancelCellWhenOnlyOneContentRowFits() started.
+✔ Test activeCaptureShowsTheWholeCancelCellWhenOnlyOneContentRowFits() passed after 0.002 seconds.
+◇ Test remountAfterFullscreenCollapseRestoresTheSameHistoryImageAndOffset() started.
+✔ Test remountAfterFullscreenCollapseRestoresTheSameHistoryImageAndOffset() passed after 0.020 seconds.
+◇ Test moreThanThreeFilesRemainReachableWithoutAdoptingScreenshotExpiry() started.
+✔ Test hideAndShowWhileDraftResolutionIsPendingCannotReplayTheClick() passed after 0.047 seconds.
+◇ Test explicitConnectionRecoversAnInterruptedImportOnceWithoutAnyExternalInput() started.
+✔ Test explicitConnectionRecoversAnInterruptedImportOnceWithoutAnyExternalInput() passed after 0.041 seconds.
+◇ Test existingLibraryRejectsMissingBusyAndWrongFormatWithoutCreatingAQueue() started.
+✔ Test existingLibraryRejectsMissingBusyAndWrongFormatWithoutCreatingAQueue() passed after 0.003 seconds.
+◇ Test independentProcessHoldingTheRiftletLockIsRejectedBeforeAnyProductionFormatWrite() started.
+✔ Test cancelDiscardsLateOutputWithoutEndingTheNextSession() passed after 0.373 seconds.
+◇ Test exitDuringCountdownPreventsExposureAndPreservesSavedDefault() started.
+✔ Test independentProcessHoldingTheRiftletLockIsRejectedBeforeAnyProductionFormatWrite() passed after 0.279 seconds.
+◇ Test reopenWaitsForAnEarlierConnectionAndItsAdmittedWorkToReleaseOwnership() started.
+✔ Test reopenWaitsForAnEarlierConnectionAndItsAdmittedWorkToReleaseOwnership() passed after 0.009 seconds.
+◇ Test actualFolderWatcherImportsOnlyTaggedNewScreenshotIntoTheOriginalStore() started.
+✔ Test moreThanThreeFilesRemainReachableWithoutAdoptingScreenshotExpiry() passed after 0.352 seconds.
+◇ Test nativeWarehouseCellDoesNotActivateThePanelBeforePinningTheBrowserDraft() started.
+✔ Test exitDuringCountdownPreventsExposureAndPreservesSavedDefault() passed after 0.037 seconds.
+◇ Test passiveDismissalAndExpiryKeepTheActiveCancelTarget() started.
+✔ Test nativeWarehouseCellDoesNotActivateThePanelBeforePinningTheBrowserDraft() passed after 0.013 seconds.
+◇ Test systemScrollerPreferenceCannotConsumeTheSecondColumn() started.
+✔ Test systemScrollerPreferenceCannotConsumeTheSecondColumn() passed after 0.005 seconds.
+◇ Test savedDurationsAndExplicitOffSurviveWithoutOverwritingLegacyOrUnreadableSettings() started.
+✔ Test savedDurationsAndExplicitOffSurviveWithoutOverwritingLegacyOrUnreadableSettings() passed after 0.006 seconds.
+✔ Suite TrayWarehouseTests passed after 0.948 seconds.
+✔ Test passiveDismissalAndExpiryKeepTheActiveCancelTarget() passed after 0.150 seconds.
+◇ Test cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel() started.
+✔ Test cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel() passed after 0.279 seconds.
+◇ Test overlappingBoardAndRailMountsShareTheOriginalPanelLevelUntilBothDetach() started.
+✔ Test overlappingBoardAndRailMountsShareTheOriginalPanelLevelUntilBothDetach() passed after 0.009 seconds.
+◇ Test windowMovementKeepsItsIdentityAndUsesItsCurrentBounds() started.
+✔ Test actualFolderWatcherImportsOnlyTaggedNewScreenshotIntoTheOriginalStore() passed after 0.561 seconds.
+◇ Test disconnectKeepsQueueExclusiveUntilTheDirectoryImportFinishes() started.
+✔ Test windowMovementKeepsItsIdentityAndUsesItsCurrentBounds() passed after 0.121 seconds.
+◇ Test overlappingWindowsOfOneAppNeverSubstituteAChangedFrontWindow() started.
+✔ Test overlappingWindowsOfOneAppNeverSubstituteAChangedFrontWindow() passed after 0.113 seconds.
+◇ Test windowIDReusedByAnotherProcessCannotAdmitALateImage() started.
+✔ Test windowIDReusedByAnotherProcessCawarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+nnotAdmitALateImage() passed after 0.098 seconds.
+✔ Suite TrayCaptureSessionTests passed after 1.698 seconds.
+✔ Test disconnectKeepsQueueExclusiveUntilTheDirectoryImportFinishes() passed after 0.499 seconds.
+◇ Test unsupportedScreenshotReportsTheFileIssueAndKeepsTheDirectoryWatch() started.
+✔ Test unsupportedScreenshotReportsTheFileIssueAndKeepsTheDirectoryWatch() passed after 0.396 seconds.
+◇ Test stopWaitsForTheOriginalPhasedAppendButDoesNotReplayDurableUnknown() started.
+✔ Test stopWaitsForTheOriginalPhasedAppendButDoesNotReplayDurableUnknown() passed after 0.327 seconds.
+◇ Test realImporterAndThumbnailUseSameExistingLibraryAndPreserveMediaAcrossReconnect() started.
+✔ Test realImporterAndThumbnailUseSameExistingLibraryAndPreserveMediaAcrossReconnect() passed after 0.026 seconds.
+◇ Test explicitCancelWaitsForTheChildButNeverImportsItsLateSuccessfulOutput() started.
+✔ Test explicitCancelWaitsForTheChildButNeverImportsItsLateSuccessfulOutput() passed after 0.025 seconds.
+◇ Test systemCaptureUsesUniqueWritableNamesAndRejectsMissingOutputEvenOnZeroExit() started.
+✔ Test systemCaptureUsesUniqueWritableNamesAndRejectsMissingOutputEvenOnZeroExit() passed after 0.010 seconds.
+◇ Test captureLaunchFailureAndUserCancellationReleaseExactlyOneJob() started.
+✔ Test captureLaunchFailureAndUserCancellationReleaseExactlyOneJob() passed after 0.008 seconds.
+◇ Test successfulChildDrainsOnlyAfterDelayedImportCallbackAndIgnoresDuplicateExit() started.
+✔ Test successfulChildDrainsOnlyAfterDelayedImportCallbackAndIgnoresDuplicateExit() passed after 0.021 seconds.
+◇ Test disconnectAndImmediateReconnectWaitForTheActualChildExit() started.
+✔ Test disconnectAndImmediateReconnectWaitForTheActualChildExit() passed after 0.012 seconds.
+◇ Test normalClickShowsDomainReceiptAndRestartOnlyReadsTheSelectedAsset() started.
+✔ Test normalClickShowsDomainReceiptAndRestartOnlyReadsTheSelectedAsset() passed after 0.077 seconds.
+◇ Test captureSupersedesPendingAttachmentPresentationWithoutLosingItsResult(_:) started.
+◇ Test case passing 1 argument delayed → .target to captureSupersedesPendingAttachmentPresentationWithoutLosingItsResult(_:) started.
+◇ Test case passing 1 argument delayed → .receipt to captureSupersedesPendingAttachmentPresentationWithoutLosingItsResult(_:) started.
+◇ Test case passing 1 argument delayed → .targetFailure to captureSupersedesPendingAttachmentPresentationWithoutLosingItsResult(_:) started.
+✔ Test captureSupersedesPendingAttachmentPresentationWithoutLosingItsResult(_:) with 3 test cases passed after 0.046 seconds.
+◇ Test attachmentSettingsRequestsSystemConsentOnlyAfterAnUndecidedPassiveCheck() started.
+✔ Test attachmentSettingsRequestsSystemConsentOnlyAfterAnUndecidedPassiveCheck() passed after 0.001 seconds.
+◇ Test browserAvailabilityAndSystemConsentRemainDistinctAcrossRestart() started.
+✔ Test browserAvailabilityAndSystemConsentRemainDistinctAcrossRestart() passed after 0.015 seconds.
+◇ Test aLatePermissionReplyCannotReenableAttachmentsAfterExplicitDisable() started.
+✔ Test aLatePermissionReplyCannotReenableAttachmentsAfterExplicitDisable() passed after 0.009 seconds.
+◇ Test revokedAutomationAtMouseDownRefusesHeldAndSubsequentClicksUntilExplicitRecheck() started.
+✔ Test revokedAutomationAtMouseDownRefusesHeldAndSubsequentClicksUntilExplicitRecheck() passed after 0.009 seconds.
+◇ Test disconnectOrRevocationCannotFinishAHeldProductClick() started.
+✔ Test disconnectOrRevocationCannotFinishAHeldProductClick() passed after 0.011 seconds.
+✔ Suite TrayDomainTests passed after 2.971 seconds.
+✔ Test run with 55 tests in 4 suites passed after 2.972 seconds.

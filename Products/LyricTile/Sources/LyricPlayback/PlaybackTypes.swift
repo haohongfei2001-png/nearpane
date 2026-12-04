@@ -84,7 +84,7 @@ public enum PlaybackError: Error, LocalizedError, Sendable, Equatable {
     public var errorDescription: String? {
         switch self {
         case .unavailable(let message): message
-        case .authorizationDenied: LyricLocalization.text("请在系统设置的“隐私与安全性 → 自动化”允许 LyricTile 连接播放器。", "Allow LyricTile to connect to your player in System Settings → Privacy & Security → Automation.")
+        case .authorizationDenied: LyricLocalization.text("请在系统设置的“隐私与安全性 → 自动化”允许 \(Self.authorizationAppName) 连接播放器。", "Allow \(Self.authorizationAppName) to connect to your player in System Settings → Privacy & Security → Automation.")
         case .playerExited: LyricLocalization.text("播放器已退出。", "The player has quit.")
         case .selectionChanged: LyricLocalization.text("歌曲或播放来源已改变，请重试。", "The track or playback source has changed. Try again.")
         case .unsupported: LyricLocalization.text("当前播放器或歌曲不提供此项控制。", "This control is unavailable for the current player or track.")
@@ -96,6 +96,9 @@ public enum PlaybackError: Error, LocalizedError, Sendable, Equatable {
         case .timeout: LyricLocalization.text("播放器没有及时响应。", "The player did not respond in time.")
         case .notConfirmed(let reason): LyricLocalization.text("尚未确认操作结果：\(reason)", "The action could not be confirmed: \(reason)")
         }
+    }
+    private static var authorizationAppName: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String == "Nearpane" ? "Nearpane" : "LyricTile"
     }
 }
 

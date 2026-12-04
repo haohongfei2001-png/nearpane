@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "scope": "Named diagnostic excerpt; original complete receipts retain FAIL on authorized Mac",
+  "sourceCommit": "9270aa5dcecb080335f85ca859dfd6bc51da2e01",
+  "nativeStatus": "FAIL",
+  "nativeCheckCount": 105,
+  "nativePassedCount": 103,
+  "nativeFailureCheck": {
+    "detail": {
+      "captureSelection": "idle",
+      "emptyDesktopDisplayIDs": [],
+      "emptyDesktopProofPresent": true,
+      "fixtureFullscreenSet": false,
+      "missionControl": "ordinary",
+      "missionControlEvidence": "signedDockAXListWithoutMC",
+      "observation": "unknown",
+      "ordinaryPanelVisible": false,
+      "ownedTarget": {
+        "activationPolicy": 0,
+        "bundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+        "bundleIsApplication": true,
+        "display": "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+        "hostRunningApplicationBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+        "nativeFullscreen": false,
+        "phase": "ordinary-hidden",
+        "pid": 7058,
+        "selfRunningApplicationBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+        "sourceRevision": "9270aa5dcecb080335f85ca859dfd6bc51da2e01",
+        "windowNumber": 132983
+      },
+      "provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
+      "snapshot": {
+        "accessibility": "available",
+        "emptyDesktopDiagnostic": {
+          "reasons": {
+            "blockingSurfaceCount": "1",
+            "comparison": "rawInventoriesMatch",
+            "first.rowCount": "4",
+            "first.status": "complete",
+            "readerGate": "eligible",
+            "second.rowCount": "4",
+            "second.status": "complete"
+          },
+          "surfaces": [
+            {
+              "alpha": 1,
+              "displayID": "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+              "frame": {
+                "height": 956,
+                "width": 1470,
+                "x": 0,
+                "y": 0
+              },
+              "index": 3,
+              "layer": 24,
+              "number": 127760,
+              "pid": 13874,
+              "read": "both",
+              "reason": "coveringNonzeroLayer"
+            }
+          ],
+          "truncated": false
+        },
+        "freshness": "fresh",
+        "nativeFresh": true,
+        "population": "workWindows",
+        "revision": 71,
+        "sampleAge": 0.32933091651648283,
+        "sampleDuration": 0.014064291724935174,
+        "spaces": "disabled",
+        "structurallyValid": true,
+        "targetDisplayWindowCount": 0,
+        "targetWindowInWorkInventory": false,
+        "topologyConsistent": true,
+        "windowCount": 0,
+        "windowEvidence": [],
+        "windowEvidenceTruncated": false,
+        "windowLimitReached": false
+      },
+      "trayIssue": "none"
+    },
+    "name": "timeout-native-exit-restores-empty-desktop",
+    "passed": false
+  },
+  "temporaryVisibilityRestoration": {
+    "requested": 9,
+    "allSurvivingVisible": true
+  },
+  "menuDiagnostic": {
+    "boundedMenuOnly": true,
+    "error": "An unauthenticated front surface intersects the small status-button rectangle",
+    "nativeSurface": {
+      "accessibilityFrame": "{{839, 927.5}, {24, 24}}",
+      "appKitProxyWindowNumber": 4294967296,
+      "buttonScreenFrame": "{{839, 927.5}, {24, 24}}",
+      "convertedProxyFrame": "{{840, 928.5}, {22, 22}}",
+      "frameSource": "NSStatusBarButton.accessibilityFrame",
+      "menuOwnerPID": 421,
+      "menuQuartzBounds": "{{0, 0}, {1470, 33}}",
+      "menuWindowID": 131052,
+      "qualification": "Same NSStatusItem/button and stable native geometry; authenticated menu-strip coverage. Actual glyph identity is separately required; isVisible may remain true when the menu bar has no room for this item.",
+      "quartzCaptureRect": "{{839, 4}, {24, 25}}"
+    },
+    "privacyObstruction": {
+      "alpha": 1,
+      "isCursorLayer": false,
+      "isHostPID": false,
+      "isMenuOrStatusLayer": true,
+      "isObservedCoveringMenuWindow": false,
+      "layer": 24,
+      "onScreen": true,
+      "ownerPID": 13874,
+      "pointerAppKit": "{80, 940}",
+      "pointerQuartz": "{80, 16}",
+      "quartzBounds": "{{0, 0}, {1470, 956}}",
+      "quartzCaptureRect": "{{839, 4}, {24, 25}}",
+      "sharing": 1,
+      "windowID": 127760,
+      "windowTitlesRecorded": false
+    },
+    "qualification": "UNQUALIFIED",
+    "rawImage": "removed: identity/privacy/geometry unconfirmed",
+    "schema": 1,
+    "scope": "Bounded native status-button crop; current production glyph must be present before qualification",
+    "status": "FAIL"
+  },
+  "originalFiles": {
+    "native-9270aa5d/receipt.json": {
+      "bytes": 108598,
+      "sha256": "3ba70a3c4cf07a1ed258b6c68903003d89069a0e6c5499bc127aae6af863bdba"
+    },
+    "native-9270aa5d/runner.json": {
+      "bytes": 838,
+      "sha256": "a39a80fae6f9b6f2ef9792682ea541c71eff2844398b70e38a73a713697e5b55"
+    },
+    "native-9270aa5d/empty-desktop-restoration.json": {
+      "bytes": 4791,
+      "sha256": "44d2cb8b73383ce19fa3c2baeec2ee3a3d2909ff39007e8c830d3a73c933acc3"
+    },
+    "menu-9270aa5d/menu-receipt.json": {
+      "bytes": 1047,
+      "sha256": "0edc72a4a2dedf1374c2986812ec259cffe1ef801a3a3470cc8c6164a105286f"
+    },
+    "menu-9270aa5d/runner.json": {
+      "bytes": 581,
+      "sha256": "5fd7faf59811b114fc597ccaa97dabc2b5dc22e451c0c443154cd10e5c59b80b"
+    },
+    "menu-9270aa5d/visual-menu-icon-diagnostic.json": {
+      "bytes": 1544,
+      "sha256": "22f00783b70685eb253ced596e1560749f5b0ea49a9f5baa349c07393d526be7"
+    }
+  }
+}

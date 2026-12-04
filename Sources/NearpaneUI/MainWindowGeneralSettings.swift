@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import NearpaneCore
 import ServiceManagement
 import SwiftUI
@@ -78,30 +79,44 @@ struct MainWindowGeneralSettings: View {
 
 struct PublicBoundarySettings: View {
     let boundary: PublicBoundaryAvoidance
+    var includesFullscreenAccess = false
+    var showsBehaviorToggle = true
+    @ViewState private var accessibilityTrusted = AXIsProcessTrusted()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("窗口避让").font(.system(size: 12, weight: .semibold))
-            Toggle("为 Nearpane 留出桌面边缘", isOn: Binding(get: { boundary.enabled }, set: { value in boundary.setEnabled(value) }))
-                .toggleStyle(.switch).controlSize(.small)
-                .accessibilityIdentifier("settings-public-boundary-enabled")
-            Text("需要辅助功能权限来调整普通窗口的位置与大小。关闭时会恢复 Nearpane 调整过且未被你另行移动的窗口。音乐和截图收录不需要这项权限。")
+            Text(includesFullscreenAccess ? "辅助功能与窗口避让" : "窗口避让").font(.system(size: 12, weight: .semibold))
+            if showsBehaviorToggle {
+                Toggle("为 Nearpane 留出桌面边缘", isOn: Binding(get: { boundary.enabled }, set: { value in boundary.setEnabled(value) }))
+                    .toggleStyle(.switch).controlSize(.small)
+                    .accessibilityIdentifier("settings-public-boundary-enabled")
+            }
+            Text(includesFullscreenAccess
+                ? "辅助功能权限用于窗口避让和识别原生全屏。精简侧栏只读取全屏状态，不移动全屏窗口；关闭避让功能仍可使用精简侧栏。音乐播放与截图收录本身不需要此权限。"
+                : "需要辅助功能权限来调整普通窗口的位置与大小。关闭时会恢复 Nearpane 调整过且未被你另行移动的窗口。音乐和截图收录不需要这项权限。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(boundary.status).font(.callout).foregroundStyle(.secondary)
                 .accessibilityIdentifier("settings-public-boundary-status")
-            if boundary.needsPermission || boundary.pendingRecoveryCount > 0 {
+            if boundary.needsPermission || (includesFullscreenAccess && !accessibilityTrusted) {
                 HStack {
-                    Button("允许调整窗口…") { boundary.requestPermission() }
+                    Button(includesFullscreenAccess ? "允许辅助功能…" : "允许调整窗口…") {
+                        boundary.requestPermission()
+                        accessibilityTrusted = AXIsProcessTrusted()
+                    }
                         .accessibilityIdentifier("settings-public-boundary-authorize")
                     Button("打开辅助功能设置…") { boundary.openPermissionSettings() }
                 }
                 Text("允许后 Nearpane 会自动检查权限；若仍未生效，请重新打开 Nearpane。也可以暂不授权。")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if boundary.pendingRecoveryCount > 0 {
-                Text("还有 \(boundary.pendingRecoveryCount) 个窗口等待恢复。请恢复权限或退出目标窗口的全屏状态，再重试退出 Nearpane。")
+            if boundary.pendingRecoveryCount > 0 && (boundary.recoveringAfterQuit || !boundary.enabled) {
+                Text("还有 \(boundary.pendingRecoveryCount) 个窗口等待恢复，恢复记录已保留。请按上方状态处理后重试退出。")
                     .font(.callout)
             }
+        }
+        .onAppear { accessibilityTrusted = AXIsProcessTrusted() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            accessibilityTrusted = AXIsProcessTrusted()
         }
     }
 }

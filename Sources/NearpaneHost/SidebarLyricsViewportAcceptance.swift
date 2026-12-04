@@ -49,8 +49,16 @@ enum SidebarLyricsViewportAcceptance {
         content.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
         let viewport = panel.convertToScreen(clip.convert(clip.bounds, to: nil))
         let after = accessibility(in: panel, around: clip)
+        let identifiedProgress = after.filter { $0.role == "AXSlider" && $0.identifier == "lyric-track-position" }
+        // macOS 26 may expose AX wrappers without SwiftUI's metadata or an
+        // NSView ancestry. This read-only spatial check requires the unique
+        // slider inside the already-verified lyric viewport; it dispatches no
+        // control action and retains every native-scroll and geometry check.
+        let progressCandidates = identifiedProgress.isEmpty
+            ? after.filter { $0.role == "AXSlider" && viewport.insetBy(dx: -1, dy: -1).contains($0.frame) }
+            : identifiedProgress
         guard let playback = after.first(where: { $0.identifier == "lyric-playback-toggle" && $0.role == "AXButton" }),
-              let progress = after.first(where: { $0.role == "AXSlider" && ["歌曲进度", "Track position"].contains($0.label) }),
+              progressCandidates.count == 1, let progress = progressCandidates.first,
               viewport.insetBy(dx: -1, dy: -1).contains(playback.frame),
               viewport.insetBy(dx: -1, dy: -1).contains(progress.frame),
               playback.frame.width >= 29 && playback.frame.height >= 29,
@@ -61,7 +69,10 @@ enum SidebarLyricsViewportAcceptance {
               !modules.lyricsVerificationOwnsSession else {
             let observed = after.filter { $0.identifier == "lyric-playback-toggle" || $0.role == "AXSlider" }.map(\.json)
             try save(["passed": false, "viewport": NSStringFromRect(viewport), "controls": observed,
-                      "clipBounds": NSStringFromRect(clip.bounds), "documentBounds": NSStringFromRect(document.bounds)],
+                      "clipBounds": NSStringFromRect(clip.bounds), "documentBounds": NSStringFromRect(document.bounds),
+                      "beforeOrigin": NSStringFromPoint(originalOrigin), "nativeWheelDispatches": dispatches,
+                      "panelFrameUnchanged": panel.frame == beforePanel, "matureContentSizeUnchanged": document.bounds.size == contentSize,
+                      "realPlayerSessionOwned": modules.lyricsVerificationOwnsSession],
                      to: output.appendingPathComponent(name + ".json"))
             throw Failure("Playback and progress did not become fully visible through the lyric board's native wheel scroll.")
         }

@@ -1,9 +1,22 @@
 import Foundation
 
 public enum FullscreenToolKind: String, CaseIterable, Sendable {
-    case workspace
-    // Retained for source compatibility with earlier presentation receipts.
-    case voice, capture
+    case workspace, voice, capture, lyrics, notes, clock
+
+    public var moduleID: String? {
+        switch self {
+        case .workspace: nil
+        case .voice: BuiltinCatalog.voice
+        case .capture: BuiltinCatalog.screenshots
+        case .lyrics: BuiltinCatalog.lyrics
+        case .notes: BuiltinCatalog.memo
+        case .clock: BuiltinCatalog.clock
+        }
+    }
+    public init?(moduleID: String) {
+        guard let kind = Self.allCases.first(where: { $0.moduleID == moduleID }) else { return nil }
+        self = kind
+    }
 }
 public enum FullscreenStripCorner: String, Codable, CaseIterable, Sendable {
     case topLeft, topRight, bottomLeft, bottomRight
@@ -12,24 +25,57 @@ public enum FullscreenStripCorner: String, Codable, CaseIterable, Sendable {
     var top: Bool { self == .topLeft || self == .topRight }
 }
 
-/// Stored per display. Expansion is a transient user gesture and is never restored on launch.
+/// Stored per display. Expansion is transient; explicit historical opt-outs survive updates.
 public struct FullscreenToolSettings: Codable, Equatable, Sendable {
-    public var enabled = false
-    /// Legacy preferences remain decodable, but module visibility now follows the
-    /// one Host registry. They no longer select a second fullscreen module set.
+    public var enabled: Bool
+    /// The unshipped voice preference cannot disable the released tools.
     public var voice = true
+    /// Historical capture opt-outs migrate to the one fullscreen switch, not a second module set.
     public var capture = true
+    /// Retained alignment preference: top/bottom on a side, left/right on a horizontal edge.
     public var corner: FullscreenStripCorner = .topRight
-    public init() {}
+    public init(enabled: Bool = true) { self.enabled = enabled }
 
-    public func allows(_ kind: FullscreenToolKind) -> Bool {
-        enabled
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        voice = try values.decodeIfPresent(Bool.self, forKey: .voice) ?? true
+        let savedCapture = try values.decodeIfPresent(Bool.self, forKey: .capture)
+        capture = savedCapture ?? true
+        // Even though 0.0.1 no longer exposed this switch, a recorded false is
+        // an explicit earlier opt-out. Preserve that intent by leaving fullscreen
+        // tools off. Missing capture and legacy voice=false do not disable them.
+        if savedCapture == false { enabled = false }
+        corner = try values.decodeIfPresent(FullscreenStripCorner.self, forKey: .corner) ?? .topRight
+    }
+    /// An explicit choice of the current unified switch supersedes the retired
+    /// capture opt-out. Preserve unrelated historical fields for a rollback.
+    public mutating func setEnabledByUser(_ value: Bool) {
+        enabled = value
+        if value { capture = true }
+    }
+    public func allows(_ kind: FullscreenToolKind) -> Bool { enabled }
+}
+
+/// V2.4: fixed controls, neutral glass, no scale-down to fit more modules.
+public enum FullscreenRailMetrics {
+    public static let thickness = 44.0
+    public static let controlSide = 32.0
+    public static let padding = 6.0
+    public static let gap = 6.0
+    public static let edgeInset = 6.0
+    public static let cornerRadius = 14.0
+    public static let transitionDuration = 0.18
+
+    public static func naturalLength(count: Int) -> Double {
+        guard count > 0 else { return 0 }
+        return padding * 2 + Double(count) * controlSide + Double(count - 1) * gap
     }
 }
 
-/// Uses the exact shared sidebar composition, without Spaces or new domain instances.
+/// Uses the exact shared sidebar composition in the selected orientation, without Spaces.
 public struct FullscreenWorkspaceLayout: Equatable, Sendable {
-    public static let headerHeight = 32.0
+    public static let headerHeight = FullscreenRailMetrics.thickness
     public let width: Double
     public let height: Double
     public let content: SurfaceLayout
@@ -42,49 +88,83 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                  notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                  usage: SidebarUsageState = .init()) {
         guard screen.visibleFrame.geometry.isValid else { return nil }
-        let width = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)
-        let maximum = min(720, screen.visibleFrame.height - 16)
-        guard width > 0, maximum > Self.headerHeight else { return nil }
+        let edge = settings.edge ?? .right
+        let horizontal = edge.isHorizontal
+        let availableWidth = screen.visibleFrame.width - 2 * FullscreenRailMetrics.edgeInset
+        let availableHeight = screen.visibleFrame.height - 2 * FullscreenRailMetrics.edgeInset
+        guard availableWidth >= FullscreenRailMetrics.thickness,
+              availableHeight > Self.headerHeight else { return nil }
+        let thickness = horizontal
+            ? min(WorkbenchVisualPolicy.height(in: screen.visibleFrame.height, settings: settings), availableHeight - Self.headerHeight)
+            : WorkbenchVisualPolicy.width(in: availableWidth, settings: settings)
+        let maximum = horizontal ? availableWidth : min(720, availableHeight) - Self.headerHeight
         let order = enabledModuleIDs.filter { $0 != BuiltinCatalog.desktop }
-        func compose(_ height: Double) -> SurfaceLayout {
-            LayoutComposer.compose(width: width, height: height, pinnedCount: pinnedCount,
-                expanded: expandedSample, settings: settings, content: .toolsOnly,
+        func compose(_ length: Double) -> SurfaceLayout {
+            LayoutComposer.compose(width: horizontal ? length : thickness, height: horizontal ? thickness : length,
+                pinnedCount: pinnedCount, expanded: expandedSample, settings: settings, content: .toolsOnly,
                 voiceEnabled: order.contains(BuiltinCatalog.voice), trayEnabled: order.contains(BuiltinCatalog.screenshots),
                 referenceHeight: screen.visibleFrame.height, voiceCompact: voiceCompact,
                 trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
                 notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: order,
-                edge: .right, spaceCount: 0, usage: usage)
+                edge: edge, spaceCount: 0, usage: usage)
         }
-        let initial = compose(maximum - Self.headerHeight)
+        let initial = compose(maximum)
         guard initial.voice.height > 0 || initial.screenshots.height > 0 ||
                 initial.additionalTools.values.contains(where: { $0.height > 0 }) || initial.moduleRail != nil else { return nil }
-        let height = min(maximum, initial.contentHeight + Self.headerHeight)
-        let content = compose(height - Self.headerHeight)
+        let length = min(maximum, horizontal ? initial.contentWidth : initial.contentHeight)
+        let content = compose(length)
         var seen = Set<String>()
         self.visibleModuleIDs = order.filter { seen.insert($0).inserted && content.frame(for: $0) != nil }
-        self.width = width; self.height = height; self.content = content
+        self.width = horizontal ? length : thickness
+        self.height = (horizontal ? thickness : length) + Self.headerHeight
+        self.content = content
     }
 }
 
 public extension DisplaySettings {
-    /// Inputs and result are AppKit screen coordinates. Store only the user's display-local anchor.
+    /// Screen coordinates, anchored on the same edge in both states. Retired free-floating
+    /// toolAnchor data is preserved in the profile but cannot detach the expanded sidebar.
     func fullscreenToolFrame(on screen: ScreenGeometry, expanded: Bool, count: Int,
                              confirmedControls: [SurfaceRect] = [], workspace: FullscreenWorkspaceLayout? = nil) -> SurfaceRect? {
         guard fullscreenTools.enabled, count > 0 else { return nil }
-        let safe = screen.visibleFrame
-        let width = expanded ? (workspace?.width ?? 136) : 104
-        let height = expanded ? (workspace?.height ?? 34) : 28
+        let visible = screen.visibleFrame, inset = FullscreenRailMetrics.edgeInset
+        let safe = SurfaceRect(x: visible.x + inset, y: visible.y + inset,
+                               width: visible.width - 2 * inset, height: visible.height - 2 * inset)
+        guard safe.geometry.isValid else { return nil }
+        let edge = edge ?? .right
+        let horizontal = edge.isHorizontal
+        let length = min(FullscreenRailMetrics.naturalLength(count: count), horizontal ? safe.width : safe.height)
+        let width = expanded ? (workspace?.width ?? 220) : (horizontal ? length : FullscreenRailMetrics.thickness)
+        let height = expanded ? (workspace?.height ?? 96) : (horizontal ? FullscreenRailMetrics.thickness : length)
+        guard width <= safe.width, height <= safe.height else { return nil }
         let corner = fullscreenTools.corner
-        var proposed = SurfaceRect(x: corner.left ? safe.x + 8 : safe.x + safe.width - width - 8,
-                                   y: corner.top ? safe.y + safe.height - height - 8 : safe.y + 8,
-                                   width: width, height: height)
-        if expanded, let anchor = toolAnchor?.anchor {
-            proposed.x = screen.frame.x + anchor.x
-            proposed.y = screen.frame.y + anchor.y
+        let x: Double
+        let y: Double
+        if horizontal {
+            x = corner.left ? safe.x : safe.x + safe.width - width
+            y = edge == .top ? safe.y + safe.height - height : safe.y
+        } else {
+            x = edge == .left ? safe.x : safe.x + safe.width - width
+            y = corner.top ? safe.y + safe.height - height : safe.y
         }
-        return FloatingToolSurface(anchor: proposed).placement(safe: safe, confirmedControls: confirmedControls)
+        let proposed = SurfaceRect(x: x, y: y, width: width, height: height)
+        // Avoid a notch or confirmed system control by sliding along this same edge.
+        // Never turn an obstruction into an independently positioned floating board.
+        let obstacles = confirmedControls.compactMap { $0.geometry.intersection(safe.geometry) }
+        let lower = horizontal ? safe.x : safe.y
+        let upper = horizontal ? safe.x + safe.width - width : safe.y + safe.height - height
+        let desired = horizontal ? proposed.x : proposed.y
+        let candidates = [desired, lower, upper] + obstacles.flatMap {
+            horizontal ? [$0.x - width, $0.maxX] : [$0.y - height, $0.maxY]
+        }
+        return candidates.map { min(upper, max(lower, $0)) }.sorted { abs($0 - desired) < abs($1 - desired) }
+            .map { value in
+                SurfaceRect(x: horizontal ? value : proposed.x, y: horizontal ? proposed.y : value,
+                            width: width, height: height)
+            }.first { candidate in obstacles.allSatisfy { $0.intersection(candidate.geometry) == nil } }
     }
 
+    /// Compatibility for archived receipts only. The V2.4 UI has no independent drag surface.
     mutating func saveFullscreenToolFrame(_ frame: SurfaceRect, on screen: ScreenGeometry) {
         guard frame.geometry.isValid, screen.frame.geometry.isValid,
               screen.visibleFrame.geometry.intersection(frame.geometry) == frame.geometry else { return }

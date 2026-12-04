@@ -1,0 +1,96 @@
+{
+  "status": "PASS_SCOPED_NATIVE_MENU_AND_MODULE_NAVIGATION",
+  "releaseDecision": "HOLD",
+  "sourceRevision": "c5beef23271085d1608b7901da2d30a40e24465e",
+  "hostSHA256": "f68a56f241eb4651ee6321365e11f999b288afbb6e7fd5ae25f2a26d45d8f727",
+  "version": "0.0.2",
+  "build": 107,
+  "pid": 18253,
+  "birth": 1796144460164171,
+  "liveCDHash": "468ffd4466cb6fb7aeacf24f9d088b4e587bed37",
+  "originalDeveloperIDApp": true,
+  "acceptanceFlags": [],
+  "menuWindow": 133178,
+  "mainWindowBeforeAndAfter": 133175,
+  "observedMainWindowCountAfter": 1,
+  "systemOverflowRestored": true,
+  "manualReview": [
+    "Exact n-and-rail glyph visible after the real system overflow control was clicked",
+    "Native menu text, separators and all consumer entries readable without clipping",
+    "Actual Modules menu action opens the existing module-management window",
+    "No public experiment menu entries exposed"
+  ],
+  "limitations": [
+    "One macOS 27.0 screen and actual system appearance",
+    "AXPress on the status item returned -25204; independent WindowServer ownership, menu pixels and subsequent successful native menu action establish the observed result",
+    "Only Modules navigation performed; other menu actions are not individually qualified here",
+    "Original negative visual attempts remain unchanged; full private menu strips were not copied"
+  ],
+  "files": [
+    {
+      "path": "menu-glyph-native.png",
+      "bytes": 8380,
+      "sha256": "811eb5bf7f0a4651043151e9dba5432192b23acb19f41d16f46bd67b11a76438"
+    },
+    {
+      "path": "menu-glyph-before.json",
+      "bytes": 296,
+      "sha256": "5c06566dd1a4e45916caa65d148ec8cd352c8b62ddedff359c4d1c576a054bd2"
+    },
+    {
+      "path": "menu-glyph-after.json",
+      "bytes": 296,
+      "sha256": "5c06566dd1a4e45916caa65d148ec8cd352c8b62ddedff359c4d1c576a054bd2"
+    },
+    {
+      "path": "menu-open.png",
+      "bytes": 32648,
+      "sha256": "3c609bb65187abbed54e12f8e1146b6b1c35a0809a9d546dea6ae3f48b0bf7a4"
+    },
+    {
+      "path": "menu-open-items.json",
+      "bytes": 1438,
+      "sha256": "a282462e86301386ae839916b4e843a25aef87b145fa4471997a0778f3fadbf2"
+    },
+    {
+      "path": "menu-modules-action.json",
+      "bytes": 1454,
+      "sha256": "1891a2f108f3342cd10d9871c426fdfba2261ed3586d15b8698bfe6b90d1c0fe"
+    },
+    {
+      "path": "menu-modules-business-result.json",
+      "bytes": 10971,
+      "sha256": "fd888efd34ab8f98560f4f5635f46c40d61b5ac30dcf5874b13028036a787e3f"
+    },
+    {
+      "path": "menu-after-navigation-windows.json",
+      "bytes": 656,
+      "sha256": "fc542306fc03def604daa983c8a04f39a4331fa1a1484cf76038b75c39f3644b"
+    },
+    {
+      "path": "main-modules-after-menu.png",
+      "bytes": 185238,
+      "sha256": "d46f52c04ceb093dee9905feccd448e59ce1cf7fffe6ff908edc4c6e1ad98cfc"
+    },
+    {
+      "path": "menu-nearpane-press-canonical.txt",
+      "bytes": 330,
+      "sha256": "a3c6aabdecbe69918fa86c390ae84758cd35822341e7b4e198e7382059d6ed5d"
+    },
+    {
+      "path": "menu-overflow-action.json",
+      "bytes": 1087,
+      "sha256": "f06d3b18e5b70499020c4e6581fee6555b207058ec6a069d3efb7eed4a071cd5"
+    },
+    {
+      "path": "menu-overflow-restore.json",
+      "bytes": 1081,
+      "sha256": "ce652957a11c9431656b0c0db7268c691e09be6d7d3ac74eeb8952ff8286018b"
+    },
+    {
+      "path": "menu-overflow-restored-readback.json",
+      "bytes": 1022,
+      "sha256": "cdae67871a158065c573b237b6795453f9fed0c30fea438dfed12a4d9312a599"
+    }
+  ]
+}

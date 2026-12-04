@@ -7,7 +7,8 @@ enum PlaybackSourcePolicy {
                        transitions: [PlayerID: UInt64]) -> PlayerID? {
         if let preferred { return preferred }
         let playing = PlayerID.allCases.filter {
-            available.contains($0) && observations[$0]?.state == .playing && observations[$0]?.quality != .stale
+            available.contains($0) && observations[$0]?.state == .playing
+                && observations[$0]?.hasRecording == true && observations[$0]?.quality != .stale
         }
         if let currentSource, playing.contains(currentSource) { return currentSource }
         let latest = playing.map { transitions[$0] ?? 0 }.max() ?? 0

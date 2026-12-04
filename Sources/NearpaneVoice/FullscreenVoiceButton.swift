@@ -3,7 +3,9 @@ import SwiftUI
 
 private typealias ViewState<Value> = State<Value>
 
-/// Only the domain's three-state glyph is exposed. No transcript is embedded in this control.
+/// Legacy test adapter, retained for historical voice-route receipts only.
+/// V2.4 production fullscreen mounts VoiceSurface through the one shared EdgeSurfaceView;
+/// no standalone fullscreen voice control or module instance is created.
 public struct FullscreenVoiceButton: View {
     private let module: VoiceModule
     private let permit: @MainActor () -> Bool

@@ -1,0 +1,56 @@
+{
+  "command": "inspect-installation-copy",
+  "console": {
+    "available": true,
+    "idleSeconds": 183.688291875,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "currentAppPID": 348,
+  "finishedAt": "2026-12-01T16:33:48Z",
+  "finishedUptime": 193.82808604166667,
+  "frontmostBefore": {
+    "available": true,
+    "birthMicros": 950246,
+    "birthSeconds": 1796142649,
+    "bundleID": "com.apple.finder",
+    "bundlePath": "/System/Library/CoreServices/Finder.app",
+    "executablePath": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+    "liveCDHash": "b25992b82794f50109d126d6eab9b7066014feff",
+    "liveSignatureValid": true,
+    "pid": 348,
+    "stillFrontmost": true,
+    "uid": 501
+  },
+  "installationCopy": {
+    "build": "107",
+    "cdHash": "468ffd4466cb6fb7aeacf24f9d088b4e587bed37",
+    "fullResourceSealValidated": true,
+    "hostSHA256": "f68a56f241eb4651ee6321365e11f999b288afbb6e7fd5ae25f2a26d45d8f727",
+    "installedPath": "/Users/runner/work/_temp/nearpane-install-1fb912901aa44cf8afd69ca699bf448d/Applications/Nearpane.app",
+    "runtimePath": "/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/AE9F2F9C-1479-4D8C-8143-1512604B8303/d/Nearpane.app",
+    "sourceRevision": "c5beef23271085d1608b7901da2d30a40e24465e",
+    "teamID": "ZB9D4T66QB",
+    "translocated": true,
+    "version": "0.0.2"
+  },
+  "issued": false,
+  "ok": true,
+  "schema": 1,
+  "startedAt": "2026-12-01T16:33:46Z",
+  "startedUptime": 192.469156875,
+  "target": {
+    "birthMicros": 155822,
+    "birthSeconds": 1796142826,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/AE9F2F9C-1479-4D8C-8143-1512604B8303/d/Nearpane.app",
+    "executablePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/AE9F2F9C-1479-4D8C-8143-1512604B8303/d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "468ffd4466cb6fb7aeacf24f9d088b4e587bed37",
+    "liveSignatureValid": true,
+    "pid": 2455,
+    "uid": 501
+  }
+}

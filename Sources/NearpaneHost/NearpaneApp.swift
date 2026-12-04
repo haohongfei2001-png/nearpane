@@ -617,6 +617,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             metrics["missionControlReadEndUptime"] = NSNumber(value: interval.end)
         }
         metrics["surfaceHidden"] = NSNumber(value: host.configuration.surfaceHidden)
+        metrics["surfaceHasPlacement"] = NSNumber(value: surface?.hasPlacement == true)
+        metrics["surfaceWindowVisible"] = NSNumber(value: surface?.window?.isVisible == true)
+        metrics["surfaceWindowOcclusionVisible"] = NSNumber(value: surface?.window?.occlusionState.contains(.visible) == true)
+        metrics["applicationHidden"] = NSNumber(value: NSApp.isHidden)
         metrics["visibilityRevision"] = NSNumber(value: host.surfaceVisibilityRevision)
         DistributedNotificationCenter.default().postNotificationName(.init("com.holdsnow.nearpane.preview-metrics.reply"),
             object: nonce.uuidString, userInfo: (metrics as [String: Any]).merging([
@@ -770,7 +774,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !independent && !PublicReleasePreset.isR4 { modules.workRect?.start() }
         #endif
         let provider: any DesktopObservationProvider
-        if PublicReleasePreset.isActive && !PublicReleasePreset.isR4 { provider = UnavailableDesktopProvider() }
+        // The signed read-only helper also supplies native-fullscreen presentation.
+        // Public HostSession never admits experimental Space inventory or scheduling.
+        if PublicReleasePreset.isActive && !PublicReleasePreset.isR4 {
+            provider = NativeDesktopProvider.packaged(toolsPresentationOnly: true)
+        }
         else if testSession == nil { provider = NativeDesktopProvider.packaged() }
         else {
             #if canImport(RiftletCore) && canImport(SaytileKit)
@@ -1268,7 +1276,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case NSWorkspace.activeSpaceDidChangeNotification:
             selectionService?.invalidateSelectionContext()
             modules?.stopWindowContentPreview(spaceChanged: true, reason: "active-space")
-            host?.invalidateDesktop()
+            host?.invalidateDesktop(settling: true)
         default:
             modules?.desktopWindowsChanged()
             host?.refreshAfterWindowChange()
@@ -1341,8 +1349,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let f = screen.visibleFrame
                 window.setFrameOrigin(NSPoint(x: f.midX - window.frame.width / 2, y: f.midY - window.frame.height / 2))
             } else { window.center() }
-            window.setFrameAutosaveName("NearpaneMainWindow")
             settings = NSWindowController(window: window)
+            // This is one restored product window, not a new document window.
+            // The controller installs its own autosave name when given a window;
+            // setting it only on the window beforehand would lose the name.
+            settings?.shouldCascadeWindows = false
+            settings?.windowFrameAutosaveName = "NearpaneMainWindow"
             let center = NotificationCenter.default
             center.addObserver(self, selector: #selector(settingsClosing(_:)), name: NSWindow.willCloseNotification, object: window)
             center.addObserver(self, selector: #selector(settingsWithdrawing(_:)), name: NSWindow.willMiniaturizeNotification, object: window)
@@ -1359,11 +1371,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindowOpen = true
         if NSApp.isHidden { NSApp.unhide(nil) }
         if settings?.window?.isMiniaturized == true { settings?.window?.deminiaturize(nil) }
-        constrainSettingsWindow()
+        constrainSettingsWindow(afterLayout: false)
         settings?.showWindow(nil)
         refreshSettingsExposure()
         // Only the product window requested by an open action needs keyboard focus.
         NSApp.activate(ignoringOtherApps: true)
+        // Queue the single layout check after AppKit's initial show/activation.
+        constrainSettingsWindow()
     }
 
     @objc private func settingsClosing(_ note: Notification) {
@@ -1392,7 +1406,20 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func constrainSettingsWindow(afterLayout: Bool = true) {
-        guard let window = settings?.window, !window.styleMask.contains(.fullScreen),
+        guard let window = settings?.window else { return }
+        if afterLayout {
+            // An open action can arrive while its initiating mouse button is
+            // still down. Keep one later opportunity without moving a window
+            // while the user is dragging or resizing it. No focus/move loop.
+            DispatchQueue.main.async { [weak self, weak window] in
+                guard let self, let window, self.settings?.window === window,
+                      self.settingsWindowOpen, window.isVisible,
+                      !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
+                window.contentView?.layoutSubtreeIfNeeded()
+                self.constrainSettingsWindow(afterLayout: false)
+            }
+        }
+        guard !window.styleMask.contains(.fullScreen),
               !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
         let screens = NSScreen.screens
         @MainActor func liveScreen(_ candidate: NSScreen?) -> NSScreen? {
@@ -1412,15 +1439,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.contentMinSize = NSSize(width: min(740, max(0, availableContent.width)),
                                        height: min(520, max(0, availableContent.height)))
         if window.frame != fitted { window.setFrame(fitted, display: window.isVisible) }
-        guard afterLayout else { return }
-        // One check after the first SwiftUI layout. There is no move/resize
-        // observer that would fight the user's ordinary window placement.
-        DispatchQueue.main.async { [weak self, weak window] in
-            guard let self, let window, self.settings?.window === window,
-                  !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
-            window.contentView?.layoutSubtreeIfNeeded()
-            self.constrainSettingsWindow(afterLayout: false)
-        }
     }
     private func refreshSettingsExposure() {
         guard settingsWindowOpen, let window = settings?.window, host?.isRunning == true else {
@@ -1466,7 +1484,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         modules = embedded
         connectManagementNavigation(embedded)
         let store = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
-        let host = embedded.makeHost(store: store)
+        let experienceV24 = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24"] == session.directory.lastPathComponent
+        let host = embedded.makeHost(store: store, provider: experienceV24
+            ? NativeDesktopProvider.packaged(toolsPresentationOnly: true) : UnavailableDesktopProvider())
         self.host = host
         await host.start()
         await embedded.voice.waitForTransition()
@@ -1480,8 +1500,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
         do {
-            if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
-                try await ExperienceV23Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+            if experienceV24 {
+                try await ExperienceV24Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+            } else if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
+                let menuOnly = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23_MENU_ONLY"] == session.directory.lastPathComponent
+                if !menuOnly {
+                    try await ExperienceV23Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+                }
                 installMenu()
                 guard let item = statusItem else { throw CocoaError(.validationMissingMandatoryProperty) }
                 defer {
@@ -1489,8 +1514,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     NSStatusBar.system.removeStatusItem(item)
                     statusItem = nil
                 }
-                try await ExperienceV23VisualAcceptance.run(session: session, host: host, modules: embedded,
-                    mainWindow: window, statusItem: item)
+                if menuOnly {
+                    try await ExperienceV23VisualAcceptance.runMenuOnly(session: session, mainWindow: window, statusItem: item)
+                } else {
+                    try await ExperienceV23VisualAcceptance.run(session: session, host: host, modules: embedded,
+                        mainWindow: window, statusItem: item)
+                }
             } else if desktopVisual {
                 try await SidebarDesktopAcceptance.run(session: session, host: host, modules: embedded, window: window)
             } else if let mode = ProcessInfo.processInfo.environment["NEARPANE_QUICK_NOTES_ACCEPTANCE"] {

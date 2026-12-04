@@ -1,0 +1,779 @@
+{
+  "schema": 1,
+  "recordedLocalDate": "2026-12-04",
+  "timezone": "Asia/Shanghai",
+  "decision": "RELEASE_HOLD",
+  "scope": "Frozen signed/notarized 113 installed; 38 targeted tests in 5 suites, full candidate CI and exact-DMG installation CI passed. Immutable 113 module resources are public, and real product-UI Riftlet removal/download/reenable passed with original files and configuration preserved. Fresh 113 accepted-copy promotion checks and browser click/repeat remain pending; Chrome front-surface ownership remains unconfirmed. Fullscreen exit/hide recovery passed on 112 within its recorded scope. Host/website/feed remain formal 107.",
+  "productSource": "98e237e73bee50805647feb6b9cc5f423156fd2b",
+  "baseMain": "3aacecfce4f060e6b8aafe8cc722ab3017ddbc72",
+  "pullRequest": "https://github.com/haohongfei2001-png/nearpane/pull/43",
+  "version": "0.0.3",
+  "build": 113,
+  "r4EnginePathsChanged": false,
+  "r4AcceptanceRequired": false,
+  "ci": {
+    "completeCandidate109": {
+      "run": 47229029768,
+      "source": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+      "conclusion": "success",
+      "tests": 1287,
+      "suites": 203,
+      "optimizedCompilation": "PASS",
+      "engineeringPackage": "PASS",
+      "artifacts": [
+        15786932421,
+        15786592224
+      ]
+    },
+    "nativeExperience": {
+      "run": 47228285872,
+      "source": "59b50848ef77f9e06f5ec2abe02def946e8bf5a3",
+      "conclusion": "success",
+      "tests": 378,
+      "suites": 64,
+      "v24Native": "PASS",
+      "v23Native": "PASS",
+      "desktopScenes": 36,
+      "desktopStatus": "PASS",
+      "artifact": 15785128787,
+      "laterChanges": "Actor-local notification-center initialization with unchanged behavior, and release documentation"
+    },
+    "cleanInstallation109": {
+      "run": 47293114527,
+      "driverSource": "3aacecfce4f060e6b8aafe8cc722ab3017ddbc72",
+      "productSource": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+      "conclusion": "success",
+      "artifact": 15821280660,
+      "artifactName": "Nearpane-0.0.0-clean-install-47293114527",
+      "artifactSHA256": "4bd35341cb8f5695c0043d960ac14e0313db53345485fd101e91a4ee021011cc",
+      "status": "PASS_CLEAN_INSTALL_START_RESTART",
+      "receiptDecision": "HOLD",
+      "receiptDecisionMeaning": "Installation scope only; not a release or business-acceptance approval",
+      "system": "macOS 26.7.2 arm64",
+      "dmgAsset": 831086930,
+      "dmgSHA256": "6210bb1cd5b967a2a648bb500ddcb4324d28bda33623f98520f6295d98b680bf",
+      "checks": {
+        "authenticatedFixedAssetBytes": "PASS",
+        "DeveloperIDStapleGatekeeperAndInstalledSource": "PASS",
+        "normalFirstLaunchAndBundledMusicInstallation": "PASS",
+        "firstNormalExitAndWriterRelease": "PASS",
+        "restartProfileAndModulePersistence": "PASS",
+        "restartNormalExitAndWriterRelease": "PASS"
+      },
+      "standardAppleFirstOpenConfirmationAttempted": true,
+      "tccModified": false,
+      "quarantineRemoved": false,
+      "fixtureFlagsUsed": false,
+      "homeOverrideUsed": false,
+      "forceTerminationUsed": false,
+      "businessAcceptanceTested": false,
+      "browserDownloadTested": false,
+      "notTested": [
+        "real_music",
+        "screenshots",
+        "browser_attachment",
+        "permission_denial_and_reauthorization",
+        "website_download"
+      ]
+    },
+    "completeCandidate112": {
+      "run": 47336111392,
+      "source": "062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3",
+      "build": 112,
+      "conclusion": "success",
+      "scope": "Complete public candidate workflow"
+    },
+    "completeCandidate": {
+      "run": 47340835419,
+      "source": "98e237e73bee50805647feb6b9cc5f423156fd2b",
+      "build": 113,
+      "conclusion": "success",
+      "tests": 1297,
+      "suites": 204,
+      "scope": "Complete public candidate workflow"
+    },
+    "cleanInstallation112": {
+      "run": 47338281145,
+      "productSource": "062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3",
+      "build": 112,
+      "conclusion": "success",
+      "status": "PASS_CLEAN_INSTALL_START_RESTART",
+      "receiptDecision": "HOLD",
+      "receiptDecisionMeaning": "Installation scope only; not a formal release or complete product-acceptance approval",
+      "engineeringRelease": 469157711,
+      "dmgAsset": 832153739,
+      "dmgSHA256": "e5cc6dcaf2e9fb8da8f99aeaea3e50aae65017edff794aac6f396465f8241727"
+    },
+    "cleanInstallation": {
+      "run": 47342902714,
+      "productSource": "98e237e73bee50805647feb6b9cc5f423156fd2b",
+      "build": 113,
+      "conclusion": "success",
+      "status": "PASS_CLEAN_INSTALL_START_RESTART",
+      "artifact": 15847260533,
+      "artifactSHA256": "a137551d1c759c1df6edcf1267fc33432ce8f8df204853501927d77cd9a59d0e",
+      "receiptDecision": "HOLD",
+      "receiptDecisionMeaning": "Installation scope only; not a formal release or complete product-acceptance approval",
+      "engineeringRelease": 469190035,
+      "dmgAsset": 832253127,
+      "dmgSHA256": "38d5c5b8b199ab710d1f5036a9637e0bb0b0178dffacaedd3b2fb6260615e130"
+    },
+    "website": {
+      "run": 47333025148,
+      "source": "18aa0266a37021f2b85df40a072eb74b90ee7d9d",
+      "conclusion": "success",
+      "scope": "Website tests only; follow-up test change does not alter the signed 111 product or establish public-download readback"
+    },
+    "completeCandidate110": {
+      "run": 47308004983,
+      "source": "12e479dc97f4425a1c8b0d19a8296c953087bc0d",
+      "conclusion": "success",
+      "tests": 1293,
+      "suites": 203,
+      "optimizedCompilation": "PASS",
+      "engineeringPackage": "PASS"
+    },
+    "cleanInstallation110": {
+      "run": 47310417463,
+      "productSource": "12e479dc97f4425a1c8b0d19a8296c953087bc0d",
+      "build": 110,
+      "conclusion": "success",
+      "artifact": 15828407055,
+      "artifactSHA256": "b4c1dd02a11fa3b61dd329efc7b5afb3a5754f3cede9d75349a43c8670e1dd1c",
+      "status": "PASS_CLEAN_INSTALL_START_RESTART",
+      "receiptDecision": "HOLD",
+      "receiptDecisionMeaning": "Installation scope only; not a release or business-acceptance approval",
+      "system": "macOS 26.7.2 arm64",
+      "dmgAsset": 831501581,
+      "dmgSHA256": "c1f2754a96fc7c997c3751460bb52e177e39b49853c812a76692e29e0da572eb"
+    }
+  },
+  "visualReview": {
+    "selectedNativeImagesInspected": 8,
+    "scope": "Screenshot cell positions, expired history, reachable cancel rail, paused music quiet/hover, dark tray, fullscreen cancel, compact controls",
+    "clippedOrCompressedControlsObserved": false,
+    "physicalInputFeelProven": false
+  },
+  "authorizedMacRegression": {
+    "tests": 290,
+    "failedAssertions": 4,
+    "parameterCases": 2,
+    "test": "TrayWarehouseTests.singleExpiredImageRemainsReachableAfterANativeWheelBurst",
+    "minimalNativeReproduction": true,
+    "minimalReproductionContainsNearpaneLogic": false,
+    "assertionsWeakened": false,
+    "physicalInputStatus": "NOT_RUN_DURING_THIS_EARLIER_LOCKED_SESSION",
+    "interpretation": "The native control reproduces the direct synthetic-wheel failure under those test conditions; later unlocked owner feedback separately confirms a real tray defect and is not dismissed by this control"
+  },
+  "preservedCandidate109": {
+    "signing": "DEVELOPER_ID",
+    "sourceState": "clean",
+    "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+    "gatekeeper": "PASS",
+    "engineeringRelease": 468520346,
+    "engineeringReleaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-0252f6734ffba5087ca0",
+    "draft": true,
+    "publishedAt": null,
+    "hostZIP": {
+      "asset": 829695649,
+      "bytes": 25610694,
+      "sha256": "a9cd2ff01a40dd81630f2a03e84180fe3445f0064252af125c16ecb53f646c31",
+      "stage": "PRE_NOTARIZATION_PRESERVED_NOT_FINAL_ZIP"
+    },
+    "unnotarizedDMG": {
+      "asset": 829695667,
+      "bytes": 30233078,
+      "sha256": "f6c94b4ee7c3f9bff28dc9d0002248803a7bf2fefbc4321801ba4c08b02fbed0"
+    },
+    "evidenceArchive": {
+      "asset": 829695798,
+      "bytes": 442575,
+      "sha256": "9ec55d11bde4e1e6eca22b4d0aea6f13de76b9f3ce61e041f3fe02cebcb086c5"
+    },
+    "nativeInput": {
+      "asset": 829695739,
+      "bytes": 25363846,
+      "sha256": "684bbb3394ec8a0980d2cab3ea2e103c41ffc6cae4f4234d8bae1e0f288da3c3"
+    },
+    "stapling": "PASS",
+    "readOnlyDMGReadback": "PASS",
+    "releaseQualification": "HOLD_UNRESOLVED_REAL_USE_ISSUES",
+    "earlierNotarizationAttempt": {
+      "exitCode": 69,
+      "blocker": "Riftlet-Notary keychain profile not found",
+      "currentStatus": "RESOLVED_AFTER_UNLOCK_EXISTING_PROFILE_AUTHENTICATED",
+      "historicalFailureRetained": true
+    },
+    "notaryJobs": {
+      "lyrics": {
+        "id": "a0059224-b3d6-4bf3-a748-dac1576a5f35",
+        "status": "Accepted"
+      },
+      "host": {
+        "id": "bdb4ba95-a0a8-4d12-b9de-255059ebae36",
+        "status": "Accepted"
+      },
+      "installer": {
+        "id": "dd695781-1472-4fe8-a8bf-542f8edd92f8",
+        "status": "Accepted"
+      }
+    },
+    "finalHostZIP": {
+      "bytes": 25612353,
+      "sha256": "f328ca766c30e16174b0f893dc5a73ca90b0596066b629f138f76ae7567f63b9",
+      "location": "Final candidate directory on the authorized Mac; not the original private draft ZIP asset"
+    },
+    "finalNotarizedDMG": {
+      "asset": 831086930,
+      "bytes": 30233824,
+      "sha256": "6210bb1cd5b967a2a648bb500ddcb4324d28bda33623f98520f6295d98b680bf"
+    },
+    "notarizedPackageReceipt": {
+      "asset": 831095779,
+      "name": "package-verification-notarized.json",
+      "bytes": 4910,
+      "sha256": "acd2b24a455fc50548908ce73a8a2cef846184910d9a9a9e15bbe74c52287818"
+    },
+    "notaryEvidenceArchive": {
+      "asset": 831096609,
+      "name": "Nearpane-0.0.3-109-notary-evidence.zip",
+      "bytes": 3028,
+      "sha256": "28f4e5c603ae9fce7684cb1862a6f5ce12ff5cfcf427ea13ec7403592c80dcfa"
+    },
+    "priorPrivateAssetsOverwritten": false,
+    "source": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+    "build": 109
+  },
+  "preservedCandidate110": {
+    "source": "12e479dc97f4425a1c8b0d19a8296c953087bc0d",
+    "build": 110,
+    "signing": "DEVELOPER_ID",
+    "sourceState": "clean",
+    "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+    "stapling": "PASS",
+    "gatekeeper": "PASS",
+    "engineeringRelease": 468959862,
+    "engineeringReleaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-engineering-0.0.3-110-12e479dc",
+    "draft": true,
+    "publishedAt": null,
+    "privateCandidateDirectory": "/private/tmp/nearpane-public-0.0.3-110-12e479dc",
+    "finalNotarizedDMG": {
+      "asset": 831501581,
+      "bytes": 28774927,
+      "sha256": "c1f2754a96fc7c997c3751460bb52e177e39b49853c812a76692e29e0da572eb"
+    },
+    "releaseQualification": "HOLD_OPEN_REAL_USE_AND_PUBLICATION_CHECKS",
+    "priorPrivateAssetsOverwritten": false
+  },
+  "preservedCandidate112": {
+    "source": "062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3",
+    "build": 112,
+    "signing": "DEVELOPER_ID",
+    "sourceState": "clean",
+    "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+    "stapling": "PASS",
+    "gatekeeper": "PASS",
+    "packageDecision": "HOLD",
+    "publishedAt": null,
+    "formalReleasePublished": false,
+    "engineeringRelease": 469157711,
+    "engineeringReleaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-engineering-0.0.3-112-062e2444",
+    "draft": true,
+    "prerelease": true,
+    "privateCandidateDirectory": "/private/tmp/nearpane-public-0.0.3-112-062e2444",
+    "privatePackageReceipt": "/private/tmp/nearpane-public-0.0.3-112-062e2444/package-verification.json",
+    "executableSHA256": "c54c35e019adf72e4e42dcea43c1745f00c3ed66312233be1b60c2143a6dc2b0",
+    "bundleTreeSHA256": "6fa8b3df686399769d4046990a3402903b58f495108616190b5ecdd8d09818b0",
+    "finalNotarizedDMG": {
+      "asset": 832153739,
+      "bytes": 28775690,
+      "sha256": "e5cc6dcaf2e9fb8da8f99aeaea3e50aae65017edff794aac6f396465f8241727"
+    },
+    "finalHostZIP": {
+      "bytes": 24902916,
+      "sha256": "bc1b1775f380cbc2ed365154afc578354335ca0d7e4cebcfb14c1a46954f915b"
+    },
+    "uploadedReceiptAsset": 832153745,
+    "uploadedChecksumsAsset": 832153744,
+    "releaseQualification": "HOLD_ACCEPTED_COPY_PROMOTION_REPAIR_AND_REMAINING_REAL_USE_CHECKS",
+    "priorPrivateAssetsOverwritten": false
+  },
+  "candidate": {
+    "source": "98e237e73bee50805647feb6b9cc5f423156fd2b",
+    "build": 113,
+    "signing": "DEVELOPER_ID",
+    "sourceState": "clean",
+    "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+    "stapling": "PASS",
+    "gatekeeper": "PASS",
+    "packageDecision": "HOLD",
+    "publishedAt": null,
+    "formalReleasePublished": false,
+    "engineeringRelease": 469190035,
+    "engineeringReleaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-engineering-0.0.3-113-98e237e7",
+    "draft": true,
+    "prerelease": true,
+    "privateCandidateDirectory": "/private/tmp/nearpane-public-0.0.3-113-98e237e7",
+    "privatePackageReceipt": "/private/tmp/nearpane-public-0.0.3-113-98e237e7/package-verification.json",
+    "executableSHA256": "611e07b156b1f08fb91c84184ee50eb1de1c28c459a6572032dc9637b9c6e416",
+    "bundleTreeSHA256": "53c2be0f00fa2423b97c1e1dd01d37c62764a01e21d66683eae1e3066220442c",
+    "finalNotarizedDMG": {
+      "asset": 832253127,
+      "bytes": 28779106,
+      "sha256": "38d5c5b8b199ab710d1f5036a9637e0bb0b0178dffacaedd3b2fb6260615e130"
+    },
+    "finalHostZIP": {
+      "bytes": 24910769,
+      "sha256": "1722a92bbe066312261d5198584a0b8ad169d2c8b028923b414c9ebc02ace1b2"
+    },
+    "uploadedReceiptAsset": 832253124,
+    "uploadedChecksumsAsset": 832253126,
+    "releaseQualification": "HOLD_FRESH_113_DRAG_AND_REMAINING_REAL_USE_CHECKS",
+    "priorPrivateAssetsOverwritten": false
+  },
+  "dailyInstallation109": {
+    "version": "0.0.3",
+    "build": 109,
+    "source": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+    "status": "PREVIOUS_PRIVATE_CANDIDATE_REPLACED_BY_110",
+    "fromVersion": "0.0.2",
+    "fromBuild": 107,
+    "fromSource": "3abb28f259099eefddf652243bab1ba4a6e30c74",
+    "normalExitAndLaunch": true,
+    "normalExit": true,
+    "profileBackupCreated": true,
+    "backedUpMediaFiles": 127,
+    "profileIndexEqual": true,
+    "configurationEqual": true,
+    "existingMediaMatched": 127,
+    "existingMediaTotal": 127,
+    "mediaPreservationMeaning": "SHA-256 matched for each pre-existing media/data file; this is not a database-row count",
+    "privateReceiptNames": [
+      "candidate-install.json",
+      "profile-after-upgrade.json"
+    ],
+    "privateProfileOrFileInventoryPublished": false,
+    "isProductionAutomaticUpdateAcceptance": false,
+    "isFormalRelease": false
+  },
+  "dailyInstallation110": {
+    "version": "0.0.3",
+    "build": 110,
+    "source": "12e479dc97f4425a1c8b0d19a8296c953087bc0d",
+    "status": "PREVIOUS_PRIVATE_CANDIDATE_REPLACED_BY_111",
+    "fromVersion": "0.0.3",
+    "fromBuild": 109,
+    "fromSource": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+    "normalExit": true,
+    "verifiedInstalledSeal": true,
+    "profileIndexAndHostConfigurationPreservedAtLaunch": true,
+    "existingMediaMatched": 127,
+    "existingMediaTotal": 127,
+    "mediaPreservationMeaning": "SHA-256 matched for each pre-existing media/data file; this is not a database-row count",
+    "profileFilesBeforeUpgrade": 273,
+    "profileFilesMissing": 0,
+    "profileFilesUnchanged": 266,
+    "updatedInstalledModuleFiles": 6,
+    "otherProfileChange": "One lyrics-cache accessedAt timestamp; content binding unchanged",
+    "privateEvidenceDirectory": "/private/tmp/nearpane-maturity-live-110",
+    "privateReceiptNames": [
+      "candidate-install.json",
+      "upgrade-preservation-and-cleanup.json"
+    ],
+    "privateProfileOrFileInventoryPublished": false,
+    "isProductionAutomaticUpdateAcceptance": false,
+    "isFormalRelease": false
+  },
+  "dailyInstallation112": {
+    "version": "0.0.3",
+    "build": 112,
+    "source": "062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3",
+    "status": "PREVIOUS_PRIVATE_CANDIDATE_REPLACED_BY_113",
+    "fromVersion": "0.0.3",
+    "fromBuild": 111,
+    "fromSource": "34f1eea02b387bb9c10949078e876596ef389e90",
+    "normalExit": true,
+    "verifiedInstalledSeal": true,
+    "profileIndexUnchanged": true,
+    "configurationUnchanged": true,
+    "existingMediaMatched": 127,
+    "existingMediaTotal": 127,
+    "mediaPreservationMeaning": "SHA-256 matched for each pre-existing media/data file; this is not a database-row count",
+    "privateEvidenceDirectory": "/private/tmp/nearpane-maturity-live-112",
+    "privateReceiptNames": [
+      "candidate-install.json",
+      "after-launch-preservation.json"
+    ],
+    "privateProfileOrFileInventoryPublished": false,
+    "isProductionAutomaticUpdateAcceptance": false,
+    "isFormalRelease": false
+  },
+  "dailyInstallation": {
+    "version": "0.0.3",
+    "build": 113,
+    "source": "98e237e73bee50805647feb6b9cc5f423156fd2b",
+    "status": "INSTALLED_PRIVATE_CANDIDATE_FOR_REAL_USE_VERIFICATION",
+    "fromVersion": "0.0.3",
+    "fromBuild": 112,
+    "fromSource": "062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3",
+    "normalExit": true,
+    "verifiedInstalledSeal": true,
+    "profileIndexUnchanged": true,
+    "configurationUnchanged": true,
+    "existingMediaMatched": 127,
+    "existingMediaTotal": 127,
+    "mediaPreservationMeaning": "SHA-256 matched for each pre-existing media/data file; this is not a database-row count",
+    "privateEvidenceDirectory": "/private/tmp/nearpane-maturity-live-113",
+    "privateReceiptNames": [
+      "candidate-install.json",
+      "after-launch-preservation.json"
+    ],
+    "privateProfileOrFileInventoryPublished": false,
+    "isProductionAutomaticUpdateAcceptance": false,
+    "isFormalRelease": false,
+    "normalExitAndLaunch": true,
+    "processIDAtVerifiedLaunch": 97625,
+    "retiredCopiesCleanup": {
+      "status": "PASS",
+      "removedPriorInstalledAppCopies": 3,
+      "removedEmptyStageDirectories": 3,
+      "matchedFrozenSignedTreesBeforeRemoval": true,
+      "profilesBackupsAndFrozenCandidatesPreserved": true,
+      "privateReceipt": "retired-app-cleanup.json"
+    },
+    "normalRestartAfterModuleReinstall": {
+      "status": "PASS_NORMAL_EXIT_REOPEN_PRESERVATION",
+      "privateReceipt": "final-restart-preservation.json",
+      "sameSourceBuildAndInstalledSignature": true,
+      "installedCDHash": "a4daa11ad32692b12f3b6539b982ec4c494e7bbf",
+      "processID": 97625,
+      "processBirthEpochSeconds": 1796392758.225399,
+      "moduleReceiptVersions": {
+        "lyrics": "0.0.3",
+        "riftlet": "0.0.3"
+      },
+      "moduleArchiveSHA256": {
+        "lyrics": "7f7905391b9ecba7d1c421fc60bccc4a296c3609c1f4092708481801e30996e3",
+        "riftlet": "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5"
+      },
+      "enabledCheckboxValues": [
+        1,
+        1
+      ],
+      "profileIndexAndConfigurationSHA256Unchanged": true,
+      "originalUserFilesHashMatched": 127,
+      "originalUserFilesTotal": 127,
+      "originalAvailableAssets": 25,
+      "retiredTaskOwnedAssets": 4,
+      "attachmentHistoryEntriesUnchanged": 2,
+      "scope": "Normal restart and persistence only; background Stage Manager thumbnail window geometry is not main-window visual-placement acceptance"
+    }
+  },
+  "production": {
+    "version": "0.0.2",
+    "build": 107,
+    "source": "3abb28f259099eefddf652243bab1ba4a6e30c74",
+    "priorPublishedAssetsOverwritten": false,
+    "publicScopeExpanded": false,
+    "websiteBuild": 107,
+    "updateFeedBuild": 107,
+    "newFormalReleasePublished": false,
+    "githubLatestRelease": 468261741,
+    "publishedModuleResources": {
+      "version": "0.0.3",
+      "build": 113,
+      "release": 469220832,
+      "tag": "nearpane-modules-0.0.3-113",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.3-113",
+      "status": "PUBLISHED_FIXED_RESOURCES",
+      "publishedAt": "2026-12-04T13:47:07Z",
+      "assets": [
+        {
+          "id": 832356439,
+          "name": "Nearpane-0.0.3-113-lyrics.zip",
+          "bytes": 66053,
+          "sha256": "7f7905391b9ecba7d1c421fc60bccc4a296c3609c1f4092708481801e30996e3"
+        },
+        {
+          "id": 832356447,
+          "name": "Nearpane-0.0.3-113-riftlet.zip",
+          "bytes": 284535,
+          "sha256": "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5"
+        },
+        {
+          "id": 832356461,
+          "name": "OfficialModules.json",
+          "bytes": 1290,
+          "sha256": "cd01b74dae87d49dee9fcb2c7cffd096431263e8b966aa216bc1cdc2a9cb050e"
+        }
+      ],
+      "publicHostWebsiteAndFeedAdvanced": false,
+      "immutablePublicationPinRegression": {
+        "status": "PASS",
+        "tests": 15,
+        "applicationSourceOrBuildChanged": false
+      }
+    }
+  },
+  "remaining": [
+    "Verify fresh 113 accepted outbound copy before expiry and return from temporary promotion in real use; original-order/media and cancellation/rejection regression passed. Native input attempt stopped before mouse-down because the pointer changed.",
+    "Real browser click/repeat attachment remains NOT_RUN until an accessible prepared draft is available; Chrome native foreground-surface ownership remains unconfirmed. Inherit unchanged music and fullscreen evidence only within their recorded scope.",
+    "Immutable 113 module resources are published and the real Riftlet remove/download/reenable cycle passed. Publish Host/website/original-key signed feed only after applicable real-use checks, complete public readback and preserve immutable earlier assets. Host/website/feed still serve 107."
+  ],
+  "productSourceScope": "Most recent frozen signed, notarized and installed private candidate 113; includes accepted-copy promotion repair, with targeted tests passed and fresh real-use verification pending",
+  "integratedMainAtCandidateQualification": "3aacecfce4f060e6b8aafe8cc722ab3017ddbc72",
+  "dailyInstallationHistory": [
+    {
+      "version": "0.0.2",
+      "build": 107,
+      "previousEngineeringSource": "0c08f47d9fd14f75bede888e144f628a1568809e",
+      "currentFormalSource": "3abb28f259099eefddf652243bab1ba4a6e30c74",
+      "officialZIPHashVerified": true,
+      "signatureVerified": true,
+      "gatekeeper": "ACCEPTED_NOTARIZED_DEVELOPER_ID",
+      "normalExitAndLaunch": true,
+      "forceTerminationUsed": false,
+      "profileBackupCreated": true,
+      "profileIndexUnchanged": true,
+      "hostConfigurationUnchanged": true,
+      "originalMediaFilesHashVerified": 35,
+      "runningDailyApplications": 1,
+      "is109InstallationAcceptance": false,
+      "onScreenAcceptance": "NOT_RUN_LOCKED_SESSION",
+      "stage": "EARLIER_ENGINEERING_107_TO_FORMAL_107_RECONCILIATION"
+    }
+  ],
+  "unlockedPhysicalInput": {
+    "source": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+    "build": 109,
+    "session": "UNLOCKED",
+    "observer": "Product owner using a physical trackpad",
+    "status": "OWNER_CONFIRMED_UNRESOLVED_PRODUCT_ISSUES",
+    "ordering": "UNRESOLVED",
+    "cameraAndHistoryInteraction": "UNRESOLVED",
+    "observedHistoryTransition": "52 to 144 to 52 points during an operator sequence containing both directions; these snapshots alone do not identify a specific jump or collapse defect",
+    "rawPrivateScreenshotsPublished": false,
+    "priorSyntheticFailuresRetained": true
+  },
+  "followUpDevelopment": {
+    "hostFix": {
+      "source": "d8ffbc4898b55b5a98588ac00feb5bf6cdcb4fa9",
+      "file": "Sources/NearpaneHost/NearpaneApp.swift",
+      "changes": [
+        "Set the existing NearpaneMainWindow autosave name on the owning NSWindowController",
+        "Disable document-window cascading for the single product window",
+        "Fit before show and after show/activation with one bounded deferred layout check",
+        "Retain mouse/live-resize/fullscreen guards and skip a closed or hidden window in deferred work"
+      ],
+      "validation": "Actual fit method and unchanged MainWindowGeometry compiled with Swift 6 in an independent native AppKit probe; normal probe exit",
+      "originalOffscreenFirstLaunchExactlyReproduced": false,
+      "nativeObservation": "First order can move the independent probe through NSWindow.standardizeFrame:onScreen; that movement stayed within the visible screen",
+      "requiresNewCandidateColdLaunchCheck": true
+    },
+    "screenshotRepairs": {
+      "source": "9e62b18b2efc038ae69526b7f2dde005f9575d30",
+      "fixes": [
+        "Preserve QueueStore capture/first-seen chronology instead of insertion-completion sequence",
+        "Freeze firstSeenAt before asynchronous importer scheduling",
+        "Anchor the first actually visible row when the viewport begins in a row gap"
+      ],
+      "isCurrentSwallowAndTTLBehaviorPreserved": true,
+      "review": "INDEPENDENT_SOURCE_REVIEW_PASS",
+      "macTests": "PASS_IN_110_CI_47308004983",
+      "realInputAndVisibleResult": "110_CG_EVENT_CAPTURE_CANCEL_HISTORY_OBSERVED_PHYSICAL_TRACKPAD_FEEL_NOT_RUN",
+      "daily25RecordsHadDifferentChronology": false,
+      "earlierPhysicalReportClaimedFullyExplained": false
+    },
+    "newCandidateFrozen": true,
+    "oldA6CandidateEvidenceCoversNewCode": false,
+    "nativeBaseline": {
+      "source": "b989cbb075b4891f5473b35f6a01bfef31590992",
+      "tests": 68,
+      "suites": 9,
+      "targetedTests": "PASS",
+      "completeNativeReleaseBuild": "PASS",
+      "cleanSourceMetadata": true,
+      "version": "0.0.3",
+      "build": 110,
+      "includesScreenshotFix9e62b18b": false,
+      "distributionSigned": false,
+      "notarized": false,
+      "installed": false,
+      "scope": "Historical b989 native build before the final signed 110 candidate"
+    },
+    "stageManagerFix": {
+      "source": "d0da492147149ed3b24136ad366a30bd2e42e1ca",
+      "file": "Sources/NearpaneUI/EdgeWindowController.swift",
+      "realAppSwitchAndFullscreenCheck": "112_REAL_FULLSCREEN_EXIT_HIDE_AUTOMATIC_ORDINARY_SIDEBAR_RECOVERY_PASS"
+    },
+    "ownerClarification": {
+      "date": "2026-12-04",
+      "temporaryPromotionAllowed": true,
+      "useAndExpiryReturnToOriginalTimePosition": true,
+      "underlyingTimeSequenceAndMediaUnchanged": true,
+      "retainUsedUntilTTLProposalAccepted": false,
+      "authorityCommit": "ce08b3fb"
+    },
+    "newCandidateFrozenScope": "Signed/notarized/installed source 98e237e7 / build 113; accepted-copy promotion repair has passed targeted regression but fresh real-use verification remains pending",
+    "build111": {
+      "source": "34f1eea02b387bb9c10949078e876596ef389e90",
+      "build": 111,
+      "status": "SIGNED_NOTARIZED_INSTALLED_PRIVATE_CANDIDATE",
+      "changes": [
+        "Diagnostic observations",
+        "Public guidance",
+        "111 identity and precise 107 resource compatibility"
+      ],
+      "ordinarySidebarDisappearanceFix": "NOT_ESTABLISHED",
+      "signing": "DEVELOPER_ID",
+      "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+      "exactInstallation": "MANUAL_INSTALL_SEAL_AND_DATA_PRESERVATION_VERIFIED",
+      "formalReleasePublished": false,
+      "nativeReleaseBuild": "PASS",
+      "sourceState": "clean",
+      "targetedOfficialModulesAndPublicReleasePresetTests": "PASS",
+      "gatekeeper": "PASS",
+      "targetedTests": 32,
+      "targetedSuites": 2,
+      "independentCleanInstallationCI": "NOT_RUN",
+      "privateEvidenceDirectory": "/private/tmp/nearpane-maturity-live-111"
+    },
+    "publicPresentationFollowUp": {
+      "finding": "A title-mismatch branch discards a positively window-ID-matched fullscreen observation",
+      "status": "FIXED_IN_112_REAL_FULLSCREEN_EXIT_HIDE_RECOVERY_VERIFIED",
+      "includedInFrozen111": false,
+      "ordinarySidebarVisibilityFixVerified": true,
+      "frozen111AssetsPreserved": true,
+      "source": "062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3",
+      "build": 112,
+      "includedInFrozen112": true
+    },
+    "build112": {
+      "source": "062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3",
+      "build": 112,
+      "status": "PRESERVED_PRIVATE_CANDIDATE_REPLACED_BY_113",
+      "targetedTests": 53,
+      "targetedTestsStatus": "PASS",
+      "fullCandidateCI": 47336111392,
+      "exactDMGInstallationCI": 47338281145,
+      "formalReleasePublished": false,
+      "privateEvidenceDirectory": "/private/tmp/nearpane-maturity-live-112"
+    },
+    "acceptedCopyPromotionRepair": {
+      "build": 113,
+      "status": "IMPLEMENTED_TARGETED_PASS_SIGNED_INSTALLED_REAL_USE_PENDING",
+      "finding": "112 accepted outbound copy does not retire an unused unexpired screenshot from temporary promotion",
+      "requiredBehavior": "Retire temporary promotion only after accepted copy; retain original time order, original bytes and canceled/rejected drag state; do not create an attachment operation",
+      "frozen112AssetsPreserved": true,
+      "identityCheck": "Build 113 was unallocated when reserved for this repair; now frozen at source 98e237e7 in private release 469190035. No R4 content inspected.",
+      "source": "98e237e73bee50805647feb6b9cc5f423156fd2b",
+      "targetedTests": 38,
+      "targetedSuites": 5,
+      "targetedTestsStatus": "PASS",
+      "fullCandidateCI": 47340835419,
+      "exactDMGInstallationCI": 47342902714,
+      "realUseStatus": "PENDING_FRESH_113_DRAG"
+    },
+    "currentBuild": 113
+  },
+  "unlockedLiveChecks": {
+    "source": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+    "build": 109,
+    "threeFreshCapturesAndFourthOperationSlot": "OBSERVED_CORRECT",
+    "simulatedHistoryScrollCameraLeftViewport": true,
+    "physicalTrackpadFeelAccepted": false,
+    "musicPausedSeek": {
+      "beforeSeconds": 52.907001495361,
+      "afterSeconds": 83,
+      "stateAfter": "paused"
+    },
+    "musicPlayAdvanceAndRepause": "PASS",
+    "qqOwnedClipAutomaticTakeoverAndOldContentClearing": "OBSERVED_CORRECT",
+    "qqNormalExitReturnedToOriginalPausedMusic": "OBSERVED_CORRECT",
+    "qqSeekControlsTested": false,
+    "originalMusicContextRestored": true,
+    "riftletRealUIDisableAndReenable": "PASS",
+    "musicStayedAvailable": true,
+    "originalFileHashesMatchedAfterLiveChecks": 127,
+    "originalFileCount": 127,
+    "privateRawMediaPublished": false,
+    "implementationInheritance": {
+      "unchangedMusicThroughSource": "98e237e73bee50805647feb6b9cc5f423156fd2b",
+      "scope": "109 paused seek, play/repause, QQ owned-clip takeover/content clearing and normal QQ exit return; inherited unchanged music implementation, not later package qualification",
+      "realNetworkRecovery": "NOT_RUN",
+      "qqSeek": "NOT_RUN",
+      "broadLyricAccuracy": "NOT_RUN",
+      "privateEvidenceDirectory": "/private/tmp/nearpane-maturity-live-109"
+    }
+  },
+  "liveChecks112": {
+    "source": "062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3",
+    "build": 112,
+    "nativeFullscreenExitHideAutomaticOrdinarySidebarRecovery": "PASS",
+    "outboundDragOriginalImageHash": "MATCH",
+    "outboundDragNoAccidentalAttachment": "PASS",
+    "acceptedOutboundCopyRetiresTemporaryPromotion": "MISSING_REPAIR_REQUIRED",
+    "physicalTrackpadSubjectiveFeel": "NOT_RUN",
+    "realBrowserClickAndRepeatAttachment": "NOT_RUN",
+    "browserVerificationLimit": "Connected browser cannot supply originating context for a prepared draft; this is a tooling connection limit, not a product restriction",
+    "newWebsiteDownloadReadback": "NOT_RUN",
+    "websiteReason": "No new formal release; production remains 107",
+    "privateEvidenceDirectory": "/private/tmp/nearpane-maturity-live-112"
+  },
+  "currentLiveChecks": {
+    "source": "98e237e73bee50805647feb6b9cc5f423156fd2b",
+    "build": 113,
+    "nativeFullscreenExitHideAutomaticOrdinarySidebarRecovery": "INHERITED_112_PASS_UNCHANGED_IMPLEMENTATION",
+    "outboundDragOriginalImageHash": "NOT_RUN_ON_113",
+    "outboundDragNoAccidentalAttachment": "NOT_RUN_ON_113",
+    "acceptedOutboundCopyRetiresTemporaryPromotion": "PENDING_FRESH_113_REAL_USE_VERIFICATION",
+    "physicalTrackpadSubjectiveFeel": "NOT_RUN",
+    "realBrowserClickAndRepeatAttachment": "NOT_RUN",
+    "browserVerificationLimit": "Connected browser cannot supply originating context for a prepared draft; this is a tooling connection limit, not a product restriction",
+    "newWebsiteDownloadReadback": "NOT_RUN",
+    "websiteReason": "No new formal release; production remains 107",
+    "privateEvidenceDirectory": "/private/tmp/nearpane-maturity-live-113",
+    "fullscreenEvidenceSource": "062e2444dfffe9f8dcb9f6adf1e2a802b94ddfa3",
+    "nativeInputAttempt": {
+      "status": "NOT_RUN_POINTER_CHANGED_BEFORE_MOUSE_DOWN",
+      "gestureStarted": false,
+      "captureStarted": false,
+      "isProductFailure": false,
+      "privateReceipt": "first-native-input-refusal.json"
+    },
+    "chromeFullscreenFrontSurface": {
+      "status": "RAIL_ABSENT_WITH_UNCLASSIFIED_NATIVE_FRONT_SURFACE",
+      "ordinarySidebarSuppression": "EXPECTED_CONFIRMED_NATIVE_FULLSCREEN",
+      "nativeWindowOwnershipOfFrontSurface": "NOT_CONFIRMED_BEFORE_WINDOW_LEFT_FULLSCREEN",
+      "privateReceipt": "current-chrome-fullscreen-read.json",
+      "scope": "Separate observation; not a recurrence of the fixed title mismatch and not proof that the front surface is an owned toolbar"
+    },
+    "riftletModuleLifecycle": {
+      "status": "PASS_PRODUCT_UI_REMOVE_DOWNLOAD_REENABLE",
+      "downloadedArchiveSHA256": "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5",
+      "codesignStrict": "PASS",
+      "enabledCheckbox": 1,
+      "removalMarkerCleared": true,
+      "profileIndexAndConfigurationByteHashesUnchanged": true,
+      "existingMediaMatched": 127,
+      "existingMediaTotal": 127,
+      "privateReceipt": "modules-after-reenable.json",
+      "beforeAndAfterUIEvidenceRetained": true
+    },
+    "bundledMusicModuleUpgrade": "PASS_ON_113_EXISTING_PLAYER_EVIDENCE_REMAINS_SCOPED_TO_109",
+    "taskOwnedScreenshotCleanup": {
+      "status": "PASS_PRODUCT_WAREHOUSE_UI_MOVE_TO_TRASH",
+      "count": 4,
+      "originalAvailableAssetsUnchanged": 25,
+      "allOtherRecordsUnchanged": true,
+      "attachmentHistoryEntriesUnchanged": 2,
+      "originalUserFilesHashMatched": 127,
+      "originalUserFilesTotal": 127,
+      "privateOriginalEvidenceCopiesRetained": 4,
+      "immutableAssetRowsRetained": true,
+      "retiredMediaMarkersApplied": true,
+      "privateReceipt": "owned-capture-cleanup.json",
+      "verificationNote": "External cleanup verifier initially expected deleted database rows; corrected to the existing immutable asset-row and retired_media design. No product change or repeated input."
+    }
+  }
+}

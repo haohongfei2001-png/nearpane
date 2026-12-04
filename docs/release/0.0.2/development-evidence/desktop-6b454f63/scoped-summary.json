@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "kind": "bounded-development-evidence",
+  "sourceCommit": "6b454f637c559e3b6583967e6eb7f10b81bdb4a1",
+  "remoteDirectory": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/desktop-6b454f63",
+  "archiveState": "SELECTED_ORIGINAL_BYTES_COPIED_AND_SHA256_VERIFIED",
+  "result": {
+    "productStatus": "PASS",
+    "productChecks": 72,
+    "productTrueChecks": 72,
+    "productFalseChecks": 0,
+    "visualStatus": "FAIL",
+    "visualChecks": 1,
+    "visualTrueChecks": 0,
+    "visualFalseChecks": 1,
+    "visualPictures": 0,
+    "visualFailedCheck": "visual-0-both-right-light",
+    "runnerExitCode": 3,
+    "overallQualified": false,
+    "releaseQualified": false
+  },
+  "visualFailureObserved": {
+    "panel": "{{1224, 667}, {240, 253}}",
+    "safeFrame": "{{0, 0}, {1470, 923}}",
+    "moduleFrames": ["{{1224, 868}, {240, 52}}", "{{1224, 668}, {240, 192}}"],
+    "moduleGap": 8,
+    "edgeInset": 6,
+    "topInset": 3,
+    "designMenuBarGap": 4,
+    "backingScale": 2,
+    "requestedFrameRecordedInThisReceipt": false,
+    "interpretation": "Actual outer height is one point above 52+8+192, with top clearance one point below the 4pt token. Consistent with AppKit accepted-frame rounding; this failed receipt is not retroactively qualified."
+  },
+  "productScope": {
+    "entry": "Default window mode starts through native input; a single camera entry occupies a normal grid cell, with no folder tile",
+    "windowCaptures": [
+      {"check": "window-1-native-match", "pixels": [932, 638], "windowLevel": 0, "pixelDifferenceFraction": 0},
+      {"check": "window-2-native-match", "pixels": [934, 638], "windowLevel": 0, "pixelDifferenceFraction": 0},
+      {"check": "window-3-native-match", "pixels": [472, 398], "windowLevel": 8, "pixelDifferenceFraction": 0},
+      {"check": "window-4-native-match", "pixels": [472, 398], "windowLevel": 101, "pixelDifferenceFraction": 0},
+      {"check": "window-5-native-match", "pixels": [932, 638], "windowLevel": 0, "pixelDifferenceFraction": 0}
+    ],
+    "windowBoundaries": "Stationary-pointer target movement and closed-target no-fall-through checks passed",
+    "regionCapture": {"pixels": [252, 192], "sameSize": true, "pixelDifferenceFraction": 0},
+    "fullScreenCapture": {
+      "displayID": 1,
+      "pixels": [2940, 1912],
+      "sameSize": true,
+      "pixelDifferenceFraction": 0.0003236362536646458,
+      "continuousModeCheck": true,
+      "cancelAfterCaptureCompleted": true,
+      "activeFullScreenCancelCoverImage": "NOT_RETAINED_IN_THIS_RUN",
+      "product": {"file": "full-screen-1-product.png", "bytes": 439810, "sha256": "806406a036948975be1830125a3fef50a6197471e0e2262fa85dd538781b005a"},
+      "reference": {"file": "full-screen-1-system-reference.png", "bytes": 440244, "sha256": "5d416e9b10f062c34d0f664eaea5b763a8d57d2497faed066894802f4be10ee7"},
+      "publication": "Keep originals on the Mac; the capture contains the real system menu/status strip above the owned test pattern. Not selected for the minimal image copy."
+    },
+    "cancelAnimation": {"nativeFrames": 8, "elapsedMSFromCaptureLoopStart": 605.4895415436476, "selectedIntermediateFrame": "animation-2.png"},
+    "cancellation": "Native window-to-region mode switch, continued region session and no late image after cancel passed; fullscreen cancellation after capture completed",
+    "history": "Single-image expiry/history/return, continuous native scrolling, new arrival while browsing, expiry with original data and history anchor retained passed",
+    "historyPopulation": "12 task-owned image files and the later arrival use the fixture importer; this is not a Finder drag-and-drop qualification",
+    "feedback": "Actual setting persistence failure in the isolated profile; separate layout and original history assets retained",
+    "lyrics": "Authored isolated lyric fixture, not real-player playback or online lyrics",
+    "countdown": "Native capture delay=0; countdown cancellation remains component-test scope"
+  },
+  "minimumCopy": {
+    "fileCount": 8,
+    "pngCount": 5,
+    "totalBytes": 537495,
+    "files": [
+      {"file": "receipt.json", "bytes": 81416, "sha256": "84b06ec154b123d964b13d4872d42ee5142d4f28bab7b05cb33f31470b717d48", "role": "Original 72-check product PASS receipt"},
+      {"file": "visual-receipt.json", "bytes": 5337, "sha256": "054b43118a588063b20b319cd368d6e02934b33c0efc0d2003745ec64c12bc6e", "role": "Original first-case visual FAIL receipt, zero pictures"},
+      {"file": "runner.json", "bytes": 561, "sha256": "392c1a549be5e6fcfeb3b413a50107a13ed2f58e71ef038145dbf87ee563bd9c", "role": "Source/binary provenance and exit code 3"},
+      {"file": "03-default-window-cancel.png", "bytes": 58402, "sha256": "26b0e904baa9230f721649b3ceed1bf17b82d29aed25848b69a779c9d7c28447", "pixels": [480, 506], "role": "Visually reviewed active window-mode cancel cover"},
+      {"file": "animation-2.png", "bytes": 99580, "sha256": "40c7154cf2cba6618ec467110ba355340479f2ab6fbb6f3c881b5eb6bd68a58e", "pixels": [480, 688], "elapsedMSFromCaptureLoopStart": 270.8346250001341, "role": "Visually reviewed native intermediate window-to-region cancel-cover frame"},
+      {"file": "05-region-cancel.png", "bytes": 103843, "sha256": "1c719b4fd82f3ca690a7a1dc04efae018d0ba15ffff881f80c00d359f1172d58", "pixels": [480, 688], "role": "Visually reviewed active region-mode cancel cover and retained thumbnails"},
+      {"file": "06-populated-dark.png", "bytes": 92262, "sha256": "a8fd477a8873dfd6f5abdb88bad585ccb28f91a5cd4a045435b220670ee7b4dd", "pixels": [480, 688], "role": "Visually reviewed dark tray after fullscreen cancellation, with window/region/fullscreen results and camera entry restored"},
+      {"file": "07-history-no-camera.png", "bytes": 96094, "sha256": "2ed71f84a7bc27e9544bb528195a08f5fd2c7e1d19d9af5eee5d94b810f7f4b5", "pixels": [480, 688], "role": "Visually reviewed scrolled native history viewport without the camera cell"}
+    ]
+  },
+  "notQualified": [
+    "Four-edge/module-combination visual matrix and menu visuals: stopped at the first visual check",
+    "Active fullscreen-slot cancel-cover pixels: only the post-cancel tray image exists",
+    "Native countdown and every in-flight cancellation phase",
+    "Real Finder drag/drop, archive deletion/recovery or target-app attachment",
+    "Real music playback, source handoff, transport or online lyrics",
+    "Normal-Dock avoidance: visual fixture temporarily hides the Dock",
+    "V24 native fullscreen rail/expanded presentation",
+    "Final signed/notarized installation, 105-to-107 upgrade, updater or release qualification"
+  ],
+  "inheritance": {
+    "allowed": "Carry these bounded native product results to a descendant candidate only while the exercised tray/capture/import-history behavior and relevant dependencies remain unchanged",
+    "mustRun": "The corrected visual geometry harness and V24 native fullscreen chain need their own new results; the final signed candidate needs its existing installation/upgrade/release gates",
+    "noRetroactivePass": true,
+    "previousRun": "../desktop-db9053e0/review.md retains the earlier 60-true/one-refusal history"
+  },
+  "verification": {
+    "readOnlyMac": true,
+    "guiActions": false,
+    "copiedOriginalFiles": 8,
+    "copiedOriginalBytes": 537495,
+    "allLocalByteCountsAndSHA256MatchRemoteOriginals": true,
+    "transfer": "Read-only remote image bytes and numbered base64 JSON chunks; payloads processed internally, decoded locally and verified before saving",
+    "hashMethod": "Python hashlib.sha256 over the original Mac file bytes",
+    "visualReview": "Original PNGs displayed directly; no resampling, redrawing or design composition was saved",
+    "copyRule": "All eight selected files are present beside this summary and match the recorded bytes and SHA-256; preserve original PASS and FAIL receipts unchanged"
+  }
+}

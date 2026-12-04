@@ -8,6 +8,17 @@ from xml.etree import ElementTree
 
 REPOSITORY = "https://github.com/haohongfei2001-png/nearpane.git"
 SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+# Reviewed Host/module identities, including the immutable 107 and 113 module
+# releases. A matching entry is format compatibility, not publication authority:
+# verify_predecessor also requires the donor in the live release inventory.
+PREDECESSOR_VERSIONS = {
+    101: "0.0.0", 102: "0.0.1", 103: "0.0.1", 104: "0.0.1", 105: "0.0.1",
+    107: "0.0.2", 109: "0.0.3", 110: "0.0.3", 111: "0.0.3", 112: "0.0.3", 113: "0.0.3",
+}
+
+
+def supported_predecessor(version, build):
+    return isinstance(version, str) and type(build) is int and PREDECESSOR_VERSIONS.get(build) == version
 
 
 def require(ok, message):
@@ -124,19 +135,25 @@ def freeze_inventory(root, candidate, resolve=manifests):
 
 
 def verify_predecessor(inventory, pin, *, measured_revision=None):
-    for row in inventory["sources"]:
-        if row["source"] in ("publicWebsite", "publicFeed") and row["build"] < inventory["build"]:
-            require((row["version"], row["build"]) == ("0.0.0", 101)
-                    or (row["version"] == "0.0.1" and 102 <= row["build"] <= 105),
-                    "The published predecessor needs its signed module migration and direct upgrade verification")
-    published = {r["build"] for r in inventory["sources"] if r["version"] == "0.0.1"
-                 and r["source"] in ("publicWebsite", "publicFeed")}
-    tracked = {r["build"] for r in inventory["sources"] if r["version"] == "0.0.1"}
+    published = [r for r in inventory["sources"] if r["source"] in ("publicWebsite", "publicFeed")
+                 and r["build"] < inventory["build"]]
+    require(all(supported_predecessor(r["version"], r["build"]) for r in published),
+            "The published predecessor needs its signed module migration and direct upgrade verification")
+    tracked = {(r["version"], r["build"]) for r in inventory["sources"]}
     build = pin.get("build") if pin else None
-    require((not published or published == {build}) and (not pin or (pin["version"] == "0.0.1" and build in tracked)),
+    if pin:
+        require(supported_predecessor(pin.get("version"), build) and build < inventory["build"]
+                and (pin["version"], build) in tracked,
+                "The signed predecessor must match a reviewed release track and precede the R4 build")
+    # A feed can retain several historical releases. Authenticate the latest
+    # predecessor (or a newer tracked Host), rather than requiring every old
+    # feed item to have the same build as a single donor catalog.
+    latest = max((r["build"] for r in published), default=101)
+    require(latest == 101 or (pin is not None and build >= latest),
             "Published predecessor migration is missing or the signed donor differs from the reviewed release tracks")
     for row in inventory["sources"]:
-        if row["source"] == "publicWebsite" and row["version"] == "0.0.1":
+        if (row["source"] == "publicWebsite" and pin
+                and (row["version"], row["build"]) == (pin["version"], build)):
             require(pin and pin.get("sourceRevision") == row["releaseSourceRevision"], "Predecessor source differs from the public GO")
     if measured_revision:
         for row in inventory["sources"]:

@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "version": "0.0.2",
+  "build": 107,
+  "releaseDecision": "HOLD",
+  "status": "ORIGINAL_PACKAGE_EVIDENCE_ONLY",
+  "scope": "Original signed/notarized candidate and independent read-only qualification, not final release or runtime acceptance. Music seek correction is pending; clean installation is intentionally deferred.",
+  "files": [
+    {
+      "name": "original/candidate-build.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-26de1d48.json",
+      "bytes": 1594,
+      "sha256": "5153792c77f4189bfc654204d70d892eeb2da0eff098ab5c29d25c8a4d2515ab"
+    },
+    {
+      "name": "original/package-verification.json",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/package-verification.json",
+      "bytes": 4910,
+      "sha256": "b87e0e2213c7926afe5a575ae5ae2486ed14453414d942ae62b77b3485bf2f84"
+    },
+    {
+      "name": "original/OfficialModules.json",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/OfficialModules.json",
+      "bytes": 1290,
+      "sha256": "3f7d328b757eaa5519858340d835b3c73121fccf3400b38ff78f35236d522e83"
+    },
+    {
+      "name": "original/SHA256SUMS",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/SHA256SUMS",
+      "bytes": 383,
+      "sha256": "44b10dc99c3a587b8d11106bd3f8bf599670c1453fb3a1d8e1711405551f6915"
+    },
+    {
+      "name": "original/notary/app.json",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/notary/app.json",
+      "bytes": 198,
+      "sha256": "db36eec29b4e1125d6144850cecba047d0dc3df6e91bad0f4e6879ee81d6011a"
+    },
+    {
+      "name": "original/notary/lyrics.json",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/notary/lyrics.json",
+      "bytes": 198,
+      "sha256": "f2001f35e76f8cba91f31d289f37bdcc12915c706455ca6e5c41e9f15d1389da"
+    },
+    {
+      "name": "original/notary/installer.json",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/notary/installer.json",
+      "bytes": 285,
+      "sha256": "a7428131c8c5fca54d26fd6a5a7dad91021822b4697fe5c73ca31585c6c79a57"
+    },
+    {
+      "name": "original/notary/app-gatekeeper.txt",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/notary/app-gatekeeper.txt",
+      "bytes": 105,
+      "sha256": "951ccd50df18d516d4b159596cec22f5fe6fe42b3de86c9c794359ae718f08d2"
+    },
+    {
+      "name": "original/notary/installer-gatekeeper.txt",
+      "sourcePath": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/notary/installer-gatekeeper.txt",
+      "bytes": 121,
+      "sha256": "78dc6a363b8e73b8e8c55be45fbbbffbb29ff3ab066bc65fd73e67c314fe233d"
+    },
+    {
+      "name": "independent-verification.json",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/independent-verification.json",
+      "bytes": 6878,
+      "sha256": "5518954fcb890e8fd5955bc979f87fd73d0f671bd5d84b919ee4e9d52bbb55eb"
+    },
+    {
+      "name": "resource-comparison.json",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/resource-comparison.json",
+      "bytes": 7193,
+      "sha256": "73f522acfe6ebed6700bed5a144f02a18b14ea80a01ead070281a3c794366cf4"
+    },
+    {
+      "name": "readonly-verification/readonly-verification-1.txt",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/readonly-verification-1.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "readonly-verification/readonly-verification-2.txt",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/readonly-verification-2.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "readonly-verification/readonly-verification-3.txt",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/readonly-verification-3.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "readonly-verification/readonly-verification-4.txt",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/readonly-verification-4.txt",
+      "bytes": 105,
+      "sha256": "696451c73441b3b692ee289d65872843dd38944edf17a5f6cea4c13ef1b42992"
+    },
+    {
+      "name": "readonly-verification/readonly-verification-5.txt",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/readonly-verification-5.txt",
+      "bytes": 121,
+      "sha256": "a6f7ea3bf6b738ed7b15112c67caefe2af9f2e13ba0e845af0b84b2dc4ac1760"
+    },
+    {
+      "name": "readonly-verification/readonly-verification-6.txt",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/readonly-verification-6.txt",
+      "bytes": 105,
+      "sha256": "951ccd50df18d516d4b159596cec22f5fe6fe42b3de86c9c794359ae718f08d2"
+    },
+    {
+      "name": "readonly-verification/readonly-verification-7.txt",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/readonly-verification-7.txt",
+      "bytes": 121,
+      "sha256": "78dc6a363b8e73b8e8c55be45fbbbffbb29ff3ab066bc65fd73e67c314fe233d"
+    },
+    {
+      "name": "draft-release.json",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/draft-release.json",
+      "bytes": 3339,
+      "sha256": "b1ea4d6b0ee4a0651110158d194b6518ab64ee3148fd13331daa1353d7bd1bbe"
+    },
+    {
+      "name": "draft-create-result.json",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/draft-create-result.json",
+      "bytes": 246,
+      "sha256": "8a524aefac8b22a78dcfc7817746245708047a3edf2e41f3c53b88ac88782293"
+    },
+    {
+      "name": "engineering-notes.md",
+      "sourcePath": "/private/tmp/nearpane-candidate-26de-review-k6y1npsw/engineering-notes.md",
+      "bytes": 1039,
+      "sha256": "c7a5478890d19e61d2c2634eaf07cb563a625da2deddc58ebf9f378778b54b56"
+    }
+  ],
+  "originalAndVerificationBytes": 28231,
+  "cleanInstall": {
+    "dispatched": false,
+    "reason": "Final music correction requires another candidate; root requested deferral."
+  },
+  "driverUnchangedSinceSuccessfulCI46691285569": {
+    "workflow": {
+      "path": ".github/workflows/public-release-000.yml",
+      "sha256": "647554bf029b883dcd169191f7ed1ad844301c78002dc05e69527e1f3f6f75b3"
+    },
+    "driver": {
+      "path": "scripts/acceptance/public-000-install-smoke.py",
+      "sha256": "48552276466a59e841d9a6f505c65fb279a3cb26b40d8fd49570fc2d703ec0f6"
+    },
+    "comparison": "Exact byte comparison of frozen 26de Git blobs with successful driver revision 4eea5b99f1f4a2ff66f2d3a8a5cfc401bef154b1. This does not qualify a new candidate without running it."
+  },
+  "privacy": "No personal profile, screenshot library, live UI, signed download redirect, credential, or build/notarization command log copied. Log identities are retained without their bodies. Original candidate binaries remain separate from Git evidence.",
+  "engineeringDraft": {
+    "releaseID": 465164869,
+    "tag": "nearpane-engineering-0.0.2-107-26de1d48713d",
+    "targetCommitish": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+    "draft": true,
+    "prerelease": true,
+    "publishedAt": null,
+    "assets": [
+      {
+        "id": 818558823,
+        "name": "Nearpane-0.0.2-107-arm64.dmg",
+        "size": 28744028,
+        "state": "uploaded",
+        "digest": "sha256:6027a3e2dc7656c9faaa9a9645724ad06c18124440863c10dee81cf5f90a2555",
+        "created_at": "2026-12-01T17:53:52Z",
+        "updated_at": "2026-12-01T17:56:52Z"
+      },
+      {
+        "id": 818558828,
+        "name": "Nearpane-0.0.2-107-arm64.zip",
+        "size": 24829981,
+        "state": "uploaded",
+        "digest": "sha256:386612075144cfdc11b9322fabcf32c51f35daea82950921f2560d6a5a938b23",
+        "created_at": "2026-12-01T17:53:52Z",
+        "updated_at": "2026-12-01T17:56:21Z"
+      },
+      {
+        "id": 818558807,
+        "name": "Nearpane-0.0.2-107-lyrics.zip",
+        "size": 66054,
+        "state": "uploaded",
+        "digest": "sha256:5357bde1b8768384aef0cbff42312596d5f29c4343879c7abc4a198be76751cf",
+        "created_at": "2026-12-01T17:53:51Z",
+        "updated_at": "2026-12-01T17:53:52Z"
+      },
+      {
+        "id": 818558829,
+        "name": "Nearpane-0.0.2-107-riftlet.zip",
+        "size": 284535,
+        "state": "uploaded",
+        "digest": "sha256:47266e65142f22b181de7d373ed96410983830764228b2a08558c59ed65bd912",
+        "created_at": "2026-12-01T17:53:52Z",
+        "updated_at": "2026-12-01T17:53:55Z"
+      },
+      {
+        "id": 818558826,
+        "name": "OfficialModules.json",
+        "size": 1290,
+        "state": "uploaded",
+        "digest": "sha256:3f7d328b757eaa5519858340d835b3c73121fccf3400b38ff78f35236d522e83",
+        "created_at": "2026-12-01T17:53:52Z",
+        "updated_at": "2026-12-01T17:53:52Z"
+      },
+      {
+        "id": 818560159,
+        "name": "package-verification.json",
+        "size": 4910,
+        "state": "uploaded",
+        "digest": "sha256:b87e0e2213c7926afe5a575ae5ae2486ed14453414d942ae62b77b3485bf2f84",
+        "created_at": "2026-12-01T17:54:11Z",
+        "updated_at": "2026-12-01T17:54:11Z"
+      },
+      {
+        "id": 818560150,
+        "name": "SHA256SUMS",
+        "size": 383,
+        "state": "uploaded",
+        "digest": "sha256:44b10dc99c3a587b8d11106bd3f8bf599670c1453fb3a1d8e1711405551f6915",
+        "created_at": "2026-12-01T17:54:10Z",
+        "updated_at": "2026-12-01T17:54:11Z"
+      }
+    ],
+    "cleanInstallDispatched": false,
+    "lookupLimitation": "The draft exists and gh release create exited 0, but GET releases/tags/<engineering-tag> returned 404. Used the unique authenticated releases listing ID, then read GET releases/465164869; no second create or re-upload."
+  }
+}

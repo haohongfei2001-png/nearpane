@@ -9,6 +9,7 @@ struct DisplayPlacementSettings: View {
     let request: (String) -> Void, dismiss: (String) -> Void
     let stillCurrent: (ScreenGeometry) -> Bool
     let placementChanged: () -> Void
+    var openPermissions: (() -> Void)? = nil
     @ViewState private var chosen = ""
 
     var body: some View {
@@ -45,7 +46,7 @@ struct DisplayPlacementSettings: View {
                     screenPlacement(screen)
                     if primaryID == screen.id {
                         Divider().opacity(0.5)
-                        FullscreenToolPreferencesView(host: host, display: screen.id)
+                        FullscreenToolPreferencesView(host: host, display: screen.id, openPermissions: openPermissions)
                     }
                 }
             }
