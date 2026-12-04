@@ -76,14 +76,34 @@ import NearpaneOrdinaryWindowRuntime
     @MainActor final class ClosingDirectory {
         let token: CurrentDesktopWindows.DirectoryBoundary, state: DirectoryReadState
         private var consumed = false
+        private(set) var awaitingNextScope = false
+        private(set) var inheritedMetadata: StageMetadataReadScope?
         init(token: CurrentDesktopWindows.DirectoryBoundary, state: DirectoryReadState) {
             self.token = token; self.state = state
+        }
+        func prepareHandoff(matching current: DirectoryReadState?) -> Bool {
+            guard !consumed, !awaitingNextScope, inheritedMetadata == nil else { return false }
+            guard current == state else { consumed = true; return false }
+            awaitingNextScope = true
+            return true
+        }
+        func receiveHandoff(within metadata: StageMetadataReadScope, matching current: DirectoryReadState?) -> Bool {
+            guard !consumed, awaitingNextScope else { return false }
+            awaitingNextScope = false
+            var expected = state
+            expected.metadata = metadata
+            guard metadata != state.metadata, metadata.purpose == .hide || metadata.purpose == .show,
+                  current == expected else { consumed = true; return false }
+            inheritedMetadata = metadata
+            return true
         }
         func take(matching current: DirectoryReadState?, from feed: CurrentDesktopWindows) -> DesktopSnapshot? {
             guard !consumed else { return nil }
             consumed = true
-            guard current == state else { feed.discardClosingDirectory(); return nil }
-            return feed.consumeClosingDirectory(token, within: state.metadata)
+            var expected = state
+            if let inheritedMetadata { expected.metadata = inheritedMetadata }
+            guard !awaitingNextScope, current == expected else { feed.discardClosingDirectory(); return nil }
+            return feed.consumeClosingDirectory(token, within: expected.metadata)
         }
     }
     private var closingDirectory: ClosingDirectory?
@@ -111,9 +131,11 @@ import NearpaneOrdinaryWindowRuntime
         postFocusCurrent = current
     }
 
-    private func directoryReadState(owner: StageEngineOwner, within metadata: StageMetadataReadScope) -> DirectoryReadState? {
-        guard !Task.isCancelled, activeDirectoryReads == 1, owner.backend == .spaces, self.owner == .spaces, releaseInput == nil,
-              minimizationProof == nil, postWriteScope?.metadata == metadata, postWriteScope?.owner == owner,
+    private func directoryReadState(owner: StageEngineOwner, within metadata: StageMetadataReadScope,
+                                    activeReads: Int = 1, requiringPostWrite: Bool = true) -> DirectoryReadState? {
+        guard !Task.isCancelled, activeDirectoryReads == activeReads, owner.backend == .spaces, self.owner == .spaces, releaseInput == nil,
+              minimizationProof == nil,
+              !requiringPostWrite || (postWriteScope?.metadata == metadata && postWriteScope?.owner == owner),
               hasMetadataReadScope(metadata, owner: owner),
               metadata.purpose == .hide || metadata.purpose == .show || (metadata.purpose == .focusConfirmation && postFocusCurrent?() == true),
               let home, let snapshot = lastSnapshot, let sample = lastSample,
@@ -1397,12 +1419,21 @@ import NearpaneOrdinaryWindowRuntime
         guard owner.backend == .spaces else { return nil }
         guard let feed, !Task.isCancelled, permits(owner, restoring: false) || permits(owner, restoring: true)
         else { throw StageSwitchError.interrupted }
+        let handoff = closingDirectory.flatMap { boundary in
+            boundary.awaitingNextScope && (purpose == .hide || purpose == .show) ? boundary : nil
+        }
+        if handoff == nil { discardDirectoryBoundary() }
         let metadata = StageMetadataReadScope(purpose: purpose)
         metadataScopes[metadata] = owner
         do {
             try await feed.acquireMetadataReadScope(metadata) { [weak self] in
                 guard let self, metadataScopes[metadata] == owner else { return false }
                 return permits(owner, restoring: false) || permits(owner, restoring: true)
+            }
+            if let handoff, closingDirectory === handoff,
+               !handoff.receiveHandoff(within: metadata, matching: directoryReadState(owner: owner,
+                    within: metadata, activeReads: 0, requiringPostWrite: false)) {
+                discardDirectoryBoundary()
             }
             return metadata
         } catch {
@@ -1416,9 +1447,17 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func endMetadataReadScope(_ metadata: StageMetadataReadScope) {
-        if postWriteScope?.metadata == metadata || closingDirectory?.state.metadata == metadata { discardDirectoryBoundary() }
-        guard metadataScopes.removeValue(forKey: metadata) != nil else { return }
-        feed?.endMetadataReadScope(metadata)
+        guard let owner = metadataScopes[metadata] else { return }
+        let boundary = closingDirectory
+        let handingOff = boundary?.state.metadata == metadata &&
+            boundary?.prepareHandoff(matching: directoryReadState(owner: owner, within: metadata, activeReads: 0)) == true
+        let retained = feed?.endMetadataReadScope(metadata, handingOff: handingOff ? boundary?.token : nil) == true
+        metadataScopes.removeValue(forKey: metadata)
+        if retained {
+            // The old reservation is closed. Only its exact completed state,
+            // not a read/write permit, survives for one adjacent primitive.
+            postWriteScope = nil; postFocusCurrent = nil
+        } else { discardDirectoryBoundary() }
     }
 
     func cancelMetadataReadScopes() {
@@ -1445,7 +1484,8 @@ import NearpaneOrdinaryWindowRuntime
         let preparedDirectory = initialDirectory
         initialDirectory = nil
         let metadata: StageMetadataReadScope?
-        if supplied == nil || supplied != postWriteScope?.metadata || candidate != nil || measured != nil ||
+        let receivingBoundary = supplied.map { closingDirectory?.inheritedMetadata == $0 } == true
+        if supplied == nil || (supplied != postWriteScope?.metadata && !receivingBoundary) || candidate != nil || measured != nil ||
             transition != nil || heldPreparationCurrent != nil || coordinatedOpening != nil { discardDirectoryBoundary() }
         if let supplied {
             guard metadataScopes[supplied] == owner, feed?.hasMetadataReadScope(supplied) == true
@@ -1485,7 +1525,8 @@ import NearpaneOrdinaryWindowRuntime
             heldPreparationCurrent == nil && coordinatedOpening == nil && releaseInput == nil
         let sharedOpening: DesktopSnapshot?
         if allowsBoundary, let boundary, let metadata, let feed {
-            sharedOpening = boundary.take(matching: directoryReadState(owner: owner, within: metadata), from: feed)
+            sharedOpening = boundary.take(matching: directoryReadState(owner: owner, within: metadata,
+                requiringPostWrite: boundary.inheritedMetadata != metadata), from: feed)
         } else {
             feed?.discardClosingDirectory()
             sharedOpening = nil
@@ -2093,6 +2134,7 @@ import NearpaneOrdinaryWindowRuntime
             "openingRosterMetrics": openingRosterMetrics ?? [:], "closingRosterMetrics": closingRosterMetrics ?? [:],
             "openingDirectoryMS": (directoryReady - readStarted) * 1000,
             "sharedOpeningDirectory": sharedOpening != nil,
+            "inheritedOpeningDirectory": sharedOpening != nil && boundary?.inheritedMetadata != nil,
             "preparedInitialDirectory": preparedOpening != nil,
             "bindingMS": (bindingsReady - directoryReady) * 1000,
             "physicalWindowsMS": (physicalReady - bindingsReady) * 1000,

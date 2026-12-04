@@ -9,6 +9,8 @@ import Testing
     let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
     var reads = 0, available = true, failNext = false
     var holdNext = false, held: CheckedContinuation<Void, Never>?
+    private var selectionHolds = [UUID: CheckedContinuation<Void, Never>]()
+    private var closed = false
     lazy var feed = CurrentDesktopWindows(read: { [weak self] request in
         guard let self else { throw ReaderFailure.unavailable }
         return try await self.read(request)
@@ -19,13 +21,31 @@ import Testing
         if failNext { failNext = false; throw ReaderFailure.unavailable }
         return fixture.snapshot([], request: request, accessibility: .available)
     }
-    func start(_ scope: StageMetadataReadScope) async throws {
+    @discardableResult func select() throws -> UUID {
+        let accepted = navigation.submit(stage: true, needsInitialObservation: true,
+            holdsObserverAdmissionUntilCompletion: true) { [self] token in
+                guard !closed else { return }
+                await withCheckedContinuation { selectionHolds[token] = $0 }
+            }
+        return try #require(accepted)
+    }
+    func endSelection() {
+        let holds = selectionHolds.values
+        selectionHolds.removeAll()
+        for hold in holds { hold.resume() }
+    }
+    func start(_ scope: StageMetadataReadScope, selection: Bool = false) async throws {
+        if selection {
+            let token = try select()
+            while selectionHolds[token] == nil { await Task.yield() }
+        }
         feed.observeManagement(true)
         try await feed.acquireMetadataReadScope(scope, current: { true })
     }
     func finish(_ scope: StageMetadataReadScope) {
         feed.endMetadataReadScope(scope); feed.observeManagement(false)
         held?.resume(); held = nil
+        closed = true; navigation.setDispatchAvailable(false); endSelection()
     }
     func sample(_ scope: StageMetadataReadScope) async throws -> DesktopSnapshot {
         let sample = try #require(await feed.readAfterAction(within: scope))
@@ -109,13 +129,98 @@ import Testing
         #expect(harness.feed.retainClosingDirectory(sample, within: scope) == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["same", "input", "lifetime", "receiver", "readOnly", "claim", "lease", "sequence", "scope", "owner", "topology", "snapshot", "state", "home", "metadata"])
-    func onlyTheUnchangedWholeWitnessMayConsumeTheBoundary(_ change: String) async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.hide, .show, .focusConfirmation],
+          [StageMetadataReadScope.Purpose.hide, .show])
+    func anAdjacentOrdinaryPrimitiveReceivesOnlyOneOpeningAndReadsANewClosing(
+        _ firstPurpose: StageMetadataReadScope.Purpose, _ nextPurpose: StageMetadataReadScope.Purpose) async throws {
+        let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: firstPurpose)
+        let next = StageMetadataReadScope(purpose: nextPurpose)
+        defer { harness.feed.endMetadataReadScope(next); harness.finish(first) }
+        try await harness.start(first, selection: true)
+        let closing = try await harness.sample(first)
+        let token = try #require(harness.feed.retainClosingDirectory(closing, within: first))
+        #expect(harness.feed.endMetadataReadScope(first, handingOff: token))
+        #expect(!harness.feed.hasMetadataReadScope(first))
+        try await harness.feed.acquireMetadataReadScope(next, current: { true })
+        let before = harness.reads
+        #expect(harness.feed.consumeClosingDirectory(token, within: next) == closing)
+        #expect(harness.reads == before)
+        #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
+        let freshClosing = try await harness.sample(next)
+        #expect(harness.reads == before + 1 && freshClosing.revision > closing.revision)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["noChoice", "newClick", "noOffer"])
+    func closingAReservationDoesNotNormallyPreserveItsDirectory(_ change: String) async throws {
+        let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: .hide)
+        let next = StageMetadataReadScope(purpose: .show)
+        defer { harness.feed.endMetadataReadScope(next); harness.finish(first) }
+        try await harness.start(first, selection: change != "noChoice")
+        let closing = try await harness.sample(first)
+        let token = try #require(harness.feed.retainClosingDirectory(closing, within: first))
+        if change == "newClick" { _ = try harness.select() }
+        #expect(!harness.feed.endMetadataReadScope(first, handingOff: change == "noOffer" ? nil : token))
+        try await harness.feed.acquireMetadataReadScope(next, current: { true })
+        #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["age", "future", "newClick", "jobEnded", "navigationEpoch", "producer",
+        "failedProducer", "feedEpoch", "session", "observation", "writer", "witness", "restore", "focus", "interveningScope", "secondHandoff", "cancel"])
+    func aHandoffCannotCrossAnotherActionObservationOrReservation(_ change: String) async throws {
+        let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: .hide)
+        let purpose: StageMetadataReadScope.Purpose = change == "witness" ? .witness :
+            (change == "restore" ? .restoreShow : (change == "focus" ? .focusConfirmation : .show))
+        let next = StageMetadataReadScope(purpose: purpose)
+        defer { harness.feed.endMetadataReadScope(next); harness.finish(first) }
+        try await harness.start(first, selection: true)
+        let closing = try await harness.sample(first)
+        let token = try #require(harness.feed.retainClosingDirectory(closing, within: first))
+        #expect(harness.feed.endMetadataReadScope(first, handingOff: token))
+        try await harness.feed.acquireMetadataReadScope(next, current: { true })
+        switch change {
+        case "age", "future":
+            let end = try #require(closing.native?.endedUptime)
+            harness.feed.directoryBoundaryClock = { end + (change == "age" ? 0.101 : -0.01) }
+        case "newClick": _ = try harness.select()
+        case "jobEnded":
+            harness.endSelection()
+            while harness.navigation.activeR4DisplayStamp != nil { await Task.yield() }
+        case "navigationEpoch":
+            harness.navigation.setDispatchAvailable(false); harness.navigation.setDispatchAvailable(true)
+        case "producer": _ = try await harness.sample(next)
+        case "failedProducer":
+            harness.failNext = true
+            #expect(await harness.feed.readAfterAction(within: next) == nil)
+        case "feedEpoch": harness.feed.invalidate()
+        case "session": harness.available = false
+        case "observation": harness.feed.observeManagement(false)
+        case "writer": harness.feed.discardClosingDirectory()
+        case "interveningScope":
+            harness.feed.endMetadataReadScope(next)
+            try await harness.feed.acquireMetadataReadScope(next, current: { true })
+        case "secondHandoff":
+            #expect(!harness.feed.endMetadataReadScope(next, handingOff: token))
+            try await harness.feed.acquireMetadataReadScope(next, current: { true })
+        default: break
+        }
+        if change == "cancel" {
+            let cancelled = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return harness.feed.consumeClosingDirectory(token, within: next)
+            }
+            #expect(await cancelled.value == nil)
+        } else { #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil) }
+        #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["same", "input", "lifetime", "receiver", "readOnly", "claim", "lease", "sequence", "scope", "owner", "topology", "snapshot", "state", "home", "metadata"], [false, true])
+    func onlyTheUnchangedWholeWitnessMayConsumeTheBoundary(_ change: String, _ betweenPrimitives: Bool) async throws {
         final class Identity {}
         let receiver = Identity(), lease = Identity(), replacement = Identity()
         let harness = DirectoryBoundaryFeed(), metadata = StageMetadataReadScope(purpose: .hide)
-        defer { harness.finish(metadata) }
-        try await harness.start(metadata)
+        var successor: StageMetadataReadScope?
+        defer { if let successor { harness.feed.endMetadataReadScope(successor) }; harness.finish(metadata) }
+        try await harness.start(metadata, selection: betweenPrimitives)
         let sample = try await harness.sample(metadata)
         let token = try #require(harness.feed.retainClosingDirectory(sample, within: metadata))
         let generation = UUID(), window = NativeSpaceWindow(pid: 614, birth: 3400, number: 53), lifetime = UUID()
@@ -133,6 +238,14 @@ import Testing
             home: .init(display: harness.fixture.display, record: "4", uuid: harness.fixture.space), input: [1, 2, 3, 4, 5])
         let boundary = StageWindowEngineWitness.ClosingDirectory(token: token, state: state)
         var current = state
+        if betweenPrimitives {
+            #expect(boundary.prepareHandoff(matching: state))
+            #expect(harness.feed.endMetadataReadScope(metadata, handingOff: token))
+            let next = StageMetadataReadScope(purpose: .show)
+            successor = next; current.metadata = next
+            try await harness.feed.acquireMetadataReadScope(next, current: { true })
+            #expect(boundary.receiveHandoff(within: next, matching: current))
+        }
         switch change {
         case "input": current.input[0] += 1
         case "lifetime": current.bindings[window]?.lifetime = UUID()
@@ -149,6 +262,13 @@ import Testing
         case "home": current.home = .init(display: harness.fixture.display, record: "5", uuid: UUID())
         case "metadata": current.metadata = .init(purpose: .hide)
         default: break
+        }
+        if betweenPrimitives, change != "same", let successor {
+            let rejected = StageWindowEngineWitness.ClosingDirectory(token: token, state: state)
+            #expect(rejected.prepareHandoff(matching: state))
+            #expect(!rejected.receiveHandoff(within: successor, matching: current))
+            var unchanged = state; unchanged.metadata = successor
+            #expect(!rejected.receiveHandoff(within: successor, matching: unchanged))
         }
         #expect((boundary.take(matching: current, from: harness.feed) == sample) == (change == "same"))
         #expect(boundary.take(matching: state, from: harness.feed) == nil)
