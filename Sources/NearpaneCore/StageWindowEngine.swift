@@ -389,6 +389,20 @@ struct PreparedStageActivation {
     private var preparedDispatch: UUID?
     private var preparedBackendHome: (scope: StageGroupScope, nativeID: UInt64)?
     private var preparedActivation: UUID?
+    /// Worker registration is a retained original AX binding, not a physical
+    /// visibility proof. A new selection still reads the complete Host sample;
+    /// unchanged originals do not need to be registered twice again on every click.
+    private struct VisibleRegistration: Equatable {
+        let group, member: UUID
+        let scope: StageGroupScope
+        let nativeID: UInt64
+        let state: StageWindowState
+        init(_ command: StageWindowCommand, state: StageWindowState) {
+            group = command.group; member = command.member; scope = command.scope
+            nativeID = command.nativeID ?? 0; self.state = state
+        }
+    }
+    private var visibleRegistrations = [NativeSpaceWindow: VisibleRegistration]()
     var intentIsCurrent: @MainActor () -> Bool = { false }
     fileprivate var newerSelectionWaiting: @MainActor () -> Bool = { false }
     var canAttemptRelease: Bool { !closed && witness.permits(owner, restoring: true) }
@@ -446,6 +460,13 @@ struct PreparedStageActivation {
         // Fresh inventory can grow while this owner is observing. Its existing write lease cannot.
         if enrolledLifetimes == nil, !frozen, witness.permits(owner, restoring: false) {
             enrolledLifetimes = sample.windows.mapValues(\.lifetime)
+        }
+        // Departure, manual placement, minimization and a different home cannot
+        // lend the previous registration to a new state. This is only cache
+        // invalidation; the fresh sample remains the source of physical facts.
+        visibleRegistrations = visibleRegistrations.filter { key, registration in
+            registration.scope == sample.scope && registration.nativeID == sample.nativeID &&
+                sample.windows[key] == registration.state
         }
         return sample
     }
@@ -590,19 +611,24 @@ struct PreparedStageActivation {
 
     public func rememberVisible(_ command: StageWindowCommand) async throws {
         guard owner.backend == .spaces else { return }
-        guard !closed, !frozen, intentIsCurrent(), command.generation == owner.generation,
+        guard !closed, !frozen, !recovering, !Task.isCancelled, intentIsCurrent(), command.generation == owner.generation,
               command.before.visibility == .visible, command.before.hiddenSpaceID == nil,
               mayManage(command.before), let native = command.nativeID, native > 0,
               witness.permits(owner, restoring: false) else { throw StageSwitchError.ownership }
+        let registration = VisibleRegistration(command, state: command.before)
+        if visibleRegistrations[command.before.window] == registration { return }
+        visibleRegistrations.removeValue(forKey: command.before.window)
         // NP_READBACK performs no Space, AX, geometry or focus mutation. The
         // second receipt must still name the same original visible window.
         for _ in 0..<2 {
             let reply = try await transport.submit(2, owner: owner, command)
-            guard !closed, !frozen, intentIsCurrent(), witness.permits(owner, restoring: false),
+            guard !closed, !frozen, !recovering, !Task.isCancelled, intentIsCurrent(),
+                  mayManage(command.before), witness.permits(owner, restoring: false),
                   reply.verifies(command.intent, 1 | 4 | 8 | 32), reply.flags & 2 == 0,
                   reply.nativeID == native, reply.frame == command.before.frame
             else { throw StageSwitchError.incomplete }
         }
+        visibleRegistrations[command.before.window] = registration
     }
 
     public func checkRetirementSurface(_ sample: StageWindowSample, bottomOnly: Bool) async throws {
@@ -831,6 +857,10 @@ struct PreparedStageActivation {
             guard c.scope == measurementCohort.request.scope && cohortReceiver?(c.before.window) == true else { throw StageSwitchError.ownership }
         }
         witness.willWrite(c)
+        // HIDE removes the worker's visible binding; SHOW can replace its retained
+        // AX object after the real return. PLACE changes the registered geometry.
+        // Clear before suspension so an unfinished operation never leaves a hit.
+        if c.action != .focus { visibleRegistrations.removeValue(forKey: c.before.window) }
         switch c.action {
         case .place, .focus:
             try await witness.ordinary(c,valid:{ [weak self] in
@@ -944,6 +974,14 @@ struct PreparedStageActivation {
                     : result.hiddenSpaceID == nil) else {
                 freeze(); throw StageSwitchError.incomplete
             }
+            if !hiding, owner.backend == .spaces, !c.restoring,
+               result.visibility == .visible, result.hiddenSpaceID == nil {
+                // SHOW has already re-enrolled the worker's original binding,
+                // passed its mandatory READBACK and a new complete Host witness.
+                // Reuse that registration on the next selection; its second
+                // physical confirmation still runs in the coordinator below.
+                visibleRegistrations[c.before.window] = .init(c, state: result)
+            }
             // This is the same full Host witness that just checked Rust's
             // READBACK, not a cached receipt. The coordinator still validates its
             // entire baseline and obtains a second, later physical observation.
@@ -1006,7 +1044,8 @@ struct PreparedStageActivation {
         StageEngineLifecycleTrace.record("session-begin-release", [
             "source": StageEngineLifecycleTrace.source(source, file, line), "generation": owner.generation.uuidString,
             "frozen": frozen, "closed": closed, "recovering": recovering, "cancelled": Task.isCancelled])
-        preparedDispatch = nil; recovering = true; witness.cancelMetadataReadScopes(); witness.beginRelease()
+        preparedDispatch = nil; visibleRegistrations.removeAll()
+        recovering = true; witness.cancelMetadataReadScopes(); witness.beginRelease()
     }
     func freeze(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
         StageEngineLifecycleTrace.record("session-freeze", [
@@ -1015,6 +1054,7 @@ struct PreparedStageActivation {
         preparedDispatch = nil
         preparedActivation = nil
         preparedBackendHome = nil
+        visibleRegistrations.removeAll()
         witness.cancelMetadataReadScopes()
         guard !frozen, !closed else { return }
         frozen = true; transport.revoke()

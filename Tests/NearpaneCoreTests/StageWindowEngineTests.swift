@@ -73,6 +73,7 @@ import Testing
     var visibleAfterMutation = [Int]()
     var observationsBeforeFirstWrite = [NativeSpaceWindow]()
     var writtenReadbackIntents = [UUID]()
+    var readbackCommands = [StageWindowCommand]()
     var effects: [(UInt32,NativeSpaceWindow)] = [], ordinaryEffects: [StageWindowAction] = [], revokes = 0, closes = 0
     var ordinaryCommands = [StageWindowCommand]()
     var metadataEnabled = false
@@ -215,6 +216,7 @@ import Testing
             windows[id] = saved
             if reorderOnShow { stacking.removeAll { $0 == id }; stacking.append(id) }
         case 2:
+            readbackCommands.append(c)
             if effects.isEmpty { observationsBeforeFirstWrite.append(id) }
             if writeIntents.contains(c.intent) { writtenReadbackIntents.append(c.intent) }
             let hidden = windows[id]?.visibility == .parked || windows[id]?.visibility == .stageSpace
@@ -544,6 +546,91 @@ import Testing
             scope: fixture.scope, nativeID: pre.nativeID, action: .focus, before: try #require(pre.windows[keys[1]]),
             restoring: false, restoreFrame: nil)
         return (session, fixture, pre, command)
+    }
+
+    @Test func unchangedVisibleRegistrationDoesNotRepeatWorkerReadsOnEachSelection() async throws {
+        let (session, fixture, _, original) = try await focusPreflight()
+        try await session.rememberVisible(original)
+        #expect(fixture.readbackCommands.count == 2)
+        // The caller still obtains a new complete physical sample for the next
+        // click. Its different intent does not change the retained worker binding.
+        let fresh = try await session.read(fixture.scope)
+        let next = StageWindowCommand(intent: UUID(), group: original.group, member: original.member,
+            generation: original.generation, scope: original.scope, nativeID: original.nativeID,
+            action: .show, before: try #require(fresh.windows[original.before.window]), restoring: false, restoreFrame: nil)
+        try await session.rememberVisible(next)
+        #expect(fixture.readbackCommands.count == 2)
+        #expect(fixture.sequence == fresh.sequence && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+    }
+
+    @Test(arguments: ["geometry", "group", "member", "newSession"])
+    func changedVisibleRegistrationIsReadAgain(_ change: String) async throws {
+        let (session, fixture, _, original) = try await focusPreflight()
+        try await session.rememberVisible(original)
+        if change == "geometry" { fixture.windows[original.before.window]?.frame.x += 12 }
+        var receiver = session
+        if change == "newSession" {
+            receiver = StageEngineSession(owner: session.owner, witness: fixture, transport: fixture)
+            receiver.intentIsCurrent = { true }
+        }
+        let fresh = try await receiver.read(fixture.scope)
+        let next = StageWindowCommand(intent: UUID(), group: change == "group" ? UUID() : original.group,
+            member: change == "member" ? UUID() : original.member,
+            generation: original.generation, scope: original.scope, nativeID: original.nativeID,
+            action: .show, before: try #require(fresh.windows[original.before.window]), restoring: false, restoreFrame: nil)
+        try await receiver.rememberVisible(next)
+        #expect(fixture.readbackCommands.count == 4)
+        #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+    }
+
+    @Test(arguments: ["permission", "input", "freeze", "release", "lifetime"])
+    func cachedVisibleRegistrationNeverBypassesRevocation(_ change: String) async throws {
+        let (session, fixture, _, original) = try await focusPreflight()
+        try await session.rememberVisible(original)
+        var before = original.before
+        switch change {
+        case "permission": fixture.health = false
+        case "input": session.intentIsCurrent = { false }
+        case "freeze": session.freeze()
+        case "release": session.beginRelease()
+        default:
+            before = .init(window: before.window, lifetime: UUID(), frame: before.frame, visibility: .visible)
+            fixture.windows[before.window] = before
+            _ = try await session.read(fixture.scope)
+        }
+        let next = StageWindowCommand(intent: UUID(), group: original.group, member: original.member,
+            generation: original.generation, scope: original.scope, nativeID: original.nativeID,
+            action: .show, before: before, restoring: false, restoreFrame: nil)
+        await #expect(throws: StageSwitchError.ownership) { try await session.rememberVisible(next) }
+        #expect(fixture.readbackCommands.count == 2 && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+    }
+
+    @Test func failedVisibleRegistrationCannotBeReused() async throws {
+        let (session, fixture, _, command) = try await focusPreflight()
+        fixture.badReadback = command.before.window.number
+        await #expect(throws: StageSwitchError.incomplete) { try await session.rememberVisible(command) }
+        #expect(fixture.readbackCommands.count == 1)
+        fixture.badReadback = nil
+        try await session.rememberVisible(command)
+        #expect(fixture.readbackCommands.count == 3)
+    }
+
+    @Test func warmSwitchReusesShowRegistrationButKeepsEveryVisibilityReadback() async throws {
+        let (profile, store, _, fixture, groups) = try setup()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = StageWindowEngineController(coordinator: try StageGroupCoordinator(store: store, profile: profile))
+        _ = try await controller.configureSpacesCandidate(for: environment, exclusive: { true }) { env in
+            StageEngineSession(owner: .init(spacesCandidate: env, generation: fixture.epoch, evidence: UUID()),
+                               witness: fixture, transport: fixture)
+        }
+        try await activate(groups[0], controller, fixture)
+        let initialRegistrations = fixture.readbackCommands.filter { !fixture.writeIntents.contains($0.intent) }.count
+        #expect(initialRegistrations == groups.flatMap(\.members).count * 2)
+        for group in [groups[1], groups[0], groups[1]] { try await activate(group, controller, fixture) }
+        let laterRegistrations = fixture.readbackCommands.filter { !fixture.writeIntents.contains($0.intent) }.count
+        #expect(laterRegistrations == initialRegistrations)
+        #expect(Set(fixture.writtenReadbackIntents) == fixture.writeIntents)
+        try await controller.release()
     }
 
     @Test(arguments: ["hide", "show", "place", "focus"])
