@@ -6,7 +6,7 @@ public enum PublicReleasePreset {
     public static let moduleIDs: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
     public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics]
     public static let version = "0.0.3"
-    public static let build = 111
+    public static let build = 112
     public static let teamID = "ZB9D4T66QB"
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
 }
