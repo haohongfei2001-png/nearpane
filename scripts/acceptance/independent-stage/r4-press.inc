@@ -339,7 +339,7 @@ static BOOL r4ScrollButton(NSDictionary *selected,AXUIElementRef panel,NSDiction
     if(bounds.size.width>viewport.size.width+2 || bounds.size.height>viewport.size.height+2) {
         report[@"reason"]=@"targetLargerThanViewport";return NO;
     }
-    AXUIElementRef actionElement=button;CFStringRef action=NULL;id value=nil;
+    AXUIElementRef actionElement=button;CFStringRef action=NULL;id value=nil;BOOL pageAction=NO;
     if(![state[@"scrollToVisibleAttempted"] boolValue] && r4SupportsAction(button,CFSTR("AXScrollToVisible"))) {
         state[@"scrollToVisibleAttempted"]=@YES;action=CFSTR("AXScrollToVisible");
     } else {
@@ -349,7 +349,9 @@ static BOOL r4ScrollButton(NSDictionary *selected,AXUIElementRef panel,NSDiction
         AXUIElementRef area=(__bridge AXUIElementRef)container[@"element"];
         CFStringRef page=vertical?(direction>0?CFSTR("AXScrollDownByPage"):CFSTR("AXScrollUpByPage")):
             (direction>0?CFSTR("AXScrollRightByPage"):CFSTR("AXScrollLeftByPage"));
-        if(r4SupportsAction(area,page)){actionElement=area;action=page;}
+        if(![state[@"pageActionFailed"] boolValue] && r4SupportsAction(area,page)) {
+            actionElement=area;action=page;pageAction=YES;
+        }
         else {
             id bar=r4Attribute(area,vertical?kAXVerticalScrollBarAttribute:kAXHorizontalScrollBarAttribute,NULL);
             if(!r4Element(bar)){report[@"reason"]=@"scrollbarUnavailable";return NO;}
@@ -393,6 +395,13 @@ static BOOL r4ScrollButton(NSDictionary *selected,AXUIElementRef panel,NSDiction
         AXUIElementPerformAction(actionElement,action);
     report[@"axError"]=@(error);report[@"actionReturnedUptime"]=@(NSProcessInfo.processInfo.systemUptime);
     report[@"reason"]=error==kAXErrorSuccess?@"scrollIssuedRequiresRediscovery":@"scrollActionReturnedError";
+    if(pageAction && error!=kAXErrorSuccess) {
+        // An advertised page action can fail after moving partially (or not at
+        // all). Retain its actual error and never replay it for this target.
+        // The caller must rediscover the same card/panel and current viewport
+        // before the existing bounded scrollbar path may run.
+        state[@"pageActionFailed"]=@YES;report[@"rediscoverForScrollbar"]=@YES;
+    }
     return error==kAXErrorSuccess;
 }
 static BOOL r4Save(int descriptor,NSDictionary *report) {
@@ -716,7 +725,9 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
                     NSMutableDictionary *step=[@{@"identifier":selectedIdentifier} mutableCopy];[scrolls addObject:step];
                     BOOL scrolled=r4ScrollButton(selected,panel,host,currentPanel,deadline,scrollState,step);
                     selected=nil;
-                    if(!scrolled){report[@"reason"]=step[@"reason"] ?: @"scrollUnconfirmed";break;}
+                    if(!scrolled && ![step[@"rediscoverForScrollbar"] isEqual:@YES]) {
+                        report[@"reason"]=step[@"reason"] ?: @"scrollUnconfirmed";break;
+                    }
                     // Re-enumerate the exact pinned semantic target. No retained
                     // offscreen element can reach the single press below.
                     pump(.06);continue;

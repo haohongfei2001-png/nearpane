@@ -290,8 +290,18 @@ class LifecycleRunnerTests(unittest.TestCase):
                     self.assertIsNone(confirmed_r4_press(output, 123, seen))
             valid = {"schema": 1, "nonce": "fixture", "status": "ISSUED", "issued": True,
                      "axError": 0, "inputUptime": 12, "uptime": 13}
+            scrolls = [dict(action="AXScrollDownByPage", axError=-25204,
+                            reason="scrollActionReturnedError", rediscoverForScrollbar=True),
+                       dict(action="AXValue", axError=0, reason="scrollIssuedRequiresRediscovery")]
+            # A failed page action, or a successful fallback scroll, is still
+            # only preparation. Neither can supply evidence of a real AXPress.
+            for preparation in (scrolls[:1], scrolls):
+                result.write_text(json.dumps(dict(valid, status="BLOCKED", issued=False,
+                                                  scrollPreparation=preparation)))
+                self.assertIsNone(confirmed_r4_press(output, 123, seen))
+            valid["scrollPreparation"] = scrolls
             for field, value in [("status", "BLOCKED"), ("issued", False), ("axError", -25200), ("nonce", "other"),
-                                 ("inputUptime", float("nan")), ("uptime", 11)]:
+                                 ("axError", -25204), ("inputUptime", float("nan")), ("uptime", 11)]:
                 result.write_text(json.dumps(dict(valid, **{field: value})))
                 self.assertIsNone(confirmed_r4_press(output, 123, seen))
             result.write_text(json.dumps(valid))
