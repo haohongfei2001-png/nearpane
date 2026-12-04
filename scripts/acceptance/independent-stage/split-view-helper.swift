@@ -806,11 +806,18 @@ private final class OriginalPanelObservation: @unchecked Sendable {
                 }
                 return false
             }
-            guard beforeInput() else { return reject("fixtureSessionOrInput", ["inputCounters": inputCounters(), "initialCounters": counters]) }
+            guard beforeInput() else {
+                return reject("fixtureSessionOrInput", ["trustedSession": nativeContext(), "originalFixture": fixtureIsCurrent(r),
+                    "inputCounters": inputCounters(), "initialCounters": counters, "pressedButtons": NSEvent.pressedMouseButtons])
+            }
             guard let displayUUID = catalog.displayUUID, let homeUUID = catalog.ordinaryUUID,
                   let now = Catalog.read(), now.current == r.home, now.kinds[r.home] == 0,
                   now.displayUUID == displayUUID, now.ordinaryUUID == homeUUID else { return reject("originalDesktop") }
-            guard membership(r.numbers[0], r.home) else { return reject("originalMembership") }
+            guard membership(r.numbers[0], r.home) else {
+                let forward = NPReadWindowSpaces(r.numbers[0]) as? [UInt64]
+                let reverse = (NPReadCatalogSpaceWindowNumbers(r.home) as? [UInt32])?.filter { $0 == r.numbers[0] }.count
+                return reject("originalMembership", ["recheckForward": forward as Any? ?? NSNull(), "recheckReverseCount": reverse as Any? ?? NSNull()])
+            }
             guard let retained = window(r, index: 0, root: root), CFEqual(retained, source) else {
                 var raw: CFTypeRef?
                 let status = AXUIElementCopyAttributeValue(root, kAXWindowsAttribute as CFString, &raw)
