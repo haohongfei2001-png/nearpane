@@ -24,6 +24,96 @@ const ACQUISITION_EPOCH: u64 = 1;
 const CORNER_READBACK_GRACE: Duration = Duration::from_millis(500);
 const INTERRUPTED_CORNER_PARK: u32 = 51;
 
+#[cfg(all(target_os = "macos", feature = "spaces"))]
+mod operation_qos {
+    use std::ffi::c_void;
+
+    // Public Darwin qos_class_t values. A Rust pthread does not acquire the
+    // submitting GCD queue's QoS; set it on the thread doing the native reads,
+    // moves and short confirmation waits, only for the duration of that job.
+    const USER_INITIATED: u32 = 0x19;
+    unsafe extern "C" {
+        fn pthread_self() -> *mut c_void;
+        fn pthread_get_qos_class_np(thread: *mut c_void, qos: *mut u32, relative: *mut i32) -> i32;
+        fn pthread_set_qos_class_self_np(qos: u32, relative: i32) -> i32;
+    }
+
+    fn current() -> Option<(u32, i32)> {
+        let (mut qos, mut relative) = (0, 0);
+        let status = unsafe { pthread_get_qos_class_np(pthread_self(), &mut qos, &mut relative) };
+        (status == 0 && qos != 0).then_some((qos, relative))
+    }
+
+    pub(super) struct Scoped(Option<(u32, i32)>);
+    impl Scoped {
+        pub(super) fn enter() -> Self {
+            let original = current().filter(|(qos, _)| *qos < USER_INITIATED);
+            if original.is_some()
+                && unsafe { pthread_set_qos_class_self_np(USER_INITIATED, 0) } == 0
+            {
+                Self(original)
+            } else {
+                // Scheduling is an optimization, never another admission gate.
+                Self(None)
+            }
+        }
+    }
+    impl Drop for Scoped {
+        fn drop(&mut self) {
+            if let Some((qos, relative)) = self.0.take() {
+                unsafe { pthread_set_qos_class_self_np(qos, relative); }
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn spaces_job_qos_restores_class_and_relative_on_return_error_and_unwind() {
+            // A disposable pthread keeps the test independent of the runner's
+            // QoS and never touches a window, Space, or another thread.
+            std::thread::spawn(|| {
+                let original = current().expect("pthread QoS");
+                let base = (0x11, -1); // QOS_CLASS_UTILITY, nondefault relative priority.
+                assert_eq!(unsafe { pthread_set_qos_class_self_np(base.0, base.1) }, 0);
+                assert_eq!(current(), Some(base));
+                {
+                    let _scope = Scoped::enter();
+                    assert_eq!(current(), Some((USER_INITIATED, 0)));
+                }
+                assert_eq!(current(), Some(base));
+
+                let error: Result<(), ()> = (|| {
+                    let _scope = Scoped::enter();
+                    assert_eq!(current(), Some((USER_INITIATED, 0)));
+                    Err(())
+                })();
+                assert!(error.is_err());
+                assert_eq!(current(), Some(base));
+
+                let unwind = std::panic::catch_unwind(|| {
+                    let _scope = Scoped::enter();
+                    assert_eq!(current(), Some((USER_INITIATED, 0)));
+                    panic!("backend unwind");
+                });
+                assert!(unwind.is_err());
+                assert_eq!(current(), Some(base));
+
+                let already_initiated = (USER_INITIATED, -1);
+                assert_eq!(unsafe { pthread_set_qos_class_self_np(already_initiated.0, already_initiated.1) }, 0);
+                {
+                    let _scope = Scoped::enter();
+                    assert_eq!(current(), Some(already_initiated));
+                }
+                assert_eq!(current(), Some(already_initiated));
+                assert_eq!(unsafe { pthread_set_qos_class_self_np(original.0, original.1) }, 0);
+            }).join().expect("QoS lifecycle test");
+        }
+    }
+}
+
 fn qualified_write(grant: Option<crate::Grant>, r: &Request) -> bool {
     if r.backend != CORNER || !grant.is_some_and(|g| g.backend == CORNER) {
         return false;
@@ -577,9 +667,13 @@ fn process(
     } else if r.writes() && !may_enter {
         Outcome::new(UNSUPPORTED)
     } else if let Some(b) = backends.get(r.backend) {
-        catch_unwind(AssertUnwindSafe(|| match &job.sibling {
-            Some(sibling) => b.execute_with_sibling(&r, sibling, &control),
-            None => b.execute(&r, &control),
+        catch_unwind(AssertUnwindSafe(|| {
+            #[cfg(all(target_os = "macos", feature = "spaces"))]
+            let _qos = (r.backend == SPACES).then(operation_qos::Scoped::enter);
+            match &job.sibling {
+                Some(sibling) => b.execute_with_sibling(&r, sibling, &control),
+                None => b.execute(&r, &control),
+            }
         })).unwrap_or(Outcome::new(UNKNOWN))
     } else {
         Outcome::new(UNSUPPORTED)
