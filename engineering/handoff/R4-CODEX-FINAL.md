@@ -1,5 +1,11 @@
 # R4 空间调度：统一最终接续入口
 
+## 12 月 4 日修后原生分屏桌面复验
+
+本轮开工时原 PR HEAD 为 `3c138369`，相对 `be4454f8` 只增加验收资料。托管作业 47318812747 从完整的 `be4454f8b95bda79964a84f3440c9ddfa4753a26` 构建并校验 Release 工程 Host。外部分屏助手因单独编译时找不到 NearpaneCore 而停止，启动夹具与外窗写入均为 0。后续作业使用这一份固定的 Host，只更新外部夹具。实体 Mac 标准安装本轮只读实查为 0.0.3（110），PID 73527。[构建原件、签名及实体身份](../verification/independent-stage/native-split-host-47318812747/README.md)
+
+作业 47320333092 在新桌面从原侧栏按到原窗 52，打开原应用的 Window 菜单。系统发送原对象的 `AXMenuOpened`，但外部助手按后第一次读取菜单状态之前即停止，未投送 Left。产品原三窗两读通过，原 frame、归属、worker、夹具与 CI 桌面归还通过，`current=originalCurrent=1`。这一作业尚无半屏选择器、面板撤下或配对证据。[实跑身份、原件与哈希](../verification/independent-stage/native-split-host-47320333092/README.md)
+
 ## 12 月 4 日接续
 
 原 PR #16 仍为 Draft，开工时 HEAD 为 `a5a81af0`。main 已到 `3aacecfc`，已含 PR #27、#40 和 #42。开工提交和 main 分别有 494、129 个对方未含提交。以 main 上 12 月 4 日的宪章和设计裁决为准，R4 功能资格通过后再合入更新的宿主。
