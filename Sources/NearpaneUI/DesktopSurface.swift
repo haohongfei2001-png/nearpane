@@ -559,6 +559,21 @@ struct DesktopSurface: View {
                 "entryDisposition": entryRejection ?? "current"])
             guard currentAtEntry else { throw StageSwitchError.interrupted }
             guard feed.stageEngine.routesGroupChoice else { throw StageSwitchError.unavailable }
+            if let cold = feed.stageEngine.coldOpeningCurrent() {
+                let originalCurrent: @MainActor () -> Bool = {
+                    if let original = member.originalWindow, let location = member.location {
+                        return feed.tracks(original, at: location)
+                    }
+                    return true
+                }
+                if originalCurrent() {
+                    let focused = try await DesktopWindowSelection.focusVisibleColdMember(member, in: snapshot,
+                        current: { valid() && cold() && originalCurrent() }, timing: .init(id: token))
+                    if focused { IndependentStageTrace.record("group-cold-focus-confirmed", ["job": token.uuidString, "window": member.key.number]) }
+                }
+            }
+            // The first R4 directory starts after any early focus/raise. Its
+            // opening, canary and rollback baseline therefore keep that choice.
             let fresh = try await feed.prepareGroupSelection(member, group: intended, appearance: lifetime, current: valid)
             guard valid() else { throw StageSwitchError.interrupted }
             if fresh.native?.catalogComplete == true {
