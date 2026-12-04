@@ -21,6 +21,20 @@ actor SpacesEngineWorker {
     nonisolated let acquisitionEpoch: UInt64 = 1
     private nonisolated let channel: SpacesWorkerChannel
 
+    nonisolated static func validProfileDirectory(_ profile: URL, installed: Bool) -> Bool {
+        if installed {
+            guard OrdinaryProcessImage.canonicalPath(profile) == profile.path else { return false }
+        } else {
+            // Foundation standardizes /private/tmp and /tmp to the same path.
+            // Use the profile store's path check, including its symlink refusal,
+            // instead of comparing that representation with the original URL.
+            do { try ProfileLease.checkPath(profile) } catch { return false }
+        }
+        var directory = stat()
+        return lstat(profile.path, &directory) == 0 && directory.st_uid == getuid() &&
+            directory.st_mode & S_IFMT == S_IFDIR
+    }
+
     init?(owner: StageEngineOwner, profile: URL, executable: URL) {
         do { channel = try SpacesWorkerChannel(owner: owner, profile: profile, executable: executable) }
         catch {
@@ -188,13 +202,7 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == seal,
               let workerCDHash = Self.signingDigest(executable, installed: installed)
         else { SpacesWorkerLifecycle.trace("worker-image-or-seal-rejected"); throw Failure.unavailable }
-        var directory = stat()
-        // The profile URL can be constructed before createDirectory(), without a
-        // directory URL hint. Compare canonical paths, not that representation bit.
-        guard (installed ? OrdinaryProcessImage.canonicalPath(profile) == profile.path :
-                   profile.resolvingSymlinksInPath().path == profile.path),
-              lstat(profile.path, &directory) == 0, directory.st_uid == getuid(),
-              directory.st_mode & S_IFMT == S_IFDIR else {
+        guard SpacesEngineWorker.validProfileDirectory(profile, installed: installed) else {
             SpacesWorkerLifecycle.trace("worker-profile-rejected"); throw Failure.unavailable
         }
         let nonce = UUID(), hostStamp = try SpacesWorkerLifecycle.ProcessStamp.read(getpid())

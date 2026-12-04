@@ -7,6 +7,41 @@ import Testing
 struct SpacesWorkerLifecycleTests {
     private typealias Lifecycle = SpacesWorkerLifecycle
 
+    @Test func candidateProfileAcceptsSystemTemporaryPathAliasesWithoutWeakeningInstalledPaths() throws {
+        let name = "nearpane-worker-profile-" + UUID().uuidString.lowercased()
+        let profile = URL(fileURLWithPath: "/private/tmp").appendingPathComponent(name)
+        let fm = FileManager.default
+        try fm.createDirectory(at: profile, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: profile) }
+        // The acceptance runner uses POSIX realpath (/private/tmp), while
+        // Foundation reports its standardized /tmp spelling. Both name the
+        // same real, current-user-owned candidate directory.
+        let alias = URL(fileURLWithPath: "/tmp").appendingPathComponent(name)
+        #expect(SpacesEngineWorker.validProfileDirectory(profile, installed: false))
+        #expect(SpacesEngineWorker.validProfileDirectory(alias, installed: false))
+        #expect(SpacesEngineWorker.validProfileDirectory(URL(fileURLWithPath: profile.path, isDirectory: false), installed: false))
+        #expect(SpacesEngineWorker.validProfileDirectory(profile, installed: true))
+        #expect(!SpacesEngineWorker.validProfileDirectory(alias, installed: true))
+    }
+
+    @Test func workerProfileStillRefusesRedirectedMissingAndNonDirectoryPaths() throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        let profile = root.appendingPathComponent("profile"), fm = FileManager.default
+        try fm.createDirectory(at: profile, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: root) }
+        let leafLink = root.appendingPathComponent("redirected-profile")
+        try fm.createSymbolicLink(at: leafLink, withDestinationURL: profile)
+        let parentLink = root.appendingPathComponent("redirected-parent")
+        try fm.createSymbolicLink(at: parentLink, withDestinationURL: root)
+        let file = root.appendingPathComponent("file")
+        try Data([1]).write(to: file)
+        for installed in [false, true] {
+            for path in [leafLink, parentLink.appendingPathComponent("profile"), file, root.appendingPathComponent("missing")] {
+                #expect(!SpacesEngineWorker.validProfileDirectory(path, installed: installed))
+            }
+        }
+    }
+
     private func owner() -> StageEngineOwner {
         .init(spacesCandidate: .init(osBuild: "26A428", engineRevision: String(repeating: "1", count: 40),
             hostCDHash: String(repeating: "2", count: 40), hardware: "fixture", topology: "fixture",
