@@ -27,10 +27,13 @@ public struct OfficialModuleCatalog: Codable, Sendable {
     /// Host's exact hashes and module signatures; a version alone grants no trust.
     static func predecessorVersion(for build: Int) -> String? {
         switch build {
+        // The current signed public catalog follows the release constants;
+        // historical pins must not reject a newly integrated public build.
+        case PublicReleasePreset.currentBuild: PublicReleasePreset.currentVersion
         case 101: "0.0.0"
         case 102...105: "0.0.1"
         case 107: "0.0.2"
-        case 109...113: "0.0.3"
+        case 109...115: "0.0.3"
         default: nil
         }
     }

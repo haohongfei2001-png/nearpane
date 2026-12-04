@@ -652,7 +652,7 @@ struct OfficialModulesTests {
         #expect(store.spacesWorker() == nil)
     }
 
-    @Test(arguments: [107, 109, 110, 111, 112, 113])
+    @Test(arguments: [107, 109, 110, 111, 112, 113, 114, 115])
     func currentPublicCatalogsRemainValidAlongsideTheR4Preset(_ build: Int) throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -662,6 +662,29 @@ struct OfficialModulesTests {
         #expect(valid.modules.allSatisfy { $0.version == (build == 107 ? "0.0.2" : "0.0.3") })
         #expect(!valid.modules.contains { $0.id == BuiltinCatalog.desktop })
         #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: PublicReleasePreset.r4Build) }
+    }
+
+    @Test func currentPublicReleaseHasAnInstallableCatalogBeforeAnyModuleIO() throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let store = fixture.store()
+        let catalog = try #require(store.catalog)
+        #expect(store.catalogIssue == nil)
+        #expect(catalog.hostBuild == PublicReleasePreset.currentBuild)
+        #expect(Set(catalog.modules.map(\.id)) == [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots])
+        #expect(catalog.modules.allSatisfy {
+            $0.version == PublicReleasePreset.currentVersion &&
+            $0.minimumHostBuild == PublicReleasePreset.currentBuild &&
+            $0.maximumHostBuild == PublicReleasePreset.currentBuild
+        })
+    }
+
+    @Test func anUnissuedPublicBuildDoesNotInheritCatalogTrust() throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let build = PublicReleasePreset.currentBuild + 1
+        let catalog = OfficialModuleCatalog(format: 1, hostBuild: build, modules: fixture.successorModules(build: build))
+        #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: build) }
     }
 
     @Test(arguments: [102, 103, 104, 105, 107, 113], ["verified", "missing", "wrongDigest", "wrongBuild", "inherited103", "signature"])
