@@ -961,20 +961,22 @@ import NearpaneOrdinaryWindowRuntime
                         rejected: (([String: Any]) -> Void)? = nil,
                         metrics: (([String: Any]) -> Void)? = nil,
                         transitionTopology: String? = nil,
+                        candidate: NativeSpaceWindow? = nil,
                         current: @MainActor () -> Bool) async throws -> (NativeSpaceCatalog,Set<NativeSpaceWindow>) {
-        var candidateCount = 0, retainedCount = 0, roleReadCount = 0, explicitNonordinaryCount = 0, candidateEnumerationCompleted = false
+        var candidateCount = 0, retainedCount = 0, roleReadCount = 0, candidateEnumerationCompleted = false
         var roleReadTotalMS: Double = 0, roleReadMaxMS: Double = 0
         defer {
             metrics?(["candidateCount": candidateCount, "candidateEnumerationCompleted": candidateEnumerationCompleted,
                       "retainedCount": retainedCount, "roleReadCount": roleReadCount,
-                      "explicitNonordinaryCount": explicitNonordinaryCount,
                       "roleReadTotalMS": roleReadTotalMS, "roleReadMaxMS": roleReadMaxMS,
                       "roleTimingIncludesTaskQueueAndActorResume": true, "nestedInPhaseDurations": true])
         }
         guard let catalog = Self.homeCatalog(snapshot, display: display, space: scope.nativeSpace, session: session,
             topology: transitionTopology ?? topology, rejected: rejected) else { throw StageSwitchError.incomplete }
         let originalBindings = bindings, originalClaims = claims, originalHome = home, originalOwner = owner
-        let candidates = try Self.ordinaryRoster(snapshot.windows, on: display, current: catalog.current.id, rejected: rejected) { _ in true }
+        let candidates = try Self.scopedRoster(snapshot.windows, on: display, current: catalog.current.id,
+            authorized: Set(authorizedLifetimes.keys), retained: Set(originalBindings.keys),
+            claimed: Set(originalClaims.keys), candidate: candidate, rejected: rejected) { _ in true }
         candidateCount = candidates.count; candidateEnumerationCompleted = true
         var keys = Set<NativeSpaceWindow>()
         for key in candidates {
@@ -983,10 +985,6 @@ import NearpaneOrdinaryWindowRuntime
             // An already retained standard window can be unlisted after our same-desktop action.
             // Its original AX object and current physical state are still verified in the binding loop.
             if bindings[key] != nil { retainedCount += 1; keys.insert(key); continue }
-            if Self.excludesExplicitNonordinaryCandidate(key, in: snapshot, display: display, current: catalog.current.id,
-                retained: originalBindings[key] != nil, authorized: authorizedLifetimes[key] != nil) {
-                explicitNonordinaryCount += 1; continue
-            }
             let ordinary: Bool
             do {
                 let began = metrics == nil ? 0 : ProcessInfo.processInfo.systemUptime
@@ -1011,6 +1009,32 @@ import NearpaneOrdinaryWindowRuntime
             if ordinary { keys.insert(key) }
         }
         return (catalog,keys)
+    }
+
+    /// The complete Space catalogue remains unchanged. Only original authority
+    /// and an explicitly observed arrival enter the AX roster or gain bindings;
+    /// an unrelated application's unreadable role/signature grants no authority
+    /// and must not prevent a user from switching other verified windows.
+    static func scopedRoster(_ windows: [WindowObservation], on display: String, current: String,
+                             authorized: Set<NativeSpaceWindow>, retained: Set<NativeSpaceWindow>,
+                             claimed: Set<NativeSpaceWindow>, candidate: NativeSpaceWindow? = nil,
+                             rejected: (([String: Any]) -> Void)? = nil,
+                             role: (NativeSpaceWindow) throws -> Bool) throws -> Set<NativeSpaceWindow> {
+        var required = authorized.union(retained).union(claimed)
+        if let candidate { required.insert(candidate) }
+        guard Set(required.map(\.number)).count == required.count else { throw StageSwitchError.ownership }
+        let byNumber = Dictionary(uniqueKeysWithValues: required.map { ($0.number, $0) })
+        var relevant = [WindowObservation](), seen = Set<UInt32>()
+        for row in windows {
+            guard let number = row.metadata?.number, let original = byNumber[number] else { continue }
+            // A reused or duplicated original number is a failed identity read,
+            // never an opaque bystander that can be silently omitted.
+            guard seen.insert(number).inserted, let key = DesktopWindowKey(row),
+                  original == NativeSpaceWindow(pid: key.pid, birth: key.birth, number: key.number)
+            else { throw StageSwitchError.ownership }
+            relevant.append(row)
+        }
+        return try ordinaryRoster(relevant, on: display, current: current, rejected: rejected, role: role)
     }
 
     /// The caller validates the complete home catalogue first. Only an extra, unowned
@@ -1169,6 +1193,32 @@ import NearpaneOrdinaryWindowRuntime
             }
         }
         return facts
+    }
+
+    /// A read-only foreground window can belong to no managed group on this
+    /// same desktop. Each original target has already independently read this
+    /// exact global AX focus key. Keep it as the real focus, without binding the
+    /// bystander or treating an unknown AX role as an ordinary managed window.
+    static func confirmsUnmanagedLocalFocus(_ key: NativeSpaceWindow, in scope: StageGroupScope,
+                                            first: DesktopSnapshot, last: DesktopSnapshot) -> Bool {
+        guard first.sessionID == last.sessionID, first.revision < last.revision,
+              first.displays == last.displays, first.scopes == last.scopes,
+              first.topologyFingerprint == last.topologyFingerprint else { return false }
+        func locate(_ snapshot: DesktopSnapshot) -> SurfaceRect? {
+            let matches = snapshot.windows.filter { $0.metadata?.number == key.number }
+            guard matches.count == 1, let row = matches.first, let observed = DesktopWindowKey(row),
+                  observed.pid == key.pid, observed.birth == key.birth,
+                  let metadata = row.metadata, metadata.isOnscreen == true,
+                  UUID(uuidString: row.displayID) == scope.display,
+                  let catalog = homeCatalog(snapshot, display: row.displayID, space: scope.nativeSpace,
+                      session: first.sessionID, topology: first.topologyFingerprint),
+                  row.membership == .known(recordIDs: [catalog.current.id]),
+                  metadata.globalFrame.geometry.isValid,
+                  metadata.globalFrame.width > 0, metadata.globalFrame.height > 0 else { return nil }
+            return metadata.globalFrame
+        }
+        guard let opening = locate(first), let closing = locate(last) else { return false }
+        return opening == closing
     }
 
     /// A foreground app can be active on a second monitor while this display keeps its work set.
@@ -1689,7 +1739,7 @@ import NearpaneOrdinaryWindowRuntime
         let (opening,keys) = try await roster(first, access: access, rejected: {
             rosterRejection = $0; rejectedRoster = first
         }, metrics: tracing ? { openingRosterMetrics = $0 } : nil,
-           transitionTopology: transition?.topology.fingerprint, current: unchanged)
+           transitionTopology: transition?.topology.fingerprint, candidate: candidate?.0, current: unchanged)
         step = "opening-scope"
         let initial = enrolledTopology ?? first.scopes
         guard unchanged(), first.scopes == initial else { throw StageSwitchError.interrupted }
@@ -1871,7 +1921,7 @@ import NearpaneOrdinaryWindowRuntime
               let closing = try? await roster(last, access: access, rejected: {
                   rosterRejection = $0; rejectedRoster = last
               }, metrics: tracing ? { closingRosterMetrics = $0 } : nil,
-                 transitionTopology: transition?.topology.fingerprint, current: unchanged), unchanged(), closing.1 == keys,
+                 transitionTopology: transition?.topology.fingerprint, candidate: candidate?.0, current: unchanged), unchanged(), closing.1 == keys,
               first.revision < last.revision, last.displays == first.displays, closing.0.current == opening.current,
               last.topologyFingerprint == first.topologyFingerprint, Set(focuses).count == 1 else { throw StageSwitchError.interrupted }
         let focus = focuses[0]
@@ -1895,6 +1945,11 @@ import NearpaneOrdinaryWindowRuntime
         if let focus {
             if let local = states[focus] {
                 guard local.visibility == .visible else { throw StageSwitchError.incomplete }
+            } else if authorizedLifetimes[focus] == nil, bindings[focus] == nil, claims[focus] == nil,
+                      candidate?.0 != focus,
+                      Self.confirmsUnmanagedLocalFocus(focus, in: scope, first: first, last: last) {
+                // The real foreground identity remains in the sample. It gains
+                // no lifetime, visibility claim, write lease or group membership.
             } else {
                 foreign = try Self.foreignFocus(focus, outside: scope, first: first, last: last) { try access.currentSurface($0, home: $1) }
             }
