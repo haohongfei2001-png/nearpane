@@ -122,6 +122,36 @@ PUBLISHED_MODULES_BY_TAG = {
         },
         "lyricsNotaryID": "8ecf813d-30e8-4e2a-a61d-02bff9b4ae6f",
     },
+    # Release 469686398: immutable 115 modules, published separately from the Host.
+    "nearpane-modules-0.0.3-115": {
+        "hostBuild": 115, "moduleTag": "nearpane-modules-0.0.3-115",
+        "sourceRevision": "efac157cd5bff6b5e678029fa432ca58dce3d66f",
+        "hostExecutableSHA256": "2e0939de73ff1091cccbf29662206231e8c948e30bb309aa9434d1a60aae7b9c",
+        "hostBundleTreeSHA256": "acb86e25b3f466a78c4d824c8a08f472f5a0d699b139249e7e555fc3ec6b2951",
+        "catalogSHA256": "559217d09b9ebfd677d39dbd798181df0dfb6d561155a5dae0c4e1d041170c05",
+        "modules": {
+            "com.holdsnow.nearpane.lyrictile": {
+                "sha256": "4af921dc4286e0f15e83badf2a35a7e25c2c10698ebfa8af256524fdf30200d1", "byteCount": 66058},
+            "com.holdsnow.nearpane.riftlet": {
+                "sha256": "daa309f24649975132dfb73f047e83bca047549010cb8085c459b1d30b6cc0e4", "byteCount": 284539},
+        },
+        "lyricsNotaryID": "5b340921-07cf-49e8-9d53-fe574f127e9c",
+    },
+    # Release 469725329: immutable 116 modules, published separately from the Host.
+    "nearpane-modules-0.0.3-116": {
+        "hostBuild": 116, "moduleTag": "nearpane-modules-0.0.3-116",
+        "sourceRevision": "bedc16bb39441a56de7fa99d34d69fa7bb242846",
+        "hostExecutableSHA256": "3430c292c8ac242f18a64502da7b03de472a36c1a9edbf8d7d925e09144ad1cc",
+        "hostBundleTreeSHA256": "829f0c8f4ec3b1472188366ff4da60d287ec06bc36f988614f43972edbda63b3",
+        "catalogSHA256": "f42544626ebf5cf255f86758a5ab1116711cd3290fda3d819995bf1ba8c31bcb",
+        "modules": {
+            "com.holdsnow.nearpane.lyrictile": {
+                "sha256": "78aa1155b1fca5e0a4c82241d2897b9ea040a71c5400310bfa1e7b8d197a902c", "byteCount": 66050},
+            "com.holdsnow.nearpane.riftlet": {
+                "sha256": "0d4072802a1a62f574b1a3cd194f1dc0caf286fb13cf0c8cb810ebf8b6f85f44", "byteCount": 284536},
+        },
+        "lyricsNotaryID": "e08faa1d-13b2-4d67-83c5-5dee234634f5",
+    },
 }
 
 
