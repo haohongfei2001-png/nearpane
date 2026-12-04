@@ -146,6 +146,29 @@ import Security
         return await run(configuration: url, config: config, cohort: nil)
     }
 
+    /// Metadata from this process. Missing kernel, signing, or bundle fields stay unknown.
+    static func hostPermissionObservation() -> [String: Any] {
+        let pid = getpid()
+        let image = try? OrdinaryProcessImage.read(pid)
+        let digest = try? OrdinaryProcessImage.signingDigest(pid)
+        let bundle = Bundle.main
+        return [
+            "uptime": ProcessInfo.processInfo.systemUptime,
+            "pid": pid,
+            "birth": image?.launch as Any? ?? NSNull(),
+            "executable": image.flatMap { OrdinaryProcessImage.canonicalPath($0.executable) } as Any? ?? NSNull(),
+            "cdhash": digest?.map { String(format: "%02x", $0) }.joined() as Any? ?? NSNull(),
+            "bundleID": bundle.bundleIdentifier as Any? ?? NSNull(),
+            "version": bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? NSNull(),
+            "build": bundle.object(forInfoDictionaryKey: "CFBundleVersion") ?? NSNull(),
+            "sourceRevision": bundle.object(forInfoDictionaryKey: "NearpaneSourceRevision") ?? NSNull(),
+            "accessibility": AXIsProcessTrusted(),
+            "screenCapture": CGPreflightScreenCaptureAccess(),
+            "postEvent": CGPreflightPostEventAccess(),
+            "listenEvent": CGPreflightListenEventAccess()
+        ]
+    }
+
     public typealias PassiveMetrics = @MainActor (HostSession, EmbeddedModules, DisplayPanels) -> @MainActor () -> Void
 
     public static func runSigned(configuration url: URL, metrics: @escaping PassiveMetrics) async -> Int32 {
@@ -242,6 +265,8 @@ import Security
                   profile: URL(fileURLWithPath: config.profile), purpose: config.purpose) else {
             report["reason"] = "isolatedFixtureConfigurationRequired"; save(); return 2
         }
+        report["hostPermissionObservation"] = hostPermissionObservation()
+        save()
         guard AXIsProcessTrusted(), NPProbeReadOnlyCatalog() == 1 else {
             report["reason"] = AXIsProcessTrusted() ? "windowServerReadbackUnavailable" : "candidateAccessibilityUnavailable"
             save(); return 2

@@ -4,6 +4,26 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct IndependentStageConfigurationTests {
+    @Test func permissionReceiptIdentifiesTheActualCallingProcess() throws {
+        let row = IndependentStageAcceptance.hostPermissionObservation()
+        let encoded = try JSONSerialization.data(withJSONObject: row)
+        let receipt = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        let original = try OrdinaryProcessImage.read(getpid())
+        #expect(receipt["pid"] as? Int32 == original.pid)
+        #expect(receipt["birth"] as? UInt64 == original.launch)
+        #expect(receipt["executable"] as? String == OrdinaryProcessImage.canonicalPath(original.executable))
+        let digest = try? OrdinaryProcessImage.signingDigest(getpid()).map { String(format: "%02x", $0) }.joined()
+        #expect(receipt["cdhash"] as? String == digest)
+        #expect(digest != nil || receipt["cdhash"] is NSNull)
+        let source = Bundle.main.object(forInfoDictionaryKey: "NearpaneSourceRevision") as? String
+        #expect(receipt["sourceRevision"] as? String == source)
+        #expect(source != nil || receipt["sourceRevision"] is NSNull)
+        for field in ["accessibility", "screenCapture", "postEvent", "listenEvent"] {
+            let value = try #require(receipt[field] as? NSNumber)
+            #expect(CFGetTypeID(value) == CFBooleanGetTypeID())
+        }
+    }
+
     @Test func failedYellowCleanupRequiresTheSameMinimizedOriginalOnItsOnlyHome() {
         let target = NativeSpaceWindow(pid: 33543, birth: 1796302923528545, number: 52)
         let evidence: [String: Any] = ["number": target.number, "pid": target.pid, "observedBirth": target.birth,
