@@ -373,9 +373,22 @@ private struct StagePreparedHostWindow: Sendable {
         try access.check()
         try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
         guard number(retainedElement) == id.number else { throw StageSwitchError.ownership }
+        let rule = preferences.applicationLayouts?[bundle] ?? .automatic
+        let natural = rule == .naturalSize || preferences.excludedApps.contains(bundle) ||
+            (rule == .automatic && bundle == "com.apple.systempreferences")
+        if natural {
+            // This member keeps its real frame. Missing sizing attributes must
+            // not prevent the other members from receiving their first layout.
+            try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
+            return .init(canResize: false, preservesNaturalSize: true)
+        }
         var position: DarwinBoolean = false, size: DarwinBoolean = false
         guard AXUIElementIsAttributeSettable(retainedElement, kAXPositionAttribute as CFString, &position) == .success,
               AXUIElementIsAttributeSettable(retainedElement, kAXSizeAttribute as CFString, &size) == .success else { return nil }
+        guard position.boolValue && size.boolValue else {
+            try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
+            return .init(canResize: false)
+        }
         let minimum = OrdinaryMinimumEvidence.read(retainedElement)
         let floor: CGSize
         switch minimum {
@@ -384,11 +397,8 @@ private struct StagePreparedHostWindow: Sendable {
         case .unreadable: return nil
         }
         try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
-        let rule = preferences.applicationLayouts?[bundle] ?? .automatic
-        let natural = rule == .naturalSize || preferences.excludedApps.contains(bundle) ||
-            (rule == .automatic && bundle == "com.apple.systempreferences")
         let preferred = rule == .centered ? SurfaceRect(width: area.width * 0.75, height: area.height * 0.75) : nil
-        return .init(canResize: position.boolValue && size.boolValue, preservesNaturalSize: natural,
+        return .init(canResize: true,
                      minimumWidth: floor.width, minimumHeight: floor.height, preferredSize: preferred)
     }
 
