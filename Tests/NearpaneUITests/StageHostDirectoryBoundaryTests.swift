@@ -237,6 +237,9 @@ import Testing
             leases: [window: ObjectIdentifier(lease)],
             home: .init(display: harness.fixture.display, record: "4", uuid: harness.fixture.space), input: [1, 2, 3, 4, 5])
         let boundary = StageWindowEngineWitness.ClosingDirectory(token: token, state: state)
+        let baseline = StageWindowSample(scope: scope, generation: generation, sequence: state.sequence,
+            workArea: frame, windows: state.windows, focus: nil, nativeID: 4)
+        #expect(!boundary.canOpenCoordinatedRead(baseline, within: metadata, current: true))
         var current = state
         if betweenPrimitives {
             #expect(boundary.prepareHandoff(matching: state))
@@ -245,6 +248,15 @@ import Testing
             successor = next; current.metadata = next
             try await harness.feed.acquireMetadataReadScope(next, current: { true })
             #expect(boundary.receiveHandoff(within: next, matching: current))
+            // Normal hide/show preflights always carry coordinatedOpening.
+            // The same baseline may use this handoff; a stale choice or a new
+            // physical sample must read its own opening directory instead.
+            #expect(boundary.canOpenCoordinatedRead(baseline, within: next, current: true))
+            #expect(!boundary.canOpenCoordinatedRead(baseline, within: next, current: false))
+            #expect(!boundary.canOpenCoordinatedRead(baseline, within: metadata, current: true))
+            let newer = StageWindowSample(scope: scope, generation: generation, sequence: state.sequence + 1,
+                workArea: frame, windows: state.windows, focus: nil, nativeID: 4)
+            #expect(!boundary.canOpenCoordinatedRead(newer, within: next, current: true))
         }
         switch change {
         case "input": current.input[0] += 1
@@ -271,6 +283,7 @@ import Testing
             #expect(!rejected.receiveHandoff(within: successor, matching: unchanged))
         }
         #expect((boundary.take(matching: current, from: harness.feed) == sample) == (change == "same"))
+        #expect(!boundary.canOpenCoordinatedRead(baseline, within: successor ?? metadata, current: true))
         #expect(boundary.take(matching: state, from: harness.feed) == nil)
     }
 }

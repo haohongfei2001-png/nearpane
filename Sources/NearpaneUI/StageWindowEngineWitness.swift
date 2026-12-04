@@ -97,6 +97,18 @@ import NearpaneOrdinaryWindowRuntime
             inheritedMetadata = metadata
             return true
         }
+        func canOpenCoordinatedRead(_ baseline: StageWindowSample, within metadata: StageMetadataReadScope,
+                                    current: Bool) -> Bool {
+            // The coordinator's normal preflight carries an opening predicate.
+            // It must not discard the exact adjacent boundary solely because
+            // that predicate is present. This only saves the opening directory;
+            // take() still checks the entire original state and producer, and
+            // the read still obtains new physical observations and a closing.
+            !consumed && !awaitingNextScope && inheritedMetadata == metadata && current &&
+                baseline.scope == state.scope && baseline.generation == state.owner.generation &&
+                baseline.sequence == state.sequence && baseline.windows == state.windows &&
+                baseline.nativeID == UInt64(state.home.record)
+        }
         func take(matching current: DirectoryReadState?, from feed: CurrentDesktopWindows) -> DesktopSnapshot? {
             guard !consumed else { return nil }
             consumed = true
@@ -1521,8 +1533,14 @@ import NearpaneOrdinaryWindowRuntime
         initialDirectory = nil
         let metadata: StageMetadataReadScope?
         let receivingBoundary = supplied.map { closingDirectory?.inheritedMetadata == $0 } == true
+        let receivingCoordinatedBoundary = coordinatedOpening.map { opening in
+            supplied.map { closingDirectory?.canOpenCoordinatedRead(opening.baseline, within: $0,
+                current: opening.current()) == true } == true
+        } == true
         if supplied == nil || (supplied != postWriteScope?.metadata && !receivingBoundary) || candidate != nil || measured != nil ||
-            transition != nil || heldPreparationCurrent != nil || coordinatedOpening != nil { discardDirectoryBoundary() }
+            transition != nil || heldPreparationCurrent != nil || (coordinatedOpening != nil && !receivingCoordinatedBoundary) {
+            discardDirectoryBoundary()
+        }
         if let supplied {
             guard metadataScopes[supplied] == owner, feed?.hasMetadataReadScope(supplied) == true
             else { discardDirectoryBoundary(); throw StageSwitchError.interrupted }
@@ -1557,8 +1575,12 @@ import NearpaneOrdinaryWindowRuntime
         // membership, focus and physical state, then requires a new closing D3.
         let boundary = closingDirectory
         closingDirectory = nil
+        let coordinatedBoundary = coordinatedOpening.map { opening in
+            metadata.map { boundary?.canOpenCoordinatedRead(opening.baseline, within: $0,
+                current: opening.current()) == true } == true
+        } == true
         let allowsBoundary = !initialAttempt && candidate == nil && measured == nil && transition == nil &&
-            heldPreparationCurrent == nil && coordinatedOpening == nil && releaseInput == nil
+            heldPreparationCurrent == nil && (coordinatedOpening == nil || coordinatedBoundary) && releaseInput == nil
         let sharedOpening: DesktopSnapshot?
         if allowsBoundary, let boundary, let metadata, let feed {
             sharedOpening = boundary.take(matching: directoryReadState(owner: owner, within: metadata,
