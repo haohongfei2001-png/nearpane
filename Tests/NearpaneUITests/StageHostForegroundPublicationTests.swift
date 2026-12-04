@@ -177,7 +177,8 @@ import Testing
         race.deliver(request, prepared)
         #expect(await action.value == prepared)
         var current = true
-        let offer = try #require(race.feed.prepareInitialDirectory(prepared, current: { current }))
+        let preparedOffer = race.feed.prepareInitialDirectory(prepared, current: { current })
+        let offer = try #require(preparedOffer)
         try await race.feed.acquireMetadataReadScope(metadata, current: { true })
         var pending: (Task<DesktopSnapshot?, Never>, DesktopReadRequest)?
         switch change {
