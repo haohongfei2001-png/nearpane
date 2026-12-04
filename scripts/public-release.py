@@ -261,8 +261,12 @@ def signer(identity):
                 "The selected Developer ID certificate belongs to another team")
 
     def seal(path, identifier, entitlements=None):
+        # Hardened library validation requires an Apple or matching Team ID.
+        # An ad-hoc engineering image has no team, including its embedded
+        # Sparkle framework. Explicitly clear inherited runtime flags for that
+        # local-only signature; distribution keeps hardened runtime unchanged.
         args = ["/usr/bin/codesign", "--force", "--sign", identity,
-                "--timestamp" if distribution else "--timestamp=none", "--options", "runtime",
+                "--timestamp" if distribution else "--timestamp=none", "--options", "runtime" if distribution else "0",
                 "--identifier", identifier]
         sign = r4_timestamped_codesign if R4 and distribution else cmd
         if entitlements is None:

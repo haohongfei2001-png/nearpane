@@ -22,6 +22,27 @@ with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
 
 
 class SuccessorTests(unittest.TestCase):
+    def test_engineering_signing_clears_runtime_without_weakening_distribution(self):
+        identity = "1" * 40
+        listing = f'  1) {identity} "Developer ID Application: Fixture ({release.TEAM})"'
+        entitlements = dict(release.PUBLIC_ENTITLEMENTS)
+        for r4 in (False, True):
+            for certificate in ("-", identity):
+                with self.subTest(r4=r4, certificate=certificate), patch.object(release, "R4", r4), \
+                        patch.object(release, "cmd", return_value=listing) as command, \
+                        patch.object(release, "r4_timestamped_codesign") as timestamped:
+                    seal, distribution = release.signer(certificate)
+                    seal(Path("Fixture.app"), "com.holdsnow.nearpane.alpha", entitlements)
+                    sign = timestamped if r4 and distribution else command
+                    signing_calls = [call.args for call in sign.call_args_list if "--force" in call.args]
+                    self.assertEqual(len(signing_calls), 1)
+                    args = signing_calls[0]
+                    self.assertEqual(distribution, certificate != "-")
+                    self.assertEqual(args[args.index("--options") + 1], "runtime" if distribution else "0")
+                    self.assertIn("--timestamp" if distribution else "--timestamp=none", args)
+                    self.assertNotIn("com.apple.security.cs.disable-library-validation", entitlements)
+                    self.assertEqual(entitlements, release.PUBLIC_ENTITLEMENTS)
+
     def test_missing_timestamp_reuses_exact_object_arguments_and_verifies_the_distribution_seal(self):
         with tempfile.TemporaryDirectory() as tmp:
             module = Path(tmp) / "Riftlet.nearmodule"
