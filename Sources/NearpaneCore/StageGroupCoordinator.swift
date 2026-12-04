@@ -1073,7 +1073,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
             }
         }
         func verifySelection(reusing confirmations: SelectionConfirmations? = nil,
-                             finalRead: (@MainActor (StageWindowSample?) -> Void)? = nil) async throws {
+                             finalRead: (@MainActor (StageWindowSample?) -> StageFinalMinimizationRead?)? = nil) async throws {
             let sealedJournal = bytes, sealedDirectory = store.directory
             let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
             var confirmation = 0, evaluatedCount = 0, evaluated = [String]()
@@ -1138,6 +1138,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
             }
             var confirmationSequence = confirmations?.beforeSequence ?? last.sequence
             var confirmedSequences = [UInt64]()
+            var completedWithPostWritePair = false
+            var retainedMinimizationHandoff: StageFinalMinimizationRead?
             for index in 0..<3 {
                 try requireCurrentIntent()
                 let next: StageWindowSample
@@ -1149,9 +1151,22 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     next = try validate(index == 0 ? confirmations.first : confirmations.second,
                                         after: confirmationSequence)
                 } else {
-                    if confirmations != nil, index == 2 { finalRead?(nil) }
+                    if let confirmations, index == 2 {
+                        // The two independent post-write observations above have
+                        // already passed every final comparison. Keep the original
+                        // minimize receiver armed across the last health await;
+                        // an absent receiver retains the fresh fallback read.
+                        retainedMinimizationHandoff = finalRead?(nil)
+                        if confirmations.metadata.purpose != .focusConfirmation,
+                           finalRead == nil || retainedMinimizationHandoff?.isCurrent == true,
+                           let engine = session as? StageEngineSession,
+                           engine.hasMetadataReadScope(confirmations.metadata) {
+                            completedWithPostWritePair = true
+                            break
+                        }
+                    }
                     next = try await read(within: confirmations?.metadata)
-                    if confirmations != nil, index == 2 { finalRead?(next) }
+                    if confirmations != nil, index == 2 { _ = finalRead?(next) }
                 }
                 try requireCurrentIntent()
                 if finalRead != nil, confirmations != nil, index == 2 {
@@ -1227,7 +1242,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                        guard let state = last.windows[member.windowHint] else { return false }
                        return session.mayManage(state) && store.isBound(member, to: state.lifetime)
                    }) {
-                    // The three complete final comparisons and the owning worker's
+                    // The complete post-write comparisons and the owning worker's
                     // last health query have already passed, just as for a normal
                     // commit. A newer choice only retires that sealed prefix here:
                     // no window write, old activity commit, or lease release follows.
@@ -1246,11 +1261,23 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 guard session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
                       directory.hasSameWindowGroups(as: store.directory, in: scope) else { throw StageSwitchError.interrupted }
             }
+            if completedWithPostWritePair, let confirmations {
+                // Health is the only remaining suspension after the confirmed
+                // pair. Recheck its exact read authority and live bindings before
+                // committing, without inventing another physical observation.
+                guard let engine = session as? StageEngineSession,
+                      engine.hasMetadataReadScope(confirmations.metadata),
+                      finalRead == nil || retainedMinimizationHandoff?.isCurrent == true,
+                      enrolled.allSatisfy({ member in
+                          guard let state = last.windows[member.windowHint] else { return false }
+                          return session.mayManage(state) && store.isBound(member, to: state.lifetime)
+                      }) else { throw StageSwitchError.interrupted }
+            }
             if let confirmations, ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
                 let event: [String: Any] = ["event": "stageSelectionVerificationBatch", "intent": intent.uuidString,
                     "group": group.uuidString, "metadata": confirmations.metadata.id.uuidString,
                     "sequences": confirmedSequences, "reusedPostWriteObservations": 2,
-                    "newFinalObservations": 1, "uptime": ProcessInfo.processInfo.systemUptime]
+                    "newFinalObservations": confirmedSequences.count - 2, "uptime": ProcessInfo.processInfo.systemUptime]
                 if var data = try? JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]) {
                     data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
                 }
@@ -1674,32 +1701,34 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 }
                 if let metadata, let firstPost, owner?.backend == .spaces,
                    action == .hide || action == .show, canFinishSelection(after: primitive, firstPost: firstPost) {
-                    // The two post reads and this final read remain inside the
+                    // The two post reads and final verification remain inside the
                     // primitive's original scope. Commit before releasing it,
                     // then return from activation without another native write.
                     let baseline = last
-                    var finalReadStarted = false, finalObservation: StageWindowSample?
+                    var finalVerificationStarted = false, finalObservation: StageWindowSample?
                     var finalMinimizationRead: StageFinalMinimizationRead?
                     defer { finalMinimizationRead?.finish() }
-                    var trackFinalRead: (@MainActor (StageWindowSample?) -> Void)?
+                    var trackFinalVerification: (@MainActor (StageWindowSample?) -> StageFinalMinimizationRead?)?
                     if action == .hide {
-                        trackFinalRead = { sample in
-                            finalReadStarted = true; finalObservation = sample
+                        trackFinalVerification = { sample in
+                            finalVerificationStarted = true; finalObservation = sample
                             if sample == nil, id != preferred.windowHint,
                                let engine = session as? StageEngineSession {
                                 // Both post-HIDE samples have passed every final
                                 // comparison in this exact scope. Capture the
-                                // read-only context before the third read awaits.
+                                // read-only context before final health (or the
+                                // fallback third observation) can suspend.
                                 finalMinimizationRead = engine.armFinalMinimizationRead(baseline, metadata)
                             }
+                            return finalMinimizationRead
                         }
                     }
                     do {
                         try await verifySelection(reusing: .init(metadata: metadata, beforeSequence: pre.sequence,
-                            first: firstPost, second: baseline), finalRead: trackFinalRead)
+                            first: firstPost, second: baseline), finalRead: trackFinalVerification)
                     } catch {
                         var failure = error
-                        if finalReadStarted, action == .hide, id != preferred.windowHint,
+                        if finalVerificationStarted, action == .hide, id != preferred.windowHint,
                            let engine = session as? StageEngineSession, engine.hasMetadataReadScope(metadata),
                            epoch == token, !Task.isCancelled, session.engineOwner == owner,
                            session.qualifiedHiddenState == mechanism,

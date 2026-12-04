@@ -1635,13 +1635,27 @@ import Testing
         fixture.beforeRead = nil; fixture.focusBoundary = nil
     }
 
-    @Test(arguments: [false, true])
-    func finalVisibilityBatchUsesThreeDistinctPhysicalReadsAndCommitsBeforeReleasingItsScope(_ scoped: Bool) async throws {
+    @Test(arguments: ["unscoped", "scoped-fallback", "retained-minimize-context"])
+    func finalVisibilityBatchUsesItsConfirmedPairOnlyWithTheOriginalMinimizeContext(_ boundary: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         let controller = try await spacesController(profile, store, fixture)
         let originals = fixture.windows
+        let scoped = boundary != "unscoped", retainsMinimization = boundary == "retained-minimize-context"
         fixture.metadataEnabled = scoped
+        var arms = 0, ends = 0
+        if retainsMinimization {
+            let session = try #require(controller.session)
+            session.armFinalMinimizationRead = { baseline, metadata in
+                arms += 1
+                #expect(baseline.sequence == fixture.sequence && fixture.metadataActive == [metadata])
+                #expect((try? readJournal(profile))?.pending?.entries.last?.after != nil)
+                return StageFinalMinimizationRead(current: { fixture.metadataActive.contains(metadata) }, begin: {
+                    Issue.record("An ordinary stable switch must not start a minimization probe")
+                    return nil
+                }, end: { ends += 1 })
+            }
+        }
         var sequences = [UInt64](), scopes = [StageMetadataReadScope?](), afterImages = [Bool]()
         var committedBeforeRelease = false
         fixture.beforeRead = { [unowned fixture] in
@@ -1656,7 +1670,7 @@ import Testing
                 store.activeGroup(in: fixture.scope) == groups[0].id
         }
         try await activate(groups[0], controller, fixture)
-        #expect(sequences.count == (scoped ? 3 : 5))
+        #expect(sequences.count == (retainsMinimization ? 2 : (scoped ? 3 : 5)))
         #expect(sequences == sequences.sorted() && Set(sequences).count == sequences.count)
         // The primitive still has two independent reads before its durable
         // after-image. Final reuse removes no primitive or native READBACK.
@@ -1670,13 +1684,14 @@ import Testing
         #expect(fixture.effects.map(\.0) == [3] && fixture.ordinaryEffects.isEmpty)
         #expect(store.activeGroup(in: fixture.scope) == groups[0].id && fixture.metadataActive.isEmpty)
         #expect(try readJournal(profile).pending == nil)
+        #expect(arms == (retainsMinimization ? 1 : 0) && ends == arms)
         fixture.beforeRead = nil; fixture.beforeMetadataEnd = nil
         try await controller.release()
         #expect(fixture.windows == originals && !controller.holdsWindowDispatch)
     }
 
     @Test(arguments: ["stale", "bystander", "focus", "lifetime", "permission", "owner", "wal"])
-    func theNewThirdSelectionReadCannotReuseOrCommitChangedEvidence(_ change: String) async throws {
+    func theFallbackThirdSelectionReadCannotReuseOrCommitChangedEvidence(_ change: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         let controller = try await spacesController(profile, store, fixture)
@@ -1717,23 +1732,31 @@ import Testing
         fixture.beforeRead = nil
     }
 
-    @Test(arguments: ["superseded", "owner", "wal"])
+    @Test(arguments: ["superseded", "owner", "wal", "scope", "member", "handoff"])
     func finalBatchRechecksAuthorityAndDurableWALAfterTheLastHealthAwait(_ change: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         let controller = try await spacesController(profile, store, fixture)
         fixture.metadataEnabled = true
-        var postReads = 0, injected = false, current = true, external: Data?
+        var postReads = 0, injected = false, current = true, originalHandoff = true, external: Data?
+        let session = try #require(controller.session)
+        session.armFinalMinimizationRead = { _, metadata in
+            StageFinalMinimizationRead(current: { originalHandoff && fixture.metadataActive.contains(metadata) },
+                begin: { nil }, end: {})
+        }
         let journalURL = profile.appendingPathComponent("stage-visibility-v1.json")
         fixture.beforeRead = { [unowned fixture] in if fixture.effects.count == 1 { postReads += 1 } }
         fixture.beforeHealth = { [unowned fixture, unowned controller] in
-            guard postReads == 3, !injected else { return }
+            guard postReads == 2, !injected else { return }
             injected = true
             #expect(fixture.metadataActive.count == 1)
             #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit == false)
             switch change {
             case "superseded": current = false
             case "owner": controller.invalidate()
+            case "scope": fixture.cancelMetadataReadScopes()
+            case "member": fixture.canManage = false
+            case "handoff": originalHandoff = false
             default:
                 if var bytes = try? Data(contentsOf: journalURL) {
                     bytes.append(0x20); external = bytes
@@ -1751,8 +1774,8 @@ import Testing
         fixture.beforeRead = nil; fixture.beforeHealth = nil
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-    func aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_ attested: Bool) async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true], [false, true])
+    func aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_ attested: Bool, _ retainsMinimization: Bool) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         let controller = try await spacesController(profile, store, fixture)
@@ -1760,6 +1783,12 @@ import Testing
         fixture.metadataEnabled = true
         try await activate(groups[0], controller, fixture)
         fixture.attestsMetadataScope = attested
+        if retainsMinimization {
+            session.armFinalMinimizationRead = { _, metadata in
+                StageFinalMinimizationRead(current: { fixture.metadataActive.contains(metadata) }, begin: { nil }, end: {})
+            }
+        }
+        let finalReads = attested && retainsMinimization ? 2 : 3
         // This warm selection really SHOWs the formerly held member, focuses
         // it, and finally HIDEs the outgoing member before entering the gate.
         let finalWriteCount = fixture.effects.count + 2
@@ -1773,7 +1802,7 @@ import Testing
             afterImages.append((try? readJournal(profile))?.pending?.entries.last?.after != nil)
         }
         fixture.duringHealth = {
-            guard sequences.count == 3 else { return }
+            guard sequences.count == finalReads else { return }
             await withCheckedContinuation { continuation in
                 release = continuation; entered.continuation.yield(())
             }
@@ -1792,17 +1821,17 @@ import Testing
         var starts = entered.stream.makeAsyncIterator()
         _ = try #require(await starts.next())
         let pending = try #require(readJournal(profile).pending), finalScope = try #require(fixture.metadataActive.first)
-        #expect(sequences.count == 3 && pending.entries.allSatisfy { $0.after != nil })
+        #expect(sequences.count == finalReads && pending.entries.allSatisfy { $0.after != nil })
         #expect(!pending.verifiedDirectoryCommit && store.activeGroup(in: fixture.scope) == groups[0].id)
         let owned = try readJournal(profile).owned, healthAtGate = fixture.healthCalls
         let writesAtGate = fixture.effects.count, ordinaryAtGate = fixture.ordinaryEffects.count
         current = false
         let continuation = release; release = nil; continuation?.resume()
         await #expect(throws: StageSwitchError.superseded) { try await action.value }
-        #expect(sequences.count == (attested ? 3 : 5))
+        #expect(sequences.count == finalReads + (attested ? 0 : 2))
         #expect(Set(sequences).count == sequences.count && sequences == sequences.sorted())
         #expect(Array(afterImages.prefix(2)) == [false, false] && afterImages.dropFirst(2).allSatisfy { $0 })
-        #expect(scopes.prefix(3).allSatisfy { $0 == finalScope })
+        #expect(scopes.prefix(finalReads).allSatisfy { $0 == finalScope })
         #expect(fixture.healthCalls == healthAtGate + (attested ? 0 : 1))
         #expect(retiredBeforeScopeEnd == attested && fixture.metadataActive.isEmpty)
         #expect(fixture.effects.count == writesAtGate && fixture.ordinaryEffects.count == ordinaryAtGate)
@@ -2679,7 +2708,7 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: ["member-presentation", "context", "scope", "permission", "frozen"])
-    func aScreenCueDuringTheSealedFinalReadJoinsOnlyItsPrearmedObservation(_ change: String) async throws {
+    func aScreenCueDuringFinalHealthJoinsOnlyItsPrearmedObservation(_ change: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         let controller = try await spacesController(profile, store, fixture)
@@ -2690,7 +2719,7 @@ import Testing
         let probe = try interruptSecondHidePost(target, profile: profile, fixture: fixture, session: session,
             afterSealing: true)
         fixture.minimizationArea = .init(width: fixture.displayArea.width, height: fixture.displayArea.height + 1)
-        let originalProbe = session.observeMinimizationTransition, originalBeforeRead = fixture.beforeRead
+        let originalProbe = session.observeMinimizationTransition
         var currentMember = true, originalContext = true
         var arm: StageFinalMinimizationRead?, arms = 0, starts = 0, ends = 0, triggered = false
         session.armFinalMinimizationRead = { baseline, metadata in
@@ -2726,10 +2755,14 @@ import Testing
             Issue.record("A final-read cue cannot start a replacement probe or capture a newer context")
             return nil
         }
-        fixture.beforeRead = {
-            originalBeforeRead?()
-            guard probe.triggered, !triggered else { return }
-            triggered = true
+        fixture.beforeHealth = {
+            guard !triggered, probe.postReads == 2,
+                  (try? readJournal(profile))?.pending?.entries.last?.after != nil else { return }
+            // Both post-HIDE reads are complete. A real screen/AX notification
+            // can arrive during the final worker health wait, without needing
+            // a redundant ordinary whole-roster read to discover it.
+            triggered = true; probe.triggered = true; probe.baselineSequence = fixture.sequence
+            fixture.windows[target]?.visibility = .minimized; fixture.focus = nil
             #expect(arm?.beginObservation() == true && probe.candidate)
             #expect(arm?.beginObservation() == true && starts == 1)
             // A fresh directory can remove ordinary member presentation while
@@ -2753,7 +2786,7 @@ import Testing
             #expect(change != "member-presentation")
         }
         #expect(triggered && arms == 1 && starts == 1 && ends == 1)
-        #expect(probe.postReads == 3 && fixture.metadataActive.isEmpty)
+        #expect(probe.postReads == 2 && fixture.metadataActive.isEmpty)
         #expect(fixture.effects.map(\.0) == [3, 4, 3])
         if change == "member-presentation" {
             #expect(probe.probes == 1 && probe.confirmed && fixture.minimizationReads.count == 2)
@@ -2766,6 +2799,7 @@ import Testing
             #expect(!pending.verifiedDirectoryCommit && controller.coordinator.requiresRecovery)
         }
         #expect(arm?.beginObservation() == false && starts == 1)
+        fixture.beforeRead = nil; fixture.beforeHealth = nil
     }
 
     @Test(arguments: ["candidate", "scope", "bystander", "lifetime", "health", "shrink", "area-flap"])
