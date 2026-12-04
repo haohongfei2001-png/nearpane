@@ -1,10 +1,62 @@
 import Foundation
+import CoreGraphics
 import Testing
 @testable import NearpaneCore
 @testable import NearpaneOrdinaryWindowController
 @testable import NearpaneOrdinaryWindowRuntime
 
 @MainActor struct StageHostWindowAccessTests {
+    @Test func unmanagedFocusReadsAPanelWithoutWeakeningExactCGAXIdentity() {
+        let key = NativeSpaceWindow(pid: 17, birth: 746, number: 75)
+        let rect = SurfaceRect(x: 20, y: 30, width: 300, height: 200)
+        let row: [String: Any] = [kCGWindowNumber as String: UInt32(75), kCGWindowOwnerPID as String: Int32(17),
+            kCGWindowLayer as String: 3, kCGWindowIsOnscreen as String: true,
+            kCGWindowBounds as String: ["X": 20.0, "Y": 30.0, "Width": 300.0, "Height": 200.0] as NSDictionary]
+        func read(_ descriptions: [[String: Any]]?, _ visible: [[String: Any]]?, ax: SurfaceRect? = nil) -> SurfaceRect? {
+            StageHostAccess.unmanagedFocusFrame(key, ax: ax ?? rect, descriptions: descriptions, visible: visible)
+        }
+        #expect(read([row], [row]) == rect) // A nonzero-layer panel receives evidence, never ordinary-window admission.
+        #expect(read([row, row], [row]) == nil)
+        #expect(read([row], []) == nil)
+        #expect(read(nil, [row]) == nil)
+        #expect(read([row], [row], ax: .init(x: 21, y: 30, width: 300, height: 200)) == nil)
+        for (field, value) in [(kCGWindowOwnerPID as String, Int32(18) as Any),
+                               (kCGWindowNumber as String, UInt32(76) as Any),
+                               (kCGWindowIsOnscreen as String, false as Any),
+                               (kCGWindowAlpha as String, 0.0 as Any)] {
+            var changed = row
+            changed[field] = value
+            #expect(read([changed], [row]) == nil)
+            #expect(read([row], [changed]) == nil)
+        }
+    }
+
+    @Test func unmanagedFocusNeedsOneRealCurrentOrdinaryHomeAndBothMembershipDirections() {
+        let key = NativeSpaceWindow(pid: 17, birth: 746, number: 75)
+        let home = OrdinaryDesktopIdentity(display: UUID().uuidString, record: "4", uuid: UUID())
+        let current: [String: Any] = ["id64": UInt64(4), "type": 0, "uuid": home.uuid.uuidString]
+        let row: [String: Any] = ["Display Identifier": home.display, "Current Space": current, "Spaces": [current]]
+        func read(_ forward: [UInt64]?, _ reverse: [UInt32]?, rows: [[String: Any]]? = nil,
+                  homes: [OrdinaryDesktopIdentity]? = nil) -> OrdinaryDesktopIdentity? {
+            StageHostAccess.unmanagedFocusHome(key, homes: homes ?? [home], inventory: rows ?? [row], forward: forward, reverse: reverse)
+        }
+        #expect(read([4], [75, 80]) == home)
+        #expect(read([4, 5], [75]) == nil)
+        #expect(read([5], [75]) == nil)
+        #expect(read(nil, [75]) == nil)
+        #expect(read([4], nil) == nil)
+        #expect(read([4], [80]) == nil)
+        #expect(read([4], [75, 75]) == nil)
+        #expect(read([4], [75], homes: [home, home]) == nil)
+        #expect(read([4], [75], rows: [row, row]) == nil)
+        for (field, value) in [("type", 4 as Any), ("uuid", UUID().uuidString as Any)] {
+            var changed = current, changedRow = row
+            changed[field] = value
+            changedRow["Spaces"] = [changed]
+            #expect(read([4], [75], rows: [changedRow]) == nil)
+        }
+    }
+
     @Test func inactiveOrdinaryRecordWithoutUUIDPreservesOrderButCannotBecomeTheFocusDesktop() throws {
         let display = UUID().uuidString, currentUUID = UUID(), topology = String(repeating: "a", count: 64)
         let inactive = SpaceRecord(id: "1", isCurrent: false, observedNativeType: 0)

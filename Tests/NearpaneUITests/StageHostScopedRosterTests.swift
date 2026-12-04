@@ -1,5 +1,6 @@
 import Foundation
 import NearpaneCore
+import NearpaneOrdinaryWindowRuntime
 import Testing
 @testable import NearpaneUI
 
@@ -98,5 +99,97 @@ import Testing
         default: Issue.record("Unknown focus mutation")
         }
         #expect(!StageWindowEngineWitness.confirmsUnmanagedLocalFocus(target, in: scope, first: first, last: last))
+    }
+
+    private func physicalFocus(_ key: NativeSpaceWindow, number: UInt32 = 81,
+                               endpoint: StageNativeFocusEndpoint? = nil) -> StageWindowPhysicalObservation {
+        .init(id: .init(pid: 614, launch: 3400, number: number, element: UUID()), frame: fixture.rect,
+              membership: 4, onscreen: true, minimized: false, focus: key,
+              nativeFocusEndpoint: endpoint ?? .window(key))
+    }
+
+    @Test(arguments: [false, true])
+    func catalogExcludedFocusUsesItsMeasuredOrdinaryHomeWithoutBecomingAGroupMember(_ remote: Bool) async throws {
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        let other = StageGroupScope(display: UUID(), nativeSpace: UUID())
+        var first = fixture.snapshot([window(number: 81), window(number: 82)])
+        if remote {
+            first.displays.append(.init(id: other.display.uuidString, frame: .init(x: 900, width: 900, height: 700),
+                                       rotationDegrees: 0, backingScale: 1, usable: .init(width: 900, height: 700)))
+            first.scopes.append(.init(id: "other", displayID: other.display.uuidString,
+                                      records: [.init(id: "16", isCurrent: true, ordinaryUUID: other.nativeSpace)]))
+        }
+        var last = first
+        last.revision += 1
+        let actual = remote ? other : scope
+        let home = OrdinaryDesktopIdentity(display: actual.display.uuidString, record: remote ? "16" : "4", uuid: actual.nativeSpace)
+        let frame = remote ? SurfaceRect(x: 924, y: 32, width: 320, height: 200) : fixture.rect
+        let result = try await StageWindowEngineWitness.unlistedFocus(target, in: scope, first: first, last: last,
+            controlled: [], observations: [physicalFocus(target), physicalFocus(target, number: 82)]) { key, homes in
+            #expect(key == target && homes.contains(home))
+            return .init(window: key, home: home, frame: frame)
+        }
+        #expect(result == actual)
+        #expect(first.windows == last.windows && last.windows.allSatisfy { $0.metadata?.number != target.number })
+    }
+
+    @Test func readOnlyFocusMayCrossDisplaysOrExtendOffscreenWhileStillIntersectingItsProvenHome() async throws {
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        let other = StageGroupScope(display: UUID(), nativeSpace: UUID())
+        var first = fixture.snapshot([window(number: 81)])
+        first.displays.append(.init(id: other.display.uuidString, frame: .init(x: 900, width: 900, height: 700),
+                                   rotationDegrees: 0, backingScale: 1, usable: .init(width: 900, height: 700)))
+        first.scopes.append(.init(id: "other", displayID: other.display.uuidString,
+                                  records: [.init(id: "16", isCurrent: true, ordinaryUUID: other.nativeSpace)]))
+        var last = first
+        last.revision += 1
+        let home = OrdinaryDesktopIdentity(display: fixture.display, record: "4", uuid: fixture.space)
+        func read(_ frame: SurfaceRect) async throws -> StageGroupScope {
+            try await StageWindowEngineWitness.unlistedFocus(target, in: scope, first: first, last: last,
+                controlled: [], observations: [physicalFocus(target)]) { key, _ in
+                .init(window: key, home: home, frame: frame)
+            }
+        }
+        #expect(try await read(.init(x: 800, y: 20, width: 320, height: 200)) == scope)
+        #expect(try await read(.init(x: -100, y: 20, width: 320, height: 200)) == scope)
+        await #expect(throws: StageSwitchError.incomplete) {
+            try await read(.init(x: 900, y: 20, width: 320, height: 200))
+        }
+        await #expect(throws: StageSwitchError.incomplete) {
+            try await read(.init(x: 1900, y: 20, width: 320, height: 200))
+        }
+    }
+
+    @Test(arguments: ["authority", "openingRow", "conflictingRow", "focus", "endpoint", "incomplete",
+                      "nativeTakeover", "topology", "physicalOwner", "physicalBirth", "home", "frame"])
+    func unlistedFocusCannotOverrideAuthorityCatalogContradictionsOrPhysicalIdentity(_ change: String) async throws {
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        var first = fixture.snapshot([window(number: 81)])
+        var last = first
+        last.revision += 1
+        var controlled = Set<NativeSpaceWindow>(), reads = [physicalFocus(target)]
+        var measured = target, frame = fixture.rect
+        var home = OrdinaryDesktopIdentity(display: fixture.display, record: "4", uuid: fixture.space)
+        switch change {
+        case "authority": controlled.insert(target)
+        case "openingRow": first.windows.append(window())
+        case "conflictingRow": last.windows.append(window(pid: 615))
+        case "focus": reads.append(physicalFocus(.init(pid: 615, birth: 3400, number: 80), number: 82))
+        case "endpoint": reads = [physicalFocus(target, endpoint: .window(.init(pid: 614, birth: 3401, number: 80)))]
+        case "incomplete": last.native = fixture.snapshot([], complete: false).native
+        case "nativeTakeover": last.native = fixture.snapshot([], stage: true).native
+        case "topology": last.topologyFingerprint = "changed"
+        case "physicalOwner": measured = .init(pid: 615, birth: 3400, number: 80)
+        case "physicalBirth": measured = .init(pid: 614, birth: 3401, number: 80)
+        case "home": home = .init(display: fixture.display, record: "5", uuid: fixture.space)
+        case "frame": frame = .init(x: 1000, y: 20, width: 320, height: 200)
+        default: Issue.record("Unknown unlisted focus mutation")
+        }
+        await #expect(throws: StageSwitchError.incomplete) {
+            try await StageWindowEngineWitness.unlistedFocus(target, in: scope, first: first, last: last,
+                controlled: controlled, observations: reads) { _, _ in
+                .init(window: measured, home: home, frame: frame)
+            }
+        }
     }
 }

@@ -3,6 +3,14 @@ import CReadOnlySpaces
 import Security
 import NearpaneCore
 
+/// Read-only foreground evidence. This carries no AX receiver, lifetime or write authority.
+package struct StageUnmanagedFocusObservation: Equatable, Sendable {
+    package let window: NativeSpaceWindow, home: OrdinaryDesktopIdentity, frame: SurfaceRect
+    package init(window: NativeSpaceWindow, home: OrdinaryDesktopIdentity, frame: SurfaceRect) {
+        self.window = window; self.home = home; self.frame = frame
+    }
+}
+
 /// This route has no command-line or IPC entrance. A fixture, helper or differently signed
 /// executable cannot use it to issue a Stage command under the installed Host's identity.
 @MainActor package final class StageHostAccess {
@@ -193,6 +201,65 @@ import NearpaneCore
             }
         }
         return observation
+    }
+
+    nonisolated static func unmanagedFocusFrame(_ window: NativeSpaceWindow, ax: SurfaceRect,
+        descriptions: [[String: Any]]?, visible: [[String: Any]]?) -> SurfaceRect? {
+        func frame(_ row: [String: Any]) -> SurfaceRect? {
+            guard row[kCGWindowNumber as String] as? UInt32 == window.number,
+                  row[kCGWindowOwnerPID as String] as? Int32 == window.pid,
+                  (row[kCGWindowIsOnscreen as String] as? Bool) != false,
+                  (row[kCGWindowAlpha as String] as? Double).map({ $0 > 0 }) != false,
+                  let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: bounds) else { return nil }
+            let value = SurfaceRect(x: r.minX, y: r.minY, width: r.width, height: r.height)
+            return value.geometry.isValid && value.width > 0 && value.height > 0 ? value : nil
+        }
+        guard window.pid > 1, window.birth > 0, window.number > 0,
+              let descriptions, descriptions.count == 1, let visible, visible.count == 1,
+              let described = frame(descriptions[0]), frame(visible[0]) == described, ax == described else { return nil }
+        return described
+    }
+
+    nonisolated static func unmanagedFocusHome(_ window: NativeSpaceWindow, homes: [OrdinaryDesktopIdentity],
+        inventory: [[String: Any]], forward: [UInt64]?, reverse: [UInt32]?) -> OrdinaryDesktopIdentity? {
+        guard let forward, forward.count == 1, let record = forward.first, record > 0,
+              let reverse, reverse.filter({ $0 == window.number }).count == 1 else { return nil }
+        let matches = homes.filter { home in
+            UInt64(home.record) == record && OrdinaryDesktopMembership.matches(display: home.display, record: record,
+                uuid: home.uuid, exclusive: true, inventory: inventory, members: forward)
+        }
+        return matches.count == 1 ? matches[0] : nil
+    }
+
+    /// The ordinary catalogue intentionally omits Nearpane and nonregular panels.
+    /// Read one real focused surface without admitting it through the writable-owner route.
+    nonisolated package func unmanagedFocusedSurface(_ window: NativeSpaceWindow,
+        homes: [OrdinaryDesktopIdentity]) throws -> StageUnmanagedFocusObservation {
+        try check()
+        guard NPReadOnlySpacesOpen() == 1 else { throw StageSwitchError.unavailable }
+        let focus = try FrontFocus(), image = try OrdinaryProcessImage.read(window.pid)
+        guard image.launch == window.birth, focus.pid == window.pid, let element = focus.element,
+              AXUIElementSetMessagingTimeout(element, 0.18) == .success,
+              number(element) == window.number else { throw StageSwitchError.ownership }
+        func read() throws -> StageUnmanagedFocusObservation {
+            var numberToRead = window.number
+            guard let frame = Self.unmanagedFocusFrame(window, ax: try axRect(element),
+                      descriptions: CGWindowListCopyWindowInfo(.optionIncludingWindow, window.number) as? [[String: Any]],
+                      visible: NPReadVisibleWindowDescriptions(&numberToRead, 1) as? [[String: Any]]),
+                  let inventory = NPReadInventory() as? [[String: Any]],
+                  let forward = NPReadWindowSpacesIncludingHidden(window.number) as? [UInt64],
+                  forward.count == 1, let record = forward.first, record > 0,
+                  let home = Self.unmanagedFocusHome(window, homes: homes, inventory: inventory, forward: forward,
+                      reverse: NPReadCatalogSpaceWindowNumbers(record) as? [UInt32]) else { throw StageSwitchError.incomplete }
+            return .init(window: window, home: home, frame: frame)
+        }
+        let first = try read(), last = try read()
+        try focus.check()
+        guard first == last, number(element) == window.number,
+              try OrdinaryProcessImage.read(window.pid) == image else { throw StageSwitchError.interrupted }
+        try check()
+        return last
     }
 
     nonisolated fileprivate static func role(_ element: AXUIElement) throws -> Bool {

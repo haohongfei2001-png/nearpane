@@ -1221,6 +1221,48 @@ import NearpaneOrdinaryWindowRuntime
         return opening == closing
     }
 
+    /// The work-window catalogue excludes our management window and nonregular
+    /// panels. Resolve only their already-observed real focus, never a new member.
+    static func unlistedFocus(_ key: NativeSpaceWindow, in scope: StageGroupScope,
+        first: DesktopSnapshot, last: DesktopSnapshot, controlled: Set<NativeSpaceWindow>,
+        observations: [StageWindowPhysicalObservation],
+        measure: (NativeSpaceWindow, [OrdinaryDesktopIdentity]) async throws -> StageUnmanagedFocusObservation) async throws -> StageGroupScope {
+        guard !controlled.contains(key), !observations.isEmpty,
+              observations.allSatisfy({ $0.focus == key && $0.nativeFocusEndpoint == .window(key) }),
+              first.windows.allSatisfy({ $0.metadata?.number != key.number }),
+              last.windows.allSatisfy({ $0.metadata?.number != key.number }),
+              first.sessionID == last.sessionID, first.revision < last.revision,
+              first.displays == last.displays, first.scopes == last.scopes,
+              first.topologyFingerprint == last.topologyFingerprint,
+              first.separateSpaces == last.separateSpaces,
+              first.native?.catalogComplete == true, last.native?.catalogComplete == true,
+              first.native?.stageManagerEnabled == false, last.native?.stageManagerEnabled == false
+        else { throw StageSwitchError.incomplete }
+        let now = Date(), uptime = ProcessInfo.processInfo.systemUptime
+        let homes = first.displays.compactMap { display -> OrdinaryDesktopIdentity? in
+            guard let opening = NativeSpaceCatalog(first, displayID: display.id, now: now, uptime: uptime),
+                  let closing = NativeSpaceCatalog(last, displayID: display.id, now: now, uptime: uptime),
+                  opening.current == closing.current, let uuid = opening.current.ordinaryUUID else { return nil }
+            return .init(display: display.id, record: opening.current.id, uuid: uuid)
+        }
+        guard homes.contains(where: { UUID(uuidString: $0.display) == scope.display && $0.uuid == scope.nativeSpace })
+        else { throw StageSwitchError.incomplete }
+        let observed = try await measure(key, homes)
+        guard !Task.isCancelled, observed.window == key, homes.contains(observed.home),
+              let display = UUID(uuidString: observed.home.display),
+              observed.frame.geometry.isValid, observed.frame.width > 0, observed.frame.height > 0
+        else { throw StageSwitchError.incomplete }
+        let rect = CGRect(x: observed.frame.x, y: observed.frame.y, width: observed.frame.width, height: observed.frame.height)
+        let matchingDisplays = first.displays.filter { UUID(uuidString: $0.id) == display }
+        guard matchingDisplays.count == 1, let screen = matchingDisplays.first else { throw StageSwitchError.incomplete }
+        let bounds = CGRect(x: screen.frame.x, y: screen.frame.y, width: screen.frame.width, height: screen.frame.height)
+        let intersection = bounds.intersection(rect)
+        // This surface is only a focus baseline. Its proven home may contain a
+        // visible portion of a cross-display or partially off-screen window.
+        guard intersection.width > 0, intersection.height > 0 else { throw StageSwitchError.incomplete }
+        return .init(display: display, nativeSpace: observed.home.uuid)
+    }
+
     /// A foreground app can be active on a second monitor while this display keeps its work set.
     /// Both inventories must locate the exact key on the same ordinary desktop. The Host also
     /// reads its AX role, keyboard focus, physical frame and bidirectional membership.
@@ -1943,13 +1985,28 @@ import NearpaneOrdinaryWindowRuntime
         step = "focused-window-scope"; reading = focus
         var foreign: StageGroupScope?
         if let focus {
+            var controlled = Set(authorizedLifetimes.keys).union(bindings.keys).union(claims.keys).union(leases.keys)
+            if let candidate { controlled.insert(candidate.0) }
             if let local = states[focus] {
                 guard local.visibility == .visible else { throw StageSwitchError.incomplete }
-            } else if authorizedLifetimes[focus] == nil, bindings[focus] == nil, claims[focus] == nil,
-                      candidate?.0 != focus,
+            } else if !controlled.contains(focus),
                       Self.confirmsUnmanagedLocalFocus(focus, in: scope, first: first, last: last) {
                 // The real foreground identity remains in the sample. It gains
                 // no lifetime, visibility claim, write lease or group membership.
+            } else if !controlled.contains(focus),
+                      first.windows.allSatisfy({ $0.metadata?.number != focus.number }),
+                      last.windows.allSatisfy({ $0.metadata?.number != focus.number }) {
+                let actual = try await Self.unlistedFocus(focus, in: scope, first: first, last: last,
+                    controlled: controlled, observations: Array(observations.values)) { key, homes in
+                    try await Task.detached(priority: .userInitiated) {
+                        try access.unmanagedFocusedSurface(key, homes: homes)
+                    }.value
+                }
+                guard unchanged() else { throw StageSwitchError.interrupted }
+                if actual != scope {
+                    guard actual.display != scope.display else { throw StageSwitchError.incomplete }
+                    foreign = actual
+                }
             } else {
                 foreign = try Self.foreignFocus(focus, outside: scope, first: first, last: last) { try access.currentSurface($0, home: $1) }
             }
