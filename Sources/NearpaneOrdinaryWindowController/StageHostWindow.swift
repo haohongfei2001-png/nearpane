@@ -361,6 +361,30 @@ private struct StagePreparedHostWindow: Sendable {
         physicalReader = StageHostPhysicalReader(.init(element: original))
     }
 
+    package func layoutConstraint(preferences: WorkspacePreferences, area: SurfaceRect) throws -> StageWindowLayoutConstraint? {
+        guard accessPhase == .idle else { throw StageSwitchError.interrupted }
+        try access.check()
+        try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
+        guard number(retainedElement) == id.number else { throw StageSwitchError.ownership }
+        var position: DarwinBoolean = false, size: DarwinBoolean = false
+        guard AXUIElementIsAttributeSettable(retainedElement, kAXPositionAttribute as CFString, &position) == .success,
+              AXUIElementIsAttributeSettable(retainedElement, kAXSizeAttribute as CFString, &size) == .success else { return nil }
+        let minimum = OrdinaryMinimumEvidence.read(retainedElement)
+        let floor: CGSize
+        switch minimum {
+        case .published(let value): floor = value
+        case .unpublished: floor = .init(width: 1, height: 1)
+        case .unreadable: return nil
+        }
+        try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
+        let rule = preferences.applicationLayouts?[bundle] ?? .automatic
+        let natural = rule == .naturalSize || preferences.excludedApps.contains(bundle) ||
+            (rule == .automatic && bundle == "com.apple.systempreferences")
+        let preferred = rule == .centered ? SurfaceRect(width: area.width * 0.75, height: area.height * 0.75) : nil
+        return .init(canResize: position.boolValue && size.boolValue, preservesNaturalSize: natural,
+                     minimumWidth: floor.width, minimumHeight: floor.height, preferredSize: preferred)
+    }
+
     package func observation(home: OrdinaryDesktopIdentity) throws -> StageWindowPhysicalObservation {
         guard accessPhase != .reading else { throw StageSwitchError.interrupted }
         try access.check()

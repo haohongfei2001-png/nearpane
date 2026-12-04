@@ -28,6 +28,8 @@ public struct StageMetadataReadScope: Hashable, Sendable {
 /// Swift supplies the independent, complete inventory and keeps the exact-window ordinary focus/placement
 /// operations. The Rust worker only receives visibility requests. Both lanes require the same exclusive lease.
 @MainActor public protocol StageEngineWindowWitness: AnyObject {
+    func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
+                         currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext?
     func read(_ scope: StageGroupScope, owner: StageEngineOwner) async throws -> StageWindowSample
     func read(_ scope: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?) async throws -> StageWindowSample
     func readPreparingHeldSelection(_ scope: StageGroupScope, owner: StageEngineOwner,
@@ -62,6 +64,8 @@ public struct StageMetadataReadScope: Hashable, Sendable {
 }
 
 public extension StageEngineWindowWitness {
+    func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
+                         currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext? { nil }
     func read(_ scope: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?) async throws -> StageWindowSample {
         try await read(scope, owner: owner)
     }
@@ -418,6 +422,14 @@ struct PreparedStageActivation {
 
     public func read(_ scope: StageGroupScope) async throws -> StageWindowSample {
         try await read(scope, within: nil)
+    }
+
+    public func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
+                                currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext? {
+        guard !closed, !frozen, owner.backend == .spaces, witness.permits(owner, restoring: false) else {
+            throw StageSwitchError.interrupted
+        }
+        return try witness.automaticLayout(for: windows, in: scope, currentWorkArea: currentWorkArea)
     }
 
     /// The held card's first, read-only preparation may replace one narrowly

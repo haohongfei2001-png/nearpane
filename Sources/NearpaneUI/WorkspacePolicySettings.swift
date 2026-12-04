@@ -5,9 +5,11 @@ import UniformTypeIdentifiers
 private typealias ViewState<T> = State<T>
 struct WorkspacePolicySettings: View {
     let host: HostSession
-    let showWindowManagement: () -> Void
+    // Compatibility with the former caller while the latest Host settings merge.
+    var showWindowManagement: () -> Void = {}
     @ViewState private var choosingApplication = false
     @ViewState private var applicationError: String?
+    private enum ApplicationRule: Hashable { case automatic, naturalSize, centered, excluded }
     static func exclusionIdentifier(at url: URL) -> String? {
         guard url.isFileURL, url.pathExtension.lowercased() == "app", let bundle = Bundle(url: url),
               bundle.object(forInfoDictionaryKey: "CFBundlePackageType") as? String == "APPL",
@@ -27,17 +29,36 @@ struct WorkspacePolicySettings: View {
         change(&prefs)
         return host.setWorkspacePreferences(prefs)
     }
+    private func applicationRule(_ id: String, in prefs: WorkspacePreferences) -> ApplicationRule {
+        if prefs.excludedApps.contains(id) { return .excluded }
+        switch prefs.applicationLayouts?[id] ?? .automatic {
+        case .automatic: return .automatic
+        case .naturalSize: return .naturalSize
+        case .centered: return .centered
+        }
+    }
+    private func setRule(_ rule: ApplicationRule, for id: String) {
+        edit { prefs in
+            if rule == .excluded { prefs.excludedApps.insert(id); return }
+            prefs.excludedApps.remove(id)
+            var layouts = prefs.applicationLayouts ?? [:]
+            switch rule {
+            case .automatic: layouts[id] = .automatic
+            case .naturalSize: layouts[id] = .naturalSize
+            case .centered: layouts[id] = .centered
+            case .excluded: break
+            }
+            prefs.applicationLayouts = layouts
+        }
+    }
     var body: some View {
         let prefs = host.workspacePreferencesDraft
+        let applications = prefs.excludedApps.union(Set((prefs.applicationLayouts ?? [:]).keys)).sorted()
         ScrollView {
             Form {
-                Picker("普通新窗口", selection: Binding(get: { prefs.newWindow }, set: { v in edit { $0.newWindow = v } })) {
-                    Text("优先进入独立工作空间").tag(NewWindowPlacement.newWorkspace)
-                    Text("加入实际归属空间").tag(NewWindowPlacement.joinExisting)
-                }
-                Picker("超过八窗", selection: Binding(get: { prefs.overflow }, set: { v in edit { $0.overflow = v } })) {
-                    Text("优先新建，受限时继续分割").tag(WindowOverflowPolicy.newAboveEight)
-                    Text("继续分割").tag(WindowOverflowPolicy.continuousSplit)
+                Picker("新窗口", selection: Binding(get: { prefs.newWindow }, set: { v in edit { $0.newWindow = v } })) {
+                    Text("单独成组").tag(NewWindowPlacement.newWorkspace)
+                    Text("加入当前应用的窗口组").tag(NewWindowPlacement.joinExisting)
                 }
                 Section("点击墙纸移开窗口") {
                     Text("「显示桌面」控制窗口是否移开。桌面文件和图标的显示方式可在 Nearpane 的「本屏窗口」中设置。")
@@ -46,7 +67,7 @@ struct WorkspacePolicySettings: View {
                         Link("打开桌面与程序坞设置", destination: url)
                     }
                 }
-                Button("选择要排除的应用…") {
+                Button("添加应用规则…") {
                     applicationError = nil
                     choosingApplication = true
                 }
@@ -58,47 +79,43 @@ struct WorkspacePolicySettings: View {
                         guard let id = Self.exclusionIdentifier(at: url) else {
                             applicationError = "无法确认所选应用的身份。"; return
                         }
-                        edit { $0.excludedApps.insert(id) }
+                        edit { prefs in
+                            var layouts = prefs.applicationLayouts ?? [:]
+                            if layouts[id] == nil { layouts[id] = .automatic }
+                            prefs.applicationLayouts = layouts
+                        }
                     } catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSUserCancelledError {
                         return
                     } catch { applicationError = "无法读取所选应用。请重新选择。" }
                 }
                 if let applicationError { Text(applicationError).font(.caption) }
                 if let unsaved = host.unsavedWorkspacePreferences {
-                    Text("窗口规则未保存，普通窗口写入已暂停。").font(.caption)
+                    Text("应用规则尚未保存，请检查资料目录后重试。").font(.caption)
                     Button("重试保存") { host.setWorkspacePreferences(unsaved) }
                 }
-                ForEach(prefs.excludedApps.sorted(), id: \.self) { bundle in
+                ForEach(applications, id: \.self) { bundle in
                     HStack {
                         Text(applicationName(bundle)).help(bundle)
                         Spacer()
-                        Button("取消排除") { edit { $0.excludedApps.remove(bundle) } }
-                    }
-                }
-                if let s = host.bus.desktop, let evidence = s.native {
-                    let mode = evidence.stageManagerEnabled.map { $0 ? "开启" : "关闭" } ?? "未知"
-                    Text("采样时台前调度状态：\(mode)").font(.caption)
-                    if !s.nativeIsFresh(now: Date(), uptime: ProcessInfo.processInfo.systemUptime) {
-                        Text("窗口观测尚未稳定，暂不可纳入管理。").font(.caption)
-                    } else {
-                        let count = s.windows.filter { $0.metadata?.presentation != .confirmed }.count
-                        if count > 0 {
-                            Text("\(count) 扇窗口的屏幕位置未确认，暂不可管理。").font(.caption)
+                        Picker("窗口布局", selection: Binding(get: { applicationRule(bundle, in: prefs) },
+                                                              set: { setRule($0, for: bundle) })) {
+                            Text("自动平铺").tag(ApplicationRule.automatic)
+                            Text("保留自然尺寸").tag(ApplicationRule.naturalSize)
+                            Text("居中常用尺寸").tag(ApplicationRule.centered)
+                            Text("不参与调度").tag(ApplicationRule.excluded)
+                        }.labelsHidden()
+                        Button("移除规则") {
+                            edit { $0.excludedApps.remove(bundle); $0.applicationLayouts?[bundle] = nil }
                         }
                     }
                 }
-                Button("选择窗口并设置规则…", action: showWindowManagement)
-                ForEach(
-                    Array(prefs.windows.keys).sorted {
-                        ($0.pid, $0.number, $0.element.uuidString) < ($1.pid, $1.number, $1.element.uuidString)
-                    }, id: \.self
-                ) { id in
-                    HStack {
-                        Text("窗口 \(id.number) · \(prefs.windows[id] == .exclude ? "排除规则" : "单窗例外")")
-                        Button("清除此窗规则") { edit { $0.windows[id] = nil } }
-                    }
+                Text("布局规则用于新建或成员变化的窗口组。手动调整后，切回时会保持最近的布局。居中常用尺寸使用工作区宽高的四分之三。")
+                    .font(.caption).foregroundStyle(.secondary)
+                if !prefs.windows.isEmpty {
+                    Button("清除单个窗口的自定义规则") { edit { $0.windows.removeAll() } }
+                    Text("恢复这些窗口的默认规则，保留按应用设置的排除项。")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                Text("单窗例外仅适用于选定的窗口。调整窗口位置仍需在「窗口管理」中授权。").font(.caption)
             }.padding()
         }
     }

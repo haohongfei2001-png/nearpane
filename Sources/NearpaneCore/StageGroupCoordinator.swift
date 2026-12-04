@@ -105,6 +105,8 @@ public enum StageWindowAction: Codable, Equatable, Sendable {
     func checkHealth() async throws
     func checkRetirementSurface(_ sample: StageWindowSample, bottomOnly: Bool) async throws
     func read(_ scope: StageGroupScope) async throws -> StageWindowSample
+    func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
+                         currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext?
     func apply(_ action: StageWindowAction, to before: StageWindowState, in scope: StageGroupScope, generation: UUID) async throws
 }
 
@@ -133,6 +135,8 @@ public struct StageWindowCommand: Equatable, Sendable {
 }
 
 public extension StageWindowSession {
+    func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
+                         currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext? { nil }
     func mayManage(_ state: StageWindowState) -> Bool { true }
     func prepareBackend(_ sample: StageWindowSample) async throws {}
     func rememberVisible(_ command: StageWindowCommand) async throws {}
@@ -907,13 +911,27 @@ public enum StageSwitchError: LocalizedError, Equatable {
             guard order.count == targets.count, Set(order) == targets else { return nil }
             return [preferred.windowHint] + order.filter { $0 != preferred.windowHint }
         }
-        let alreadyVisible = target.verifiedActive == true && first.focus.map(targets.contains) == true &&
+        let automaticLayout: [UUID: SurfaceRect]?
+        let manuallyArranged = activeMembers.contains { member in
+            guard let saved = member.layout, let state = first.windows[member.windowHint],
+                  state.visibility == .visible, held[member.windowHint] == nil else { return false }
+            return !matches(state.frame, absolute(saved, work: first.workArea))
+        }
+        if mechanism == .stageSpace, target.needsAutomaticLayout == true, manuallyArranged {
+            // A manual adjustment made after discovery also wins over first layout.
+            automaticLayout = [:]
+        } else if mechanism == .stageSpace, target.needsAutomaticLayout == true,
+           let context = try session.automaticLayout(for: activeMembers.map(\.windowHint), in: scope, currentWorkArea: first.workArea) {
+            automaticLayout = StageGroupAutomaticLayout.frames(for: activeMembers, in: first.workArea, context: context)
+        } else { automaticLayout = nil }
+        let alreadyVisible = automaticLayout == nil && target.verifiedActive == true && first.focus.map(targets.contains) == true &&
             Set(held.keys) == ids.subtracting(targets)
         let selectingVisibleMember = alreadyVisible && member == preferred.id && targets.count > 1 &&
             first.focus != preferred.windowHint
         var targetLayouts = [UUID: SurfaceRect]()
         for m in activeMembers {
-            if alreadyVisible {
+            if let planned = automaticLayout?[m.id] { targetLayouts[m.id] = planned }
+            else if alreadyVisible || (held[m.windowHint] == nil && first.windows[m.windowHint]?.visibility == .visible) {
                 guard let current = first.windows[m.windowHint],
                       let layout = StageGroupWindow.relativeFrame(current.frame, in: first.workArea) else { throw StageSwitchError.incomplete }
                 targetLayouts[m.id] = layout
@@ -1234,7 +1252,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 originalFocus: first.focus, before: Array(first.windows.values), ownedBefore: originalHeld,
                 owner: owner, intent: intent, nativeID: first.nativeID, workArea: first.workArea)
         }
-        var verifiedLayouts = alreadyVisible ? targetLayouts : [:]
+        var verifiedLayouts = alreadyVisible || automaticLayout != nil ? targetLayouts : [:]
         var selectionCommitted = false
         var minimizationTransitionAttempted = false
         func yieldToObservedMinimization(_ minimized: StageWindowMinimization, baseline: StageWindowSample,
@@ -1368,8 +1386,16 @@ public enum StageSwitchError: LocalizedError, Equatable {
         }
         func commitSelection() throws {
             try requireCurrentIntent()
+            for member in activeMembers {
+                guard let state = last.windows[member.windowHint], state.visibility == .visible,
+                      let actual = StageGroupWindow.relativeFrame(state.frame, in: last.workArea) else {
+                    throw StageSwitchError.incomplete
+                }
+                verifiedLayouts[member.id] = actual
+            }
             try update { $0.pending?.verifiedDirectoryCommit = true }
-            try store.commitActivity(group, preferred: preferred.id, in: scope, expected: directory, verifiedLayouts: verifiedLayouts)
+            try store.commitActivity(group, preferred: preferred.id, in: scope, expected: directory,
+                                     verifiedLayouts: verifiedLayouts, automaticLayoutApplied: automaticLayout != nil)
             try update { $0.pending = nil }
             selectionCommitted = true
         }
@@ -1721,7 +1747,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
             for m in activeMembers {
                 let id = m.windowHint
                 if let relative = targetLayouts[m.id] {
-                    let frame = absolute(relative, work: first.workArea)
+                    var frame = absolute(relative, work: first.workArea)
+                    if automaticLayout?[m.id] != nil {
+                        frame = .init(x: frame.x.rounded(), y: frame.y.rounded(),
+                                      width: frame.width.rounded(), height: frame.height.rounded())
+                    }
                     if let f = last.windows[id]?.frame, !matches(f, frame) {
                         try await perform(.place(frame), id: id) { value, _ in value.visibility == .visible && self.matches(value.frame, frame) }
                         if selectionCommitted { return }

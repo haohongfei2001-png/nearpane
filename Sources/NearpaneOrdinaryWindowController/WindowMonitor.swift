@@ -280,6 +280,13 @@ package final class WindowMonitor {
             try checkExplicitMinimum(to)
             fence = scope
             route = PairPlacementGeometry.steps(from: from, to: to)
+        } else if stageDeadline != nil && stagePermit != nil {
+            // A selected R4 group has an original AX receiver, durable placement
+            // record, exact desktop and a live input permit. As with an explicit
+            // pair drop, its previous maximized size is not the app's minimum.
+            try checkExplicitMinimum(to)
+            fence = nil
+            route = PairPlacementGeometry.steps(from: from, to: to)
         } else {
             let usingWitness = before.first.usesWitnessedSize == true && before.second.usesWitnessedSize == true
             let fits = usingWitness ? witnessedSizes.allowsOrdinary(to, currentFloor: floor) : to.width >= floor.width && to.height >= floor.height
@@ -316,7 +323,7 @@ package final class WindowMonitor {
             try focus.check()
             expectedFrame = to
             acknowledgedMotion = false
-            return fence == nil ? confirmed : recordPairSize(confirmed, frame: to)
+            return fence == nil && stagePermit == nil ? confirmed : recordPairSize(confirmed, frame: to)
         } catch {
             failure = (error as? Refusal)?.message ?? "未能确认窗口操作，已暂停。"
             throw error
@@ -338,7 +345,7 @@ package final class WindowMonitor {
         let current = OrdinaryMinimumEvidence.read(element)
         if case .published(let size) = current { lastPublishedMinimum = .init(width: size.width, height: size.height) }
         try require(current.permits(target, lastPublished: lastPublishedMinimum),
-                    "无法排除真实最小尺寸限制，本次双窗目标未获准。")
+                    "窗口的最小尺寸尚不支持此布局。")
     }
 
     private func step(from: SurfaceRect, to: SurfaceRect, focus: FrontFocus, fence: PairPlacementFence?,
@@ -363,6 +370,7 @@ package final class WindowMonitor {
         try require(!buttonDown, "鼠标操作尚未结束，暂不调整窗口。")
         try fence?.checkCurrentSpace()
         if let stagePermit {
+            try checkExplicitMinimum(final)
             let physicalInput = WindowSelectionInput.counters()
             try stagePermit()
             try checkDesktop(pre.display)

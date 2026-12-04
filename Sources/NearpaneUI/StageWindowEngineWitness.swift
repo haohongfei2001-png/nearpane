@@ -1974,7 +1974,8 @@ import NearpaneOrdinaryWindowRuntime
         guard current(), epoch == arrivalEpoch, feed.lifetime(of: desktopKey) == lifetime else { throw StageSwitchError.interrupted }
         let second = try await read(scope, owner: owner, candidate: (key, binding))
         guard current(), epoch == arrivalEpoch, feed.lifetime(of: desktopKey) == lifetime else { throw StageSwitchError.interrupted }
-        try store.recordCreatedWindow(key, since: baseline, first: first, second: second)
+        try store.recordCreatedWindow(key, since: baseline, first: first, second: second,
+                                      placement: feed.stageEngine.layoutPreferences?.newWindow ?? .newWorkspace)
         bindings[key] = binding
         cancelArrivals()
         return true
@@ -2126,5 +2127,20 @@ import NearpaneOrdinaryWindowRuntime
                   physicalDisplay:physical,separateSpaces:snapshot.separateSpaces), focusScope.desktop == home, valid()
         else { throw StageSwitchError.interrupted }
         try b.monitor.perform(c, scope: focusScope, current: valid)
+    }
+
+    func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
+                         currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext? {
+        guard scope == self.scope, available(), let feed,
+              let area = feed.stageEngine.automaticLayoutArea(in: scope, currentWorkArea: currentWorkArea),
+              let preferences = feed.stageEngine.layoutPreferences else { return nil }
+        var constraints = [NativeSpaceWindow: StageWindowLayoutConstraint]()
+        for key in windows {
+            guard let binding = bindings[key], !binding.readOnly, authorizedLifetimes[key] == binding.lifetime,
+                  let constraint = try binding.monitor.layoutConstraint(preferences: preferences, area: area) else { return nil }
+            constraints[key] = constraint
+        }
+        guard available() else { throw StageSwitchError.interrupted }
+        return .init(area: area, windows: constraints)
     }
 }

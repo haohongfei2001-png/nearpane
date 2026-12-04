@@ -94,6 +94,26 @@ import SwiftUI
         return result
     }
     private weak var host: HostSession?
+    var stageWindowPreferences: WorkspacePreferences? {
+        guard let host, host.unsavedWorkspacePreferences == nil else { return nil }
+        return host.configuration.workspaces
+    }
+
+    func stageLayoutArea(on display: String, currentWorkArea: SurfaceRect) -> SurfaceRect? {
+        guard let host, host.unsavedWorkspacePreferences == nil, !suspended else { return nil }
+        let screens = SystemScreens.geometry()
+        guard let first = screens.first, let target = Self.selectedDisplay(display, on: screens, restrictedTo: scopedDisplay) else { return nil }
+        func quartz(_ frame: SurfaceRect) -> SurfaceRect {
+            .init(x: frame.x, y: first.frame.y + first.frame.height - frame.y - frame.height,
+                  width: frame.width, height: frame.height)
+        }
+        let usable = quartz(target.visibleFrame)
+        guard usable == currentWorkArea else { return nil }
+        let config = host.configuration
+        let primary = config.preferredDisplayID.flatMap { id in screens.first { $0.id == id }?.id } ?? first.id
+        return try? DesktopWorkArea(display: display, screen: quartz(target.frame), usable: usable,
+            primary: primary == display, settings: config.displays[display] ?? .init(), fallbackEdge: config.edge).ordinary.integralInterior
+    }
     public internal(set) var scopedDisplay: String?
     public func restrictOrdinaryAcceptance(to display: String) { scopedDisplay = display }
     fileprivate private(set) var supervisorReady = false

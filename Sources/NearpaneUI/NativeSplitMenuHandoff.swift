@@ -4,9 +4,9 @@ import CReadOnlySpaces
 import NearpaneCore
 import NearpaneOrdinaryWindowRuntime
 
-/// A menu-open notice can arrive before AppKit enumerates the documents it
-/// will offer for Split View. Retain the actual menu bar item and source so
-/// an ordinary focus refresh cannot hide those documents during the chooser.
+/// Give AppKit its documents before it enumerates the Split View chooser.
+/// Retain the original source (and menu, when present) until it has returned
+/// home so an ordinary focus refresh cannot hide the chooser's companions.
 @MainActor struct NativeSplitMenuHandoff {
     let key: DesktopWindowKey
     let source: AXUIElement
@@ -15,7 +15,7 @@ import NearpaneOrdinaryWindowRuntime
         let fullItem: AXUIElement
         let submenu: AXUIElement
     }
-    let selection: Selection
+    let selection: Selection?
 
     private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var result: CFTypeRef?
@@ -52,11 +52,12 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
 
-    /// Descend through the two actually selected, original menu items. The
-    /// reported menu must be the very submenu owning both native tile choices.
+    /// The Window menu opens before the user reaches its Full Screen submenu.
+    /// Validate the original native command chain then, while there is still
+    /// time to return companions before AppKit builds its chooser. The submenu
+    /// notice remains a fallback for applications that materialize it lazily.
     static func opened(_ menu: AXUIElement, pid: pid_t) -> Selection? {
-        guard hasRole(menu, kAXMenuRole, pid: pid),
-              let options = value(menu, kAXChildrenAttribute) as? [AXUIElement], options.count == 2 else { return nil }
+        guard hasRole(menu, kAXMenuRole, pid: pid) else { return nil }
         func enabledAction(_ option: AXUIElement) -> Bool {
             var actions: CFArray?
             return hasRole(option, kAXMenuItemRole, pid: pid) &&
@@ -81,19 +82,39 @@ import NearpaneOrdinaryWindowRuntime
         }
         guard let window = selected(bar, role: kAXMenuBarItemRole, titles: ["Window", "窗口", "視窗"]),
               let windowMenu = onlyMenu(window),
-              let full = selected(windowMenu, role: kAXMenuItemRole, titles: ["Full Screen", "Full Screen Tile"]),
-              let current = onlyMenu(full), CFEqual(current, menu), options.allSatisfy(enabledAction),
+              let entries = value(windowMenu, kAXChildrenAttribute) as? [AXUIElement] else { return nil }
+        let fullscreen = entries.filter {
+            title(value($0, kAXTitleAttribute) as? String, matches: ["Full Screen", "Full Screen Tile"]) &&
+                hasRole($0, kAXMenuItemRole, pid: pid)
+        }
+        guard fullscreen.count == 1, let full = fullscreen.first, let current = onlyMenu(full),
+              CFEqual(menu, windowMenu) || CFEqual(menu, current),
+              let options = value(current, kAXChildrenAttribute) as? [AXUIElement], options.count == 2,
+              options.allSatisfy(enabledAction),
               hasNativeTileChoices(options.map { value($0, kAXTitleAttribute) as? String }) else { return nil }
-        return Selection(windowItem: window, fullItem: full, submenu: menu)
+        return Selection(windowItem: window, fullItem: full, submenu: current)
     }
 
     func stillFocusedInMenu() -> Bool {
-        guard let focus = try? FrontFocus(), focus.pid == key.pid, let current = focus.element, CFEqual(current, source),
+        guard let selection,
+              let focus = try? FrontFocus(), focus.pid == key.pid, let current = focus.element, CFEqual(current, source),
               Self.value(selection.windowItem, kAXSelectedAttribute) as? Bool == true,
-              Self.value(selection.fullItem, kAXSelectedAttribute) as? Bool == true,
               let menus = Self.value(selection.fullItem, kAXChildrenAttribute) as? [AXUIElement], menus.count == 1,
               let live = menus.first else { return false }
         return CFEqual(live, selection.submenu)
+    }
+
+    /// The retained original's resize notice also covers a real full-screen
+    /// transition initiated by the green button or a keyboard command. This
+    /// only yields our existing ownership; it never invokes a native command.
+    static func fullScreenTransition(_ key: DesktopWindowKey, source: AXUIElement) -> Self? {
+        // Ordinary resizing pays for just this bounded attribute read.
+        guard value(source, "AXFullScreen") as? Bool == true,
+              hasRole(source, kAXWindowRole, pid: key.pid),
+              (try? OrdinaryProcessImage.read(key.pid))?.launch == key.birth,
+              NPReadAXWindowNumber(source) == key.number,
+              value(source, kAXMinimizedAttribute) as? Bool == false else { return nil }
+        return .init(key: key, source: source, selection: nil)
     }
 
     func originalHome(in scope: StageGroupScope) -> UInt64? {
@@ -130,7 +151,9 @@ import NearpaneOrdinaryWindowRuntime
         // insufficient to discard the hold on automatic scheduling.
         if kill(key.pid, 0) == -1 && errno == ESRCH { return true }
         if let image = try? OrdinaryProcessImage.read(key.pid), image.launch != key.birth { return true }
-        guard Self.value(selection.windowItem, kAXSelectedAttribute) as? Bool == false else { return false }
+        if let selection {
+            guard Self.value(selection.windowItem, kAXSelectedAttribute) as? Bool == false else { return false }
+        }
         // A document can also close normally while all companions are returned.
         guard let windows = Self.value(AXUIElementCreateApplication(key.pid), kAXWindowsAttribute) as? [AXUIElement] else { return false }
         if !windows.contains(where: { CFEqual($0, source) }),

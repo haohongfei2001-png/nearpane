@@ -26,9 +26,19 @@ import NearpaneOrdinaryWindowRuntime
         return observed
     }
     func cohortPermits(_ key: NativeSpaceWindow) -> Bool {
+        guard permitsApplicationRule(key) else { return false }
         guard let cohort = productCohort else { return true }
         return cohort.grant.permits(window: key, in: cohort.grant.request.scope) ||
             (terminationOwnsLane && !holdsDispatch && pressureProjection.contains(key))
+    }
+    private func permitsApplicationRule(_ key: NativeSpaceWindow) -> Bool {
+        guard let preferences = layoutPreferences else { return true }
+        guard !preferences.windows.contains(where: { id, rule in
+            rule == .exclude && id.pid == key.pid && id.launch == key.birth && id.number == key.number
+        }) else { return false }
+        guard !preferences.excludedApps.isEmpty else { return true }
+        guard let bundle = NSRunningApplication(processIdentifier: key.pid)?.bundleIdentifier else { return false }
+        return !preferences.excludedApps.contains(bundle)
     }
     private func cohortAvailable(_ environment: StageEngineEnvironment?) -> Bool {
         guard let cohort = productCohort, let environment, let profile else { return false }
@@ -117,6 +127,10 @@ import NearpaneOrdinaryWindowRuntime
     private(set) var officialModuleActive = false
     weak var installation: OfficialModuleStore?
     weak var management: CandidateWorkRect?
+    var layoutPreferences: WorkspacePreferences? { management?.stageWindowPreferences }
+    func automaticLayoutArea(in scope: StageGroupScope, currentWorkArea: SurfaceRect) -> SurfaceRect? {
+        management?.stageLayoutArea(on: scope.display.uuidString, currentWorkArea: currentWorkArea)
+    }
     @ObservationIgnored private var shutdownTask: Task<Bool,Never>?
     private var terminationOwnsLane = false
     private var releaseTask: Task<Void,Never>?
@@ -297,7 +311,8 @@ import NearpaneOrdinaryWindowRuntime
                 unreadableLedger = false
             } catch { engine = nil; unreadableLedger = true }
         } else { engine = nil; unreadableLedger = false }
-        minimizeObserver.nativeSplitMenuOpened = { [weak self] menu in self?.nativeSplitMenuOpened(menu) }
+        minimizeObserver.nativeSplitMenuOpened = { [weak self] handoff in self?.nativeSplitHandoff(handoff) }
+        minimizeObserver.nativeFullScreenEntered = { [weak self] handoff in self?.nativeSplitHandoff(handoff) }
     }
 
     func attach(to feed: CurrentDesktopWindows) {
@@ -800,7 +815,7 @@ import NearpaneOrdinaryWindowRuntime
         engine.invalidate(source: source, file: file, line: line)
     }
 
-    private func nativeSplitMenuOpened(_ menu: NativeSplitMenuHandoff) {
+    private func nativeSplitHandoff(_ menu: NativeSplitMenuHandoff) {
         guard !releasing, !terminationOwnsLane, !wallpaperPaused, let engine, engine.canObserve,
               let session = engine.session, session.owner.backend == .spaces, !session.isFrozen,
               let feed, let witness, let granted, granted.scope == witness.scope,
@@ -812,12 +827,25 @@ import NearpaneOrdinaryWindowRuntime
         let original = NativeSpaceWindow(pid: menu.key.pid, birth: menu.key.birth, number: menu.key.number)
         guard let lifetime = granted.lifetimes[original],
               let member = group.members.first(where: { $0.windowHint == original }),
-              feed.groups.isBound(member, to: lifetime), let home = menu.originalHome(in: witness.scope),
-              menu.stillFocusedInMenu() else { return }
+              feed.groups.isBound(member, to: lifetime), witness.matchesRetainedReceiver(original, menu.source) else { return }
+        let home: UInt64
+        if menu.selection != nil {
+            guard let observedHome = menu.originalHome(in: witness.scope), menu.stillFocusedInMenu() else { return }
+            home = observedHome
+        } else {
+            // The original AX receiver has already positively reported native
+            // full screen. Its ordinary membership may be gone before the
+            // WindowServer publishes a complete new Space, so keep the home
+            // retained by this same worker/lifetime for the eventual resume.
+            guard let retained = witness.retainedMemberIdentity(original, owner: session.owner),
+                  retained.lifetime == lifetime else { return }
+            home = retained.home
+        }
         nativeSplitMenus[witness.scope] = (menu, home)
         traceLifecycle("native-split-menu-handoff", fields: ["original": Self.traceKey(menu.key), "home": home,
-            "scope": witness.scope.display.uuidString, "owner": session.owner.generation.uuidString])
-        systemTakesOver(source: "original-native-split-submenu")
+            "scope": witness.scope.display.uuidString, "owner": session.owner.generation.uuidString,
+            "menuOpened": menu.selection != nil])
+        systemTakesOver(source: menu.selection != nil ? "original-native-window-menu" : "original-native-fullscreen-transition")
     }
 
     private func splitMenuAllowsResume(_ scope: StageGroupScope) -> Bool {
@@ -1036,7 +1064,8 @@ import NearpaneOrdinaryWindowRuntime
     private func consent(for scope: StageGroupScope, evidence: UUID, feed: CurrentDesktopWindows) throws -> Consent {
         guard let excluded = management?.ordinary.stageWindowExclusions else { throw StageSwitchError.busy }
         func lifetime(_ key: NativeSpaceWindow) -> UUID? {
-            guard !excluded.contains(key), productCohort?.grant.permits(window: key, in: scope) != false, !candidateMode || IndependentStagePolicy.candidateIncludes(key.pid) else { return nil }
+            guard !excluded.contains(key), permitsApplicationRule(key), productCohort?.grant.permits(window: key, in: scope) != false,
+                  !candidateMode || IndependentStagePolicy.candidateIncludes(key.pid) else { return nil }
             return witness?.lifetime(of: key) ?? feed.groupLifetime(of: .init(pid: key.pid, birth: key.birth, number: key.number))
         }
         let participants = feed.groups.participatingGroups(in: scope, lifetime: lifetime)
@@ -1304,7 +1333,7 @@ import NearpaneOrdinaryWindowRuntime
             watchedTopology = try? DesktopDisplayTopology()
             watchSystem()
             guard let profile else { SpacesWorkerLifecycle.trace("group-choice-profile-missing"); return nil }
-            let owner = qualification.map { StageEngineOwner(qualification: $0, generation: witness.generation) }
+            let owner = qualification.map { StageEngineOwner(qualification: $0, generation: witness.generation, environment: environment) }
                 ?? StageEngineOwner(spacesCandidate: environment, generation: witness.generation, evidence: evidence)
             let created: StageEngineSession?
             if let cohort = productCohort {
@@ -1531,7 +1560,7 @@ import NearpaneOrdinaryWindowRuntime
                         self?.canObserveArrivals(session, revision: token) == true
                     }
                     guard recorded else { throw failure }
-                    // A new singleton has no part in the current grant. Preserve the user's focus and
+                    // A new receiver has no part in the current grant. Preserve the user's focus and
                     // return the confirmed hides to their owners before accepting a different roster.
                     // Recording a focused creation clears the old active-group marker.
                     // Keep this verified scope's resume intent before that marker is consulted.

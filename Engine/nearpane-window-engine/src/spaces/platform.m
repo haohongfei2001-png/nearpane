@@ -91,10 +91,13 @@ int32_t np_stage_target_build(void) {
     return 0;
 #else
     char build[64] = {0}; size_t len=sizeof(build);
-    if (sysctlbyname("kern.osversion",build,&len,NULL,0) || !len || strcmp(build,"26A428")) return 0;
+    if (sysctlbyname("kern.osversion",build,&len,NULL,0) || len<4 || len>sizeof(build) ||
+        strncmp(build,"26",2) || build[2]<'A' || build[2]>'Z') return 0;
     NSOperatingSystemVersion v = NSProcessInfo.processInfo.operatingSystemVersion;
-    if (v.majorVersion!=27 || v.minorVersion!=0 || v.patchVersion!=0) return 0;
-    return np_stage_sip_enabled()==1;
+    // Ordinary point updates and display changes do not require a machine-specific
+    // qualification. Keep the established OS/ABI family, SIP and real route checks.
+    if (v.majorVersion!=27) return 0;
+    return np_stage_sip_enabled()==1 && getuid()==geteuid() && getuid()!=0 && (np_stage_symbols() & 5)==5;
 #endif
 }
 int32_t np_stage_candidate_supported(void) {

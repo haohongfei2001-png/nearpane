@@ -98,6 +98,27 @@ import Testing
         #expect(store.directory == saved)
     }
 
+    @Test func joinPreferenceAddsOnlyTheProvenCreatedWindowToItsFocusedSourceGroup() throws {
+        let store = StageGroupStore(profile: nil)
+        let old = [state(source), state(sibling)], target = state(created)
+        let baseline = try activate(store, old), other = store.groups(in: scope).last
+        let after = old + [target]
+        try store.recordCreatedWindow(created, since: baseline, first: sample(2, after, created), second: sample(3, after, created),
+                                      placement: .joinExisting)
+        let joined = try #require(store.groups(in: scope).first { $0.id == baseline.group })
+        #expect(joined.members.map(\.windowHint) == [source, created])
+        #expect(joined.selectedMember == joined.members.last?.id && joined.needsAutomaticLayout == true)
+        #expect(joined.verifiedActive != true && store.groups(in: scope).count == 2)
+        #expect(store.groups(in: scope).last == other)
+        #expect(store.isBound(joined.members[1], to: target.lifetime))
+        let saved = store.directory
+        #expect(throws: StageGroupError.self) {
+            try store.recordCreatedWindow(sibling, since: baseline, first: sample(4, after, created), second: sample(5, after, created),
+                                          placement: .joinExisting)
+        }
+        #expect(store.directory == saved)
+    }
+
     @Test func anyChangeInScopeFocusOriginOrTheRestOfTheRosterWithholdsTheMetadataWrite() throws {
         let store = StageGroupStore(profile: nil)
         let old = [state(source), state(sibling)], n = state(created)

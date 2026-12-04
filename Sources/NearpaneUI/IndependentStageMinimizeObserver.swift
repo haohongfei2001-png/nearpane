@@ -53,6 +53,7 @@ struct IndependentStageMinimizeOrder {
     private var sampling = Set<pid_t>()
     private var order = IndependentStageMinimizeOrder()
     var nativeSplitMenuOpened: ((NativeSplitMenuHandoff) -> Void)?
+    var nativeFullScreenEntered: ((NativeSplitMenuHandoff) -> Void)?
     private var minimized: Minimized?, changed: Changed?
     private var noticeRead: NoticeRead?
     private var pendingNotices = [DesktopWindowKey: UUID]()
@@ -487,7 +488,14 @@ struct IndependentStageMinimizeOrder {
         switch event {
         case kAXWindowMiniaturizedNotification: kind = .miniaturized
         case kAXWindowDeminiaturizedNotification: kind = .deminiaturized
-        case kAXWindowMovedNotification, kAXWindowResizedNotification: changed?(); return
+        case kAXWindowMovedNotification: changed?(); return
+        case kAXWindowResizedNotification:
+            if let entered = nativeFullScreenEntered,
+               let handoff = NativeSplitMenuHandoff.fullScreenTransition(key, source: element) {
+                Self.trace("native-fullscreen-original-transition", ["original": Self.keyFacts(key)])
+                entered(handoff)
+            }
+            changed?(); return
         default: return
         }
         let notice: UUID?

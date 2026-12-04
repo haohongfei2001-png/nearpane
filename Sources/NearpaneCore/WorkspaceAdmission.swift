@@ -8,6 +8,8 @@ public struct WorkspacePreferences: Codable, Equatable, Sendable {
     public var overflow: WindowOverflowPolicy = .newAboveEight
     public var excludedApps = Set<String>()
     public var windows: [ManagedWindowID: WindowRule] = [:]
+    /// Missing in older profiles; their natural/manual layouts stay intact.
+    public var applicationLayouts: [String: StageApplicationLayoutRule]?
     public init() {}
     public func excluded(_ id: ManagedWindowID, bundle: String?) throws -> Bool {
         if let specific = windows[id] { return specific == .exclude }

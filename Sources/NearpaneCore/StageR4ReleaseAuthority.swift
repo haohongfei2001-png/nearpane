@@ -44,7 +44,7 @@ public struct StageR4ReleaseAuthority: Sendable {
     public func validates(_ payload: Payload) -> Bool {
         let record = payload.record, environment = payload.record.environment
         return record.evidence == evidence && payload.workerSHA256 == workerSHA256 && environment.engineRevision == revision
-            && environment.hardware == "Mac17,3" && environment.osBuild == "26A428" && environment.sipEnabled
+            && StageEngineRuntimeSupport.supportsSystemBuild(environment.osBuild) && environment.sipEnabled
             && Self.isHex(environment.topology, count: 64) && environment.windowClass == "ordinary-standard" && record.admits(environment)
     }
     public func verify(_ data: Data) -> StageEngineQualification? {
