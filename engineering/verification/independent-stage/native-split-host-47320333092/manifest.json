@@ -73,7 +73,7 @@
     "independent-runtime/summary.json": "27364ebe0245967d3bb00936f7fb1970cde29d5b5edb725aabaa4f94025daf3e"
   },
   "evidenceSHA256": {
-    "host-identity.json": "eb81996d9a23a222362bd556caa8a6933e719c3ccfb1ea0f6e9d88762c00ee2f",
+    "host-identity.json": "cdf49d40bff2e8d184eb5eb36c66467dc4566ff54c0b6c008c6cb687bd6604cd",
     "protected-installation.json": "438d8dab47bde563389b2b74dd5ba03d8881c05a8bf063b8a645f5153a2d75f8",
     "actions-artifacts.json": "2313179baaeeb7d7c64ed70e4c7620c3468c7729c578009f817fb53e304f79a2",
     "actions-job.json": "6b1fceffc667093b1a7419ede89e164fe8e5a9e45fd89c12b23a8baaf13886f0"
