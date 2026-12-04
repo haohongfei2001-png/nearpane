@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "recordedLocalDate": "2026-12-04",
+  "timezone": "Asia/Shanghai",
+  "decision": "RELEASE_HOLD",
+  "scope": "Two-module maturity; source and engineering candidate verified within the named boundaries; formal release incomplete",
+  "productSource": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+  "baseMain": "76035ab174ba7c12e66f5e1c1e876d3901b35653",
+  "pullRequest": "https://github.com/haohongfei2001-png/nearpane/pull/42",
+  "version": "0.0.3",
+  "build": 109,
+  "r4EnginePathsChanged": false,
+  "r4AcceptanceRequired": false,
+  "ci": {
+    "completeCandidate": {
+      "run": 47229029768,
+      "source": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+      "conclusion": "success",
+      "tests": 1287,
+      "suites": 203,
+      "optimizedCompilation": "PASS",
+      "engineeringPackage": "PASS",
+      "artifacts": [15786932421, 15786592224]
+    },
+    "nativeExperience": {
+      "run": 47228285872,
+      "source": "59b50848ef77f9e06f5ec2abe02def946e8bf5a3",
+      "conclusion": "success",
+      "tests": 378,
+      "suites": 64,
+      "v24Native": "PASS",
+      "v23Native": "PASS",
+      "desktopScenes": 36,
+      "desktopStatus": "PASS",
+      "artifact": 15785128787,
+      "laterChanges": "Actor-local notification-center initialization with unchanged behavior, and release documentation"
+    }
+  },
+  "visualReview": {
+    "selectedNativeImagesInspected": 8,
+    "scope": "Screenshot cell positions, expired history, reachable cancel rail, paused music quiet/hover, dark tray, fullscreen cancel, compact controls",
+    "clippedOrCompressedControlsObserved": false,
+    "physicalInputFeelProven": false
+  },
+  "authorizedMacRegression": {
+    "tests": 290,
+    "failedAssertions": 4,
+    "parameterCases": 2,
+    "test": "TrayWarehouseTests.singleExpiredImageRemainsReachableAfterANativeWheelBurst",
+    "minimalNativeReproduction": true,
+    "minimalReproductionContainsNearpaneLogic": false,
+    "assertionsWeakened": false,
+    "physicalInputStatus": "NOT_RUN_LOCKED_SESSION",
+    "interpretation": "Direct synthetic wheel dispatch also fails for a native NSScrollView subclass that only calls super; real input on this Mac is still required to distinguish AppKit dispatch limitations from actual user-facing behavior"
+  },
+  "candidate": {
+    "signing": "DEVELOPER_ID",
+    "sourceState": "clean",
+    "notarization": "NOT_RUN",
+    "notarizationAttemptExitCode": 69,
+    "notarizationBlocker": "Riftlet-Notary keychain profile not found",
+    "gatekeeper": "NOT_RUN",
+    "engineeringRelease": 468520346,
+    "engineeringReleaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-0252f6734ffba5087ca0",
+    "draft": true,
+    "publishedAt": null,
+    "hostZIP": {
+      "asset": 829695649,
+      "bytes": 25610694,
+      "sha256": "a9cd2ff01a40dd81630f2a03e84180fe3445f0064252af125c16ecb53f646c31"
+    },
+    "unnotarizedDMG": {
+      "asset": 829695667,
+      "bytes": 30233078,
+      "sha256": "f6c94b4ee7c3f9bff28dc9d0002248803a7bf2fefbc4321801ba4c08b02fbed0"
+    },
+    "evidenceArchive": {
+      "asset": 829695798,
+      "bytes": 442575,
+      "sha256": "9ec55d11bde4e1e6eca22b4d0aea6f13de76b9f3ce61e041f3fe02cebcb086c5"
+    },
+    "nativeInput": {
+      "asset": 829695739,
+      "bytes": 25363846,
+      "sha256": "684bbb3394ec8a0980d2cab3ea2e103c41ffc6cae4f4234d8bae1e0f288da3c3"
+    }
+  },
+  "dailyInstallation": {
+    "version": "0.0.2",
+    "build": 107,
+    "previousEngineeringSource": "0c08f47d9fd14f75bede888e144f628a1568809e",
+    "currentFormalSource": "3abb28f259099eefddf652243bab1ba4a6e30c74",
+    "officialZIPHashVerified": true,
+    "signatureVerified": true,
+    "gatekeeper": "ACCEPTED_NOTARIZED_DEVELOPER_ID",
+    "normalExitAndLaunch": true,
+    "forceTerminationUsed": false,
+    "profileBackupCreated": true,
+    "profileIndexUnchanged": true,
+    "hostConfigurationUnchanged": true,
+    "originalMediaFilesHashVerified": 35,
+    "runningDailyApplications": 1,
+    "is109InstallationAcceptance": false,
+    "onScreenAcceptance": "NOT_RUN_LOCKED_SESSION"
+  },
+  "production": {
+    "version": "0.0.2",
+    "build": 107,
+    "source": "3abb28f259099eefddf652243bab1ba4a6e30c74",
+    "priorPublishedAssetsOverwritten": false,
+    "publicScopeExpanded": false
+  },
+  "remaining": [
+    "Valid Apple notarization credential profile and exact candidate notarization/stapling/Gatekeeper",
+    "Unlocked real-player, live draft-attachment and physical input checks for changed paths",
+    "Exact final installation, applicable download/update verification, and coordinated public release"
+  ]
+}
