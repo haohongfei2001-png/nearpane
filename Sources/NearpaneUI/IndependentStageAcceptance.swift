@@ -2316,6 +2316,31 @@ import Security
         return result
     }
 
+    enum SplitExitRoute: String {
+        case confirmedPair, originalChooser, unknownPairState
+
+        init(paired: Bool, pair: [String: Any]) {
+            if paired {
+                self = .confirmedPair
+            } else if pair.count == 1, pair["status"] as? String == "NOT_RUN" {
+                self = .originalChooser
+            } else if pair["operation"] as? String == "pair", pair["status"] as? String == "BLOCKED",
+                      let issued = pair["issued"] as? NSNumber, CFGetTypeID(issued) == CFBooleanGetTypeID(), !issued.boolValue {
+                self = .originalChooser
+            } else {
+                self = .unknownPairState
+            }
+        }
+
+        func permitsUnpairedSourceExit(native: UInt64, current: UInt64?, forward: [UInt64]?,
+                                       frame: CGRect?, screen: CGRect) -> Bool {
+            guard self == .originalChooser, native > 0, current == native, forward == [native],
+                  let frame, !screen.isEmpty else { return false }
+            return abs(frame.minX - screen.minX) <= 2 && abs(frame.minY - screen.minY) <= 2 &&
+                abs(frame.width - screen.width) <= 2 && abs(frame.height - screen.height) <= 2
+        }
+    }
+
     private static func exerciseSplitView(_ targets: [Target], nonce: UUID, helper: String, output: URL,
                                          feed: CurrentDesktopWindows, panels: DisplayPanels, panel: NSWindow?,
                                          host: HostSession, display: String, scope: StageGroupScope, cohort: SignedStageProductCohort?,
@@ -2477,15 +2502,13 @@ import Security
                 }
             }
         }
-        let thumbnailUnconfirmed = !paired && pair["issued"] as? Bool == false &&
-            pair["reason"] as? String == "pickerNativeHalfPresentationUnverified"
+        let exitRoute = SplitExitRoute(paired: paired, pair: pair)
         var pickerCancellation: [String: Any] = ["status": "NOT_RUN"]
-        if !paired, let halfSpace, nativeMembership(first) == halfSpace {
-            let originalPicker = thumbnailUnconfirmed
-                ? (tile["originalTile"] as? [String: Any]).map { (halfSpace, $0) } : nil
+        let originalTile = tile["originalTile"] as? [String: Any]
+        if exitRoute == .originalChooser, let originalTile, let halfSpace, nativeMembership(first) == halfSpace {
             pickerCancellation = await splitInput("cancelPicker", targets: targets, nonce: nonce,
                                                   helper: helper, output: output, cohort: cohort, originalSpaces: originalSpaces,
-                                                  originalPicker: originalPicker)
+                                                  originalPicker: (halfSpace, originalTile))
         }
         func splitReturn(_ target: Target, afterExiting nativeSpace: UInt64? = nil) async -> [String: Any] {
             var last = [String: Any]()
@@ -2612,7 +2635,8 @@ import Security
         var visit: [String: Any] = ["status": "NOT_RUN"], presentedReads = [[String: Any]]()
         var residualRequired = false, residualAcknowledged = false
         for target in [first, second] {
-            guard let halfSpace, ownerFlag(target, "fullScreen") else { continue }
+            guard let halfSpace, ownerFlag(target, "fullScreen"),
+                  exitRoute == .confirmedPair || (exitRoute == .originalChooser && target.key == first.key) else { continue }
             var residual = false, splitHID: [UInt32]?
             if nativeMembership(target) != halfSpace {
                 guard target.window.number == second.window.number, paired, sourceReturned else { continue }
@@ -2641,15 +2665,21 @@ import Security
                 guard presentedReads.count == 2, presentedReads.last?["verified"] as? Bool == true else { continue }
                 residual = true
             }
-            if target.window.number == first.window.number, cancelIssued || thumbnailUnconfirmed {
-                // A failed chooser lookup does not turn its half-window into a
-                // standalone fullscreen document that can safely be toggled.
-                let screen = CGDisplayBounds(CGMainDisplayID())
-                guard cancelReturn?["returned"] as? Bool != true, currentDesktop()?.id == halfSpace,
-                      NPReadWindowSpacesIncludingHidden(target.window.number) as? [UInt64] == [halfSpace],
-                      let observed = cg(target.window.number), observed.pid == target.fixture.pid, observed.visible,
-                      abs(observed.frame.minX - screen.minX) <= 2, abs(observed.frame.minY - screen.minY) <= 2,
-                      abs(observed.frame.width - screen.width) <= 2, abs(observed.frame.height - screen.height) <= 2 else { continue }
+            if exitRoute != .confirmedPair {
+                // Even when pairing never ran, the tile menu has already created a
+                // half-window. Only an independently visible, exclusive fullscreen
+                // source can receive the fixture's ordinary fullscreen toggle.
+                guard originalTile != nil, pickerCancellation["operation"] as? String == "cancelPicker",
+                      let cancellationStatus = pickerCancellation["status"] as? String,
+                      ["BLOCKED", "ISSUED"].contains(cancellationStatus), (pickerCancellation["axError"] as? Int ?? 0) == 0,
+                      cancelReturn?["returned"] as? Bool != true,
+                      let observed = cg(first.window.number), observed.pid == first.fixture.pid, observed.visible,
+                      let members = NPReadCatalogSpaceWindowNumbers(halfSpace) as? [UInt32],
+                      members.filter({ $0 == first.window.number }).count == 1,
+                      !targets.dropFirst().contains(where: { members.contains($0.window.number) }),
+                      exitRoute.permitsUnpairedSourceExit(native: halfSpace, current: currentDesktop()?.id,
+                          forward: NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64],
+                          frame: observed.frame, screen: CGDisplayBounds(CGMainDisplayID())) else { continue }
             }
             var issued = false
             let ack = await ownerCommand(target, action: residual ? "exitSplitSibling" : "fullscreen", nonce: nonce,
@@ -2675,7 +2705,7 @@ import Security
             "reason": residualRequired && !residualAcknowledged ? "remainingOriginalSiblingExitUnconfirmed" :
                 (paired ? "nativeSplitViewMeasured" : pair["reason"] ?? "nativeSplitViewNotConfirmed"),
             "heldBeforeMenu": heldRows, "tile": tile, "pair": pair, "pickerCancellation": pickerCancellation, "nativeFullScreenSpace": halfSpace ?? 0,
-            "sourceAfterPickerCancel": cancelReturn as Any? ?? NSNull(), "exitRequests": exitRequests, "remainingSiblingReadbacks": residualReads,
+            "exitRoute": exitRoute.rawValue, "sourceAfterPickerCancel": cancelReturn as Any? ?? NSNull(), "exitRequests": exitRequests, "remainingSiblingReadbacks": residualReads,
             "visitRemainingNativeSpace": visit, "presentedSiblingReadbacks": presentedReads,
             "residualRequired": residualRequired, "residualAcknowledged": residualAcknowledged,
             "inactiveWindowsHandedBack": handedBack, "sameNativeSpaceAndSplitGeometry": paired,

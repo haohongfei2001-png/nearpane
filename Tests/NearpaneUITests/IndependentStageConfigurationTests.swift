@@ -64,6 +64,35 @@ import Testing
         #expect(scope([full]) == nil)
     }
 
+    @Test func unpairedNativeHalfCancelsItsOriginalChooserAndCannotReceiveAnOrdinaryToggle() {
+        typealias Route = IndependentStageAcceptance.SplitExitRoute
+        // Run 47301718191 never reached pair. Its current home was 12, while
+        // source 52 occupied the left half and had both companion 20 and native 16.
+        let pending = Route(paired: false, pair: ["status": "NOT_RUN"])
+        let screen = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        let left = CGRect(x: 0, y: 0, width: 510, height: 768)
+        #expect(pending == .originalChooser)
+        #expect(!pending.permitsUnpairedSourceExit(native: 16, current: 12, forward: [20, 16], frame: left, screen: screen))
+        #expect(!pending.permitsUnpairedSourceExit(native: 16, current: 16, forward: [20, 16], frame: screen, screen: screen))
+        #expect(!pending.permitsUnpairedSourceExit(native: 16, current: 16, forward: [16], frame: left, screen: screen))
+        #expect(!pending.permitsUnpairedSourceExit(native: 16, current: 12, forward: [16], frame: screen, screen: screen))
+        #expect(pending.permitsUnpairedSourceExit(native: 16, current: 16, forward: [16], frame: screen, screen: screen))
+
+        let refused: [String: Any] = ["status": "BLOCKED", "operation": "pair", "issued": false]
+        #expect(Route(paired: false, pair: refused) == .originalChooser)
+        for receipt: [String: Any] in [
+            [:], ["status": "NOT_RUN", "issued": true], ["status": "UNKNOWN", "issued": NSNull()],
+            ["status": "ISSUED", "issued": true], ["status": "OBSERVED", "issued": false, "alreadyTogether": true],
+            ["status": "BLOCKED", "operation": "cancelPicker", "issued": false],
+            ["status": "BLOCKED", "operation": "pair", "issued": 0],
+        ] {
+            let route = Route(paired: false, pair: receipt)
+            #expect(route == .unknownPairState)
+            #expect(!route.permitsUnpairedSourceExit(native: 16, current: 16, forward: [16], frame: screen, screen: screen))
+        }
+        #expect(Route(paired: true, pair: ["status": "ISSUED", "issued": true]) == .confirmedPair)
+    }
+
     @Test func splitVisitRequiresTheOriginalInputAndExactNativeTileReceipt() {
         let nonce = UUID(), input: [UInt32] = [2, 0, 0, 4, 1]
         let receipt: [String: Any] = ["operation": "visitOriginalSplitSibling", "nonce": nonce.uuidString.lowercased(),
