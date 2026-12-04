@@ -194,14 +194,22 @@ struct Reader {
         if overview, !missingOwners.isEmpty {
             let collapse = !result.limited && result.windows.isEmpty &&
                 owners.values.allSatisfy { $0.kind == .unavailable || $0.kind == .nonregular }
-            let retained = missingOwners.count == 1 ? openingList?.acceptedOpeningApplications[missingOwners[0].pid] : nil
-            let missingOriginal = retained != nil && Self.singleClosingOwner(missingOwners, rows: missingRows.map { $0.1 },
-                                                          opening: openingList, partial: result)
+            let missingByOwner = Dictionary(grouping: missingRows, by: { $0.0 }).mapValues { $0.map { $0.1 } }
+            let originalPID = Self.singleClosingOwner(missingOwners, rows: missingByOwner, opening: openingList, partial: result)
+            let retained = originalPID.flatMap { openingList?.acceptedOpeningApplications[$0] }
+            let missingOriginal = retained != nil
             let eligible = collapse || missingOriginal
             var recovered = false
-            if eligible, let ownerDeadline,
-               let checked = Self.resolveMissingOwners(&missingOwners, deadline: ownerDeadline, original: missingOriginal ? retained : nil),
-               !missingOriginal || checked[missingOwners[0].pid]?.kind == .accepted {
+            // The original application's independent AppKit/kernel repair must
+            // not wait for an unrelated unavailable process to become readable.
+            // Whole-owner collapse retains its original all-or-nothing path.
+            let repairIndices = missingOriginal ? missingOwners.indices.filter { missingOwners[$0].pid == originalPID } : Array(missingOwners.indices)
+            var repair = repairIndices.map { missingOwners[$0] }
+            let checked = eligible ? ownerDeadline.flatMap {
+                Self.resolveMissingOwners(&repair, deadline: $0, original: missingOriginal ? retained : nil)
+            } : nil
+            for (index, observed) in zip(repairIndices, repair) { missingOwners[index] = observed }
+            if let checked, !missingOriginal || originalPID.map({ checked[$0]?.kind == .accepted }) == true {
                 for (pid, owner) in checked {
                     result.census?.ownersUnavailable -= 1
                     count(owner, pid: pid)
@@ -210,8 +218,9 @@ struct Reader {
                     // Rebuild in the closing CG order. Appending the recovered
                     // owner's rows after its peers would change the stacking order.
                     var accepted = Dictionary(uniqueKeysWithValues: result.windows.map { ($0.windowID, $0.process.pid) })
-                    for (pid, number, _) in missingRows { accepted[number] = pid }
-                    result.census?.ownerRejectedRows -= missingRows.count
+                    let recoveredRows = missingRows.filter { checked[$0.0]?.kind == .accepted }
+                    for (pid, number, _) in recoveredRows { accepted[number] = pid }
+                    result.census?.ownerRejectedRows -= recoveredRows.count
                     result.windows.removeAll(keepingCapacity: true)
                     seen.removeAll(keepingCapacity: true)
                     for row in list {
@@ -231,7 +240,8 @@ struct Reader {
             }
             result.unresolvedOwnerCollapse = collapse && !recovered
             if let traceOwnerBoundary {
-                traceMissingOwners(missingOwners, boundary: traceOwnerBoundary, retried: eligible, resolved: recovered)
+                traceMissingOwners(missingOwners, boundary: traceOwnerBoundary, retried: eligible,
+                                   resolved: recovered && repair.count == missingOwners.count)
             }
         }
         // Optional-chain mutation holds exclusive access to result; finish its

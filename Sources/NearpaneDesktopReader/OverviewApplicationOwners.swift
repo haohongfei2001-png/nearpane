@@ -77,24 +77,31 @@ extension Reader {
         initial.queriedPID == next.queriedPID && initial.liveBirth != nil && initial.liveBirth == next.liveBirth
     }
 
-    /// Admit one fresh owner lookup only when the partial closing list lost
-    /// precisely the opening owner's original receivers. This gate never
-    /// supplies an owner or window from the opening observation.
-    static func singleClosingOwner(_ missing: [MissingOwnerRead], rows: [UInt32], opening: List?, partial: List) -> Bool {
-        guard missing.count == 1, let owner = missing.first, owner.opening.queriedPID == owner.pid,
-              let birth = owner.opening.liveBirth, rows.contains(owner.firstWindow),
-              let opening, !opening.limited, !partial.limited, opening.backgroundCollectionComplete, partial.backgroundCollectionComplete,
+    /// Recover only the sole previously accepted owner whose exact receivers
+    /// disappeared from the closing classification. Unavailable bystanders do
+    /// not enter this repair and cannot supply an owner or a window.
+    static func singleClosingOwner(_ missing: [MissingOwnerRead], rows: [Int32: [UInt32]], opening: List?, partial: List) -> Int32? {
+        guard let opening, !opening.limited, !partial.limited,
+              opening.backgroundCollectionComplete, partial.backgroundCollectionComplete,
               let before = opening.census, let after = partial.census,
-              before.ownersUnavailable == 0, after.ownersUnavailable == 1, before.ownersMissingBundle == 0, after.ownersMissingBundle == 0,
-              before.ownersAccepted == after.ownersAccepted + 1, after.ownersAccepted > 0,
-              !partial.windows.isEmpty, !rows.isEmpty, Set(rows).count == rows.count else { return false }
+              after.ownersUnavailable > 0, before.ownersMissingBundle == 0, after.ownersMissingBundle == 0,
+              before.ownersAccepted == after.ownersAccepted + 1,
+              Set(opening.windows.map(\.windowID)).count == opening.windows.count else { return nil }
+        let acceptedPIDs = Set(opening.windows.map { $0.process.pid })
+        let candidates = missing.filter { acceptedPIDs.contains($0.pid) }
+        guard candidates.count == 1, let owner = candidates.first, owner.opening.queriedPID == owner.pid,
+              let birth = owner.opening.liveBirth, let receivers = rows[owner.pid],
+              receivers.contains(owner.firstWindow), !receivers.isEmpty,
+              Set(receivers).count == receivers.count else { return nil }
         let original = opening.windows.filter { $0.process.pid == owner.pid }
-        guard original.allSatisfy({ $0.process.launchEpochMicroseconds == birth }), Set(original.map(\.windowID)) == Set(rows),
-              original.count + partial.windows.count == opening.windows.count else { return false }
+        guard original.allSatisfy({ $0.process.launchEpochMicroseconds == birth }),
+              Set(original.map(\.windowID)) == Set(receivers),
+              original.count + partial.windows.count == opening.windows.count else { return nil }
         let originalOwners = Dictionary(uniqueKeysWithValues: opening.windows.map { ($0.windowID, $0.process) })
-        return partial.windows.allSatisfy { window in
+        guard partial.windows.allSatisfy({ window in
             window.process.pid != owner.pid && window.process.hasLifecycleEvidence && originalOwners[window.windowID] == window.process
-        }
+        }) else { return nil }
+        return owner.pid
     }
 
     /// A Workspace array is run-loop cached. A matching array object alone

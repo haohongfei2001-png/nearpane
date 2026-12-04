@@ -37,7 +37,7 @@ import WindowGeometryCore
                   frame: .init(0, 0, 200, 100))
         }
         let pid = app.processIdentifier
-        let missing = [Missing(pid: pid, firstWindow: 68, opening: process(pid))]
+        var missing = [Missing(pid: pid, firstWindow: 68, opening: process(pid))]
         let peer = window(pid + 1, 998, 54)
         var opening = Reader.List(), partial = Reader.List()
         opening.backgroundCollectionComplete = true
@@ -50,7 +50,7 @@ import WindowGeometryCore
         partial.census?.ownersUnavailable = 1
         partial.windows = [peer]
         func admits(_ receivers: [UInt32]) -> Bool {
-            Reader.singleClosingOwner(missing, rows: receivers, opening: opening, partial: partial)
+            Reader.singleClosingOwner(missing, rows: [pid: receivers], opening: opening, partial: partial) == pid
         }
         #expect(admits([68, 57]))
         #expect(!admits([68, 58]))
@@ -62,8 +62,50 @@ import WindowGeometryCore
         partial.windows = [window(pid + 1, 999, 54)]
         #expect(!admits([68, 57]))
         partial.windows = [peer]
+        // An unrelated unresolved owner was already opaque in the opening
+        // catalogue. It must not prevent reidentifying this original app.
+        missing.append(Missing(pid: 999, firstWindow: 99, opening: process(999, 456)))
+        opening.census?.ownersUnavailable = 1
         partial.census?.ownersUnavailable = 2
-        #expect(!admits([68, 57]))
+        #expect(admits([68, 57]))
+    }
+
+    @Test(arguments: ["opaque", "twoOriginalOwners", "targetReused", "peerReused", "newTargetReceiver", "lostTargetReceiver", "duplicateReceiver", "lostPeer", "newPeer", "incompleteBackground"])
+    func closingRepairSelectsOnlyOnePreviouslyAcceptedOriginalAmongOpaqueOwners(_ change: String) {
+        func window(_ pid: Int32, _ birth: UInt64, _ number: UInt32) -> CGWindowMetadata {
+            .init(process: .init(pid: pid, launchEpochMicroseconds: birth), windowID: number, title: nil,
+                frame: .init(0, 0, 200, 100))
+        }
+        let pid = app.processIdentifier
+        var missing = [Missing(pid: 999, firstWindow: 90, opening: process(999, 456)),
+                       Missing(pid: pid, firstWindow: 68, opening: process(pid, change == "targetReused" ? 124 : 123)),
+                       Missing(pid: 998, firstWindow: 91, opening: process(998, 457))]
+        var rows: [Int32: [UInt32]] = [999: [90], pid: [68, 57], 998: [91]]
+        var opening = Reader.List(), partial = Reader.List()
+        opening.backgroundCollectionComplete = true; partial.backgroundCollectionComplete = true
+        opening.census = .init(); partial.census = .init()
+        opening.census?.ownersAccepted = 2; opening.census?.ownersUnavailable = 1
+        partial.census?.ownersAccepted = 1; partial.census?.ownersUnavailable = 3
+        let peer = window(pid + 1, 998, 54)
+        opening.windows = [window(pid, 123, 68), peer, window(pid, 123, 57)]
+        partial.windows = [peer]
+        switch change {
+        case "twoOriginalOwners":
+            missing.append(Missing(pid: pid + 1, firstWindow: 54, opening: process(pid + 1, 998)))
+            rows[pid + 1] = [54]
+            partial.windows = []; partial.census?.ownersAccepted = 0; partial.census?.ownersUnavailable = 4
+        case "peerReused": partial.windows = [window(pid + 1, 999, 54)]
+        case "newTargetReceiver": rows[pid]?.append(69)
+        case "lostTargetReceiver": rows[pid] = [68]
+        case "duplicateReceiver": rows[pid] = [68, 57, 57]
+        case "lostPeer": partial.windows = []
+        case "newPeer": partial.windows = [window(pid + 2, 1000, 54)]
+        case "incompleteBackground": partial.backgroundCollectionComplete = false
+        default: break
+        }
+        let recovered = Reader.singleClosingOwner(missing, rows: rows, opening: opening, partial: partial)
+        #expect(recovered == (change == "opaque" ? pid : nil))
+        #expect(recovered != 998 && recovered != 999)
     }
 
     @Test(arguments: ["same", "replacement", "originalExited"])
