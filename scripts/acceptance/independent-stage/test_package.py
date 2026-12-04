@@ -9,6 +9,35 @@ from package import AUTOMATION_FILES, package, workspace_tools
 
 
 class CandidatePackageTests(unittest.TestCase):
+    def test_engineering_copy_clears_inherited_runtime_but_certificate_copy_keeps_it(self):
+        revision = "a" * 40
+        for identity in ("-", "fixture-certificate"):
+            with self.subTest(identity=identity), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder).resolve()
+                source, target = root / "Source.app", root / "Candidate.app"
+                (source / "Contents/Helpers").mkdir(parents=True)
+                worker = source / "Contents/Helpers/NearpaneSpacesEngine"
+                worker.write_bytes(b"fixture-worker")
+                (source / "Contents/MacOS").mkdir()
+                (source / "Contents/MacOS/NearpaneHost").write_bytes(b"fixture-host")
+                (source / "Contents/Info.plist").write_bytes(plistlib.dumps({
+                    "CFBundleExecutable": "NearpaneHost",
+                    "NearpaneStageEngineSourceRevision": revision,
+                    "NearpaneStageEngineSourceState": "clean",
+                    "NearpaneSpacesEngineSHA256": hashlib.sha256(worker.read_bytes()).hexdigest(),
+                }))
+                with patch.dict("package.os.environ", {"NP_ENGINE_FIXTURE_SIGN_IDENTITY": identity}), \
+                     patch("package.subprocess.run") as command:
+                    package(source, target, revision, mode="acceptance")
+                signatures = [call.args[0] for call in command.call_args_list if "--sign" in call.args[0]]
+                self.assertEqual(len(signatures), 3)
+                for args in signatures:
+                    self.assertEqual(args[args.index("--options") + 1], "0" if identity == "-" else "runtime")
+                metadata = plistlib.loads((target / "Contents/Info.plist").read_bytes())
+                self.assertEqual(metadata["NearpaneSourceRevision"], revision)
+                self.assertEqual(metadata["NearpaneIndependentStageAcceptance"], 1)
+                self.assertNotIn("NearpaneIndependentStageWorkspace", metadata)
+
     def test_old_or_modified_donor_is_not_relabelled_or_copied(self):
         revision = "a" * 40
         for built, state in (("b" * 40, "clean"), (revision, "modified"), (revision, None)):

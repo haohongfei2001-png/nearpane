@@ -67,7 +67,12 @@ def package(source: Path, destination: Path, revision: str, *, mode="workspace")
             hashlib.sha256(worker.read_bytes()).hexdigest() != data.get("NearpaneSpacesEngineSHA256")):
         raise ValueError("Spaces engine helper integrity mismatch")
     identity = os.environ.get("NP_ENGINE_FIXTURE_SIGN_IDENTITY", "-")
-    subprocess.run(["codesign", "--force", "--sign", identity, "--timestamp=none", "--options", "runtime",
+    # Re-signing without --options can retain the donor's hardened-runtime flag.
+    # Ad-hoc Host and Sparkle images have no matching Team ID for library
+    # validation. Clear that flag only for the isolated engineering signature;
+    # certificate-signed copies keep hardened runtime.
+    runtime_options = "0" if identity == "-" else "runtime"
+    subprocess.run(["codesign", "--force", "--sign", identity, "--timestamp=none", "--options", runtime_options,
                     "--identifier", "com.holdsnow.nearpane.spaces-engine", worker], check=True, capture_output=True)
     subprocess.run(["codesign", "--verify", "--strict", worker], check=True, capture_output=True)
     # Signing changes bytes, so the final parent seal must describe this exact helper.
@@ -81,7 +86,7 @@ def package(source: Path, destination: Path, revision: str, *, mode="workspace")
     data["NearpaneIndependentStageWorkspace" if mode == "workspace" else "NearpaneIndependentStageAcceptance"] = 1
     plist.write_bytes(plistlib.dumps(data))
     executable = destination / "Contents/MacOS" / data["CFBundleExecutable"]
-    signing = ["codesign", "--force", "--sign", identity, "--timestamp=none", "--entitlements",
+    signing = ["codesign", "--force", "--sign", identity, "--timestamp=none", "--options", runtime_options, "--entitlements",
                str(ROOT / "Resources/NearpaneHost.entitlements"), "--identifier", data["CFBundleIdentifier"]]
     subprocess.run([*signing, executable], check=True, capture_output=True)
     subprocess.run([*signing, destination], check=True, capture_output=True)
