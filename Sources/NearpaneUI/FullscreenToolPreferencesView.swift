@@ -24,7 +24,7 @@ struct FullscreenToolPreferencesView: View {
         Section("原生全屏") {
             Toggle("在全屏中显示精简侧栏", isOn: enabled)
                 .accessibilityIdentifier("np.fullscreen.enabled")
-            Text("精简侧栏贴在同一屏幕边缘。点击图标展开原来的工具板，再次收起时保留截图和音乐状态；全屏时不显示 Spaces，也不预留桌面空间。")
+            Text("精简侧栏贴在同一屏幕边缘。点击图标展开原来的工具板，再次收起时保留截图和音乐状态；全屏时不预留桌面空间。")
                 .font(.caption).foregroundStyle(.secondary)
             if (host.configuration.displays[display]?.fullscreenTools ?? .init()).enabled && !accessibilityTrusted {
                 Text("精简侧栏尚未就绪：需要辅助功能权限以识别原生全屏。音乐播放与截图收录仍可使用。")
@@ -34,7 +34,7 @@ struct FullscreenToolPreferencesView: View {
                     Button("查看辅助功能权限…", action: openPermissions)
                         .accessibilityIdentifier("np.fullscreen.open-permissions")
                 }
-            } else if let status = host.fullscreenStatus[display] {
+            } else if !host.isPublicRelease, let status = host.fullscreenStatus[display] {
                 Text(status).font(.caption).foregroundStyle(.secondary)
             }
         }

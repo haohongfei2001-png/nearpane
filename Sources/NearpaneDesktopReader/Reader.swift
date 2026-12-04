@@ -290,7 +290,12 @@ struct Reader {
         var windows = [WindowObservation]()
         var candidates = request.anchors.filter { $0.witness == .ownedWindow }
         let elements = ax.values.sorted { $0.key < $1.key }.flatMap(\.value)
-        let matches = WindowMatcher.matches(cg: list.windows, ax: elements)
+        // A presentation-only read has no Space membership or action grants.
+        // Keep experimental inventory and all action-side identity checks on
+        // their existing matchers; only fullscreen display follows title changes.
+        let matches = request.experimentalSpaces
+            ? WindowMatcher.matches(cg: list.windows, ax: elements)
+            : DesktopPresentationWindowMatching.matches(cg: list.windows, ax: elements)
         for (index, entry) in list.windows.enumerated() {
             if entry.process.pid == request.parentPID && request.fixtureWindows?.contains(entry.windowID) != true { continue }
             let slices = try before.geometry.slices(of: entry.frame)

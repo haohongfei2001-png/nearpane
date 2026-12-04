@@ -101,6 +101,8 @@ public final class EdgeWindowController: NSWindowController {
         panel.isReleasedWhenClosed = false
         panel.isMovable = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone, .transient, .ignoresCycle]
+        // Floating tool boards can join the active app in Stage Manager.
+        if #available(macOS 15.0, *) { panel.collectionBehavior.insert(.canJoinAllApplications) }
         material.material = .popover
         material.blendingMode = .behindWindow
         material.state = .active
@@ -217,7 +219,8 @@ public final class EdgeWindowController: NSWindowController {
 
     func presentInSplitView(_ enabled: Bool) {
         guard let window else { return }
-        let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, enabled ? .fullScreenAuxiliary : .fullScreenNone, .transient, .ignoresCycle]
+        var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, enabled ? .fullScreenAuxiliary : .fullScreenNone, .transient, .ignoresCycle]
+        if #available(macOS 15.0, *) { behavior.insert(.canJoinAllApplications) }
         if window.collectionBehavior != behavior { window.collectionBehavior = behavior }
     }
 

@@ -1,6 +1,11 @@
-// Acceptance-only external input for one original-signed Nearpane 0.0.2 (107).
+// Acceptance-only external input for an original-signed Nearpane 107, frozen 109 or source-pinned 110/111/112/113.
 // Build: xcrun swiftc -parse-as-library public-107-capture-input.swift -o /private/tmp/public-107-capture-input
-// Usage: public-107-capture-input preflight|perform /private/tmp/nearpane-107-input-<UUID>/request.json
+// Usage: public-107-capture-input preflight|perform /private/tmp/nearpane-<BUILD>-input-<UUID>/request.json
+// Existing requests without release remain 0.0.2 (107). For 109 specify
+// "release":{"version":"0.0.3","build":"109"} and the frozen a6f19bde... source.
+// For 110/111/112/113 specify "release":{"version":"0.0.3","build":"113"} and the exact
+// 40-character sourceRevision; sealedHost verifies it against the signed candidate.
+// This changes only the acceptance tool's admitted identity, never the signed Host.
 // It never launches/activates applications, changes permissions, modifies the Host,
 // reads profile contents, invokes capture internals, or labels posted input PASS.
 // Copy process/window pins from live session/window observations. Each perform
@@ -12,10 +17,13 @@
 import AppKit
 import ApplicationServices
 import Darwin
+import Dispatch
 import Security
 import CryptoKit
 private struct Refusal: Error { let reason: String; init(_ value: String) { reason = value } }
 @main @MainActor struct Public107CaptureInput {
+    private static var lastInputState: [String: Any] = [:]
+
     struct Identity {
         let pid: pid_t
         let birthSeconds, birthMicros: UInt64
@@ -104,8 +112,14 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         let intervalMilliseconds: UInt32
         let point: [Double]
     }
+    struct Release: Decodable {
+        let version: String
+        let build: String
+        var taskPrefix: String { "nearpane-" + build + "-input-" }
+    }
     struct Request: Decodable {
         let schema: Int
+        let release: Release?
         let action: String // window-click | region-drag | full-click | cancel-click | escape | scroll
         let mode: String   // window | region | fullScreen; "none" only for scroll
         let expiresUptime: Double
@@ -115,6 +129,26 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         let displayID: UInt32?, targetWindow: UInt32?, captureRect: [Double]?
         let scroll: Scroll?
     }
+    static func release(for request: Request) throws -> Release {
+        let release = request.release ?? Release(version: "0.0.2", build: "107")
+        switch (release.version, release.build) {
+        case ("0.0.2", "107"):
+            break
+        case ("0.0.3", "109"):
+            guard request.sourceRevision == "a6f19bde38ef0bbf8550c7adad14d318a1726886" else {
+                throw Refusal("frozen109SourceRequired")
+            }
+        case ("0.0.3", "110"), ("0.0.3", "111"), ("0.0.3", "112"), ("0.0.3", "113"):
+            // The final candidate SHA includes this tool change. Pin it in the
+            // request and signed Host metadata instead of hard-coding a future SHA.
+            guard validSHA(request.sourceRevision, count: 40) else {
+                throw Refusal("candidate\(release.build)SourceRequired")
+            }
+        default:
+            throw Refusal("unsupportedReleaseIdentity")
+        }
+        return release
+    }
     static func validSHA(_ value: String, count: Int) -> Bool {
         value.count == count && value.allSatisfy { "0123456789abcdef".contains($0) }
     }
@@ -122,20 +156,23 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         SHA256.hash(data: try Data(contentsOf: file, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
     }
     static func sealedHost(_ r: Request) throws {
+        let release = try release(for: r)
         try r.host.validate(host: true)
         guard validSHA(r.sourceRevision, count: 40), validSHA(r.binarySHA256, count: 64),
               validSHA(r.infoSHA256, count: 64) else { throw Refusal("invalidCandidateDigest") }
         // Foundation can canonicalize /private/tmp as /tmp; compare both sides
         // through the same API without changing the two exact allowed App locations.
-        let candidate = "/private/tmp/nearpane-public-0.0.2-107-" + String(r.sourceRevision.prefix(12)) + "/Nearpane.app"
+        let sourceLength = release.build == "107" ? 12 : 8
+        let candidate = "/private/tmp/nearpane-public-" + release.version + "-" + release.build + "-" +
+            String(r.sourceRevision.prefix(sourceLength)) + "/Nearpane.app"
         let expected = URL(fileURLWithPath: candidate).resolvingSymlinksInPath().path
         let installed = URL(fileURLWithPath: "/Applications/Nearpane.app").resolvingSymlinksInPath().path
         guard r.host.bundlePath == expected || r.host.bundlePath == installed else { throw Refusal("candidatePathMismatch") }
         let url = URL(fileURLWithPath: r.host.bundlePath), metadata = url.appendingPathComponent("Contents/Info.plist")
         guard let bundle = Bundle(url: url), let executable = bundle.executableURL,
-              bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == "0.0.2",
-              bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String == "107",
-              bundle.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == "0.0.2",
+              bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == release.version,
+              bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String == release.build,
+              bundle.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == release.version,
               bundle.object(forInfoDictionaryKey: "NearpaneSourceRevision") as? String == r.sourceRevision,
               bundle.object(forInfoDictionaryKey: "NearpaneSourceState") as? String == "clean",
               bundle.object(forInfoDictionaryKey: "NearpaneNativeAcceptanceSchema") == nil,
@@ -150,8 +187,8 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         let root = file.deletingLastPathComponent()
         let temporaryRoot = URL(fileURLWithPath: "/private/tmp").resolvingSymlinksInPath().path
         guard root.deletingLastPathComponent().path == temporaryRoot,
-              root.lastPathComponent.hasPrefix("nearpane-107-input-"),
-              UUID(uuidString: String(root.lastPathComponent.dropFirst("nearpane-107-input-".count))) != nil,
+              let prefix = ["nearpane-107-input-", "nearpane-109-input-", "nearpane-110-input-", "nearpane-111-input-", "nearpane-112-input-", "nearpane-113-input-"].first(where: { root.lastPathComponent.hasPrefix($0) }),
+              UUID(uuidString: String(root.lastPathComponent.dropFirst(prefix.count))) != nil,
               file.pathExtension == "json", file.path == file.resolvingSymlinksInPath().path else { throw Refusal("requestPathOutsideTask") }
         var directory = stat(), request = stat()
         guard lstat(root.path, &directory) == 0, directory.st_uid == getuid(),
@@ -181,27 +218,46 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         guard let raw = row[kCGWindowBounds as String] as? NSDictionary else { return nil }
         return CGRect(dictionaryRepresentation: raw)
     }
-    static func window(_ pin: WindowPin, pid: Int32, rows: [[String: Any]], visible: Bool = true, level: Int? = nil) throws -> CGRect {
+    static func window(_ pin: WindowPin, pid: Int32, rows: [[String: Any]], visible: Bool = true,
+                       level: Int? = nil, allowingHeightChange: Bool = false) throws -> CGRect {
         let matches = rows.filter { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == pin.number }
         let expected = try pin.rect()
         guard matches.count == 1, let row = matches.first,
-              (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid, rowBounds(row) == expected,
+              (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid, let actual = rowBounds(row),
+              actual == expected || (allowingHeightChange && actual.origin == expected.origin &&
+                  actual.width == expected.width && actual.height.isFinite && actual.height > 0),
               (row[kCGWindowLayer as String] as? NSNumber)?.intValue == pin.level,
               level == nil || pin.level == level,
               !visible || ((row[kCGWindowIsOnscreen as String] as? Bool) == true &&
                   (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue == 1) else { throw Refusal("pinnedWindowChangedOrNotVisible") }
-        return expected
+        return actual
     }
     static func consoleAndInput(requirePointerIdle: Bool = true) throws {
-        let modifiers: CGEventFlags = [.maskAlphaShift, .maskShift, .maskControl, .maskAlternate, .maskCommand, .maskHelp, .maskSecondaryFn]
+        // On the observed macOS 27 session the Fn flag remained set while every
+        // key, including Fn (63), was up. Retain the actual held-key protection
+        // without treating that flag alone as another operator's active input.
+        let modifiers: CGEventFlags = [.maskAlphaShift, .maskShift, .maskControl, .maskAlternate, .maskCommand, .maskHelp]
+        let flags = CGEventSource.flagsState(.combinedSessionState)
+        let heldKeys = (UInt16(0)...UInt16(127)).filter { CGEventSource.keyState(.combinedSessionState, key: $0) }
+        let buttons = NSEvent.pressedMouseButtons
+        let accessibilityTrusted = AXIsProcessTrusted()
+        let eventPostPermitted = CGPreflightPostEventAccess()
+        lastInputState = [
+            "flagsRaw": flags.rawValue, "blockingModifierFlagsRaw": flags.intersection(modifiers).rawValue,
+            "secondaryFnFlag": flags.contains(.maskSecondaryFn), "numericPadFlag": flags.contains(.maskNumericPad),
+            "nonCoalescedFlag": flags.contains(.maskNonCoalesced), "fnKeyCode": 63,
+            "fnKeyDown": heldKeys.contains(63), "heldKeyCodes": heldKeys.map { Int($0) },
+            "mouseButtons": buttons, "expectedMouseButtons": 0,
+            "accessibilityTrusted": accessibilityTrusted, "eventPostPermitted": eventPostPermitted
+        ]
         guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
               (session[kCGSessionUserIDKey as String] as? NSNumber)?.uint32Value == getuid(),
               session[kCGSessionOnConsoleKey as String] as? Bool == true,
               session[kCGSessionLoginDoneKey as String] as? Bool == true,
               session["CGSSessionScreenIsLocked"] as? Bool != true,
-              AXIsProcessTrusted(), CGPreflightPostEventAccess(), NSEvent.pressedMouseButtons == 0,
-              CGEventSource.flagsState(.combinedSessionState).intersection(modifiers).isEmpty
+              accessibilityTrusted, eventPostPermitted, buttons == 0, flags.intersection(modifiers).isEmpty
         else { throw Refusal("consolePermissionOrHeldInput") }
+        guard heldKeys.isEmpty else { throw Refusal("keyboardKeyHeld") }
         for type: CGEventType in [.keyDown, .keyUp, .mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged,
                                   .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp, .scrollWheel] {
             // Our private-source posts also reset the shared HID timers. The
@@ -252,7 +308,8 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         rows.first { ($0[kCGWindowIsOnscreen as String] as? Bool) == true &&
             (($0[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) > 0 && rowBounds($0)?.contains(point) == true }
     }
-    static func requirePoint(_ point: CGPoint, allowed: Set<UInt32>, request: Request, rows: [[String: Any]], identifier: String? = nil) throws {
+    static func requirePoint(_ point: CGPoint, allowed: Set<UInt32>, request: Request, rows: [[String: Any]],
+                             identifier: String? = nil, containingBoard: CGRect? = nil) throws {
         guard let row = topmost(point, rows: rows), (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == request.host.pid,
               let id = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value, allowed.contains(id) else { throw Refusal("inputPointNotOwnedByEnrolledWindow") }
         let system = AXUIElementCreateSystemWide(); _ = AXUIElementSetMessagingTimeout(system, 1)
@@ -262,7 +319,13 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         if let identifier {
             var node = hit
             for _ in 0..<8 {
-                if attr(node, kAXIdentifierAttribute) as? String == identifier { return }
+                if attr(node, kAXIdentifierAttribute) as? String == identifier {
+                    if let containingBoard {
+                        guard let bounds = frame(node), containingBoard.contains(bounds),
+                              bounds.insetBy(dx: 3, dy: 3).contains(point) else { throw Refusal("scrollPointLeftObservedTray") }
+                    }
+                    return
+                }
                 guard let parent = attr(node, kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
                 node = parent as! AXUIElement
                 guard AXUIElementGetPid(node, &owner) == .success, owner == request.host.pid else { break }
@@ -301,6 +364,8 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         throw Refusal("ownedFixtureDoesNotCoverCompleteCaptureRectangle")
     }
     static func validate(_ r: Request, root: URL) throws -> [CGPoint] {
+        let release = try release(for: r)
+        guard root.lastPathComponent.hasPrefix(release.taskPrefix) else { throw Refusal("requestReleaseDirectoryMismatch") }
         let remaining = r.expiresUptime - ProcessInfo.processInfo.systemUptime
         guard r.schema == 1, remaining > 0, remaining <= 120,
               ["window-click", "region-drag", "full-click", "cancel-click", "escape", "scroll"].contains(r.action)
@@ -436,19 +501,49 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
             // Only balance this invocation's own down. Never release unrelated keys,
             // click again, restore the pointer, or retry a refused action.
             if releasePending {
+                release.timestamp = DispatchTime.now().uptimeNanoseconds
                 release.post(tap: .cghidEventTap)
                 receipt["ownedReleaseIssuedOnEarlyExit"] = true
+                servicePostedInput()
             }
         }
         receipt["issued"] = true
         receipt["ownedReleaseIssuedOnEarlyExit"] = false
-        // There are no guards, allocation, waits, AX calls or throwing operations after down.
-        for event in prepared {
+        receipt["postedEventCount"] = 0
+        receipt["eventIntervalMilliseconds"] = 16
+        // Preallocate the entire balanced sequence, then give WindowServer time
+        // to consume each sample. A tight post loop followed by process exit
+        // was observed to leave the drag's up unconsumed on macOS 27.
+        // No new down, target retry, AX work or fallible allocation occurs here.
+        for (index, event) in prepared.enumerated() {
             if event.type == .leftMouseDown || event.type == .keyDown { releasePending = true }
+            event.timestamp = DispatchTime.now().uptimeNanoseconds
             event.post(tap: .cghidEventTap)
+            receipt["postedEventCount"] = (receipt["postedEventCount"] as? Int ?? 0) + 1
             if event.type == .leftMouseUp || event.type == .keyUp { releasePending = false }
+            if index < prepared.count - 1 { Thread.sleep(forTimeInterval: 0.016) }
         }
-        receipt["postedEventCount"] = prepared.count
+        servicePostedInput()
+        receipt["postReleaseServiceMilliseconds"] = 100
+        let buttons = NSEvent.pressedMouseButtons
+        let escapeDown = CGEventSource.keyState(.combinedSessionState, key: 53)
+        receipt["mouseButtonsAfterGesture"] = buttons
+        receipt["escapeKeyDownAfterGesture"] = escapeDown
+        let releaseAge = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: release.type)
+        if releaseAge.isFinite { receipt["releaseTypeAgeSeconds"] = releaseAge }
+        // This observes only input state. The selected rectangle, saved image
+        // and cancellation outcome still require independent product checks.
+        guard release.type == .leftMouseUp ? (buttons & 1) == 0 : !escapeDown else {
+            throw Refusal("ownedInputStillDownAfterRelease")
+        }
+    }
+    static func servicePostedInput() {
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.10
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.10))
+        // A run loop with no ready sources may return early. Keep this event
+        // source alive for the same bounded interval while WindowServer drains.
+        let remaining = deadline - ProcessInfo.processInfo.systemUptime
+        if remaining > 0 { Thread.sleep(forTimeInterval: remaining) }
     }
     static func scrollEvents(_ r: Request, point: CGPoint) throws -> [CGEvent] {
         guard let scroll = r.scroll else { throw Refusal("scrollRequestMissing") }
@@ -490,8 +585,13 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
             guard ProcessInfo.processInfo.systemUptime < r.expiresUptime,
                   CGEvent(source: nil)?.location == point,
                   let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { throw Refusal("scrollInterrupted") }
-            _ = try window(r.board, pid: r.host.pid, rows: rows)
-            try requirePoint(point, allowed: [r.board.number], request: r, rows: rows, identifier: "tray-content")
+            // Entering history legitimately grows this same top-anchored board.
+            // Its process, window, layer, origin and width remain pinned; the
+            // fixed input point must still hit the live tray inside that board.
+            let board = try window(r.board, pid: r.host.pid, rows: rows, allowingHeightChange: true)
+            try requirePoint(point, allowed: [r.board.number], request: r, rows: rows,
+                             identifier: "tray-content", containingBoard: board)
+            receipt["lastObservedScrollBoardBounds"] = [board.minX, board.minY, board.width, board.height]
             event.post(tap: .cghidEventTap)
             receipt["postedEventCount"] = (receipt["postedEventCount"] as? Int ?? 0) + 1
             Thread.sleep(forTimeInterval: Double(scroll.intervalMilliseconds) / 1000)
@@ -508,12 +608,14 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
             let file = URL(fileURLWithPath: args[1]).resolvingSymlinksInPath()
             let root = try taskRoot(file)
             let request = try JSONDecoder().decode(Request.self, from: Data(contentsOf: file))
+            let release = try release(for: request)
             let points = try validate(request, root: root)
             let prepared = try request.action == "scroll" ? scrollEvents(request, point: points[0]) : events(request, points: points)
             receipt["action"] = request.action; receipt["mode"] = request.mode; receipt["pid"] = request.host.pid
             receipt["processBirth"] = [request.host.birthSeconds, request.host.birthMicros]
             receipt["liveCDHash"] = request.host.liveCDHash; receipt["boardWindow"] = request.board.number
             receipt["sourceRevision"] = request.sourceRevision; receipt["binarySHA256"] = request.binarySHA256
+            receipt["releaseVersion"] = release.version; receipt["releaseBuild"] = release.build
             receipt["infoSHA256"] = request.infoSHA256
             receipt["requestSHA256"] = try hash(file)
             receipt["points"] = points.map { [$0.x, $0.y] }; receipt["plannedEventCount"] = prepared.count
@@ -534,6 +636,7 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
             } else { receipt["outcome"] = "preflightOnlyNoInput" }
             receipt["ok"] = true; status = 0
         } catch { receipt["ok"] = false; receipt["reason"] = (error as? Refusal)?.reason ?? "decodeOrNativeError" }
+        receipt["inputState"] = lastInputState
         receipt["finishedAt"] = ISO8601DateFormatter().string(from: Date())
         if let data = try? JSONSerialization.data(withJSONObject: receipt, options: [.sortedKeys]) { FileHandle.standardOutput.write(data + Data([10])) }
         exit(status)

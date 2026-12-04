@@ -192,12 +192,12 @@ private typealias ViewState<T> = State<T>
                 .accessibilityIdentifier("screenshot-library-delete")
             if let restoration {
                 if confirmingRecovery {
-                    Text("请先检查原草稿里的已有附件，避免重复。恢复后需要再次点击托盘中的原图，才会尝试附加。")
+                    Text("请先检查原草稿里的已有附件，避免重复。核对后仍需再次点击托盘中的原图；到期图片可在托盘历史中找到。")
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("已核对，恢复到托盘") {
+                    Button("已核对，准备重新附加") {
                         Task {
                             copyNotice = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: true)
-                                ? "已恢复到托盘，返回原草稿后再点击原图。" : "未能恢复，原图已保留。"
+                                ? "已准备重新附加，请返回原草稿后再点击原图。" : "未能准备再次附加，原图已保留。"
                             confirmingRecovery = false
                         }
                     }
@@ -208,6 +208,7 @@ private typealias ViewState<T> = State<T>
                             Task {
                                 copyNotice = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: false)
                                     ? "已恢复到托盘" : "未能恢复，原图已保留。"
+                                self.restoration = await module.archiveRestoration(entry.record, session: session)
                             }
                         }
                     }.accessibilityIdentifier("screenshot-library-restore")

@@ -42,7 +42,10 @@ async function assertRelease(page, expected) {
     const fallbacks = [repository, new URL('#download', page.url()).href, new URL('release-notes.html', page.url()).href];
     assert(ctas.every(link => fallbacks.includes(link.href)), 'HOLD must preserve a valid information link without enabling a current package download');
     assert(dmgs.every(link => !link.current), 'HOLD must not expose an unqualified current package');
-    assert.match(status, /正在准备/);
+    // Published pages keep neutral fallback copy when no current release qualifies.
+    const fallbackStatus = new URL(page.url()).pathname.endsWith('/release-notes.html')
+      ? '下载状态暂未载入' : '当前版本与下载状态见发行说明';
+    assert.equal(status, fallbackStatus);
     return history.length;
   }
   const target = expected.download.url;

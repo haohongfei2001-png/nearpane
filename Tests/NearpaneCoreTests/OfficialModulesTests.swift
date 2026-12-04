@@ -686,10 +686,11 @@ private struct ModuleInstallFixture: Sendable {
         let sha = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         func artifact(music: Bool) -> OfficialModuleArtifact {
             let name = music ? "LyricTile" : "Riftlet"
-            let archive = name + "-0.0.0.zip"
+            let slug = music ? "lyrics" : "riftlet"
+            let archive = "Nearpane-\(PublicReleasePreset.version)-\(PublicReleasePreset.build)-\(slug).zip"
             let releaseTag = "nearpane-modules-\(PublicReleasePreset.version)-\(PublicReleasePreset.build)"
             return .init(id: music ? BuiltinCatalog.lyrics : BuiltinCatalog.screenshots,
-                         bundleIdentifier: "com.holdsnow.nearpane.module." + (music ? "lyrics" : "riftlet"),
+                         bundleIdentifier: "com.holdsnow.nearpane.module." + slug,
                          version: PublicReleasePreset.version, bundleName: name + ".nearmodule", archiveName: archive,
                          sha256: sha, byteCount: Int64(bytes.count),
                          url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/" + releaseTag + "/" + archive)!,

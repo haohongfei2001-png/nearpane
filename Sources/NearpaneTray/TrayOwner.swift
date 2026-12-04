@@ -303,7 +303,8 @@ final class TrayOwner {
                             self.publishCaptureIssue("未取得截图，队列保持不变。")
                             return
                         }
-                        await self.importCapture(target, directory: output, issueRevision: self.captureIssueRevision)
+                        await self.importCapture(target, directory: output, firstSeenAt: Date(),
+                                                 issueRevision: self.captureIssueRevision)
                     }
                     activeCapture = .system
                     exposureChanged(true)
@@ -320,6 +321,10 @@ final class TrayOwner {
             selectedCapture = action
             controller.onCapture = { [weak self] capture in
                 guard let self, !cancelled else { return }
+                // The controller admits one completed request at a time. Freeze
+                // its first observation before asynchronous importer scheduling;
+                // storage completion must not choose the screenshot's order.
+                let firstSeenAt = Date()
                 let issueRevision = self.captureIssueRevision
                 let screen = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == capture.displayID }
                 let source = capture.displayIDs.count == 1 ? screen.map { RiftArrivalSource(rect: capture.rect,
@@ -330,7 +335,8 @@ final class TrayOwner {
                 workCount += 1
                 Task {
                     defer { self.endWork() }
-                    await self.importCapture(capture.sourceURL, directory: output, source: source, issueRevision: issueRevision)
+                    await self.importCapture(capture.sourceURL, directory: output, firstSeenAt: firstSeenAt,
+                                             source: source, issueRevision: issueRevision)
                 }
             }
             controller.onCaptureVisibilityChanged = { [weak self] in self?.exposureChanged($0) }
@@ -368,12 +374,13 @@ final class TrayOwner {
         else if let message { report(message) }
     }
 
-    private func importCapture(_ url: URL, directory: URL, source: RiftArrivalSource? = nil,
+    private func importCapture(_ url: URL, directory: URL, firstSeenAt: Date, source: RiftArrivalSource? = nil,
                                issueRevision: UInt64) async {
         // Both callers already admitted this completed image and retain a work
         // count. Closing cancels future capture, never a PNG handed over to us.
         do {
-            let row = try await importer.importBuiltInScreenshot(original: url, outputDirectory: directory)
+            let row = try await importer.importBuiltInScreenshot(original: url, outputDirectory: directory,
+                                                                firstSeenAt: firstSeenAt)
             // An earlier import must not dismiss a later capture failure.
             // Attachment feedback has its own lifetime in the module.
             if !cancelled, captureIssueRevision == issueRevision { publishCaptureIssue(nil) }

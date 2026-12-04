@@ -73,8 +73,8 @@ public final class TrayModule: HostModule {
     private(set) var fileImports = 0
     var latestSlots: [TrayContentSlot] {
         let capacity = files.isEmpty ? (captureEntry ? 3 : 4) : (captureEntry ? 2 : 3)
-        // The owner requires newest first throughout the tray. The camera moves
-        // after the visible images; it must not reverse their acquisition order.
+        // Current unused images are temporarily promoted near the camera. Keep
+        // their capture order; returning to history never changes the mother order.
         let newest = Array(rows.prefix(capacity))
         return TrayContentSlot.visible(shots: newest.map(\.id), files: files.map(\.id),
                                        camera: !connected || captureEntry)
@@ -85,9 +85,9 @@ public final class TrayModule: HostModule {
         // File drops retain their separate lifetime and operation semantics,
         // but overflow must remain reachable in the same physical board.
         let overflowFiles = files.map { TrayContentSlot.file($0.id) }.filter { !visible.contains($0) }
-        let older = warehouseRows.map { TrayContentSlot.shot($0.id) }.filter { !visible.contains($0) }
-        if !(older.isEmpty && overflowFiles.isEmpty), result.count % 2 != 0 { result.append(.spacer) }
-        return result + overflowFiles + older
+        let history = warehouseRows.map { TrayContentSlot.shot($0.id) }.filter { !visible.contains($0) }
+        if !(history.isEmpty && overflowFiles.isEmpty), result.count % 2 != 0 { result.append(.spacer) }
+        return result + overflowFiles + history
     }
     var hasCompactLatestRow: Bool {
         latestSlots.count <= 2 && !latestSlots.contains { if case .shot = $0 { return true }; return false }
@@ -533,11 +533,7 @@ public final class TrayModule: HostModule {
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
             owner = value; connected = true; captureEntry = value.captureEntry
-            do { displayPreferences = try TrayDisplayPreferences.load(in: value.root) }
-            catch {
-                displayPreferences = .init()
-                generalIssue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。"
-            }
+            loadDisplayPreferences(in: value.root)
             observeVisibilityClock()
             Task { await refreshFiles() }
             // The preference chooses the initial one of exactly three modes.
@@ -800,6 +796,14 @@ public final class TrayModule: HostModule {
         } catch { generalIssue = "未能保存文件显示时间，原设置保持不变。" }
     }
 
+    private func loadDisplayPreferences(in root: URL) {
+        do { displayPreferences = try TrayDisplayPreferences.load(in: root) }
+        catch {
+            displayPreferences = .init()
+            generalIssue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。"
+        }
+    }
+
     private func observeVisibilityClock() {
         guard lifecycleObservers.isEmpty else { return }
         for (center, name) in [(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification),
@@ -822,7 +826,7 @@ public final class TrayModule: HostModule {
         let current = warehouseRows.filter { displayPreferences.isCurrent($0, at: now) }
         let ids = Set(current.map(\.id))
         rows = (current + exitingRows.filter { swallowing.contains($0.id) && !ids.contains($0.id) })
-            .sorted { $0.sequence > $1.sequence }
+            .sorted(by: Self.newerCapture)
         guard let duration = displayPreferences.screenshotSeconds else { return }
         let next = rows.map { $0.image.importedAt.addingTimeInterval(duration) }.min()
         // A bounded wall-clock refresh also catches time-zone/manual clock changes.
@@ -831,6 +835,14 @@ public final class TrayModule: HostModule {
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
             self?.recomputeVisibleScreenshots()
         }
+    }
+
+    /// Match QueueStore's immutable sort_at, sequence ordering. A late import or
+    /// journal recovery may receive a larger sequence without being a newer shot.
+    private nonisolated static func newerCapture(_ lhs: AssetRecord, _ rhs: AssetRecord) -> Bool {
+        let left = lhs.image.capturedAt ?? lhs.image.firstSeenAt
+        let right = rhs.image.capturedAt ?? rhs.image.firstSeenAt
+        return left == right ? lhs.sequence > rhs.sequence : left > right
     }
 
     func cancelInteraction() {
@@ -919,6 +931,25 @@ public final class TrayModule: HostModule {
         guard let owner else { completion(nil); return }
         owner.thumbnails.image(for: row.image, maxPixelSize: pixels, completion: completion)
     }
+    func finishDrag(_ row: AssetRecord, session: UUID) async {
+        guard session == archiveSession, let owner, row.visibility == .visible else { return }
+        do {
+            // A destination-accepted copy shelves this image without claiming an
+            // attachment receipt. The existing visibility transaction preserves
+            // its status, original chronology and media and creates no operation.
+            try await owner.performWork {
+                let ticket = try await owner.store.beginTraySelection(assetID: row.id,
+                    expectedRevision: row.visibilityRevision, fromHistory: false, entireWarehouse: true)
+                await owner.store.endTraySelection(ticket)
+            }
+            guard self.owner === owner, session == archiveSession else { return }
+            generalIssue = nil
+            await refresh()
+        } catch {
+            guard self.owner === owner, session == archiveSession else { return }
+            generalIssue = "图片已拖出，但托盘显示暂时未能更新。"
+        }
+    }
     func archivePage(offset: Int, session: UUID) async throws -> ScreenshotArchivePage {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { throw CancellationError() }
         let batch = try await owner.store.historySnapshot(limit: ScreenshotArchivePage.size + 1, offset: offset)
@@ -983,7 +1014,10 @@ public final class TrayModule: HostModule {
     }
     func archiveRestoration(_ record: AssetRecord, session: UUID) async -> String? {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
-        if (try? await owner.store.canRestoreToQueue(record.id)) == true { return "恢复到托盘" }
+        if (try? await owner.store.canRestoreToQueue(record.id)) == true,
+           displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow()) {
+            return "恢复到托盘"
+        }
         if let id = record.activeOperationID, (try? await owner.store.attachmentRecoverySource(operationID: id)) != nil {
             return "核对后重新附加"
         }
@@ -992,7 +1026,11 @@ public final class TrayModule: HostModule {
     func restoreArchiveImage(_ record: AssetRecord, session: UUID, confirmedRecovery: Bool) async -> Bool {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return false }
         do {
-            if try await owner.store.canRestoreToQueue(record.id) {
+            // The detail page may have remained open across this deadline.
+            // Ordinary restoration never renews the original display period;
+            // explicitly confirmed recovery still prepares an expired history item.
+            if try await owner.store.canRestoreToQueue(record.id),
+               displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow()) {
                 try await owner.store.restoreToQueue(record.id)
             } else {
                 guard confirmedRecovery, let operation = record.activeOperationID else { return false }
@@ -1030,6 +1068,7 @@ public final class TrayModule: HostModule {
                 guard token == archiveEpoch, owner == nil else {
                     opened.close(); await opened.finishWork(); return
                 }
+                loadDisplayPreferences(in: opened.root)
                 archiveOwner = opened
                 archiveRevision &+= 1
             } catch {
@@ -1250,11 +1289,12 @@ public final class TrayModule: HostModule {
         let request = revision
         let feedbackEpoch = feedbackPresentationEpoch
         do {
-            // One metadata snapshot in the original durable store. Sequence is
-            // acquisition order; importedAt independently determines visibility.
-            let next = try await owner.store.assets(includeUsed: true)
+            // QueueStore already orders by capture/first-seen time, then sequence.
+            // Reverse that mother order for newest-first presentation; an import's
+            // completion sequence alone must not replace its original position.
+            let next = Array(try await owner.store.assets(includeUsed: true)
                 .filter { $0.visibility != .removed }
-                .sorted { $0.sequence > $1.sequence }
+                .reversed())
             var starts = Set<UUID>()
             let nextByID = Dictionary(uniqueKeysWithValues: next.map { ($0.id, $0) })
             for previous in rows {

@@ -261,7 +261,7 @@ public final class OfficialModuleStore {
         return accepted
     }
 
-    /// Host 105/107/109 changes compiled tray/capture code; the resource-only Riftlet
+    /// Host 105/107/109/110/111/112/113 changes compiled product code; the resource-only Riftlet
     /// payload is byte-identical across the reviewed public 101/103/105/107 ZIPs and
     /// the current resource lock. Keep each original manifest's host bounds:
     /// compatibility is granted here by the new Host, not by rewriting a seal.
@@ -269,10 +269,11 @@ public final class OfficialModuleStore {
     /// It neither downloads an old package nor grants arbitrary old versions trust.
     /// New installation/reinstallation still uses this Host's current catalog.
     private func compatibleInstalledArtifacts(_ item: OfficialModuleArtifact) -> [OfficialModuleArtifact] {
+        let supportsPublished107 = catalog?.hostBuild == 109 || catalog?.hostBuild == 110 || catalog?.hostBuild == 111 || catalog?.hostBuild == 112 || catalog?.hostBuild == 113
         guard item.id == BuiltinCatalog.screenshots, !item.preinstalled,
               (catalog?.hostBuild == 105 && item.version == "0.0.1") ||
               (catalog?.hostBuild == 107 && item.version == "0.0.2") ||
-              (catalog?.hostBuild == 109 && item.version == "0.0.3") else { return [] }
+              (supportsPublished107 && item.version == "0.0.3") else { return [] }
         let published101 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.0",
             bundleName: item.bundleName, archiveName: "Nearpane-0.0.0-101-riftlet.zip",
             sha256: "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81", byteCount: 284_533,
@@ -294,7 +295,7 @@ public final class OfficialModuleStore {
             sha256: "d589fc39f477cc23892131265f8b6132c6bebdfadbaabe292d0f4564fc97db44", byteCount: 284_541,
             url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-105/Nearpane-0.0.1-105-riftlet.zip")!,
             teamID: PublicReleasePreset.teamID, minimumHostBuild: 105, maximumHostBuild: 105, preinstalled: false)
-        guard catalog?.hostBuild == 109 else { return [published101, published103, published105] }
+        guard supportsPublished107 else { return [published101, published103, published105] }
         // Public 107 archive downloaded and checked against the current locked
         // resource inventory on 2026-12-04. Compiled Host fixes do not invalidate
         // these unchanged browser resources or require an online reinstall.

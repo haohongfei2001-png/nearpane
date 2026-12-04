@@ -598,6 +598,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             metrics["missionControlReadEndUptime"] = NSNumber(value: interval.end)
         }
         metrics["surfaceHidden"] = NSNumber(value: host.configuration.surfaceHidden)
+        metrics["surfaceHasPlacement"] = NSNumber(value: surface?.hasPlacement == true)
+        metrics["surfaceWindowVisible"] = NSNumber(value: surface?.window?.isVisible == true)
+        metrics["surfaceWindowOcclusionVisible"] = NSNumber(value: surface?.window?.occlusionState.contains(.visible) == true)
+        metrics["applicationHidden"] = NSNumber(value: NSApp.isHidden)
         metrics["visibilityRevision"] = NSNumber(value: host.surfaceVisibilityRevision)
         DistributedNotificationCenter.default().postNotificationName(.init("com.holdsnow.nearpane.preview-metrics.reply"),
             object: nonce.uuidString, userInfo: (metrics as [String: Any]).merging([
@@ -1324,8 +1328,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let f = screen.visibleFrame
                 window.setFrameOrigin(NSPoint(x: f.midX - window.frame.width / 2, y: f.midY - window.frame.height / 2))
             } else { window.center() }
-            window.setFrameAutosaveName("NearpaneMainWindow")
             settings = NSWindowController(window: window)
+            // This is one restored product window, not a new document window.
+            // The controller installs its own autosave name when given a window;
+            // setting it only on the window beforehand would lose the name.
+            settings?.shouldCascadeWindows = false
+            settings?.windowFrameAutosaveName = "NearpaneMainWindow"
             let center = NotificationCenter.default
             center.addObserver(self, selector: #selector(settingsClosing(_:)), name: NSWindow.willCloseNotification, object: window)
             center.addObserver(self, selector: #selector(settingsWithdrawing(_:)), name: NSWindow.willMiniaturizeNotification, object: window)
@@ -1342,11 +1350,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindowOpen = true
         if NSApp.isHidden { NSApp.unhide(nil) }
         if settings?.window?.isMiniaturized == true { settings?.window?.deminiaturize(nil) }
-        constrainSettingsWindow()
+        constrainSettingsWindow(afterLayout: false)
         settings?.showWindow(nil)
         refreshSettingsExposure()
         // Only the product window requested by an open action needs keyboard focus.
         NSApp.activate(ignoringOtherApps: true)
+        // Queue the single layout check after AppKit's initial show/activation.
+        constrainSettingsWindow()
     }
 
     @objc private func settingsClosing(_ note: Notification) {
@@ -1375,7 +1385,20 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func constrainSettingsWindow(afterLayout: Bool = true) {
-        guard let window = settings?.window, !window.styleMask.contains(.fullScreen),
+        guard let window = settings?.window else { return }
+        if afterLayout {
+            // An open action can arrive while its initiating mouse button is
+            // still down. Keep one later opportunity without moving a window
+            // while the user is dragging or resizing it. No focus/move loop.
+            DispatchQueue.main.async { [weak self, weak window] in
+                guard let self, let window, self.settings?.window === window,
+                      self.settingsWindowOpen, window.isVisible,
+                      !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
+                window.contentView?.layoutSubtreeIfNeeded()
+                self.constrainSettingsWindow(afterLayout: false)
+            }
+        }
+        guard !window.styleMask.contains(.fullScreen),
               !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
         let screens = NSScreen.screens
         @MainActor func liveScreen(_ candidate: NSScreen?) -> NSScreen? {
@@ -1395,15 +1418,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.contentMinSize = NSSize(width: min(740, max(0, availableContent.width)),
                                        height: min(520, max(0, availableContent.height)))
         if window.frame != fitted { window.setFrame(fitted, display: window.isVisible) }
-        guard afterLayout else { return }
-        // One check after the first SwiftUI layout. There is no move/resize
-        // observer that would fight the user's ordinary window placement.
-        DispatchQueue.main.async { [weak self, weak window] in
-            guard let self, let window, self.settings?.window === window,
-                  !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
-            window.contentView?.layoutSubtreeIfNeeded()
-            self.constrainSettingsWindow(afterLayout: false)
-        }
     }
     private func refreshSettingsExposure() {
         guard settingsWindowOpen, let window = settings?.window, host?.isRunning == true else {

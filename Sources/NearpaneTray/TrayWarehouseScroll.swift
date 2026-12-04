@@ -39,7 +39,11 @@ struct TrayWarehouseScrollGeometry {
     func anchor(at offset: CGFloat) -> TrayWarehouseAnchor? {
         guard offset > 0.5, pitch > 0, !slots.isEmpty else { return nil }
         let afterFirst = offset - padding - firstRowHeight - gap
-        let row = min(rowCount - 1, afterFirst < 0 ? 0 : 1 + Int(floor(afterFirst / pitch)))
+        var row = min(rowCount - 1, afterFirst < 0 ? 0 : 1 + Int(floor(afterFirst / pitch)))
+        // In a row gap the preceding image is already offscreen. Anchor the
+        // first visible row instead, retaining its small negative inset so a
+        // promoted/returning image above it cannot pull the viewport elsewhere.
+        if row + 1 < rowCount, offset >= rowTop(row) + size(at: row * 2).height { row += 1 }
         let index = row * 2
         let chosen = slots[index] == .spacer && index + 1 < slots.count ? index + 1 : index
         return .init(slot: slots[chosen], offsetWithinRow: offset - rowTop(row))
