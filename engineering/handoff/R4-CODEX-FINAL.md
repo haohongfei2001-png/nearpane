@@ -10,6 +10,16 @@
 
 已按真实输入 UUID 复算三个已有 Release 的 37 笔选择，分别报告可见焦点、整组可用、尾部延迟和缺测分母。最终源码的受控多组性能、原 Host 崩溃和同资料重启、实体侧栏、两项三指手势以及截图板和音乐板差分资格仍待本轮原生门槛通过。[原始时间、样本量及 p95](../verification/independent-stage/selection-tails-47108391074/README.md)
 
+### 12 月 4 日原宿主单项结果
+
+**108 维持 HOLD。** 托管 macOS 27.0（26A434，SIP disabled）运行了源码 `7b12a9d5` 的完整工程 Release Host。其原包是 `com.holdsnow.nearpane.independent-stage-candidate`，包内版本 0.0.1（105），Host PID 34583、birth 1796375424401667。本次物理行为按该工程源码归档。Mac17,3 的标准安装仍为 109，未启动发行身份的 108。
+
+- **宿主原生分屏 FAIL。** 外部侧栏按到原窗 52，系统接受原左平铺。原窗在新 type-4 Space 16 及其 type-3 伴随 Space 20，当前普通桌面仍为 12。全部 45 次观察均显示普通面板 69 在屏。原 worker 已把 54、55 各两次确认归还 home 12；面板挡住了验收器的下一步，右侧选窗与配对输入均未执行。
+- **原窗与桌面收尾 FAIL。** 取消未发出，原窗 52 随后收到了一次普通全屏切换。最终原 AXFullScreen 为 false，原 frame 保留，窗留在 Space 20、离屏。原 worker 已正常退出，自建的 13、14、15 均已销毁。CI 清理进程退出 0，但结果为 `systemObservationTimedOut`，仍在 12，原桌面为 1。原夹具已退出，作业已结束。按所有者停止条件停止后续桌面写入。[69 件原件、逐文件哈希及完整工件索引](../verification/independent-stage/native-split-host-47301718191/README.md)
+- **修正已提交。** `304a049e` 在半屏未配对时将原 tile 和原生 Space 凭据送入选择器取消路径，禁止把未知或半屏状态按普通全屏退出。`be4454f8` 修正产品侧栏。在同一原普通桌面上，新的非当前原生 Space、原前台组成员的 PID/birth 和实屏边缘几何、双向 type-4 归属及独占 type-3 伴随共同确认选择器，随后撤下普通侧栏。暂时缺读维持已确认的面板状态，恢复仍由实证驱动。产品的窗口归还和配对写入仍由原有路径负责。`ee305d76` 加入原 Window → Full Screen → Left 逐层菜单测试，`1bda9480` 记录获准 Host 自身的身份和权限。以上较新源码尚无修后桌面收据。[定向测试和 Release 编译记录](../verification/independent-stage/native-split-host-47301718191/fix-verification.json)
+- **本次分屏前仅一次冷单窗输入。** 原输入 uptime 1007.562984，入队至出队 3.807 ms，首次可见准确焦点 1431.749 ms、第二读 1512.258 ms，首次观察到窗口变化 1816.580 ms，整组可用 2387.885 ms，协定的完整双确认 2467.154 ms。保留任务和事务任务分别于 2885.858 / 2885.983 ms 结束。真实呈帧没有样本。后继请求的实际排队及逐请求后台清理时长未测。前述旧源码的 37 笔结果单列。
+- **其余交付项。** 本轮黄色退休、最终源码多组 ABBA / A→B→C、Host 崩溃及原资料重启至应用退出、四边侧栏和系统手势、截图与音乐实机差分均未执行。黄色路径最近的独立同源失败仍是原窗 52 在 home 12 保持原生最小化。正式 108 的新源码 Developer ID 签名、公证、安装升级和发行尚未开始。原 PR 继续 Draft。
+
 ## 12 月 3 日交付状态
 
 **0.1.0（108）维持 HOLD。** 原 PR #16 已在原分支集成至源码 `4f15a61f`。基线 main 为 `5f0ad2d5`，PR #27 已合并，PR #40 单独开发 107。21:44（上海）实体 Mac 实读 `/Applications/Nearpane.app/Contents/MacOS/NearpaneHost` 为签名有效的 0.0.2（107），PID 71318，birth 1796301750.571715，源码 `521bdf75`，CDHash `fe5199fc56709e95fffddbb7982021bee5cbb418`。此次读取未向桌面发出动作。公开 appcast 回读 0.0.1（105），SHA-256 为 `2bb4bab0407122c5814fcd139dff2f901f6a42aae13f55a68e61c622c579a48f`。105 的还原包仍有独立签封收据。[实体签名读数](../verification/independent-stage/r4-installation-coordination-20261202/runtime-20261203T134431Z.json) · [105 清单](../../docs/release/0.0.1/FINAL.json)
