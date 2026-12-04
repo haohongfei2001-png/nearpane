@@ -96,9 +96,10 @@ import Testing
     @Test(arguments: [false, true])
     func failureOrCancellationDrainsNativeReadsBeforeReturningAndStopsTheQueue(_ cancel: Bool) async {
         let keys = windows(7), gate = Gate()
+        var boundaries = 0
         let batch = Task {
             defer { gate.batchReturned = true }
-            return try await StagePhysicalReadBatch.read(keys) { try await gate.observe($0) }
+            return try await StagePhysicalReadBatch.read(keys, boundary: { boundaries += 1 }) { try await gate.observe($0) }
         }
         await gate.waitForStarted(4)
         if cancel { batch.cancel() }
@@ -112,6 +113,49 @@ import Testing
         gate.finishAll()
         await #expect(throws: cancel ? StageSwitchError.interrupted : .ownership) { try await batch.value }
         #expect(gate.batchReturned && gate.active.isEmpty && gate.started.count == 4)
+        #expect(boundaries == 1)
+    }
+
+    @Test func sharedSessionBoundariesSurroundEveryOriginalPhysicalRead() async throws {
+        let keys = windows(3), gate = Gate()
+        var boundaries = 0
+        let batch = Task {
+            try await StagePhysicalReadBatch.read(keys, boundary: {
+                boundaries += 1
+                #expect(gate.active.isEmpty)
+                #expect(gate.started.count == (boundaries == 1 ? 0 : keys.count))
+            }) { key in
+                #expect(boundaries == 1)
+                return try await gate.observe(key)
+            }
+        }
+        await gate.waitForStarted(3)
+        #expect(boundaries == 1 && gate.active.count == 3)
+        gate.finishAll()
+        let observations = try await batch.value
+        #expect(boundaries == 2 && Set(observations.keys) == Set(keys))
+        #expect(gate.started.count == keys.count && gate.active.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func aRejectedSessionBoundaryCannotPublishAnyPhysicalSample(_ rejectClosing: Bool) async {
+        let keys = windows(3), gate = Gate()
+        var boundaries = 0, published = false
+        let batch = Task {
+            _ = try await StagePhysicalReadBatch.read(keys, boundary: {
+                boundaries += 1
+                if boundaries == (rejectClosing ? 2 : 1) { throw StageSwitchError.unavailable }
+            }) { try await gate.observe($0) }
+            published = true
+        }
+        if rejectClosing {
+            await gate.waitForStarted(3)
+            gate.finishAll()
+        }
+        await #expect(throws: StageSwitchError.unavailable) { try await batch.value }
+        #expect(!published && gate.active.isEmpty)
+        #expect(boundaries == (rejectClosing ? 2 : 1))
+        #expect(gate.started.count == (rejectClosing ? 3 : 0))
     }
 
     @Test func duplicateIdentitiesCannotEnterAnyReceiver() async {

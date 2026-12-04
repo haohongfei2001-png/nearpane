@@ -1389,6 +1389,7 @@ import NearpaneOrdinaryWindowRuntime
         var openingRosterMetrics: [String: Any]?, closingRosterMetrics: [String: Any]?
         var physicalBeforeClosing: [String: Any]?
         var unchangedPermitCount = 0, unchangedPermitTotalMS: Double = 0, unchangedPermitMaxMS: Double = 0
+        var physicalLocalPermitChecks = 0
         var unchangedPermitPhases = [String: (count: Int, totalMS: Double, maxMS: Double)]()
         func observePermitPhase(restoring: Bool, reason: String, durationMS: Double) {
             let key = (restoring ? "restoring/" : "ordinary/") + reason
@@ -1413,6 +1414,7 @@ import NearpaneOrdinaryWindowRuntime
         func unchangedPermitTiming() -> [String: Any] {
             ["count": unchangedPermitCount, "totalMS": unchangedPermitTotalMS,
              "maxMS": unchangedPermitMaxMS, "nestedInPhaseDurations": true,
+             "physicalLocalChecksWithoutSessionQuery": physicalLocalPermitChecks,
              "phases": unchangedPermitPhases.mapValues { timing -> [String: Any] in
                  ["count": timing.count, "totalMS": timing.totalMS, "maxMS": timing.maxMS]
              }, "phaseDurationsNestedInPermit": true, "availabilityPhaseIncludesRejectionFacts": true,
@@ -1573,17 +1575,18 @@ import NearpaneOrdinaryWindowRuntime
             if let facts = restoring.rejection { guardRejection?["restoring"] = facts }
             return false
         }
+        func physicalContextRejection() -> [String: Any]? {
+            if let rejection = unchangedContextRejection() { return rejection }
+            guard owner.generation == self.generation,
+                  self.owner.map({ $0 == owner.backend }) != false else { return ["reason": "permission-owner"] }
+            guard metadata.map({ self.metadataScopes[$0] == owner }) != false else { return ["reason": "metadata-owner"] }
+            // New selection intent alone is not owner revocation. The old
+            // job still needs fresh reads to seal a primitive or retire a
+            // superseded prefix through the coordinator's original path.
+            return nil
+        }
         func unchangedForPhysicalRead() async -> (allowed: Bool, rejection: [String: Any]?) {
-            await sessionReader.permits(context: {
-                if let rejection = unchangedContextRejection() { return rejection }
-                guard owner.generation == self.generation,
-                      self.owner.map({ $0 == owner.backend }) != false else { return ["reason": "permission-owner"] }
-                guard metadata.map({ self.metadataScopes[$0] == owner }) != false else { return ["reason": "metadata-owner"] }
-                // New selection intent alone is not owner revocation. The old
-                // job still needs fresh reads to seal a primitive or retire a
-                // superseded prefix through the coordinator's original path.
-                return nil
-            }, attempt: { restoring in
+            await sessionReader.permits(context: physicalContextRejection, attempt: { restoring in
                 let began = tracing ? ProcessInfo.processInfo.systemUptime : nil
                 let check = PermitAttempt(phaseObserved: tracing ? { reason, durationMS in
                     observePermitPhase(restoring: restoring, reason: reason, durationMS: durationMS)
@@ -1604,6 +1607,21 @@ import NearpaneOrdinaryWindowRuntime
                         unchangedPermitMaxMS = max(unchangedPermitMaxMS, elapsed)
                     })
             })
+        }
+        func unchangedWithinPhysicalBatch() -> (allowed: Bool, rejection: [String: Any]?)? {
+            if let rejection = physicalContextRejection() { return (false, rejection) }
+            guard activeDirectoryReads == 1, let metadata, metadata.purpose != .restoreShow,
+                  releaseInput == nil, minimizationProof == nil else { return nil }
+            let check = PermitAttempt(phaseObserved: nil, availabilityRejection: { self.availabilityRejection(false) })
+            if tracing { physicalLocalPermitChecks += 1 }
+            // No await occurs between these live checks. Each original window
+            // still independently checks console/unlocked state, its app's
+            // signature and identity on both sides of its native physical read.
+            // A revoked ordinary permit falls back to the original full path;
+            // this fast path never lends its result to recovery.
+            guard permitPrefix(owner, restoring: false, attempt: check),
+                  permitSuffix(owner, restoring: false, attempt: check) else { return nil }
+            return (true, nil)
         }
         if initialAttempt, candidate == nil, measured == nil, first.native?.catalogComplete == false {
             first = try await Self.initialOpeningDirectory(first, display: display, scope: scope, session: session,
@@ -1704,14 +1722,27 @@ import NearpaneOrdinaryWindowRuntime
         let readingBindings = observedBindings
         var physicalFailure: (window: NativeSpaceWindow, phase: String, rejection: [String: Any]?)?
         let observations: [NativeSpaceWindow: StageWindowPhysicalObservation]
+        let batchesPhysicalSession = allowsBoundary && activeDirectoryReads == 1 && minimizationProof == nil &&
+            owner.backend == .spaces && self.owner == .spaces && metadata.map({
+                $0.purpose != .restoreShow && metadataScopes[$0] == owner && feed.hasMetadataReadScope($0)
+            }) == true
+        let physicalSessionBoundary: (@MainActor @Sendable () async throws -> Void)?
+        if batchesPhysicalSession {
+            physicalSessionBoundary = {
+                let checked = await unchangedForPhysicalRead()
+                guard checked.allowed else { guardRejection = checked.rejection; throw StageSwitchError.interrupted }
+            }
+        } else { physicalSessionBoundary = nil }
         step = "physical-window-observation"
         do {
-            observations = try await StagePhysicalReadBatch.read(Array(readingBindings.keys)) { key in
+            observations = try await StagePhysicalReadBatch.read(Array(readingBindings.keys), boundary: physicalSessionBoundary) { key in
                 var phase = "before"
                 var rejection: [String: Any]?
                 do {
                     guard let binding = readingBindings[key] else { throw StageSwitchError.interrupted }
-                    let before = await unchangedForPhysicalRead()
+                    let before: (allowed: Bool, rejection: [String: Any]?)
+                    if batchesPhysicalSession, let current = unchangedWithinPhysicalBatch() { before = current }
+                    else { before = await unchangedForPhysicalRead() }
                     guard before.allowed else { rejection = before.rejection; throw StageSwitchError.interrupted }
                     phase = "await"
                     // Every original receiver performs the same fresh owner, AX,
@@ -1719,7 +1750,9 @@ import NearpaneOrdinaryWindowRuntime
                     // independent receivers' read-only waits can overlap.
                     let observed = try await binding.monitor.observationAsync(home: desktop)
                     phase = "after"
-                    let after = await unchangedForPhysicalRead()
+                    let after: (allowed: Bool, rejection: [String: Any]?)
+                    if batchesPhysicalSession, let current = unchangedWithinPhysicalBatch() { after = current }
+                    else { after = await unchangedForPhysicalRead() }
                     guard after.allowed else { rejection = after.rejection; throw StageSwitchError.interrupted }
                     let sameBinding = self.bindings[key] == binding ||
                         (self.bindings[key] == nil && candidate?.0 == key && candidate?.1 == binding)
@@ -1734,8 +1767,10 @@ import NearpaneOrdinaryWindowRuntime
                     throw error
                 }
             }
-            let collected = await unchangedForPhysicalRead()
-            guard collected.allowed else { guardRejection = collected.rejection; throw StageSwitchError.interrupted }
+            if !batchesPhysicalSession {
+                let collected = await unchangedForPhysicalRead()
+                guard collected.allowed else { guardRejection = collected.rejection; throw StageSwitchError.interrupted }
+            }
         } catch {
             if let physicalFailure {
                 reading = physicalFailure.window; observationPhase = physicalFailure.phase

@@ -8,13 +8,16 @@ import NearpaneCore
     static let maximumConcurrentReads = 4
 
     static func read(_ windows: [NativeSpaceWindow],
+                     boundary: (@MainActor @Sendable () async throws -> Void)? = nil,
                      observe: @escaping @MainActor @Sendable (NativeSpaceWindow) async throws -> StageWindowPhysicalObservation)
         async throws -> [NativeSpaceWindow: StageWindowPhysicalObservation] {
         // The visible directory's limit is not a limit on retained identities:
         // earlier groups can remain bound while held outside that directory.
         guard Set(windows).count == windows.count else { throw StageSwitchError.incomplete }
         guard !Task.isCancelled else { throw StageSwitchError.interrupted }
-        return try await withThrowingTaskGroup(of: (NativeSpaceWindow, StageWindowPhysicalObservation).self) { group in
+        try await boundary?()
+        guard !Task.isCancelled else { throw StageSwitchError.interrupted }
+        let result = try await withThrowingTaskGroup(of: (NativeSpaceWindow, StageWindowPhysicalObservation).self) { group in
             let width = min(maximumConcurrentReads, windows.count)
             var next = width
             for window in windows.prefix(width) {
@@ -44,5 +47,10 @@ import NearpaneCore
                 throw error
             }
         }
+        // The closing boundary observes after every child has completed. A
+        // failed or cancelled batch never publishes its partial observations.
+        try await boundary?()
+        guard !Task.isCancelled else { throw StageSwitchError.interrupted }
+        return result
     }
 }
