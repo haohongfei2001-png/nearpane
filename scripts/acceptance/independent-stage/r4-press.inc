@@ -247,10 +247,14 @@ static BOOL r4Button(AXUIElementRef element,AXUIElementRef panel,NSDictionary *h
         if(actions)CFRelease(actions);diagnostic[@"pressSupported"]=actionsKnown?@(presses):NSNull.null;
         diagnostic[@"actionRead"]=@(actionRead);
     }
-    return isEnabled && mapped && inside && own && presses;
+    // An offscreen match may be scrolled into view, but is never pressable.
+    // Keep the same complete identity/ownership/action checks for that match.
+    BOOL verified=isEnabled && mapped && framed && own && presses;
+    diagnostic[@"verifiedControl"]=@(verified);
+    return verified && inside;
 }
 static NSArray *r4Buttons(AXUIElementRef panel,NSDictionary *host,NSSet<NSString *> *identifiers,
-                         CGRect frame,double deadline,NSMutableDictionary *report) {
+                         CGRect frame,double deadline,NSMutableDictionary *report,NSMutableArray *offscreen) {
     NSMutableArray *queue=[NSMutableArray arrayWithObject:(__bridge id)panel],*matches=[NSMutableArray array],*rows=[NSMutableArray array];
     CFMutableSetRef visited=CFSetCreateMutable(NULL,0,&kCFTypeSetCallBacks);BOOL complete=YES;NSUInteger count=0;
     while(queue.count) {
@@ -263,6 +267,8 @@ static NSArray *r4Buttons(AXUIElementRef panel,NSDictionary *host,NSSet<NSString
         NSMutableDictionary *row=[NSMutableDictionary dictionary];
         if(r4Button(node,panel,host,identifiers,frame,YES,row))
             [matches addObject:@{@"element":object,@"identifier":row[@"identifier"]}];
+        else if(offscreen && [row[@"verifiedControl"] isEqual:@YES] && [row[@"insidePanel"] isEqual:@NO])
+            [offscreen addObject:@{@"element":object,@"identifier":row[@"identifier"],@"offscreen":@YES}];
         if(rows.count<48)[rows addObject:row];
         AXError error=kAXErrorFailure;id children=r4Attribute(node,kAXChildrenAttribute,&error);
         if(error==kAXErrorAttributeUnsupported || error==kAXErrorNoValue)continue;
@@ -271,7 +277,123 @@ static NSArray *r4Buttons(AXUIElementRef panel,NSDictionary *host,NSSet<NSString
     }
     CFRelease(visited);report[@"visited"]=@(count);report[@"complete"]=@(complete);report[@"nodes"]=rows;
     report[@"matchingButtons"]=@(matches.count);
+    if(offscreen)report[@"offscreenMatchingButtons"]=@(offscreen.count);
     return complete?matches:nil;
+}
+// Follow the actual target's AX ancestors. A scroll operation is confined to
+// its original Host panel; nested scroll areas also clip the visible viewport.
+static NSDictionary *r4ScrollContainer(AXUIElementRef button,AXUIElementRef panel,NSDictionary *host,
+                                      CGRect panelFrame,double deadline) {
+    id cursor=(__bridge id)button,nearest=nil;CGRect viewport=panelFrame;
+    for(unsigned depth=0;depth<24 && NSProcessInfo.processInfo.systemUptime<deadline;depth++) {
+        cursor=r4Attribute((__bridge AXUIElementRef)cursor,kAXParentAttribute,NULL);
+        if(!r4Element(cursor))return nil;
+        AXUIElementRef parent=(__bridge AXUIElementRef)cursor;pid_t pid=0;
+        if(AXUIElementGetPid(parent,&pid)!=kAXErrorSuccess || pid!=[host[@"pid"] intValue])return nil;
+        if(CFEqual(parent,panel))return nearest?@{@"element":nearest,@"viewport":[NSValue valueWithRect:viewport]}:nil;
+        id role=r4Attribute(parent,kAXRoleAttribute,NULL);
+        if(![role isEqual:(__bridge NSString *)kAXScrollAreaRole])continue;
+        id window=r4Attribute(parent,kAXWindowAttribute,NULL);CGRect frame=CGRectNull;
+        if(!r4Element(window) || !CFEqual((__bridge CFTypeRef)window,panel) || !r4Rect(parent,&frame,NULL))return nil;
+        viewport=CGRectIntersection(viewport,frame);
+        if(CGRectIsNull(viewport) || CGRectIsEmpty(viewport))return nil;
+        if(!nearest)nearest=cursor;
+    }
+    return nil;
+}
+static BOOL r4SupportsAction(AXUIElementRef element,CFStringRef action) {
+    CFArrayRef actions=NULL;AXError read=AXUIElementCopyActionNames(element,&actions);
+    BOOL present=read==kAXErrorSuccess && actions && CFGetTypeID(actions)==CFArrayGetTypeID() &&
+        CFArrayContainsValue(actions,CFRangeMake(0,CFArrayGetCount(actions)),action);
+    if(actions)CFRelease(actions);return present;
+}
+static BOOL r4ScrollNumber(id value,double *number) {
+    if(!value || CFGetTypeID((__bridge CFTypeRef)value)!=CFNumberGetTypeID())return NO;
+    *number=[value doubleValue];return isfinite(*number);
+}
+static BOOL r4NextScrollValue(double minimum,double maximum,double current,int direction,
+                              double *lower,double *upper,double *next) {
+    if(!isfinite(minimum) || !isfinite(maximum) || !isfinite(current) || minimum>=maximum ||
+       current<minimum || current>maximum || (direction!=1 && direction!=-1) ||
+       !isfinite(*lower) || !isfinite(*upper) || *lower<minimum || *upper>maximum || *lower>*upper)return NO;
+    if(direction>0)*lower=fmax(*lower,current);else *upper=fmin(*upper,current);
+    if(*lower>*upper)return NO;
+    *next=*lower+(*upper-*lower)/2;
+    return isfinite(*next) && (direction>0?*next>current:*next<current);
+}
+static BOOL r4ScrollButton(NSDictionary *selected,AXUIElementRef panel,NSDictionary *host,CGRect panelFrame,
+                           double deadline,NSMutableDictionary *state,NSMutableDictionary *report) {
+    AXUIElementRef button=(__bridge AXUIElementRef)selected[@"element"];
+    NSMutableDictionary *fresh=[NSMutableDictionary dictionary];
+    r4Button(button,panel,host,[NSSet setWithObject:selected[@"identifier"]],panelFrame,YES,fresh);
+    report[@"target"]=fresh;
+    if(![fresh[@"verifiedControl"] isEqual:@YES]){report[@"reason"]=@"scrollTargetChanged";return NO;}
+    NSDictionary *container=r4ScrollContainer(button,panel,host,panelFrame,deadline);
+    if(!container){report[@"reason"]=@"scrollAncestorUnconfirmed";return NO;}
+    CGRect viewport=[container[@"viewport"] rectValue],bounds=CGRectNull;
+    if(!r4Rect(button,&bounds,NULL)){report[@"reason"]=@"scrollTargetFrameUnreadable";return NO;}
+    report[@"viewport"]=r4Frame(viewport);report[@"targetFrame"]=r4Frame(bounds);
+    if(CGRectContainsRect(CGRectInset(viewport,-1,-1),bounds)) {
+        report[@"reason"]=@"targetAlreadyInViewport";return YES;
+    }
+    if(bounds.size.width>viewport.size.width+2 || bounds.size.height>viewport.size.height+2) {
+        report[@"reason"]=@"targetLargerThanViewport";return NO;
+    }
+    AXUIElementRef actionElement=button;CFStringRef action=NULL;id value=nil;
+    if(![state[@"scrollToVisibleAttempted"] boolValue] && r4SupportsAction(button,CFSTR("AXScrollToVisible"))) {
+        state[@"scrollToVisibleAttempted"]=@YES;action=CFSTR("AXScrollToVisible");
+    } else {
+        BOOL vertical=CGRectGetMinY(bounds)<CGRectGetMinY(viewport)-1 || CGRectGetMaxY(bounds)>CGRectGetMaxY(viewport)+1;
+        int direction=vertical?(CGRectGetMinY(bounds)<CGRectGetMinY(viewport)?-1:1):
+            (CGRectGetMinX(bounds)<CGRectGetMinX(viewport)?-1:1);
+        AXUIElementRef area=(__bridge AXUIElementRef)container[@"element"];
+        CFStringRef page=vertical?(direction>0?CFSTR("AXScrollDownByPage"):CFSTR("AXScrollUpByPage")):
+            (direction>0?CFSTR("AXScrollRightByPage"):CFSTR("AXScrollLeftByPage"));
+        if(r4SupportsAction(area,page)){actionElement=area;action=page;}
+        else {
+            id bar=r4Attribute(area,vertical?kAXVerticalScrollBarAttribute:kAXHorizontalScrollBarAttribute,NULL);
+            if(!r4Element(bar)){report[@"reason"]=@"scrollbarUnavailable";return NO;}
+            actionElement=(__bridge AXUIElementRef)bar;pid_t pid=0;
+            id role=r4Attribute(actionElement,kAXRoleAttribute,NULL),window=r4Attribute(actionElement,kAXWindowAttribute,NULL);
+            if(![role isEqual:(__bridge NSString *)kAXScrollBarRole] || !r4Element(window) ||
+               !CFEqual((__bridge CFTypeRef)window,panel) || AXUIElementGetPid(actionElement,&pid)!=kAXErrorSuccess ||
+               pid!=[host[@"pid"] intValue]){report[@"reason"]=@"scrollbarIdentityUnconfirmed";return NO;}
+            Boolean settable=0;
+            if(AXUIElementIsAttributeSettable(actionElement,kAXValueAttribute,&settable)==kAXErrorSuccess && settable) {
+                double minimum=0,maximum=0,current=0,next=0;
+                if(!r4ScrollNumber(r4Attribute(actionElement,kAXMinValueAttribute,NULL),&minimum) ||
+                   !r4ScrollNumber(r4Attribute(actionElement,kAXMaxValueAttribute,NULL),&maximum) ||
+                   !r4ScrollNumber(r4Attribute(actionElement,kAXValueAttribute,NULL),&current)) {
+                    report[@"reason"]=@"scrollbarRangeUnreadable";return NO;
+                }
+                BOOL sameBar=r4Element(state[@"bar"]) && CFEqual((__bridge CFTypeRef)state[@"bar"],actionElement) &&
+                    [state[@"minimum"] isEqual:@(minimum)] && [state[@"maximum"] isEqual:@(maximum)];
+                double lower=sameBar?[state[@"lower"] doubleValue]:minimum,upper=sameBar?[state[@"upper"] doubleValue]:maximum;
+                if(!r4NextScrollValue(minimum,maximum,current,direction,&lower,&upper,&next)) {
+                    report[@"reason"]=@"scrollbarCannotAdvance";return NO;
+                }
+                // Visit an actual end once, then narrow by fresh target geometry.
+                // The first/last card can require the exact endpoint to be fully visible.
+                if(!sameBar)next=direction>0?maximum:minimum;
+                state[@"bar"]=bar;state[@"minimum"]=@(minimum);state[@"maximum"]=@(maximum);
+                state[@"lower"]=@(lower);state[@"upper"]=@(upper);value=@(next);
+                report[@"scrollbarBefore"]=@(current);report[@"scrollbarRequested"]=value;
+            } else {
+                action=direction>0?kAXIncrementAction:kAXDecrementAction;
+                if(!r4SupportsAction(actionElement,action)){report[@"reason"]=@"scrollbarActionUnavailable";return NO;}
+            }
+        }
+    }
+    if(!r4HostMatches(host) || NSProcessInfo.processInfo.systemUptime>=deadline) {
+        report[@"reason"]=@"scrollContextExpired";return NO;
+    }
+    report[@"action"]=value?@"AXValue":(__bridge NSString *)action;
+    report[@"actionStartedUptime"]=@(NSProcessInfo.processInfo.systemUptime);
+    AXError error=value?AXUIElementSetAttributeValue(actionElement,kAXValueAttribute,(__bridge CFTypeRef)value):
+        AXUIElementPerformAction(actionElement,action);
+    report[@"axError"]=@(error);report[@"actionReturnedUptime"]=@(NSProcessInfo.processInfo.systemUptime);
+    report[@"reason"]=error==kAXErrorSuccess?@"scrollIssuedRequiresRediscovery":@"scrollActionReturnedError";
+    return error==kAXErrorSuccess;
 }
 static BOOL r4Save(int descriptor,NSDictionary *report) {
     NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:NULL];
@@ -394,7 +516,7 @@ static BOOL r4ObserveSidebar(AXUIElementRef panel,NSDictionary *host,NSSet *iden
     NSMutableDictionary *tree=[NSMutableDictionary dictionary],*elements=[NSMutableDictionary dictionary];
     NSMutableDictionary *frames=[NSMutableDictionary dictionary],*parents=[NSMutableDictionary dictionary];
     NSMutableDictionary<NSString *,NSValue *> *rectangles=[NSMutableDictionary dictionary];
-    NSArray *buttons=r4Buttons(panel,host,identifiers,panelFrame,deadline,tree);
+    NSArray *buttons=r4Buttons(panel,host,identifiers,panelFrame,deadline,tree,nil);
     report[@"tree"]=tree; report[@"controlFrames"]=frames; report[@"visibleMemberCards"]=parents;
     if(!buttons)return NO;
     NSArray *nodes=tree[@"nodes"];
@@ -535,6 +657,8 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
                 if(NSProcessInfo.processInfo.systemUptime>=deadline){report[@"reason"]=@"returnControlDeadlineExpired";break;}
             }
             NSDictionary *selected=nil;NSString *selectedIdentifier=nil;CGRect frame=CGRectNull;
+            NSMutableDictionary *scrollState=[NSMutableDictionary dictionary];
+            NSMutableArray *scrolls=[NSMutableArray array];
             NSString *framePath=[output stringByAppendingPathComponent:@"feedback-frames.jsonl"];
             BOOL armFrames=[config[@"productScenario"] isEqual:@"mixedSelection"] &&
                 [NSFileManager.defaultManager fileExistsAtPath:framePath];
@@ -551,7 +675,9 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
                         report[@"panelFrame"]=r4Frame(frame);
                         NSMutableDictionary *tree=[NSMutableDictionary dictionary];
                         NSSet<NSString *> *expected=selectedIdentifier?[NSSet setWithObject:selectedIdentifier]:identifiers;
-                        NSArray *buttons=r4Buttons(panel,host,expected,frame,deadline,tree);report[@"tree"]=tree;
+                        NSMutableArray *offscreen=[NSMutableArray array];
+                        NSArray *buttons=r4Buttons(panel,host,expected,frame,deadline,tree,offscreen);report[@"tree"]=tree;
+                        if(buttons)buttons=[buttons arrayByAddingObjectsFromArray:offscreen];
                         NSMutableArray *groups=[NSMutableArray array];
                         for(NSDictionary *button in buttons) {
                             NSString *key=button[@"identifier"];
@@ -568,6 +694,33 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
                         report[@"reason"]=buttons?@"buttonMissingOrAmbiguous":@"accessibilityTreeIncomplete";
                     } else {report[@"reason"]=@"panelAXGeometryUnconfirmed";report[@"panelFrameRead"]=@(error);}
                 } else report[@"reason"]=@"panelIdentityOrVisibilityUnconfirmed";
+                if(selected && scrolls.count && ![selected[@"offscreen"] boolValue]) {
+                    NSDictionary *container=r4ScrollContainer((__bridge AXUIElementRef)selected[@"element"],panel,host,frame,deadline);
+                    CGRect bounds=CGRectNull;
+                    if(!container || !r4Rect((__bridge AXUIElementRef)selected[@"element"],&bounds,NULL)) {
+                        report[@"reason"]=@"scrolledViewportUnconfirmed";selected=nil;break;
+                    }
+                    if(!CGRectContainsRect(CGRectInset([container[@"viewport"] rectValue],-1,-1),bounds)) {
+                        NSMutableDictionary *clipped=[selected mutableCopy];clipped[@"offscreen"]=@YES;selected=clipped;
+                    }
+                }
+                if(selected && [selected[@"offscreen"] boolValue]) {
+                    report[@"scrollPreparation"]=scrolls;
+                    if(scrolls.count>=16){report[@"reason"]=@"scrollDiscoveryBudgetExhausted";selected=nil;break;}
+                    NSData *freshBytes=nil;r4ReadFile(configuration,&freshBytes);CGRect currentPanel=CGRectNull;
+                    if(![configBytes isEqual:freshBytes] || !r4HostSignature(host,output,nonce) ||
+                       !r4CGPanel(host,&currentPanel) || !r4SameFrame(frame,currentPanel) ||
+                       !r4MapsToPanel(panel,host,reader,nil) || !r4OperatorStillCurrent(config,host)) {
+                        report[@"reason"]=@"scrollContextChanged";selected=nil;break;
+                    }
+                    NSMutableDictionary *step=[@{@"identifier":selectedIdentifier} mutableCopy];[scrolls addObject:step];
+                    BOOL scrolled=r4ScrollButton(selected,panel,host,currentPanel,deadline,scrollState,step);
+                    selected=nil;
+                    if(!scrolled){report[@"reason"]=step[@"reason"] ?: @"scrollUnconfirmed";break;}
+                    // Re-enumerate the exact pinned semantic target. No retained
+                    // offscreen element can reach the single press below.
+                    pump(.06);continue;
+                }
                 if (selected && armFrames) {
                     // Keep the ordinary discovery deadline. Read the actual original control and reacquire it
                     // through all normal AX/CG/owner checks after the independent pre-input observation.
@@ -637,6 +790,15 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
                     }
                     BOOL validButton=r4Button((__bridge AXUIElementRef)selected[@"element"],panel,host,
                         [NSSet setWithObject:selectedIdentifier],freshFrame,NO,last);
+                    if(validButton && scrolls.count) {
+                        NSDictionary *container=r4ScrollContainer((__bridge AXUIElementRef)selected[@"element"],panel,host,freshFrame,deadline);
+                        CGRect bounds=CGRectNull;
+                        BOOL visible=container && r4Rect((__bridge AXUIElementRef)selected[@"element"],&bounds,NULL) &&
+                            CGRectContainsRect(CGRectInset([container[@"viewport"] rectValue],-1,-1),bounds);
+                        last[@"insideScrollViewport"]=@(visible);
+                        if(container)last[@"scrollViewport"]=r4Frame([container[@"viewport"] rectValue]);
+                        validButton=visible;
+                    }
                     BOOL sameParent=r4HostMatches(host);report[@"prePress"]=last;
                     if(!validButton || !sameParent) {
                         // A pre-press attribute read can be incomplete or refer to
