@@ -5,6 +5,16 @@ private struct OriginalSplitMenus {
     let bar: AXUIElement, windowItem: AXUIElement, windowMenu: AXUIElement
     let fullItem: AXUIElement, fullMenu: AXUIElement, left: AXUIElement
 
+    static func title(_ item: AXUIElement, name: String, record: ((String, Any) -> Void)?) -> String? {
+        record?("initialReadBoundary", name)
+        var raw: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(item, kAXTitleAttribute as CFString, &raw)
+        record?(name + "Read", status.rawValue)
+        let title = status == .success ? raw as? String : nil
+        record?(name + "Present", title?.isEmpty == false)
+        return title?.isEmpty == false ? title : nil
+    }
+
     static func match(root: AXUIElement, left: AXUIElement, pid: pid_t, record: ((String, Any) -> Void)? = nil) -> Self? {
         func exact(_ item: AXUIElement, _ role: String) -> Bool {
             var owner: pid_t = 0
@@ -12,6 +22,7 @@ private struct OriginalSplitMenus {
                 value(item, kAXRoleAttribute) as? String == role
         }
         func parent(_ item: AXUIElement, role: String, name: String) -> AXUIElement? {
+            record?("initialReadBoundary", name + "Parent")
             var raw: CFTypeRef?
             let status = AXUIElementCopyAttributeValue(item, kAXParentAttribute as CFString, &raw)
             record?(name + "ParentError", status.rawValue)
@@ -19,25 +30,36 @@ private struct OriginalSplitMenus {
             let parent = raw as! AXUIElement
             let originalRole = exact(parent, role)
             record?(name + "OriginalOwnerAndRole", originalRole)
-            guard originalRole, let children = value(parent, kAXChildrenAttribute) as? [AXUIElement] else { return nil }
+            guard originalRole else { return nil }
+            record?("initialReadBoundary", name + "Children")
+            raw = nil
+            let childrenStatus = AXUIElementCopyAttributeValue(parent, kAXChildrenAttribute as CFString, &raw)
+            record?(name + "ChildrenRead", childrenStatus.rawValue)
+            guard childrenStatus == .success, let children = raw as? [AXUIElement] else { return nil }
             record?(name + "Children", children.count)
             guard children.count <= 128 else { return nil }
             let matches = children.filter { CFEqual($0, item) }.count
             record?(name + "OriginalChildCount", matches)
             return matches == 1 ? parent : nil
         }
+        record?("initialReadBoundary", "leftOwnerAndRole")
         guard exact(left, kAXMenuItemRole),
               let fullMenu = parent(left, role: kAXMenuRole, name: "fullMenu"),
               let fullItem = parent(fullMenu, role: kAXMenuItemRole, name: "fullItem"),
-              let name = value(fullItem, kAXTitleAttribute) as? String,
+              let name = title(fullItem, name: "fullTitle", record: record),
               name.localizedCaseInsensitiveContains("full screen") || name.contains("全屏"),
               let windowMenu = parent(fullItem, role: kAXMenuRole, name: "windowMenu"),
               let windowItem = parent(windowMenu, role: kAXMenuBarItemRole, name: "windowItem"),
-              let windowTitle = value(windowItem, kAXTitleAttribute) as? String,
+              let windowTitle = title(windowItem, name: "windowTitle", record: record),
               ["Window", "窗口", "視窗"].contains(windowTitle),
-              let bar = parent(windowItem, role: kAXMenuBarRole, name: "bar"),
-              let raw = value(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID(),
-              CFEqual(raw, bar) else { return nil }
+              let bar = parent(windowItem, role: kAXMenuBarRole, name: "bar") else { return nil }
+        record?("initialReadBoundary", "rootMenuBar")
+        var raw: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(root, kAXMenuBarAttribute as CFString, &raw)
+        record?("rootMenuBarRead", status.rawValue)
+        let matches = status == .success && raw.map { CFGetTypeID($0) == AXUIElementGetTypeID() && CFEqual($0, bar) } == true
+        record?("rootMenuBarOriginalMatches", matches)
+        guard matches else { return nil }
         return Self(pid: pid, bar: bar, windowItem: windowItem, windowMenu: windowMenu,
                     fullItem: fullItem, fullMenu: fullMenu, left: left)
     }
@@ -150,12 +172,54 @@ private final class SplitMenuWatch {
     init?(root: AXUIElement, source: AXUIElement, left: AXUIElement, pid: pid_t, birth: UInt64,
           record: @escaping (String, Any) -> Void) {
         guard let menus = OriginalSplitMenus.match(root: root, left: left, pid: pid, record: record) else { return nil }
-        guard let windowTitle = value(menus.windowItem, kAXTitleAttribute) as? String, !windowTitle.isEmpty,
-              let fullTitle = value(menus.fullItem, kAXTitleAttribute) as? String, !fullTitle.isEmpty,
-              let leftTitle = value(menus.left, kAXTitleAttribute) as? String, !leftTitle.isEmpty else { return nil }
+        guard let windowTitle = OriginalSplitMenus.title(menus.windowItem, name: "retainedWindowTitle", record: record),
+              let fullTitle = OriginalSplitMenus.title(menus.fullItem, name: "retainedFullTitle", record: record),
+              let leftTitle = OriginalSplitMenus.title(menus.left, name: "retainedLeftTitle", record: record) else { return nil }
         self.windowTitle = windowTitle; self.fullTitle = fullTitle; self.leftTitle = leftTitle
         self.initial = menus; self.menus = menus; self.root = root
         watch = SplitMenuWatch(root: root, source: source, menus: menus, birth: birth)
+    }
+
+    /// Initial AX reads can briefly omit a known menu bar or title. Retry only
+    /// the complete read, before any menu input, while its original scope holds.
+    static func prepare(root: AXUIElement, source: AXUIElement, left: AXUIElement, pid: pid_t, birth: UInt64,
+                        scope: () -> Bool, record: (Object) -> Void) async -> OriginalSplitMenuTracker? {
+        let began = ProcessInfo.processInfo.systemUptime, deadline = began + 0.4
+        for attempt in 1...3 {
+            var last: Object = ["initialReadAttempt": attempt, "initialReadBegan": began, "initialReadDeadline": deadline]
+            guard !Task.isCancelled, scope() else {
+                last["initialReadResult"] = "originalScopeUnavailableBeforeRead"
+                record(last)
+                return nil
+            }
+            let tracker = OriginalSplitMenuTracker(root: root, source: source, left: left, pid: pid, birth: birth) { last[$0] = $1 }
+            let sameScope = scope()
+            let ended = ProcessInfo.processInfo.systemUptime
+            last["initialReadEnded"] = ended
+            guard !Task.isCancelled, sameScope else {
+                tracker?.watch.stop()
+                last["initialReadResult"] = "originalScopeUnavailableAfterRead"
+                record(last)
+                return nil
+            }
+            let retry = tracker == nil && attempt < 3 && ended + 0.025 < deadline
+            last["initialReadResult"] = tracker != nil ? "matched" : (retry ? "retryingRead" : "readBudgetEnded")
+            record(last)
+            if let tracker { return tracker }
+            guard retry else { return nil }
+            do { try await Task.sleep(for: .milliseconds(25)) }
+            catch {
+                last["initialReadResult"] = "cancelledBeforeRetry"
+                record(last)
+                return nil
+            }
+            guard ProcessInfo.processInfo.systemUptime < deadline else {
+                last["initialReadResult"] = "readBudgetEnded"
+                record(last)
+                return nil
+            }
+        }
+        return nil
     }
 
     var receipt: Object { ["actions": attempts, "before": before, "latest": latest, "confirmedOpen": opened,

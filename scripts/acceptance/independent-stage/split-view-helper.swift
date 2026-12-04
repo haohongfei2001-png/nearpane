@@ -849,8 +849,8 @@ private final class OriginalPanelObservation: @unchecked Sendable {
                 return blocked("originalMenuReadTimeoutUnavailable")
             }
             var chain: Object = [:]
-            tracking = OriginalSplitMenuTracker(root: root, source: source, left: checked.0, pid: r.fixturePID,
-                                               birth: r.fixtureBirth) { chain[$0] = $1 }
+            tracking = await OriginalSplitMenuTracker.prepare(root: root, source: source, left: checked.0, pid: r.fixturePID,
+                                                              birth: r.fixtureBirth, scope: sameMenuScope) { chain = $0 }
             result["originalMenuChain"] = chain
             result["menuOwnerPID"] = r.fixturePID
             result["menuOwnerBirth"] = r.fixtureBirth
