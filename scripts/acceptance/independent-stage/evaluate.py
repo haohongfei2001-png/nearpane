@@ -213,6 +213,44 @@ def split_inventory_status(before, after, nonce, desktop):
     return "PASS" if first[2] == last[2] else "FAIL"
 
 
+def original_selection_readbacks(reads, enrolled, held, home, pressed, confirmed):
+    """Validate the Host's two physical samples, whose verdict lives in their fields."""
+    try:
+        if len(reads) != 2 or len(enrolled) != 3 or len(held) != 2:
+            return False
+        source = enrolled[0]
+        expected = {(source["pid"], source["number"]): (home, True)}
+        for window, lease in zip(enrolled[1:], held):
+            if ((lease["pid"], lease["birth"], lease["window"]) != (window["pid"], window["birth"], window["number"])
+                    or type(lease["space"]) is not int or lease["space"] <= 0 or lease["space"] == home):
+                return False
+            expected[(window["pid"], window["number"])] = (lease["space"], False)
+        if len(expected) != 3:
+            return False
+        times = [pressed]
+        for sample in reads:
+            times.extend(sample[key] for key in ("readStart", "readEnd", "received", "uptime"))
+            focus, windows = sample["focus"], sample["windows"]
+            if (sample.get("verified", True) is not True or len(windows) != 3
+                    or {(row["pid"], row["number"]) for row in windows} != expected.keys()
+                    or any(focus[key] is not True for key in ("required", "verified", "frontUnchanged", "focusedElementTypeConfirmed"))
+                    or any(focus[key] != source["pid"] for key in ("expectedPID", "frontPIDBefore", "frontPID"))
+                    or any(focus[key] != source["number"] for key in ("expectedWindow", "focusedWindow"))
+                    or any(type(focus[key]) is not int or focus[key] != 0 for key in
+                           ("rootTimeoutSetError", "focusedWindowRead", "focusedTimeoutSetError"))):
+                return False
+            for row in windows:
+                space, visible = expected[(row["pid"], row["number"])]
+                if ("failure" in row or type(row["space"]) is not int or row["space"] != space or row["home"] != home
+                        or row["onScreen"] is not visible or row["homeRequired"] is not visible
+                        or any(row[key] is not True for key in ("visibilityMatched", "framePreserved", "frameRequired"))):
+                    return False
+        times.append(confirmed)
+        return all(type(t) in (int, float) and math.isfinite(t) and t > 0 for t in times) and times == sorted(times)
+    except (AttributeError, KeyError, TypeError, ValueError, IndexError):
+        return False
+
+
 def host_split_observed(engine, config, product, fixture_cleanup, desktop, inventory_before=None, inventory_after=None):
     """The original product selection, native pair, and independent return must all belong to this run."""
     try:
@@ -243,12 +281,15 @@ def host_split_observed(engine, config, product, fixture_cleanup, desktop, inven
         if (press["route"] != "externalAXPress" or press["newSelection"] is not True
                 or any(e["step"] != "beforeNativeSplitView" or e["window"] != source["number"] or e["selection"] != press["selection"]
                        for e in (press, confirmed, settled)) or settled["exactMember"] is not True
-                or len(confirmed["observations"]) != 2 or any(read["verified"] is not True for read in confirmed["observations"])):
+                or len(confirmed["observations"]) != 2):
             return False
         held = split["heldBeforeMenu"]
         if len(held) != 2 or any((row["pid"], row["birth"], row["window"]) != (w["pid"], w["birth"], w["number"])
                 or row["home"] != engine["ordinaryHome"] or row["space"] <= 0 or row["space"] == row["home"]
                 for row, w in zip(held, (sibling, peer))):
+            return False
+        if not original_selection_readbacks(confirmed["observations"], engine["enrolledWindows"], held,
+                                           engine["ordinaryHome"], press["inputUptime"], confirmed["uptime"]):
             return False
         pair, tile = split["pair"], split["tile"]
         samples = split["splitObservations"]

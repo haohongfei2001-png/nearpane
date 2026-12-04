@@ -1,0 +1,152 @@
+{
+  "sourceRun": 47415937203,
+  "artifactSHA256": "231ac7ac5aa0870fe8df89ceeca87b4fe59c8b60146019035be81738a631f730",
+  "enrolled": [
+    {
+      "pid": 2564,
+      "birth": 1796415460200535,
+      "number": 52
+    },
+    {
+      "pid": 2564,
+      "birth": 1796415460200535,
+      "number": 54
+    },
+    {
+      "pid": 2573,
+      "birth": 1796415461690096,
+      "number": 55
+    }
+  ],
+  "held": [
+    {
+      "pid": 2564,
+      "birth": 1796415460200535,
+      "window": 54,
+      "home": 12,
+      "space": 14
+    },
+    {
+      "pid": 2573,
+      "birth": 1796415461690096,
+      "window": 55,
+      "home": 12,
+      "space": 15
+    }
+  ],
+  "home": 12,
+  "pressed": 214.84169925,
+  "confirmed": 217.05128425,
+  "reads": [
+    {
+      "focus": {
+        "expectedPID": 2564,
+        "expectedWindow": 52,
+        "focusedElementTypeConfirmed": true,
+        "focusedTimeoutSetError": 0,
+        "focusedWindow": 52,
+        "focusedWindowRead": 0,
+        "frontPID": 2564,
+        "frontPIDBefore": 2564,
+        "frontUnchanged": true,
+        "required": true,
+        "rootTimeoutSetError": 0,
+        "verified": true
+      },
+      "readEnd": 216.93037441666667,
+      "readStart": 216.92688483333333,
+      "received": 216.93041841666667,
+      "uptime": 216.93041841666667,
+      "windows": [
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 52,
+          "onScreen": true,
+          "pid": 2564,
+          "space": 12,
+          "visibilityMatched": true
+        },
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": false,
+          "number": 54,
+          "onScreen": false,
+          "pid": 2564,
+          "space": 14,
+          "visibilityMatched": true
+        },
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": false,
+          "number": 55,
+          "onScreen": false,
+          "pid": 2573,
+          "space": 15,
+          "visibilityMatched": true
+        }
+      ]
+    },
+    {
+      "focus": {
+        "expectedPID": 2564,
+        "expectedWindow": 52,
+        "focusedElementTypeConfirmed": true,
+        "focusedTimeoutSetError": 0,
+        "focusedWindow": 52,
+        "focusedWindowRead": 0,
+        "frontPID": 2564,
+        "frontPIDBefore": 2564,
+        "frontUnchanged": true,
+        "required": true,
+        "rootTimeoutSetError": 0,
+        "verified": true
+      },
+      "readEnd": 217.04678583333336,
+      "readStart": 217.0426725416667,
+      "received": 217.051045625,
+      "uptime": 217.051045625,
+      "windows": [
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 52,
+          "onScreen": true,
+          "pid": 2564,
+          "space": 12,
+          "visibilityMatched": true
+        },
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": false,
+          "number": 54,
+          "onScreen": false,
+          "pid": 2564,
+          "space": 14,
+          "visibilityMatched": true
+        },
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": false,
+          "number": 55,
+          "onScreen": false,
+          "pid": 2573,
+          "space": 15,
+          "visibilityMatched": true
+        }
+      ]
+    }
+  ]
+}

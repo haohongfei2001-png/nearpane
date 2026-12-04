@@ -1,7 +1,9 @@
 import copy
+import json
 import unittest
+from pathlib import Path
 
-from evaluate import original_menu_tracked, host_split_observed, lifecycle_baseline_verified, split_inventory_status
+from evaluate import original_menu_tracked, original_selection_readbacks, host_split_observed, lifecycle_baseline_verified, split_inventory_status
 
 
 class ProductLifecycleBaselineTests(unittest.TestCase):
@@ -83,6 +85,31 @@ class ProductLifecycleBaselineTests(unittest.TestCase):
         self.assertEqual(verdict(unstable), "UNKNOWN")
         self.assertEqual(verdict(after, None), "UNKNOWN")
 
+    def test_captured_cancel_selection_requires_real_nested_focus_frames_and_membership(self):
+        path = Path(__file__).with_name("testdata") / "native-split-cancel-47415937203-selection.json"
+        original = json.loads(path.read_text())
+        def verified(sample):
+            return original_selection_readbacks(*(sample[key] for key in
+                ("reads", "enrolled", "held", "home", "pressed", "confirmed")))
+        self.assertTrue(all("verified" not in row for row in original["reads"]))
+        self.assertTrue(verified(original))
+        for keys, value in [(("reads", 0, "focus", "focusedWindow"), 54),
+                            (("reads", 0, "focus", "focusedWindowRead"), False),
+                            (("reads", 1, "windows", 0, "pid"), 2573),
+                            (("reads", 1, "windows", 1, "space"), 12),
+                            (("reads", 1, "windows", 1, "onScreen"), True),
+                            (("reads", 1, "windows", 0, "framePreserved"), False),
+                            (("reads", 1, "readStart"), original["reads"][0]["readStart"]),
+                            (("reads", 1, "windows"), []),
+                            (("reads",), [{"verified": True}, {"verified": True}])]:
+            with self.subTest(field=keys):
+                changed = copy.deepcopy(original)
+                leaf = changed
+                for key in keys[:-1]:
+                    leaf = leaf[key]
+                leaf[keys[-1]] = value
+                self.assertFalse(verified(changed))
+
     def test_host_split_needs_a_real_r4_choice_hidden_companions_native_divider_and_independent_cleanup(self):
         choice = dict(step="beforeNativeSplitView", window=10, selection="choice")
         pair = dict(issued=True, originalDividerConfirmed=True)
@@ -91,11 +118,19 @@ class ProductLifecycleBaselineTests(unittest.TestCase):
                      inactiveWindowsHandedBack=True, sameNativeSpaceAndSplitGeometry=True, nativeFullScreenSpace=22,
                      splitObservations=[dict(space=22, windows=[10,11]) for _ in range(2)],
                      sourceReturnBeforeOwnerFocus=[{},{}], returnObservations=[{},{}])
+        def selection_read(t):
+            rows = [dict(pid=w["pid"], number=w["number"], home=7, space=space, onScreen=i == 0,
+                         homeRequired=i == 0, visibilityMatched=True, framePreserved=True, frameRequired=True)
+                    for i, (w, space) in enumerate(zip(self.engine["enrolledWindows"], (7, 14, 15)))]
+            focus = dict(required=True, verified=True, frontUnchanged=True, focusedElementTypeConfirmed=True,
+                         expectedPID=41, frontPIDBefore=41, frontPID=41, expectedWindow=10, focusedWindow=10,
+                         rootTimeoutSetError=0, focusedWindowRead=0, focusedTimeoutSetError=0)
+            return dict(readStart=t, readEnd=t + .01, received=t + .02, uptime=t + .02, windows=rows, focus=focus)
         p = dict(status="NATIVE_SPLIT_HOST_RETURNED", productScenario="nativeSplitHost", purpose="product", nonce="fixture",
                  hostExit=0, qualificationGranted=False, cleanup=True, foreignWindowReadback=True, fullScreenSplitView="PASS",
                  actualR4Inputs=1, independentWorkersAndHomeReturned=True, shutdownReturnReadback=dict(confirmed=True, observations=[{},{}]),
-                 events=[dict(choice,phase="R4AccessibilityButton",route="externalAXPress",newSelection=True),
-                         dict(choice,phase="R4SwitchConfirmed",observations=[{"verified":True},{"verified":True}]),
+                 events=[dict(choice,phase="R4AccessibilityButton",route="externalAXPress",newSelection=True,inputUptime=1),
+                         dict(choice,phase="R4SwitchConfirmed",uptime=4,observations=[selection_read(2),selection_read(3)]),
                          dict(choice,phase="R4SelectionSettled",exactMember=True),split])
         cleanup=[dict(command="ownedWindowQuit",exit=0) for _ in range(2)]
         desktop=dict(status="READY",cleanup=True,current=1,originalCurrent=1)
