@@ -549,7 +549,7 @@ public struct StageGroupWindow: Equatable, Sendable {
         try commit(next)
     }
 
-    public func detach(_ window: StageGroupWindow, from expectedGroup: UUID? = nil) throws {
+    public func detach(_ window: StageGroupWindow, from expectedGroup: UUID? = nil, keepingLayout: Bool = false) throws {
         guard bindings[window.identity] == window.lifetime else { throw StageGroupError.staleBinding }
         var next = directory
         guard let d = next.displays.firstIndex(where: { $0.id == window.display }),
@@ -563,10 +563,13 @@ public struct StageGroupWindow: Equatable, Sendable {
         var member = next.displays[d].groups[g].members.remove(at: m)
         if let measured = window.layout { member.layout = measured }
         next.displays[d].groups[g].verifiedActive = nil
-        next.displays[d].groups[g].needsAutomaticLayout = true
+        // A native yellow action changes visibility, not the user's geometry.
+        // Explicit group editing keeps its normal first-layout behavior.
+        next.displays[d].groups[g].needsAutomaticLayout = !keepingLayout
         if next.displays[d].groups[g].selectedMember == member.id { next.displays[d].groups[g].selectedMember = nil }
         if next.displays[d].activeGroup == next.displays[d].groups[g].id { next.displays[d].activeGroup = nil }
-        next.displays[d].groups.insert(.init(id: UUID(), members: [member], nativeSpace: window.nativeSpace, needsAutomaticLayout: true), at: g + 1)
+        next.displays[d].groups.insert(.init(id: UUID(), members: [member], nativeSpace: window.nativeSpace,
+                                            needsAutomaticLayout: !keepingLayout), at: g + 1)
         try commit(next)
     }
 

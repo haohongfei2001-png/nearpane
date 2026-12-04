@@ -603,7 +603,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
             }
             if existing.members.count > 1 {
                 try store.detach(.init(display:scope.display, identity:window, lifetime:before.lifetime,
-                    layout:layout, nativeSpace:scope.nativeSpace), from:existing.id)
+                    layout:layout, nativeSpace:scope.nativeSpace), from:existing.id, keepingLayout: true)
             }
             guard let group = store.groups(in:scope).first(where: { $0.members.contains { $0.windowHint == window } }),
                   let member = group.members.first(where: { $0.windowHint == window }), member.id == oldMember.id else {

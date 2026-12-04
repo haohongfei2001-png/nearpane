@@ -44,6 +44,7 @@ import Testing
         let split = store.groups(in: scope)
         #expect(split.count == 2 && split[0].name == pair.name && split[1].name == nil)
         #expect(split[1].members == [pair.members[1]])
+        #expect(split.allSatisfy { $0.needsAutomaticLayout == true })
         try store.rename(split[0], in: scope, to: "  ")
         #expect(StageGroupStore(profile: profile).groups(in: scope).first?.name == nil)
     }

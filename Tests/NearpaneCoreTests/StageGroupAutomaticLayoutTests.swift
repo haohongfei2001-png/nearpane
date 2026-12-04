@@ -170,6 +170,44 @@ struct StageGroupAutomaticLayoutTests {
         #expect(store.groups(in: runtime.scope)[0].members[0].layout == StageGroupWindow.relativeFrame(manual, in: layoutWork))
     }
 
+    @Test func nativeMinimizationPreservesTheManualFramesOfBothResultingGroups() async throws {
+        let (profile, store, coordinator, runtime) = try fixture()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let groups = store.groups(in: runtime.scope), first = groups[0].members[0], second = groups[1].members[0]
+        func live(_ member: StageGroupDirectory.Member) throws -> StageGroupWindow {
+            let state = try #require(runtime.windows[member.windowHint])
+            return .init(display: runtime.scope.display, identity: state.window, lifetime: state.lifetime,
+                layout: StageGroupWindow.relativeFrame(state.frame, in: layoutWork), nativeSpace: runtime.scope.nativeSpace)
+        }
+        try store.join(live(second), to: live(first))
+        try await coordinator.activate(groups[0].id, member: first.id, in: runtime.scope, consent: true, session: runtime)
+        let firstManual = SurfaceRect(x: 110, y: 70, width: 530, height: 460)
+        let secondManual = SurfaceRect(x: 670, y: 170, width: 450, height: 520)
+        runtime.windows[first.windowHint]?.frame = firstManual
+        runtime.windows[second.windowHint]?.frame = secondManual
+        let layoutReads = runtime.layoutReads
+        runtime.writes.removeAll()
+
+        // AppKit has performed the yellow action and focused the remaining
+        // original. Exercise the same retirement used by the native observer.
+        runtime.windows[first.windowHint]?.visibility = .minimized
+        runtime.focus = second.windowHint
+        try await coordinator.retireMinimized(first.windowHint, in: runtime.scope, session: runtime, current: { true })
+        let detached = try #require(store.groups(in: runtime.scope).first { $0.id != groups[0].id })
+        #expect(detached.members.map(\.windowHint) == [first.windowHint])
+        #expect(runtime.windows[first.windowHint]?.visibility == .stageSpace)
+        #expect(runtime.windows[second.windowHint]?.frame == secondManual)
+
+        try await coordinator.activate(detached.id, member: first.id, in: runtime.scope, consent: true, session: runtime)
+        #expect(runtime.windows[first.windowHint]?.visibility == .visible)
+        #expect(runtime.windows[first.windowHint]?.frame == firstManual && runtime.focus == first.windowHint)
+        try await coordinator.activate(groups[0].id, member: second.id, in: runtime.scope, consent: true, session: runtime)
+        #expect(runtime.windows[second.windowHint]?.visibility == .visible)
+        #expect(runtime.windows[second.windowHint]?.frame == secondManual && runtime.focus == second.windowHint)
+        #expect(runtime.layoutReads == layoutReads)
+        #expect(!runtime.writes.contains { if case .place = $0.0 { return true }; return false })
+    }
+
     @Test func transientSizingMissDoesNotRejectSelectionAndCanRetryLater() async throws {
         let (profile, store, coordinator, runtime) = try fixture()
         defer { try? FileManager.default.removeItem(at: profile) }
