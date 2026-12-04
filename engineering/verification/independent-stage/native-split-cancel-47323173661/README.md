@@ -5,6 +5,7 @@
 | 项目 | 结果 | 实际观测 |
 | --- | --- | --- |
 | 识别原半屏、原选择器和原生 Space | PASS | source 51、sibling 53 同属原 PID 3204、birth 1796382912728749，原普通桌面 12。两次请求独立确认原 divider 82 和 Space 16，关联原 tile 的 nonce、窗口号、进程和时间。 |
+| 检查普通侧栏是否持续撤下 | FAIL | 同一显示器 (0, 0, 1024, 768) 上，原 Host 面板 68 在 238.041830 读到 clear，238.229447 再次相交。交集高度从 20 变为 184、20、376，原 51 的成员始终为 `[20,16]`。240.564444 至 244.274691 的 20 次原半屏采样均读到原生 Space 16、面板 68 可见及在屏、alpha=1，实际交集 (778, 35, 240, 376)。其中前 19 次产品快照标记 `snapshotFresh=false`，最后一次 `appKitPanelVisible=false` 且 `demandBlocked=true`，WindowServer 此时仍报可见。244.542721 开始的 pair 以及之后的 cancelPicker 采样才均为 clear。 |
 | 取消动作与普通全屏保护 | PASS | 强制取消的夹具拒绝配对输入。确认原分隔/来源后于 uptime 245.155905–245.162431 向选择器发送 Escape。route 为 `originalChooser`，`exitRequests=[]`，无全屏切换。 |
 | 取消后原窗回家 | PASS | 245.531888 与 245.619976 两次确认原 AX 对象、AXFullScreen=false/error0、原 frame、在屏及原普通桌面 12。末次外部检查也核实 51、53、54 的原身份、原 frame 和双向归属。 |
 | 恢复后宿主后续状态 | FAIL | `sourceReturnBeforeOwnerFocus=[]`、`ownerFocusCommandIssued=false`、`returnObservations=[]`。Host 收尾两读成功，专项要求的原调度组恢复证据缺失。 |
