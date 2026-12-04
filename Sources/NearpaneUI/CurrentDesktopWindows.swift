@@ -795,6 +795,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         var metadata: StageMetadataReadScope
         let identity: ReadIdentity, snapshot: DesktopSnapshot
         let selection: NativeSidebarNavigation.R4DisplayStamp?
+        let confirmedAt: TimeInterval
         var awaitingNextScope = false, inherited = false
     }
     @ObservationIgnored private var directoryBoundary: ClosingDirectory?
@@ -834,11 +835,16 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
 
     func retainClosingDirectory(_ value: DesktopSnapshot, within metadata: StageMetadataReadScope) -> DirectoryBoundary? {
         directoryBoundary = nil
-        guard let identity = latestReadIdentity, identity.producer != nil,
-              directoryBoundaryIsCurrent(value, identity: identity, within: metadata) else { return nil }
+        guard let identity = latestReadIdentity, identity.producer != nil else { return nil }
         let token = DirectoryBoundary(id: UUID())
         let selection = latestSelectionRead?.identity == identity ? latestSelectionRead?.stamp : nil
-        directoryBoundary = .init(token: token, metadata: metadata, identity: identity, snapshot: value, selection: selection)
+        // The Witness calls this only after its complete physical, closing and
+        // focus validation. Bound the following unobserved gap, not time spent
+        // completing that proof. The native sample retains its original age.
+        let closing = ClosingDirectory(token: token, metadata: metadata, identity: identity, snapshot: value,
+            selection: selection, confirmedAt: directoryBoundaryClock?() ?? ProcessInfo.processInfo.systemUptime)
+        guard directoryBoundaryIsCurrent(closing, within: metadata) else { return nil }
+        directoryBoundary = closing
         return token
     }
 
@@ -847,7 +853,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         directoryBoundary = nil
         guard let closing, closing.token == token, closing.metadata == metadata,
               !closing.awaitingNextScope, !closing.inherited || directorySelectionIsCurrent(closing),
-              directoryBoundaryIsCurrent(closing.snapshot, identity: closing.identity, within: metadata) else { return nil }
+              directoryBoundaryIsCurrent(closing, within: metadata) else { return nil }
         return closing.snapshot
     }
 
@@ -859,13 +865,13 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             navigation.isActiveR4DisplayStamp(stamp) && navigation.isCurrent(stamp.job)
     }
 
-    private func directoryBoundaryIsCurrent(_ value: DesktopSnapshot, identity: ReadIdentity,
-        within metadata: StageMetadataReadScope) -> Bool {
+    private func directoryBoundaryIsCurrent(_ closing: ClosingDirectory, within metadata: StageMetadataReadScope) -> Bool {
         (metadata.purpose == .hide || metadata.purpose == .show || metadata.purpose == .focusConfirmation) &&
-            hasMetadataReadScope(metadata) && directorySnapshotIsCurrent(value, identity: identity)
+            hasMetadataReadScope(metadata) && directorySnapshotIsCurrent(closing)
     }
 
-    private func directorySnapshotIsCurrent(_ value: DesktopSnapshot, identity: ReadIdentity) -> Bool {
+    private func directorySnapshotIsCurrent(_ closing: ClosingDirectory) -> Bool {
+        let value = closing.snapshot, identity = closing.identity
         let now = directoryBoundaryClock?() ?? ProcessInfo.processInfo.systemUptime
         guard !Task.isCancelled, events != nil, observationRequested, sessionAvailable(),
               pending == nil, admittedObserver == nil, managementPendingReadID == nil,
@@ -873,8 +879,9 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
               managementSnapshot == value, value.sessionID == session, value.revision == revision,
               value.isStructurallyValid, value.topologyConsistent, let native = value.native,
               native.catalogComplete == true, !native.windowLimitReached,
-              native.endedUptime.isFinite, now.isFinite,
-              now >= native.endedUptime, now - native.endedUptime <= 0.1 else { return false }
+              native.endedUptime.isFinite, now.isFinite, closing.confirmedAt.isFinite,
+              value.nativeIsFresh(now: .now, uptime: now),
+              now >= closing.confirmedAt, now - closing.confirmedAt <= 0.1 else { return false }
         return true
     }
 
@@ -1093,7 +1100,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         // It is never held across a wait for another reservation or producer.
         if var closing = directoryBoundary, closing.awaitingNextScope, metadataReservation == nil,
            scope != closing.metadata, scope.purpose == .hide || scope.purpose == .show,
-           directorySelectionIsCurrent(closing), directorySnapshotIsCurrent(closing.snapshot, identity: closing.identity) {
+           directorySelectionIsCurrent(closing), directorySnapshotIsCurrent(closing) {
             closing.metadata = scope; closing.awaitingNextScope = false; closing.inherited = true
             directoryBoundary = closing
         } else { directoryBoundary = nil }
@@ -1135,7 +1142,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         if var closing = directoryBoundary, closing.metadata == scope {
             if closing.token == token, !closing.awaitingNextScope, !closing.inherited,
                directorySelectionIsCurrent(closing),
-               directoryBoundaryIsCurrent(closing.snapshot, identity: closing.identity, within: scope) {
+               directoryBoundaryIsCurrent(closing, within: scope) {
                 closing.awaitingNextScope = true; directoryBoundary = closing; handedOff = true
             } else { directoryBoundary = nil }
         }

@@ -52,7 +52,7 @@ import Testing
         // The fixture tests identity/reservation changes, not the concurrent
         // suite's MainActor scheduling delay. Pin this sample's boundary age;
         // the age/future cases explicitly replace this clock and still exercise
-        // the production 100 ms limit.
+        // the production 100 ms interval after completed confirmation.
         let boundaryNow = try #require(sample.native?.endedUptime) + 0.01
         feed.directoryBoundaryClock = { boundaryNow }
         return sample
@@ -150,6 +150,70 @@ import Testing
         #expect(harness.reads == before + 1 && freshClosing.revision > closing.revision)
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: [0.075, 0.15])
+    func closingValidationDoesNotConsumeTheAdjacentHandoffInterval(_ validationSeconds: Double) async throws {
+        let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: .hide)
+        let next = StageMetadataReadScope(purpose: .show)
+        defer { harness.feed.endMetadataReadScope(next); harness.finish(first) }
+        try await harness.start(first, selection: true)
+        let closing = try await harness.sample(first)
+        let nativeEnd = try #require(closing.native?.endedUptime)
+        var now = nativeEnd + validationSeconds
+        harness.feed.directoryBoundaryClock = { now }
+        let token = try #require(harness.feed.retainClosingDirectory(closing, within: first))
+        #expect(harness.feed.endMetadataReadScope(first, handingOff: token))
+        // The real 092 trace crossed nativeEnd + 100 ms after completing its
+        // closing validation, while the interval since confirmation was short.
+        now += 0.06
+        try await harness.feed.acquireMetadataReadScope(next, current: { true })
+        let before = harness.reads
+        let opening = harness.feed.consumeClosingDirectory(token, within: next)
+        #expect(opening == closing && harness.reads == before)
+        #expect(opening?.native?.endedUptime == nativeEnd)
+        #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
+        let freshClosing = try await harness.sample(next)
+        #expect(harness.reads == before + 1 && freshClosing.revision > closing.revision)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["end", "acquire", "consume", "futureConfirmation"])
+    func scopeChangesCannotRestartTheSameHundredMillisecondInterval(_ expiry: String) async throws {
+        let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: .hide)
+        let next = StageMetadataReadScope(purpose: .show)
+        defer { harness.feed.endMetadataReadScope(next); harness.finish(first) }
+        try await harness.start(first, selection: true)
+        let closing = try await harness.sample(first)
+        let confirmedAt = try #require(closing.native?.endedUptime) + 0.15
+        var now = confirmedAt
+        harness.feed.directoryBoundaryClock = { now }
+        let token = try #require(harness.feed.retainClosingDirectory(closing, within: first))
+        if expiry == "end" { now = confirmedAt + 0.101 }
+        #expect(harness.feed.endMetadataReadScope(first, handingOff: token) == (expiry != "end"))
+        if expiry == "acquire" { now = confirmedAt + 0.101 }
+        try await harness.feed.acquireMetadataReadScope(next, current: { true })
+        if expiry == "consume" { now = confirmedAt + 0.101 }
+        if expiry == "futureConfirmation" { now = confirmedAt - 0.001 }
+        #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
+        now = confirmedAt + 0.01
+        #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func aRecentConfirmationCannotRefreshExpiredNativeEvidence(expiredAtConfirmation: Bool) async throws {
+        let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: .hide)
+        defer { harness.finish(scope) }
+        try await harness.start(scope)
+        let closing = try await harness.sample(scope)
+        let nativeEnd = try #require(closing.native?.endedUptime)
+        var now = nativeEnd + (expiredAtConfirmation ? 12.1 : 11.95)
+        harness.feed.directoryBoundaryClock = { now }
+        let token = harness.feed.retainClosingDirectory(closing, within: scope)
+        if expiredAtConfirmation { #expect(token == nil); return }
+        let retained = try #require(token)
+        now += 0.08 // Under 100 ms since confirmation, but past the native lifetime.
+        #expect(harness.feed.consumeClosingDirectory(retained, within: scope) == nil)
+        #expect(closing.native?.endedUptime == nativeEnd)
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: ["noChoice", "newClick", "noOffer"])
     func closingAReservationDoesNotNormallyPreserveItsDirectory(_ change: String) async throws {
         let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: .hide)
@@ -180,7 +244,8 @@ import Testing
         switch change {
         case "age", "future":
             let end = try #require(closing.native?.endedUptime)
-            harness.feed.directoryBoundaryClock = { end + (change == "age" ? 0.101 : -0.01) }
+            // sample() pins confirmation at nativeEnd + 10 ms.
+            harness.feed.directoryBoundaryClock = { end + (change == "age" ? 0.111 : -0.01) }
         case "newClick": _ = try harness.select()
         case "jobEnded":
             harness.endSelection()
