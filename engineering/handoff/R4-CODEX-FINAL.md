@@ -10,6 +10,8 @@
 
 **修复后已实测侧栏撤下，第二窗仍不可配对。** 47322740984 从原 Host 面板 67 选中窗 50，系统接受原 Window → Full Screen → Left。面板原来与 1024×768 显示器的交集为 [778,35,240,568]。源窗进入新 type-4 Space 16 的转场中仍见面板，最后一次交集在 uptime 116.209530。产品在 116.266913 确认选择器，首次实屏读空在 116.305174；到 118.820166 取消输入前，26 次读回均无屏幕覆盖。最大连续读回间隔 143.242 ms。这次缺目录的时间均在观测到的持续隐藏区间之外。原同伴 52 在 Left 投送和 +500 ms 仍在 hidden 14；原 worker 在 Left 后约 897 ms 才双确认归还。选择器的右侧未显示它的可命中投影。验收器拒绝配对，按本次 nonce、原半屏凭据和分隔窗 83 取消，未请求普通全屏切换。三窗、原 frame、worker、夹具与桌面清册均归还。独立取消结果另记。[工件及哈希](../verification/independent-stage/native-split-host-47322740984/README.md) · [屏幕交集与取样边界](../verification/independent-stage/native-split-host-47322740984/panel-readback.json)
 
+**独立取消作业复现侧栏回盖，`be4454f8` 稳定性 FAIL。** 47323173661 使用新的 nonce 和测试桌面。Dock 读数短暂为 unknown 后，面板 68 先退出再重新出现在屏上。20 次原窗 51 半屏读数中均见面板有实际交集 [778,35,240,376]，末次 AppKit 已报告隐藏而 WindowServer 仍为 onscreen。原生取消绑定原 fixture 进程的 PID/birth、窗 51/53、分隔窗 82、Space 16 和原 tile，双读后投送 Escape，普通全屏切换请求为 0。窗 51 的取消归还双读通过，最终原三窗均回 home 12，原 frame、身份、可见性和双向归属均得到实读。两个 worker 均退出。作业仍为 FAIL，独立读取的全类型原清册为 [1,4,5,6,7,8,10,11,12]，最后三次均多出空的 type-3 Space 21。CI 将借用的普通桌面 12 撤销并回到 1，但此后只读了 managed 目录，21 的最终状态 UNKNOWN。按停止规则，此后没有派发任何桌面作业。完整配对、拆分及同次三窗和全清册归还仍为 NOT RUN。[取消原件与运行身份](../verification/independent-stage/native-split-cancel-47323173661/README.md) · [20 次半屏读数与遮挡变化](../verification/independent-stage/native-split-cancel-47323173661/panel-readback.json)
+
 ## 12 月 4 日接续
 
 原 PR #16 仍为 Draft，开工时 HEAD 为 `a5a81af0`。main 已到 `3aacecfc`，已含 PR #27、#40 和 #42。开工提交和 main 分别有 494、129 个对方未含提交。以 main 上 12 月 4 日的宪章和设计裁决为准，R4 功能资格通过后再合入更新的宿主。
