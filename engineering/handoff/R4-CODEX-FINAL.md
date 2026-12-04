@@ -12,6 +12,10 @@
 
 **独立取消作业复现侧栏回盖，`be4454f8` 稳定性 FAIL。** 47323173661 使用新的 nonce 和测试桌面。Dock 读数短暂为 unknown 后，面板 68 先退出再重新出现在屏上。20 次原窗 51 半屏读数中均见面板有实际交集 [778,35,240,376]，末次 AppKit 已报告隐藏而 WindowServer 仍为 onscreen。原生取消绑定原 fixture 进程的 PID/birth、窗 51/53、分隔窗 82、Space 16 和原 tile，双读后投送 Escape，普通全屏切换请求为 0。窗 51 的取消归还双读通过，最终原三窗均回 home 12，原 frame、身份、可见性和双向归属均得到实读。两个 worker 均退出。作业仍为 FAIL，独立读取的全类型原清册为 [1,4,5,6,7,8,10,11,12]，最后三次均多出空的 type-3 Space 21。CI 将借用的普通桌面 12 撤销并回到 1，但此后只读了 managed 目录，21 的最终状态 UNKNOWN。按停止规则，此后没有派发任何桌面作业。完整配对、拆分及同次三窗和全清册归还仍为 NOT RUN。[取消原件与运行身份](../verification/independent-stage/native-split-cancel-47323173661/README.md) · [20 次半屏读数与遮挡变化](../verification/independent-stage/native-split-cancel-47323173661/panel-readback.json)
 
+**停止写入后的修正。** 完整工程 Host 源码为 `ceefd385fa30a1970074264596efb62e2a038b42`。已知普通桌面的观察在 Dock AX 短暂缺读期间继续，只有完整目录能更新新出现的原生 Space。若 AppKit 已报隐藏且 WindowServer 仍确认原 Host 面板交屏，产品再次撤下该面板。原受管理前台窗口实际展开系统 Full Screen 左右选项时，Host 复核 PID/birth、原焦点与菜单接收者、原组身份和原桌面，随后通过原 worker 提前归还同伴。配对入口在确认同伴前后均要求 WindowServer 实屏无覆盖。后续外部夹具 `aee2488e` 在借用桌面前和归还后分别双读全类型 Space ID、类型和重复数。旧作业 47322740984 的全清册一致只覆盖借桌期间的产品前后，最终托管清理只读了 managed 桌面。
+
+该源码在隔离路径完整构建并通过 bundle 严格签名校验，11 项 Swift 定向测试和 12 项外部验收器回归均通过。工程 Host SHA-256 为 `579b72f5595c99c3337515a4088d312e39c1e161a2d2fd807b7d6a3ab1ae61df`。修正后产品真实桌面为 **NOT RUN / BLOCKED**；没有成功配对、同次拆分全归还或空 Space 21 来源证明。构建、验签和测试均未启动新 GUI Host。PR 继续 Draft，108 维持 HOLD。[修正版本、原始构建测试日志及 SHA-256 清单](../verification/independent-stage/native-split-fix-ceefd385/manifest.json)
+
 ## 12 月 4 日接续
 
 原 PR #16 仍为 Draft，开工时 HEAD 为 `a5a81af0`。main 已到 `3aacecfc`，已含 PR #27、#40 和 #42。开工提交和 main 分别有 494、129 个对方未含提交。以 main 上 12 月 4 日的宪章和设计裁决为准，R4 功能资格通过后再合入更新的宿主。
