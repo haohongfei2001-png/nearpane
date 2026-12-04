@@ -9,9 +9,10 @@ struct NativeSplitPickerPresentationTests {
 
     @MainActor @Test func earlyHandoffRequiresBothDifferentNativeTileCommands() {
         #expect(NativeSplitMenuHandoff.hasNativeTileChoices(["Left of Screen", "Right of Screen"]))
+        #expect(NativeSplitMenuHandoff.hasNativeTileChoices(["Left", "Right"]))
         #expect(NativeSplitMenuHandoff.hasNativeTileChoices(["Tile Window to Right of Screen", "Tile Window to Left of Screen"]))
         for titles: [String?] in [[], ["Left of Screen"], ["Left of Screen", nil],
-                                  ["Left of Screen", "Left of Screen"], ["Left", "Right"],
+                                  ["Left of Screen", "Left of Screen"], ["Left", "Right of Screen"],
                                   ["Full Screen", "Zoom"], ["Left of Screen", "Right of Screen", "Zoom"]] {
             #expect(!NativeSplitMenuHandoff.hasNativeTileChoices(titles))
         }

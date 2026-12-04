@@ -13,6 +13,7 @@ import NearpaneOrdinaryWindowRuntime
     struct Selection {
         let windowItem: AXUIElement
         let fullItem: AXUIElement
+        let submenu: AXUIElement
     }
     let selection: Selection
 
@@ -43,9 +44,12 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     static func hasNativeTileChoices(_ options: [String?]) -> Bool {
-        options.count == 2 &&
-            options.filter { title($0, matches: ["Left of Screen", "Tile Window to Left of Screen"]) }.count == 1 &&
-            options.filter { title($0, matches: ["Right of Screen", "Tile Window to Right of Screen"]) }.count == 1
+        guard options.count == 2 else { return false }
+        let pairs = [("Left of Screen", "Right of Screen"), ("Tile Window to Left of Screen", "Tile Window to Right of Screen"),
+                     ("Left", "Right")]
+        return pairs.contains { left, right in
+            options.filter { title($0, matches: [left]) }.count == 1 && options.filter { title($0, matches: [right]) }.count == 1
+        }
     }
 
     /// Descend through the two actually selected, original menu items. The
@@ -80,14 +84,16 @@ import NearpaneOrdinaryWindowRuntime
               let full = selected(windowMenu, role: kAXMenuItemRole, titles: ["Full Screen", "Full Screen Tile"]),
               let current = onlyMenu(full), CFEqual(current, menu), options.allSatisfy(enabledAction),
               hasNativeTileChoices(options.map { value($0, kAXTitleAttribute) as? String }) else { return nil }
-        return Selection(windowItem: window, fullItem: full)
+        return Selection(windowItem: window, fullItem: full, submenu: menu)
     }
 
     func stillFocusedInMenu() -> Bool {
-        guard Self.value(selection.fullItem, kAXSelectedAttribute) as? Bool == true,
+        guard let focus = try? FrontFocus(), focus.pid == key.pid, let current = focus.element, CFEqual(current, source),
               Self.value(selection.windowItem, kAXSelectedAttribute) as? Bool == true,
-              let focus = try? FrontFocus(), focus.pid == key.pid, let current = focus.element else { return false }
-        return CFEqual(current, source)
+              Self.value(selection.fullItem, kAXSelectedAttribute) as? Bool == true,
+              let menus = Self.value(selection.fullItem, kAXChildrenAttribute) as? [AXUIElement], menus.count == 1,
+              let live = menus.first else { return false }
+        return CFEqual(live, selection.submenu)
     }
 
     func originalHome(in scope: StageGroupScope) -> UInt64? {
