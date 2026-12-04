@@ -1,9 +1,30 @@
+import CoreGraphics
 import Foundation
 import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
 @MainActor struct IndependentStageConfigurationTests {
+    @Test func originalPickerPanelRequiresPhysicalClearance() {
+        let screen = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        var panel: [String: Any] = [kCGWindowNumber as String: UInt32(48), kCGWindowOwnerPID as String: Int32(71),
+                                   kCGWindowIsOnscreen as String: true, kCGWindowAlpha as String: 1.0,
+                                   kCGWindowBounds as String: CGRect(x: 778, y: 35, width: 240, height: 376).dictionaryRepresentation]
+        func coverage(_ described: [[String: Any]]?, _ visible: [[String: Any]]?) -> String {
+            IndependentStageAcceptance.splitPanelCoverage(number: 48, owner: 71, screen: screen, descriptions: described, visible: visible)
+        }
+        #expect(coverage([panel], [panel]) == "intersectsDisplay")
+        #expect(coverage([panel], []) == "unknown")
+        #expect(coverage(nil, []) == "unknown")
+        #expect(coverage([], []) == "clear")
+        panel[kCGWindowBounds as String] = CGRect(x: 1100, y: 35, width: 240, height: 376).dictionaryRepresentation
+        #expect(coverage([panel], [panel]) == "clear")
+        panel.removeValue(forKey: kCGWindowIsOnscreen as String)
+        #expect(coverage([panel], []) == "clear")
+        panel[kCGWindowOwnerPID as String] = Int32(72)
+        #expect(coverage([panel], []) == "unknown")
+    }
+
     @Test func permissionReceiptIdentifiesTheActualCallingProcess() throws {
         let row = IndependentStageAcceptance.hostPermissionObservation()
         let encoded = try JSONSerialization.data(withJSONObject: row)

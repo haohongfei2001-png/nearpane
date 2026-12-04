@@ -2341,6 +2341,30 @@ import Security
         }
     }
 
+    /// The original panel may already be ordered out in AppKit while WindowServer
+    /// still draws it over the chooser. Only a complete, consistent read permits selection.
+    static func splitPanelCoverage(number: UInt32, owner: pid_t, screen: CGRect,
+                                   descriptions: [[String: Any]]?, visible: [[String: Any]]?) -> String {
+        guard number > 0, owner > 0, !screen.isNull, !screen.isInfinite, !screen.isEmpty,
+              let descriptions, let visible else { return "unknown" }
+        if descriptions.isEmpty && visible.isEmpty { return "clear" }
+        func original(_ row: [String: Any]) -> Bool {
+            row[kCGWindowNumber as String] as? UInt32 == number && row[kCGWindowOwnerPID as String] as? pid_t == owner
+        }
+        guard descriptions.count == 1, let row = descriptions.first, original(row) else { return "unknown" }
+        let rawOnScreen = row[kCGWindowIsOnscreen as String]
+        let onScreen = rawOnScreen as? Bool
+        guard rawOnScreen == nil || onScreen != nil else { return "unknown" }
+        if visible.isEmpty { return onScreen == true ? "unknown" : "clear" }
+        guard onScreen == true, visible.count == 1, let listed = visible.first, original(listed),
+              let bounds = row[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds),
+              let listedBounds = listed[kCGWindowBounds as String] as? NSDictionary,
+              CGRect(dictionaryRepresentation: listedBounds) == frame, !frame.isNull, !frame.isInfinite, !frame.isEmpty,
+              let alpha = row[kCGWindowAlpha as String] as? Double, alpha.isFinite, (0...1).contains(alpha),
+              listed[kCGWindowAlpha as String] as? Double == alpha else { return "unknown" }
+        return alpha == 0 || frame.intersection(screen).isEmpty ? "clear" : "intersectsDisplay"
+    }
+
     private static func exerciseSplitView(_ targets: [Target], nonce: UUID, helper: String, output: URL,
                                          feed: CurrentDesktopWindows, panels: DisplayPanels, panel: NSWindow?,
                                          host: HostSession, display: String, scope: StageGroupScope, cohort: SignedStageProductCohort?,
@@ -2426,6 +2450,33 @@ import Security
         var pair: [String: Any] = ["status": "NOT_RUN"]
         var pairReadbacks = [[String: Any]](), halfReadbacks = [[String: Any]](), companionReturnReadbacks = [[String: Any]]()
         let panelNumber = panel.flatMap { UInt32(exactly: $0.windowNumber) }
+        func readPanelCoverage(_ row: inout [String: Any]) -> Bool {
+            guard var number = panelNumber, number > 0, panel?.windowNumber == Int(number),
+                  NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
+                  let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+                  CGDisplayIsActive(display) != 0,
+                  let uuid = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
+                  UUID(uuidString: CFUUIDCreateString(nil, uuid) as String) == scope.display else {
+                row["physicalCoverage"] = "unknown"
+                return false
+            }
+            let bounds = CGDisplayBounds(display)
+            let descriptions = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]]
+            let visible = NPReadVisibleWindowDescriptions(&number, 1) as? [[String: Any]]
+            row["screenFrame"] = [bounds.minX, bounds.minY, bounds.width, bounds.height]
+            row["panelCGDescriptionCount"] = descriptions?.count as Any? ?? NSNull()
+            row["panelCGVisibleCount"] = visible?.count as Any? ?? NSNull()
+            if descriptions?.count == 1, let d = descriptions?.first, d[kCGWindowNumber as String] as? UInt32 == number {
+                row["panelCGPID"] = d[kCGWindowOwnerPID as String]
+                row["panelCGOnscreen"] = d[kCGWindowIsOnscreen as String] ?? NSNull()
+                row["panelCGAlpha"] = d[kCGWindowAlpha as String]
+                row["panelCGLayer"] = d[kCGWindowLayer as String]
+                row["panelCGBounds"] = d[kCGWindowBounds as String]
+            }
+            let coverage = splitPanelCoverage(number: number, owner: getpid(), screen: bounds, descriptions: descriptions, visible: visible)
+            row["physicalCoverage"] = coverage
+            return panel?.isVisible == false && coverage == "clear"
+        }
         let halfDeadline = ContinuousClock.now.advanced(by: .seconds(7))
         while ContinuousClock.now < halfDeadline {
             let started = ProcessInfo.processInfo.systemUptime
@@ -2441,24 +2492,12 @@ import Security
                 "demandRevision": snapshot?.revision as Any? ?? NSNull(),
                 "snapshotFresh": snapshot?.nativeIsFresh(now: date, uptime: now) as Any? ?? NSNull(),
                 "demandBlocked": snapshot?.presentationDemand(for: display, now: date, uptime: now).blocked as Any? ?? NSNull()]
-            if var number = panelNumber, number > 0 {
-                let descriptions = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]]
-                let visible = NPReadVisibleWindowDescriptions(&number, 1) as? [[String: Any]]
-                row["panelCGDescriptionCount"] = descriptions?.count as Any? ?? NSNull()
-                row["panelCGVisibleCount"] = visible?.count as Any? ?? NSNull()
-                if descriptions?.count == 1, let d = descriptions?.first, d[kCGWindowNumber as String] as? UInt32 == number {
-                    row["panelCGPID"] = d[kCGWindowOwnerPID as String]
-                    row["panelCGOnscreen"] = d[kCGWindowIsOnscreen as String] ?? NSNull()
-                    row["panelCGAlpha"] = d[kCGWindowAlpha as String]
-                    row["panelCGLayer"] = d[kCGWindowLayer as String]
-                    row["panelCGBounds"] = d[kCGWindowBounds as String]
-                }
-            }
+            let panelClear = readPanelCoverage(&row)
             row["ended"] = ProcessInfo.processInfo.systemUptime
             halfReadbacks.append(row)
             if let space = sourceSpace, halfSpace == nil || halfSpace == space {
                 halfSpace = space
-                guard panel?.isVisible == false else {
+                guard panelClear else {
                     try? await Task.sleep(for: .milliseconds(100))
                     continue
                 }
@@ -2467,8 +2506,13 @@ import Security
                 let returned = await waitForState(Array(targets.dropFirst()), visible: nil, focus: nil,
                                                   seconds: 0.4, allAtHome: true, preservingFrames: false)
                 companionReturnReadbacks = returned ?? []
-                handedBack = returned != nil
-                if handedBack { break }
+                if returned != nil {
+                    var finalPanel: [String: Any] = ["started": ProcessInfo.processInfo.systemUptime]
+                    handedBack = readPanelCoverage(&finalPanel)
+                    finalPanel["ended"] = ProcessInfo.processInfo.systemUptime
+                    halfReadbacks[halfReadbacks.count - 1]["panelAfterCompanionRead"] = finalPanel
+                    if handedBack { break }
+                }
             }
             try? await Task.sleep(for: .milliseconds(100))
         }
