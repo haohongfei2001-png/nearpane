@@ -473,6 +473,41 @@ import NearpaneOrdinaryWindowRuntime
         Self.homeCatalog(snapshot, display: display, space: scope.nativeSpace, session: session, topology: topology, rejected: rejected)
     }
 
+    /// A changing bystander roster does not transfer ownership of already held
+    /// windows. This checks only the current native environment, never a window
+    /// identity, layout, completed witness or permission to issue a new write.
+    static func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, after previous: DesktopSnapshot,
+        scope: StageGroupScope, permissionsAvailable: Bool, now: Date = .now,
+        uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        guard permissionsAvailable, previous.native?.catalogComplete == true,
+              snapshot.native?.catalogComplete == false, snapshot.native?.stageManagerEnabled == false,
+              snapshot.sessionID == previous.sessionID, snapshot.revision > previous.revision,
+              snapshot.topologyConsistent, snapshot.topologyFingerprint == previous.topologyFingerprint,
+              snapshot.displays == previous.displays, snapshot.separateSpaces == previous.separateSpaces,
+              snapshot.scopes == previous.scopes else { return false }
+        let displays = previous.displays.filter { UUID(uuidString: $0.id) == scope.display }
+        guard displays.count == 1, let display = displays.first,
+              let catalog = NativeSpaceCatalog(snapshot, displayID: display.id, now: now, uptime: uptime),
+              catalog.current.ordinaryUUID == scope.nativeSpace else { return false }
+        let original = previous.scopes.filter { $0.displayID == display.id }
+            .flatMap(\.records).filter(\.isCurrent)
+        return original.count == 1 && original[0] == catalog.current
+    }
+
+    func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, owner: StageEngineOwner) -> Bool {
+        guard owner.backend == .spaces, self.owner == .spaces, owner.generation == generation,
+              releaseInput == nil, metadataScopes.isEmpty, pendingDeparture == nil,
+              let previous = lastSnapshot, let sample = lastSample,
+              sample.generation == generation, sample.scope == scope, sample.sequence == sequence,
+              sample.windows == lastStates, !bindings.isEmpty, let home,
+              sample.nativeID == UInt64(home.record), home.uuid == scope.nativeSpace,
+              previous.sessionID == session, previous.topologyFingerprint == topology,
+              previous.displays == acceptedDisplays, previous.separateSpaces == acceptedSeparateSpaces else { return false }
+        return Self.retainsEnvironmentDuringIncompleteCatalog(snapshot, after: previous, scope: scope,
+            permissionsAvailable: AXIsProcessTrusted() && WindowContentPreview.sessionAvailable() &&
+                !StageManagerPreference.ownsWindowDispatch)
+    }
+
     /// A usable-area expansion may change ratios, but cannot move a physical
     /// display, change scale/rotation/Space mode, or remove any previously usable
     /// point. It is only eligible for the pending transition's full revalidation.

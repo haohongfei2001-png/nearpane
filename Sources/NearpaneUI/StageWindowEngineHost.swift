@@ -385,13 +385,30 @@ import NearpaneOrdinaryWindowRuntime
 
     private func hasIdleOwner(_ engine: StageWindowEngineController, session: StageEngineSession,
                               granted: Consent, witness: StageWindowEngineWitness) -> Bool {
+        engine.canObserve && hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness)
+    }
+
+    private func hasRetainedIdleOwner(_ engine: StageWindowEngineController, session: StageEngineSession,
+                                      granted: Consent, witness: StageWindowEngineWitness) -> Bool {
         let owner = session.owner
-        return !session.isFrozen && engine.canObserve && !engine.coordinator.requiresRecovery &&
+        return !session.isFrozen && !engine.coordinator.requiresRecovery &&
             engine.coordinator.retainedOwner == owner && granted.scope == witness.scope && granted.evidence == owner.evidence &&
             heldRefresh == nil && minimizeTask == nil && pendingMinimized.isEmpty &&
             !releasing && !recoveryRequested && !terminationOwnsLane && !unreadableLedger &&
             !wallpaperPaused && releaseInput == nil && heldSuccessor == nil &&
             coldReturnTask == nil && !coldReturnPending && !resumeEnqueued
+    }
+
+    func retainsIdleOwnerDuringIncompleteCatalog(_ snapshot: DesktopSnapshot) -> Bool {
+        guard snapshot.native?.catalogComplete == false,
+              idleNoticeWait == nil, NativeSidebarNavigation.shared.idleGeneration != nil,
+              let engine, let session = engine.session, let witness, let granted,
+              !session.backendFailed,
+              hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness) else { return false }
+        // canObserve includes the complete management catalogue. That remains
+        // necessary for a new witness, not for retaining this unchanged owner
+        // while an idle observer publishes an incomplete window list.
+        return witness.retainsEnvironmentDuringIncompleteCatalog(snapshot, owner: session.owner)
     }
 
     func idleObserverReadContext(navigation: NativeSidebarNavigation) -> CurrentDesktopWindows.IdleObserverReadContext? {
@@ -490,8 +507,16 @@ import NearpaneOrdinaryWindowRuntime
             // full observations and durable layout commit promote that basis.
             return
         }
-        // A reader failure or a different ordinary desktop revokes the current intent even
-        // when a previous build/permission attestation is still within its two-second cache.
+        if let snapshot, retainsIdleOwnerDuringIncompleteCatalog(snapshot) {
+            // The observer still publishes this incomplete management result:
+            // no new action may borrow the last complete window proof. Keep the
+            // original owner and AX observers until the next ordinary read;
+            // a bystander appearing/disappearing is not a native handoff.
+            needsReassessment = true
+            return
+        }
+        // Nil/unproven environments and different ordinary desktops retain the
+        // original takeover path, independently of cached build attestation.
         guard let snapshot, snapshot.native?.stageManagerEnabled == false, snapshot.native?.catalogComplete == true,
               witness.map({ $0.homeCatalog(snapshot) != nil }) != false else {
             if !needsReassessment || granted != nil || consentRequest != nil || engine?.session?.isFrozen == false { systemTakesOver() }
@@ -1605,6 +1630,10 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private func beginHeldRefresh(feed: CurrentDesktopWindows) {
+        // Do not turn the same incomplete window list into an immediate idle
+        // recovery attempt. Yellow/created/closed AX callbacks remain armed;
+        // refreshHeld already drains pending minimizations before reaching here.
+        if let snapshot = feed.managementSnapshot, retainsIdleOwnerDuringIncompleteCatalog(snapshot) { return }
         guard idleNoticeWait == nil, minimizeTask == nil, pendingMinimized.isEmpty, let witness, heldRefresh == nil, let engine, engine.canObserve, let session = engine.session,
               engine.coordinator.retainedOwner == session.owner,
               ProcessInfo.processInfo.systemUptime - lastVerifiedAt > 0.75 else { return }

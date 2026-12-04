@@ -81,6 +81,77 @@ private final class ProjectionReadProbe: @unchecked Sendable {
         #expect(accepted(sample))
     }
 
+    @Test(arguments: [false, true])
+    func anIncompleteBystanderRosterCanKeepAnIdleOwnerButNeverBecomeWindowProof(twoDisplays: Bool) throws {
+        var previous = snapshot([window(8), window(9)], accessibility: .available)
+        if twoDisplays {
+            let other = UUID().uuidString
+            previous.displays.append(.init(id: other, frame: .init(x: 900, width: 900, height: 700),
+                rotationDegrees: 0, backingScale: 2, usable: .init(width: 900, height: 700)))
+            previous.scopes.append(.init(id: "other-scope", displayID: other,
+                records: [.init(id: "8", isCurrent: true, ordinaryUUID: UUID())]))
+        }
+        let request = DesktopReadRequest(session: previous.sessionID, revision: previous.revision + 1,
+            parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+        var incomplete = snapshot([window(8)], complete: false, request: request, accessibility: .partial)
+        incomplete.displays = previous.displays; incomplete.scopes = previous.scopes
+        incomplete.native?.catalogIssues = ["windowRosterChanged"]
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: display)), nativeSpace: space)
+        #expect(StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog(incomplete, after: previous,
+            scope: scope, permissionsAvailable: true))
+        #expect(incomplete.native?.catalogComplete == false && incomplete.windows.count == 1)
+        #expect(StageWindowEngineWitness.homeCatalog(incomplete, display: display, space: space,
+            session: previous.sessionID, topology: previous.topologyFingerprint) == nil)
+        // The retention decision alone never creates a new owner or a group.
+        let feed = CurrentDesktopWindows(read: { _ in nil }, sessionAvailable: { true }, fingerprint: { nil })
+        #expect(!feed.stageEngine.retainsIdleOwnerDuringIncompleteCatalog(incomplete))
+        #expect(feed.stageEngine.heldGroups.isEmpty)
+    }
+
+    @Test(arguments: ["permissions", "session", "revision", "topology", "geometry", "scale", "separateSpaces",
+                      "home", "fullscreen", "unknownHome", "stageManager", "unknownStageManager", "spacesUnavailable",
+                      "missingNative", "complete", "unknownCompleteness", "capped", "stale", "inconsistent", "incompleteBaseline"])
+    func incompleteCatalogueRetentionStillRequiresTheSameProvenNativeEnvironment(_ change: String) throws {
+        var previous = snapshot([window(8)], accessibility: .available)
+        let request = DesktopReadRequest(session: previous.sessionID, revision: previous.revision + 1,
+            parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+        var next = snapshot([window(8)], stage: change == "unknownStageManager" ? nil : change == "stageManager",
+            complete: change == "complete", request: request, accessibility: .partial)
+        switch change {
+        case "session": next.sessionID = UUID()
+        case "revision": next.revision = previous.revision
+        case "topology": next.topologyFingerprint = "changed"
+        case "geometry", "scale":
+            next.displays = [.init(id: display, frame: .init(x: change == "geometry" ? 1 : 0, width: 900, height: 700),
+                rotationDegrees: 0, backingScale: change == "scale" ? 2 : 1, usable: .init(width: 900, height: 700))]
+        case "separateSpaces": next.separateSpaces = false
+        case "home": next.scopes = [.init(id: "scope", displayID: display,
+            records: [.init(id: "4", isCurrent: true, ordinaryUUID: UUID())])]
+        case "fullscreen": next.scopes = [.init(id: "scope", displayID: display,
+            records: [.init(id: "4", isCurrent: true, fullscreenUUID: space)])]
+        case "unknownHome": next.scopes = [.init(id: "scope", displayID: display, records: [])]
+        case "spacesUnavailable": next.native?.spaces = .unavailable
+        case "missingNative": next.native = nil
+        case "unknownCompleteness", "capped":
+            let native = try #require(next.native)
+            next.native = .init(population: native.population, accessibility: native.accessibility, spaces: native.spaces,
+                rows: native.rows, windowLimitReached: change == "capped", beganUptime: native.beganUptime,
+                endedUptime: native.endedUptime, stageManagerEnabled: false,
+                catalogComplete: change == "unknownCompleteness" ? nil : false)
+        case "stale": next.freshness = .stale
+        case "inconsistent": next.topologyConsistent = false
+        case "incompleteBaseline": previous = next
+        default: break
+        }
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: display)), nativeSpace: space)
+        #expect(!StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog(next, after: previous,
+            scope: scope, permissionsAvailable: change != "permissions"))
+        if change != "complete" {
+            #expect(StageWindowEngineWitness.homeCatalog(next, display: display, space: space,
+                session: previous.sessionID, topology: previous.topologyFingerprint) == nil)
+        }
+    }
+
     @Test func overlappingMembersRemainSelectableByIdentityUntilRemovedFromTheirGroup() async throws {
         let windows = [window(8, rank: 1), window(9, rank: 0)].map { observed in
             var confirmed = observed

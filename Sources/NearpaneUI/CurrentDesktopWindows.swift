@@ -1881,6 +1881,16 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     "observer": idleAttempt.observer.uuidString])
                 return .init(snapshot: result, producerID: token, stagedFor: idleAttempt.id)
             }
+            if observer != nil, self.navigation.idleGeneration != nil,
+               self.stageEngine.retainsIdleOwnerDuringIncompleteCatalog(result) {
+                // Keep the already bound appearances and group projection. A
+                // global roster miss cannot retire an original held window or
+                // enroll an unconfirmed newcomer. Management still receives
+                // this exact incomplete result; no old proof is substituted.
+                managementResult = result
+                step = "idle-owned-catalog-incomplete"; completed = true
+                return .init(snapshot: result, producerID: token, stagedFor: nil)
+            }
             self.boundSidebarPair?.observe(result)
             audit?.snapshot(result, stage: "reader")
             self.pendingAudit = audit
