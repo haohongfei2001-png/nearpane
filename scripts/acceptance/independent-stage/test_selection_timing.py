@@ -14,7 +14,7 @@ def source():
                 {"pid": 1002, "number": 52, "space": 12, "onScreen": True}]
     changed = [original[0], dict(original[1], space=14, onScreen=False)]
     def poll(start, end, verified):
-        return {"phase": "R4PhysicalPoll", "selection": token, "step": step,
+        return {"phase": "R4PhysicalPoll", "selection": token, "step": step, "uptime": end + .01,
                 "observation": {"readStart": start, "readEnd": end, "received": end + .001,
                                 "verified": verified, "windows": changed, "focus": {"verified": verified}}}
     product = {"status": "FAIL", "selectionTimingSchema": 1, "events": [
@@ -103,7 +103,7 @@ class SelectionTimingTests(unittest.TestCase):
         report = summarize(product, trace)
         sample = report["samples"][0]
         metrics = sample["metrics"]
-        for name, expected in (("firstWindowChangeObserved", 200), ("exactFocusObserved", 320), ("targetGroupUsableObserved", 320),
+        for name, expected in (("firstWindowChangeObserved", 200), ("exactFocusObserved", 330), ("targetGroupUsableObserved", 330),
                                ("completePhysicalConfirmation", 420), ("transactionWorkFinished", 600),
                                ("inputQueueWait", 100)):
             self.assertAlmostEqual(metrics[name]["durationMS"], expected, places=6)
@@ -136,8 +136,38 @@ class SelectionTimingTests(unittest.TestCase):
         product, trace = source()
         product["events"][2]["observation"]["focus"]["verified"] = True
         metrics = summarize(product, trace)["samples"][0]["metrics"]
-        self.assertAlmostEqual(metrics["exactFocusObserved"]["durationMS"], 200)
-        self.assertAlmostEqual(metrics["targetGroupUsableObserved"]["durationMS"], 320)
+        self.assertAlmostEqual(metrics["exactFocusObserved"]["durationMS"], 210)
+        self.assertAlmostEqual(metrics["targetGroupUsableObserved"]["durationMS"], 330)
+
+    def test_focus_and_group_use_the_event_after_ui_actor_foreground_validation(self):
+        product, trace = source()
+        product["events"][2]["observation"]["focus"]["verified"] = True
+        product["events"][2]["uptime"] = 100.29
+        product["events"][3]["uptime"] = 100.37
+        metrics = summarize(product, trace)["samples"][0]["metrics"]
+        self.assertAlmostEqual(metrics["exactFocusObserved"]["durationMS"], 290)
+        self.assertAlmostEqual(metrics["targetGroupUsableObserved"]["durationMS"], 370)
+        self.assertAlmostEqual(metrics["exactFocusObserved"]["physicalReadEndUptime"], 100.2)
+        self.assertAlmostEqual(metrics["targetGroupUsableObserved"]["physicalReadEndUptime"], 100.32)
+        self.assertAlmostEqual(metrics["firstWindowChangeObserved"]["durationMS"], 200)
+        self.assertAlmostEqual(metrics["completePhysicalConfirmation"]["durationMS"], 420)
+
+    def test_missing_or_unordered_validation_event_cannot_borrow_the_earlier_read_end(self):
+        for mutation in ("missing", "beforeReceived", "nan"):
+            with self.subTest(mutation=mutation):
+                product, trace = source()
+                for event in product["events"]:
+                    if event["phase"] != "R4PhysicalPoll":
+                        continue
+                    if mutation == "missing":
+                        del event["uptime"]
+                    else:
+                        event["uptime"] = event["observation"]["readEnd"] if mutation == "beforeReceived" else float("nan")
+                metrics = summarize(product, trace)["samples"][0]["metrics"]
+                self.assertIsNone(metrics["exactFocusObserved"]["durationMS"])
+                self.assertIsNone(metrics["targetGroupUsableObserved"]["durationMS"])
+                self.assertAlmostEqual(metrics["firstWindowChangeObserved"]["durationMS"], 200)
+                self.assertAlmostEqual(metrics["completePhysicalConfirmation"]["durationMS"], 420)
 
     def test_absent_trace_or_old_receipt_does_not_invent_zero_costs(self):
         product, _ = source()

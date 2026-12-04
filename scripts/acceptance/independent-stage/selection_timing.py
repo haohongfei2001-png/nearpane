@@ -82,7 +82,7 @@ def summarize(product, navigation_rows, frame_evidence=None):
                   "Actual sidebar presentation and first displayed pixels need native visual measurement; accepted-model time is only a lower bound.",
                   "Physical polls reuse existing reads after AX action acknowledgement; observation end is an upper bound, not the mutation instant.",
                   "First window change compares membership/visibility with a preceding verified read; focus-only changes have no such sample.",
-                  "Usable means the existing complete identity/membership/visibility/frame/focus check passed once; confirmation still requires two reads.",
+                  "Focus and usability use the poll event recorded after foreground validation on the UI actor, not the earlier background-read end; confirmation still requires two reads.",
                   "The navigation task and its retained activity each report their own end. The combined completion is the later of those events.",
                   "Queue wait is this input's admission-to-dequeue interval, including scheduling; successive inputs expose blocking by preceding work.",
                   "Missing evidence remains null. This schema requires a new common-instrumentation baseline; old pressToDoubleReadMS retains its original meaning."]}
@@ -151,28 +151,34 @@ def summarize(product, navigation_rows, frame_evidence=None):
                 metrics["retainedActivityFinished"] = measured(start, times[3])
                 metrics["transactionWorkFinished"] = measured(start, max(times[2:]),
                     successful=finished["successful"], jobFinishedUptime=times[2], retainedWorkFinishedUptime=times[3])
-        polls = [row["observation"] for row in correlated if row.get("phase") == "R4PhysicalPoll"
+        polls = [row for row in correlated if row.get("phase") == "R4PhysicalPoll"
                  and valid_poll(row.get("observation"), start)]
-        polls.sort(key=lambda row: row["readEnd"])
+        polls.sort(key=lambda row: row["observation"]["readEnd"])
         earlier = [(time, states) for time, states in baselines if number(time) and time <= start and states]
         baseline = max(earlier, key=lambda item: item[0]) if earlier else None
         metrics["firstWindowChangeObserved"] = unavailable("noPriorPhysicalBaseline" if baseline is None else "noWindowStateDifferenceObserved")
-        for poll in polls:
+        for event in polls:
+            poll = event["observation"]
+            verified_at = event.get("uptime")
+            # The UI actor checks the foreground PID after receiving the native
+            # read. Only the enclosing event is recorded after that validation.
+            validation_recorded = number(verified_at) and poll["received"] <= verified_at
             states = window_states(poll.get("windows"))
             focus = poll.get("focus")
-            if metrics["exactFocusObserved"]["durationMS"] is None and isinstance(focus, dict) and focus.get("verified") is True:
-                metrics["exactFocusObserved"] = measured(start, poll["readEnd"],
-                    readStartUptime=poll["readStart"], receivedUptime=poll["received"])
+            if (validation_recorded and metrics["exactFocusObserved"]["durationMS"] is None
+                    and isinstance(focus, dict) and focus.get("verified") is True):
+                metrics["exactFocusObserved"] = measured(start, verified_at,
+                    readStartUptime=poll["readStart"], physicalReadEndUptime=poll["readEnd"], receivedUptime=poll["received"])
             if baseline and metrics["firstWindowChangeObserved"]["durationMS"] is None:
                 changed = sorted(key for key in baseline[1].keys() & states.keys() if baseline[1][key] != states[key])
                 if changed:
                     metrics["firstWindowChangeObserved"] = measured(start, poll["readEnd"],
                         readStartUptime=poll["readStart"], receivedUptime=poll["received"],
                         baselineUptime=baseline[0], changedWindows=[{"pid": key[0], "number": key[1]} for key in changed])
-            if metrics["targetGroupUsableObserved"]["durationMS"] is None and poll.get("verified") is True:
+            if validation_recorded and metrics["targetGroupUsableObserved"]["durationMS"] is None and poll.get("verified") is True:
                 if states and isinstance(poll.get("focus"), dict) and poll["focus"].get("verified") is True:
-                    metrics["targetGroupUsableObserved"] = measured(start, poll["readEnd"],
-                        readStartUptime=poll["readStart"], receivedUptime=poll["received"])
+                    metrics["targetGroupUsableObserved"] = measured(start, verified_at,
+                        readStartUptime=poll["readStart"], physicalReadEndUptime=poll["readEnd"], receivedUptime=poll["received"])
         confirmed = one(correlated, "R4SwitchConfirmed")
         if confirmed:
             reads = confirmed.get("observations", [])

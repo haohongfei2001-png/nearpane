@@ -33,7 +33,7 @@ def fixture_run():
             read = {"readStart": start + increment, "readEnd": start + increment + .01,
                     "received": start + increment + .012, "windows": rows([12] if idx == 0 else [11, 21])}
             proofs.append(read)
-            events.append(dict(common, phase="R4PhysicalPoll", observation=dict(read, verified=True, focus={
+            events.append(dict(common, phase="R4PhysicalPoll", uptime=start + increment + .013, observation=dict(read, verified=True, focus={
                 "verified": True, "frontPID": identities[window], "focusedWindow": window})))
         events.append(dict(common, phase="R4SwitchConfirmed", observations=proofs, uptime=start+.25, pressToDoubleReadMS=230))
         for name, delay in (("selection-accepted", .01), ("dequeue", .02), ("job-finished", .35), ("user-activity-end", .39)):
@@ -66,6 +66,8 @@ class MixedMeasurementTests(unittest.TestCase):
         self.assertAlmostEqual(members["jobFinishedMS"]["medianMS"], 350)
         self.assertAlmostEqual(members["retainedWorkFinishedMS"]["medianMS"], 390)
         self.assertAlmostEqual(members["inputQueueWait"]["medianMS"], 10)
+        self.assertAlmostEqual(members["exactFocusObserved"]["medianMS"], 113)
+        self.assertAlmostEqual(members["targetGroupUsableObserved"]["medianMS"], 113)
         self.assertEqual(result["threeOrMoreMembers"], "NOT_RUN")
 
     def test_changed_identity_lost_focus_incomplete_job_or_single_read_is_incomplete(self):
