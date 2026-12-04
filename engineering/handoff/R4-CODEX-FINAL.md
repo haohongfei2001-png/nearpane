@@ -6,6 +6,10 @@
 
 作业 47320333092 在新桌面从原侧栏按到原窗 52，打开原应用的 Window 菜单。系统发送原对象的 `AXMenuOpened`，但外部助手按后第一次读取菜单状态之前即停止，未投送 Left。产品原三窗两读通过，原 frame、归属、worker、夹具与 CI 桌面归还通过，`current=originalCurrent=1`。这一作业尚无半屏选择器、面板撤下或配对证据。[实跑身份、原件与哈希](../verification/independent-stage/native-split-host-47320333092/README.md)
 
+作业 47321624341 将菜单阻点缩小到原子菜单的 AX 对象链。原窗口与桌面再度归还。夹具随后改为从原应用的 Window 菜单向下核对当前实际展示的子菜单与 Left 接收者，验证原应用身份、选中状态、唯一父子关系及子项屏幕命中。[收据](../verification/independent-stage/native-split-host-47321624341/README.md)
+
+**修复后已实测侧栏撤下，第二窗仍不可配对。** 47322740984 从原 Host 面板 67 选中窗 50，系统接受原 Window → Full Screen → Left。面板原来与 1024×768 显示器的交集为 [778,35,240,568]。源窗进入新 type-4 Space 16 的转场中仍见面板，最后一次交集在 uptime 116.209530。产品在 116.266913 确认选择器，首次实屏读空在 116.305174；到 118.820166 取消输入前，26 次读回均无屏幕覆盖。最大连续读回间隔 143.242 ms。这次缺目录的时间均在观测到的持续隐藏区间之外。原同伴 52 在 Left 投送和 +500 ms 仍在 hidden 14；原 worker 在 Left 后约 897 ms 才双确认归还。选择器的右侧未显示它的可命中投影。验收器拒绝配对，按本次 nonce、原半屏凭据和分隔窗 83 取消，未请求普通全屏切换。三窗、原 frame、worker、夹具与桌面清册均归还。独立取消结果另记。[工件及哈希](../verification/independent-stage/native-split-host-47322740984/README.md) · [屏幕交集与取样边界](../verification/independent-stage/native-split-host-47322740984/panel-readback.json)
+
 ## 12 月 4 日接续
 
 原 PR #16 仍为 Draft，开工时 HEAD 为 `a5a81af0`。main 已到 `3aacecfc`，已含 PR #27、#40 和 #42。开工提交和 main 分别有 494、129 个对方未含提交。以 main 上 12 月 4 日的宪章和设计裁决为准，R4 功能资格通过后再合入更新的宿主。
