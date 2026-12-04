@@ -506,27 +506,43 @@ struct CrossSpaceFocusContinuity {
                     "currentSelection": !job.selection || isCurrent(job.token), "stageOwnsDispatch": stageOwnsWindowDispatch()])
                 guard dispatchAvailable, job.epoch == ownershipEpoch, !job.selection || isCurrent(job.token),
                       job.stage || !stageOwnsWindowDispatch() else { continue }
-                if let confirmDispatch {
-                    let confirmed = await confirmDispatch()
-                    IndependentStageTrace.record("navigation-system-confirmation", ["confirmed": confirmed,
-                        "dispatchAvailable": dispatchAvailable, "sameEpoch": job.epoch == ownershipEpoch,
-                        "currentSelection": !job.selection || isCurrent(job.token)])
-                    guard confirmed, dispatchAvailable, job.epoch == ownershipEpoch,
-                          !job.selection || isCurrent(job.token), job.stage || !stageOwnsWindowDispatch() else { continue }
-                }
                 do {
+                    var captureDrain: Task<Bool, Never>?
                     if job.stage, let beginStageCaptureSuspension {
                         let suspension = beginStageCaptureSuspension()
                         captureSuspension = suspension
                         runningCaptureSuspension = suspension
                         let began = ProcessInfo.processInfo.systemUptime
                         IndependentStageTrace.record("navigation-preview-drain-began", ["job": job.token.uuidString])
-                        let drained = await suspension.drain()
-                        IndependentStageTrace.record("navigation-preview-drain-ended", [
-                            "job": job.token.uuidString, "drained": drained,
-                            "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000])
+                        // Closing capture admission is synchronous. Its native
+                        // teardown and the independent Dock observation can wait
+                        // concurrently; neither needs the other's result. Retain
+                        // teardown even if Dock rejects or a new click supersedes
+                        // this job before we join it.
+                        let finishDrain = suspension.retainCompletion()
+                        captureDrain = Task {
+                            defer { finishDrain?() }
+                            let drained = await suspension.drain()
+                            IndependentStageTrace.record("navigation-preview-drain-ended", [
+                                "job": job.token.uuidString, "drained": drained,
+                                "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000])
+                            return drained && !Task.isCancelled
+                        }
+                    }
+                    if let confirmDispatch {
+                        let confirmed = await confirmDispatch()
+                        IndependentStageTrace.record("navigation-system-confirmation", ["confirmed": confirmed,
+                            "dispatchAvailable": dispatchAvailable, "sameEpoch": job.epoch == ownershipEpoch,
+                            "currentSelection": !job.selection || isCurrent(job.token)])
+                        guard confirmed, dispatchAvailable, job.epoch == ownershipEpoch,
+                              !job.selection || isCurrent(job.token), job.stage || !stageOwnsWindowDispatch() else { continue }
+                    }
+                    if let captureDrain {
+                        let drained = await captureDrain.value
                         // Teardown is scheduling, never window authority. A
                         // newer choice or system takeover still revokes this job.
+                        // The first window directory still starts only after all
+                        // original create/start/stop work has actually completed.
                         guard !Task.isCancelled, dispatchAvailable, job.epoch == ownershipEpoch,
                               !job.selection || isCurrent(job.token) else { throw StageSwitchError.interrupted }
                         guard drained else { throw StageSwitchError.unavailable }

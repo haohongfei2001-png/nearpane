@@ -70,6 +70,48 @@ import Testing
 
 @MainActor @Suite(.serialized) struct StageHostCaptureSuspensionTests {
     @Test(.timeLimit(.minutes(1)))
+    func nativeCaptureDrainAndDockConfirmationOverlapBeforeWindowWork() async throws {
+        let race = CaptureNavigationRace(), confirmation = CaptureNavigationLatch()
+        defer { confirmation.open(); race.close() }
+        var confirming = false
+        race.navigation.confirmDispatch = {
+            #expect(race.acquired == 1 && race.active == 1)
+            confirming = true; race.signal()
+            await confirmation.wait()
+            return true
+        }
+        let token = try race.submit()
+        try await race.until { confirming && race.drainEntered == 1 }
+        #expect(race.runs.isEmpty && race.resumed == 0)
+        race.drain.open()
+        await Task.yield()
+        #expect(race.runs.isEmpty && race.active == 1)
+        confirmation.open()
+        try await race.until { race.runs == [token] }
+        race.work.open()
+        try await race.until { race.outcomes.count == 1 }
+        #expect(race.resumed == 1 && race.active == 0)
+        if case .failure = race.outcomes[0] { Issue.record("Both independent prerequisites passed") }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func rejectingDockNeverStartsWindowWorkOrAbandonsConcurrentTeardown() async throws {
+        let race = CaptureNavigationRace(), confirmation = CaptureNavigationLatch()
+        defer { confirmation.open(); race.close() }
+        race.navigation.confirmDispatch = { await confirmation.wait(); return false }
+        try race.submit()
+        try await race.until { race.drainEntered == 1 }
+        confirmation.open()
+        try await race.until { race.outcomes.count == 1 }
+        #expect(race.runs.isEmpty && race.active == 1 && race.resumed == 0)
+        #expect(!race.navigation.isDispatching)
+        race.drain.open()
+        try await race.until { race.resumed == 1 }
+        #expect(race.active == 0 && race.endedActivities == 1)
+        if case .success = race.outcomes[0] { Issue.record("The system owns window dispatch") }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func acceptedInputRespondsBeforeDrainAndFreshWorkWaitsForActualTeardown() async throws {
         let race = CaptureNavigationRace()
         defer { race.close() }
