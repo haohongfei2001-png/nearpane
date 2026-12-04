@@ -539,6 +539,8 @@ static int runScenario(NSString *configuration) {
         BOOL baselineOnly=lifecycleBaseline||[config[@"engineScenario"] isEqual:@"mixedSelectionBaseline"];
         BOOL nativeControl=baselineOnly&&[config[@"nativeFullscreenControl"] isEqual:@YES];
         BOOL splitControl=baselineOnly&&[config[@"nativeSplitControl"] isEqual:@YES];
+        BOOL fixtureScopedBaseline=baselineOnly&&!nativeControl&&!splitControl&&
+            [@[@"mixedSelection",@"switching",@"rapidSelection"] containsObject:config[@"productScenario"]?:@""];
         NSDictionary *focusDiagnostic=nil,*nativeFullscreen=nil,*nativeSplit=nil;
         connection=np_stage_connection();NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),homes=0;
         for(int i=0;i<n;i++)if(desktops[i].current&&!desktops[i].kind){home=desktops[i];homes++;}
@@ -548,7 +550,7 @@ static int runScenario(NSString *configuration) {
         emit(@{@"event":@"ordinaryDesktopPreflight",@"connection":@(connection),@"desktopReadCount":@(n),
             @"currentOrdinaryCount":@(homes),@"desktops":desktopRows,@"spaceInventoryReadable":[NSNumber numberWithBool:originalSpaces!=nil],
             @"spaceInventory":originalSpaces?:@[]});
-        if(homes!=1){reason=@"ordinaryCurrentDesktopCountNotOne";goto finish;}
+        if(homes!=1&&!fixtureScopedBaseline){reason=@"ordinaryCurrentDesktopCountNotOne";goto finish;}
         if(!originalSpaces){reason=@"windowServerSpaceInventoryUnreadable";goto finish;}
         {
             CFPropertyListRef raw=CFPreferencesCopyAppValue(CFSTR("GloballyEnabled"),CFSTR("com.apple.WindowManager"));
@@ -566,11 +568,29 @@ static int runScenario(NSString *configuration) {
                 NPStageWindow observed={0};
                 if(!ownerMatches(t)||np_stage_window([t[@"number"] unsignedIntValue],&observed)!=1){reason=@"fixtureIdentityMismatch";goto finish;}
                 t[@"frame"]=@[@(observed.rect[0]),@(observed.rect[1]),@(observed.rect[2]),@(observed.rect[3])];[targets addObject:t];
-                if(!verify(t,home.id,YES,@"baseline")){reason=@"fixtureNotOnOriginalDesktop";goto finish;}
             }
         }
         if(targets.count!=3 || ![targets[0][@"pid"] isEqual:targets[1][@"pid"]] || [targets[1][@"pid"] isEqual:targets[2][@"pid"]]) {
             reason=@"threeWindowsInTwoForeignProcessesRequired";goto finish;
+        }
+        if(fixtureScopedBaseline) {
+            // Several displays can each have an ordinary current desktop. The
+            // read-only baseline belongs to these three original fixtures, not
+            // whichever display happens to be last in the global inventory.
+            uint64_t sharedHome=0;
+            for(NSDictionary *target in targets) {
+                uint64_t spaces[128];int count=np_stage_membership(connection,[target[@"number"] unsignedIntValue],spaces,128);
+                if(count!=1||!spaces[0]||(sharedHome&&sharedHome!=spaces[0])){reason=@"fixtureSharedHomeUnconfirmed";goto finish;}
+                sharedHome=spaces[0];
+            }
+            int matches=0;
+            for(int i=0;i<n;i++)if(desktops[i].id==sharedHome&&desktops[i].current&&!desktops[i].kind){home=desktops[i];matches++;}
+            if(matches!=1){reason=@"fixtureCurrentOrdinaryHomeUnconfirmed";goto finish;}
+            emit(@{@"event":@"fixtureOrdinaryDesktopSelected",@"home":@(home.id),
+                @"display":[[NSUUID alloc]initWithUUIDBytes:home.display].UUIDString,@"globalCurrentOrdinaryCount":@(homes)});
+        }
+        for(NSDictionary *target in targets) {
+            if(!verify(target,home.id,YES,@"baseline")){reason=@"fixtureNotOnOriginalDesktop";goto finish;}
         }
         if(yellowFocus&&([config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]||
                          [config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"]||

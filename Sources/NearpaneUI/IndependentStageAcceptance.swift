@@ -22,6 +22,7 @@ import Security
         let schema: Int, nonce: UUID, output: String, profile: String, iterations: Int
         let purpose: String?
         let productScenario: String?
+        let fixtureLayout: String?
         let systemHelper: String?
         let r4Controller: String?
         let operatorRapid: OperatorRapid?
@@ -103,6 +104,23 @@ import Security
         guard current.count == 1, let record = current.first, record.id == String(home),
               let ordinary = record.ordinaryUUID else { return nil }
         return StageGroupScope(display: display, nativeSpace: ordinary)
+    }
+
+    /// Resolve the original fixtures' own current ordinary home. Other displays
+    /// and pre-existing Spaces remain part of the full read-only inventory.
+    static func fixtureScope(home: UInt64, inventory: [[String: Any]]?) -> StageGroupScope? {
+        guard home > 0, let inventory else { return nil }
+        let matches = inventory.filter { ($0["Current Space"] as? [String: Any])?["id64"] as? UInt64 == home }
+        guard matches.count == 1, let row = matches.first,
+              let display = (row["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)),
+              inventory.filter({ ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == display }).count == 1,
+              let current = row["Current Space"] as? [String: Any], current["type"] as? Int == 0,
+              let spaces = row["Spaces"] as? [[String: Any]] else { return nil }
+        let homes = spaces.filter { $0["id64"] as? UInt64 == home }
+        guard homes.count == 1, let original = homes.first, original["type"] as? Int == 0,
+              let uuid = (original["uuid"] as? String).flatMap(UUID.init(uuidString:)),
+              current["uuid"] == nil || (current["uuid"] as? String).flatMap(UUID.init(uuidString:)) == uuid else { return nil }
+        return .init(display: display, nativeSpace: uuid)
     }
 
     static func r4ButtonIdentifiers(pid: Int32, number: UInt32, verifiedDisplay: String,
@@ -201,13 +219,15 @@ import Security
                 "sourceRevision": cohort.grant.request.sourceRevision, "hostCDHash": cohort.grant.request.hostCDHash,
                 "workerSHA256": cohort.grant.request.workerSHA256]
         }
-        var events = [[String: Any]]()
+        var events = [[String: Any]](), selectionNavigation = [[String: Any]]()
+        var capturesSelectionNavigation = false
         func record(_ phase: String, _ fields: [String: Any] = [:]) {
             var row = fields; row["phase"] = phase; row["uptime"] = ProcessInfo.processInfo.systemUptime
             events.append(row)
         }
         func save() {
             report["events"] = events
+            if capturesSelectionNavigation { report["selectionNavigation"] = selectionNavigation }
             if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
                 try? data.write(to: output.appendingPathComponent("product-result.json"), options: .atomic)
             }
@@ -215,6 +235,14 @@ import Security
         guard let productScenario = Self.productScenario(config.productScenario, purpose: config.purpose) else {
             report["reason"] = "invalidProductScenario"; save(); return 2
         }
+        let measurement = [.switching, .rapidSelection, .mixedSelection].contains(productScenario)
+        let fixtureLayout = config.fixtureLayout ?? "automatic"
+        guard fixtureLayout == "automatic" || (fixtureLayout == "naturalSize" &&
+                (measurement || productScenario == .nativeSplitHost) && cohort == nil) else {
+            report["reason"] = "invalidFixtureLayoutMeasurement"; save(); return 2
+        }
+        report["fixtureLayout"] = fixtureLayout
+        if fixtureLayout == "naturalSize" { report["automaticTilingValidation"] = "NOT_RUN" }
         // These snapshots bracket the timed input sequence and teardown. Only
         // the independent Controller can certify the original inventory's return.
         func recordMixedInventory(_ checkpoint: String) {
@@ -290,6 +318,12 @@ import Security
         guard targets.count == 3, Set(targets.map(\.home)).count == 1 else {
             report["reason"] = "sameOrdinaryDesktopRequired"; save(); return 2
         }
+        guard let fixtureScope = Self.fixtureScope(home: targets[0].home, inventory: NPReadInventory() as? [[String: Any]]),
+              let fixtureDisplay = SystemScreens.geometry().first(where: { UUID(uuidString: $0.id) == fixtureScope.display }) else {
+            report["reason"] = "fixtureCurrentOrdinaryDisplayUnavailable"; save(); return 2
+        }
+        report["fixtureDisplay"] = fixtureDisplay.id
+        report["fixtureHome"] = targets[0].home
         record("R4PhysicalBaseline", ["windows": targets.map {
             ["pid": $0.fixture.pid, "number": $0.window.number, "space": $0.home, "onScreen": true] as [String: Any]
         }])
@@ -306,6 +340,11 @@ import Security
         let modules = EmbeddedModules(support: support, candidate: true, installation: cohort?.installation, cohort: cohort)
         var configuration = HostConfiguration()
         configuration.overviewShortcut = .off
+        configuration.preferredDisplayID = fixtureDisplay.id
+        if fixtureLayout == "naturalSize" {
+            configuration.workspaces.applicationLayouts = ["com.holdsnow.stage-engine-fixture-a": .naturalSize,
+                                                            "com.holdsnow.stage-engine-fixture-b": .naturalSize]
+        }
         configuration.candidateTrayConnected = pressureEdge != nil
         if let pressureEdge { configuration.edge = pressureEdge }
         configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.desktop || (pressureEdge != nil && $0.id == BuiltinCatalog.screenshots)) }
@@ -328,6 +367,18 @@ import Security
             store = persisted
         } else { store = MemoryConfigurationStore(configuration) }
         let host = modules.makeHost(store: store, provider: NativeDesktopProvider.packaged(), cohort: cohort)
+        modules.workRect?.restrictOrdinaryAcceptance(to: fixtureDisplay.id)
+        let previousNavigation = IndependentStageTrace.acceptanceNavigation
+        if measurement {
+            capturesSelectionNavigation = true
+            report["selectionNavigationSource"] = "existingLifecycleEventsInMemory"
+            report["selectionNavigationOverflow"] = false
+            IndependentStageTrace.acceptanceNavigation = { event in
+                guard selectionNavigation.count < 4096 else { report["selectionNavigationOverflow"] = true; return }
+                selectionNavigation.append(event)
+            }
+        }
+        defer { if measurement { IndependentStageTrace.acceptanceNavigation = previousNavigation } }
         await host.start()
         host.setSurfaceHidden(false)
         let controller = EdgeWindowController(host: host, modules: modules)
@@ -372,7 +423,7 @@ import Security
                 // Use the same explicit opening path as the real overview command.
                 // Observation and panel visibility remain owned by DisplayPanels.
                 if r4RequestedDisplay == nil, host.isRunning, panels.windowDispatchEligible,
-                   let screen = SystemScreens.geometry().first,
+                   let screen = SystemScreens.geometry().first(where: { UUID(uuidString: $0.id) == fixtureScope.display }),
                    await panels.confirmWindowDispatch(), panels.windowDispatchEligible,
                    SystemScreens.geometry().contains(where: { $0.id == screen.id }) {
                     host.setSurfaceHidden(false)
@@ -443,8 +494,10 @@ import Security
                 }
                 if let sample = feed.snapshot, sample.native?.stageManagerEnabled == false,
                    sample.native?.catalogComplete == true, sample.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime),
-                   let screen = sample.displays.first, let display = UUID(uuidString: screen.id),
-                   let nativeSpace = sample.scopes.first(where: { $0.displayID == screen.id })?.records.first(where: \.isCurrent)?.ordinaryUUID {
+                   let screen = sample.displays.first(where: { UUID(uuidString: $0.id) == fixtureScope.display }),
+                   let display = UUID(uuidString: screen.id),
+                   let nativeSpace = sample.scopes.first(where: { $0.displayID == screen.id })?.records.first(where: \.isCurrent)?.ordinaryUUID,
+                   nativeSpace == fixtureScope.nativeSpace {
                     let groups = feed.groups.groups(in: .init(display: display, nativeSpace: nativeSpace))
                     for target in targets {
                         if let group = groups.first(where: { $0.members.contains(where: { $0.windowHint == target.key }) }) {

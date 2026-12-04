@@ -860,8 +860,18 @@ def record_cursor_occupants(product, engine, matched, worker_read, product_dir, 
     atomic(product_dir / "cursor-occupants.json", product["systemCursorObservation"])
 
 
+def measurement_fixture_layout(scenario, requested=None):
+    # Existing native handoff receipts preserve original fixture frames. Keep
+    # that separate compatibility exercise independent of first-use tiling.
+    return requested or ("naturalSize" if scenario in ("nativeSplitHost", "nativeSplitCancel") else "automatic")
+
+
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None, product_lifecycle_baseline=False, frozen_product=None, canary_focus=None, native_split_pairs=None, split_kit=None, completed_splits=()):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None, product_lifecycle_baseline=False, frozen_product=None, canary_focus=None, native_split_pairs=None, split_kit=None, completed_splits=(), fixture_layout=None):
+    fixture_layout = measurement_fixture_layout(product_scenario, fixture_layout)
+    if fixture_layout not in ("automatic", "naturalSize") or (fixture_layout == "naturalSize" and
+            product_scenario not in ("switching", "rapidSelection", "mixedSelection", "nativeSplitHost", "nativeSplitCancel")):
+        raise ValueError("fixtureLayoutRequiresIsolatedSelectionMeasurement")
     if canary_focus is not None and (canary_focus not in ("normal", "receiver-delay") or host or operator_workspace
             or yellow_focus or env.get("GITHUB_ACTIONS") != "true" or env.get("RUNNER_ENVIRONMENT") != "github-hosted"
             or env.get("GITHUB_REPOSITORY") != "haohongfei2001-png/nearpane"):
@@ -979,9 +989,11 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         frozen_product.verify(host)
         atomic(out / "external-helper.json", verify_kit(out / "kit", env["GITHUB_SHA"]))
     nonce = str(uuid.uuid4())
-    config = {"schema": 1, "nonce": nonce, "output": str(out), "iterations": iterations, "fixtures": [],
+    config = {"schema": 1, "nonce": nonce, "output": str(out), "iterations": iterations, "fixtures": [], "productScenario": product_scenario,
               "systemHelper": apps["SplitViewHelper"]["executable"],
               "r4Controller": apps["Controller"]["executable"]}
+    if fixture_layout != "automatic":
+        config["fixtureLayout"] = fixture_layout
     children, cleanup = [], []
     engine = {"status": "NOT_RUN", "reason": "fixturePreparationIncomplete"}
     product = None
@@ -991,7 +1003,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     product_launch_attempted = False
     workspace_before_fixtures = None
     split_inventory_before = split_inventory_after = None
-    short_baseline = product_lifecycle_baseline or host_split or product_scenario in ("mixedSelection", "naturalSibling", "lastVisibleYellow", "rapidTakeover", "nativeFullscreenControl", "nativeSplitControl")
+    short_baseline = fixture_layout == "naturalSize" or product_lifecycle_baseline or host_split or product_scenario in ("mixedSelection", "naturalSibling", "lastVisibleYellow", "rapidTakeover", "nativeFullscreenControl", "nativeSplitControl")
     env.pop("NEARPANE_SPLIT_CANCEL_FIXTURE", None)
     if cancel_split:
         env["NEARPANE_SPLIT_CANCEL_FIXTURE"] = nonce
@@ -1657,6 +1669,8 @@ def main():
                    help="observe the original three windows without running a separate mechanism test before full Host lifecycle")
     p.add_argument("--product-scenario", choices=("full", "nativeSplitHost", "nativeSplitCancel", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl", "nativeSplitControl", "nativeSplitSeries"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
+    p.add_argument("--fixture-layout", choices=("automatic", "naturalSize"),
+                   help="naturalSize preserves strict fixture-frame checks without validating tiling; native split handoff defaults to this isolated rule")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--parked-owner", action="store_true", help="test the owner visibility setter after sealing exact hidden key delivery")
     p.add_argument("--application-hide-held-peer", action="store_true", help="keep A1 on its original held lease while externally hiding and unhiding the owner of A0")
@@ -1678,6 +1692,7 @@ def main():
     p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
                    help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
+    a.fixture_layout = measurement_fixture_layout(a.product_scenario, a.fixture_layout)
     if a.product_scenario == "nativeSplitSeries" and a.scope != "runtime":
         p.error("the native split series requires --scope runtime --iterations 1")
     if a.application_hide_held_peer and (not a.external_application_hide or a.application_hide_visible):
@@ -1715,7 +1730,7 @@ def main():
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     summary = {"schema": 1, "revision": revision, "buildRunID": env["NEARPANE_RUN_ID"], "toolchain": toolchain,
                "hostSampling": "disabledByRequest" if a.no_host_sampling else "enabled",
-               "productScenario": a.product_scenario, "tracePolicy": a.trace_policy,
+               "productScenario": a.product_scenario, "tracePolicy": a.trace_policy, "fixtureLayout": a.fixture_layout,
                "source": "NOT_RUN", "runtime": "NOT_RUN",
                "candidate": {"status": "SUPPLIED", "completeApp": str(a.product_host)} if a.product_host else {"status": "NOT_RUN"}}
     print("revision", revision, "buildRunID", env["NEARPANE_RUN_ID"], "scope", a.scope, flush=True)
@@ -1747,7 +1762,8 @@ def main():
                                                   fresh_parked_owner=a.fresh_parked_owner, application_hide=a.application_hide, application_hide_visible=a.application_hide_visible,
                                                   external_application_hide=a.external_application_hide,
                                                   application_hide_held_peer=a.application_hide_held_peer, owner_census=a.owner_census,
-                                                  product_lifecycle_baseline=a.product_lifecycle_baseline, canary_focus=a.canary_focus)
+                                                  product_lifecycle_baseline=a.product_lifecycle_baseline, canary_focus=a.canary_focus,
+                                                  fixture_layout=a.fixture_layout)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}

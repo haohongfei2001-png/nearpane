@@ -8,7 +8,10 @@ from selection_timing import number
 
 def summarize_mixed(product, timing, baseline, cycles):
     out = {"status": "INCOMPLETE", "samples": [], "qualificationGranted": False,
-           "threeOrMoreMembers": "NOT_RUN", "cycles": cycles}
+           "threeOrMoreMembers": "NOT_RUN", "cycles": cycles,
+           "fixtureLayout": product.get("fixtureLayout", "automatic")}
+    if out["fixtureLayout"] == "naturalSize":
+        out["automaticTilingValidation"] = "NOT_RUN"
     group = product.get("mixedGroupFixture") or {}
     pair = group.get("pairWindows", [])
     single = group.get("singletonWindow")
@@ -89,7 +92,7 @@ def summarize_mixed(product, timing, baseline, cycles):
     for kind in ("singleton", "pair", "member"):
         selected = [s for s in out["samples"] if s["kind"] == kind]
         summary = {}
-        for metric in ("feedbackPresented", "firstWindowChangeObserved", "targetGroupUsableObserved",
+        for metric in ("feedbackPresented", "firstWindowChangeObserved", "exactFocusObserved", "targetGroupUsableObserved",
                        "completePhysicalConfirmation", "jobFinishedMS", "retainedWorkFinishedMS", "inputQueueWait"):
             observed = sorted(v for s in selected if number(v := s.get(metric, s["metrics"].get(metric, {}).get("durationMS"))))
             missing = Counter(s["metrics"].get(metric, {}).get("reason", "unavailable") for s in selected

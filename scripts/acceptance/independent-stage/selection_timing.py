@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 
 SCHEMA = 1
-METRICS = ("feedbackPresented", "firstWindowChangeObserved", "targetGroupUsableObserved",
+METRICS = ("feedbackPresented", "firstWindowChangeObserved", "exactFocusObserved", "targetGroupUsableObserved",
            "completePhysicalConfirmation", "transactionTaskFinished", "retainedActivityFinished",
            "transactionWorkFinished", "inputQueueWait")
 NAVIGATION_PHASES = {"navigation-selection-accepted", "navigation-dequeue", "navigation-job-finished",
@@ -77,6 +77,7 @@ def one(rows, phase):
 
 def summarize(product, navigation_rows, frame_evidence=None):
     report = {"schema": SCHEMA, "qualificationGranted": False, "sourceProductStatus": product.get("status"),
+              "fixtureLayout": product.get("fixtureLayout", "automatic"),
               "samples": [], "limits": [
                   "Actual sidebar presentation and first displayed pixels need native visual measurement; accepted-model time is only a lower bound.",
                   "Physical polls reuse existing reads after AX action acknowledgement; observation end is an upper bound, not the mutation instant.",
@@ -88,7 +89,14 @@ def summarize(product, navigation_rows, frame_evidence=None):
     if product.get("selectionTimingSchema") != SCHEMA:
         return dict(report, status="UNAVAILABLE", reason="selectionTimingSchemaUnsupported")
     events = [row for row in product.get("events", []) if isinstance(row, dict)]
-    navigation = [row for row in navigation_rows if isinstance(row, dict)]
+    # The isolated acceptance may retain these same four native lifecycle
+    # events in memory while production tracing stays off. Prefer one source;
+    # diagnostic stderr can contain the very same events and must not duplicate them.
+    retained = product.get("selectionNavigation")
+    if product.get("selectionNavigationSource") == "existingLifecycleEventsInMemory" and isinstance(retained, list):
+        navigation = [] if product.get("selectionNavigationOverflow") is True else [r for r in retained if isinstance(r, dict)]
+    else:
+        navigation = [row for row in navigation_rows if isinstance(row, dict)]
     presses = [row for row in events if row.get("phase") == "R4AccessibilityButton"]
     baselines = [(row.get("uptime"), window_states(row.get("windows")))
                  for row in events if row.get("phase") == "R4PhysicalBaseline"]
@@ -151,6 +159,10 @@ def summarize(product, navigation_rows, frame_evidence=None):
         metrics["firstWindowChangeObserved"] = unavailable("noPriorPhysicalBaseline" if baseline is None else "noWindowStateDifferenceObserved")
         for poll in polls:
             states = window_states(poll.get("windows"))
+            focus = poll.get("focus")
+            if metrics["exactFocusObserved"]["durationMS"] is None and isinstance(focus, dict) and focus.get("verified") is True:
+                metrics["exactFocusObserved"] = measured(start, poll["readEnd"],
+                    readStartUptime=poll["readStart"], receivedUptime=poll["received"])
             if baseline and metrics["firstWindowChangeObserved"]["durationMS"] is None:
                 changed = sorted(key for key in baseline[1].keys() & states.keys() if baseline[1][key] != states[key])
                 if changed:

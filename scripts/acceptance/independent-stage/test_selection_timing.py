@@ -103,7 +103,7 @@ class SelectionTimingTests(unittest.TestCase):
         report = summarize(product, trace)
         sample = report["samples"][0]
         metrics = sample["metrics"]
-        for name, expected in (("firstWindowChangeObserved", 200), ("targetGroupUsableObserved", 320),
+        for name, expected in (("firstWindowChangeObserved", 200), ("exactFocusObserved", 320), ("targetGroupUsableObserved", 320),
                                ("completePhysicalConfirmation", 420), ("transactionWorkFinished", 600),
                                ("inputQueueWait", 100)):
             self.assertAlmostEqual(metrics[name]["durationMS"], expected, places=6)
@@ -118,6 +118,26 @@ class SelectionTimingTests(unittest.TestCase):
         self.assertEqual(report["sourceProductStatus"], "FAIL")
         self.assertFalse(report["qualificationGranted"])
         self.assertEqual(product, before)
+
+    def test_production_receipt_reuses_native_events_without_stderr_or_duplicate_timestamps(self):
+        product, trace = source()
+        expected = summarize(product, trace)["samples"]
+        product.update(selectionNavigationSource="existingLifecycleEventsInMemory", selectionNavigation=trace,
+                       selectionNavigationOverflow=False, fixtureLayout="naturalSize")
+        self.assertEqual(summarize(product, [])["samples"], expected)
+        self.assertEqual(summarize(product, trace)["samples"], expected)
+        self.assertEqual(summarize(product, [])["fixtureLayout"], "naturalSize")
+        product["selectionNavigationOverflow"] = True
+        metrics = summarize(product, trace)["samples"][0]["metrics"]
+        self.assertIsNone(metrics["transactionWorkFinished"]["durationMS"])
+        self.assertIsNotNone(metrics["targetGroupUsableObserved"]["durationMS"])
+
+    def test_exact_focus_is_separate_from_a_still_incomplete_target_group(self):
+        product, trace = source()
+        product["events"][2]["observation"]["focus"]["verified"] = True
+        metrics = summarize(product, trace)["samples"][0]["metrics"]
+        self.assertAlmostEqual(metrics["exactFocusObserved"]["durationMS"], 200)
+        self.assertAlmostEqual(metrics["targetGroupUsableObserved"]["durationMS"], 320)
 
     def test_absent_trace_or_old_receipt_does_not_invent_zero_costs(self):
         product, _ = source()

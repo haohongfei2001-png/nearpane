@@ -42,6 +42,18 @@ def fixture_run():
 
 
 class MixedMeasurementTests(unittest.TestCase):
+    def test_natural_fixture_rule_is_explicit_for_latency_and_scoped_for_native_handoff(self):
+        self.assertEqual(run.measurement_fixture_layout("mixedSelection"), "automatic")
+        self.assertEqual(run.measurement_fixture_layout("mixedSelection", "naturalSize"), "naturalSize")
+        self.assertEqual(run.measurement_fixture_layout("nativeSplitHost"), "naturalSize")
+        self.assertEqual(run.measurement_fixture_layout("nativeSplitCancel"), "naturalSize")
+        self.assertEqual(run.measurement_fixture_layout("full"), "automatic")
+        with tempfile.TemporaryDirectory() as temporary, patch.object(run, "build") as build:
+            with self.assertRaises(ValueError):
+                run.runtime_checks(Path(temporary) / "runtime", {}, Path("archive"), "host", 1, "ref",
+                                   product_scenario="full", fixture_layout="naturalSize")
+            build.assert_not_called()
+
     def test_actual_metrics_separate_absent_frames_member_changes_and_retained_jobs(self):
         product, nav, baseline = fixture_run()
         result = summarize_mixed(product, summarize(product, nav), baseline, 1)
