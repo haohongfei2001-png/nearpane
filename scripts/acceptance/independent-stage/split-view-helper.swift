@@ -501,6 +501,107 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
     return (divider.number,divider.sample,cancel,evidence)
 }
 
+/// Observe the original Host panel while its main actor is waiting for this input helper.
+/// This sampler neither supplies a picker hit nor authorizes or delays input to obtain more samples.
+private final class OriginalPanelObservation: @unchecked Sendable {
+    private let pid: pid_t, birth: UInt64, number: UInt32, display: CGDirectDisplayID
+    private let nonce: UUID, operation: String, source: UInt32, native: UInt64
+    private let queue = DispatchQueue(label: "nearpane.acceptance.original-panel")
+    private let timer: DispatchSourceTimer
+
+    private static func object(_ url: URL) -> Object? {
+        guard let data = try? Data(contentsOf: url), let json = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        return json as? Object
+    }
+
+    init?(_ r: SplitRequest, display: CGDirectDisplayID) {
+        guard ["pair", "cancelPicker"].contains(r.operation), let tile = r.originalTile, tile.nonce == r.nonce,
+              tile.fixturePID == r.fixturePID, tile.fixtureBirth == r.fixtureBirth, tile.numbers == r.numbers,
+              tile.home == r.home, let native = r.nativeSpace, native > 0,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
+              UUID(uuidString: CFUUIDCreateString(nil, uuid) as String) == tile.display,
+              let executable = processPath(getppid()), let born = OverviewProcess.kernelBirth(getppid()) else { return nil }
+        let phase = r.hostPhase.map { URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: executable)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        guard let config = Self.object(phase.appendingPathComponent("config.json")),
+              (config["nonce"] as? String).flatMap(UUID.init(uuidString:)) == r.nonce,
+              let files = try? FileManager.default.contentsOfDirectory(at: phase, includingPropertiesForKeys: nil) else { return nil }
+        let original = Set(files.compactMap { requestURL -> UInt32? in
+            let name = requestURL.lastPathComponent
+            guard name.hasPrefix("r4-press-"), name.hasSuffix(".request.json"), let request = Self.object(requestURL),
+                  (request["nonce"] as? String).flatMap(UUID.init(uuidString:)) == r.nonce,
+                  let host = request["host"] as? Object, host["birth"] as? UInt64 == born, host["pid"] as? pid_t == getppid(),
+                  let path = host["executable"] as? String, realPath(path) == executable,
+                  let panel = host["number"] as? UInt32, panel > 0 else { return nil }
+            let resultURL = phase.appendingPathComponent(String(name.dropLast(".request.json".count)) + ".result.json")
+            guard let press = Self.object(resultURL), (press["nonce"] as? String).flatMap(UUID.init(uuidString:)) == r.nonce,
+                  press["issued"] as? Bool == true, press["axError"] as? Int == 0,
+                  let proof = press["prePressPanelIdentity"] as? Object, proof["ownerMatches"] as? Bool == true,
+                  proof["canonicalNumber"] as? UInt32 == panel, proof["canonicalNumberRead"] as? Int == 0 else { return nil }
+            return panel
+        })
+        guard original.count == 1, let panel = original.first else { return nil }
+        self.pid = getppid(); self.birth = born; self.number = panel; self.display = display
+        self.nonce = r.nonce; self.operation = r.operation; self.source = r.numbers[0]; self.native = native
+        self.timer = DispatchSource.makeTimerSource(queue: queue)
+    }
+
+    func start() {
+        queue.sync { sample("opening") }
+        timer.setEventHandler { [weak self] in self?.sample("duringHelper") }
+        timer.schedule(deadline: .now() + .milliseconds(100), repeating: .milliseconds(100))
+        timer.resume()
+    }
+
+    func finish() {
+        timer.cancel()
+        queue.sync { sample("closing") }
+    }
+
+    private func sample(_ phase: String) {
+        let began = ProcessInfo.processInfo.systemUptime
+        var panel = number
+        let visible = NPReadVisibleWindowDescriptions(&panel, 1) as? [Object]
+        let all = PreviewCensus.windowRows(number)
+        let screen = CGDisplayBounds(display)
+        let forward = NPReadWindowSpacesIncludingHidden(source) as? [UInt64]
+        let back = NPReadCatalogSpaceWindowNumbers(native) as? [UInt32]
+        var row: Object = ["event": "originalPickerPanelRead", "phase": phase, "operation": operation,
+            "nonce": nonce.uuidString, "hostPID": pid, "hostBirth": birth, "originalPanel": number,
+            "displayID": display, "screenFrame": numericRect(screen), "started": began,
+            "source": source, "nativeSpace": native, "sourceForward": forward as Any? ?? NSNull(),
+            "reverseSourceCount": back?.filter { $0 == source }.count as Any? ?? NSNull(),
+            "panelCGVisibleCount": visible?.count as Any? ?? NSNull(), "panelCGDescriptionCount": all?.count as Any? ?? NSNull()]
+        let live = getppid() == pid && OverviewProcess.kernelBirth(pid) == birth && CGDisplayIsActive(display) != 0 && !screen.isEmpty
+        var classification = "UNKNOWN"
+        if let original = all?.first, all?.count == 1, original[kCGWindowNumber as String] as? UInt32 == number,
+           original[kCGWindowOwnerPID as String] as? pid_t == pid {
+            row["panelCGPID"] = pid
+            row["panelCGOnscreen"] = original[kCGWindowIsOnscreen as String] ?? NSNull()
+            row["panelCGAlpha"] = original[kCGWindowAlpha as String] ?? NSNull()
+            row["panelCGLayer"] = original[kCGWindowLayer as String] ?? NSNull()
+            if let bounds = original[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds) {
+                let intersection = screen.intersection(rect)
+                row["panelCGFrame"] = numericRect(rect)
+                row["frameIntersectionWithDisplay"] = intersection.isEmpty ? [] : numericRect(intersection)
+                if live, let v = visible?.first, visible?.count == 1, v[kCGWindowOwnerPID as String] as? pid_t == pid,
+                   v[kCGWindowNumber as String] as? UInt32 == number, let vb = v[kCGWindowBounds as String] as? NSDictionary,
+                   CGRect(dictionaryRepresentation: vb) == rect, let alpha = v[kCGWindowAlpha as String] as? Double,
+                   alpha == original[kCGWindowAlpha as String] as? Double, original[kCGWindowIsOnscreen as String] as? Bool == true {
+                    classification = alpha > 0 && !intersection.isEmpty ? "intersectsDisplay" : "clear"
+                }
+            }
+            if live, visible?.isEmpty == true, (original[kCGWindowIsOnscreen as String] as? Bool) != true { classification = "clear" }
+        } else if live, all?.isEmpty == true, visible?.isEmpty == true { classification = "clear" }
+        row["physicalCoverage"] = classification
+        row["ended"] = ProcessInfo.processInfo.systemUptime
+        if var bytes = try? JSONSerialization.data(withJSONObject: row, options: [.sortedKeys]) {
+            bytes.append(10)
+            FileHandle.standardError.write(bytes)
+        }
+    }
+}
+
 @MainActor private func perform(_ r: SplitRequest) async -> Object {
     var result: Object = ["schema": 1, "status": "BLOCKED", "issued": false, "operation": r.operation,
                           "qualificationGranted": false, "physicalGestureClaimed": false]
@@ -511,6 +612,10 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
     guard NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
           let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32,
           let catalog = Catalog.read(), catalog.kinds[r.home] == 0 else { return blocked("singleDisplayOriginalHomeUnavailable") }
+    let panelObservation = OriginalPanelObservation(r, display: display)
+    panelObservation?.start()
+    defer { panelObservation?.finish() }
+    if ["pair", "cancelPicker"].contains(r.operation) { result["originalPanelObserverBound"] = panelObservation != nil }
     let screenFrame = CGDisplayBounds(display), counters = inputCounters()
     let root = AXUIElementCreateApplication(r.fixturePID)
     _ = AXUIElementSetMessagingTimeout(root, 0.12)
@@ -869,7 +974,9 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
         }
         if let previous=first.cancel, let current=second.cancel, CFEqual(previous,current) {
             guard atIssue() else {return blocked("originalNativeChooserChangedBeforeAXCancel")}
+            result["inputStartedUptime"] = ProcessInfo.processInfo.systemUptime
             result["axError"]=AXUIElementPerformAction(current,kAXCancelAction as CFString).rawValue
+            result["inputEndedUptime"] = ProcessInfo.processInfo.systemUptime
             result["route"]="originalNativeDividerAXCancel"
         } else {
             guard first.cancel==nil, second.cancel==nil, CGPreflightPostEventAccess(),
@@ -878,7 +985,9 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
                   atIssue() else {
                 return blocked("originalNativeChooserCancellationUnavailable")
             }
+            result["inputStartedUptime"] = ProcessInfo.processInfo.systemUptime
             down.post(tap:.cghidEventTap); up.post(tap:.cghidEventTap)
+            result["inputEndedUptime"] = ProcessInfo.processInfo.systemUptime
             result["route"]="escapeToOriginalNativeDividerPicker"
         }
         result["status"]="ISSUED";result["issued"]=true
@@ -916,14 +1025,18 @@ private func originalDivider(_ r: SplitRequest, root: AXUIElement, source: AXUIE
         return result
     }
     if let first = match.press, let current = verified.press, CFEqual(first, current) {
+        result["inputStartedUptime"] = ProcessInfo.processInfo.systemUptime
         result["axError"] = AXUIElementPerformAction(current, kAXPressAction as CFString).rawValue
+        result["inputEndedUptime"] = ProcessInfo.processInfo.systemUptime
         result["input"] = "systemPickerAXPress"
     } else if let point = match.click, verified.press == nil, verified.click == point,
               CGPreflightPostEventAccess(),
               let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
               let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) {
         let pointer = CGEvent(source: nil)?.location
+        result["inputStartedUptime"] = ProcessInfo.processInfo.systemUptime
         down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
+        result["inputEndedUptime"] = ProcessInfo.processInfo.systemUptime
         result["input"] = "syntheticClickOnVerifiedPicker"; result["mouseEvents"] = 2
         let after = inputCounters()
         if let pointer, CGEvent(source: nil)?.location == point,
