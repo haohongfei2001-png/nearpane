@@ -28,6 +28,34 @@ static uint64_t workerBirth;
 static NSString *lifecycleNonce;
 static int parentWatch=-1;
 static NSMutableSet<NSNumber *> *pending;
+static NSMutableSet<NSNumber *> *activityPending;
+static id operationActivity;
+
+static BOOL needsOperationActivity(uint32_t operation) {
+    switch(operation) {
+        case NP_HIDE:case NP_SHOW:case NP_RESTORE:case NP_TRIAL:
+        case NP_LAUNCH:case NP_CLEAN_LAUNCH:case NP_RELEASE_SPACES:case NP_HIDE_MINIMIZED:
+            return YES;
+        default:return NO;
+    }
+}
+static void beginOperationActivity(void) {
+    // Only serve() owns this state. Native work continues on the Rust/AppKit
+    // threads between submit and terminal poll: a packet-local activity would
+    // end too early. Preserve the short double-read intervals without preventing
+    // idle system sleep or disabling App Nap for this idle helper.
+    if(!operationActivity)operationActivity=[[NSProcessInfo processInfo]
+        beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep | NSActivityLatencyCritical
+        reason:@"Completing a window scheduling operation"];
+}
+static void endOperationActivityIfIdle(void) {
+    if(activityPending.count || !operationActivity)return;
+    id activity=operationActivity;operationActivity=nil;
+    [[NSProcessInfo processInfo] endActivity:activity];
+}
+static void completedTicket(NSNumber *ticket) {
+    [pending removeObject:ticket];[activityPending removeObject:ticket];
+}
 
 static uint64_t processBirth(pid_t pid) {
     struct proc_bsdinfo row={0};
@@ -137,16 +165,19 @@ static NPReceipt emptyReceipt(void) {
     return (NPReceipt){.size=sizeof(NPReceipt),.version=NP_ENGINE_ABI};
 }
 static void consumePending(void) {
+    if(activityPending.count)beginOperationActivity();
     while(pending.count) {
         @autoreleasepool {
             for(NSNumber *key in pending.allObjects) {
                 NPReceipt result=emptyReceipt();
                 uint32_t code=np_engine_poll(engine,key.unsignedLongLongValue,&result);
-                if(code!=NP_PENDING)[pending removeObject:key];
+                if(code!=NP_PENDING)completedTicket(key);
             }
         }
+        endOperationActivityIfIdle();
         if(pending.count)[NSThread sleepForTimeInterval:.01];
     }
+    endOperationActivityIfIdle();
 }
 static void releaseAfterChannelLoss(const char *reason) {
     record(reason,NP_OK,NULL);
@@ -154,32 +185,37 @@ static void releaseAfterChannelLoss(const char *reason) {
     consumePending();
     unsigned attempts=0;
     for(;;) {
-        // The ABI refuses destroy while a worker, lease or owned Space survives.
-        if(np_stage_owner_return_pending()==0&&np_engine_destroy(engine)==NP_OK){engine=0;record("released",NP_OK,NULL);return;}
-        @autoreleasepool {
-            uint64_t epoch=0,ticket=0;
-            uint32_t code=np_engine_epoch(engine,&epoch);
-            NPRequest request={.size=sizeof(request),.version=NP_ENGINE_ABI,.backend=NP_SPACES,
-                .operation=NP_RELEASE_SPACES,.timeout_ms=10000,.epoch=epoch};
-            [NSUUID.UUID getUUIDBytes:request.intent];
-            if(code==NP_OK)code=np_engine_submit(engine,&request,&ticket);
-            NPReceipt result=emptyReceipt();
-            if(code==NP_OK) {
-                do {code=np_engine_poll(engine,ticket,&result);if(code==NP_PENDING)[NSThread sleepForTimeInterval:.01];}
-                while(code==NP_PENDING);
+        beginOperationActivity();
+        @try {
+            // The ABI refuses destroy while a worker, lease or owned Space survives.
+            if(np_stage_owner_return_pending()==0&&np_engine_destroy(engine)==NP_OK){engine=0;record("released",NP_OK,NULL);return;}
+            @autoreleasepool {
+                uint64_t epoch=0,ticket=0;
+                uint32_t code=np_engine_epoch(engine,&epoch);
+                NPRequest request={.size=sizeof(request),.version=NP_ENGINE_ABI,.backend=NP_SPACES,
+                    .operation=NP_RELEASE_SPACES,.timeout_ms=10000,.epoch=epoch};
+                [NSUUID.UUID getUUIDBytes:request.intent];
+                if(code==NP_OK)code=np_engine_submit(engine,&request,&ticket);
+                NPReceipt result=emptyReceipt();
+                if(code==NP_OK) {
+                    do {code=np_engine_poll(engine,ticket,&result);if(code==NP_PENDING)[NSThread sleepForTimeInterval:.01];}
+                    while(code==NP_PENDING);
+                }
+                if(code==NP_OK && result.status==NP_PASS && result.owned==0 && !(result.flags&NP_OWNED) &&
+                   np_stage_owner_return_pending()==0&&np_engine_destroy(engine)==NP_OK){engine=0;record("released",NP_OK,&result);return;}
+                // Keep the original engine/AX leases if recovery is unknown. No Corner,
+                // new identity lookup, forced exit or fabricated restoration is allowed.
+                if(attempts++%15==0)record("release-pending",code,&result);
             }
-            if(code==NP_OK && result.status==NP_PASS && result.owned==0 && !(result.flags&NP_OWNED) &&
-               np_stage_owner_return_pending()==0&&np_engine_destroy(engine)==NP_OK){engine=0;record("released",NP_OK,&result);return;}
-            // Keep the original engine/AX leases if recovery is unknown. No Corner,
-            // new identity lookup, forced exit or fabricated restoration is allowed.
-            if(attempts++%15==0)record("release-pending",code,&result);
-        }
+        } @finally {endOperationActivityIfIdle();}
+        // A failed restoration keeps ownership, not a permanent activity.
         [NSThread sleepForTimeInterval:2];
     }
 }
 static int serve(void) {
     @autoreleasepool {
         pending=[NSMutableSet set];
+        activityPending=[NSMutableSet set];
         uint32_t created=np_engine_create_spaces_candidate(&engine);
         record("ready",created,NULL);
         NPSpacesWorkerReply ready={.operation=NP_SW_READY,.transport=created};
@@ -211,6 +247,8 @@ static int serve(void) {
                 .receipt=emptyReceipt()};
             NPMinimizedHandoffEndpoint endpoint={0};
             if(message.operation==NP_SW_SUBMIT || message.operation==NP_SW_SUBMIT_MINIMIZED_SIBLING) {
+                BOOL active=needsOperationActivity(message.request.operation);
+                if(active)beginOperationActivity();
                 if(message.operation==NP_SW_SUBMIT)response.transport=np_engine_submit(engine,&message.request,&response.ticket);
                 else if(packet.sibling.operation==NP_HIDE_MINIMIZED){
                     // A repeated original names a singleton. A distinct op14 descriptor
@@ -219,20 +257,28 @@ static int serve(void) {
                         np_engine_submit_minimized_with_held_peer(engine,&message.request,&packet.sibling,packet.hid,&response.ticket) :
                         np_engine_submit_minimized_with_original_input(engine,&message.request,packet.hid,&response.ticket);
                 } else response.transport=np_engine_submit_minimized_with_sibling(engine,&message.request,&packet.sibling,packet.hid,&response.ticket);
-                if(response.transport==NP_OK)[pending addObject:@(response.ticket)];
+                if(response.transport==NP_OK) {
+                    [pending addObject:@(response.ticket)];
+                    if(active)[activityPending addObject:@(response.ticket)];
+                }
             } else if(message.operation==NP_SW_POLL) {
                 response.transport=message.request.operation==NP_HIDE_MINIMIZED
                     ? np_engine_poll_minimized_handoff(engine,message.ticket,&message.request,&response.receipt,&endpoint)
                     : np_engine_poll(engine,message.ticket,&response.receipt);
-                if(response.transport!=NP_PENDING)[pending removeObject:@(message.ticket)];
+                if(response.transport!=NP_PENDING)completedTicket(@(message.ticket));
             } else {
+                beginOperationActivity();
                 response.transport=np_stage_owner_return_pending()==0?np_engine_destroy(engine):NP_BUSY;
                 if(response.transport==NP_OK)engine=0;
             }
             if(!writeReplyWithEndpoint(&response,endpoint.kind?&endpoint:NULL)){ended="reply-channel-lost";break;}
+            // Cancellation/revoke alone does not complete a ticket. End only
+            // after the actual terminal reply, or the channel-loss drain below.
+            endOperationActivityIfIdle();
             if(!engine){record("closed",NP_OK,NULL);return 0;}
         }}
         if(engine)releaseAfterChannelLoss(ended);
+        endOperationActivityIfIdle();
         return 0;
     }
 }
@@ -267,7 +313,37 @@ static int protocolSelfTest(NSString *expectedVersion,NSString *expectedBuild) {
         if(releaseParentMatches(changed))return 14;
         [changed removeObjectForKey:key];if(releaseParentMatches(changed))return 15;
     }
-    puts("Spaces worker protocol: PASS (sizes, correlation, installed profile and Spaces-only boundary)");
+    for(NSNumber *operation in @[@(NP_HIDE),@(NP_SHOW),@(NP_RESTORE),@(NP_TRIAL),
+        @(NP_LAUNCH),@(NP_CLEAN_LAUNCH),@(NP_RELEASE_SPACES),@(NP_HIDE_MINIMIZED)]) {
+        if(!needsOperationActivity(operation.unsignedIntValue))return 16;
+    }
+    for(NSNumber *operation in @[@(NP_PROBE),@(NP_READBACK),@(NP_HEALTH),@0,@(UINT32_MAX)]) {
+        if(needsOperationActivity(operation.unsignedIntValue))return 17;
+    }
+    pending=[NSMutableSet set];activityPending=[NSMutableSet set];
+    @try {
+        beginOperationActivity();if(!operationActivity)return 18;
+        id original=operationActivity;
+        [pending addObjectsFromArray:@[@1,@2,@3]];
+        [activityPending addObjectsFromArray:@[@1,@2]];
+        // A second operation shares the activity. Neither a pending/cancelled
+        // ticket nor another ticket's terminal result can end it prematurely.
+        beginOperationActivity();endOperationActivityIfIdle();
+        if(operationActivity!=original)return 19;
+        completedTicket(@2);endOperationActivityIfIdle();
+        if(operationActivity!=original || ![pending containsObject:@1])return 20;
+        completedTicket(@1);endOperationActivityIfIdle();
+        // An outstanding read-only result does not keep the activity alive.
+        if(operationActivity || ![pending containsObject:@3])return 21;
+        completedTicket(@3);
+        // A rejected submit or an already-empty close has no retained ticket.
+        beginOperationActivity();endOperationActivityIfIdle();
+        if(operationActivity)return 22;
+    } @finally {
+        [pending removeAllObjects];[activityPending removeAllObjects];
+        endOperationActivityIfIdle();pending=nil;activityPending=nil;
+    }
+    puts("Spaces worker protocol: PASS (sizes, correlation, installed profile, Spaces-only boundary and operation activity)");
     printf("Release host: %s (%s)\n",expectedVersion.UTF8String,expectedBuild.UTF8String);
     return 0;
 }
