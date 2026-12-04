@@ -298,8 +298,8 @@ public struct SettingsView: View {
         SettingsPage.allCases.filter { page in
             if host.isPublicRelease {
                 switch page {
-                case .windowManagement: return PublicReleasePreset.isR4
-                case .voice, .voiceArchive, .memoArchive, .tasksArchive, .wordArchive, .windowRules, .desktop, .diagnostics:
+                case .windowManagement, .windowRules: return PublicReleasePreset.isR4
+                case .voice, .voiceArchive, .memoArchive, .tasksArchive, .wordArchive, .desktop, .diagnostics:
                     return false
                 default: break
                 }
