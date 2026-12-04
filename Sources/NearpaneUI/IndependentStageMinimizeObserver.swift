@@ -52,6 +52,7 @@ struct IndependentStageMinimizeOrder {
     private var preparing = [pid_t: UUID]()
     private var sampling = Set<pid_t>()
     private var order = IndependentStageMinimizeOrder()
+    private var preparedSplitMenus = [pid_t: NativeSplitMenuHandoff.Selection]()
     var nativeSplitMenuOpened: ((NativeSplitMenuHandoff) -> Void)?
     var nativeFullScreenEntered: ((NativeSplitMenuHandoff) -> Void)?
     private var minimized: Minimized?, changed: Changed?
@@ -282,13 +283,14 @@ struct IndependentStageMinimizeOrder {
             "desired": Self.keysFacts(desired.values.flatMap { $0 }),
             "registered": Self.keysFacts(registrations.values.flatMap { Array($0.elements.keys) }),
             "preparingCount": preparing.count, "samplingCount": sampling.count])
-        desired.removeAll(); preparing.removeAll(); sampling.removeAll()
+        desired.removeAll(); preparing.removeAll(); sampling.removeAll(); preparedSplitMenus.removeAll()
         for pid in Array(registrations.keys) { detach(pid) }
         order = IndependentStageMinimizeOrder(); minimized = nil; changed = nil; noticeRead = nil
         pendingNotices.removeAll(); preparationChanged()
     }
 
     private func detach(_ pid: pid_t) {
+        preparedSplitMenus.removeValue(forKey: pid)
         guard let old = registrations.removeValue(forKey: pid) else { return }
         Self.trace("minimize-registration-detached", ["pid": pid,
             "registered": Self.keysFacts(Array(old.elements.keys))])
@@ -412,7 +414,8 @@ struct IndependentStageMinimizeOrder {
             }
             elements[key] = element; states[key] = state
         }
-        for notification in [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification, kAXMenuOpenedNotification] {
+        for notification in [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification,
+                             kAXMenuOpenedNotification, kAXMenuClosedNotification, kAXMenuItemSelectedNotification] {
             _ = AXObserverAddNotification(observer, app, notification as CFString, nil)
         }
         guard Set(elements.keys) == keys, (try? OrdinaryProcessImage.read(pid)) == image else { return nil }
@@ -454,16 +457,35 @@ struct IndependentStageMinimizeOrder {
             }
             return
         }
-        if event == kAXMenuOpenedNotification {
-            guard let opened = nativeSplitMenuOpened, let pid = registration.keys.first?.pid,
-                  NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-                  let selection = NativeSplitMenuHandoff.opened(element, pid: pid),
+        if [kAXMenuOpenedNotification, kAXMenuClosedNotification, kAXMenuItemSelectedNotification].contains(event) {
+            guard let pid = registration.keys.first?.pid else { return }
+            if event == kAXMenuClosedNotification {
+                if preparedSplitMenus[pid]?.action(for: element, notification: event) == .discard {
+                    preparedSplitMenus.removeValue(forKey: pid)
+                }
+                return
+            }
+            guard let opened = nativeSplitMenuOpened,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+            let selection: NativeSplitMenuHandoff.Selection
+            if event == kAXMenuOpenedNotification {
+                guard let observed = NativeSplitMenuHandoff.opened(element, pid: pid) else { return }
+                preparedSplitMenus[pid] = observed
+                selection = observed
+            } else {
+                guard let prepared = preparedSplitMenus[pid],
+                      let observed = NativeSplitMenuHandoff.selected(element, pid: pid, prepared: prepared) else { return }
+                selection = observed
+            }
+            // Merely browsing Window (including Minimize, Zoom and its document
+            // list) leaves normal dispatch and its original observers running.
+            guard selection.action(for: element, notification: event) == .handoff,
                   let focus = try? FrontFocus(), focus.pid == pid, let source = focus.element,
                   let (key, original) = registration.elements.first(where: { CFEqual($0.value, source) }),
                   desired[pid]?.contains(key) == true,
                   (try? OrdinaryProcessImage.read(pid))?.launch == key.birth,
                   let read = Self.read(key, element: original), read.onscreen, !read.minimized else { return }
-            Self.trace("native-split-menu-original-focused", ["original": Self.keyFacts(key)])
+            Self.trace("native-split-menu-original-focused", ["original": Self.keyFacts(key), "notification": event])
             opened(.init(key: key, source: original, selection: selection))
             return
         }

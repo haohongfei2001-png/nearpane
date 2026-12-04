@@ -4,6 +4,28 @@ import CReadOnlySpaces
 import NearpaneCore
 import NearpaneOrdinaryWindowRuntime
 
+/// A menu closing can precede AppKit's first full-screen state change. Reuse
+/// successive directory observations for cancellation settlement; repeated
+/// checks of one snapshot cannot turn that gap into a confirmed ordinary home.
+struct NativeSplitResumeStability {
+    enum Source: Equatable, Sendable { case unavailable, ordinary, minimized, closed, exited }
+    private var ordinaryObservation: UInt64?
+    private var confirmed = false
+
+    mutating func permits(_ source: Source, observation: UInt64) -> Bool {
+        guard source == .ordinary else {
+            ordinaryObservation = nil; confirmed = false
+            return source == .minimized || source == .closed || source == .exited
+        }
+        guard let earlier = ordinaryObservation, observation >= earlier else {
+            ordinaryObservation = observation; confirmed = false
+            return false
+        }
+        if observation > earlier { confirmed = true }
+        return confirmed
+    }
+}
+
 /// Give AppKit its documents before it enumerates the Split View chooser.
 /// Retain the original source (and menu, when present) until it has returned
 /// home so an ordinary focus refresh cannot hide the chooser's companions.
@@ -12,10 +34,37 @@ import NearpaneOrdinaryWindowRuntime
     let source: AXUIElement
     struct Selection {
         let windowItem: AXUIElement
+        let windowMenu: AXUIElement
         let fullItem: AXUIElement
         let submenu: AXUIElement
+
+        enum Action: Equatable { case prepare, handoff, discard }
+        func action(for element: AXUIElement, notification: String) -> Action? {
+            switch notification {
+            case kAXMenuOpenedNotification:
+                if CFEqual(element, windowMenu) { return .prepare }
+                if CFEqual(element, submenu) { return .handoff }
+            case kAXMenuItemSelectedNotification:
+                if CFEqual(element, fullItem) { return .handoff }
+            case kAXMenuClosedNotification:
+                if CFEqual(element, windowMenu) { return .discard }
+            default: break
+            }
+            return nil
+        }
+
+        func matches(_ other: Self) -> Bool {
+            CFEqual(windowItem, other.windowItem) && CFEqual(windowMenu, other.windowMenu) &&
+                CFEqual(fullItem, other.fullItem) && CFEqual(submenu, other.submenu)
+        }
     }
     let selection: Selection?
+    private final class ResumeState { var stability = NativeSplitResumeStability() }
+    private let resume = ResumeState()
+
+    init(key: DesktopWindowKey, source: AXUIElement, selection: Selection?) {
+        self.key = key; self.source = source; self.selection = selection
+    }
 
     private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var result: CFTypeRef?
@@ -52,10 +101,9 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
 
-    /// The Window menu opens before the user reaches its Full Screen submenu.
-    /// Validate the original native command chain then, while there is still
-    /// time to return companions before AppKit builds its chooser. The submenu
-    /// notice remains a fallback for applications that materialize it lazily.
+    /// Opening Window only prepares the original command chain. Ownership is
+    /// yielded only when its Full Screen item is actually selected or that
+    /// submenu opens, including applications that materialize it lazily.
     static func opened(_ menu: AXUIElement, pid: pid_t) -> Selection? {
         guard hasRole(menu, kAXMenuRole, pid: pid) else { return nil }
         func enabledAction(_ option: AXUIElement) -> Bool {
@@ -92,13 +140,23 @@ import NearpaneOrdinaryWindowRuntime
               let options = value(current, kAXChildrenAttribute) as? [AXUIElement], options.count == 2,
               options.allSatisfy(enabledAction),
               hasNativeTileChoices(options.map { value($0, kAXTitleAttribute) as? String }) else { return nil }
-        return Selection(windowItem: window, fullItem: full, submenu: current)
+        return Selection(windowItem: window, windowMenu: windowMenu, fullItem: full, submenu: current)
+    }
+
+    static func selected(_ item: AXUIElement, pid: pid_t, prepared: Selection) -> Selection? {
+        guard prepared.action(for: item, notification: kAXMenuItemSelectedNotification) == .handoff,
+              let current = opened(prepared.windowMenu, pid: pid), current.matches(prepared),
+              let selected = value(current.windowMenu, kAXSelectedChildrenAttribute) as? [AXUIElement],
+              selected.count == 1, selected.first.map({ CFEqual($0, current.fullItem) }) == true else { return nil }
+        return current
     }
 
     func stillFocusedInMenu() -> Bool {
         guard let selection,
               let focus = try? FrontFocus(), focus.pid == key.pid, let current = focus.element, CFEqual(current, source),
               Self.value(selection.windowItem, kAXSelectedAttribute) as? Bool == true,
+              let selected = Self.value(selection.windowMenu, kAXSelectedChildrenAttribute) as? [AXUIElement],
+              selected.count == 1, selected.first.map({ CFEqual($0, selection.fullItem) }) == true,
               let menus = Self.value(selection.fullItem, kAXChildrenAttribute) as? [AXUIElement], menus.count == 1,
               let live = menus.first else { return false }
         return CFEqual(live, selection.submenu)
@@ -146,18 +204,45 @@ import NearpaneOrdinaryWindowRuntime
             (original.first?["uuid"] as? String).flatMap(UUID.init(uuidString:)) == scope.nativeSpace
     }
 
-    func permitsResume(home: UInt64, scope: StageGroupScope) -> Bool {
+    private func resumeSource(home: UInt64, scope: StageGroupScope) -> NativeSplitResumeStability.Source {
         // A reused PID cannot retain this menu. An unreadable owner alone is
         // insufficient to discard the hold on automatic scheduling.
-        if kill(key.pid, 0) == -1 && errno == ESRCH { return true }
-        if let image = try? OrdinaryProcessImage.read(key.pid), image.launch != key.birth { return true }
-        if let selection {
-            guard Self.value(selection.windowItem, kAXSelectedAttribute) as? Bool == false else { return false }
+        if kill(key.pid, 0) == -1 && errno == ESRCH { return .exited }
+        guard let image = try? OrdinaryProcessImage.read(key.pid) else { return .unavailable }
+        if image.launch != key.birth { return .exited }
+        let application = AXUIElementCreateApplication(key.pid)
+        if selection != nil {
+            // Read the current application menu bar, not a possibly retired
+            // AXSelected attribute on an old item after AppKit rebuilt menus.
+            guard let bar = Self.element(Self.value(application, kAXMenuBarAttribute)),
+                  Self.hasRole(bar, kAXMenuBarRole, pid: key.pid),
+                  let selected = Self.value(bar, kAXSelectedChildrenAttribute) as? [AXUIElement], selected.isEmpty
+            else { return .unavailable }
         }
         // A document can also close normally while all companions are returned.
-        guard let windows = Self.value(AXUIElementCreateApplication(key.pid), kAXWindowsAttribute) as? [AXUIElement] else { return false }
-        if !windows.contains(where: { CFEqual($0, source) }),
-           let forward = NPReadWindowSpacesIncludingHidden(key.number) as? [UInt64], forward.isEmpty { return true }
-        return ordinary(home: home, scope: scope)
+        guard let windows = Self.value(application, kAXWindowsAttribute) as? [AXUIElement] else { return .unavailable }
+        if !windows.contains(where: { CFEqual($0, source) }) {
+            guard let numbers = CGWindowListCreate(.optionAll, kCGNullWindowID) as? [NSNumber],
+                  !numbers.contains(where: { $0.uint32Value == key.number }),
+                  (try? OrdinaryProcessImage.read(key.pid)) == image else { return .unavailable }
+            return .closed
+        }
+        guard Self.hasRole(source, kAXWindowRole, pid: key.pid), NPReadAXWindowNumber(source) == key.number,
+              Self.value(source, "AXFullScreen") as? Bool == false,
+              let minimized = Self.value(source, kAXMinimizedAttribute) as? Bool,
+              let rows = NPReadInventory() as? [[String: Any]], Self.currentOrdinaryHome(rows, home: home, scope: scope)
+        else { return .unavailable }
+        // Positive native minimization ends this split intent. The ordinary
+        // resume path independently chooses the actual remaining focused group;
+        // it does not restore or focus this minimized source.
+        if minimized { return .minimized }
+        guard NPReadWindowSpacesIncludingHidden(key.number) as? [UInt64] == [home],
+              (NPReadCatalogSpaceWindowNumbers(home) as? [UInt32])?.filter({ $0 == key.number }).count == 1
+        else { return .unavailable }
+        return .ordinary
+    }
+
+    func permitsResume(home: UInt64, scope: StageGroupScope, observation: UInt64) -> Bool {
+        resume.stability.permits(resumeSource(home: home, scope: scope), observation: observation)
     }
 }

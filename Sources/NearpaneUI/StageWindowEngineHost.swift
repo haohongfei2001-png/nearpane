@@ -5,6 +5,24 @@ import NearpaneCore
 import NearpaneWindowEngine
 import NearpaneOrdinaryWindowRuntime
 
+/// Coalesce callers before the first suspension. A failed attempt can be retried;
+/// a successful drain keeps new actions closed while AppKit finishes termination.
+@MainActor @Observable final class StageWindowShutdownPreparation {
+    private var task: Task<Bool, Never>?
+    var ownsLane: Bool { task != nil }
+
+    func prepare(_ drain: @escaping @MainActor () async -> Bool) -> Task<Bool, Never> {
+        if let task { return task }
+        let pending = Task { [weak self] in
+            let completed = await drain()
+            if !completed { self?.task = nil }
+            return completed
+        }
+        task = pending
+        return pending
+    }
+}
+
 /// Operations are enabled by reviewed physical qualification in the signed build. Neither package preferences,
 /// old group/visibility ledgers nor an available Rust symbol can enroll an operating environment.
 @MainActor @Observable final class StageWindowEngineHost {
@@ -131,8 +149,8 @@ import NearpaneOrdinaryWindowRuntime
     func automaticLayoutArea(in scope: StageGroupScope, currentWorkArea: SurfaceRect) -> SurfaceRect? {
         management?.stageLayoutArea(on: scope.display.uuidString, currentWorkArea: currentWorkArea)
     }
-    @ObservationIgnored private var shutdownTask: Task<Bool,Never>?
-    private var terminationOwnsLane = false
+    @ObservationIgnored private let shutdown = StageWindowShutdownPreparation()
+    private var terminationOwnsLane: Bool { shutdown.ownsLane }
     private var releaseTask: Task<Void,Never>?
     private var releasing: Bool { releaseTask != nil }
     private var recoveryRequested = false
@@ -333,7 +351,7 @@ import NearpaneOrdinaryWindowRuntime
                 self.heldGroups.isEmpty && self.heldSuccessor == nil && self.heldRefresh == nil &&
                 self.minimizeTask == nil && self.pendingMinimized.isEmpty && self.releaseInput == nil &&
                 !self.releasing && !self.recoveryRequested && !self.terminationOwnsLane && !self.unreadableLedger &&
-                !self.wallpaperPaused && !self.wallpaperReturnedWithoutFocus && self.shutdownTask == nil &&
+                !self.wallpaperPaused && !self.wallpaperReturnedWithoutFocus &&
                 self.coldReturnTask == nil && !self.coldReturnPending && self.resumeScopes.isEmpty && !self.resumeEnqueued
         }
         guard current() else { return nil }
@@ -379,7 +397,9 @@ import NearpaneOrdinaryWindowRuntime
     /// the old WAL to a replacement worker or restores from saved numeric hints.
     private func reconcileColdSpacesOwner() {
         let now = ProcessInfo.processInfo.systemUptime
-        guard coldReturnPending, coldReturnTask == nil, !releasing, !terminationOwnsLane,
+        // This only verifies the departed worker and real returned windows. Let
+        // an existing cold recovery finish while a quit waits for that proof.
+        guard coldReturnPending, coldReturnTask == nil, !releasing,
               now - lastColdReturnAttempt >= 1, let profile, let engine, engine.session == nil else { return }
         lastColdReturnAttempt = now
         coldReturnTask = Task { [weak self] in
@@ -394,7 +414,7 @@ import NearpaneOrdinaryWindowRuntime
                 let returned: Bool
                 if completion.previousBoot { returned = true }
                 else { returned = await StageHostAccess.confirmsColdSpacesReturn(plan.windows, hiddenSpaces: plan.hiddenSpaces) }
-                guard returned, !Task.isCancelled, let self, !self.terminationOwnsLane, !self.releasing,
+                guard returned, !Task.isCancelled, let self, !self.releasing,
                       engine.session == nil,
                       SpacesWorkerLifecycle.completed(owner: plan.owner, profile: profile) == completion else {
                     SpacesWorkerLifecycle.trace("cold-return-physical-read-unconfirmed"); return
@@ -632,8 +652,11 @@ import NearpaneOrdinaryWindowRuntime
         watchers.removeAll()
     }
 
-    var holdsDispatch: Bool { terminationOwnsLane || unreadableLedger || releasing || engine?.holdsWindowDispatch == true }
-    var routesGroupChoice: Bool { productCohort != nil || candidateMode || !admissions.isEmpty || holdsDispatch }
+    /// Physical ownership and unresolved recovery are separate from AppKit's
+    /// final termination wait. Neither a failed quit nor an exited worker clears them.
+    var holdsDispatch: Bool { unreadableLedger || coldReturnPending || releasing || engine?.holdsWindowDispatch == true }
+    var blocksWindowDispatch: Bool { terminationOwnsLane || holdsDispatch }
+    var routesGroupChoice: Bool { productCohort != nil || candidateMode || !admissions.isEmpty || blocksWindowDispatch }
 
     func offersGroupSelection(on source: NativeSidebarDestination) -> Bool {
         guard source.kind == .ordinary, let display = UUID(uuidString: source.display) else { return false }
@@ -645,7 +668,7 @@ import NearpaneOrdinaryWindowRuntime
 
     func observeDirectory(_ candidates: [StageGroupWindow], in store: StageGroupStore) throws {
         guard !wallpaperPaused else { return }
-        if !holdsDispatch { try store.observe(candidates) }
+        if !blocksWindowDispatch { try store.observe(candidates) }
         else if let scope = witness?.scope { try store.observe(candidates, preserving: scope.display) }
     }
 
@@ -681,7 +704,7 @@ import NearpaneOrdinaryWindowRuntime
             guard !coldReturnPending, current() else { throw StageSwitchError.recoveryRequired }
         }
         if holdsDispatch { await release() }
-        guard !holdsDispatch else { throw StageSwitchError.recoveryRequired }
+        guard !blocksWindowDispatch else { throw StageSwitchError.recoveryRequired }
         guard current() else { throw StageSwitchError.interrupted }
         if let feed, !returnedWitnesses.isEmpty {
             guard await feed.readAfterAction() != nil, current(),
@@ -850,7 +873,8 @@ import NearpaneOrdinaryWindowRuntime
 
     private func splitMenuAllowsResume(_ scope: StageGroupScope) -> Bool {
         guard let held = nativeSplitMenus[scope] else { return true }
-        return held.menu.permitsResume(home: held.home, scope: scope)
+        guard let observation = feed?.snapshot?.revision else { return false }
+        return held.menu.permitsResume(home: held.home, scope: scope, observation: observation)
     }
 
     func systemTakesOver(nativeSpaceChanged: Bool = false, source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
@@ -1039,25 +1063,22 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func prepareForShutdown() async -> Bool {
-        if let shutdownTask { return await shutdownTask.value }
-        if coldReturnPending { reconcileColdSpacesOwner(); await coldReturnTask?.value }
-        wallpaperState = .ordinary
-        wallpaperReturnedWithoutFocus = false
-        withdrawnActivity = nil
-        resumeScopes.removeAll()
-        nativeSplitMenus.removeAll()
-        terminationOwnsLane = true
-        guard !unreadableLedger else { return false }
-        guard engine?.holdsWindowDispatch == true || releasing else {
-            updateReleasedObservation()
-            return true
-        }
-        let drain = Task { [weak self] in
+        let drain = shutdown.prepare { [weak self] in
             guard let self else { return false }
+            if coldReturnPending { reconcileColdSpacesOwner(); await coldReturnTask?.value }
+            wallpaperState = .ordinary
+            wallpaperReturnedWithoutFocus = false
+            withdrawnActivity = nil
+            resumeScopes.removeAll()
+            nativeSplitMenus.removeAll()
+            guard !unreadableLedger, !coldReturnPending else { return false }
+            guard engine?.holdsWindowDispatch == true || releasing else {
+                updateReleasedObservation()
+                return true
+            }
             await self.release()
-            return !unreadableLedger && engine?.holdsWindowDispatch != true
+            return !holdsDispatch
         }
-        shutdownTask = drain
         return await drain.value
     }
 

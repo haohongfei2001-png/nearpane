@@ -260,7 +260,7 @@ public final class EmbeddedModules {
             feed.stageEngine.installation = installation
             feed.stageEngine.boundary = boundary
             if PublicReleasePreset.isR4 {
-                boundary?.stageOwnsWindows = { [weak stage = feed.stageEngine] in stage?.holdsDispatch ?? true }
+                boundary?.stageOwnsWindows = { [weak stage = feed.stageEngine] in stage?.blocksWindowDispatch ?? true }
             }
             feed.stageEngine.management = workRect
             workRect?.stageEngine = feed.stageEngine

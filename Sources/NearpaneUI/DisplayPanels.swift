@@ -120,7 +120,7 @@ import NearpaneCore
         pointer.navigation = navigation
         pointer.windowPreviews = domains?.windowPreviews
         navigation.stageOwnsWindowDispatch = { [weak feed = domains?.windowPreviews.currentDesktop] in
-            feed?.stageEngine.holdsDispatch == true
+            feed?.stageEngine.blocksWindowDispatch == true
         }
         pointer.windowPreviews?.currentDesktop?.splitPresentationChanged = { [weak self] in self?.refresh?() }
         primary.usePointer(pointer)

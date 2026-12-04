@@ -222,7 +222,7 @@ import SwiftUI
         self.support = support
         ordinary = OrdinaryWindowManager(support: support)
         desktopTiling = DesktopAutomaticTiling(manager: ordinary)
-        ordinary.stageEngineOwnsWindows = { [weak self] in self?.stageEngine?.holdsDispatch == true }
+        ordinary.stageEngineOwnsWindows = { [weak self] in self?.stageEngine?.blocksWindowDispatch == true }
         ordinary.presentationHeld = { [weak self] display in
             guard let self else { return true }
             return suspended || !permitsOrdinaryPresentation(on: display, uptime: ProcessInfo.processInfo.systemUptime)
@@ -265,7 +265,7 @@ import SwiftUI
         }
     }
     public func send(_ command: String) {
-        guard command == "quit" || stageEngine?.holdsDispatch != true else { return }
+        guard command == "quit" || stageEngine?.blocksWindowDispatch != true else { return }
         if process == nil { start() }
         guard let input else { return }
         do { try input.write(contentsOf: Data((command + "\n").utf8)) }

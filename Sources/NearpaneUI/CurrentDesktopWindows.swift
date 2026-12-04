@@ -658,7 +658,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             return first // Normal already-bound selections keep their existing fast path.
         }
         step = "opening-rebinding-roster"
-        guard !stageEngine.holdsDispatch else { throw StageSwitchError.recoveryRequired }
+        guard !stageEngine.blocksWindowDispatch else { throw StageSwitchError.recoveryRequired }
         let before = try rebindingRoster(first, source: member.source, rejected: rejectRebinding), directory = groups.directory
         let native: (@Sendable (NativeSpaceWindow, OrdinaryDesktopIdentity) throws -> StageWindowPhysicalObservation?)?
         step = "directory-reader-access"
@@ -668,7 +668,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             var values = [NativeSpaceWindow: StageWindowState]()
             for window in roster.windows {
                 step = phase + "-before-read"
-                guard valid(), !stageEngine.holdsDispatch else { throw StageSwitchError.interrupted }
+                guard valid(), !stageEngine.blocksWindowDispatch else { throw StageSwitchError.interrupted }
                 let observed: StageWindowPhysicalObservation?
                 step = phase + "-read"
                 do {
@@ -685,7 +685,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     } else { throw StageSwitchError.unavailable }
                 }
                 step = phase + "-verify"
-                guard valid(), !stageEngine.holdsDispatch, let read = observed,
+                guard valid(), !stageEngine.blocksWindowDispatch, let read = observed,
                       read.id.pid == window.identity.pid, read.id.launch == window.identity.birth, read.id.number == window.identity.number,
                       read.membership == UInt64(roster.home.record), read.onscreen, !read.minimized,
                       read.frame == roster.frames[window.identity] else { throw StageSwitchError.interrupted }
@@ -695,12 +695,12 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
         let firstRead = try await physical(before, phase: "first-physical")
         guard let second = await readDirectory("second-directory"), second.sessionID == first.sessionID, second.revision > first.revision,
-              valid(), !stageEngine.holdsDispatch else { throw StageSwitchError.interrupted }
+              valid(), !stageEngine.blocksWindowDispatch else { throw StageSwitchError.interrupted }
         step = "closing-rebinding-roster"
         let after = try rebindingRoster(second, source: member.source, rejected: rejectRebinding)
         let sameRoster = after == before
         if tracing && !sameRoster { rebindingDifference = Self.rebindingDifference(before, after) }
-        guard sameRoster, try await physical(after, phase: "second-physical") == firstRead, valid(), !stageEngine.holdsDispatch,
+        guard sameRoster, try await physical(after, phase: "second-physical") == firstRead, valid(), !stageEngine.blocksWindowDispatch,
               second.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else {
             throw StageSwitchError.interrupted
         }

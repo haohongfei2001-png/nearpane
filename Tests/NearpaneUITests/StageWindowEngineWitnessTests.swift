@@ -1,6 +1,6 @@
 import CryptoKit
 import Foundation
-import NearpaneCore
+@testable import NearpaneCore
 @testable import NearpaneUI
 import Testing
 
@@ -71,11 +71,74 @@ import Testing
         defer { try? FileManager.default.removeItem(at:p) }
         let store = StageGroupStore(profile:p), new = StageWindowEngineHost(profile:p,store:StageGroupStore(profile:p))
         #expect(await new.prepareForShutdown())
+        #expect(!new.holdsDispatch && new.blocksWindowDispatch)
+        #expect(new.coldOpeningCurrent() == nil)
+        #expect(await new.prepareForShutdown())
         let journal = p.appendingPathComponent("stage-visibility-v1.json"), bytes = Data("unreadable-stage-ledger".utf8)
         try bytes.write(to:journal)
         let unknown = StageWindowEngineHost(profile:p,store:store)
         #expect(!(await unknown.prepareForShutdown()))
+        #expect(unknown.holdsDispatch && unknown.blocksWindowDispatch)
         #expect(try Data(contentsOf:journal) == bytes)
+    }
+    @Test func concurrentShutdownWaitersShareTheDrainAndAFailedQuitCanRetry() async {
+        let shutdown = StageWindowShutdownPreparation()
+        let started = AsyncStream<Void>.makeStream()
+        var finish: CheckedContinuation<Bool, Never>?
+        var drains = 0
+        let first = shutdown.prepare {
+            drains += 1
+            return await withCheckedContinuation { continuation in
+                finish = continuation
+                started.continuation.yield(())
+            }
+        }
+        let concurrent = shutdown.prepare {
+            drains += 1
+            Issue.record("A concurrent quit must share the in-flight drain")
+            return true
+        }
+        // The lane is claimed synchronously, before either caller can suspend.
+        #expect(shutdown.ownsLane)
+        var iterator = started.stream.makeAsyncIterator()
+        _ = await iterator.next()
+        finish?.resume(returning: false)
+        #expect(!(await first.value))
+        #expect(!(await concurrent.value))
+        #expect(drains == 1 && !shutdown.ownsLane)
+
+        let retry = shutdown.prepare { drains += 1; return true }
+        let repeated = shutdown.prepare { Issue.record("The retry is already running"); return false }
+        #expect(await retry.value)
+        #expect(await repeated.value)
+        #expect(drains == 2 && shutdown.ownsLane)
+        let committed = shutdown.prepare { Issue.record("A confirmed quit must stay closed"); return false }
+        #expect(await committed.value)
+        #expect(drains == 2 && shutdown.ownsLane)
+        started.continuation.finish()
+    }
+    @Test func failedShutdownRetainsTheOriginalColdOwnerAndBlocksNewWindowWrites() async throws {
+        let profile = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let environment = StageEngineEnvironment(osBuild: "fixture", engineRevision: String(repeating: "a", count: 40),
+            hostCDHash: String(repeating: "b", count: 40), hardware: "fixture", topology: "display",
+            windowClass: "ordinary-standard", sipEnabled: true)
+        let owner = StageEngineOwner(spacesCandidate: environment, generation: UUID(), evidence: UUID())
+        var ledger = StageGroupCoordinator.Ledger()
+        ledger.owner = owner
+        let journal = profile.appendingPathComponent("stage-visibility-v1.json")
+        let bytes = try JSONEncoder().encode(ledger)
+        try bytes.write(to: journal)
+        let store = StageGroupStore(profile: profile), host = StageWindowEngineHost(profile: profile, store: store)
+
+        #expect(!(await host.prepareForShutdown()))
+        #expect(!(await host.prepareForShutdown()))
+
+        #expect(host.holdsDispatch && host.blocksWindowDispatch)
+        #expect(host.coldOpeningCurrent() == nil)
+        #expect(try Data(contentsOf: journal) == bytes)
+        #expect(try StageGroupCoordinator(store: store, profile: profile).retainedOwner == owner)
     }
     @Test func noPreferenceOrForgedSidecarCanReplacePinnedPhysicalSignerAndEvidenceID() throws {
         let key = P256.Signing.PrivateKey()

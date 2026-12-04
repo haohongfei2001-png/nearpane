@@ -897,7 +897,7 @@ struct DesktopSurface: View {
             }
             if let group {
                 guard let member, let lifetime, feed?.stillGroups(member, in: group, appearance: lifetime) == true,
-                      feed?.stageEngine.holdsDispatch == false else {
+                      feed?.stageEngine.blocksWindowDispatch == false else {
                     return DesktopWindowSelection.refusedCurrentCard("group membership or window ownership")
                 }
             }
