@@ -362,6 +362,10 @@ import NearpaneOrdinaryWindowRuntime
         } else { engine = nil; unreadableLedger = false }
         minimizeObserver.nativeSplitMenuOpened = { [weak self] handoff in self?.nativeSplitHandoff(handoff) }
         minimizeObserver.nativeFullScreenEntered = { [weak self] handoff in self?.nativeSplitHandoff(handoff) }
+        minimizeObserver.windowCreated = { [weak self] notice in self?.createdWindowObserved(notice) }
+        minimizeObserver.focusedOriginalChanged = { [weak self] key, original in
+            self?.witness?.observeArrivalFocus(key, original: original)
+        }
     }
 
     func attach(to feed: CurrentDesktopWindows) {
@@ -1646,10 +1650,11 @@ import NearpaneOrdinaryWindowRuntime
         // Do not turn the same incomplete window list into an immediate idle
         // recovery attempt. Yellow/created/closed AX callbacks remain armed;
         // refreshHeld already drains pending minimizations before reaching here.
-        if let snapshot = feed.managementSnapshot, retainsIdleOwnerDuringIncompleteCatalog(snapshot) { return }
+        let hasCreation = witness?.hasObservedArrival == true
+        if !hasCreation, let snapshot = feed.managementSnapshot, retainsIdleOwnerDuringIncompleteCatalog(snapshot) { return }
         guard idleNoticeWait == nil, minimizeTask == nil, pendingMinimized.isEmpty, let witness, heldRefresh == nil, let engine, engine.canObserve, let session = engine.session,
               engine.coordinator.retainedOwner == session.owner,
-              ProcessInfo.processInfo.systemUptime - lastVerifiedAt > 0.75 else { return }
+              hasCreation || ProcessInfo.processInfo.systemUptime - lastVerifiedAt > 0.75 else { return }
         let token = revision, scope = witness.scope
         let captures = feed.suspendCapturesForManagement()
         heldRefresh = Task { [weak self,weak feed] in
@@ -1728,6 +1733,26 @@ import NearpaneOrdinaryWindowRuntime
         !wallpaperPaused && !Task.isCancelled && !releasing && !terminationOwnsLane && revision == token &&
             engine?.session === session && engine?.canObserve == true &&
             granted?.scope == witness?.scope && granted?.evidence == session.owner.evidence
+    }
+
+    private func createdWindowObserved(_ notice: IndependentStageMinimizeObserver.CreatedWindow) {
+        guard let witness, let session = engine?.session, let feed else { return }
+        let token = revision, owner = session.owner
+        let witnessID = ObjectIdentifier(witness), sessionID = ObjectIdentifier(session)
+        // Retaining a notification is not admission. In particular, an in-flight
+        // directory read must not make us drop a genuine AXCreated object.
+        let current: @MainActor () -> Bool = { [weak self] in
+            guard let self, let engine = self.engine, let session = engine.session,
+                  let witness = self.witness, let granted = self.granted else { return false }
+            return self.revision == token && ObjectIdentifier(session) == sessionID &&
+                ObjectIdentifier(witness) == witnessID && session.owner == owner && owner.backend == .spaces &&
+                !session.isFrozen && !session.backendFailed && engine.coordinator.retainedOwner == owner &&
+                !engine.coordinator.requiresRecovery && granted.scope == witness.scope && granted.evidence == owner.evidence &&
+                !self.releasing && !self.terminationOwnsLane && !self.recoveryRequested && !self.wallpaperPaused &&
+                self.minimizeObserver.retains(notice)
+        }
+        let retained = witness.observeCreatedWindow(notice, in: feed.groups, owner: owner, current: current)
+        traceLifecycle("created-window-notice", fields: ["key": Self.traceKey(notice.key), "retained": retained])
     }
 
     private func armArrivals(in feed: CurrentDesktopWindows, revision token: UInt64) async {

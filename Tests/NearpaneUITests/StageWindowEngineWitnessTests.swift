@@ -244,6 +244,78 @@ import Testing
                                                                 in: store, generation: owner))
     }
 
+    private func directlyFocusedCreation(sameApplication: Bool = false) throws ->
+        (store: StageGroupStore, baseline: StageGroupStore.ArrivalBaseline, created: StageWindowState) {
+        let context = try watchedArrival(), store = context.store, old = context.baseline.sample
+        let source = context.baseline.source, sourceState = try #require(old.windows[source])
+        let other = NativeSpaceWindow(pid: sameApplication ? source.pid : 403,
+            birth: sameApplication ? source.birth : 5_000, number: 4)
+        let otherState = StageWindowState(window: other, lifetime: UUID(), frame: sourceState.frame, visibility: .visible)
+        let otherWindow = StageGroupWindow(display: old.scope.display, identity: other, lifetime: otherState.lifetime,
+            nativeSpace: old.scope.nativeSpace)
+        try store.observe([otherWindow])
+        try store.join(otherWindow, to: .init(display: old.scope.display, identity: source, lifetime: sourceState.lifetime,
+            nativeSpace: old.scope.nativeSpace))
+        let group = try #require(store.groups(in: old.scope).first { $0.id == context.baseline.group })
+        let member = try #require(group.members.first { $0.windowHint == other })
+        try store.commitActivity(group.id, preferred: member.id, in: old.scope, expected: store.directory)
+        var originals = old.windows; originals[other] = otherState
+        let before = StageWindowSample(scope: old.scope, generation: old.generation, sequence: 2,
+            workArea: old.workArea, windows: originals, focus: other, nativeID: old.nativeID)
+        let baseline = try #require(store.observedCreationBaseline(before, source: source))
+        #expect(baseline.sample.focus == other && baseline.source == source && baseline.requiresCreatedFocus)
+        return (store, baseline, context.created)
+    }
+
+    @Test(arguments: [false, true])
+    func aRealCreationNoticeSurvivesDirectFocusChangesWithoutInventingTheOldFocus(_ sameApplication: Bool) throws {
+        let context = try directlyFocusedCreation(sameApplication: sameApplication), baseline = context.baseline
+        let before = baseline.sample, created = context.created
+        // A0/B0 or same-app A0/A1/A0 can occur before the next idle read. The
+        // actual preceding sample stays unchanged; the event's two new reads
+        // prove the real newly focused receiver instead.
+        #expect(StageWindowEngineWitness.retainsArrivalBaseline(baseline, latest: before,
+            in: context.store, generation: before.generation))
+        var windows = before.windows; windows[created.window] = created
+        func sample(_ sequence: UInt64) -> StageWindowSample {
+            .init(scope: before.scope, generation: before.generation, sequence: sequence,
+                workArea: before.workArea, windows: windows, focus: created.window, nativeID: before.nativeID)
+        }
+        try context.store.recordCreatedWindow(created.window, since: baseline, first: sample(3), second: sample(4),
+                                             placement: .joinExisting)
+        let group = try #require(context.store.groups(in: before.scope).first { $0.id == baseline.group })
+        #expect(group.members.count == 3)
+        #expect(group.members.first { $0.id == group.selectedMember }?.windowHint == created.window)
+        #expect(baseline.sample.focus != baseline.source)
+    }
+
+    @Test(arguments: ["background", "focusChanged", "homeChanged", "originalChanged"])
+    func anObservedCreationCannotStealFocusOrSkipTheOriginalRosterProof(_ change: String) throws {
+        let context = try directlyFocusedCreation(), baseline = context.baseline, before = baseline.sample
+        var windows = before.windows; windows[context.created.window] = context.created
+        if change == "originalChanged" { windows[baseline.source]?.frame.x += 1 }
+        let focus = change == "background" ? before.focus : context.created.window
+        let first = StageWindowSample(scope: before.scope, generation: before.generation, sequence: 3,
+            workArea: before.workArea, windows: windows, focus: focus, nativeID: before.nativeID)
+        let second = StageWindowSample(scope: before.scope, generation: before.generation, sequence: 4,
+            workArea: before.workArea, windows: windows, focus: change == "focusChanged" ? before.focus : focus,
+            nativeID: change == "homeChanged" ? 6 : before.nativeID)
+        let directory = context.store.directory
+        #expect(throws: StageGroupError.staleBinding) {
+            try context.store.recordCreatedWindow(context.created.window, since: baseline, first: first, second: second,
+                                                 placement: .joinExisting)
+        }
+        #expect(context.store.directory == directory)
+    }
+
+    @Test func aSameAppFocusRoundTripCannotReuseAnInterruptedCreationSubscription() throws {
+        let context = try watchedArrival(), baseline = context.baseline
+        #expect(StageWindowEngineWitness.retainsArrivalBaseline(baseline, latest: baseline.sample,
+            in: context.store, generation: baseline.sample.generation, subscriptionCurrent: true))
+        #expect(!StageWindowEngineWitness.retainsArrivalBaseline(baseline, latest: baseline.sample,
+            in: context.store, generation: baseline.sample.generation, subscriptionCurrent: false))
+    }
+
     @Test func noPreferenceOrForgedSidecarCanReplacePinnedPhysicalSignerAndEvidenceID() throws {
         let key = P256.Signing.PrivateKey()
         let e = StageEngineEnvironment(osBuild:"26A428",engineRevision:String(repeating:"a",count:40),hostCDHash:String(repeating:"b",count:40),

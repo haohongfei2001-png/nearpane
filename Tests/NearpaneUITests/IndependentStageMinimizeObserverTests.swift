@@ -5,6 +5,16 @@ struct IndependentStageMinimizeObserverTests {
     private let window = DesktopWindowKey(pid: 42, birth: 17, number: 100)
     private let sibling = DesktopWindowKey(pid: 42, birth: 17, number: 101)
 
+    @MainActor @Test(arguments: ["new", "existing", "duplicate", "wrongPID", "wrongBirth", "noBaseline"])
+    func applicationCreationNoticesKeepTheirOriginalProcessAndPreexistingInventory(_ change: String) {
+        let created = DesktopWindowKey(pid: change == "wrongPID" ? 43 : window.pid,
+            birth: change == "wrongBirth" ? 18 : window.birth, number: 102)
+        let old: Set<UInt32>? = change == "noBaseline" ? nil : (change == "existing" ? [100, 101, 102] : [100, 101])
+        let seen: Set<UInt32> = change == "duplicate" ? [102] : []
+        #expect(IndependentStageMinimizeObserver.acceptsCreatedWindow(created, registered: [window, sibling],
+            existing: old, seen: seen) == (change == "new"))
+    }
+
     @Test func preexistingMinimizedWindowsNeverBecomeARequest() {
         var order = IndependentStageMinimizeOrder()
         let snapshot = order.observe(window, event: .snapshot, minimized: true, onscreen: false)

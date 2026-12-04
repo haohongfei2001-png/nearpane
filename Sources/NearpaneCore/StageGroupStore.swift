@@ -268,24 +268,42 @@ public struct StageGroupWindow: Equatable, Sendable {
         }
     }
 
-    /// A baseline belongs to one active group and its genuinely focused, live member. A remembered
-    /// directory entry after restart cannot establish it.
+    /// A baseline belongs to one live, bound active group. The focused-source
+    /// subscription and an original application creation notice keep distinct
+    /// focus requirements; remembered directory entries alone establish neither.
     public struct ArrivalBaseline {
         public let group: UUID, source: NativeSpaceWindow, sample: StageWindowSample
         public let directory: StageGroupDirectory
+        package let requiresCreatedFocus: Bool
     }
 
     public func arrivalBaseline(_ sample: StageWindowSample) -> ArrivalBaseline? {
-        guard loadIssue == nil, (sample.nativeID ?? 0) > 0, let focus = sample.focus,
-              let focused = sample.windows[focus], focused.visibility == .visible,
-              let group = groups(in: sample.scope).first(where: { $0.verifiedActive == true && $0.needsReorganization != true }),
-              let member = group.members.first(where: { $0.windowHint == focus }), isBound(member, to: focused.lifetime)
-        else { return nil }
-        return .init(group: group.id, source: focus, sample: sample, directory: directory)
+        guard let focus = sample.focus else { return nil }
+        return arrivalBaseline(sample, source: focus, requiresCreatedFocus: false)
     }
 
-    /// Called only for an original AXWindowCreated event. All earlier windows, the physical partition,
-    /// and the focused origin must survive its two independent samples. This only writes the directory.
+    /// An original application AXCreated notice can outlive a direct click between
+    /// visible members. Its source is an enrolled member of that application's
+    /// active group, not an invented pre-creation focus. Both later physical reads
+    /// must instead confirm that the new receiver really has the focus.
+    package func observedCreationBaseline(_ sample: StageWindowSample, source: NativeSpaceWindow) -> ArrivalBaseline? {
+        arrivalBaseline(sample, source: source, requiresCreatedFocus: true)
+    }
+
+    private func arrivalBaseline(_ sample: StageWindowSample, source: NativeSpaceWindow,
+                                 requiresCreatedFocus: Bool) -> ArrivalBaseline? {
+        guard loadIssue == nil, (sample.nativeID ?? 0) > 0,
+              let visible = sample.windows[source], visible.visibility == .visible, visible.hiddenSpaceID == nil,
+              let group = groups(in: sample.scope).first(where: { $0.verifiedActive == true && $0.needsReorganization != true }),
+              let member = group.members.first(where: { $0.windowHint == source }), isBound(member, to: visible.lifetime)
+        else { return nil }
+        return .init(group: group.id, source: source, sample: sample, directory: directory,
+                     requiresCreatedFocus: requiresCreatedFocus)
+    }
+
+    /// Called only for an original AXWindowCreated event. All earlier windows,
+    /// the physical partition and the applicable focus proof must survive two
+    /// independent samples. This only writes the directory.
     public func recordCreatedWindow(_ key: NativeSpaceWindow, since baseline: ArrivalBaseline,
                                     first: StageWindowSample, second: StageWindowSample,
                                     placement: NewWindowPlacement = .newWorkspace) throws {
@@ -303,7 +321,8 @@ public struct StageGroupWindow: Equatable, Sendable {
               before.windows.allSatisfy({ first.windows[$0.key] == $0.value }),
               let new = first.windows[key], new.window == key, new.visibility == .visible,
               !before.windows.values.contains(where: { $0.lifetime == new.lifetime }),
-              first.focus == second.focus, first.focus == source || first.focus == key,
+              first.focus == second.focus,
+              (baseline.requiresCreatedFocus ? first.focus == key : (first.focus == source || first.focus == key)),
               let layout = StageGroupWindow.relativeFrame(new.frame, in: second.workArea),
               let d = directory.displays.firstIndex(where: { $0.id == scope.display }),
               let g = directory.displays[d].groups.firstIndex(where: { $0.id == baseline.group })

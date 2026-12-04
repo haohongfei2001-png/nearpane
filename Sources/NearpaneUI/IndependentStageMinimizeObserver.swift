@@ -55,6 +55,8 @@ struct IndependentStageMinimizeOrder {
     private var preparedSplitMenus = [pid_t: NativeSplitMenuHandoff.Selection]()
     var nativeSplitMenuOpened: ((NativeSplitMenuHandoff) -> Void)?
     var nativeFullScreenEntered: ((NativeSplitMenuHandoff) -> Void)?
+    var windowCreated: ((CreatedWindow) -> Void)?
+    var focusedOriginalChanged: ((DesktopWindowKey?, AXUIElement?) -> Void)?
     private var minimized: Minimized?, changed: Changed?
     private var noticeRead: NoticeRead?
     private var pendingNotices = [DesktopWindowKey: UUID]()
@@ -80,9 +82,12 @@ struct IndependentStageMinimizeOrder {
         let keys: Set<DesktopWindowKey>
         let elements: [DesktopWindowKey: AXUIElement]
         let initial: [DesktopWindowKey: Reading]
+        let existingNumbers: Set<UInt32>?
+        var createdNumbers = Set<UInt32>()
         init(observer: AXObserver, keys: Set<DesktopWindowKey>, elements: [DesktopWindowKey: AXUIElement],
-             initial: [DesktopWindowKey: Reading]) {
+             initial: [DesktopWindowKey: Reading], existingNumbers: Set<UInt32>?) {
             self.observer = observer; self.keys = keys; self.elements = elements; self.initial = initial
+            self.existingNumbers = existingNumbers
         }
     }
     /// Retains the exact registered receiver; a recycled window number or a new
@@ -90,6 +95,11 @@ struct IndependentStageMinimizeOrder {
     struct Original: @unchecked Sendable {
         let key: DesktopWindowKey
         fileprivate let registration: Registration, element: AXUIElement
+    }
+    struct CreatedWindow {
+        let key: DesktopWindowKey, element: AXUIElement, received: TimeInterval
+        fileprivate let registration: Registration
+        func original(_ key: DesktopWindowKey) -> AXUIElement? { registration.elements[key] }
     }
     private final class Destination { weak var value: IndependentStageMinimizeObserver? }
     private static var destinations = [ObjectIdentifier: Destination]()
@@ -152,6 +162,20 @@ struct IndependentStageMinimizeOrder {
         registrations[original.key.pid] === original.registration &&
             desired[original.key.pid]?.contains(original.key) == true &&
             original.registration.elements[original.key].map { CFEqual($0, original.element) } == true
+    }
+
+    func retains(_ notice: CreatedWindow) -> Bool {
+        registrations[notice.key.pid] === notice.registration &&
+            desired[notice.key.pid] == notice.registration.keys &&
+            notice.registration.createdNumbers.contains(notice.key.number)
+    }
+
+    static func acceptsCreatedWindow(_ key: DesktopWindowKey, registered: Set<DesktopWindowKey>,
+                                     existing: Set<UInt32>?, seen: Set<UInt32>) -> Bool {
+        guard key.pid > 1, key.birth > 0, key.number > 0, !registered.isEmpty,
+              registered.allSatisfy({ $0.pid == key.pid && $0.birth == key.birth && $0.number != key.number }),
+              let existing, !existing.contains(key.number), seen.count < 512, !seen.contains(key.number) else { return false }
+        return true
     }
 
     /// A cue for read-only full-state revalidation, never a write permit. The
@@ -385,6 +409,13 @@ struct IndependentStageMinimizeOrder {
         guard AXUIElementGetAttributeValueCount(app, kAXWindowsAttribute as CFString, &count) == .success, count <= 256, count >= 0,
               AXUIElementCopyAttributeValues(app, kAXWindowsAttribute as CFString, 0, count, &raw) == .success,
               let windows = raw as? [AXUIElement] else { return nil }
+        // Preserve the pre-subscription inventory once. A later catalogue row,
+        // repeated AX event or an old surface becoming accessible is not creation.
+        var numbers = [UInt32](repeating: 0, count: 4096)
+        let numberCount = Int(NPReadExistingWindowNumbers(&numbers, Int32(numbers.count)))
+        let existingNumbers: Set<UInt32>? = numberCount > 0 && numberCount <= numbers.count &&
+            keys.allSatisfy({ numbers.prefix(numberCount).contains($0.number) })
+            ? Set(numbers.prefix(numberCount)) : nil
         let callback: AXObserverCallback = { observer, element, event, _ in
             let notice = Notice(observer: observer, element: element, name: event as String)
             MainActor.assumeIsolated {
@@ -419,7 +450,7 @@ struct IndependentStageMinimizeOrder {
             _ = AXObserverAddNotification(observer, app, notification as CFString, nil)
         }
         guard Set(elements.keys) == keys, (try? OrdinaryProcessImage.read(pid)) == image else { return nil }
-        return Registration(observer: observer, keys: keys, elements: elements, initial: states)
+        return Registration(observer: observer, keys: keys, elements: elements, initial: states, existingNumbers: existingNumbers)
     }
 
     private func refresh(_ registration: Registration, pid: pid_t) {
@@ -492,6 +523,25 @@ struct IndependentStageMinimizeOrder {
         if event == kAXWindowCreatedNotification || event == kAXFocusedWindowChangedNotification {
             Self.trace("minimize-application-notice", ["notification": event,
                 "registered": Self.keysFacts(Array(registration.elements.keys))])
+            if event == kAXWindowCreatedNotification, let original = registration.keys.first {
+                var pid: pid_t = 0
+                let key = DesktopWindowKey(pid: original.pid, birth: original.birth, number: Self.number(element))
+                if AXUIElementGetPid(element, &pid) == .success, pid == key.pid,
+                   (try? OrdinaryProcessImage.read(pid))?.launch == key.birth,
+                   Self.acceptsCreatedWindow(key, registered: registration.keys,
+                       existing: registration.existingNumbers, seen: registration.createdNumbers) {
+                    registration.createdNumbers.insert(key.number)
+                    windowCreated?(.init(key: key, element: element, received: ProcessInfo.processInfo.systemUptime,
+                                         registration: registration))
+                }
+            } else if event == kAXFocusedWindowChangedNotification {
+                let focus = try? FrontFocus()
+                let original = registration.elements.first { key, original in
+                    focus?.pid == key.pid && focus?.element.map { CFEqual($0, original) } == true &&
+                        (try? OrdinaryProcessImage.read(key.pid))?.launch == key.birth
+                }
+                focusedOriginalChanged?(original?.key, original?.value)
+            }
             changed?(); return
         }
         let original = registration.elements.first(where: { CFEqual($0.value, element) })

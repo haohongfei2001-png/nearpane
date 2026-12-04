@@ -638,12 +638,32 @@ private struct StagePreparedHostWindow: Sendable {
 
     package func endCreation(_ token: UUID) { if creation?.grant == token { creation = nil } }
 
+    package func retainsCreation(_ token: UUID) -> Bool {
+        monitor.canListAgain && creation?.grant == token && creation?.isUsable == true
+    }
+
     package func nextCreation(_ token: UUID) throws -> StageHostWindow? {
         guard accessPhase == .idle else { throw StageSwitchError.interrupted }
         try access.check()
         try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
         guard let creation, creation.grant == token, creation.anchor == id, monitor.canListAgain else { throw StageSwitchError.ownership }
         guard let (original, n) = try creation.take() else { return nil }
+        return try createdWindow(original: original, number: n)
+    }
+
+    /// Binds the exact AX object retained by the existing application observer.
+    /// This is read-only; the caller still needs both full arrival observations.
+    package func createdWindow(original: AXUIElement, number n: UInt32) throws -> StageHostWindow {
+        guard accessPhase == .idle, lifetime != nil, monitor.canListAgain, n > 0, n != id.number else {
+            throw StageSwitchError.ownership
+        }
+        try access.check()
+        try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(original, &pid) == .success, pid == id.pid,
+              number(original) == n else { throw StageSwitchError.ownership }
+        let matches = try windows(id.pid).filter { number($0) == n }
+        guard matches.count == 1, CFEqual(matches[0], original) else { throw StageSwitchError.ownership }
         let child = StageHostWindow(id: .init(pid: id.pid, launch: id.launch, number: n, element: UUID()),
             original: original, bundle: bundle, owner: owner, lifetime: nil, home: home, engine: engine, access: access)
         let sample = try child.observation(home: home)

@@ -207,7 +207,14 @@ import NearpaneOrdinaryWindowRuntime
         let baseline: StageGroupStore.ArrivalBaseline
         var source: NativeSpaceWindow { baseline.source }
     }
+    private struct ObservedArrival {
+        let notice: IndependentStageMinimizeObserver.CreatedWindow
+        let baseline: StageGroupStore.ArrivalBaseline, source: StageHostWindow
+        let owner: StageEngineOwner
+        let current: @MainActor () -> Bool
+    }
     private var arrivalWatch: ArrivalWatch?, arrivalAttempt: NativeSpaceWindow?, arrivalEpoch: UInt64 = 0
+    private var observedArrival: ObservedArrival?, arrivalFocusedSource: NativeSpaceWindow?
 
     init?(feed: CurrentDesktopWindows, scope: StageGroupScope, snapshot: DesktopSnapshot, authorized: [NativeSpaceWindow: UUID],
           initialSelectionCurrent: @escaping @MainActor () -> Bool,
@@ -2203,13 +2210,64 @@ import NearpaneOrdinaryWindowRuntime
 
     func cancelArrivals(unlessFocusedPID pid: Int32? = nil) {
         discardDirectoryBoundary()
+        if pid == nil || observedArrival?.notice.key.pid != pid { observedArrival = nil }
+        if pid == nil || arrivalFocusedSource?.pid != pid { arrivalFocusedSource = nil }
         if let pid, arrivalAttempt?.pid == pid { return }
+        cancelCreationWatch()
+    }
+
+    private func cancelCreationWatch() {
         arrivalEpoch &+= 1
         arrivalAttempt = nil
         if let watch = arrivalWatch {
             arrivalWatch = nil
             watch.monitor.endCreation(watch.token)
         }
+    }
+
+    /// The app observer already owns this real focus notification. Remember its
+    /// exact enrolled receiver without altering the preceding physical sample.
+    func observeArrivalFocus(_ key: DesktopWindowKey?, original: AXUIElement?) {
+        arrivalFocusedSource = nil
+        guard let key, let original else { return }
+        let source = NativeSpaceWindow(pid: key.pid, birth: key.birth, number: key.number)
+        guard let binding = bindings[source], !binding.readOnly,
+              authorizedLifetimes[source] == binding.lifetime,
+              binding.monitor.matchesRetainedReceiver(original), lastSample?.windows[source]?.visibility == .visible else { return }
+        arrivalFocusedSource = source
+    }
+
+    var hasObservedArrival: Bool {
+        guard let event = observedArrival else { return false }
+        return event.current() && (0...5).contains(ProcessInfo.processInfo.systemUptime - event.notice.received)
+    }
+
+    /// Capture the original AXCreated object synchronously, while its registered
+    /// owner and active-group context still exist. No catalogue row can call this.
+    func observeCreatedWindow(_ notice: IndependentStageMinimizeObserver.CreatedWindow, in store: StageGroupStore,
+                             owner: StageEngineOwner, current: @escaping @MainActor () -> Bool) -> Bool {
+        let key = NativeSpaceWindow(pid: notice.key.pid, birth: notice.key.birth, number: notice.key.number)
+        guard current(), owner.backend == .spaces, owner.generation == generation, let sample = lastSample,
+              sample.generation == generation, bindings[key] == nil,
+              !sample.windows.keys.contains(where: { $0.number == key.number }),
+              let active = store.groups(in: scope).first(where: { $0.verifiedActive == true }) else { return false }
+        var sources = active.members.map(\.windowHint).filter { $0.pid == key.pid && $0.birth == key.birth }
+        if let focused = arrivalFocusedSource, let index = sources.firstIndex(of: focused) {
+            sources.remove(at: index); sources.insert(focused, at: 0)
+        }
+        for source in sources {
+            let desktopKey = DesktopWindowKey(pid: source.pid, birth: source.birth, number: source.number)
+            guard let original = notice.original(desktopKey), let binding = bindings[source], !binding.readOnly,
+                  authorizedLifetimes[source] == binding.lifetime,
+                  sample.windows[source]?.lifetime == binding.lifetime,
+                  binding.monitor.matchesRetainedReceiver(original),
+                  let baseline = store.observedCreationBaseline(sample, source: source) else { continue }
+            observedArrival = .init(notice: notice, baseline: baseline, source: binding.monitor, owner: owner, current: current)
+            IndependentStageTrace.record("created-window-notice-retained", ["pid": key.pid, "window": key.number,
+                "source": source.number, "sampleFocus": sample.focus?.number ?? 0, "generation": generation.uuidString])
+            return true
+        }
+        return false
     }
 
     /// Only the original focused member of the already-active, explicitly enrolled group can
@@ -2222,13 +2280,13 @@ import NearpaneOrdinaryWindowRuntime
             cancelArrivals(); return
         }
         if let watch = arrivalWatch, watch.source == baseline.source,
-           Self.retainsArrivalBaseline(watch.baseline, latest: sample, in: store, generation: generation) { return }
-        if arrivalWatch == nil, arrivalAttempt == baseline.source { return }
-        cancelArrivals()
+           Self.retainsArrivalBaseline(watch.baseline, latest: sample, in: store, generation: generation,
+               subscriptionCurrent: watch.monitor.retainsCreation(watch.token)) { return }
+        cancelCreationWatch()
         let epoch = arrivalEpoch, token = UUID()
         arrivalAttempt = baseline.source
         do { try source.monitor.beginCreation(token) }
-        catch { return }
+        catch { arrivalAttempt = nil; return }
         guard current(), epoch == arrivalEpoch, store.directory.hasSameWindowGroups(as: baseline.directory, in: scope) else {
             source.monitor.endCreation(token); return
         }
@@ -2241,13 +2299,14 @@ import NearpaneOrdinaryWindowRuntime
     /// its unchanged old roster available for the two candidate physical reads.
     static func retainsArrivalBaseline(_ baseline: StageGroupStore.ArrivalBaseline,
                                        latest: StageWindowSample?, in store: StageGroupStore,
-                                       generation: UUID) -> Bool {
+                                       generation: UUID, subscriptionCurrent: Bool = true) -> Bool {
         let original = baseline.sample
-        guard let latest, original.generation == generation, latest.generation == generation,
+        guard subscriptionCurrent, let latest, original.generation == generation, latest.generation == generation,
               original.scope == latest.scope, original.nativeID == latest.nativeID,
               original.workArea == latest.workArea, original.sequence <= latest.sequence,
               original.windows == latest.windows,
-              original.focus == baseline.source, original.windows[baseline.source]?.visibility == .visible,
+              baseline.requiresCreatedFocus || original.focus == baseline.source,
+              original.windows[baseline.source]?.visibility == .visible,
               store.activeGroup(in: original.scope) == baseline.group,
               store.directory.hasSameWindowGroups(as: baseline.directory, in: original.scope) else { return false }
         return true
@@ -2256,7 +2315,18 @@ import NearpaneOrdinaryWindowRuntime
     /// Called only from the idle read lane. Provisional reads cannot authorize or publish a target.
     func consumeArrival(in store: StageGroupStore, owner: StageEngineOwner, current: @MainActor () -> Bool) async throws -> Bool {
         discardDirectoryBoundary()
-        guard let watch = arrivalWatch, current(), let feed, owner.generation == generation,
+        if let event = observedArrival {
+            observedArrival = nil
+            if current(), event.current(), event.owner == owner,
+               (0...5).contains(ProcessInfo.processInfo.systemUptime - event.notice.received),
+               Self.retainsArrivalBaseline(event.baseline, latest: lastSample, in: store, generation: generation),
+               bindings[event.baseline.source]?.monitor === event.source {
+                let receiver = try event.source.createdWindow(original: event.notice.element, number: event.notice.key.number)
+                if try await recordArrival(receiver, since: event.baseline, in: store, owner: owner,
+                    current: { current() && event.current() }) { return true }
+            }
+        }
+        guard let watch = arrivalWatch, current(), owner.generation == generation,
               Self.retainsArrivalBaseline(watch.baseline, latest: lastSample, in: store, generation: generation),
               let source = bindings[watch.source], source.monitor === watch.monitor, !source.readOnly,
               source.lifetime == watch.baseline.sample.windows[watch.source]?.lifetime,
@@ -2266,18 +2336,35 @@ import NearpaneOrdinaryWindowRuntime
         guard let monitor = try watch.monitor.nextCreation(watch.token) else { return false }
         guard current(), epoch == arrivalEpoch,
               monitor.id.pid == watch.source.pid, monitor.id.launch == watch.source.birth else { throw StageSwitchError.ownership }
+        return try await recordArrival(monitor, since: baseline, in: store, owner: owner,
+                                       current: { current() && epoch == self.arrivalEpoch })
+    }
+
+    private func recordArrival(_ monitor: StageHostWindow, since baseline: StageGroupStore.ArrivalBaseline,
+                               in store: StageGroupStore, owner: StageEngineOwner,
+                               current: @MainActor () -> Bool) async throws -> Bool {
+        guard let feed, current(), owner.generation == generation,
+              monitor.id.pid == baseline.source.pid, monitor.id.launch == baseline.source.birth else {
+            throw StageSwitchError.ownership
+        }
         let key = NativeSpaceWindow(pid: monitor.id.pid, birth: monitor.id.launch, number: monitor.id.number)
         let desktopKey = DesktopWindowKey(pid: key.pid, birth: key.birth, number: key.number)
-        guard bindings[key] == nil, await feed.readAfterAction() != nil, current(), epoch == arrivalEpoch,
+        guard bindings[key] == nil, await feed.readAfterAction() != nil, current(),
               let lifetime = feed.lifetime(of: desktopKey) else { throw StageSwitchError.interrupted }
         let binding = Binding(lifetime: lifetime, monitor: monitor, readOnly: true)
         let first = try await read(scope, owner: owner, candidate: (key, binding))
-        guard current(), epoch == arrivalEpoch, feed.lifetime(of: desktopKey) == lifetime else { throw StageSwitchError.interrupted }
+        guard current(), feed.lifetime(of: desktopKey) == lifetime else { throw StageSwitchError.interrupted }
+        // A background created window supplies no reason to take its focus. The
+        // original focused-source subscription may still handle that other case.
+        if baseline.requiresCreatedFocus, first.focus != key { return false }
         let second = try await read(scope, owner: owner, candidate: (key, binding))
-        guard current(), epoch == arrivalEpoch, feed.lifetime(of: desktopKey) == lifetime else { throw StageSwitchError.interrupted }
+        guard current(), feed.lifetime(of: desktopKey) == lifetime else { throw StageSwitchError.interrupted }
         try store.recordCreatedWindow(key, since: baseline, first: first, second: second,
                                       placement: feed.stageEngine.layoutPreferences?.newWindow ?? .newWorkspace)
         bindings[key] = binding
+        IndependentStageTrace.record("created-window-arrival-recorded", ["pid": key.pid, "window": key.number,
+            "source": baseline.source.number, "sampleFocus": baseline.sample.focus?.number ?? 0,
+            "createdFocusRequired": baseline.requiresCreatedFocus, "focus": second.focus?.number ?? 0])
         cancelArrivals()
         return true
     }
