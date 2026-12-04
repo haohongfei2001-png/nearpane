@@ -301,11 +301,16 @@ static NSDictionary *r4ScrollContainer(AXUIElementRef button,AXUIElementRef pane
     }
     return nil;
 }
-static BOOL r4SupportsAction(AXUIElementRef element,CFStringRef action) {
+static NSArray *r4ScrollActions(AXUIElementRef element,NSMutableDictionary *report) {
     CFArrayRef actions=NULL;AXError read=AXUIElementCopyActionNames(element,&actions);
-    BOOL present=read==kAXErrorSuccess && actions && CFGetTypeID(actions)==CFArrayGetTypeID() &&
-        CFArrayContainsValue(actions,CFRangeMake(0,CFArrayGetCount(actions)),action);
-    if(actions)CFRelease(actions);return present;
+    NSArray *names=CFBridgingRelease(actions);
+    BOOL valid=read==kAXErrorSuccess && [names isKindOfClass:NSArray.class] && names.count<=64;
+    if(valid)for(id name in names)if(![name isKindOfClass:NSString.class])valid=NO;
+    if(report){report[@"scrollbarActionsRead"]=@(read);report[@"scrollbarActions"]=valid?names:NSNull.null;}
+    return valid?names:nil;
+}
+static BOOL r4SupportsAction(AXUIElementRef element,CFStringRef action) {
+    return [r4ScrollActions(element,nil) containsObject:(__bridge NSString *)action];
 }
 static BOOL r4ScrollNumber(id value,double *number) {
     if(!value || CFGetTypeID((__bridge CFTypeRef)value)!=CFNumberGetTypeID())return NO;
@@ -321,8 +326,98 @@ static BOOL r4NextScrollValue(double minimum,double maximum,double current,int d
     *next=*lower+(*upper-*lower)/2;
     return isfinite(*next) && (direction>0?*next>current:*next<current);
 }
+static NSArray *r4ScrollInput(void) {
+    const CGEventType types[]={kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventKeyDown,kCGEventScrollWheel};
+    NSMutableArray *counts=[NSMutableArray array];
+    for(unsigned i=0;i<5;i++)[counts addObject:@(CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,types[i]))];
+    return counts;
+}
+static BOOL r4ScrollInputUnchanged(NSDictionary *state) {
+    return [state[@"originalInput"] isEqual:r4ScrollInput()];
+}
+static BOOL r4OperatorStillCurrent(NSDictionary *config,NSDictionary *host);
+
+// Only the actual original scroll area under this point can receive the wheel.
+// A same-PID overlay or another module's scroll view is not a matching hit.
+static BOOL r4ScrollViewportHit(AXUIElementRef area,AXUIElementRef panel,NSDictionary *host,CGPoint point,
+                                double deadline,NSMutableDictionary *report) {
+    AXUIElementRef system=AXUIElementCreateSystemWide(),hit=NULL;
+    AXUIElementSetMessagingTimeout(system,.25f);
+    AXError error=AXUIElementCopyElementAtPosition(system,point.x,point.y,&hit);CFRelease(system);
+    report[@"hitRead"]=@(error);id cursor=CFBridgingRelease(hit);
+    if(error!=kAXErrorSuccess || !r4Element(cursor))return NO;
+    for(unsigned depth=0;depth<24 && NSProcessInfo.processInfo.systemUptime<deadline && r4Element(cursor);depth++) {
+        AXUIElementRef element=(__bridge AXUIElementRef)cursor;pid_t pid=0;
+        AXUIElementSetMessagingTimeout(element,.25f);
+        id window=r4Attribute(element,kAXWindowAttribute,NULL);
+        if(AXUIElementGetPid(element,&pid)!=kAXErrorSuccess || pid!=[host[@"pid"] intValue] ||
+           !r4Element(window) || !CFEqual((__bridge CFTypeRef)window,panel))return NO;
+        if(CFEqual(element,area)){report[@"sameOriginalScrollArea"]=@YES;return YES;}
+        if(CFEqual(element,panel))return NO;
+        cursor=r4Attribute(element,kAXParentAttribute,NULL);
+    }
+    return NO;
+}
+static BOOL r4ScrollWheel(AXUIElementRef button,AXUIElementRef panel,NSDictionary *host,NSDictionary *config,
+                          CGRect panelFrame,NSDictionary *container,BOOL vertical,int direction,double deadline,
+                          NSMutableDictionary *state,NSMutableDictionary *report) {
+    CGRect viewport=[container[@"viewport"] rectValue];
+    CGPoint point=CGPointMake(CGRectGetMidX(viewport),CGRectGetMidY(viewport));
+    report[@"point"]=@[@(point.x),@(point.y)];report[@"action"]=@"CGEventScrollWheel";
+    report[@"originalHIDInput"]=state[@"originalInput"];report[@"hidBefore"]=r4ScrollInput();
+    report[@"postAccess"]=@(CGPreflightPostEventAccess());
+    if(![report[@"postAccess"] boolValue] || !r4ScrollInputUnchanged(state) ||
+       !r4OperatorStillCurrent(config,host) || !r4ScrollViewportHit((__bridge AXUIElementRef)container[@"element"],
+           panel,host,point,deadline,report)) {
+        report[@"reason"]=@"wheelContextOrHitUnconfirmed";return NO;
+    }
+    NSDictionary *fresh=r4ScrollContainer(button,panel,host,panelFrame,deadline);CGRect cg=CGRectNull,ax=CGRectNull;
+    if(!fresh || !CFEqual((__bridge CFTypeRef)fresh[@"element"],(__bridge CFTypeRef)container[@"element"]) ||
+       !CGRectEqualToRect([fresh[@"viewport"] rectValue],viewport) || !r4CGPanel(host,&cg) ||
+       !r4SameFrame(cg,panelFrame) || !r4Rect(panel,&ax,NULL) || !r4SameFrame(ax,panelFrame) ||
+       !r4HostMatches(host) || !r4ScrollInputUnchanged(state) || !r4OperatorStillCurrent(config,host) ||
+       NSProcessInfo.processInfo.systemUptime>=deadline) {
+        report[@"reason"]=@"wheelViewportOrInputChanged";return NO;
+    }
+    // The private state table identifies only this helper's event. Never
+    // subtract an assumed event from the original HID/operator counters.
+    CGEventSourceRef source=CGEventSourceCreate(kCGEventSourceStatePrivate);
+    if(source)CGEventSourceSetLocalEventsSuppressionInterval(source,0);
+    int32_t amount=(int32_t)fmax(1,fmin(320,floor((vertical?viewport.size.height:viewport.size.width)/3)));
+    int32_t delta=-direction*amount;
+    CGEventRef event=source?CGEventCreateScrollWheelEvent(source,kCGScrollEventUnitPixel,2,
+        vertical?delta:0,vertical?0:delta):NULL;
+    if(!event){if(source)CFRelease(source);report[@"reason"]=@"wheelCreationFailed";return NO;}
+    CGEventSourceStateID own=CGEventSourceGetSourceStateID(source);
+    report[@"privateSourceState"]=@(own);report[@"axis"]=vertical?@"vertical":@"horizontal";report[@"delta"]=@(delta);
+    if(own==kCGEventSourceStatePrivate || own==kCGEventSourceStateCombinedSessionState || own==kCGEventSourceStateHIDSystemState) {
+        CFRelease(event);CFRelease(source);report[@"reason"]=@"wheelPrivateSourceUnconfirmed";return NO;
+    }
+    uint64_t marker=0;arc4random_buf(&marker,sizeof(marker));
+    CGEventSetFlags(event,0);CGEventSetLocation(event,point);
+    CGEventSetIntegerValueField(event,kCGEventSourceUserData,(int64_t)marker);
+    uint32_t before=CGEventSourceCounterForEventType(own,kCGEventScrollWheel),after=before;
+    report[@"privateCounterBefore"]=@(before);report[@"marker"]=@(marker);
+    if(!r4ScrollInputUnchanged(state) || !r4OperatorStillCurrent(config,host) || NSProcessInfo.processInfo.systemUptime>=deadline) {
+        CFRelease(event);CFRelease(source);report[@"reason"]=@"wheelInputChangedBeforePost";return NO;
+    }
+    double started=NSProcessInfo.processInfo.systemUptime;
+    report[@"actionStartedUptime"]=@(started);CGEventPost(kCGSessionEventTap,event);report[@"posted"]=@YES;
+    double until=fmin(deadline,started+.25);
+    do {
+        pump(.01);after=CGEventSourceCounterForEventType(own,kCGEventScrollWheel);
+    } while(after==before && r4ScrollInputUnchanged(state) && NSProcessInfo.processInfo.systemUptime<until);
+    report[@"privateCounterAfter"]=@(after);report[@"hidAfter"]=r4ScrollInput();
+    BOOL observed=(uint32_t)(after-before)==1 && r4ScrollInputUnchanged(state) && r4OperatorStillCurrent(config,host);
+    report[@"privateEventObserved"]=@(observed);report[@"actionReturnedUptime"]=@(NSProcessInfo.processInfo.systemUptime);
+    report[@"reason"]=observed?@"wheelObservedRequiresRediscovery":@"wheelEventOrInputUnconfirmed";
+    CFRelease(event);CFRelease(source);return observed;
+}
+static BOOL r4RequestWheel(NSMutableDictionary *state,NSMutableDictionary *report,NSString *reason) {
+    state[@"wheelFallback"]=@YES;report[@"rediscoverForWheel"]=@YES;report[@"reason"]=reason;return NO;
+}
 static BOOL r4ScrollButton(NSDictionary *selected,AXUIElementRef panel,NSDictionary *host,CGRect panelFrame,
-                           double deadline,NSMutableDictionary *state,NSMutableDictionary *report) {
+                           NSDictionary *config,double deadline,NSMutableDictionary *state,NSMutableDictionary *report) {
     AXUIElementRef button=(__bridge AXUIElementRef)selected[@"element"];
     NSMutableDictionary *fresh=[NSMutableDictionary dictionary];
     r4Button(button,panel,host,[NSSet setWithObject:selected[@"identifier"]],panelFrame,YES,fresh);
@@ -339,13 +434,15 @@ static BOOL r4ScrollButton(NSDictionary *selected,AXUIElementRef panel,NSDiction
     if(bounds.size.width>viewport.size.width+2 || bounds.size.height>viewport.size.height+2) {
         report[@"reason"]=@"targetLargerThanViewport";return NO;
     }
+    BOOL vertical=CGRectGetMinY(bounds)<CGRectGetMinY(viewport)-1 || CGRectGetMaxY(bounds)>CGRectGetMaxY(viewport)+1;
+    int direction=vertical?(CGRectGetMinY(bounds)<CGRectGetMinY(viewport)?-1:1):
+        (CGRectGetMinX(bounds)<CGRectGetMinX(viewport)?-1:1);
+    if([state[@"wheelFallback"] boolValue])
+        return r4ScrollWheel(button,panel,host,config,panelFrame,container,vertical,direction,deadline,state,report);
     AXUIElementRef actionElement=button;CFStringRef action=NULL;id value=nil;BOOL pageAction=NO;
     if(![state[@"scrollToVisibleAttempted"] boolValue] && r4SupportsAction(button,CFSTR("AXScrollToVisible"))) {
         state[@"scrollToVisibleAttempted"]=@YES;action=CFSTR("AXScrollToVisible");
     } else {
-        BOOL vertical=CGRectGetMinY(bounds)<CGRectGetMinY(viewport)-1 || CGRectGetMaxY(bounds)>CGRectGetMaxY(viewport)+1;
-        int direction=vertical?(CGRectGetMinY(bounds)<CGRectGetMinY(viewport)?-1:1):
-            (CGRectGetMinX(bounds)<CGRectGetMinX(viewport)?-1:1);
         AXUIElementRef area=(__bridge AXUIElementRef)container[@"element"];
         CFStringRef page=vertical?(direction>0?CFSTR("AXScrollDownByPage"):CFSTR("AXScrollUpByPage")):
             (direction>0?CFSTR("AXScrollRightByPage"):CFSTR("AXScrollLeftByPage"));
@@ -354,35 +451,42 @@ static BOOL r4ScrollButton(NSDictionary *selected,AXUIElementRef panel,NSDiction
         }
         else {
             id bar=r4Attribute(area,vertical?kAXVerticalScrollBarAttribute:kAXHorizontalScrollBarAttribute,NULL);
-            if(!r4Element(bar)){report[@"reason"]=@"scrollbarUnavailable";return NO;}
+            if(!r4Element(bar))return r4RequestWheel(state,report,@"scrollbarUnavailable");
             actionElement=(__bridge AXUIElementRef)bar;pid_t pid=0;
             id role=r4Attribute(actionElement,kAXRoleAttribute,NULL),window=r4Attribute(actionElement,kAXWindowAttribute,NULL);
             if(![role isEqual:(__bridge NSString *)kAXScrollBarRole] || !r4Element(window) ||
                !CFEqual((__bridge CFTypeRef)window,panel) || AXUIElementGetPid(actionElement,&pid)!=kAXErrorSuccess ||
                pid!=[host[@"pid"] intValue]){report[@"reason"]=@"scrollbarIdentityUnconfirmed";return NO;}
-            Boolean settable=0;
-            if(AXUIElementIsAttributeSettable(actionElement,kAXValueAttribute,&settable)==kAXErrorSuccess && settable) {
+            Boolean settable=0;AXError settableRead=AXUIElementIsAttributeSettable(actionElement,kAXValueAttribute,&settable);
+            report[@"scrollbarValueSettableRead"]=@(settableRead);report[@"scrollbarValueSettable"]=@(settable);
+            if(![state[@"scrollbarValueFailed"] boolValue] && settableRead==kAXErrorSuccess && settable) {
                 double minimum=0,maximum=0,current=0,next=0;
-                if(!r4ScrollNumber(r4Attribute(actionElement,kAXMinValueAttribute,NULL),&minimum) ||
-                   !r4ScrollNumber(r4Attribute(actionElement,kAXMaxValueAttribute,NULL),&maximum) ||
-                   !r4ScrollNumber(r4Attribute(actionElement,kAXValueAttribute,NULL),&current)) {
-                    report[@"reason"]=@"scrollbarRangeUnreadable";return NO;
-                }
-                BOOL sameBar=r4Element(state[@"bar"]) && CFEqual((__bridge CFTypeRef)state[@"bar"],actionElement) &&
-                    [state[@"minimum"] isEqual:@(minimum)] && [state[@"maximum"] isEqual:@(maximum)];
-                double lower=sameBar?[state[@"lower"] doubleValue]:minimum,upper=sameBar?[state[@"upper"] doubleValue]:maximum;
-                if(!r4NextScrollValue(minimum,maximum,current,direction,&lower,&upper,&next)) {
-                    report[@"reason"]=@"scrollbarCannotAdvance";return NO;
-                }
-                // Visit an actual end once, then narrow by fresh target geometry.
-                // The first/last card can require the exact endpoint to be fully visible.
-                if(!sameBar)next=direction>0?maximum:minimum;
-                state[@"bar"]=bar;state[@"minimum"]=@(minimum);state[@"maximum"]=@(maximum);
-                state[@"lower"]=@(lower);state[@"upper"]=@(upper);value=@(next);
-                report[@"scrollbarBefore"]=@(current);report[@"scrollbarRequested"]=value;
-            } else {
+                AXError minimumRead=kAXErrorFailure,maximumRead=kAXErrorFailure,currentRead=kAXErrorFailure;
+                BOOL minOK=r4ScrollNumber(r4Attribute(actionElement,kAXMinValueAttribute,&minimumRead),&minimum);
+                BOOL maxOK=r4ScrollNumber(r4Attribute(actionElement,kAXMaxValueAttribute,&maximumRead),&maximum);
+                BOOL currentOK=r4ScrollNumber(r4Attribute(actionElement,kAXValueAttribute,&currentRead),&current);
+                report[@"scrollbarRange"]=@{@"minimumRead":@(minimumRead),@"maximumRead":@(maximumRead),@"valueRead":@(currentRead),
+                    @"minimum":minOK?@(minimum):NSNull.null,@"maximum":maxOK?@(maximum):NSNull.null,@"value":currentOK?@(current):NSNull.null};
+                if(minOK && maxOK && currentOK) {
+                    BOOL sameBar=r4Element(state[@"bar"]) && CFEqual((__bridge CFTypeRef)state[@"bar"],actionElement) &&
+                        [state[@"minimum"] isEqual:@(minimum)] && [state[@"maximum"] isEqual:@(maximum)];
+                    double lower=sameBar?[state[@"lower"] doubleValue]:minimum,upper=sameBar?[state[@"upper"] doubleValue]:maximum;
+                    if(r4NextScrollValue(minimum,maximum,current,direction,&lower,&upper,&next)) {
+                        // Visit an actual end once, then narrow by fresh target geometry.
+                        if(!sameBar)next=direction>0?maximum:minimum;
+                        state[@"bar"]=bar;state[@"minimum"]=@(minimum);state[@"maximum"]=@(maximum);
+                        state[@"lower"]=@(lower);state[@"upper"]=@(upper);value=@(next);
+                        report[@"scrollbarBefore"]=@(current);report[@"scrollbarRequested"]=value;
+                    } else report[@"scrollbarValueReason"]=@"scrollbarCannotAdvance";
+                } else report[@"scrollbarValueReason"]=@"scrollbarRangeUnreadable";
+            }
+            if(!value) {
                 action=direction>0?kAXIncrementAction:kAXDecrementAction;
-                if(!r4SupportsAction(actionElement,action)){report[@"reason"]=@"scrollbarActionUnavailable";return NO;}
+                NSArray *actions=r4ScrollActions(actionElement,report);
+                if(![actions containsObject:(__bridge NSString *)action]) {
+                    report[@"scrollbarActionUnavailable"]=@YES;
+                    return r4RequestWheel(state,report,report[@"scrollbarValueReason"] ?: @"scrollbarActionUnavailable");
+                }
             }
         }
     }
@@ -395,12 +499,16 @@ static BOOL r4ScrollButton(NSDictionary *selected,AXUIElementRef panel,NSDiction
         AXUIElementPerformAction(actionElement,action);
     report[@"axError"]=@(error);report[@"actionReturnedUptime"]=@(NSProcessInfo.processInfo.systemUptime);
     report[@"reason"]=error==kAXErrorSuccess?@"scrollIssuedRequiresRediscovery":@"scrollActionReturnedError";
-    if(pageAction && error!=kAXErrorSuccess) {
-        // An advertised page action can fail after moving partially (or not at
+    if(error!=kAXErrorSuccess && (pageAction || (action && CFEqual(action,CFSTR("AXScrollToVisible"))) || value)) {
+        // An advertised AX scroll can fail after moving partially (or not at
         // all). Retain its actual error and never replay it for this target.
         // The caller must rediscover the same card/panel and current viewport
         // before the existing bounded scrollbar path may run.
-        state[@"pageActionFailed"]=@YES;report[@"rediscoverForScrollbar"]=@YES;
+        if(pageAction)state[@"pageActionFailed"]=@YES;
+        if(value)state[@"scrollbarValueFailed"]=@YES;
+        report[@"rediscoverForScrollbar"]=@YES;
+    } else if(error!=kAXErrorSuccess) {
+        return r4RequestWheel(state,report,@"scrollActionReturnedError");
     }
     return error==kAXErrorSuccess;
 }
@@ -666,7 +774,7 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
                 if(NSProcessInfo.processInfo.systemUptime>=deadline){report[@"reason"]=@"returnControlDeadlineExpired";break;}
             }
             NSDictionary *selected=nil;NSString *selectedIdentifier=nil;CGRect frame=CGRectNull;
-            NSMutableDictionary *scrollState=[NSMutableDictionary dictionary];
+            NSMutableDictionary *scrollState=[@{@"originalInput":r4ScrollInput()} mutableCopy];
             NSMutableArray *scrolls=[NSMutableArray array];
             NSString *framePath=[output stringByAppendingPathComponent:@"feedback-frames.jsonl"];
             BOOL armFrames=[config[@"productScenario"] isEqual:@"mixedSelection"] &&
@@ -719,13 +827,13 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
                     NSData *freshBytes=nil;r4ReadFile(configuration,&freshBytes);CGRect currentPanel=CGRectNull;
                     if(![configBytes isEqual:freshBytes] || !r4HostSignature(host,output,nonce) ||
                        !r4CGPanel(host,&currentPanel) || !r4SameFrame(frame,currentPanel) ||
-                       !r4MapsToPanel(panel,host,reader,nil) || !r4OperatorStillCurrent(config,host)) {
+                       !r4MapsToPanel(panel,host,reader,nil) || !r4OperatorStillCurrent(config,host) || !r4ScrollInputUnchanged(scrollState)) {
                         report[@"reason"]=@"scrollContextChanged";selected=nil;break;
                     }
                     NSMutableDictionary *step=[@{@"identifier":selectedIdentifier} mutableCopy];[scrolls addObject:step];
-                    BOOL scrolled=r4ScrollButton(selected,panel,host,currentPanel,deadline,scrollState,step);
+                    BOOL scrolled=r4ScrollButton(selected,panel,host,currentPanel,config,deadline,scrollState,step);
                     selected=nil;
-                    if(!scrolled && ![step[@"rediscoverForScrollbar"] isEqual:@YES]) {
+                    if(!scrolled && ![step[@"rediscoverForScrollbar"] isEqual:@YES] && ![step[@"rediscoverForWheel"] isEqual:@YES]) {
                         report[@"reason"]=step[@"reason"] ?: @"scrollUnconfirmed";break;
                     }
                     // Re-enumerate the exact pinned semantic target. No retained
@@ -852,7 +960,9 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
             AXError timeoutSet=AXUIElementSetMessagingTimeout(button,1.0f);
             report[@"actionTimeoutSetError"]=@(timeoutSet);
             if(timeoutSet!=kAXErrorSuccess){report[@"reason"]=@"actionTimeoutUnavailable";break;}
-            if(!r4OperatorStillCurrent(config,host)){report[@"reason"]=@"operatorInputOrOriginalDesktopChanged";break;}
+            if(!r4OperatorStillCurrent(config,host) || (scrolls.count && !r4ScrollInputUnchanged(scrollState))) {
+                report[@"reason"]=@"operatorInputOrOriginalDesktopChanged";break;
+            }
             double actionStarted=NSProcessInfo.processInfo.systemUptime;
             if(actionStarted>=deadline){report[@"reason"]=@"discoveryDeadlineBeforePress";break;}
             report[@"issued"]=@YES;

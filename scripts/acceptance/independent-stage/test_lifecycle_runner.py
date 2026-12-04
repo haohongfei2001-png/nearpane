@@ -293,13 +293,19 @@ class LifecycleRunnerTests(unittest.TestCase):
             scrolls = [dict(action="AXScrollDownByPage", axError=-25204,
                             reason="scrollActionReturnedError", rediscoverForScrollbar=True),
                        dict(action="AXValue", axError=0, reason="scrollIssuedRequiresRediscovery")]
-            # A failed page action, or a successful fallback scroll, is still
-            # only preparation. Neither can supply evidence of a real AXPress.
-            for preparation in (scrolls[:1], scrolls):
+            wheel = dict(action="CGEventScrollWheel", posted=True, privateEventObserved=True,
+                         privateCounterBefore=0, privateCounterAfter=1,
+                         originalHIDInput=[1, 2, 3, 4, 5], hidBefore=[1, 2, 3, 4, 5], hidAfter=[1, 2, 3, 4, 5],
+                         reason="wheelObservedRequiresRediscovery")
+            # Even positive evidence of our one private wheel event only proves
+            # scrolling preparation. It is not a real visible-card AXPress.
+            for preparation in (scrolls[:1], scrolls, scrolls + [wheel],
+                                scrolls + [dict(wheel, privateEventObserved=False, privateCounterAfter=0)],
+                                scrolls + [dict(wheel, privateEventObserved=False, hidAfter=[1, 2, 3, 4, 6])]):
                 result.write_text(json.dumps(dict(valid, status="BLOCKED", issued=False,
                                                   scrollPreparation=preparation)))
                 self.assertIsNone(confirmed_r4_press(output, 123, seen))
-            valid["scrollPreparation"] = scrolls
+            valid["scrollPreparation"] = scrolls + [wheel]
             for field, value in [("status", "BLOCKED"), ("issued", False), ("axError", -25200), ("nonce", "other"),
                                  ("axError", -25204), ("inputUptime", float("nan")), ("uptime", 11)]:
                 result.write_text(json.dumps(dict(valid, **{field: value})))
