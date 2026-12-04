@@ -845,6 +845,7 @@ import Testing
         var healthSequences = [UInt64]()
         fixture.onPrimitiveHealth = { [unowned fixture] _ in healthSequences.append(fixture.sequence) }
         let prepared = try await session.prepareCoordinatedDispatch(command, after: baseline)
+        #expect(!prepared.requiresSelectionHealth)
         #expect(healthSequences == [baseline.sequence])
         #expect(prepared.sample.sequence == baseline.sequence + 1)
         #expect(fixture.ordinaryEffects.isEmpty && fixture.effects.isEmpty)
@@ -856,6 +857,87 @@ import Testing
             try await session.dispatch(command, prepared: prepared)
         }
         #expect(fixture.ordinaryEffects == [.focus])
+    }
+
+    @Test(arguments: [false, true])
+    func normalVisibilityUsesWholeWorkerHealthAtBothSelectionBoundaries(_ scoped: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(3)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = scoped
+        let original = fixture.windows
+        var healthAfterWrites = [Int](), primitiveHealth = [StageWindowAction]()
+        fixture.beforeHealth = { healthAfterWrites.append(fixture.effects.count) }
+        fixture.onPrimitiveHealth = { primitiveHealth.append($0.action) }
+        try await activate(groups[0], controller, fixture)
+        #expect(healthAfterWrites == [0, 2])
+        #expect(primitiveHealth == (scoped ? [] : [.hide, .hide]))
+        primitiveHealth.removeAll()
+        try await activate(groups[1], controller, fixture)
+        #expect(healthAfterWrites == [0, 2, 2, 4])
+        #expect(primitiveHealth == (scoped ? [.focus] : [.show, .focus, .hide]))
+        #expect(fixture.effects.map(\.0) == [3, 3, 4, 3])
+        #expect(Set(fixture.writtenReadbackIntents) == fixture.writeIntents)
+        #expect(store.activeGroup(in: fixture.scope) == groups[1].id && fixture.metadataActive.isEmpty)
+        fixture.beforeHealth = nil; fixture.onPrimitiveHealth = nil
+        try await controller.release()
+        #expect(fixture.windows == original)
+    }
+
+    @Test(arguments: ["noBackend", "noMetadata", "noProof", "falseProof", "wrongPurpose", "focus", "place", "minimized", "minimizationPending"])
+    func unscopedAndSpecializedPrimitivesKeepTheirOwnFullHealth(_ boundary: String) async throws {
+        let (session, fixture, initial, focus) = try await focusPreflight()
+        if boundary != "noBackend" { try await session.prepareBackend(initial) }
+        fixture.metadataEnabled = boundary != "noMetadata"
+        if boundary == "minimized" { fixture.windows[focus.before.window]?.visibility = .minimized }
+        if boundary == "minimizationPending" { session.minimizationPending = { true } }
+        let baseline = try await session.read(fixture.scope)
+        let action: StageWindowAction = boundary == "focus" ? .focus :
+            (boundary == "place" ? .place(focus.before.frame) : .hide)
+        let command = StageWindowCommand(intent: UUID(), group: focus.group, member: focus.member,
+            generation: focus.generation, scope: focus.scope, nativeID: focus.nativeID, action: action,
+            before: try #require(baseline.windows[focus.before.window]), restoring: false, restoreFrame: nil)
+        var checks = 0
+        fixture.onPrimitiveHealth = { _ in checks += 1 }
+        let current: (@MainActor () -> Bool)? = boundary == "noProof" ? nil : { @MainActor in boundary != "falseProof" }
+        try await session.withMetadataReadScope(purpose: boundary == "wrongPurpose" ? .witness : .hide) { metadata in
+            let prepared = try await session.prepareCoordinatedDispatch(command, after: baseline,
+                within: metadata, openingCurrent: current)
+            #expect(!prepared.requiresSelectionHealth && prepared.sample.sequence > baseline.sequence)
+        }
+        #expect(checks == 1 && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty && fixture.metadataActive.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func showingTheLastHiddenOriginalStillRequiresFinalWorkerHealth(_ failed: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(1)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        try await activate(groups[0], controller, fixture)
+        let target = groups[0].members[0].windowHint
+        fixture.windows[target]?.visibility = .minimized
+        fixture.focus = try #require(fixture.windows.keys.first { $0 != target })
+        try await controller.retireMinimized(target, in: fixture.scope, current: { true })
+        #expect(try readJournal(profile).owned.count == 1)
+        let healthBefore = fixture.healthCalls
+        fixture.afterVisibilityWrite = {
+            if fixture.effects.last?.0 == 4 && failed { fixture.workerHealthy = false }
+        }
+        if failed {
+            await #expect(throws: StageSwitchError.self) { try await activate(groups[0], controller, fixture) }
+            #expect(store.activeGroup(in: fixture.scope) == nil)
+            #expect(try readJournal(profile).pending != nil)
+        } else {
+            try await activate(groups[0], controller, fixture)
+            #expect(store.activeGroup(in: fixture.scope) == groups[0].id)
+            #expect(try readJournal(profile).pending == nil)
+        }
+        #expect(fixture.healthCalls == healthBefore + 2)
+        #expect(try readJournal(profile).owned.isEmpty)
+        #expect(fixture.windows[target]?.visibility == .visible && fixture.metadataActive.isEmpty)
+        fixture.afterVisibilityWrite = nil
+        if !failed { try await controller.release() }
     }
 
     @Test(arguments: ["bystander", "focus", "lifetime", "roster", "input"])
@@ -1126,27 +1208,35 @@ import Testing
         let controller = try await spacesController(profile, store, fixture)
         fixture.metadataEnabled = true
         let original = fixture.windows
-        var latestCommand: StageWindowCommand?, probes = [CoordinatedOpeningProbe]()
+        var pendingOpening: (probe: CoordinatedOpeningProbe, intents: Set<UUID>)?
+        var probes = [CoordinatedOpeningProbe]()
         var observedIntents = Set<UUID>(), sawFocusAndHide = false
-        fixture.onPrimitiveHealth = { latestCommand = $0 }
         fixture.onCoordinatedOpening = { [unowned fixture] probe in
-            let command = try #require(latestCommand)
             let journal = try readJournal(profile), pending = try #require(journal.pending)
             #expect(probe.current() && fixture.metadataActive.contains(probe.metadata))
-            #expect(command.action == .hide || command.action == .show)
-            #expect(probe.metadata.purpose == (command.action == .hide ? .hide : .show))
+            #expect(probe.metadata.purpose == .hide || probe.metadata.purpose == .show)
             #expect(journal.owner == probe.owner && pending.owner == probe.owner)
             #expect(pending.scope == probe.baseline.scope && pending.generation == probe.baseline.generation)
             #expect(pending.nativeID == probe.baseline.nativeID && !pending.verifiedDirectoryCommit)
-            #expect(pending.entries.allSatisfy { $0.after != nil && $0.intent != command.intent })
-            #expect(!fixture.writeIntents.contains(command.intent))
+            #expect(pending.entries.allSatisfy { $0.after != nil })
             #expect(probe.baseline.windows == fixture.windows && probe.baseline.focus == fixture.focus)
             if pending.entries.contains(where: { $0.action == .focus }) &&
                 pending.entries.contains(where: { $0.action == .hide }) { sawFocusAndHide = true }
-            #expect(observedIntents.insert(command.intent).inserted)
+            #expect(pendingOpening == nil)
+            pendingOpening = (probe, Set(pending.entries.compactMap(\.intent)))
             probes.append(probe)
             await Task.yield()
             #expect(probe.current())
+        }
+        fixture.beforeWrite = { [unowned fixture] command in
+            guard command.action == .hide || command.action == .show else { return }
+            guard let opening = pendingOpening else { Issue.record("Visibility write lost its opening observation"); return }
+            #expect(!opening.probe.current() && fixture.metadataActive.contains(opening.probe.metadata))
+            #expect(opening.probe.metadata.purpose == (command.action == .hide ? .hide : .show))
+            #expect(opening.probe.baseline.windows[command.before.window] == command.before)
+            #expect(!opening.intents.contains(command.intent) && !fixture.writeIntents.contains(command.intent))
+            #expect(observedIntents.insert(command.intent).inserted)
+            pendingOpening = nil
         }
         fixture.afterVisibilityWrite = {
             // A retained callback from preparation cannot request another read
@@ -1154,7 +1244,7 @@ import Testing
             #expect(probes.allSatisfy { !$0.current() })
         }
         defer {
-            fixture.onCoordinatedOpening = nil; fixture.onPrimitiveHealth = nil
+            fixture.onCoordinatedOpening = nil; fixture.beforeWrite = nil
             fixture.afterVisibilityWrite = nil
         }
         try await activate(groups[1], controller, fixture)
@@ -1165,7 +1255,7 @@ import Testing
         #expect(fixture.effects.map(\.0) == [3, 3, 4, 3] && fixture.coordinatedOpenings == 4)
         #expect(fixture.writeIntents == observedIntents && probes.allSatisfy { !$0.current() })
         #expect(try readJournal(profile).pending == nil)
-        fixture.onPrimitiveHealth = nil; fixture.onCoordinatedOpening = nil
+        fixture.beforeWrite = nil; fixture.onCoordinatedOpening = nil
         let count = fixture.coordinatedOpenings
         try await controller.release()
         #expect(fixture.coordinatedOpenings == count && fixture.windows == original)
@@ -2020,16 +2110,16 @@ import Testing
         let controller = try await spacesController(profile, store, fixture)
         fixture.metadataEnabled = true
         switch failure {
-        case "health": fixture.onPrimitiveHealth = { _ in fixture.health = false }
-        case "preflight": fixture.onPrimitiveHealth = { _ in fixture.nextReadFails = true }
+        case "health": fixture.beforeHealth = { fixture.workerHealthy = false }
+        case "preflight": fixture.onCoordinatedOpening = { _ in fixture.nextReadFails = true }
         case "cancelDuringAcquire": fixture.afterMetadataBegin = { withUnsafeCurrentTask { $0?.cancel() } }
         default: fixture.afterMetadataBegin = { controller.session?.freeze() }
         }
         let action = Task { try await activate(groups[0], controller, fixture) }
         await #expect(throws: StageSwitchError.self) { try await action.value }
         #expect(fixture.metadataActive.isEmpty && fixture.effects.isEmpty && store.activeGroup(in: fixture.scope) == nil)
-        #expect(fixture.metadataEvents.filter { $0.phase == "begin" }.count == 1)
-        #expect(fixture.metadataEvents.filter { $0.phase == "end" }.count == 1)
+        #expect(fixture.metadataEvents.filter { $0.phase == "begin" }.count == (failure == "health" ? 0 : 1))
+        #expect(fixture.metadataEvents.filter { $0.phase == "end" }.count == (failure == "health" ? 0 : 1))
         if failure == "cancelDuringAcquire" || failure == "freeze" {
             #expect(!fixture.metadataEvents.contains { $0.phase == "op6" })
         }

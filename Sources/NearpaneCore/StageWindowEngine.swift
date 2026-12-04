@@ -337,19 +337,22 @@ struct UnsubmittedCornerHide: Error {
     }
 }
 
-/// Issued only by the session after worker health and a newer, complete Host
-/// observation. The coordinator can inspect the sample but cannot mint or retarget
-/// its single-use permission to skip the duplicate pre-write observation.
+/// Issued only by the session after a newer, complete Host observation. Ordinary
+/// visibility writes may share the activation's full worker-health boundaries;
+/// every other path checks health here. The permission remains single-use.
 struct PreparedSpacesDispatch {
     let sample: StageWindowSample
+    let requiresSelectionHealth: Bool
     fileprivate let session, token: UUID
     fileprivate let owner: StageEngineOwner
     fileprivate let command: StageWindowCommand
     fileprivate let metadata: StageMetadataReadScope?
     fileprivate init(sample: StageWindowSample, session: UUID, token: UUID,
-                     owner: StageEngineOwner, command: StageWindowCommand, metadata: StageMetadataReadScope?) {
+                     owner: StageEngineOwner, command: StageWindowCommand, metadata: StageMetadataReadScope?,
+                     requiresSelectionHealth: Bool) {
         self.sample = sample; self.session = session; self.token = token
         self.owner = owner; self.command = command; self.metadata = metadata
+        self.requiresSelectionHealth = requiresSelectionHealth
     }
 }
 
@@ -696,9 +699,9 @@ package struct PreparedStageActivation {
         _ = try await dispatch(c, coordinatedPreflight: nil)
     }
 
-    /// Place the read-only health operation before the coordinator's one fresh
-    /// preflight. The baseline still comes from the same activation and every
-    /// bystander, focus, lifetime and desktop must survive the asynchronous work.
+    /// Every primitive obtains one fresh complete preflight. A normal visibility
+    /// writer also independently checks its original lease, target slot and home;
+    /// unrelated slots use this activation's entry and final full health checks.
     func prepareCoordinatedDispatch(_ c: StageWindowCommand, after baseline: StageWindowSample,
                                     within metadata: StageMetadataReadScope? = nil,
                                     openingCurrent: (@MainActor () -> Bool)? = nil) async throws -> PreparedSpacesDispatch {
@@ -717,10 +720,19 @@ package struct PreparedStageActivation {
             }
         }
         try requireCurrent()
-        do {
-            let health = try await transport.submit(6, owner: owner, c)
-            try requireHealthy(health, intent: c.intent)
-        } catch { stopAfterBackendFailure(current: intentIsCurrent() && permitted()); throw error }
+        let normalVisibility = (c.action == .hide && c.before.visibility == .visible && c.before.hiddenSpaceID == nil) ||
+            (c.action == .show && c.before.visibility == .stageSpace && c.before.hiddenSpaceID != nil)
+        let requiresSelectionHealth = normalVisibility && !recovering && !backendFailed && !minimizationPending() &&
+            c.minimizationOrigin == nil && c.minimizationSibling == nil &&
+            preparedBackendHome?.scope == c.scope && preparedBackendHome?.nativeID == c.nativeID &&
+            metadata.map { hasMetadataReadScope($0) && $0.purpose == (c.action == .hide ? .hide : .show) } == true &&
+            openingCurrent?() == true
+        if !requiresSelectionHealth {
+            do {
+                let health = try await transport.submit(6, owner: owner, c)
+                try requireHealthy(health, intent: c.intent)
+            } catch { stopAfterBackendFailure(current: intentIsCurrent() && permitted()); throw error }
+        }
         try requireCurrent()
         let fresh: StageWindowSample
         if let openingCurrent, let metadata, c.action == .hide || c.action == .show,
@@ -740,7 +752,8 @@ package struct PreparedStageActivation {
         else { throw StageSwitchError.interrupted }
         let token = UUID()
         preparedDispatch = token
-        return .init(sample: fresh, session: dispatchSession, token: token, owner: owner, command: c, metadata: metadata)
+        return .init(sample: fresh, session: dispatchSession, token: token, owner: owner, command: c, metadata: metadata,
+                     requiresSelectionHealth: requiresSelectionHealth)
     }
 
     @discardableResult

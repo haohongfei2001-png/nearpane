@@ -1010,6 +1010,10 @@ public enum StageSwitchError: LocalizedError, Equatable {
             }
         }
         var last = first
+        // Local to this activation: its entry health has passed above. If an
+        // ordinary visibility writer omits the intermediate full-slot census,
+        // finish that census before committing or handing off its proven prefix.
+        var requiresSelectionHealth = false
         var departingFocus: (group: UUID, member: UUID)?
         func requireFocus(_ sample: StageWindowSample, _ expected: NativeSpaceWindow?, deferringToMinimization: Bool = true) throws {
             guard sample.focus == expected else {
@@ -1214,9 +1218,10 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 // read sequence backwards, even transiently.
                 if confirmations == nil || index == 2 { last = next }
             }
-            if !parked.isEmpty {
-                // The independent AX reads can still show the correct geometry after the
-                // compositor or pointer shield has yielded. Ask the owning worker last.
+            if !parked.isEmpty || requiresSelectionHealth {
+                // Check every retained slot and its occupants at the selection
+                // boundary, including after the last SHOW emptied the ledger.
+                // Corner also needs the owning compositor/pointer-shield proof.
                 do {
                     try await session.checkHealth()
                 } catch StageSwitchError.workAreaObstructed {
@@ -1378,7 +1383,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 observed = next
             }
             guard let observed else { throw StageSwitchError.recoveryRequired }
-            if !ledger.owned.isEmpty || completing != nil { try await session.checkHealth() }
+            if !ledger.owned.isEmpty || completing != nil || requiresSelectionHealth { try await session.checkHealth() }
             guard authorityCurrent() else { throw StageSwitchError.recoveryRequired }
             try verifyJournal()
             try store.verifyPersistedDirectory()
@@ -1515,6 +1520,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     }
                     let receipt = try await engine.prepareCoordinatedDispatch(command, after: baseline,
                         within: metadata, openingCurrent: openingCurrent)
+                    requiresSelectionHealth = requiresSelectionHealth || receipt.requiresSelectionHealth
                     prepared = receipt
                     pre = try validate(receipt.sample)
                 } else {
@@ -1864,7 +1870,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                           next.windows == expected.windows else { throw StageSwitchError.recoveryRequired }
                     last = next
                 }
-                if !ledger.owned.isEmpty {
+                if !ledger.owned.isEmpty || requiresSelectionHealth {
                     try await session.checkHealth()
                     guard newerChoice(), !Task.isCancelled, epoch == token, session.engineOwner == owner,
                           session.qualifiedHiddenState == mechanism else { throw StageSwitchError.recoveryRequired }
