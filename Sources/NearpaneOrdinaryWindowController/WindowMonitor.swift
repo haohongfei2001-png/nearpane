@@ -314,16 +314,20 @@ package final class WindowMonitor {
         do {
             for next in route where next != prior {
                 try focus.check()
-                confirmedStep(try step(from: prior, to: next, focus: focus, fence: fence, final: to, stageDeadline: stageDeadline, stagePermit: stagePermit))
-                prior = next
+                let result = try step(from: prior, to: next, focus: focus, fence: fence, final: to,
+                                      stageDeadline: stageDeadline, stagePermit: stagePermit)
+                confirmedStep(result)
+                prior = result.cg
             }
-            let confirmed = try pair(expected:to)
+            // Only the final R4 resize may have an inward one-point readback.
+            // These two observations must exactly match that actual geometry.
+            let confirmed = try pair(expected: prior)
             try checkDesktop(confirmed.second.display)
-            try fence?.check(memberFrame: to, memberElement: element)
+            try fence?.check(memberFrame: prior, memberElement: element)
             try focus.check()
-            expectedFrame = to
+            expectedFrame = prior
             acknowledgedMotion = false
-            return fence == nil && stagePermit == nil ? confirmed : recordPairSize(confirmed, frame: to)
+            return fence == nil && stagePermit == nil ? confirmed : recordPairSize(confirmed, frame: prior)
         } catch {
             failure = (error as? Refusal)?.message ?? "未能确认窗口操作，已暂停。"
             throw error
@@ -398,7 +402,9 @@ package final class WindowMonitor {
             drainWindowEvents(0.025)
             try check()
             if let s = try? read(), let ax = s.axFrame, let cg = s.cgFrame {
-                switch OrdinaryGeometryReadback.assess(from: from, to: to, ax: ax, cg: cg, notifications: notificationCount) {
+                let finalStageResize = !moving && to == final && stageDeadline != nil && stagePermit != nil
+                switch OrdinaryGeometryReadback.assess(from: from, to: to, ax: ax, cg: cg,
+                    notifications: notificationCount, allowInwardSize: finalStageResize) {
                 case .pending: break
                 case .unexpected:
                     if fence != nil {

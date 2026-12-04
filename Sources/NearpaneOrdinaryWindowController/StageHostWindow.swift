@@ -691,6 +691,7 @@ private struct StagePreparedHostWindow: Sendable {
         guard first.onscreen, !first.minimized, first.id == id, first.membership == command.nativeID,
               first.frame == command.before.frame, spent.insert(command.intent).inserted else { throw StageSwitchError.ownership }
         try permit()
+        var placedFrame: SurfaceRect?
         switch command.action {
         case .focus:
             let raiseResult: ((AXError) -> Void)?
@@ -720,8 +721,11 @@ private struct StagePreparedHostWindow: Sendable {
             try permit()
             let landed = try monitor.write(from: first.frame, to: target, placement: nil, retainedPeer: nil,
                                           stageDeadline: deadline, stagePermit: { try permit(); fence.next() }, confirmedStep: { _ in })
-            guard landed.first.id == id, landed.second.id == id, landed.first.cgFrame == target, landed.second.cgFrame == target
+            guard landed.first.id == id, landed.second.id == id, let actual = landed.second.cgFrame,
+                  landed.first.cgFrame == actual, landed.first.axFrame == actual, landed.second.axFrame == actual,
+                  OrdinaryGeometryReadback.matchesInwardSize(actual, requested: target)
             else { throw StageSwitchError.incomplete }
+            placedFrame = actual
         default: throw StageSwitchError.ownership
         }
         let last = try observation(home: home)
@@ -730,7 +734,7 @@ private struct StagePreparedHostWindow: Sendable {
               last.membership == command.nativeID else { throw StageSwitchError.interrupted }
         switch command.action {
         case .focus: guard last.focus == window else { throw StageSwitchError.incomplete }
-        case .place(let target): guard last.frame == target else { throw StageSwitchError.incomplete }
+        case .place: guard let placedFrame, last.frame == placedFrame else { throw StageSwitchError.incomplete }
         default: throw StageSwitchError.ownership
         }
     }

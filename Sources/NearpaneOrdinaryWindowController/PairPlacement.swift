@@ -41,11 +41,22 @@ enum PairPlacementGeometry {
 enum OrdinaryGeometryReadback {
     case pending, confirmed, unexpected
 
+    /// AppKit can inset the final size by one logical point at a screen edge.
+    /// Reuse the coordinator's one-point geometry bound, but never admit a
+    /// moved origin or enlargement into the sidebar / another window's slot.
+    static func matchesInwardSize(_ actual: SurfaceRect, requested: SurfaceRect) -> Bool {
+        actual.geometry.isValid && requested.geometry.isValid &&
+            actual.x == requested.x && actual.y == requested.y &&
+            actual.width <= requested.width && actual.height <= requested.height &&
+            PublicBoundaryPolicy.close(actual, requested)
+    }
+
     static func assess(from: SurfaceRect, to: SurfaceRect, ax: SurfaceRect, cg: SurfaceRect,
-                       notifications: Int) -> Self {
+                       notifications: Int, allowInwardSize: Bool = false) -> Self {
         if ax != cg { return .pending }
-        if cg != from && cg != to { return .unexpected }
-        return cg == to && notifications == 1 ? .confirmed : .pending
+        let destination = cg == to || (allowInwardSize && matchesInwardSize(cg, requested: to))
+        if cg != from && !destination { return .unexpected }
+        return destination && (cg != from || cg == to) && notifications == 1 ? .confirmed : .pending
     }
 }
 

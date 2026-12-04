@@ -115,4 +115,44 @@ struct ExplicitPairPlacementTests {
         #expect(read(clamped,clamped,notices:1) == .unexpected)
         #expect(read(right,right,notices:1) == .confirmed)
     }
+
+    @Test(arguments: [SurfaceRect(x: 0, y: 31, width: 778, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 777, height: 679),
+                      SurfaceRect(x: 0, y: 31, width: 777, height: 678)])
+    func finalR4ResizeCanConfirmOnlyTheObservedInwardPoint(_ actual: SurfaceRect) {
+        let before = SurfaceRect(x: 0, y: 31, width: 250, height: 202)
+        let requested = SurfaceRect(x: 0, y: 31, width: 778, height: 679)
+        #expect(OrdinaryGeometryReadback.matchesInwardSize(actual, requested: requested))
+        #expect(OrdinaryGeometryReadback.assess(from: before, to: requested, ax: actual, cg: actual,
+                                               notifications: 1, allowInwardSize: true) == .confirmed)
+        #expect(OrdinaryGeometryReadback.assess(from: before, to: requested, ax: actual, cg: actual,
+                                               notifications: 1) == .unexpected)
+        for notices in [0, 2] {
+            #expect(OrdinaryGeometryReadback.assess(from: before, to: requested, ax: actual, cg: actual,
+                                                   notifications: notices, allowInwardSize: true) == .pending)
+        }
+        #expect(OrdinaryGeometryReadback.assess(from: before, to: requested, ax: requested, cg: actual,
+                                               notifications: 1, allowInwardSize: true) == .pending)
+    }
+
+    @Test(arguments: [SurfaceRect(x: 1, y: 31, width: 778, height: 678),
+                      SurfaceRect(x: 0, y: 32, width: 778, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 779, height: 679),
+                      SurfaceRect(x: 0, y: 31, width: 778, height: 680),
+                      SurfaceRect(x: 0, y: 31, width: 776, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 778, height: 677)])
+    func finalR4ResizeRejectsMovedExpandedAndLargerClamps(_ actual: SurfaceRect) {
+        let before = SurfaceRect(x: 0, y: 31, width: 250, height: 202)
+        let requested = SurfaceRect(x: 0, y: 31, width: 778, height: 679)
+        #expect(!OrdinaryGeometryReadback.matchesInwardSize(actual, requested: requested))
+        #expect(OrdinaryGeometryReadback.assess(from: before, to: requested, ax: actual, cg: actual,
+                                               notifications: 1, allowInwardSize: true) == .unexpected)
+    }
+
+    @Test func onePointInsetDoesNotMakeAnUnchangedOriginalAConfirmedResize() {
+        let original = SurfaceRect(x: 0, y: 31, width: 778, height: 678)
+        let requested = SurfaceRect(x: 0, y: 31, width: 778, height: 679)
+        #expect(OrdinaryGeometryReadback.assess(from: original, to: requested, ax: original, cg: original,
+                                               notifications: 1, allowInwardSize: true) == .pending)
+    }
 }

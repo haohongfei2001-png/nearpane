@@ -89,6 +89,7 @@ struct StageGroupAutomaticLayoutTests {
     var order = [NativeSpaceWindow](), writes = [(StageWindowAction, NativeSpaceWindow)]()
     var sizingAvailable = true
     var beforeRead: (() -> Void)?
+    var placeReadback: ((SurfaceRect) -> SurfaceRect)?
     init() {
         engineOwner = .init(spacesCandidate: .init(osBuild: "26A428", engineRevision: String(repeating: "a", count: 40),
             hostCDHash: String(repeating: "b", count: 40), hardware: "fixture", topology: "fixture",
@@ -119,7 +120,7 @@ struct StageGroupAutomaticLayoutTests {
         case .show:
             windows[before.window]?.visibility = .visible
             windows[before.window]?.hiddenSpaceID = nil
-        case .place(let frame): windows[before.window]?.frame = frame
+        case .place(let frame): windows[before.window]?.frame = placeReadback?(frame) ?? frame
         case .focus:
             focus = before.window
             order.removeAll { $0 == before.window }; order.insert(before.window, at: 0)
@@ -233,6 +234,27 @@ struct StageGroupAutomaticLayoutTests {
         #expect(runtime.layoutReads == 2 && runtime.windows[first.windowHint]?.frame == manual)
         #expect(!runtime.writes.contains { if case .place = $0.0 { return true }; return false })
         #expect(store.groups(in: runtime.scope)[0].members[0].layout == StageGroupWindow.relativeFrame(manual, in: layoutWork))
+    }
+
+    @Test func automaticLayoutStoresTheConfirmedNativeSizeAndReturnsWithoutRetiling() async throws {
+        let (profile, store, coordinator, runtime) = try fixture()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let groups = store.groups(in: runtime.scope), member = groups[0].members[0]
+        runtime.placeReadback = { .init(x: $0.x, y: $0.y, width: $0.width, height: $0.height - 1) }
+        let actual = SurfaceRect(x: layoutArea.x, y: layoutArea.y,
+                                 width: layoutArea.width, height: layoutArea.height - 1)
+        try await coordinator.activate(groups[0].id, member: nil, in: runtime.scope, consent: true, session: runtime)
+        #expect(runtime.windows[member.windowHint]?.frame == actual)
+        #expect(store.groups(in: runtime.scope)[0].needsAutomaticLayout == nil)
+        #expect(StageGroupStore(profile: profile).groups(in: runtime.scope)[0].members[0].layout ==
+                StageGroupWindow.relativeFrame(actual, in: layoutWork))
+
+        try await coordinator.activate(groups[1].id, member: nil, in: runtime.scope, consent: true, session: runtime)
+        runtime.writes.removeAll()
+        try await coordinator.activate(groups[0].id, member: nil, in: runtime.scope, consent: true, session: runtime)
+        #expect(runtime.windows[member.windowHint]?.frame == actual)
+        #expect(!runtime.writes.contains { if case .place = $0.0 { return true }; return false })
+        #expect(runtime.layoutReads == 2)
     }
 
     @Test func manualPlacementBeforeFirstSelectionWinsWithoutReadingSizingAttributes() async throws {
