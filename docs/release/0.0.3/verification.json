@@ -3,7 +3,7 @@
   "recordedLocalDate": "2026-12-04",
   "timezone": "Asia/Shanghai",
   "decision": "RELEASE_HOLD",
-  "scope": "Two-module maturity; source and engineering candidate verified within the named boundaries; formal release incomplete",
+  "scope": "Frozen A6/109 notarization and independent installation qualified; installed for real-use checks; owner-confirmed ordering/camera/history issues remain unresolved; later product changes require a new candidate",
   "productSource": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
   "baseMain": "76035ab174ba7c12e66f5e1c1e876d3901b35653",
   "pullRequest": "https://github.com/haohongfei2001-png/nearpane/pull/42",
@@ -20,7 +20,10 @@
       "suites": 203,
       "optimizedCompilation": "PASS",
       "engineeringPackage": "PASS",
-      "artifacts": [15786932421, 15786592224]
+      "artifacts": [
+        15786932421,
+        15786592224
+      ]
     },
     "nativeExperience": {
       "run": 47228285872,
@@ -34,6 +37,44 @@
       "desktopStatus": "PASS",
       "artifact": 15785128787,
       "laterChanges": "Actor-local notification-center initialization with unchanged behavior, and release documentation"
+    },
+    "cleanInstallation": {
+      "run": 47293114527,
+      "driverSource": "3aacecfce4f060e6b8aafe8cc722ab3017ddbc72",
+      "productSource": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+      "conclusion": "success",
+      "artifact": 15821280660,
+      "artifactName": "Nearpane-0.0.0-clean-install-47293114527",
+      "artifactSHA256": "4bd35341cb8f5695c0043d960ac14e0313db53345485fd101e91a4ee021011cc",
+      "status": "PASS_CLEAN_INSTALL_START_RESTART",
+      "receiptDecision": "HOLD",
+      "receiptDecisionMeaning": "Installation scope only; not a release or business-acceptance approval",
+      "system": "macOS 26.7.2 arm64",
+      "dmgAsset": 831086930,
+      "dmgSHA256": "6210bb1cd5b967a2a648bb500ddcb4324d28bda33623f98520f6295d98b680bf",
+      "checks": {
+        "authenticatedFixedAssetBytes": "PASS",
+        "DeveloperIDStapleGatekeeperAndInstalledSource": "PASS",
+        "normalFirstLaunchAndBundledMusicInstallation": "PASS",
+        "firstNormalExitAndWriterRelease": "PASS",
+        "restartProfileAndModulePersistence": "PASS",
+        "restartNormalExitAndWriterRelease": "PASS"
+      },
+      "standardAppleFirstOpenConfirmationAttempted": true,
+      "tccModified": false,
+      "quarantineRemoved": false,
+      "fixtureFlagsUsed": false,
+      "homeOverrideUsed": false,
+      "forceTerminationUsed": false,
+      "businessAcceptanceTested": false,
+      "browserDownloadTested": false,
+      "notTested": [
+        "real_music",
+        "screenshots",
+        "browser_attachment",
+        "permission_denial_and_reauthorization",
+        "website_download"
+      ]
     }
   },
   "visualReview": {
@@ -50,16 +91,14 @@
     "minimalNativeReproduction": true,
     "minimalReproductionContainsNearpaneLogic": false,
     "assertionsWeakened": false,
-    "physicalInputStatus": "NOT_RUN_LOCKED_SESSION",
-    "interpretation": "Direct synthetic wheel dispatch also fails for a native NSScrollView subclass that only calls super; real input on this Mac is still required to distinguish AppKit dispatch limitations from actual user-facing behavior"
+    "physicalInputStatus": "NOT_RUN_DURING_THIS_EARLIER_LOCKED_SESSION",
+    "interpretation": "The native control reproduces the direct synthetic-wheel failure under those test conditions; later unlocked owner feedback separately confirms a real tray defect and is not dismissed by this control"
   },
   "candidate": {
     "signing": "DEVELOPER_ID",
     "sourceState": "clean",
-    "notarization": "NOT_RUN",
-    "notarizationAttemptExitCode": 69,
-    "notarizationBlocker": "Riftlet-Notary keychain profile not found",
-    "gatekeeper": "NOT_RUN",
+    "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+    "gatekeeper": "PASS",
     "engineeringRelease": 468520346,
     "engineeringReleaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-0252f6734ffba5087ca0",
     "draft": true,
@@ -67,7 +106,8 @@
     "hostZIP": {
       "asset": 829695649,
       "bytes": 25610694,
-      "sha256": "a9cd2ff01a40dd81630f2a03e84180fe3445f0064252af125c16ecb53f646c31"
+      "sha256": "a9cd2ff01a40dd81630f2a03e84180fe3445f0064252af125c16ecb53f646c31",
+      "stage": "PRE_NOTARIZATION_PRESERVED_NOT_FINAL_ZIP"
     },
     "unnotarizedDMG": {
       "asset": 829695667,
@@ -83,36 +123,146 @@
       "asset": 829695739,
       "bytes": 25363846,
       "sha256": "684bbb3394ec8a0980d2cab3ea2e103c41ffc6cae4f4234d8bae1e0f288da3c3"
-    }
+    },
+    "stapling": "PASS",
+    "readOnlyDMGReadback": "PASS",
+    "releaseQualification": "HOLD_UNRESOLVED_REAL_USE_ISSUES",
+    "earlierNotarizationAttempt": {
+      "exitCode": 69,
+      "blocker": "Riftlet-Notary keychain profile not found",
+      "currentStatus": "RESOLVED_AFTER_UNLOCK_EXISTING_PROFILE_AUTHENTICATED",
+      "historicalFailureRetained": true
+    },
+    "notaryJobs": {
+      "lyrics": {
+        "id": "a0059224-b3d6-4bf3-a748-dac1576a5f35",
+        "status": "Accepted"
+      },
+      "host": {
+        "id": "bdb4ba95-a0a8-4d12-b9de-255059ebae36",
+        "status": "Accepted"
+      },
+      "installer": {
+        "id": "dd695781-1472-4fe8-a8bf-542f8edd92f8",
+        "status": "Accepted"
+      }
+    },
+    "finalHostZIP": {
+      "bytes": 25612353,
+      "sha256": "f328ca766c30e16174b0f893dc5a73ca90b0596066b629f138f76ae7567f63b9",
+      "location": "Final candidate directory on the authorized Mac; not the original private draft ZIP asset"
+    },
+    "finalNotarizedDMG": {
+      "asset": 831086930,
+      "bytes": 30233824,
+      "sha256": "6210bb1cd5b967a2a648bb500ddcb4324d28bda33623f98520f6295d98b680bf"
+    },
+    "notarizedPackageReceipt": {
+      "asset": 831095779,
+      "name": "package-verification-notarized.json",
+      "bytes": 4910,
+      "sha256": "acd2b24a455fc50548908ce73a8a2cef846184910d9a9a9e15bbe74c52287818"
+    },
+    "notaryEvidenceArchive": {
+      "asset": 831096609,
+      "name": "Nearpane-0.0.3-109-notary-evidence.zip",
+      "bytes": 3028,
+      "sha256": "28f4e5c603ae9fce7684cb1862a6f5ce12ff5cfcf427ea13ec7403592c80dcfa"
+    },
+    "priorPrivateAssetsOverwritten": false
   },
   "dailyInstallation": {
-    "version": "0.0.2",
-    "build": 107,
-    "previousEngineeringSource": "0c08f47d9fd14f75bede888e144f628a1568809e",
-    "currentFormalSource": "3abb28f259099eefddf652243bab1ba4a6e30c74",
-    "officialZIPHashVerified": true,
-    "signatureVerified": true,
-    "gatekeeper": "ACCEPTED_NOTARIZED_DEVELOPER_ID",
+    "version": "0.0.3",
+    "build": 109,
+    "source": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+    "status": "RUNNING_PRIVATE_CANDIDATE_FOR_REAL_USE_VERIFICATION",
+    "fromVersion": "0.0.2",
+    "fromBuild": 107,
+    "fromSource": "3abb28f259099eefddf652243bab1ba4a6e30c74",
     "normalExitAndLaunch": true,
-    "forceTerminationUsed": false,
+    "normalExit": true,
     "profileBackupCreated": true,
-    "profileIndexUnchanged": true,
-    "hostConfigurationUnchanged": true,
-    "originalMediaFilesHashVerified": 35,
-    "runningDailyApplications": 1,
-    "is109InstallationAcceptance": false,
-    "onScreenAcceptance": "NOT_RUN_LOCKED_SESSION"
+    "backedUpMediaFiles": 127,
+    "profileIndexEqual": true,
+    "configurationEqual": true,
+    "existingMediaMatched": 127,
+    "existingMediaTotal": 127,
+    "mediaPreservationMeaning": "SHA-256 matched for each pre-existing media/data file; this is not a database-row count",
+    "privateReceiptNames": [
+      "candidate-install.json",
+      "profile-after-upgrade.json"
+    ],
+    "privateProfileOrFileInventoryPublished": false,
+    "isProductionAutomaticUpdateAcceptance": false,
+    "isFormalRelease": false
   },
   "production": {
     "version": "0.0.2",
     "build": 107,
     "source": "3abb28f259099eefddf652243bab1ba4a6e30c74",
     "priorPublishedAssetsOverwritten": false,
-    "publicScopeExpanded": false
+    "publicScopeExpanded": false,
+    "websiteBuild": 107,
+    "updateFeedBuild": 107,
+    "newFormalReleasePublished": false
   },
   "remaining": [
-    "Valid Apple notarization credential profile and exact candidate notarization/stapling/Gatekeeper",
-    "Unlocked real-player, live draft-attachment and physical input checks for changed paths",
-    "Exact final installation, applicable download/update verification, and coordinated public release"
-  ]
+    "Finish actual ordering/camera/history corrections and verify affected continuous input, arrival/expiry and cancellation paths without weakening original assertions",
+    "Freeze a new source/build after checking reservations; perform corresponding build, signing/notarization, exact-installation and changed-path verification including normal main-window cold launch/reopen",
+    "Complete applicable business/download/update checks; publish coordinated Host/modules/website/original-key signed feed only after real-use issues are resolved, preserving existing formal assets and private A6/109 evidence"
+  ],
+  "productSourceScope": "This source identifies only the preserved A6/109 candidate, not later development commits",
+  "integratedMainAtCandidateQualification": "3aacecfce4f060e6b8aafe8cc722ab3017ddbc72",
+  "dailyInstallationHistory": [
+    {
+      "version": "0.0.2",
+      "build": 107,
+      "previousEngineeringSource": "0c08f47d9fd14f75bede888e144f628a1568809e",
+      "currentFormalSource": "3abb28f259099eefddf652243bab1ba4a6e30c74",
+      "officialZIPHashVerified": true,
+      "signatureVerified": true,
+      "gatekeeper": "ACCEPTED_NOTARIZED_DEVELOPER_ID",
+      "normalExitAndLaunch": true,
+      "forceTerminationUsed": false,
+      "profileBackupCreated": true,
+      "profileIndexUnchanged": true,
+      "hostConfigurationUnchanged": true,
+      "originalMediaFilesHashVerified": 35,
+      "runningDailyApplications": 1,
+      "is109InstallationAcceptance": false,
+      "onScreenAcceptance": "NOT_RUN_LOCKED_SESSION",
+      "stage": "EARLIER_ENGINEERING_107_TO_FORMAL_107_RECONCILIATION"
+    }
+  ],
+  "unlockedPhysicalInput": {
+    "source": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+    "build": 109,
+    "session": "UNLOCKED",
+    "observer": "Product owner using a physical trackpad",
+    "status": "OWNER_CONFIRMED_UNRESOLVED_PRODUCT_ISSUES",
+    "ordering": "UNRESOLVED",
+    "cameraAndHistoryInteraction": "UNRESOLVED",
+    "observedHistoryTransition": "Tray expanded from 52 to 144 points with the camera remaining at the latest edge, then returned to 52",
+    "rawPrivateScreenshotsPublished": false,
+    "priorSyntheticFailuresRetained": true
+  },
+  "followUpDevelopment": {
+    "hostFix": {
+      "source": "d8ffbc4898b55b5a98588ac00feb5bf6cdcb4fa9",
+      "file": "Sources/NearpaneHost/NearpaneApp.swift",
+      "changes": [
+        "Set the existing NearpaneMainWindow autosave name on the owning NSWindowController",
+        "Disable document-window cascading for the single product window",
+        "Fit before show and after show/activation with one bounded deferred layout check",
+        "Retain mouse/live-resize/fullscreen guards and skip a closed or hidden window in deferred work"
+      ],
+      "validation": "Actual fit method and unchanged MainWindowGeometry compiled with Swift 6 in an independent native AppKit probe; normal probe exit",
+      "originalOffscreenFirstLaunchExactlyReproduced": false,
+      "nativeObservation": "First order can move the independent probe through NSWindow.standardizeFrame:onScreen; that movement stayed within the visible screen",
+      "requiresNewCandidateColdLaunchCheck": true
+    },
+    "screenshotRepairs": "IN_PROGRESS_NOT_CLOSED_AT_THIS_CHECKPOINT",
+    "newCandidateFrozen": false,
+    "oldA6CandidateEvidenceCoversNewCode": false
+  }
 }

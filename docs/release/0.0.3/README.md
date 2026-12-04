@@ -2,20 +2,31 @@
 
 ## Status
 
-**Engineering candidate; not a formal release.** Development is based on main
+**RELEASE HOLD — engineering candidate installed for real-use verification;
+not a formal release.** Development is based on main
 `76035ab174ba7c12e66f5e1c1e876d3901b35653`, including the product corrections in
 PR #41. The frozen product source for the 109 candidate is
 `a6f19bde38ef0bbf8550c7adad14d318a1726886`. The candidate has a Developer ID
-signature and records a clean source state; notarization and Gatekeeper
-qualification remain incomplete. Its DMG is explicitly marked `-unnotarized`.
-The official website and public release remain **0.0.2 (107)** at
-`3abb28f259099eefddf652243bab1ba4a6e30c74` until this candidate completes its own
-applicable verification and publication steps.
+signature, clean source metadata, accepted Apple notarization, stapling and
+Gatekeeper qualification. Its exact final DMG also passed an independent clean
+installation/restart CI run. That A6/109 candidate is now running on the
+authorized daily Mac with the existing profile and 127 pre-existing media/data
+files preserved.
+
+Unlocked physical use then confirmed unresolved screenshot ordering and
+camera/history interaction problems. **109 is held rather than published.**
+Follow-up source changes, including the main-window fix `d8ffbc48`, require a new
+candidate; the A6 notarization, installation CI and earlier product tests do not
+qualify those later bytes. The official website, public Host and production
+update feed remain **0.0.2 (107)** at
+`3abb28f259099eefddf652243bab1ba4a6e30c74`.
 
 Build **109** avoids the **108** engineering build observed on PR #16. No R4
 engine paths or unfinished R4 requirements are part of this release.
 
-Work is tracked in [PR #42](https://github.com/haohongfei2001-png/nearpane/pull/42).
+The original maturity batch was merged through
+[PR #42](https://github.com/haohongfei2001-png/nearpane/pull/42), with integration
+main `3aacecfce4f060e6b8aafe8cc722ab3017ddbc72`.
 The signed candidate and its bounded evidence are preserved in unpublished
 [engineering archive 468520346](https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-0252f6734ffba5087ca0).
 This archive remains a private draft; it is not the production update.
@@ -24,7 +35,7 @@ This archive remains a private draft; it is not the production update.
 
 | Area | Confirmed defect and implemented correction |
 | --- | --- |
-| Screenshot and file order | An already newest-first collection was reversed again at the latest edge. Preserve newest-first order across the tray and history; retain the natural position of the camera cell. |
+| Screenshot and file order | A6 removes a second reversal of an already newest-first collection. Later physical-use feedback still reports incorrect ordering and camera/history behavior; this item is not closed by the source correction or gallery checks. |
 | Completed screenshots | Disabling the module immediately after its completion callback could discard a screenshot already accepted from the capture engine. Register persistence work in the callback and drain it on stop. |
 | Dragging | Drag intent while an original file was still resolving could become an attachment click. Cancel click intent immediately at the drag threshold, preserve the ongoing drag, and retire stale coordinates when a thumbnail is reused. |
 | Permission recovery | A superseded permission response could retire a target just prepared by the newer successful response. Ignore superseded results while retaining actual current denial handling. |
@@ -94,23 +105,59 @@ forward under the constitution.
   A minimal native `scrollWheel` subclass that only calls `super`, with no Nearpane
   scrolling logic, reproduced the failure under the test conditions. The failure
   and original assertions remain recorded; neither a product pass nor normal
-  physical-input behavior is inferred from the minimal reproduction. The Mac
-  was locked, and unlocked real-input verification remains pending.
+  physical-input behavior is inferred from the minimal reproduction. That run
+  occurred while the Mac was locked. After unlocking, the owner's physical
+  trackpad use confirmed an actual tray problem, recorded separately below;
+  the native control result does not dismiss the reported product behavior.
 - Earlier compilation attempts: two initial failures in new code/test macro
   usage were corrected. Those attempts remain failures and are not counted as
   passing runs.
 - Signing: the 109 candidate is Developer ID signed, with frozen source
   `a6f19bde38ef0bbf8550c7adad14d318a1726886` and clean source metadata.
-- Notarization and Gatekeeper qualification: **NOT_RUN**. The actual notarization
-  invocation for the lyrics ZIP exited **69** because the configured
-  `Riftlet-Notary` keychain profile was missing. No new Apple notarization result
-  exists. The `-unnotarized` DMG is an engineering candidate, not a formal installer.
+- Notarization and Gatekeeper qualification: **PASS for the frozen A6/109 bytes**.
+  After the Mac was unlocked, the existing `Riftlet-Notary` keychain profile
+  authenticated successfully. Apple accepted the lyrics module
+  (`a0059224-b3d6-4bf3-a748-dac1576a5f35`), Host
+  (`bdb4ba95-a0a8-4d12-b9de-255059ebae36`) and final DMG
+  (`dd695781-1472-4fe8-a8bf-542f8edd92f8`). Stapling, Gatekeeper and read-only DMG
+  readback completed successfully. The earlier exit-69 credential-profile
+  failure remains historical evidence, not the current blocker. Its explicitly
+  `-unnotarized` asset remains unchanged alongside the new final DMG.
+- Independent clean installation: [run 47293114527](https://github.com/haohongfei2001-png/nearpane/actions/runs/47293114527)
+  **SUCCESS**, artifact
+  [15821280660](https://github.com/haohongfei2001-png/nearpane/actions/runs/47293114527/artifacts/15821280660).
+  The driver used main `3aacecfce4f060e6b8aafe8cc722ab3017ddbc72`; the installed
+  product was exactly source A6, version 0.0.3/build 109, DMG asset `831086930`.
+  `installation-smoke.json` reports **PASS_CLEAN_INSTALL_START_RESTART**:
+  authenticated fixed bytes; Developer ID, staple, Gatekeeper and installed
+  source; normal first launch and bundled music installation; normal exit and
+  writer release; and restart profile/module persistence all passed on a fresh
+  macOS 26.7.2 arm64 runner. One exact standard Apple first-open confirmation was
+  accepted. No TCC changes, quarantine removal, fixture/home override or forced
+  termination were used. Its `decision: HOLD` is the receipt's intentionally
+  limited installation scope, not an installation failure or release approval.
 
-These results do not establish completion of all product maturity goals. Fresh
-live-browser attachment, real-player recovery, physical scrolling, sustained
-109 resource use and a completed formal update are not claimed. The official
-website continues to serve 107; daily-installation reconciliation is not recorded
-as a 109 installation or update test.
+### Qualified A6/109 artifacts
+
+| Artifact | Size | SHA-256 | Location |
+| --- | ---: | --- | --- |
+| Final notarized DMG | 30,233,824 bytes | `6210bb1cd5b967a2a648bb500ddcb4324d28bda33623f98520f6295d98b680bf` | Private draft `468520346`, asset `831086930` |
+| Final stapled Host ZIP | 25,612,353 bytes | `f328ca766c30e16174b0f893dc5a73ca90b0596066b629f138f76ae7567f63b9` | Final candidate directory on the authorized Mac |
+| Notarized package receipt | 4,910 bytes | `acd2b24a455fc50548908ce73a8a2cef846184910d9a9a9e15bbe74c52287818` | `package-verification-notarized.json`, asset `831095779` |
+| Notarization evidence archive | 3,028 bytes | `28f4e5c603ae9fce7684cb1862a6f5ce12ff5cfcf427ea13ec7403592c80dcfa` | `Nearpane-0.0.3-109-notary-evidence.zip`, asset `831096609` |
+
+The old private Host ZIP asset `829695649` is the pre-notarization artifact; it is
+not the final stapled ZIP. Old assets were retained, not overwritten. The clean
+installation artifact archive has SHA-256
+`4bd35341cb8f5695c0043d960ac14e0313db53345485fd101e91a4ee021011cc`.
+
+These results do not establish completion of all product maturity goals. In
+particular, installation qualification does not cover real music, screenshots,
+browser attachment, permission denial/reauthorization or website download.
+Physical scrolling now has an actual unresolved defect report. Sustained 109
+resource use and a completed formal update are not claimed. The official website
+continues to serve 107; neither the private draft nor the daily acceptance
+installation is a public release.
 
 ## Installation identity found during baseline check
 
@@ -132,30 +179,58 @@ The retired app bundle was removed after successful launch, leaving one running
 daily Nearpane application. The recovery archive and profile backup remain on
 the authorized Mac. No user profile was reset, and no R4 installation was changed.
 
-This reconciles the daily installation with the current website and formal feed.
-It does not install 109 or verify a 109 update. The screen remained locked, so
-this normal process restart is not relabeled as an on-screen first-use acceptance.
+This earlier operation reconciled the daily installation with the then-current
+website and formal feed. It did not install 109 or verify a 109 update. The screen
+remained locked at that stage, so that process restart is not relabeled as an
+on-screen first-use acceptance.
 
 No claim of physical mouse/trackpad feel, real-player recovery, live browser
 attachment, long-running 109 resource use or a completed formal update follows
 from compilation or model tests alone.
 
+## Unlocked daily installation and open product issues
+
+After unlocking, the formal 107 process exited normally and the authorized Mac
+was updated to the notarized A6/109 candidate for actual use. The private
+`candidate-install.json` records the transition from 107/source `3abb28f` to
+109/source `a6f19bd`, normal exit and 127 backed-up pre-existing media/data files.
+`profile-after-upgrade.json` records `profileIndexEqual: true`,
+`configurationEqual: true`, `existingMediaMatched: 127` and
+`existingMediaTotal: 127`. The count denotes individual files whose SHA-256 values
+matched, not database rows. The recovery backup remains on the authorized Mac;
+private profile contents, file inventories and raw desktop screenshots are not
+included here. This is a manual candidate installation, not a production Sparkle
+update acceptance.
+
+| Observation | Current conclusion and next action |
+| --- | --- |
+| Actual ordering and camera/history interaction | The owner's physical-input feedback remains unresolved at this checkpoint. Entering history was observed to expand the tray from 52 to 144 points while the camera remained at the latest edge, followed by a return to 52. Ordering and camera placement require correction and a fresh physical-use check. Passing model/gallery checks do not close these issues. |
+| Main window on the first 109 launch | The window was observed partly beyond the right screen edge; reopening the running app fit it correctly. Follow-up source `d8ffbc48` gives the controller the existing autosave name, disables document-window cascading and fits after show/activation with one bounded layout check. Mouse, live-resize and fullscreen protection remains; there is no persistent focus/move observer. |
+| Main-window verification boundary | A separate native AppKit probe compiled the actual fitting method with Swift 6 and exited normally. It confirmed the fitting geometry and controller autosave ownership, and identified an AppKit `standardizeFrame:onScreen:` movement during first order. It did not exactly reproduce the original off-screen first launch or prove that the two movements share a root cause. Verify normal cold launch/reopen in the new candidate. |
+
+The `d8ffbc48` product change is later than the frozen A6 source. Its source/probe
+checks are not notarization, complete Host compilation or an installed-candidate
+pass. Subsequent screenshot repairs likewise need their own fixed source and
+affected-path verification before the release hold can be lifted.
+
 ## Remaining release work
 
-1. Restore the previously used `Riftlet-Notary` profile, or identify a valid
-   replacement profile, on the authorized Mac. Do not put credentials in source
-   control or chat. Complete Apple notarization, stapling and Gatekeeper checks on
-   the exact 109 artifacts; retain the current unpublished artifacts unchanged.
-2. Once the Mac is unlocked, finish the affected real-use paths: capture/scroll/
-   cancel and draft attachment recovery; paused seek, player handoff and lyric
-   network recovery. Resolve the direct synthetic-wheel discrepancy with real
-   input, preserving the original failed evidence. No unrelated full-suite or R4
-   acceptance is required by this checkpoint.
-3. Verify the exact final installer and applicable module download/update paths,
-   then publish the new versioned module archives, Host, website manifest and
+1. Finish the actual ordering/camera/history corrections and verify the affected
+   continuous scrolling, arrival/expiry and cancellation paths with real input.
+   Preserve the prior synthetic failures and physical observations. Do not use
+   the native test-control behavior to dismiss the owner-confirmed defects.
+2. Freeze a new candidate source containing the follow-up fixes, choose its build
+   identity after checking current reservations, and perform the corresponding
+   build, signing/notarization, exact-installation and changed-path checks. Verify
+   the main window's normal cold launch/reopen. A6/109 receipts cover only their
+   named bytes; unchanged valid evidence may be inherited only with its scope
+   stated. No unrelated full-suite or R4 acceptance is required by this checkpoint.
+3. Complete the remaining applicable business and download/update verification,
+   then publish new versioned module archives, Host, website manifest and the
    original-key signed appcast through the existing release pipeline. Read back
-   their complete public bytes, and update the single daily installation to 109
-   with its existing data. The current formal 107 assets are immutable.
+   complete public bytes and leave one formal daily installation with its data.
+   The formal 107 assets and preserved A6/109 evidence remain immutable; no public
+   channel should advance while the current real-use issues remain unresolved.
 
 The compact [verification checkpoint](verification.json) records exact sources,
 CI runs, candidate hashes and the unresolved boundaries for continuation.
