@@ -18,8 +18,11 @@ final class AXMetadataReader {
     var fullScreen: [UUID: Bool] = [:]
     var fullscreenToolbars = [UUID: [AXFullscreenToolbar]]()
     private let cgWindows: [CGWindowMetadata]
-    init(titleToken: @escaping (String) -> String?, cgWindows: [CGWindowMetadata] = []) {
+    private let nestedPresentationToolbars: Bool
+    init(titleToken: @escaping (String) -> String?, cgWindows: [CGWindowMetadata] = [],
+         nestedPresentationToolbars: Bool = false) {
         self.titleToken = titleToken; self.cgWindows = cgWindows
+        self.nestedPresentationToolbars = nestedPresentationToolbars
     }
 
     private func token(for element: AXUIElement) -> UUID {
@@ -147,6 +150,27 @@ final class AXMetadataReader {
                   pointsTo(toolbar, kAXParentAttribute, parent), pointsTo(toolbar, kAXWindowAttribute, window),
                   pointsTo(toolbar, kAXTopLevelUIElementAttribute, window), let rect = rectangle(toolbar) else { return }
             result.append(.init(element: token(for: toolbar), frame: rect))
+        }
+        if nestedPresentationToolbars {
+            // Native layout groups can cover the whole window and wrap several
+            // levels. Only a toolbar's final rectangle identifies a CG surface;
+            // intermediate groups are followed by their explicit owner links.
+            // Experimental Space inventory retains its original traversal below.
+            var visited = 0
+            func visit(_ child: AXUIElement, parent: AXUIElement, depth: Int) {
+                guard depth <= 6, visited < 120, ProcessInfo.processInfo.systemUptime < deadline else { return }
+                visited += 1
+                guard owned(child), pointsTo(child, kAXParentAttribute, parent) else { return }
+                let role = optional(child, kAXRoleAttribute) as? String
+                if role == kAXToolbarRole { append(child, parent: parent); return }
+                guard role == kAXGroupRole,
+                      pointsTo(child, kAXWindowAttribute, window),
+                      pointsTo(child, kAXTopLevelUIElementAttribute, window),
+                      let nested = optional(child, kAXChildrenAttribute) as? [AXUIElement], nested.count <= 32 else { return }
+                for descendant in nested { visit(descendant, parent: child, depth: depth + 1) }
+            }
+            for child in children { visit(child, parent: window, depth: 1) }
+            return ProcessInfo.processInfo.systemUptime <= deadline ? result : []
         }
         for child in children {
             guard owned(child), pointsTo(child, kAXParentAttribute, window), rectangle(child) != nil else { continue }

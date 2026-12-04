@@ -251,7 +251,8 @@ struct Reader {
     private func accessibility(_ windows: [CGWindowMetadata], deadline: Double) -> ReadAX {
         var result = ReadAX()
         guard AXIsProcessTrusted() else { result.status = .denied; return result }
-        let reader = AXMetadataReader(titleToken: titleToken, cgWindows: windows)
+        let reader = AXMetadataReader(titleToken: titleToken, cgWindows: windows,
+                                      nestedPresentationToolbars: !request.experimentalSpaces)
         var seen = Set<Int32>()
         for window in windows where seen.insert(window.process.pid).inserted {
             guard clock.systemUptime < deadline else { result.status = .partial; break }

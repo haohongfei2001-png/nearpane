@@ -104,8 +104,15 @@ final class TrayOwner {
         let pin: () throws -> Task<TargetLease, Error>
         var liveWeb: WebAttachmentAdapter?
         if let executor {
+            let originalProgram = try ChatGPTWebPageProgram.load()
+            let program = bound == nil && native != nil
+                ? ProductPreviewProgram.adapt(originalProgram) : originalProgram
+            let productExecutor: any WebBridgeExecutor
+            if bound == nil, let native {
+                productExecutor = ProductPreviewExecutor(base: native, originalProgram: originalProgram)
+            } else { productExecutor = executor }
             let web = WebAttachmentAdapter(mediaDirectory: root.appendingPathComponent("media"),
-                executor: executor, program: try ChatGPTWebPageProgram.load(), mode: .ordinaryProduct,
+                executor: productExecutor, program: program, mode: .ordinaryProduct,
                 profile: policy.observationProfile, productStore: library.store, productOrigins: policy.productOrigins)
             adapter = web
             if let bound { pin = { try bound.targetForClick(program: ChatGPTWebPageProgram.load()) } }

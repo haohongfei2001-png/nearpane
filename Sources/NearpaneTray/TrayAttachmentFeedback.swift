@@ -16,6 +16,7 @@ extension TrayOwner {
             return prefix + "原草稿中的附件显示失败，请核对原图。"
         }
         if state == .checkDraft { return prefix + "结果未知，可查看草稿后再点截图附加。" }
+        if state == .handedOff { return prefix + "已交给草稿，请在草稿中查看。" }
         switch op.phase {
         case .succeeded:
             guard let receipt, asset.status == .used,
@@ -29,9 +30,6 @@ extension TrayOwner {
         case .compensated, .unknown:
             return prefix + "结果未知，可查看草稿后再点截图附加。"
         case .prepared, .dispatchIntent, .inputTriggered, .attachmentPresent:
-            if start != nil {
-                return prefix + "已开始上传，请在草稿中查看进度。"
-            }
             return prefix + (live ? "正在处理附件…" : "上次附加尚未确认，请查看草稿。")
         }
     }

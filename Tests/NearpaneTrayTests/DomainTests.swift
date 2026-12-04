@@ -1156,7 +1156,7 @@ extension TrayDomainTests {
             let expected: String
             switch outcome {
             case .unknown: expected = "结果未知"
-            case .uploadStarted: expected = "已开始上传"
+            case .uploadStarted: expected = "已交给草稿"
             case .verifiedReady: expected = "已附加到草稿"
             default: expected = "附加失败"
             }
@@ -1165,6 +1165,20 @@ extension TrayDomainTests {
             #expect(tray.feedbackHeight == 40)
             #expect(await transport.appends == 1)
             #expect(captures == 1)
+            if outcome == .uploadStarted {
+                // The web handoff retains START while its final remote outcome
+                // remains unknown. Present the known handoff, not a false error.
+                try await store.markUnknown(operation, reason: "Handed to the draft; final outcome unconfirmed")
+                await tray.refresh()
+                #expect(try await store.operation(id: operation)?.phase == .unknown)
+                #expect(try await store.receipt(for: operation)?.positiveReady == false)
+                #expect(tray.attachmentFeedback?.contains("已交给草稿，请在草稿中查看。") == true)
+                #expect(tray.attachmentFeedback?.contains("结果未知") == false)
+                let history = try #require(try await store.historySnapshot().first { $0.record.id == image.id })
+                #expect(history.attachmentState == .handedOff)
+                let entry = ScreenshotArchiveEntry(history, policy: .init(), mode: .simulation)
+                #expect(entry.attachment == "已交给草稿，请在草稿中查看。")
+            }
             tray.stop()
             await tray.finishStopping()
             let beforeChecks = checks, beforeObservations = await transport.observations
