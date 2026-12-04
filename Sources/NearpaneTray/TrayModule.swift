@@ -533,11 +533,7 @@ public final class TrayModule: HostModule {
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
             owner = value; connected = true; captureEntry = value.captureEntry
-            do { displayPreferences = try TrayDisplayPreferences.load(in: value.root) }
-            catch {
-                displayPreferences = .init()
-                generalIssue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。"
-            }
+            loadDisplayPreferences(in: value.root)
             observeVisibilityClock()
             Task { await refreshFiles() }
             // The preference chooses the initial one of exactly three modes.
@@ -800,6 +796,14 @@ public final class TrayModule: HostModule {
         } catch { generalIssue = "未能保存文件显示时间，原设置保持不变。" }
     }
 
+    private func loadDisplayPreferences(in root: URL) {
+        do { displayPreferences = try TrayDisplayPreferences.load(in: root) }
+        catch {
+            displayPreferences = .init()
+            generalIssue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。"
+        }
+    }
+
     private func observeVisibilityClock() {
         guard lifecycleObservers.isEmpty else { return }
         for (center, name) in [(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification),
@@ -991,7 +995,10 @@ public final class TrayModule: HostModule {
     }
     func archiveRestoration(_ record: AssetRecord, session: UUID) async -> String? {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
-        if (try? await owner.store.canRestoreToQueue(record.id)) == true { return "恢复到托盘" }
+        if (try? await owner.store.canRestoreToQueue(record.id)) == true,
+           displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow()) {
+            return "恢复到托盘"
+        }
         if let id = record.activeOperationID, (try? await owner.store.attachmentRecoverySource(operationID: id)) != nil {
             return "核对后重新附加"
         }
@@ -1000,7 +1007,11 @@ public final class TrayModule: HostModule {
     func restoreArchiveImage(_ record: AssetRecord, session: UUID, confirmedRecovery: Bool) async -> Bool {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return false }
         do {
-            if try await owner.store.canRestoreToQueue(record.id) {
+            // The detail page may have remained open across this deadline.
+            // Ordinary restoration never renews the original display period;
+            // explicitly confirmed recovery still prepares an expired history item.
+            if try await owner.store.canRestoreToQueue(record.id),
+               displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow()) {
                 try await owner.store.restoreToQueue(record.id)
             } else {
                 guard confirmedRecovery, let operation = record.activeOperationID else { return false }
@@ -1038,6 +1049,7 @@ public final class TrayModule: HostModule {
                 guard token == archiveEpoch, owner == nil else {
                     opened.close(); await opened.finishWork(); return
                 }
+                loadDisplayPreferences(in: opened.root)
                 archiveOwner = opened
                 archiveRevision &+= 1
             } catch {

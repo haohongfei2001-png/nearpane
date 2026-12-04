@@ -235,6 +235,55 @@ struct TrayDomainTests {
         module.stop(); await module.finishStopping()
     }
 
+    @Test func expiredUnknownArchiveRecoveryRequiresConfirmationAndDoesNotReplayInput() async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"))
+        let imported = Date(timeIntervalSince1970: 1_800_000_000)
+        let image = ImportedAsset(sourceKey: "expired-recovery", fileName: "expired-recovery.png",
+            sha256: String(repeating: "a", count: 64), byteCount: 7, pixelWidth: 40, pixelHeight: 17,
+            mediaType: "image/png", firstSeenAt: imported, importedAt: imported, origin: .synthetic)
+        let record = try await store.importAsset(image)
+        let target = TargetLease(adapterID: "chatgpt-web", surface: .webChat, applicationID: "com.google.Chrome",
+            sessionID: "recovery-fixture", windowID: "1", tabID: "2", documentID: "doc", composerID: "editor",
+            draftGeneration: "draft", clickBindingID: UUID())
+        let operation = try await store.prepare(assetID: image.id, target: target)
+        // Exercise the real independent-input journal and unknown state, not a
+        // synthetic success receipt or a claim of live browser attachment.
+        let invocation = try await store.markIndependentFileInputIntent(operation.id, ownerID: UUID())
+        try await store.markUnknown(operation.id, reason: "Recovery fixture lost its reply")
+        let unknown = try #require(try await store.asset(id: image.id))
+        let ticket = try await store.beginTraySelection(assetID: image.id,
+            expectedRevision: unknown.visibilityRevision, fromHistory: false)
+        await store.endTraySelection(ticket)
+        let unresolved = try #require(try await store.asset(id: image.id))
+        let adapter = Transport()
+        let module = TrayModule { change, report in
+            TrayOwner(store: store, root: dir, adapter: adapter, policy: .init(), captureEntry: true,
+                pin: { Issue.record("Preparing recovery must not pin a new target"); throw LibraryError.incompatible },
+                permission: { _, _ in .denied }, notify: change, report: report)
+        }
+        module.visibilityNow = { imported.addingTimeInterval(3600) }
+        try module.start(); await module.connect()
+        defer { module.stop() }
+        let session = try #require(module.archiveSession)
+        #expect(module.visibleIDs.isEmpty)
+        #expect(await module.archiveRestoration(unresolved, session: session) == "核对后重新附加")
+        #expect(!(await module.restoreArchiveImage(unresolved, session: session, confirmedRecovery: false)))
+        #expect(try await store.asset(id: image.id)?.visibilityRevision == unresolved.visibilityRevision)
+        #expect(await module.restoreArchiveImage(unresolved, session: session, confirmedRecovery: true))
+        let staged = try #require(try await store.asset(id: image.id))
+        #expect(staged.visibility == .visible && staged.visibilityRevision > unresolved.visibilityRevision)
+        #expect(staged.activeOperationID == operation.id && staged.status == .unknown)
+        #expect(staged.image.importedAt == imported && staged.image.firstSeenAt == imported && staged.sequence == record.sequence)
+        #expect(module.visibleIDs.isEmpty && module.slots.contains(.shot(image.id)))
+        #expect(try await store.operation(id: operation.id)?.phase == .unknown)
+        #expect(try await store.dispatchInvocationID(for: operation.id) == invocation)
+        #expect(await adapter.appends == 0)
+        #expect(await adapter.observations == 0)
+        module.stop(); await module.finishStopping()
+    }
+
     @Test func archivePreviewReadsRegisteredPixelsAndRefusesReplacedOrLinkedMedia() async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
