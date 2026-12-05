@@ -667,7 +667,10 @@ import Testing
             if change == "nonfinite" { frame.x = Double.nan }
             if change == "zeroSize" { frame.width = 0 }
             if change == "postFrame" { fixture.windows[c.before.window]?.frame.x += 2 }
-            if change == "postMembership" { fixture.windows[c.before.window]?.hiddenSpaceID = 60 }
+            if change == "postMembership" {
+                fixture.windows[c.before.window]?.visibility = .stageSpace
+                fixture.windows[c.before.window]?.hiddenSpaceID = 60
+            }
             if change == "postIdentity", let actual = fixture.windows[c.before.window] {
                 fixture.windows[c.before.window] = .init(window: actual.window, lifetime: UUID(), frame: actual.frame,
                     visibility: actual.visibility, hiddenSpaceID: actual.hiddenSpaceID)
