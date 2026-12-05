@@ -2604,6 +2604,11 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func ordinary(_ c: StageWindowCommand, valid: @escaping @MainActor () -> Bool) async throws {
+        try await ordinary(c, coordinatedReadback: false, valid: valid)
+    }
+
+    func ordinary(_ c: StageWindowCommand, coordinatedReadback: Bool,
+                  valid: @escaping @MainActor () -> Bool) async throws {
         discardDirectoryBoundary()
         guard c.scope == scope, c.generation == generation, let b = bindings[c.before.window], !b.readOnly, b.lifetime == c.before.lifetime,
               lastStates[c.before.window] == c.before, c.before.visibility == .visible, let home, let snapshot = lastSnapshot,
@@ -2612,7 +2617,7 @@ import NearpaneOrdinaryWindowRuntime
               let focusScope = OrdinaryFocusScope(display:display,topology:snapshot.topologyFingerprint,order:order,
                   physicalDisplay:physical,separateSpaces:snapshot.separateSpaces), focusScope.desktop == home, valid()
         else { throw StageSwitchError.interrupted }
-        try b.monitor.perform(c, scope: focusScope, current: valid)
+        try b.monitor.perform(c, scope: focusScope, coordinatedReadback: coordinatedReadback, current: valid)
     }
 
     func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,

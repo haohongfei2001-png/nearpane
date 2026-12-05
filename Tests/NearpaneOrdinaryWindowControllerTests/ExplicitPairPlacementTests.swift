@@ -12,6 +12,61 @@ struct ExplicitPairPlacementTests {
     let right = SurfaceRect(x: 600, y: 40, width: 501, height: 780)
     var plan: OrdinaryWindowPairPlacement { .init(desktop: desktop, left: a, right: b, leftFrame: left, rightFrame: right) }
 
+    private func sample(at uptime: TimeInterval) -> AdmissionSample {
+        var sample = AdmissionSample(pid: a.pid, launch: a.launch, number: a.number, bundle: "fixture", uptime: uptime)
+        sample.element = a.element; sample.axNumber = a.number
+        sample.axFrame = left; sample.cgFrame = left; sample.display = desktop.display
+        sample.minimum = .init(width: 100, height: 100); sample.stageManager = false
+        return sample
+    }
+
+    @Test(arguments: ["ordinary", "deadlineOnly", "permitOnly", "coordinated"])
+    func onlyTheLiveCoordinatedPairUsesTheShortObserverYield(_ route: String) throws {
+        var time = 100.0, waits = [Double](), reads = 0, permits = 0
+        let permit: (() throws -> Void)? = route == "coordinated" || route == "permitOnly" ? { permits += 1 } : nil
+        let deadline: TimeInterval? = route == "coordinated" || route == "deadlineOnly" ? 101 : nil
+        let pair = try readWindowPair(expected: left, stageDeadline: deadline, stageReadPermit: permit,
+            now: { time }, wait: { waits.append($0); time += $0 }, read: { reads += 1; return sample(at: time) })
+        #expect(reads == 2 && pair.first.uptime < pair.second.uptime)
+        #expect(pair.first.id == a && pair.second.id == a && pair.first.cgFrame == left && pair.second.cgFrame == left)
+        #expect(waits == [0.004, route == "coordinated" ? 0.004 : 0.095])
+        #expect(permits == (route == "coordinated" ? 3 : 0))
+    }
+
+    @MainActor @Test(arguments: ["cancel", "input", "intent", "deadline", "secondRead", "frame"])
+    func aShortPairCannotReturnPlacementProofAfterItsPermitOrOriginalChanges(_ change: String) async {
+        let action = Task { @MainActor in
+            var time = 100.0, waits = 0, reads = 0, writes = 0, current = true
+            let fence = StageHostWindow.PrimitiveFence(now: time, input: [1, 2, 3, 4, 5])
+            var input = fence.originalInput
+            do {
+                _ = try readWindowPair(expected: left, stageDeadline: 100.5,
+                    stageReadPermit: { try fence.check(now: time, input: input, current: current) }, now: { time }, wait: {
+                        time += $0; waits += 1
+                        guard waits == 2 else { return }
+                        switch change {
+                        case "cancel": withUnsafeCurrentTask { $0?.cancel() }
+                        case "input": input[0] += 1
+                        case "intent": current = false
+                        case "deadline": time += 1
+                        default: break
+                        }
+                    }, read: {
+                        reads += 1
+                        if reads == 2 && change == "secondRead" { throw Refusal("original unavailable") }
+                        var result = sample(at: time)
+                        if reads == 2 && change == "frame" { result.cgFrame?.width += 3 }
+                        return result
+                    })
+                writes += 1
+                return (false, reads, writes)
+            } catch { return (true, reads, writes) }
+        }
+        let result = await action.value
+        #expect(result.0 && result.2 == 0)
+        #expect(result.1 == (change == "secondRead" || change == "frame" ? 2 : 1))
+    }
+
     @Test func oldWireRequestsHaveNoPairAndExplicitWritesRetainTheTwoExactSlots() throws {
         let normal = OrdinaryWindowRequest(.write, pid: a.pid, launch: a.launch, bundle: "fixture", id: a,
                                            expected: left, destination: right)

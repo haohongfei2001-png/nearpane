@@ -726,7 +726,8 @@ private struct StagePreparedHostWindow: Sendable {
 
     /// Limits are identical for placement and focus. Every AX primitive rechecks the original
     /// intent and actual HID counters immediately before the existing physical verification.
-    package func perform(_ command: StageWindowCommand, scope: OrdinaryFocusScope, current: @escaping @MainActor () -> Bool) throws {
+    package func perform(_ command: StageWindowCommand, scope: OrdinaryFocusScope, coordinatedReadback: Bool = false,
+                         current: @escaping @MainActor () -> Bool) throws {
         guard accessPhase == .idle else { throw StageSwitchError.interrupted }
         accessPhase = .writing
         defer { accessPhase = .idle }
@@ -769,11 +770,15 @@ private struct StagePreparedHostWindow: Sendable {
             }
         case .place(let target):
             try monitor.bindDesktop(home)
-            let proof = try monitor.prepare()
+            let readPermit: (() throws -> Void)?
+            if coordinatedReadback { readPermit = { try permit() } }
+            else { readPermit = nil }
+            let proof = try monitor.prepare(stageDeadline: coordinatedReadback ? deadline : nil, stageReadPermit: readPermit)
             guard proof.first.cgFrame == first.frame, proof.second.cgFrame == first.frame else { throw StageSwitchError.interrupted }
             try permit()
             let landed = try monitor.write(from: first.frame, to: target, placement: nil, retainedPeer: nil,
-                                          stageDeadline: deadline, stagePermit: { try permit(); fence.next() }, confirmedStep: { _ in })
+                                          stageDeadline: deadline, stagePermit: { try permit(); fence.next() },
+                                          stageReadPermit: readPermit, confirmedStep: { _ in })
             guard landed.first.id == id, landed.second.id == id, let actual = landed.second.cgFrame,
                   landed.first.cgFrame == actual, landed.first.axFrame == actual, landed.second.axFrame == actual,
                   OrdinaryGeometryReadback.matchesInwardSize(actual, requested: target)

@@ -13,6 +13,32 @@ func drainWindowEvents(_ seconds: Double) {
     } while ProcessInfo.processInfo.systemUptime < deadline
 }
 
+/// A current R4 placement already has an exact-window preflight and a live
+/// input permit. Yield to its observer between both independent native reads;
+/// it need not spend the ordinary observer's fixed settling interval again.
+func readWindowPair(expected: SurfaceRect?, stageDeadline: TimeInterval? = nil,
+                    stageReadPermit: (() throws -> Void)? = nil,
+                    now: () -> TimeInterval, wait: (Double) -> Void,
+                    read: () throws -> AdmissionSample) throws -> AdmissionPair {
+    func checkStageRead() throws {
+        guard let stageDeadline, let stageReadPermit else { return }
+        try Task.checkCancellation()
+        try stageReadPermit()
+        try require(now() < stageDeadline, "本次调度布局已过期。")
+    }
+    wait(0.004)
+    try checkStageRead()
+    let a = try read()
+    wait(stageDeadline != nil && stageReadPermit != nil ? 0.004 : 0.095)
+    try checkStageRead()
+    let b = try read()
+    try checkStageRead()
+    try require(a.axFrame == b.axFrame && a.cgFrame == b.cgFrame && a.display == b.display &&
+                a.minimum == b.minimum && a.stageManager == b.stageManager &&
+                (expected == nil || expected == b.cgFrame), "两次独立观测未确认同一窗口和预期几何。")
+    return .init(first: a, second: b)
+}
+
 /// WindowServer can draw a closing animation after the original AX object is destroyed.
 /// Wait once for that transition, then confirm absence with two full AX/CG reads.
 func confirmedRemovalTimes(now: () -> TimeInterval, wait: (Double) -> Void,
@@ -143,21 +169,17 @@ package final class WindowMonitor {
         return sample
     }
 
-    private func pair(expected: SurfaceRect?, boundary: Bool = false) throws -> AdmissionPair {
-        drainWindowEvents(0.004)
-        let a = try read(boundary: boundary)
-        drainWindowEvents(0.095)
-        let b = try read(boundary: boundary)
-        try require(a.axFrame == b.axFrame && a.cgFrame == b.cgFrame && a.display == b.display &&
-                    a.minimum == b.minimum && a.stageManager == b.stageManager &&
-                    (expected == nil || expected == b.cgFrame), "两次独立观测未确认同一窗口和预期几何。")
-        return .init(first:a,second:b)
+    private func pair(expected: SurfaceRect?, boundary: Bool = false, stageDeadline: TimeInterval? = nil,
+                      stageReadPermit: (() throws -> Void)? = nil) throws -> AdmissionPair {
+        try readWindowPair(expected: expected, stageDeadline: stageDeadline, stageReadPermit: stageReadPermit,
+            now: { ProcessInfo.processInfo.systemUptime }, wait: drainWindowEvents,
+            read: { try read(boundary: boundary) })
     }
 
-    package func prepare() throws -> AdmissionPair {
+    package func prepare(stageDeadline: TimeInterval? = nil, stageReadPermit: (() throws -> Void)? = nil) throws -> AdmissionPair {
         try check()
         try start()
-        let p = try pair(expected:expectedFrame)
+        let p = try pair(expected: expectedFrame, stageDeadline: stageDeadline, stageReadPermit: stageReadPermit)
         if baseline == nil {
             guard let display = p.second.display else { throw Refusal("无法核对原显示器。") }
             displayWitness = try boundaryDisplayWitness(display)
@@ -201,9 +223,10 @@ package final class WindowMonitor {
         return p
     }
 
-    package func verify(_ frame: SurfaceRect) throws -> AdmissionPair {
+    package func verify(_ frame: SurfaceRect, stageDeadline: TimeInterval? = nil,
+                        stageReadPermit: (() throws -> Void)? = nil) throws -> AdmissionPair {
         try require(baseline != nil && expectedFrame == frame, "窗口事务与观察器基线不符。")
-        do { return try pair(expected:frame) }
+        do { return try pair(expected: frame, stageDeadline: stageDeadline, stageReadPermit: stageReadPermit) }
         catch { failure = (error as? Refusal)?.message ?? "窗口状态无法核对。"; throw error }
     }
 
@@ -264,8 +287,10 @@ package final class WindowMonitor {
     }
 
     package func write(from: SurfaceRect, to: SurfaceRect, placement: OrdinaryWindowPairPlacement?, retainedPeer: AXUIElement?,
-               stageDeadline: TimeInterval? = nil, stagePermit: (() throws -> Void)? = nil, confirmedStep: (OrdinaryWindowStep) -> Void) throws -> AdmissionPair {
-        let before = try verify(from)
+               stageDeadline: TimeInterval? = nil, stagePermit: (() throws -> Void)? = nil,
+               stageReadPermit: (() throws -> Void)? = nil, confirmedStep: (OrdinaryWindowStep) -> Void) throws -> AdmissionPair {
+        let readPermit = stageDeadline != nil && stagePermit != nil ? stageReadPermit : nil
+        let before = try verify(from, stageDeadline: stageDeadline, stageReadPermit: readPermit)
         try checkDesktop(before.second.display)
         guard let floor = before.second.minimum, let display = before.second.display, to.geometry.isValid,
               try displayID(to) == display else { throw Refusal("目标超出可证实的窗口尺寸或显示区域。") }
@@ -321,7 +346,7 @@ package final class WindowMonitor {
             }
             // Only the final R4 resize may have an inward one-point readback.
             // These two observations must exactly match that actual geometry.
-            let confirmed = try pair(expected: prior)
+            let confirmed = try pair(expected: prior, stageDeadline: stageDeadline, stageReadPermit: readPermit)
             try checkDesktop(confirmed.second.display)
             try fence?.check(memberFrame: prior, memberElement: element)
             try focus.check()

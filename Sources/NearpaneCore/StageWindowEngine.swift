@@ -53,6 +53,8 @@ public struct StageMetadataReadScope: Hashable, Sendable {
     func cancelMetadataReadScopes()
     func readBystanders(of command: StageWindowCommand, measured: SurfaceRect, owner: StageEngineOwner) async throws -> StageWindowSample
     func ordinary(_ command: StageWindowCommand, valid: @escaping @MainActor () -> Bool) async throws
+    func ordinary(_ command: StageWindowCommand, coordinatedReadback: Bool,
+                  valid: @escaping @MainActor () -> Bool) async throws
     func permits(_ owner: StageEngineOwner, restoring: Bool) -> Bool
     func mayManage(_ state: StageWindowState) -> Bool
     func beginRelease()
@@ -64,6 +66,10 @@ public struct StageMetadataReadScope: Hashable, Sendable {
 }
 
 public extension StageEngineWindowWitness {
+    func ordinary(_ command: StageWindowCommand, coordinatedReadback: Bool,
+                  valid: @escaping @MainActor () -> Bool) async throws {
+        try await ordinary(command, valid: valid)
+    }
     func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
                          currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext? { nil }
     func read(_ scope: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?) async throws -> StageWindowSample {
@@ -905,7 +911,10 @@ package struct PreparedStageActivation {
         if c.action != .focus { visibleRegistrations.removeValue(forKey: c.before.window) }
         switch c.action {
         case .place, .focus:
-            try await witness.ordinary(c,valid:{ [weak self] in
+            let coordinatedReadback: Bool
+            if case .place = c.action { coordinatedReadback = coordinatedPreflight != nil && !recovering && !c.restoring }
+            else { coordinatedReadback = false }
+            try await witness.ordinary(c, coordinatedReadback: coordinatedReadback, valid:{ [weak self] in
                 guard let self else { return false }
                 return !self.frozen && !self.closed && !self.minimizationPending() && self.mayManage(c.before) && self.intentIsCurrent() && self.witness.permits(self.owner,restoring:false)
             })

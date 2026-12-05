@@ -84,6 +84,7 @@ import Testing
     var readbackCommands = [StageWindowCommand]()
     var effects: [(UInt32,NativeSpaceWindow)] = [], ordinaryEffects: [StageWindowAction] = [], revokes = 0, closes = 0
     var ordinaryCommands = [StageWindowCommand]()
+    var coordinatedReadbacks = [UUID: Bool]()
     var metadataEnabled = false
     var metadataActive = Set<StageMetadataReadScope>()
     var metadataOwners = [StageMetadataReadScope: StageEngineOwner]()
@@ -168,6 +169,10 @@ import Testing
                      focuslessApplication: focus == nil ? focuslessApplication : nil, nativeFocusEndpoint: nativeFocusEndpoint)
     }
     func willWrite(_ c: StageWindowCommand) { beforeWrite?(c) }
+    func ordinary(_ c: StageWindowCommand, coordinatedReadback: Bool, valid: @escaping @MainActor () -> Bool) throws {
+        coordinatedReadbacks[c.intent] = coordinatedReadback
+        try ordinary(c, valid: valid)
+    }
     func ordinary(_ c: StageWindowCommand, valid: @escaping @MainActor () -> Bool) throws {
         guard valid() else { throw StageSwitchError.interrupted }
         ordinaryEffects.append(c.action)
@@ -2289,6 +2294,8 @@ import Testing
         #expect(injected && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
         #expect(fixture.ordinaryEffects.first == .place(fixture.displayArea))
         let commands = fixture.ordinaryCommands
+        let initialReadback = commands.first.flatMap { fixture.coordinatedReadbacks[$0.intent] }
+        #expect(initialReadback == true)
         if change == "scope" {
             // `restoring` is reserved for SHOW of an owned hidden window. A
             // compensating PLACE uses ordinary write authority and a durable
@@ -2299,6 +2306,8 @@ import Testing
             #expect(inverseWasJournaled && inverse.before.window == original.window &&
                 inverse.before.lifetime == original.lifetime && inverse.before.frame == placementFrame)
             #expect(!inverse.restoring && inverse.intent != commands.first?.intent)
+            let inverseReadback = fixture.coordinatedReadbacks[inverse.intent]
+            #expect(inverseReadback == false)
             let restoredWindows = fixture.windows, restoredFocus = fixture.focus
             let recovered = try readJournal(profile)
             #expect(restoredWindows == originalWindows && restoredFocus == originalFocus)
