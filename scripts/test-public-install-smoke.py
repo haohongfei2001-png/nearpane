@@ -170,12 +170,12 @@ class R4InstallationAdmission(unittest.TestCase):
             with self.assertRaises(ValueError):smoke.r4_catalog({**catalog,"modules":rows},package)
 
     def test_r4_host_keeps_embedded_notebook_separate_from_downloaded_packages(self):
-        modules = [{"id": key, "enabled": key != smoke.RIFTLET}
+        modules = [{"id": key, "enabled": key in (smoke.LYRICS, smoke.NOTEBOOK)}
                    for key in (smoke.LYRICS, smoke.RIFTLET, smoke.SPACES, smoke.NOTEBOOK)]
         smoke.validate_fresh_module_choices(modules, r4=True)
         for bad in (modules[:-1], modules + [dict(modules[-1])],
                     [{**row, "enabled": False} if row["id"] == smoke.NOTEBOOK else row for row in modules],
-                    [{**row, "enabled": False} if row["id"] == smoke.SPACES else row for row in modules],
+                    [{**row, "enabled": True} if row["id"] == smoke.SPACES else row for row in modules],
                     [{**row, "enabled": True} if row["id"] == smoke.RIFTLET else row for row in modules]):
             with self.assertRaises(ValueError):
                 smoke.validate_fresh_module_choices(bad, r4=True)
@@ -209,7 +209,7 @@ class R4InstallationAdmission(unittest.TestCase):
             (root/"profile-index.json").write_text(json.dumps({"format":1,"active":active}))
             (gen/"profile.version").write_bytes(b"Nearpane P5.3\n")
             config=gen/"Nearpane/host-configuration.json"
-            choices = [{"id": row["id"], "enabled": row["id"] != smoke.RIFTLET} for row in self.modules]
+            choices = [{"id": row["id"], "enabled": row["id"] == smoke.LYRICS} for row in self.modules]
             choices.append({"id": smoke.NOTEBOOK, "enabled": True})
             config.write_text(json.dumps({"modules": choices}))
             driver.catalog={"modules":[{"id":smoke.LYRICS,"sha256":"a"*64,"version":"0.1.0"}]}

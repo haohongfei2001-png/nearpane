@@ -162,9 +162,7 @@ import Testing
         #expect(PublicReleasePreset.moduleIDs(for: PublicReleasePreset.r4Build) == r4)
         #expect(PublicReleasePreset.hostModuleIDs(for: 120) == published.union([BuiltinCatalog.memo]))
         #expect(PublicReleasePreset.hostModuleIDs(for: PublicReleasePreset.r4Build) == r4.union([BuiltinCatalog.memo]))
-        #expect(PublicReleasePreset.initiallyEnabled(for: 120) == [BuiltinCatalog.lyrics, BuiltinCatalog.memo])
-        #expect(PublicReleasePreset.initiallyEnabled(for: PublicReleasePreset.r4Build) ==
-                [BuiltinCatalog.lyrics, BuiltinCatalog.desktop, BuiltinCatalog.memo])
+        #expect(PublicReleasePreset.initiallyEnabled == [BuiltinCatalog.lyrics, BuiltinCatalog.memo])
     }
 }
 

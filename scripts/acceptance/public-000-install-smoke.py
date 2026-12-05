@@ -126,7 +126,7 @@ def r4_artifact(package, args):
 def validate_fresh_module_choices(modules, *, r4=False):
     # The notebook is embedded in the Host, never a downloaded module package.
     expected = {LYRICS, RIFTLET, NOTEBOOK} | ({SPACES} if r4 else set())
-    enabled = {LYRICS, NOTEBOOK} | ({SPACES} if r4 else set())
+    enabled = {LYRICS, NOTEBOOK}
     require(len(modules) == len(expected) and {entry["id"] for entry in modules} == expected,
             "Unexpected first-run module choices")
     require({entry["id"] for entry in modules if entry["enabled"]} == enabled,
