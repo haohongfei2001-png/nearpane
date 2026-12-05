@@ -1,8 +1,56 @@
 """Join the original three AX presses to their workers, physical reads and native fullscreen takeover."""
 import json
+import math
 import uuid
 
 from selection_timing import number
+
+
+def first_window_change_proof(product, engine, directory):
+    """Join the optional external observation to the original first and second inputs."""
+    result = {"status": "NOT_PROVEN"}
+    try:
+        choices = product["rapidSelection"]["choices"]
+        first, second = choices[:2]
+        home = engine["ordinaryHome"]
+        stamps = {(r["pid"], r["birth"], r["number"]) for r in engine["enrolledWindows"]}
+        receipts = []
+        for path in directory.glob("r4-press-*.result.json"):
+            row = json.loads(path.read_text())
+            if row.get("inputUptime") == first["inputUptime"]:
+                receipts.append((path.name, row))
+        if len(stamps) != 3 or len(receipts) != 1:
+            return result
+        name, row = receipts[0]
+        proof = row["firstWindowChange"]
+        seen = proof["observedUptime"]
+        if not (row["nonce"] == product["nonce"] and row["status"] == "ISSUED" and row["issued"] is True
+                and row["axError"] == 0 and proof["status"] == "OBSERVED" and proof["waitedForProductSettlement"] is False
+                and all(number(t) for t in (first["inputUptime"], seen, second["inputUptime"], proof["deadlineUptime"]))
+                and first["inputUptime"] < seen < second["inputUptime"] and seen < proof["deadlineUptime"]):
+            return result
+        before, after = proof["before"], proof["after"]
+        for rows in (before, after):
+            if len(rows) != 3 or {(r["pid"], r["birth"], r["number"]) for r in rows} != stamps:
+                return result
+            for r in rows:
+                f = r["frame"]
+                if not (r["home"] == home and r["space"] > 0 and r["spaceContainsWindow"] is True
+                        and r["homeContainsWindow"] is (r["space"] == home) and type(r["onScreen"]) is bool
+                        and len(f) == 4 and all(type(v) in (int, float) and math.isfinite(v) for v in f) and min(f[2:]) > 0):
+                    return result
+        if not all(r["space"] == home and r["onScreen"] is True for r in before):
+            return result
+        initial = {r["number"]: r for r in before}
+        changed = [r["number"] for r in after if
+                   (r["space"] != home and r["onScreen"] is False) or
+                   (r["space"] == home and r["onScreen"] is True and r["frame"] != initial[r["number"]]["frame"])]
+        if changed and set(proof["changedWindows"]) == set(changed):
+            result.update(status="OBSERVED", receipt=name, firstInput=first["inputUptime"], observed=seen,
+                          nextInput=second["inputUptime"], changedWindows=changed)
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return result
 
 
 def native_write_proof(product, enrolled, log):

@@ -551,6 +551,85 @@ static BOOL r4OperatorStillCurrent(NSDictionary *config,NSDictionary *host) {
     return YES;
 }
 
+// Read only the three original fixture surfaces. The optional rapid gate observes
+// a real window change, not a product job, worker phase, or button highlight.
+static NSArray *r4RapidWindows(NSDictionary *config, NPStageDesktop *originalHome, BOOL initial) {
+    NSArray *fixtures=config[@"fixtures"];
+    if(![fixtures isKindOfClass:NSArray.class] || fixtures.count!=2)return nil;
+    int c=np_stage_connection();if(c<=0)return nil;
+    NSMutableArray *rows=[NSMutableArray array];NSMutableSet *numbers=[NSMutableSet set];
+    uint64_t homeID=initial?0:originalHome->id;
+    for(NSDictionary *fixture in fixtures) {
+        if(![fixture isKindOfClass:NSDictionary.class] || !ownerMatches(fixture) ||
+           ![fixture[@"windows"] isKindOfClass:NSArray.class])return nil;
+        for(NSDictionary *window in fixture[@"windows"]) {
+            uint64_t number=0;NPStageWindow cg={0};uint64_t spaces[128],members[8192];
+            if(![window isKindOfClass:NSDictionary.class] || !r4Integer(window[@"number"],&number) ||
+               !number || number>UINT32_MAX || [numbers containsObject:@(number)] || rows.count>=3 ||
+               np_stage_window((uint32_t)number,&cg)!=1 || cg.pid!=[fixture[@"pid"] intValue] ||
+               cg.birth!=[fixture[@"birth"] unsignedLongLongValue] || cg.layer_zero!=1 || cg.onboard>1 ||
+               np_stage_membership(c,(uint32_t)number,spaces,128)!=1 || !spaces[0])return nil;
+            for(int i=0;i<4;i++)if(!isfinite(cg.rect[i]) || (i>=2&&cg.rect[i]<=0))return nil;
+            if(!homeID)homeID=spaces[0];
+            if(initial && (spaces[0]!=homeID || cg.onboard!=1))return nil;
+            int count=np_stage_occupants(c,spaces[0],members,8192),found=0;
+            if(count<=0||count>8192)return nil;
+            for(int i=0;i<count;i++)if(members[i]==number)found++;
+            if(found!=1)return nil;
+            if(spaces[0]!=homeID) {
+                count=np_stage_occupants(c,homeID,members,8192);
+                if(count<0||count>8192)return nil;
+                for(int i=0;i<count;i++)if(members[i]==number)return nil;
+            }
+            if(!ownerMatches(fixture))return nil;
+            [numbers addObject:@(number)];
+            [rows addObject:@{@"pid":@(cg.pid),@"birth":@(cg.birth),@"number":@(number),@"home":@(homeID),
+                @"space":@(spaces[0]),@"spaceContainsWindow":@YES,@"homeContainsWindow":@(spaces[0]==homeID),
+                @"onScreen":@(cg.onboard==1),@"frame":@[@(cg.rect[0]),@(cg.rect[1]),@(cg.rect[2]),@(cg.rect[3])]}];
+        }
+    }
+    if(rows.count!=3)return nil;
+    NPStageDesktop desktops[64],matched={0};int count=np_stage_desktops(c,desktops,64),found=0;
+    if(count<=0||count>64)return nil;
+    for(int i=0;i<count;i++)if(desktops[i].id==homeID && desktops[i].current && desktops[i].kind==0){matched=desktops[i];found++;}
+    if(found!=1)return nil;
+    if(initial)*originalHome=matched;
+    else if(matched.id!=originalHome->id || memcmp(matched.uuid,originalHome->uuid,16) ||
+            memcmp(matched.display,originalHome->display,16))return nil;
+    return rows;
+}
+static BOOL r4WaitForFirstWindowChange(NSDictionary *config,NSDictionary *host,NSString *path,NSData *bytes,
+                                      NPStageDesktop home,NSArray *before,NSArray *input,double until,NSMutableDictionary *report) {
+    NSMutableDictionary *proof=[@{@"status":@"NOT_PROVEN",@"before":before,@"deadlineUptime":@(until),
+        @"originalInput":input,@"waitedForProductSettlement":@NO} mutableCopy];
+    report[@"firstWindowChange"]=proof;
+    do {
+        if(!r4HostMatches(host) || ![input isEqual:r4ScrollInput()] ||
+           ![[NSData dataWithContentsOfFile:path] isEqual:bytes] || !r4OperatorStillCurrent(config,host)) {
+            proof[@"reason"]=@"originalHostInputOrConfigurationChanged";return NO;
+        }
+        NSArray *after=r4RapidWindows(config,&home,NO);
+        if(!after){proof[@"reason"]=@"originalFixtureOrHomeReadUnconfirmed";return NO;}
+        NSMutableArray *changed=[NSMutableArray array];
+        for(NSUInteger i=0;i<before.count;i++) {
+            NSDictionary *a=before[i],*b=after[i];
+            BOOL moved=![a[@"space"] isEqual:b[@"space"]] && [b[@"onScreen"] isEqual:@NO];
+            BOOL resized=[a[@"space"] isEqual:b[@"space"]] && [b[@"onScreen"] isEqual:@YES] &&
+                         ![a[@"frame"] isEqual:b[@"frame"]];
+            if(moved||resized)[changed addObject:b[@"number"]];
+        }
+        if(![input isEqual:r4ScrollInput()] || !r4HostMatches(host)) {
+            proof[@"reason"]=@"originalHostOrInputChangedDuringRead";return NO;
+        }
+        if(changed.count && NSProcessInfo.processInfo.systemUptime<until) {
+            proof[@"status"]=@"OBSERVED";proof[@"after"]=after;proof[@"changedWindows"]=changed;
+            proof[@"observedUptime"]=@(NSProcessInfo.processInfo.systemUptime);return YES;
+        }
+        pump(.01);
+    } while(NSProcessInfo.processInfo.systemUptime<until);
+    proof[@"reason"]=@"firstWindowChangeNotObservedWithinOriginalBudget";return NO;
+}
+
 // The frozen split diagnostic runs the original Host. A later AX selection is
 // permitted only after the original pair action and a visible source on its home.
 static BOOL r4ReturnedFromSplit(NSString *output, NSDictionary *config, NSMutableDictionary *report) {
@@ -963,6 +1042,24 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
             if(!r4OperatorStillCurrent(config,host) || (scrolls.count && !r4ScrollInputUnchanged(scrollState))) {
                 report[@"reason"]=@"operatorInputOrOriginalDesktopChanged";break;
             }
+            BOOL firstChange=[NSProcessInfo.processInfo.environment[@"NEARPANE_R4_RAPID_FIRST_WINDOW_CHANGE"] isEqual:@"1"] &&
+                [config[@"productScenario"] isEqual:@"rapidSelection"];
+            NSArray *rapidBefore=nil,*rapidInput=nil;NPStageDesktop rapidHome={0};
+            if(firstChange) {
+                NSArray *fixtures=config[@"fixtures"];
+                NSDictionary *fixture=[fixtures isKindOfClass:NSArray.class]?fixtures.firstObject:nil;
+                NSArray *windows=[fixture isKindOfClass:NSDictionary.class]?fixture[@"windows"]:nil;
+                NSDictionary *window=[windows isKindOfClass:NSArray.class]?windows.firstObject:nil;
+                if(![window isKindOfClass:NSDictionary.class]){report[@"reason"]=@"rapidFixtureMissing";break;}
+                NSString *first=[NSString stringWithFormat:@"current-desktop-window:%@:%@",fixture[@"pid"],window[@"number"]];
+                firstChange=[identifiers containsObject:first];
+                if(firstChange) {
+                    rapidInput=r4ScrollInput();rapidBefore=r4RapidWindows(config,&rapidHome,YES);
+                    if(!rapidBefore || ![rapidInput isEqual:r4ScrollInput()]) {
+                        report[@"reason"]=@"firstWindowChangeBaselineUnconfirmed";break;
+                    }
+                }
+            }
             double actionStarted=NSProcessInfo.processInfo.systemUptime;
             if(actionStarted>=deadline){report[@"reason"]=@"discoveryDeadlineBeforePress";break;}
             report[@"issued"]=@YES;
@@ -974,6 +1071,10 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
             report[@"axError"]=@(pressed);report[@"status"]=pressed==kAXErrorSuccess?@"ISSUED":@"BLOCKED";
             report[@"reason"]=pressed==kAXErrorSuccess?@"realAccessibilityPressIssued":@"accessibilityPressReturnedError";
             result=pressed==kAXErrorSuccess?0:2;
+            if(firstChange && pressed==kAXErrorSuccess && !r4WaitForFirstWindowChange(config,host,configuration,configBytes,
+                rapidHome,rapidBefore,rapidInput,MIN(deadline,actionStarted+2.5),report)) {
+                report[@"status"]=@"BLOCKED";report[@"reason"]=@"firstWindowChangeUnconfirmed";result=2;
+            }
         } while(NO);
         if(panel)CFRelease(panel);if(application)CFRelease(application);
         report[@"uptime"]=@(NSProcessInfo.processInfo.systemUptime);

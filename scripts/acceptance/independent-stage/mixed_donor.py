@@ -166,6 +166,9 @@ def main():
         scenario = "rapidSelection"
     iterations = 1 if args.split_lane or args.rapid_selection else 3
     summary = {"schema": 1, "productScenario": scenario, "iterations": iterations, "qualificationGranted": False}
+    if args.rapid_selection:
+        summary["rapidInputMode"] = ("afterFirstPhysicalWindowChange" if os.environ.get("NEARPANE_R4_RAPID_FIRST_WINDOW_CHANGE") == "1"
+                                     else "naturalConsecutivePresses")
     try:
         require(os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
                 and os.environ.get("GITHUB_REPOSITORY") == REPO and os.environ.get("GITHUB_REF_NAME") == BRANCH
@@ -209,8 +212,10 @@ def main():
             if args.rapid_selection:
                 runtime = summary["runtime"]
                 children = runtime.get("fixtureCleanup", [])
+                changed = (env.get("NEARPANE_R4_RAPID_FIRST_WINDOW_CHANGE") != "1" or
+                           runtime.get("productReceipt", {}).get("rapidFirstWindowChange", {}).get("status") == "OBSERVED")
                 return 0 if (runtime.get("R4ProductPath") == "RAPID_SELECTION_COMPLETE"
-                             and runtime.get("engine") == "PASS" and len(children) == 2
+                             and changed and runtime.get("engine") == "PASS" and len(children) == 2
                              and all(child.get("exit") == 0 for child in children)
                              and not any(runtime.get(key) in ("FAIL", "UNKNOWN") for key in
                                          ("status", "platformForeignMechanism", *SYSTEM_CHECKS))) else 1

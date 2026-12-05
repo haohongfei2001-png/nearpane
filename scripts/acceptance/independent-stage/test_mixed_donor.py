@@ -105,14 +105,19 @@ class MixedDonorTests(unittest.TestCase):
             def build(_command, output, _name, _env):
                 (output / "build-controller-engine.log").write_text(str(archive) + "\n")
                 return {"status": "PASS"}
-            for defect in ("none", "fixtureExit", "systemFailure"):
+            for defect in ("none", "fixtureExit", "systemFailure", "firstChange", "missingFirstChange"):
                 out = base / defect
                 runtime = dict(R4ProductPath="RAPID_SELECTION_COMPLETE", engine="PASS",
                                fixtureCleanup=[{"exit": 0}, {"exit": int(defect == "fixtureExit")}])
                 if defect == "systemFailure":
                     runtime["nativeDesktopSwitch"] = "FAIL"
+                current_env = dict(env)
+                if defect in ("firstChange", "missingFirstChange"):
+                    current_env["NEARPANE_R4_RAPID_FIRST_WINDOW_CHANGE"] = "1"
+                    if defect == "firstChange":
+                        runtime["productReceipt"] = {"rapidFirstWindowChange": {"status": "OBSERVED"}}
                 with (patch("sys.argv", ["mixed_donor.py", str(out), "4@" + self.sha, "--rapid-selection"]),
-                      patch.dict(donor.os.environ, env, clear=True), patch.object(donor.os, "umask"),
+                      patch.dict(donor.os.environ, current_env, clear=True), patch.object(donor.os, "umask"),
                       patch.object(donor, "api", side_effect=[self.run, {"jobs": [self.job]}, {"artifacts": [self.artifact]}]),
                       patch.object(donor, "command", return_value=harness),
                       patch.object(donor, "engine_inputs", return_value={"verified": "original"}),
@@ -123,7 +128,7 @@ class MixedDonorTests(unittest.TestCase):
                       patch.object(donor, "digest", return_value="archive-hash"),
                       patch.object(donor, "execute", side_effect=build),
                       patch.object(donor, "runtime_checks", return_value=runtime) as replay):
-                    self.assertEqual(donor.main(), int(defect != "none"))
+                    self.assertEqual(donor.main(), int(defect not in ("none", "firstChange")))
                     args, keywords = replay.call_args
                     self.assertEqual(args[3:6], (app, 1, self.sha))
                     self.assertEqual(args[1]["NEARPANE_R4_FEEDBACK_FRAMES"], "0")

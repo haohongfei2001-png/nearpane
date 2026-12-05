@@ -25,7 +25,7 @@ from host_crash import completed_profile, confirm_home_and_workers, full_product
 from mixed_measurement import measurement_home_layout, summarize_mixed
 from natural_sibling import ticket_proof, worker_focus_proof
 from last_visible_yellow import ticket_proof as last_visible_ticket
-from rapid_takeover import cursor_inspection_request, native_fullscreen_control, native_write_proof, takeover_proof
+from rapid_takeover import cursor_inspection_request, first_window_change_proof, native_fullscreen_control, native_write_proof, takeover_proof
 from profile_return import profile_return
 from package import package
 from selection_timing import number, read_navigation_trace, summarize as summarize_selection_timing
@@ -1306,6 +1306,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 if product_scenario == "rapidSelection":
                     product["rapidSelectionNativeWrites"] = native_write_proof(
                         product, engine.get("enrolledWindows", []), out / "product.stderr.log")
+                    if env.get("NEARPANE_R4_RAPID_FIRST_WINDOW_CHANGE") == "1":
+                        product["rapidFirstWindowChange"] = first_window_change_proof(product, engine, product_dir)
                 if product_scenario == "rapidSelection" and product.get("status") in (
                         "PRODUCT_R4_PASS", "MEASUREMENT_COMPLETE", "RAPID_SELECTION_COMPLETE"):
                     handoff = product.get("rapidSelection") or {}
@@ -1806,6 +1808,8 @@ def main():
             runtime_failed |= (runtime.get("R4ProductPath") != "RAPID_SELECTION_COMPLETE"
                                or runtime.get("engine") != "PASS" or len(children) != 2
                                or any(child.get("exit") != 0 for child in children))
+            if env.get("NEARPANE_R4_RAPID_FIRST_WINDOW_CHANGE") == "1":
+                runtime_failed |= (runtime.get("productReceipt", {}).get("rapidFirstWindowChange", {}).get("status") != "OBSERVED")
         elif runtime.get("R4ProductPath") != "PASS":
             runtime_failed = True
     if a.product_scenario in ("nativeFullscreenControl", "nativeSplitControl", "nativeSplitSeries") and runtime.get(a.product_scenario) != "OBSERVED":

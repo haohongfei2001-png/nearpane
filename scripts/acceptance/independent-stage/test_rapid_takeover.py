@@ -8,7 +8,7 @@ import unittest
 import uuid
 from pathlib import Path
 
-from rapid_takeover import native_write_proof, overlap_proof, takeover_proof
+from rapid_takeover import first_window_change_proof, native_write_proof, overlap_proof, takeover_proof
 
 
 class RapidNativeWriteTests(unittest.TestCase):
@@ -93,6 +93,33 @@ class RapidNativeWriteTests(unittest.TestCase):
     def test_missing_trace_is_not_zero_write_and_duplicate_events_are_bounded(self):
         self.assertEqual(self.observe([])["zeroWriteBeforeInput"], "NOT_PROVEN")
         self.assertEqual(len(self.observe(self.rows * 30)["evidence"]), 1)
+
+    def test_external_first_change_precedes_second_input_and_keeps_all_original_identities(self):
+        self.product["nonce"] = "original-run"
+        before = [dict(r, home=12, space=12, spaceContainsWindow=True, homeContainsWindow=True,
+                       onScreen=True, frame=[20, 30, 250, 202]) for r in self.enrolled]
+        after = copy.deepcopy(before)
+        after[1].update(space=15, homeContainsWindow=False, onScreen=False)
+        receipt = dict(nonce="original-run", status="ISSUED", issued=True, axError=0, inputUptime=10,
+                       firstWindowChange=dict(status="OBSERVED", observedUptime=10.5, deadlineUptime=12.5,
+                           waitedForProductSettlement=False, before=before, after=after, changedWindows=[21]))
+        engine = dict(enrolledWindows=self.enrolled, ordinaryHome=12)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "r4-press-first.result.json"
+            for defect in (None, "noChange", "late", "otherBirth", "reverseMissing", "missingOriginal", "wrongPress", "settled"):
+                row = copy.deepcopy(receipt)
+                proof = row["firstWindowChange"]
+                if defect == "noChange": proof["after"] = copy.deepcopy(before)
+                elif defect == "late": proof["observedUptime"] = 11.01
+                elif defect == "otherBirth": proof["after"][0]["birth"] += 1
+                elif defect == "reverseMissing": proof["after"][1]["spaceContainsWindow"] = False
+                elif defect == "missingOriginal": proof["after"].pop()
+                elif defect == "wrongPress": row["inputUptime"] = 11
+                elif defect == "settled": proof["waitedForProductSettlement"] = True
+                path.write_text(json.dumps(row))
+                with self.subTest(defect=defect):
+                    self.assertEqual(first_window_change_proof(self.product, engine, Path(directory))["status"],
+                                     "OBSERVED" if defect is None else "NOT_PROVEN")
 
 
 class RapidTakeoverTests(unittest.TestCase):

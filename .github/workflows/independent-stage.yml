@@ -34,6 +34,10 @@ on:
         description: 'Optional Release donor for mixed/rapid selection, exact rapid takeover, native split or lifecycle replay: runID@40-character SHA'
         type: string
         default: ''
+      rapid_first_window_change:
+        description: 'On rapid-selection only, observe the first real fixture window change before issuing the next two inputs'
+        type: boolean
+        default: false
       sidebar_source:
         description: 'Optional exact source of the sealed candidate for the hosted sidebar measurement'
         type: string
@@ -257,6 +261,7 @@ jobs:
     env:
       NEARPANE_RUN_ID: rapid-${{ github.run_id }}-${{ github.run_attempt }}
       RAPID_SCENARIO: ${{ inputs.native_lane == 'rapid-takeover' && 'rapidTakeover' || 'rapidSelection' }}
+      NEARPANE_R4_RAPID_FIRST_WINDOW_CHANGE: ${{ inputs.native_lane == 'rapid-selection' && inputs.rapid_first_window_change && '1' || '0' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
