@@ -72,9 +72,13 @@ struct Reader {
 
     func windowList(overview: Bool = false, backgroundInventory: SpaceInventory? = nil,
                     ownerDeadline: Double? = nil, traceOwnerBoundary: String? = nil, openingList: List? = nil,
+                    diagnostic: ((String) -> Void)? = nil,
                     presentation: ((EmptyDesktopPresentationInventory?, [[String: Any]]) -> Void)? = nil) throws -> List {
         let fixture = request.fixtureWindows.map(Set.init), anchors = Set(request.anchors.map(\.number))
         let requested = fixture.map { $0.union(anchors) }
+        // Opening and closing share these seven timing keys, keeping the existing
+        // bounded trace while distinguishing native calls from owner classification.
+        diagnostic?("window-list/public-records")
         let descriptions: CFArray?
         if let requested {
             guard !requested.isEmpty else { return List() }
@@ -107,6 +111,7 @@ struct Reader {
             // WindowServer to construct every visible window's description just
             // to discard all fields except its ID. Opening/closing full records,
             // AX roles, process births and Space membership remain separate.
+            diagnostic?("window-list/onscreen-numbers")
             if let order = Self.onscreenNumberOrder() {
                 result.observedOnscreenOrder = order
                 result.observedOnscreen = Set(order)
@@ -115,8 +120,10 @@ struct Reader {
             // independent during a stage transition. Resolve a missing number against
             // its own CG record; never infer its owner or Space from another window.
             var known = Set(list.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value })
+            diagnostic?("window-list/ordered-numbers")
             result.observedAcrossSpaces = Self.windowNumberSet(NSWindow.windowNumbers(options: [.allApplications, .allSpaces]))
             result.orderedAcrossSpaces = result.observedAcrossSpaces ?? []
+            diagnostic?("window-list/missing-records")
             for id in result.orderedAcrossSpaces.subtracting(known) {
                 if let exact = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
                    exact.count == 1, exact[0][kCGWindowNumber as String] as? UInt32 == id {
@@ -124,6 +131,7 @@ struct Reader {
                     known.insert(id)
                 }
             }
+            diagnostic?("window-list/background-members")
             if let backgroundInventory {
                 let background=Self.backgroundRows(in:backgroundInventory,known:known)
                 auditRows("addedBySpaceLookup", in: background.rows)
@@ -147,6 +155,7 @@ struct Reader {
                 result.audit[w.number] = flags
             }
         }
+        diagnostic?("window-list/scoped-filter")
         if let bound = request.boundWindows {
             // Keep the real public/Space-number census above. Only the original
             // owners are classified or queried below. The final two-boundary
@@ -155,6 +164,7 @@ struct Reader {
             list = selected.rows
             result.boundScopeComplete = selected.complete
         }
+        diagnostic?("window-list/owners")
         var seen = Set<UInt32>(), owners = [Int32: OwnerClassification](), processes = [Int32: ProcessIdentity]()
         let applications = overview ? ApplicationCensus(applications: { NSWorkspace.shared.runningApplications }) : nil
         var missingOwners = [MissingOwnerRead]()

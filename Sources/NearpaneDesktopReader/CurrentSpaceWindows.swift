@@ -296,7 +296,8 @@ extension Reader {
         let backgroundInventory = canRead && trusted ? NPReadInventory().flatMap { SpaceInventory($0 as [AnyObject], displays:topology.displays) } : nil
         diagnostic?("first-window-list")
         let first = try windowList(overview: true, backgroundInventory: backgroundInventory,
-                                   ownerDeadline: roleBudgetStart + 1, traceOwnerBoundary: diagnostic == nil ? nil : "opening")
+                                   ownerDeadline: roleBudgetStart + 1, traceOwnerBoundary: diagnostic == nil ? nil : "opening",
+                                   diagnostic: diagnostic)
         diagnostic?("first-active-and-logical")
         let activeBeforeRead = observedActiveNumbers()
         let activeBefore = activeBeforeRead ?? []
@@ -331,7 +332,8 @@ extension Reader {
         let lastLogical = Dictionary(uniqueKeysWithValues: ids.compactMap { id in Self.logicalFrame(id).map { (id, $0) } })
         diagnostic?("second-window-list")
         let second = try windowList(overview: true, backgroundInventory: backgroundInventory,
-                                    ownerDeadline: roleBudgetStart + 1, traceOwnerBoundary: diagnostic == nil ? nil : "closing", openingList: first)
+                                    ownerDeadline: roleBudgetStart + 1, traceOwnerBoundary: diagnostic == nil ? nil : "closing", openingList: first,
+                                    diagnostic: diagnostic)
         diagnostic?("second-active")
         let activeAfterRead = observedActiveNumbers()
         let activeAfter = activeAfterRead ?? []
