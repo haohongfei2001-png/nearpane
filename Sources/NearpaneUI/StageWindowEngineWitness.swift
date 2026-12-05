@@ -175,14 +175,13 @@ import NearpaneOrdinaryWindowRuntime
     private final class SelectionContinuation {
         let token: UUID, owner: StageEngineOwner, baseline: StageWindowSample, snapshot: DesktopSnapshot
         let bindings: [NativeSpaceWindow: Binding], leases: Set<NativeSpaceWindow>, input: [UInt32], inventory: NSArray
-        let arrivalEpoch: UInt64
         var states: [NativeSpaceWindow: StageWindowState], focus: NativeSpaceWindow?, writeRevision: UInt64
         var pending: StageWindowCommand?, written = false
         init(token: UUID, owner: StageEngineOwner, baseline: StageWindowSample, snapshot: DesktopSnapshot,
              bindings: [NativeSpaceWindow: Binding], leases: Set<NativeSpaceWindow>, inventory: NSArray,
-             arrivalEpoch: UInt64, writeRevision: UInt64) {
+             writeRevision: UInt64) {
             self.token = token; self.owner = owner; self.baseline = baseline; self.snapshot = snapshot
-            self.bindings = bindings; self.leases = leases; self.inventory = inventory; self.arrivalEpoch = arrivalEpoch
+            self.bindings = bindings; self.leases = leases; self.inventory = inventory
             self.writeRevision = writeRevision; states = baseline.windows; focus = baseline.focus
             input = NativeSelectionPermit.inputCounters()
         }
@@ -225,7 +224,7 @@ import NearpaneOrdinaryWindowRuntime
               prepareContinuationPictures(baseline, closing: snapshot) else { return false }
         selectionContinuation = .init(token: token, owner: owner, baseline: baseline, snapshot: snapshot,
             bindings: bindings, leases: Set(leases.keys), inventory: inventory as NSArray,
-            arrivalEpoch: arrivalEpoch, writeRevision: directoryWriteRevision)
+            writeRevision: directoryWriteRevision)
         discardDirectoryBoundary()
         return true
     }
@@ -262,7 +261,7 @@ import NearpaneOrdinaryWindowRuntime
     private func continuationIsCurrent(_ value: SelectionContinuation, settling: Bool, readEnvironment: Bool = true) -> Bool {
         guard selectionContinuation === value, !Task.isCancelled, activeDirectoryReads == 0,
               releaseInput == nil, minimizationProof == nil, nativeFullScreenReturn == nil, !hasPendingBoundArrival,
-              arrivalEpoch == value.arrivalEpoch, value.owner.generation == generation, self.owner == .spaces,
+              value.owner.generation == generation, self.owner == .spaces,
               bindings == value.bindings, Set(leases.keys) == value.leases,
               sequence == value.baseline.sequence, lastStates == value.baseline.windows,
               lastSnapshot == value.snapshot, directoryWriteRevision == value.writeRevision,
@@ -2883,6 +2882,9 @@ import NearpaneOrdinaryWindowRuntime
 
     func cancelArrivals(unlessFocusedPID pid: Int32? = nil) {
         discardDirectoryBoundary()
+        // Unconditional cancellation is an owner/lifecycle boundary. A normal
+        // application activation only changes which source can watch creation.
+        if pid == nil { selectionContinuation = nil }
         if pid == nil || observedArrival?.notice.key.pid != pid { observedArrival = nil }
         if pid == nil || arrivalFocusedSource?.pid != pid { arrivalFocusedSource = nil }
         if let pid, arrivalAttempt?.pid == pid { return }
@@ -2890,6 +2892,8 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private func cancelCreationWatch() {
+        // This epoch cancels an asynchronous subscription, not the original
+        // windows. Our own cross-application focus also retires the old watch.
         arrivalEpoch &+= 1
         arrivalAttempt = nil
         if let watch = arrivalWatch {
@@ -2922,18 +2926,27 @@ import NearpaneOrdinaryWindowRuntime
         let key = NativeSpaceWindow(pid: notice.key.pid, birth: notice.key.birth, number: notice.key.number)
         guard current(), owner.backend == .spaces, owner.generation == generation, let sample = lastSample,
               sample.generation == generation, bindings[key] == nil,
-              !sample.windows.keys.contains(where: { $0.number == key.number }),
-              let active = store.groups(in: scope).first(where: { $0.verifiedActive == true }) else { return false }
+              !sample.windows.keys.contains(where: { $0.number == key.number }) else { return false }
+        let originals = bindings.filter { source, binding in
+            guard source.pid == key.pid, source.birth == key.birth, !binding.readOnly,
+                  authorizedLifetimes[source] == binding.lifetime,
+                  sample.windows[source]?.lifetime == binding.lifetime,
+                  let original = notice.original(.init(pid: source.pid, birth: source.birth, number: source.number))
+            else { return false }
+            return binding.monitor.matchesRetainedReceiver(original)
+        }
+        guard !originals.isEmpty else { return false }
+        // A real creation notice from a retained original invalidates the
+        // transaction even if focus changes again and cancelArrivals clears
+        // the notice before the next primitive. Group admission remains separate.
+        selectionContinuation = nil
+        guard let active = store.groups(in: scope).first(where: { $0.verifiedActive == true }) else { return false }
         var sources = active.members.map(\.windowHint).filter { $0.pid == key.pid && $0.birth == key.birth }
         if let focused = arrivalFocusedSource, let index = sources.firstIndex(of: focused) {
             sources.remove(at: index); sources.insert(focused, at: 0)
         }
         for source in sources {
-            let desktopKey = DesktopWindowKey(pid: source.pid, birth: source.birth, number: source.number)
-            guard let original = notice.original(desktopKey), let binding = bindings[source], !binding.readOnly,
-                  authorizedLifetimes[source] == binding.lifetime,
-                  sample.windows[source]?.lifetime == binding.lifetime,
-                  binding.monitor.matchesRetainedReceiver(original),
+            guard let binding = originals[source],
                   let baseline = store.observedCreationBaseline(sample, source: source) else { continue }
             observedArrival = .init(notice: notice, baseline: baseline, source: binding.monitor, owner: owner, current: current)
             IndependentStageTrace.record("created-window-notice-retained", ["pid": key.pid, "window": key.number,
