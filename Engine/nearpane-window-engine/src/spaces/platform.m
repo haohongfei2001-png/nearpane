@@ -601,7 +601,7 @@ static AXUIElementRef boundWindowWithOrigin(uint32_t n,int32_t pid,uint64_t star
         // Only an already retained, previously standard window may use the
         // system's observed minimized subrole while AXMinimized is truly set.
         // A newly enumerated unknown/dialog window never obtains this origin.
-        BOOL originalMinimized=error==kAXErrorSuccess && standardBeforeMinimizing && allowMinimized && np_stage_is_minimized(found)==1;
+        BOOL originalMinimized=error==kAXErrorSuccess && standardBeforeMinimizing && allowMinimized && np_stage_is_minimized((void *)found)==1;
         bindingTimingPhase(&timing,4);
         const void *names[]={kAXRoleAttribute,kAXSubroleAttribute,kAXMinimizedAttribute,CFSTR("AXFullScreen")};
         CFArrayRef attributes=CFArrayCreate(NULL,names,4,&kCFTypeArrayCallBacks),values=NULL;
@@ -620,7 +620,7 @@ static AXUIElementRef boundWindowWithOrigin(uint32_t n,int32_t pid,uint64_t star
         if(values)CFRelease(values);if(attributes)CFRelease(attributes);
         bindingTimingPhase(&timing,5);
         if(originalMinimized) {
-            int32_t minimized=np_stage_is_minimized(found);
+            int32_t minimized=np_stage_is_minimized((void *)found);
             if(minimized!=1) {
                 bindingFailure(read,n,pid,"changed-minimized",minimized==kAXErrorCannotComplete?kAXErrorCannotComplete:kAXErrorSuccess,minimized,0);
                 ordinary=NO;
@@ -711,7 +711,7 @@ static bool readMinimizedSurfaceSample(void *opaque,NPStageMinimizedSurfaceSampl
        number(context->original,&window)!=kAXErrorSuccess)return false;
     sample->ax_pid=pid;sample->ax_number=window;
     sample->minimized_before=np_stage_is_minimized((void *)context->original);
-    if(np_stage_original_ax_frame(context->original,sample->rect)!=1)return false;
+    if(np_stage_original_ax_frame((void *)context->original,sample->rect)!=1)return false;
     context->phase="empty-description-and-onscreen";
     NPStageWindow row={0};sample->description=np_stage_window(context->number,&row);
     sample->onscreen=screenContains(context->number);
