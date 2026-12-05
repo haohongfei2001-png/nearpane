@@ -437,11 +437,11 @@ import NearpaneOrdinaryWindowRuntime
 
     private func hasRetainedIdleOwner(_ engine: StageWindowEngineController, session: StageEngineSession,
                                       granted: Consent, witness: StageWindowEngineWitness,
-                                      verifying: Bool = false) -> Bool {
+                                      allowingRefresh: Bool = false) -> Bool {
         let owner = session.owner
         return !session.isFrozen && !engine.coordinator.requiresRecovery &&
             engine.coordinator.retainedOwner == owner && granted.scope == witness.scope && granted.evidence == owner.evidence &&
-            (heldRefresh == nil || verifying) && minimizeTask == nil && pendingMinimized.isEmpty &&
+            (heldRefresh == nil || allowingRefresh) && minimizeTask == nil && pendingMinimized.isEmpty &&
             !releasing && !recoveryRequested && !terminationOwnsLane && !unreadableLedger &&
             !wallpaperPaused && releaseInput == nil && heldSuccessor == nil &&
             coldReturnTask == nil && !coldReturnPending && !resumeEnqueued
@@ -456,10 +456,12 @@ import NearpaneOrdinaryWindowRuntime
               let engine, let session = engine.session, let witness, let granted,
               !session.backendFailed,
               hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness,
-                  verifying: verifying) else { return false }
+                  allowingRefresh: true) else { return false }
         // canObserve includes the complete management catalogue. That remains
         // necessary for a new witness, not for retaining this unchanged owner
-        // while an idle observer publishes an incomplete window list.
+        // while an idle observer publishes an incomplete window list. The same
+        // owner also remains held throughout its existing HEALTH/read refresh;
+        // that refresh still reports its own health and original-window failures.
         guard witness.retainsEnvironmentDuringIncompleteCatalog(snapshot, owner: session.owner,
             verifying: verifying) else { return false }
         retainedIdleCatalog = .init(snapshot: snapshot, revision: revision, owner: session.owner,
@@ -2300,7 +2302,7 @@ import NearpaneOrdinaryWindowRuntime
                             self.witness === witness && self.granted == granted && !session.backendFailed &&
                             self.idleNoticeWait == nil && self.heldRefresh != nil &&
                             self.hasRetainedIdleOwner(engine, session: session, granted: granted,
-                                witness: witness, verifying: true)
+                                witness: witness, allowingRefresh: true)
                     }
                     beganOrdinaryRead = true
                     @MainActor func idleReadCurrent() -> Bool {
@@ -2328,7 +2330,7 @@ import NearpaneOrdinaryWindowRuntime
                        token == revision, self.feed === feed, self.engine === engine, engine.session === session,
                        self.witness === witness, let originalGrant, self.granted == originalGrant,
                        !session.backendFailed,
-                       hasRetainedIdleOwner(engine, session: session, granted: originalGrant, witness: witness, verifying: true) {
+                       hasRetainedIdleOwner(engine, session: session, granted: originalGrant, witness: witness, allowingRefresh: true) {
                         // The next foreground choice still performs its complete
                         // warm witness. No idle sample or write authority survives.
                         return

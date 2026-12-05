@@ -1092,9 +1092,12 @@ import NearpaneOrdinaryWindowRuntime
 
     func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, owner: StageEngineOwner,
         verifying: Bool = false, minimization: StageWindowMinimization? = nil) -> Bool {
-        let idleRead = verifying && activeDirectoryReads == 1 && metadataScopes.count == 1 &&
+        // Reserving a read-only witness and draining an earlier observer do not
+        // release this owner. Read/write permits still require the ready scope;
+        // this check only retains its unchanged native environment.
+        let idleRead = verifying && activeDirectoryReads <= 1 && metadataScopes.count == 1 &&
             metadataScopes.allSatisfy { $0.key.purpose == .witness && $0.value == owner &&
-                feed?.hasMetadataReadScope($0.key) == true }
+                feed?.hasMetadataReadReservation($0.key) == true }
         let minimizationWait = minimization.flatMap { minimizationMetadataWaitingForObserver($0, owner: owner) } != nil
         guard owner.backend == .spaces, self.owner == .spaces, owner.generation == generation,
               releaseInput == nil, (metadataScopes.isEmpty && activeDirectoryReads == 0) || idleRead || minimizationWait,

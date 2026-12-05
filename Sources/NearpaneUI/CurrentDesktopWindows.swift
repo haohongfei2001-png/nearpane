@@ -1205,12 +1205,18 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
     }
 
+    /// Identity of the original reservation, including its producer/observer
+    /// drain. This is not readiness or permission to read/write window state.
+    func hasMetadataReadReservation(_ scope: StageMetadataReadScope) -> Bool {
+        metadataReservation?.scope == scope && metadataReservation?.epoch == epoch
+    }
+
     func hasMetadataReadScope(_ scope: StageMetadataReadScope) -> Bool {
-        metadataReservation?.scope == scope && metadataReservation?.epoch == epoch && metadataReservation?.ready == true
+        hasMetadataReadReservation(scope) && metadataReservation?.ready == true
     }
 
     func isMetadataReadScopeWaitingForObserver(_ scope: StageMetadataReadScope) -> Bool {
-        metadataReservation?.scope == scope && metadataReservation?.epoch == epoch &&
+        hasMetadataReadReservation(scope) &&
             metadataReservation?.ready == false && admittedObserver != nil
     }
 

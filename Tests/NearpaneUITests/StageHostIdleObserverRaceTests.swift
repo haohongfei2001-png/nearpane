@@ -246,9 +246,10 @@ import Testing
         #expect(!race.published.contains(first.revision) && race.published.contains(second.revision))
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func theSameObserverCanFinishItsOneReadWhileAMetadataReservationWaits() async throws {
-        let race = IdleObserverRace(), scope = StageMetadataReadScope(purpose: .hide)
+    @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.hide, .witness])
+    func theSameObserverCanFinishItsOneReadWhileAMetadataReservationWaits(_ purpose: StageMetadataReadScope.Purpose) async throws {
+        let race = IdleObserverRace(), scope = StageMetadataReadScope(purpose: purpose)
+        let unrelated = StageMetadataReadScope(purpose: purpose)
         defer { race.feed.endMetadataReadScope(scope); race.close() }
         try await race.start()
         let (first, hold, _) = try await race.stageAndHold()
@@ -260,14 +261,20 @@ import Testing
         defer { acquisition.cancel() }
         try await race.until { !race.metadataWaits.isEmpty }
         #expect(!acquired && !race.feed.hasMetadataReadScope(scope))
+        // Waiting does not relinquish the original reservation. It still has
+        // no ready read/write permission, and never lends identity to a peer.
+        #expect(race.feed.hasMetadataReadReservation(scope))
+        #expect(!race.feed.hasMetadataReadReservation(unrelated))
         hold.open()
         let second = try await race.nextRequest(after: first.revision)
-        #expect(!acquired)
+        #expect(!acquired && race.feed.hasMetadataReadReservation(scope) && !race.feed.hasMetadataReadScope(scope))
         let good = race.sample(second)
         race.deliver(second, good)
         try await acquisition.value
-        #expect(acquired && race.feed.hasMetadataReadScope(scope))
+        #expect(acquired && race.feed.hasMetadataReadReservation(scope) && race.feed.hasMetadataReadScope(scope))
         #expect(race.published.contains(second.revision) && race.feed.managementSnapshot == good && race.revocations == 0)
+        race.feed.endMetadataReadScope(scope)
+        #expect(!race.feed.hasMetadataReadReservation(scope) && !race.feed.hasMetadataReadScope(scope))
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
