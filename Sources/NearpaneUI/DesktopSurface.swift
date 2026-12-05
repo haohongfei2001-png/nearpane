@@ -409,9 +409,15 @@ struct DesktopSurface: View {
             guard canNavigate else { return }
             let input = NativeSelectionPermit.inputCounters()
             let epoch = navigation.ownershipEpoch
+            let returned = feed.stageEngine.selectionForReturn(held, member: member, in: feed)
             let feedback = selectionFeedback.begin(group: held.id)
             navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
                               outcome: { _ in selectionFeedback.finish(feedback) }) { token in
+                if let returned, try await feed.stageEngine.chooseReturnedSelection(returned,
+                    selection: member == nil ? .group : .member, in: feed, selectionToken: token, current: {
+                        canNavigate && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
+                    }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                    initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) }) { return }
                 try await feed.stageEngine.chooseHeld(held, member: member, in:feed, selectionToken: token, current:{
                     canNavigate && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
                 }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
@@ -500,17 +506,26 @@ struct DesktopSurface: View {
             "stillGrouped": lifetime.map { feed.stillGroups(member, in: group, appearance: $0) } ?? false,
             "routesGroupChoice": feed.stageEngine.routesGroupChoice])
         guard admitted else { return }
-        if intent == .member, feed.stageEngine.routesGroupChoice,
-           let owned = feed.stageEngine.ownedMemberSelection(member, group: group, in: snapshot, feed: feed) {
+        let owned = intent == .member && feed.stageEngine.routesGroupChoice
+            ? feed.stageEngine.ownedMemberSelection(member, group: group, in: snapshot, feed: feed) : nil
+        let returned = owned ?? (feed.stageEngine.routesGroupChoice
+            ? feed.stageEngine.selectionForReturn(member, group: group, in: feed) : nil)
+        if let captured = owned ?? (feed.stageEngine.isReturningSelection ? returned : nil) {
             // The current card can outlive its ordinary appearance while the
             // preceding switch seals its final confirmations. Queue the exact
             // original member; the held route supplies all fresh authority.
             let input = NativeSelectionPermit.inputCounters(), epoch = navigation.ownershipEpoch
             IndependentStageTrace.record("owned-member-selection-queued", ["window": member.key.number,
-                "group": owned.group.uuidString, "member": owned.member.uuidString, "hostRevision": owned.revision])
-            let feedback = selectionFeedback.begin(group: owned.group)
+                "group": captured.group.uuidString, "member": captured.member.uuidString, "hostRevision": captured.revision])
+            let feedback = selectionFeedback.begin(group: captured.group)
             navigation.submit(stage: true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
                               outcome: { _ in selectionFeedback.finish(feedback) }) { token in
+                if try await feed.stageEngine.chooseReturnedSelection(captured, selection: intent, in: feed,
+                    selectionToken: token, current: {
+                        canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
+                    }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                    initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) }) { return }
+                guard let owned else { throw StageSwitchError.interrupted }
                 try await feed.stageEngine.chooseOwnedMember(owned, in: feed, selectionToken: token, current: {
                     canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
                 }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
@@ -537,6 +552,11 @@ struct DesktopSurface: View {
         let feedback = selectionFeedback.begin(group: group)
         navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
                           outcome: { _ in selectionFeedback.finish(feedback) }) { token in
+            if let returned, try await feed.stageEngine.chooseReturnedSelection(returned, selection: intent, in: feed,
+                selectionToken: token, current: {
+                    canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
+                }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) }) { return }
             let intended: StageGroupDirectory.Group
             if intent == .member, let refreshed = feed.stageEngine.takeRetiredFocusGroup(for: token, original: requested,
                 member: member, appearance: lifetime, in: feed) { intended = refreshed } else { intended = requested }

@@ -37,7 +37,9 @@ import NearpaneOrdinaryWindowRuntime
     private var lastSample: StageWindowSample?
     private var lastAppearances = [DesktopWindowKey: UUID]()
     private var returnedSample: StageWindowSample?
+    private var returnedSampleRevision: UInt64?
     private var returnedAppearances = [DesktopWindowKey: UUID]()
+    private(set) var returnedOwnership: (owner: StageEngineOwner, session: ObjectIdentifier)?
     private var pendingDeparture: (target: UUID, after: UInt64)?
     private var metadataScopes = [StageMetadataReadScope: StageEngineOwner]()
     private let sessionReader = StageHostSessionReader()
@@ -377,6 +379,25 @@ import NearpaneOrdinaryWindowRuntime
         return .init(generation: generation, scope: scope, session: session, topology: topology, home: native,
                      window: window, lifetime: binding.lifetime, original: ObjectIdentifier(binding.monitor))
     }
+    /// A completed return retains read-only receiver identity, never its old
+    /// leases. An explicit queued choice must still read the ordinary home anew.
+    func returnedMemberIdentity(_ window: NativeSpaceWindow, owner: StageEngineOwner) -> RetainedMemberIdentity? {
+        guard returnedOwnership?.owner == owner, owner.backend == .spaces, owner.generation == generation,
+              leases.isEmpty, claims.isEmpty, let home, let native = UInt64(home.record), native > 0,
+              let binding = bindings[window], !binding.readOnly, authorizedLifetimes[window] == binding.lifetime
+        else { return nil }
+        return .init(generation: generation, scope: scope, session: session, topology: topology, home: native,
+                     window: window, lifetime: binding.lifetime, original: ObjectIdentifier(binding.monitor))
+    }
+
+    func returnedSelectionSample(_ identity: RetainedMemberIdentity, in snapshot: DesktopSnapshot) -> StageWindowSample? {
+        guard let returnedOwnership, returnedMemberIdentity(identity.window, owner: returnedOwnership.owner) == identity,
+              returnedSampleRevision == snapshot.revision, snapshot.sessionID == identity.session,
+              snapshot.topologyFingerprint == identity.topology, let sample = returnedSample,
+              sample.scope == identity.scope, sample.generation == identity.generation, sample.nativeID == identity.home
+        else { return nil }
+        return sample
+    }
     func matchesRetainedReceiver(_ key: NativeSpaceWindow, _ original: AXUIElement) -> Bool {
         bindings[key]?.monitor.matchesRetainedReceiver(original) == true
     }
@@ -389,14 +410,18 @@ import NearpaneOrdinaryWindowRuntime
 
     func beginRelease() { initialDirectory = nil; discardDirectoryBoundary(); releaseInput = NativeSelectionPermit.inputCounters() }
 
-    func endedOwnership() {
+    func endedOwnership(owner returnedOwner: StageEngineOwner?, session returnedSession: ObjectIdentifier?) {
         cancelMetadataReadScopes()
         cancelArrivals()
         minimizationProof = nil
         leases.removeAll()
         claims.removeAll()
         returnedSample = nil
+        returnedSampleRevision = nil
         returnedAppearances.removeAll()
+        if let returnedOwner, let returnedSession, returnedOwner.generation == generation, returnedOwner.backend == owner {
+            returnedOwnership = (returnedOwner, returnedSession)
+        } else { returnedOwnership = nil }
     }
 
     func returnedMembersAreBound(in feed: CurrentDesktopWindows) -> Bool {
@@ -413,7 +438,7 @@ import NearpaneOrdinaryWindowRuntime
     func observeReturnedLifetimes(_ snapshot: DesktopSnapshot) {
         guard let feed, let home, let prior = lastSample,
               let catalog = homeCatalog(snapshot), UInt64(home.record) == prior.nativeID else {
-            returnedSample = nil; returnedAppearances.removeAll(); return
+            returnedSample = nil; returnedSampleRevision = nil; returnedAppearances.removeAll(); return
         }
         var states = [NativeSpaceWindow: StageWindowState]()
         for (window, lifetime) in authorizedLifetimes {
@@ -430,6 +455,7 @@ import NearpaneOrdinaryWindowRuntime
         returnedAppearances = feed.confirmGroupLifetimes(previous: returnedSample, current: sample, inventory: snapshot,
             previousAppearances: returnedAppearances, enrolled: authorizedLifetimes)
         returnedSample = sample
+        returnedSampleRevision = snapshot.revision
     }
 
     func permits(_ owner: StageEngineOwner, restoring: Bool) -> Bool {

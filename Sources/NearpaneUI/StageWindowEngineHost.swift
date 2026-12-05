@@ -139,6 +139,21 @@ import NearpaneOrdinaryWindowRuntime
                   hidden > 0, hidden != identity.home else { return nil }
             return state
         }
+
+        func returnedStates(in observed: StageWindowSample) -> [NativeSpaceWindow: StageWindowState]? {
+            guard owner.backend == .spaces, owner.generation == identity.generation,
+                  observed.scope == identity.scope, observed.generation == identity.generation,
+                  observed.nativeID == identity.home, members[member] == identity.window,
+                  Set(members.values).count == members.count,
+                  observed.windows[identity.window]?.lifetime == identity.lifetime else { return nil }
+            var states = [NativeSpaceWindow: StageWindowState]()
+            for window in members.values {
+                guard let state = observed.windows[window], state.window == window,
+                      state.visibility == .visible, state.hiddenSpaceID == nil else { return nil }
+                states[window] = state
+            }
+            return states
+        }
     }
     private(set) var heldGroups = [HeldGroup]()
     private var heldSuccessor: (token: UUID, card: HeldGroup)?
@@ -765,6 +780,21 @@ import NearpaneOrdinaryWindowRuntime
         // late publication or scope teardown can replace that fresh evidence
         // before groupChoice reaches its own (too late) idle wait.
         let originalRevision = revision, controller = engine, originalSession = engine?.session, originalWitness = witness
+        if let controller, let originalSession, let originalWitness,
+           originalWitness.scope.display != location.display,
+           releasing || recoveryRequested || originalSession.isFrozen || controller.coordinator.requiresRecovery {
+            return try await Self.readAfterDisplayReturn(member, current: current, returnWindows: {
+                guard current(), self.engine === controller, controller.session === originalSession,
+                      self.witness === originalWitness else { return false }
+                self.ordinaryContextObserved()
+                await self.releaseTask?.value
+                return controller.session == nil && self.witness == nil && !self.blocksWindowDispatch &&
+                    !self.recoveryRequested && !controller.coordinator.requiresRecovery && controller.coordinator.retainedOwner == nil &&
+                    self.returnedWitnesses[originalWitness.scope] === originalWitness &&
+                    originalWitness.returnedOwnership?.owner == originalSession.owner &&
+                    originalWitness.returnedOwnership?.session == ObjectIdentifier(originalSession)
+            }, read: { await feed.readAfterAction() })
+        }
         try await Self.waitForIdleRefresh(heldRefresh) {
             current() && self.feed === feed && self.revision == originalRevision &&
                 self.engine === controller && self.engine?.session === originalSession &&
@@ -1201,7 +1231,7 @@ import NearpaneOrdinaryWindowRuntime
         clearMinimizations()
         witness?.cancelArrivals()
         releaseInput = NativeSelectionPermit.inputCounters()
-        let returning = witness
+        let returning = witness, previousSession = engine.session
         let completeUserActivity = NativeSidebarNavigation.shared.retainRunningUserActivity()
         let pending = Task { [weak self] in
             defer {
@@ -1216,7 +1246,8 @@ import NearpaneOrdinaryWindowRuntime
                 if engine.session?.owner.backend == .spaces { try await engine.handoffToSystem() }
                 else { try await engine.release() }
                 if engine.session == nil, let returning {
-                    returning.endedOwnership()
+                    returning.endedOwnership(owner: previousSession?.owner,
+                        session: previousSession.map(ObjectIdentifier.init))
                     if let record = self?.withdrawnActivity, record.witness == ObjectIdentifier(returning), !record.sawNativeSpaceChange {
                         self?.withdrawnActivity = nil
                     }
@@ -1238,6 +1269,15 @@ import NearpaneOrdinaryWindowRuntime
         nativeSplitMenus.removeAll()
         await beginRelease(source: source, file: file, line: line)?.value
         if !holdsDispatch { updateReleasedObservation() }
+    }
+
+    private func waitForQueuedSelectionReturn() async {
+        let navigation = NativeSidebarNavigation.shared
+        guard let active = navigation.activeR4DisplayStamp,
+              navigation.queuedGroupChoice(after: active.job, in: active.epoch) != nil else { return }
+        // Keep the newest click in the existing queue while its predecessor's
+        // real return finishes. Another click still replaces the queued one.
+        await releaseTask?.value
     }
 
     private func guardianExited(releasing intent: UUID, owner: StageEngineOwner) {
@@ -1282,6 +1322,153 @@ import NearpaneOrdinaryWindowRuntime
         for member in participants.flatMap(\.members) { lifetimes[member.windowHint] = lifetime(member.windowHint) }
         return Consent(scope: scope, evidence: evidence, groups: Dictionary(uniqueKeysWithValues:
             participants.map { ($0.id, $0.members.map(\.id)) }), lifetimes: lifetimes)
+    }
+
+    /// Capture only the original receiver and group that this explicit click
+    /// names. A frozen/returning owner supplies no permission to move it.
+    private func selectionForReturn(group: UUID, window: NativeSpaceWindow, scope: StageGroupScope,
+                                    in feed: CurrentDesktopWindows) -> OwnedMemberSelection? {
+        guard self.feed === feed, !wallpaperPaused, !unreadableLedger, !terminationOwnsLane,
+              let saved = feed.groups.groups(in: scope).first(where: { $0.id == group }),
+              saved.needsReorganization != true, let selected = saved.members.first(where: { $0.windowHint == window })
+        else { return nil }
+        let original: StageWindowEngineWitness, owner: StageEngineOwner, originalSession: ObjectIdentifier
+        if let session = engine?.session, let witness, witness.scope == scope {
+            original = witness; owner = session.owner; originalSession = ObjectIdentifier(session)
+        } else if engine?.session == nil, let returned = returnedWitnesses[scope], let completed = returned.returnedOwnership {
+            original = returned; owner = completed.owner; originalSession = completed.session
+        } else { return nil }
+        guard let identity = original.retainedMemberIdentity(window, owner: owner) ?? original.returnedMemberIdentity(window, owner: owner),
+              saved.members.allSatisfy({ member in
+                  original.lifetime(of: member.windowHint).map { feed.groups.isBound(member, to: $0) } == true
+              }) else { return nil }
+        return .init(owner: owner, session: originalSession, revision: revision, group: group, member: selected.id,
+            members: Dictionary(uniqueKeysWithValues: saved.members.map { ($0.id, $0.windowHint) }), identity: identity)
+    }
+
+    func selectionForReturn(_ member: NativeSidebarMember, group: UUID, in feed: CurrentDesktopWindows) -> OwnedMemberSelection? {
+        guard let location = member.location,
+              let selected = selectionForReturn(group: group, window: location.window,
+                  scope: .init(display: location.display, nativeSpace: location.spaceUUID), in: feed),
+              selected.identity.session == member.source.session, selected.identity.topology == member.source.topology,
+              selected.identity.home == UInt64(member.source.space) else { return nil }
+        return selected
+    }
+
+    func selectionForReturn(_ held: HeldGroup, member: StageGroupDeparture.Stamp?,
+                            in feed: CurrentDesktopWindows) -> OwnedMemberSelection? {
+        guard let selected = held.memberIdentity(member),
+              let captured = selectionForReturn(group: held.id, window: selected.window, scope: held.scope, in: feed),
+              captured.owner == held.owner, captured.member == selected.member,
+              captured.identity.lifetime == selected.lifetime else { return nil }
+        return captured
+    }
+
+    var isReturningSelection: Bool {
+        releasing || recoveryRequested || engine?.session?.isFrozen == true ||
+            (engine?.session == nil && !returnedWitnesses.isEmpty)
+    }
+
+    /// Two new directory publications already read the retained original AX
+    /// receivers through observeReturnedLifetimes. Reuse those physical samples;
+    /// a stopped worker or an empty ledger cannot substitute for either read.
+    static func readReturnedSelection(_ selected: OwnedMemberSelection, current: @MainActor () -> Bool,
+        read: @MainActor () async -> DesktopSnapshot?,
+        sample: @MainActor (DesktopSnapshot) -> StageWindowSample?) async throws -> DesktopSnapshot {
+        var previous: (snapshot: DesktopSnapshot, sample: StageWindowSample, states: [NativeSpaceWindow: StageWindowState])?
+        for _ in 0..<2 {
+            guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+            let began = Date(), uptime = ProcessInfo.processInfo.systemUptime
+            guard let fresh = await read(), !Task.isCancelled, current(), fresh.sampledFrom > began,
+                  fresh.native.map({ $0.beganUptime > uptime }) == true,
+                  let catalog = StageWindowEngineWitness.homeCatalog(fresh, display: selected.identity.scope.display.uuidString,
+                      space: selected.identity.scope.nativeSpace, session: selected.identity.session, topology: selected.identity.topology),
+                  UInt64(catalog.current.id) == selected.identity.home,
+                  let measured = sample(fresh), let states = selected.returnedStates(in: measured)
+            else { throw StageSwitchError.interrupted }
+            if let previous {
+                guard fresh.revision > previous.snapshot.revision, measured.sequence > previous.sample.sequence,
+                      measured.workArea == previous.sample.workArea, states == previous.states
+                else { throw StageSwitchError.interrupted }
+                return fresh
+            }
+            previous = (fresh, measured, states)
+        }
+        throw StageSwitchError.incomplete
+    }
+
+    /// A latest real user job may prepare its original target again after the
+    /// preceding owner has positively returned. Never replay that owner's command.
+    func chooseReturnedSelection(_ selected: OwnedMemberSelection, selection: StageSidebarSelection,
+        in feed: CurrentDesktopWindows, selectionToken: UUID, current: @escaping @MainActor () -> Bool,
+        successor: @escaping @MainActor () -> UUID? = { nil },
+        initialObservationCompleted: @escaping @MainActor () -> Void = {}) async throws -> Bool {
+        let scope = selected.identity.scope
+        let returning: StageWindowEngineWitness
+        if let completed = returnedWitnesses[scope], completed.returnedOwnership?.owner == selected.owner,
+           completed.returnedOwnership?.session == selected.session { returning = completed }
+        else if let session = engine?.session, session.owner == selected.owner, ObjectIdentifier(session) == selected.session,
+                let original = witness, original.retainedMemberIdentity(selected.identity.window, owner: session.owner) == selected.identity,
+                releasing || recoveryRequested || session.isFrozen || engine?.coordinator.requiresRecovery == true {
+            returning = original
+        } else { return false }
+        let navigation = NativeSidebarNavigation.shared
+        let epoch = navigation.ownershipEpoch
+        func userChoiceIsCurrent() -> Bool {
+            current() && !Task.isCancelled && navigation.isCurrent(selectionToken) && navigation.ownershipEpoch == epoch &&
+                navigation.lastAcceptedUserRequest == selectionToken && navigation.activeR4DisplayStamp?.job == selectionToken
+        }
+        guard userChoiceIsCurrent(), self.feed === feed, !wallpaperPaused, !terminationOwnsLane,
+              !PublicReleasePreset.isR4 || officialModuleActive else { throw StageSwitchError.interrupted }
+        if returnedWitnesses[scope] !== returning {
+            ordinaryContextObserved()
+            await releaseTask?.value
+        }
+        guard userChoiceIsCurrent(), let engine, engine.session == nil, witness == nil,
+              !holdsDispatch, !recoveryRequested, !engine.coordinator.requiresRecovery, engine.coordinator.retainedOwner == nil,
+              returnedWitnesses[scope] === returning, returning.returnedOwnership?.owner == selected.owner,
+              returning.returnedOwnership?.session == selected.session,
+              returning.returnedMemberIdentity(selected.identity.window, owner: selected.owner) == selected.identity
+        else { throw StageSwitchError.recoveryRequired }
+        let version = revision
+        func originalGroup() -> StageGroupDirectory.Group? {
+            guard let group = feed.groups.groups(in: scope).first(where: { $0.id == selected.group }),
+                  group.needsReorganization != true, group.members.count == selected.members.count,
+                  group.members.allSatisfy({ selected.members[$0.id] == $0.windowHint }) else { return nil }
+            return group
+        }
+        func returnIsCurrent() -> Bool {
+            userChoiceIsCurrent() && self.feed === feed && revision == version && self.engine === engine && engine.session == nil &&
+                witness == nil && !blocksWindowDispatch && !recoveryRequested && !wallpaperPaused &&
+                returnedWitnesses[scope] === returning && originalGroup() != nil
+        }
+        let fresh = try await Self.readReturnedSelection(selected, current: returnIsCurrent,
+            read: { await feed.readAfterAction() }, sample: { returning.returnedSelectionSample(selected.identity, in: $0) })
+        let key = DesktopWindowKey(pid: selected.identity.window.pid, birth: selected.identity.window.birth,
+                                   number: selected.identity.window.number)
+        guard returnIsCurrent(), let group = originalGroup(), returning.returnedMembersAreBound(in: feed),
+              group.members.allSatisfy({ member in
+                  guard let lifetime = returning.lifetime(of: member.windowHint) else { return false }
+                  let key = DesktopWindowKey(pid: member.windowHint.pid, birth: member.windowHint.birth, number: member.windowHint.number)
+                  return feed.groups.isBound(member, to: lifetime) && feed.groupLifetime(of: key) == lifetime
+              }), fresh.windows.filter({ DesktopWindowKey($0) == key }).count == 1,
+              let window = fresh.windows.first(where: { DesktopWindowKey($0) == key }),
+              let member = NativeSidebarMember(window, source: .init(session: selected.identity.session,
+                  topology: selected.identity.topology, display: scope.display.uuidString,
+                  space: String(selected.identity.home), uuid: scope.nativeSpace)), let appearance = feed.lifetime(of: member.key)
+        else { throw StageSwitchError.interrupted }
+        var prepared = false
+        let targetIsCurrent: @MainActor () -> Bool = {
+            userChoiceIsCurrent() && self.revision == version && !self.wallpaperPaused && originalGroup() != nil &&
+                (prepared ? feed.stillGroups(member, in: selected.group, appearance: appearance)
+                    : feed.stillIntendsGroup(member, group: group, appearance: appearance))
+        }
+        let opening = try await feed.prepareGroupSelection(member, group: group, appearance: appearance, current: targetIsCurrent)
+        guard targetIsCurrent() else { throw StageSwitchError.interrupted }
+        prepared = true
+        initialObservationCompleted()
+        return try await groupChoice(selected.group, member: member, selection: selection, in: feed, snapshot: opening,
+            current: targetIsCurrent, successor: successor)
     }
 
     private func ownedMemberSelection(group: UUID, member: UUID, window: NativeSpaceWindow,
@@ -1703,6 +1890,7 @@ import NearpaneOrdinaryWindowRuntime
             if engine.coordinator.requiresRecovery || engine.session?.qualifiedHiddenState == nil {
                 recoveryRequested = true
                 ordinaryContextObserved()
+                await waitForQueuedSelectionReturn()
             }
             throw error
         }
@@ -2751,6 +2939,7 @@ import NearpaneOrdinaryWindowRuntime
             throw StageSwitchError.superseded
         } catch {
             freeze(); ordinaryContextObserved()
+            await waitForQueuedSelectionReturn()
             throw error
         }
     }

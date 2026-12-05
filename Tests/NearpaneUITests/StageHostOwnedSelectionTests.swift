@@ -141,6 +141,26 @@ import NearpaneCore
         }
     }
 
+    @Test(arguments: ["none", "scope", "generation", "home", "replacement", "lifetime", "missingSibling", "minimized", "hiddenClaim"])
+    func aReturnedSelectionNeedsEveryOriginalMemberVisibleOnItsOrdinaryHome(_ change: String) {
+        let f = OwnedSelectionFixture(), selected = f.stamp()
+        var states = [f.state(f.window, visibility: .visible, hidden: nil), f.state(f.other, visibility: .visible, hidden: nil)]
+        switch change {
+        case "replacement": states[0] = f.state(.init(pid: f.window.pid, birth: f.window.birth + 1, number: f.window.number), visibility: .visible, hidden: nil)
+        case "lifetime": states[0] = f.state(f.window, visibility: .visible, lifetime: UUID(), hidden: nil)
+        case "missingSibling": states.removeLast()
+        case "minimized": states[1] = f.state(f.other, visibility: .minimized, hidden: nil)
+        case "hiddenClaim": states[1] = f.state(f.other, visibility: .visible, hidden: 60)
+        default: break
+        }
+        let sample = StageWindowSample(scope: change == "scope" ? .init(display: f.scope.display, nativeSpace: UUID()) : f.scope,
+            generation: change == "generation" ? UUID() : f.generation, sequence: 7, workArea: .init(width: 900, height: 700),
+            windows: Dictionary(uniqueKeysWithValues: states.map { ($0.window, $0) }), focus: nil, nativeID: change == "home" ? 5 : 4)
+        let returned = selected.returnedStates(in: sample)
+        #expect((returned != nil) == (change == "none"))
+        if let returned { #expect(returned.count == 2 && returned[f.window]?.lifetime == f.lifetime) }
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: ["none", "revokedBinding", "newInput", "systemTakeover", "badFreshLifetime"])
     func aRealQueuedClickWaitsForThePreviousSelectionAndRevalidatesBeforeItsExactHeldRead(_ change: String) async throws {
         let f = OwnedSelectionFixture(), stamp = f.stamp(), lane = NativeSidebarNavigation()
