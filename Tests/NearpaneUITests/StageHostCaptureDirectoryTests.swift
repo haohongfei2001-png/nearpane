@@ -3,17 +3,6 @@ import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
-@MainActor private final class CaptureDirectorySignal {
-    private var open = false
-    private var waiting = [CheckedContinuation<Void, Never>]()
-    func wait() async { if !open { await withCheckedContinuation { waiting.append($0) } } }
-    func release() {
-        open = true
-        let previous = waiting; waiting.removeAll()
-        for waiter in previous { waiter.resume() }
-    }
-}
-
 @MainActor private final class CaptureDirectoryFixture {
     private let sampleFixture = StageHostGroupProjectionTests()
     private let profile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -71,32 +60,40 @@ import Testing
 
 @MainActor @Suite(.serialized) struct StageHostCaptureDirectoryTests {
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-    func observerDrainsBeforeOwningPublicationAndAFailedDrainCannotPublishOldEvidence(_ drained: Bool) async throws {
-        let fixture = CaptureDirectoryFixture(), drain = CaptureDirectorySignal()
-        let scope = StageMetadataReadScope(purpose: .hide)
-        var entered = false, resumed = 0
+    func observerPreservesAnUnfinishedFirstFrameAndManagementStillRequiresItsRealStop(_ stopped: Bool) async throws {
+        let fixture = CaptureDirectoryFixture(), gate = StagePreviewCaptureGate()
+        let capture = try #require(gate.begin())
+        var cancelled = 0, acquired = 0
+        gate.onCancellation(capture) { cancelled += 1 }
         fixture.feed.makeManagementCaptureSuspension = {
-            .init(drain: {
-                entered = true; fixture.signal()
-                await drain.wait()
-                return drained
-            }, resume: { resumed += 1; fixture.signal() })
+            acquired += 1
+            return gate.suspend()
         }
-        defer { drain.release(); fixture.feed.endMetadataReadScope(scope); fixture.close() }
+        defer { gate.finish(capture); fixture.close() }
         fixture.start()
+        try await fixture.until { fixture.publications == 1 }
+        #expect(fixture.feed.managementSnapshot != nil && fixture.feed.snapshot != nil)
+        #expect(gate.current(capture) && acquired == 0 && cancelled == 0)
+        // A genuinely failed directory still withdraws its own evidence, without
+        // cancelling the independent capture or promoting its private result.
+        fixture.failNext = true
+        fixture.feed.changed()
+        try await fixture.until { fixture.publications >= 2 }
+        #expect(fixture.feed.managementSnapshot == nil && fixture.feed.snapshot == nil)
+        #expect(gate.current(capture) && acquired == 0 && cancelled == 0)
+        let management = try #require(fixture.feed.suspendCapturesForManagement())
+        defer { management.resume() }
+        #expect(acquired == 1 && cancelled == 1 && !gate.current(capture))
+        var entered = false, confirmed: Bool?
+        let waiter = Task {
+            entered = true; fixture.signal()
+            confirmed = await management.drain()
+        }
         try await fixture.until { entered }
-        // Acquiring foreground metadata while capture teardown waits must not
-        // wait for an observer that has not yet earned its publication token.
-        try await fixture.feed.acquireMetadataReadScope(scope, current: { true })
-        #expect(fixture.requests.isEmpty && fixture.publications == 0)
-        #expect(fixture.feed.hasMetadataReadScope(scope))
-        fixture.feed.endMetadataReadScope(scope)
-        drain.release()
-        try await fixture.until { fixture.publications > 0 && resumed > 0 }
-        #expect(fixture.requests.count == (drained ? 1 : 0))
-        #expect((fixture.feed.managementSnapshot != nil) == drained)
-        #expect((fixture.feed.snapshot != nil) == drained)
-        #expect(resumed == 1)
+        #expect(confirmed == nil && gate.pendingCount == 1)
+        gate.finish(capture, stopped: stopped)
+        await waiter.value
+        #expect(confirmed == stopped && gate.pendingCount == 0)
     }
 
     @Test(.timeLimit(.minutes(1)))

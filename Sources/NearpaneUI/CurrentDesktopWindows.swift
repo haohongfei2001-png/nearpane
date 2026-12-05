@@ -1502,28 +1502,18 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             for await _ in stream {
                 guard !Task.isCancelled, let self else { return }
                 let expected = epoch
-                // Drain before owning a publication token. A revoked capture
-                // may still be finishing its own read-only membership query.
-                let captures = suspendCapturesForManagement()
-                defer { captures?.resume() }
-                let capturesDrained = await captures?.drain() ?? true
-                guard !Task.isCancelled, expected == epoch, self.events != nil else { continue }
+                // A directory observation does not write windows. Revoking the
+                // preview here repeatedly stopped cold streams before their first
+                // frame. Navigation, minimization and return own their actual
+                // capture drain before issuing any window writes.
                 guard let observer = await admitObserver() else { continue }
                 defer {
                     if admittedObserver == observer { admittedObserver = nil }
                     metadataChanged()
                 }
-                let idleAttempt = capturesDrained ? idleObserverAttempt(observer) : nil
+                let idleAttempt = idleObserverAttempt(observer)
                 let publication = ObserverReadReceipt(epoch: expected, revision: revision)
-                var outcome: ReadOutcome?
-                if capturesDrained {
-                    outcome = await readOutcome(observer: observer, idleAttempt: idleAttempt, publication: publication)
-                } else {
-                    // Failed teardown supplies no fresh directory. Preserve the
-                    // ordinary nil publication/environment revocation below.
-                    revokeManagementObservation()
-                    latestReadIdentity = publication.identity
-                }
+                var outcome = await readOutcome(observer: observer, idleAttempt: idleAttempt, publication: publication)
                 defer { didFinishPublishingRead?(outcome?.snapshot.revision) }
                 if let beforePublishingRead { await beforePublishingRead(outcome?.snapshot.revision) }
                 switch await resolveIdleObserver(outcome, attempt: publication.minimizationAttempt ?? idleAttempt, publication: publication) {

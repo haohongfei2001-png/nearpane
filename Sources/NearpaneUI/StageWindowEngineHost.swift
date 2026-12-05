@@ -1391,8 +1391,13 @@ import NearpaneOrdinaryWindowRuntime
         releaseInput = NativeSelectionPermit.inputCounters()
         let returning = witness, previousSession = engine.session
         let completeUserActivity = NativeSidebarNavigation.shared.retainRunningUserActivity()
+        // Native takeovers, process exit and shutdown can return windows outside
+        // a navigation job. Own capture teardown here for the entire real return;
+        // a background directory/idle read must not revoke a first-frame attempt.
+        let captures = feed?.suspendCapturesForManagement()
         let pending = Task { [weak self] in
             defer {
+                captures?.resume()
                 self?.releaseTask = nil; self?.releaseInput = nil
                 if engine.session == nil {
                     self?.heldGroups = []
@@ -1401,6 +1406,7 @@ import NearpaneOrdinaryWindowRuntime
                 completeUserActivity?()
             }
             do {
+                guard await captures?.drain() ?? true else { throw StageSwitchError.unavailable }
                 if engine.session?.owner.backend == .spaces {
                     try await engine.handoffToSystem(confirmOverviewReturn: { [weak self] in
                         guard let self, let previousSession, let returning, let confirmOverviewReturn,
@@ -2251,9 +2257,7 @@ import NearpaneOrdinaryWindowRuntime
         guard let idle = navigation.idleGeneration else { return }
         let navigationEpoch = navigation.ownershipEpoch
         let token = revision, scope = witness.scope
-        let captures = feed.suspendCapturesForManagement()
         heldRefresh = Task { [weak self,weak feed] in
-            defer { captures?.resume() }
             guard let self, let feed else { return }
             defer { idleVerificationCurrent = nil; heldRefresh = nil }
             let originalGrant = self.granted
@@ -2272,8 +2276,7 @@ import NearpaneOrdinaryWindowRuntime
                 return true
             }
             do {
-                guard await captures?.drain() ?? true,
-                      !Task.isCancelled, token == revision, self.engine?.session === session else {
+                guard !Task.isCancelled, token == revision, self.engine?.session === session else {
                     throw StageSwitchError.interrupted
                 }
                 guard navigation.idleGeneration == idle, navigation.ownershipEpoch == navigationEpoch else { return }
