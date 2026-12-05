@@ -2,57 +2,27 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleExecutable</key>
-	<string>NearpaneHost</string>
-	<key>CFBundleIconFile</key>
-	<string>Nearpane.icns</string>
-	<key>CFBundleIdentifier</key>
-	<string>com.holdsnow.nearpane.host</string>
-	<key>CFBundleName</key>
-	<string>Nearpane</string>
-	<key>CFBundlePackageType</key>
-	<string>APPL</string>
-	<key>CFBundleShortVersionString</key>
-	<string>0.0.4</string>
-	<key>CFBundleVersion</key>
-	<string>120</string>
-	<key>LSMinimumSystemVersion</key>
-	<string>26.0</string>
-	<key>LSUIElement</key>
-	<true/>
-	<key>NSAppleEventsUsageDescription</key>
-	<string>Nearpane 在你点击截图后向已确认的浏览器草稿附加截图，不发送消息。音乐板读取当前播放器状态，并执行你选择的播放控制。</string>
-	<key>NSHighResolutionCapable</key>
-	<true/>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>按下语音板的收音按钮后，Nearpane 使用麦克风将你的讲话转为文字。</string>
-	<key>NSPrincipalClass</key>
-	<string>NSApplication</string>
-	<key>NSServices</key>
-	<array>
-		<dict>
-			<key>NSMenuItem</key>
-			<dict>
-				<key>default</key>
-				<string>在 Nearpane 翻译选词</string>
-			</dict>
-			<key>NSMessage</key>
-			<string>translateNearpaneSelection</string>
-			<key>NSPortName</key>
-			<string>Nearpane</string>
-			<key>NSRequiredContext</key>
-			<dict/>
-			<key>NSSendTypes</key>
-			<array>
-				<string>public.utf8-plain-text</string>
-			</array>
-		</dict>
-	</array>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>在你开启语音板后，Nearpane 使用语音识别生成并修订文字。</string>
-	<key>NearpaneNativeAcceptanceSchema</key>
-	<integer>2</integer>
-	<key>NearpaneReleasePreset</key>
-	<string>0.0.4</string>
+    <key>CFBundleExecutable</key><string>NearpaneHost</string>
+    <key>CFBundleIdentifier</key><string>com.holdsnow.nearpane.host</string>
+    <key>CFBundleName</key><string>Nearpane</string>
+    <key>CFBundleIconFile</key><string>Nearpane.icns</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.0.4</string>
+    <key>CFBundleVersion</key><string>120</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
+    <key>NearpaneNativeAcceptanceSchema</key><integer>2</integer>
+    <key>NSMicrophoneUsageDescription</key><string>按下语音板的收音按钮后，Nearpane 使用麦克风将你的讲话转为文字。</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>在你开启语音板后，Nearpane 使用语音识别生成并修订文字。</string>
+    <key>NSAppleEventsUsageDescription</key><string>Nearpane 在你点击截图后向已确认的浏览器草稿附加截图，不发送消息。音乐板读取当前播放器状态，并执行你选择的播放控制。</string>
+    <key>NSServices</key><array><dict>
+        <key>NSMenuItem</key><dict><key>default</key><string>在 Nearpane 翻译选词</string></dict>
+        <key>NSMessage</key><string>translateNearpaneSelection</string>
+        <key>NSPortName</key><string>Nearpane</string>
+        <key>NSSendTypes</key><array><string>public.utf8-plain-text</string></array>
+        <key>NSRequiredContext</key><dict/>
+    </dict></array>
+    <key>LSUIElement</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict>
 </plist>

@@ -204,7 +204,7 @@ fi
 /usr/bin/plutil -insert NearpaneStageEngineSourceRevision -string "$engine_revision" "$stage/Contents/Info.plist"
 /usr/bin/plutil -insert NearpaneStageEngineSourceState -string "$engine_source_state" "$stage/Contents/Info.plist"
 if (( ! prepare_only )); then
-  "$stage/Contents/MacOS/NearpaneHost" --verify-bundled-resources --native-build-input
+  "$stage/Contents/MacOS/NearpaneHost" --verify-bundled-resources
 fi
 # After an exchange the stage holds the former bundle. Only the publisher may dispose of it.
 trap - EXIT

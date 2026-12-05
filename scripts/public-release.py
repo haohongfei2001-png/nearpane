@@ -43,6 +43,7 @@ REQUIRED_CHECKS = (
     "module_disable_delete_reinstall", "combined_modules", "four_edges_light_dark",
     "restart_and_data_preservation", "host_avoidance_disable_and_exit_restore",
     "no_unreleased_services_and_resource_health", "website_download_readback",
+    "continuous_notebook_input_and_recovery",
     "application_automatic_update",
 )
 FORBIDDEN_HELPERS = ("NearpaneSpacesEngine", "NearpaneSpaceAction", "NearpaneCornerGuardian",
@@ -588,6 +589,10 @@ def make_modules(app, output, seal, distribution, reuse_riftlet_from=None, reuse
 
 def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
+    require("NearpaneReleasePreset" not in RELEASE_IDENTITY,
+            "The development Info.plist must not activate the public preset")
+    for name in ("PRIVACY.md", "INSTALL.md"):
+        require((ROOT / "docs/release" / VERSION / name).is_file(), "Missing release document: " + name)
     require(source.name == "Nearpane.app" and source.is_dir() and not source.is_symlink(), "Expected a native Nearpane.app")
     require(not output.exists(), "Output already exists; preserve it and choose a new candidate directory")
     require(not (reuse_riftlet_from and reuse_modules_from), "Choose only one module reuse input")

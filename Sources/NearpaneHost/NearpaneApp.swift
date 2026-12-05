@@ -138,7 +138,7 @@ struct NearpaneApp {
                 FileHandle.standardError.write(Data("Resource check requires a packaged app.\n".utf8))
                 exit(1)
             }
-            if PublicReleasePreset.isActive && !(args.count == 2 && args[1] == "--native-build-input") {
+            if PublicReleasePreset.isActive {
                 guard args.count == 1 else { exit(2) }
                 do {
                     guard let catalogURL = Bundle.main.url(forResource: "OfficialModules", withExtension: "json"),
@@ -160,9 +160,6 @@ struct NearpaneApp {
                     exit(1)
                 }
             }
-            // The build script supplies --native-build-input for the un-packaged
-            // intermediate App. Final packaged public Apps take the strict path above.
-            if PublicReleasePreset.isActive && args != ["--verify-bundled-resources", "--native-build-input"] { exit(2) }
             #if canImport(SaytileKit) && canImport(RiftletAdapters)
             do {
                 // Read and validate packaged files. No GUI, store, target, device or transport is created.
@@ -177,9 +174,6 @@ struct NearpaneApp {
                     sourceID: "nearpane-resource-check-only",
                     functionSource: "function nearpaneResourceCheck(){return null;}"))
                 print("Packaged Saytile and Riftlet resources verified.")
-                // The native build-input mode ends after validating source-owned
-                // resources. Only the final signed App requires the module catalog.
-                if args == ["--verify-bundled-resources", "--native-build-input"] { return }
                 if args.count > 1 {
                     if args.count == 4, args[1] == "--native-zh-assets", ["status", "prepare"].contains(args[3]) {
                         let session = try NativeAcceptanceSession(id: args[2], prepare: false)

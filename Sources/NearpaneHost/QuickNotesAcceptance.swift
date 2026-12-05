@@ -202,8 +202,8 @@ import NearpaneUI
             throw Failure("Unsupported acceptance mode.")
         }
 
-        // Non-interactive acceptance modes exit through the real application delegate.
-        RunLoop.main.perform(inModes: [.default]) { NSApp.terminate(nil) }
+        // Non-interactive modes return to the owning native acceptance runner,
+        // which stops the Host and exits. The UI mode exercises the real delegate.
     }
 
     private static func require<T>(_ value: T?, _ message: String) throws -> T {

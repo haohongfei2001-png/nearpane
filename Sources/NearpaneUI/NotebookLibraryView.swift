@@ -71,7 +71,11 @@ struct NotebookLibraryView: View {
                     .labelsHidden()
                     .datePickerStyle(.compact)
                     .accessibilityIdentifier("notebook-date-jump")
-                Button("今天") { selectedDate = Date(); targetBlockID = todayBlockID }
+                Button("今天") {
+                    NotebookTextEditor.finishMarkedText()
+                    selectedDate = Date()
+                    targetBlockID = notebook.ensureCurrentWritingBlock()
+                }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("notebook-jump-today")
                 Button {
@@ -218,10 +222,7 @@ struct NotebookLibraryView: View {
 
                 NotebookTextEditor(
                     text: Binding(get: { notebook.record(block.id)?.body ?? "" },
-                                  set: {
-                                      if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0) }
-                                      else { _ = notebook.updateRecord(block.id, body: $0) }
-                                  }),
+                                  set: { _ = notebook.updateRecord(block.id, body: $0) }),
                     identifier: "notebook-task-editor-" + block.id.uuidString,
                     fontSize: 14, foreground: SidebarTextColor.primary)
                     .frame(height: max(30, min(100, SidebarNotebook.taskRowHeight(block.body, width: width - 40))))
@@ -237,7 +238,10 @@ struct NotebookLibraryView: View {
         } else {
             NotebookTextEditor(
                 text: Binding(get: { notebook.record(block.id)?.body ?? "" },
-                              set: { _ = notebook.updateRecord(block.id, body: $0) }),
+                              set: {
+                                  if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0) }
+                                  else { _ = notebook.updateRecord(block.id, body: $0) }
+                              }),
                 identifier: "notebook-editor-" + block.id.uuidString,
                 fontSize: 15, lineSpacing: 3, foreground: SidebarTextColor.primary)
                 .frame(height: max(38, min(420, SidebarNotebook.editorHeight(block.body, width: width))))

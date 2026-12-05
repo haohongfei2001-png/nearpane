@@ -101,14 +101,13 @@ import SwiftUI
         let today = Self.localDayKey(for: now)
         if let last = contents.days.last(where: {
             $0.dateKey == today && $0.timeZoneIdentifier == TimeZone.current.identifier
-        })?.blocks.last, last.kind == .note, last.isEmpty { return last.id }
+        })?.blocks.last, last.kind == .note { return last.id }
         let item = Record(body: "", createdAt: now, updatedAt: now)
         contents.appendForSidebar(item, at: now)
         rebuildBlockIndex()
         // An empty placeholder is editor state, not user content. Do not write
         // it or migrate a legacy file merely because the panel calculated layout.
         hasUnpersistedBlocks = true
-        hasUnsavedChanges = false
         return item.id
     }
 

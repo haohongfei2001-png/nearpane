@@ -27,6 +27,19 @@ import Testing
         #expect(reopened.records.isEmpty)
     }
 
+    @Test func reopeningTodayContinuesExistingParagraphWithoutAddingARecord() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let id = try #require(notebook.ensureCurrentWritingBlock())
+        #expect(notebook.updateRecord(id, body: "同一天继续书写。"))
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.ensureCurrentWritingBlock() == id)
+        #expect(reopened.records.map(\.id) == [id])
+        #expect(reopened.updateRecord(id, body: "同一天继续书写。第二段。"))
+        #expect(SidebarNotebook(directory: root).record(id)?.body == "同一天继续书写。第二段。")
+    }
+
     @Test func oneDayIsAnOrderedStreamOfParagraphsAndTasks() throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -331,6 +344,8 @@ import Testing
         try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: false)
         #expect(!notebook.updateRecord(id, body: "保存失败期间的新文字也必须留在内存"))
         #expect(notebook.record(id)?.body == "保存失败期间的新文字也必须留在内存")
+        #expect(notebook.hasUnsavedChanges && notebook.issue != nil)
+        #expect(notebook.ensureCurrentWritingBlock() == id)
         #expect(notebook.hasUnsavedChanges && notebook.issue != nil)
         try FileManager.default.removeItem(at: primary)
         try FileManager.default.removeItem(at: journal)

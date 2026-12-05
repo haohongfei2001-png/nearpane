@@ -316,11 +316,20 @@ import NearpaneCore
         controller.window?.ignoresMouseEvents = true
     }
 
-    public func seedNotes() {
-        if let record = modules.notebook.beginNote() {
-            _ = modules.notebook.updateRecord(record, body: "让工作留一点呼吸的空间。")
+    @discardableResult public func seedNotes(includingTasks: Bool = false) -> Bool {
+        guard NativeVerificationAccessibility.isEnabled else { return false }
+        let now = Date()
+        return modules.notebook.edit { contents in
+            // This constructor is available only to the executable-bound
+            // disposable desktop fixture, never a normal profile.
+            contents.days.removeAll()
+            contents.undatedBlocks.removeAll()
+            contents.appendForSidebar(.init(body: "让工作留一点呼吸的空间。", createdAt: now, updatedAt: now), at: now)
+            if includingTasks {
+                contents.appendForSidebar(.init(body: "整理今天的观察", kind: .task, createdAt: now, updatedAt: now), at: now)
+                contents.appendForSidebar(.init(body: "继续在这里记录。", createdAt: now, updatedAt: now), at: now)
+            }
         }
-        _ = modules.notebook.createTask(body: "整理今天的观察")
     }
 
     public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool, documentLayout: String = "natural",
