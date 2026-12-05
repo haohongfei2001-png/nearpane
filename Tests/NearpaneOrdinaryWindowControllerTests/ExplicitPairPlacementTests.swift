@@ -37,7 +37,7 @@ struct ExplicitPairPlacementTests {
     func aPlacementWaitReleasesMainActorAndRechecksInputBeforeTheNextSetter() async throws {
         var fence = StageHostWindow.PrimitiveFence(now: ProcessInfo.processInfo.systemUptime, input: [1, 2, 3, 4, 5])
         var input = fence.originalInput, setters = 0, deliveredInput = false
-        let permit = { try fence.check(now: ProcessInfo.processInfo.systemUptime, input: input, current: true) }
+        let permit: @MainActor () throws -> Void = { try fence.check(now: ProcessInfo.processInfo.systemUptime, input: input, current: true) }
         try await afterStageWindowWait(0.006, permit: permit) { setters += 1; fence.next() }
         let delivery = Task { @MainActor in
             deliveredInput = true
