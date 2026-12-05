@@ -94,9 +94,10 @@ struct TrayWarehouseTests {
             scroll.documentView = collection; coordinator.scroll = scroll
             scroll.coordinator = coordinator
             let observer = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification,
-                object: scroll.contentView, queue: .main) { [weak coordinator, weak scroll] _ in
+                object: scroll.contentView, queue: .main) { [weak coordinator] _ in
                     MainActor.assumeIsolated {
-                        if let scroll { coordinator?.userScrolled(in: scroll) }
+                        guard let coordinator, let scroll = coordinator.scroll else { return }
+                        coordinator.userScrolled(in: scroll)
                     }
                 }
             coordinator.observers.append(observer)
