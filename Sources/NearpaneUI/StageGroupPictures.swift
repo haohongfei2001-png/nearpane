@@ -110,7 +110,9 @@ struct StageGroupDeparture: Equatable {
 
     /// An observed sidebar picture must still belong to the same ordinary native desktop.
     func containsOriginal(_ member: Member, in snapshot: DesktopSnapshot, appearance: UUID?) -> Bool {
-        guard matches(snapshot), snapshot.native?.catalogComplete == true,
+        let original = NativeSpaceWindow(pid: member.key.pid, birth: member.key.birth, number: member.key.number)
+        guard matches(snapshot), snapshot.native?.catalogComplete == true ||
+                snapshot.native?.confirmsBoundWindows([original]) == true,
               appearance == nil || appearance == member.appearance else { return false }
         let rows = snapshot.windows.filter { $0.metadata?.number == member.key.number }
         guard rows.count == 1, let row = rows.first else { return false }

@@ -319,6 +319,16 @@ extension Reader {
         diagnostic?("closing-stage-preference")
         let stageAfter = StageManagerPreference.read()
         let stageManager = stageBefore == stageAfter ? stageAfter : nil
+        let bound = request.boundWindows
+        let expectedBound = bound.map(Set.init)
+        func boundIdentity(_ list: List) -> Bool {
+            guard let expectedBound, list.boundScopeComplete else { return false }
+            let identities = list.windows.compactMap { window -> NativeSpaceWindow? in
+                guard let birth = window.process.launchEpochMicroseconds else { return nil }
+                return .init(pid: window.process.pid, birth: birth, number: window.windowID)
+            }
+            return identities.count == list.windows.count && Set(identities) == expectedBound
+        }
         var windows = [WindowObservation]()
         // Absence only proves emptiness when every eligible CG surface was accounted for.
         let hasBackground = inventory?.scopes.flatMap(\.records).contains { !$0.isCurrent && $0.ordinaryUUID != nil } == true
@@ -477,13 +487,17 @@ extension Reader {
             evidence: .init(population: .workWindows, accessibility: trusted ? (targets.allSatisfy { roles[$0.pid]?.everyNumberKnown == true && roles[$0.pid]?.allRolesRead == true } ? .available : .partial) : .denied,
                 spaces: inventory == nil ? .disabled : .observed, rows: [], windowLimitReached: false,
                 beganUptime: start, endedUptime: clock.systemUptime, stageManagerEnabled: stageManager,
-                catalogComplete: inventory != nil && complete))
+                catalogComplete: bound == nil && inventory != nil && complete))
+        if let bound {
+            result.native?.boundWindows = bound
+            result.native?.boundWindowReadComplete = inventory != nil && complete && boundIdentity(first) && boundIdentity(second)
+        }
         result.native?.catalogIssues = catalogIssues.isEmpty ? nil : catalogIssues
         result.native?.catalogIssueWindows = catalogIssueWindows.isEmpty ? nil : catalogIssueWindows
         // A traced complete catalogue can still lose the selected appearance.
         // Preserve the same existing enumeration counts for that diagnostic;
         // no owner or window query is repeated to explain a later refusal.
-        if !complete || diagnostic != nil, let firstCensus = first.census, let secondCensus = second.census {
+        if bound == nil, !complete || diagnostic != nil, let firstCensus = first.census, let secondCensus = second.census {
             result.native?.catalogCensus = .init(first: firstCensus, second: secondCensus)
         }
         if let targets = request.sidebarAuditWindows {

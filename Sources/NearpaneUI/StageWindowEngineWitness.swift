@@ -164,13 +164,17 @@ import NearpaneOrdinaryWindowRuntime
     private var postWriteScope: (metadata: StageMetadataReadScope, owner: StageEngineOwner)?
     private var postOrdinaryCurrent: (@MainActor () -> Bool)?
     private var activeDirectoryReads = 0
+    private var directoryWriteRevision: UInt64 = 0
 
     private func discardDirectoryBoundary() {
         closingDirectory = nil; postWriteScope = nil; postOrdinaryCurrent = nil
         feed?.discardClosingDirectory()
     }
 
-    func willWrite(_ command: StageWindowCommand) { initialDirectory = nil; discardDirectoryBoundary() }
+    func willWrite(_ command: StageWindowCommand) {
+        directoryWriteRevision &+= 1
+        initialDirectory = nil; discardDirectoryBoundary()
+    }
 
     func armOrdinaryDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
                                       within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) {
@@ -490,7 +494,8 @@ import NearpaneOrdinaryWindowRuntime
               home?.display == display, home?.record == String(native), home?.uuid == scope.nativeSpace,
               let snapshot = lastSnapshot, snapshot.sessionID == session, snapshot.topologyFingerprint == topology,
               snapshot.displays == acceptedDisplays, snapshot.separateSpaces == acceptedSeparateSpaces,
-              snapshot.scopes == enrolledTopology, snapshot.native?.catalogComplete == true,
+              snapshot.scopes == enrolledTopology,
+              snapshot.native?.catalogComplete == true || snapshot.native?.confirmsBoundWindows(Set(bindings.keys)) == true,
               snapshot.native?.stageManagerEnabled == false,
               let physical = acceptedDisplays.first(where: { $0.id == display }), let usable = physical.usable,
               sample.workArea == SurfaceRect(x: physical.frame.x + usable.x, y: physical.frame.y + usable.y,
@@ -742,7 +747,8 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     static func homeCatalog(_ snapshot: DesktopSnapshot?, display: String, space: UUID, session: UUID,
-                            topology: String, rejected: (([String: Any]) -> Void)? = nil) -> NativeSpaceCatalog? {
+                            topology: String, boundWindows: Set<NativeSpaceWindow>? = nil,
+                            rejected: (([String: Any]) -> Void)? = nil) -> NativeSpaceCatalog? {
         var checkedAt: Date?, checkedUptime: TimeInterval?
         func checked(_ value: Bool, _ reason: String) -> Bool {
             if !value, let rejected {
@@ -757,7 +763,9 @@ import NearpaneOrdinaryWindowRuntime
               checked(snapshot.sessionID == session, "session"),
               checked(snapshot.topologyFingerprint == topology, "topology"),
               checked(snapshot.native?.stageManagerEnabled == false, "stage-manager"),
-              checked(snapshot.native?.catalogComplete == true, "catalog-complete") else { return nil }
+              checked(snapshot.native?.catalogComplete == true || boundWindows.map {
+                  snapshot.native?.boundWindows.map(Set.init) == $0 && snapshot.native?.confirmsBoundWindows($0) == true
+              } == true, "catalog-complete") else { return nil }
         // Capture each original clock once, only when the original catalogue
         // construction is reached. A rejection never reruns its live checks.
         let now = Date(), uptime = ProcessInfo.processInfo.systemUptime
@@ -776,9 +784,10 @@ import NearpaneOrdinaryWindowRuntime
     /// windows. This checks only the current native environment, never a window
     /// identity, layout, completed witness or permission to issue a new write.
     static func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, after previous: DesktopSnapshot,
-        scope: StageGroupScope, permissionsAvailable: Bool, now: Date = .now,
+        scope: StageGroupScope, permissionsAvailable: Bool, retained: Set<NativeSpaceWindow> = [], now: Date = .now,
         uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
-        guard permissionsAvailable, previous.native?.catalogComplete == true,
+        guard permissionsAvailable, previous.native?.catalogComplete == true ||
+                previous.native?.confirmsBoundWindows(retained) == true,
               snapshot.native?.catalogComplete == false, snapshot.native?.stageManagerEnabled == false,
               snapshot.sessionID == previous.sessionID, snapshot.revision > previous.revision,
               snapshot.topologyConsistent, snapshot.topologyFingerprint == previous.topologyFingerprint,
@@ -816,7 +825,7 @@ import NearpaneOrdinaryWindowRuntime
               previous.displays == acceptedDisplays, previous.separateSpaces == acceptedSeparateSpaces else { return false }
         return Self.retainsEnvironmentDuringIncompleteCatalog(snapshot, after: previous, scope: scope,
             permissionsAvailable: AXIsProcessTrusted() && WindowContentPreview.sessionAvailable() &&
-                !StageManagerPreference.ownsWindowDispatch)
+                !StageManagerPreference.ownsWindowDispatch, retained: Set(bindings.keys))
     }
 
     /// A usable-area expansion may change ratios, but cannot move a physical
@@ -1351,7 +1360,7 @@ import NearpaneOrdinaryWindowRuntime
                         rejected: (([String: Any]) -> Void)? = nil,
                         metrics: (([String: Any]) -> Void)? = nil,
                         transitionTopology: String? = nil,
-                        candidate: NativeSpaceWindow? = nil,
+                        candidate: NativeSpaceWindow? = nil, boundWindows: Set<NativeSpaceWindow>? = nil,
                         current: @MainActor () -> Bool) async throws -> (NativeSpaceCatalog,Set<NativeSpaceWindow>) {
         var candidateCount = 0, retainedCount = 0, roleReadCount = 0, candidateEnumerationCompleted = false
         var roleReadTotalMS: Double = 0, roleReadMaxMS: Double = 0
@@ -1362,7 +1371,8 @@ import NearpaneOrdinaryWindowRuntime
                       "roleTimingIncludesTaskQueueAndActorResume": true, "nestedInPhaseDurations": true])
         }
         guard let catalog = Self.homeCatalog(snapshot, display: display, space: scope.nativeSpace, session: session,
-            topology: transitionTopology ?? topology, rejected: rejected) else { throw StageSwitchError.incomplete }
+            topology: transitionTopology ?? topology, boundWindows: boundWindows, rejected: rejected)
+        else { throw StageSwitchError.incomplete }
         let originalBindings = bindings, originalClaims = claims, originalHome = home, originalOwner = owner
         let candidates = try Self.scopedRoster(snapshot.windows, on: display, current: catalog.current.id,
             authorized: Set(authorizedLifetimes.keys), retained: Set(originalBindings.keys),
@@ -1835,6 +1845,32 @@ import NearpaneOrdinaryWindowRuntime
         return try await read(command.scope, owner: owner, candidate: nil, measured: (command.before.window, measured))
     }
 
+    /// The prior directory supplies only the identities to request. Every field
+    /// in the resulting proof is measured again by the Reader and original AX receivers.
+    static func boundDirectoryWindows(after snapshot: DesktopSnapshot, retained: Set<NativeSpaceWindow>,
+                                      required: Set<NativeSpaceWindow>) -> [NativeSpaceWindow]? {
+        guard !retained.isEmpty, required.isSubset(of: retained), snapshot.isStructurallyValid,
+              snapshot.native?.catalogComplete == true || snapshot.native?.confirmsBoundWindows(retained) == true
+        else { return nil }
+        let owners = Dictionary(grouping: retained, by: \.pid)
+        guard owners.values.allSatisfy({ Set($0.map(\.birth)).count == 1 }) else { return nil }
+        var windows = retained
+        if let prior = snapshot.native?.boundWindows {
+            windows.formUnion(prior.filter { owners[$0.pid]?.first?.birth == $0.birth })
+        }
+        var seen = Set<UInt32>()
+        for row in snapshot.windows {
+            guard let m = row.metadata, let originals = owners[m.pid] else { continue }
+            guard let birth = m.launchMicroseconds, birth == originals.first?.birth,
+                  seen.insert(m.number).inserted else { return nil }
+            windows.insert(.init(pid: m.pid, birth: birth, number: m.number))
+        }
+        let result = windows.sorted { ($0.pid, $0.number) < ($1.pid, $1.number) }
+        return DesktopReadRequest.validBoundWindows(result) ? result : nil
+    }
+
+    private struct BoundDirectoryUnavailable: Error {}
+
     private func read(_ requested: StageGroupScope, owner: StageEngineOwner,
                       candidate: (NativeSpaceWindow, Binding)?, measured: (NativeSpaceWindow, SurfaceRect)? = nil,
                       within supplied: StageMetadataReadScope? = nil,
@@ -1861,10 +1897,19 @@ import NearpaneOrdinaryWindowRuntime
         } else { metadata = try await beginMetadataReadScope(owner: owner) }
         defer { if supplied == nil, let metadata { endMetadataReadScope(metadata) } }
         return try await withTaskCancellationHandler {
-            try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
-                                   within: metadata, heldPreparationCurrent: heldPreparationCurrent,
-                                   coordinatedOpening: coordinatedOpening, transition: transition,
-                                   initialDirectory: preparedDirectory)
+            do {
+                return try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
+                    within: metadata, heldPreparationCurrent: heldPreparationCurrent,
+                    coordinatedOpening: coordinatedOpening, transition: transition,
+                    initialDirectory: preparedDirectory, allowingBoundDirectory: true)
+            } catch is BoundDirectoryUnavailable {
+                // One full ordinary read, under the original reservation. No
+                // binding, sequence, command or window write was committed by the partial attempt.
+                return try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
+                    within: metadata, heldPreparationCurrent: heldPreparationCurrent,
+                    coordinatedOpening: coordinatedOpening, transition: transition,
+                    initialDirectory: nil, allowingBoundDirectory: false)
+            }
         } onCancel: { [weak self] in
             if let metadata { Task { @MainActor in self?.endMetadataReadScope(metadata) } }
         }
@@ -1876,7 +1921,8 @@ import NearpaneOrdinaryWindowRuntime
                               heldPreparationCurrent: (@MainActor () -> Bool)?,
                               coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)?,
                               transition: MinimizationReadProof?,
-                              initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?) async throws -> StageWindowSample {
+                              initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?,
+                              allowingBoundDirectory: Bool) async throws -> StageWindowSample {
         let readStarted = ProcessInfo.processInfo.systemUptime
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         let initialAttempt = sequence == 0 && bindings.isEmpty && claims.isEmpty && self.owner == nil
@@ -1902,7 +1948,11 @@ import NearpaneOrdinaryWindowRuntime
             feed?.discardClosingDirectory()
             sharedOpening = nil
         }
-        var step = "fresh-directory", reading: NativeSpaceWindow?, completed = false
+        var step = "fresh-directory", reading: NativeSpaceWindow?, completed = false, boundFallback = false
+        func requireFullDirectory() throws -> Never {
+            boundFallback = true; step = "bound-directory-full-fallback"
+            throw BoundDirectoryUnavailable()
+        }
         var guardRejection: [String: Any]?, observationPhase: String?
         var rosterRejection: [String: Any]?, rejectedRoster: DesktopSnapshot?
         var openingRosterMetrics: [String: Any]?, closingRosterMetrics: [String: Any]?
@@ -1944,7 +1994,7 @@ import NearpaneOrdinaryWindowRuntime
             // This predicate belongs to one initial selection, not the lifetime
             // of the subsequently enrolled owner or any later selection.
             if initialAttempt { initialSelectionCurrent = nil }
-            if !completed {
+            if !completed && !boundFallback {
                 var facts: [String: Any] = ["step": step,
                     "pid": reading?.pid ?? 0, "window": reading?.number ?? 0,
                     "bindings": bindings.count, "claims": claims.count, "sequence": sequence,
@@ -2087,11 +2137,41 @@ import NearpaneOrdinaryWindowRuntime
                       lifetimes: bindings.mapValues(\.lifetime)) {
             preparedOpening = offered
         } else { preparedOpening = nil }
+        let boundState: DirectoryReadState?
+        if allowingBoundDirectory, feed.hasCurrentR4Selection, !initialAttempt,
+           candidate == nil, measured == nil, transition == nil,
+           nativeFullScreenReturn == nil, observedArrival == nil, arrivalAttempt == nil,
+           let metadata, let focus = heldFocus, heldStates[focus]?.visibility == .visible,
+           Set(heldStates.keys) == Set(heldBindings.keys),
+           heldBindings.allSatisfy({ heldStates[$0.key]?.lifetime == $0.value.lifetime }) {
+            boundState = directoryReadState(owner: owner, within: metadata, requiringPostWrite: false)
+        } else { boundState = nil }
+        let boundRequest = boundState.flatMap {
+            Self.boundDirectoryWindows(after: $0.snapshot, retained: Set($0.bindings.keys),
+                required: Set(authorizedLifetimes.keys).union(claims.keys).union(leases.keys))
+        }
+        let arrivalVersion = arrivalEpoch, watchedArrival = arrivalWatch?.token
+        let writeVersion = directoryWriteRevision
+        let departingTarget = pendingDeparture?.target, departingSequence = pendingDeparture?.after
+        func boundContextCurrent() -> Bool {
+            guard let boundState, let metadata, boundRequest != nil,
+                  directoryReadState(owner: owner, within: metadata, requiringPostWrite: false) == boundState,
+                  observedArrival == nil, arrivalAttempt == nil, arrivalEpoch == arrivalVersion,
+                  arrivalWatch?.token == watchedArrival, nativeFullScreenReturn == nil,
+                  directoryWriteRevision == writeVersion,
+                  pendingDeparture?.target == departingTarget, pendingDeparture?.after == departingSequence,
+                  heldPreparationCurrent?() != false, coordinatedOpening?.current() != false else { return false }
+            return true
+        }
         let openingRead: DesktopSnapshot?
         if let sharedOpening {
             openingRead = sharedOpening
         } else if let preparedOpening {
             openingRead = preparedOpening
+        } else if let boundRequest, let metadata {
+            guard let fresh = await feed.readBoundWindows(boundRequest, within: metadata, current: boundContextCurrent)
+            else { try requireFullDirectory() }
+            openingRead = fresh
         } else if let staging {
             let cancellation = staging.cancellation
             openingRead = await withTaskCancellationHandler {
@@ -2099,6 +2179,7 @@ import NearpaneOrdinaryWindowRuntime
             } onCancel: { cancellation.cancel() }
         } else { openingRead = await feed.readAfterAction(within: metadata) }
         guard var first = openingRead else { throw StageSwitchError.unavailable }
+        if boundRequest != nil && !boundContextCurrent() { try requireFullDirectory() }
         if let pending = idleCatalogUnavailable(first) {
             step = "idle-opening-catalog-incomplete"; rejectedRoster = first
             throw pending
@@ -2251,7 +2332,8 @@ import NearpaneOrdinaryWindowRuntime
         let (opening,keys) = try await roster(first, access: access, rejected: {
             rosterRejection = $0; rejectedRoster = first
         }, metrics: tracing ? { openingRosterMetrics = $0 } : nil,
-           transitionTopology: transition?.topology.fingerprint, candidate: candidate?.0, current: unchanged)
+           transitionTopology: transition?.topology.fingerprint, candidate: candidate?.0,
+           boundWindows: boundRequest.map(Set.init), current: unchanged)
         step = "opening-scope"
         let initial = enrolledTopology ?? first.scopes
         guard unchanged(), first.scopes == initial else { throw StageSwitchError.interrupted }
@@ -2429,7 +2511,21 @@ import NearpaneOrdinaryWindowRuntime
                 "focusesTruncated": focuses.count > 64, "distinctFocusCount": Set(focuses).count]
         }
         step = "closing-roster"; reading = nil
-        guard let last = await feed.readAfterAction(within: metadata) else { throw StageSwitchError.interrupted }
+        let closingRead: DesktopSnapshot?
+        if let boundRequest, let metadata {
+            // The real global focus is never inferred from an omitted directory
+            // row. An external/nil endpoint uses the unchanged full focus path.
+            if Set(focuses).count == 1, focuses.first.flatMap({ $0 }).map({ bindings[$0] != nil }) != true {
+                try requireFullDirectory()
+            }
+            guard boundContextCurrent(), let fresh = await feed.readBoundWindows(boundRequest, within: metadata,
+                current: boundContextCurrent), fresh.scopes == first.scopes,
+                fresh.displays == first.displays, fresh.separateSpaces == first.separateSpaces
+            else { try requireFullDirectory() }
+            closingRead = fresh
+        } else { closingRead = await feed.readAfterAction(within: metadata) }
+        guard let last = closingRead else { throw StageSwitchError.interrupted }
+        if boundRequest != nil && !boundContextCurrent() { try requireFullDirectory() }
         // A closing directory miss cannot conceal a physical change. The only
         // later focus allowed here is the original writer's confirmed readback
         // tied to this same whole-group sequence.
@@ -2442,9 +2538,11 @@ import NearpaneOrdinaryWindowRuntime
               let closing = try? await roster(last, access: access, rejected: {
                   rosterRejection = $0; rejectedRoster = last
               }, metrics: tracing ? { closingRosterMetrics = $0 } : nil,
-                 transitionTopology: transition?.topology.fingerprint, candidate: candidate?.0, current: unchanged), unchanged(), closing.1 == keys,
+                 transitionTopology: transition?.topology.fingerprint, candidate: candidate?.0,
+                 boundWindows: boundRequest.map(Set.init), current: unchanged), unchanged(), closing.1 == keys,
               first.revision < last.revision, last.displays == first.displays, closing.0.current == opening.current,
               last.topologyFingerprint == first.topologyFingerprint, Set(focuses).count == 1 else { throw StageSwitchError.interrupted }
+        if boundRequest != nil && !boundContextCurrent() { try requireFullDirectory() }
         let focus = focuses[0]
         // A nil numbered focus can describe either a real Finder desktop or an
         // application's supported but empty AXFocusedWindow. A handoff needs
@@ -2534,7 +2632,7 @@ import NearpaneOrdinaryWindowRuntime
         let selectionClosing = !initialAttempt && candidate == nil && measured == nil && transition == nil &&
             coordinatedOpening == nil && releaseInput == nil && metadata?.purpose == .witness &&
             heldPreparationCurrent?() != false
-        if allowsBoundary || selectionClosing, let metadata,
+        if last.native?.boundWindows == nil, allowsBoundary || selectionClosing, let metadata,
            let state = directoryReadState(owner: owner, within: metadata, requiringPostWrite: !selectionClosing),
            let token = feed.retainClosingDirectory(last, within: metadata) {
             closingDirectory = .init(token: token, state: state)

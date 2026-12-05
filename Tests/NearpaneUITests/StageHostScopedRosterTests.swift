@@ -19,6 +19,54 @@ import Testing
                 isOnscreen: visible, onActiveDesktop: true, overviewSpaceID: "4", overviewOrdinaryRole: nil))
     }
 
+    @Test func aPrivateRequestCoversKnownSameOwnerRowsWithoutAdmittingTheBystander() throws {
+        let sibling = NativeSpaceWindow(pid: 614, birth: 3400, number: 81)
+        let temporary = window(number: 146606, pid: 702, birth: 1794786957628325, rank: 2, membership: .unknown,
+                               frame: .init(x: 516, y: 339, width: 66, height: 20))
+        let first = fixture.snapshot([window(), window(number: 81, rank: 1), temporary])
+        let last = fixture.snapshot([window(), window(number: 81, rank: 1)])
+        let opening = StageWindowEngineWitness.boundDirectoryWindows(after: first, retained: [target], required: [target])
+        let closing = StageWindowEngineWitness.boundDirectoryWindows(after: last, retained: [target], required: [target])
+        #expect(opening == [target, sibling] && closing == opening)
+        // An observed arrival has to acquire its own original receiver through
+        // the existing full path; it cannot be added by a partial proof.
+        #expect(StageWindowEngineWitness.boundDirectoryWindows(after: last, retained: [target], required: [target, sibling]) == nil)
+        let reused = fixture.snapshot([window(), window(number: 81, birth: 3401, rank: 1)])
+        #expect(StageWindowEngineWitness.boundDirectoryWindows(after: reused, retained: [target], required: [target]) == nil)
+    }
+
+    @Test func partialHomeEvidenceIsUsableOnlyForItsExactExplicitScope() throws {
+        var sample = fixture.snapshot([window()], complete: false, accessibility: .available)
+        sample.native?.boundWindows = [target]; sample.native?.boundWindowReadComplete = true
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        func catalog(_ requested: Set<NativeSpaceWindow>?) -> NativeSpaceCatalog? {
+            StageWindowEngineWitness.homeCatalog(sample, display: fixture.display, space: scope.nativeSpace,
+                session: sample.sessionID, topology: sample.topologyFingerprint, boundWindows: requested)
+        }
+        #expect(sample.isStructurallyValid && catalog([target]) != nil)
+        #expect(catalog(nil) == nil)
+        #expect(catalog([.init(pid: target.pid, birth: target.birth, number: 81)]) == nil)
+        #expect(catalog([target, .init(pid: target.pid, birth: target.birth, number: 81)]) == nil)
+        sample.native?.boundWindowReadComplete = false
+        #expect(catalog([target]) == nil)
+    }
+
+    @Test func idleEnvironmentRetentionAfterAPrivateWholeStillRequiresEveryOriginal() throws {
+        var previous = fixture.snapshot([window()], complete: false, accessibility: .available)
+        previous.native?.boundWindows = [target]; previous.native?.boundWindowReadComplete = true
+        let request = DesktopReadRequest(session: previous.sessionID, revision: previous.revision + 1,
+            parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+        let next = fixture.snapshot([window()], complete: false, request: request, accessibility: .available)
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        let retained = StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog(next, after: previous,
+            scope: scope, permissionsAvailable: true, retained: [target])
+        let absent = StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog(next, after: previous,
+            scope: scope, permissionsAvailable: true)
+        let extra = StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog(next, after: previous,
+            scope: scope, permissionsAvailable: true, retained: [target, .init(pid: 614, birth: 3400, number: 81)])
+        #expect(retained && !absent && !extra)
+    }
+
     @Test func unreadableUncontrolledSurfacesStayInTheDirectoryWithoutEnteringTheAXRoster() throws {
         let rows = [window(), window(number: 81, pid: 700),
                     window(number: 82, birth: nil, membership: .unknown)]

@@ -151,16 +151,24 @@ public struct DesktopReadRequest: Codable, Sendable {
     public let anchors: [ActiveSpaceAnchor]
     public let experimentalSpaces: Bool
     public let sidebarAuditWindows: [NativeSpaceWindow]?
+    /// A private ordinary-owner read. It never describes the complete desktop catalogue.
+    public let boundWindows: [NativeSpaceWindow]?
     /// Exact Host-owned auxiliary tool panels. Only presentation completeness may
     /// exclude these numbers after independently matching their owner and level.
     public let presentationToolWindows: [UInt32]?
     public init(session: UUID, revision: UInt64, parentPID: Int32, fixtureWindows: [UInt32]?,
                 anchors: [ActiveSpaceAnchor], experimentalSpaces: Bool, sidebarAuditWindows: [NativeSpaceWindow]? = nil,
-                presentationToolWindows: [UInt32]? = nil) {
+                presentationToolWindows: [UInt32]? = nil, boundWindows: [NativeSpaceWindow]? = nil) {
+        self.boundWindows = boundWindows
         self.sidebarAuditWindows = sidebarAuditWindows
         self.presentationToolWindows = presentationToolWindows
         version = 1; self.session = session; self.revision = revision; self.parentPID = parentPID
         self.fixtureWindows = fixtureWindows; self.anchors = anchors; self.experimentalSpaces = experimentalSpaces
+    }
+
+    public static func validBoundWindows(_ windows: [NativeSpaceWindow]) -> Bool {
+        !windows.isEmpty && windows.count <= 64 && Set(windows.map(\.number)).count == windows.count &&
+            windows.allSatisfy { $0.pid > 1 && $0.birth > 0 && $0.number > 0 }
     }
 }
 
@@ -324,6 +332,16 @@ public struct DesktopReadEvidence: Equatable, Codable, Sendable {
     public var emptyDesktopDiagnostic: EmptyDesktopReadDiagnostic? = nil
     #endif
     public var sidebarWindowAudit: [SidebarWindowReaderProof]? = nil
+    /// Exact request coverage, independently checked against both current owner lists.
+    /// Missing other owners is intentional; catalogComplete remains false.
+    public var boundWindows: [NativeSpaceWindow]? = nil
+    public var boundWindowReadComplete: Bool? = nil
+
+    public func confirmsBoundWindows(_ required: Set<NativeSpaceWindow>) -> Bool {
+        guard catalogComplete == false, boundWindowReadComplete == true, let boundWindows,
+              DesktopReadRequest.validBoundWindows(boundWindows), !required.isEmpty else { return false }
+        return required.isSubset(of: Set(boundWindows))
+    }
     /// Bounded reason codes for an incomplete roster; never window titles or contents.
     public var catalogIssues: [String]? = nil
     /// Up to eight samples from the same failed directory, linked to catalogIssues by index.
@@ -356,6 +374,18 @@ public struct DesktopReadEvidence: Equatable, Codable, Sendable {
     }
 
     func validates(_ snapshot: DesktopSnapshot) -> Bool {
+        if let boundWindows {
+            guard population == .workWindows, catalogComplete == false, boundWindowReadComplete != nil,
+                  DesktopReadRequest.validBoundWindows(boundWindows), emptyDesktopDisplayIDs == nil,
+                  rows.isEmpty, boundWindowReadComplete != true ||
+                    (!windowLimitReached && catalogIssues?.isEmpty != false && catalogIssueWindows?.isEmpty != false)
+            else { return false }
+            let originals = Set(boundWindows)
+            guard snapshot.windows.allSatisfy({ row in
+                guard let m = row.metadata, let birth = m.launchMicroseconds else { return false }
+                return originals.contains(.init(pid: m.pid, birth: birth, number: m.number))
+            }) else { return false }
+        } else if boundWindowReadComplete != nil { return false }
         if catalogCensus?.valid == false { return false }
         if let facts = catalogIssueWindows {
             guard facts.count <= CatalogIssueWindowFacts.limit,

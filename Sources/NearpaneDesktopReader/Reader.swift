@@ -22,6 +22,27 @@ struct Reader {
         return SHA256.hash(data: Data((request.session.uuidString + title).utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
+    static func boundWindowRows(_ rows: [[String: Any]], originals: [NativeSpaceWindow])
+        -> (rows: [[String: Any]], complete: Bool) {
+        guard DesktopReadRequest.validBoundWindows(originals) else { return ([], false) }
+        let owners = Set(originals.map(\.pid))
+        let byNumber = Dictionary(uniqueKeysWithValues: originals.map { ($0.number, $0.pid) })
+        var selected = [[String: Any]](), seen = Set<UInt32>(), complete = true
+        for row in rows {
+            let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
+            let number = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value
+            // An unidentifiable surface cannot be asserted to be unrelated.
+            guard let pid, pid > 0, let number, number > 0 else { complete = false; continue }
+            guard owners.contains(pid) || byNumber[number] != nil else { continue }
+            guard byNumber[number] == pid, seen.insert(number).inserted else {
+                complete = false
+                continue
+            }
+            selected.append(row)
+        }
+        return (selected, complete && seen == Set(byNumber.keys))
+    }
+
     private func incarnation(_ pid: Int32) -> ProcessIdentity {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout.size(ofValue: info))
@@ -34,6 +55,7 @@ struct Reader {
         var windows: [CGWindowMetadata] = []
         var limited = false
         var backgroundCollectionComplete = false
+        var boundScopeComplete = false
         var census: CatalogCensusFacts.Sample?
         var unresolvedOwnerCollapse = false
         var audit = [UInt32: [String: Bool]]()
@@ -121,6 +143,14 @@ struct Reader {
                 }
                 result.audit[w.number] = flags
             }
+        }
+        if let bound = request.boundWindows {
+            // Keep the real public/Space-number census above. Only the original
+            // owners are classified or queried below. A new same-owner surface
+            // is a full-read fallback, never an ignored candidate or attachment.
+            let selected = Self.boundWindowRows(list, originals: bound)
+            list = selected.rows
+            result.boundScopeComplete = selected.complete
         }
         var seen = Set<UInt32>(), owners = [Int32: OwnerClassification](), processes = [Int32: ProcessIdentity]()
         let applications = overview ? ApplicationCensus(applications: { NSWorkspace.shared.runningApplications }) : nil
@@ -505,6 +535,11 @@ struct Reader {
               (request.presentationToolWindows?.count ?? 0) <= 2,
               Set(request.presentationToolWindows ?? []).count == (request.presentationToolWindows?.count ?? 0),
               request.presentationToolWindows?.allSatisfy({ $0 > 0 }) != false else { throw DesktopActionError.unsupported }
+        if let bound = request.boundWindows {
+            guard overview, request.fixtureWindows == nil, request.anchors.isEmpty, !request.experimentalSpaces,
+                  request.sidebarAuditWindows == nil, request.presentationToolWindows == nil,
+                  DesktopReadRequest.validBoundWindows(bound) else { throw DesktopActionError.unsupported }
+        }
         if let targets = request.sidebarAuditWindows {
             var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
             guard overview, (1...2).contains(targets.count), Set(targets).count == targets.count,

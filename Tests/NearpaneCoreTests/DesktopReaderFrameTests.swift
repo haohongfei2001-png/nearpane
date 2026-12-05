@@ -3,6 +3,28 @@ import Testing
 @testable import NearpaneCore
 
 struct DesktopReaderFrameTests {
+    @Test func aBoundDirectoryRoundTripNeverClaimsACompleteDesktop() throws {
+        let original = NativeSpaceWindow(pid: 31, birth: 90, number: 82)
+        var sample = issueSnapshot()
+        sample.windows = []; sample.native?.catalogIssues = nil
+        sample.native?.boundWindows = [original]; sample.native?.boundWindowReadComplete = true
+        let decoded = try JSONDecoder().decode(DesktopSnapshot.self, from: JSONEncoder().encode(sample))
+        #expect(decoded.isStructurallyValid && decoded.native?.catalogComplete == false)
+        #expect(decoded.native?.confirmsBoundWindows([original]) == true)
+        #expect(decoded.native?.confirmsBoundWindows([.init(pid: 31, birth: 91, number: 82)]) == false)
+        #expect(decoded.native?.confirmsBoundWindows([]) == false)
+        var failed = decoded; failed.native?.boundWindowReadComplete = false
+        #expect(failed.isStructurallyValid && failed.native?.confirmsBoundWindows([original]) == false)
+        var contradicted = decoded; contradicted.native?.catalogComplete = true
+        #expect(!contradicted.isStructurallyValid)
+        contradicted = decoded; contradicted.native?.boundWindows = nil
+        #expect(!contradicted.isStructurallyValid)
+        contradicted = decoded; contradicted.native?.boundWindows = [original, original]
+        #expect(!contradicted.isStructurallyValid)
+        contradicted = decoded; contradicted.native?.catalogIssues = ["windowRosterChanged"]
+        #expect(!contradicted.isStructurallyValid)
+    }
+
     @Test func frameHasPortableBoundedNetworkLength() throws {
         #expect(try DesktopReaderFrame.header(length: 8192, limit: 8192) == Data([0, 0, 32, 0]))
         #expect(try DesktopReaderFrame.length(Data([0, 16, 0, 0]), limit: 1_048_576) == 1_048_576)

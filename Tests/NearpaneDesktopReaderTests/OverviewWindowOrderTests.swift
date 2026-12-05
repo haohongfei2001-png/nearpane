@@ -1,9 +1,42 @@
 import Foundation
+import CoreGraphics
+import NearpaneCore
 import Testing
 import WindowGeometryCore
 @testable import NearpaneDesktopReader
 
 struct OverviewWindowOrderTests {
+    private func row(_ number: UInt32, pid: Int32) -> [String: Any] {
+        [kCGWindowNumber as String: NSNumber(value: number), kCGWindowOwnerPID as String: NSNumber(value: pid)]
+    }
+
+    @Test func anUnrelatedTemporarySurfaceCannotInvalidateTheSameBoundOwnerCensus() {
+        let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
+        let stable = [row(86, pid: 41), row(156, pid: 41)]
+        // The actual failing catalogue had an unrelated PID 702 / 66x20 surface
+        // disappear. It grants no authority or membership to the original owner.
+        let opening = Reader.boundWindowRows([row(146606, pid: 702)] + stable, originals: originals)
+        let closing = Reader.boundWindowRows(stable, originals: originals)
+        #expect(opening.complete && closing.complete && opening.rows.count == 2 && closing.rows.count == 2)
+        let ranks = Reader.overviewRanks(windows: [window(86, frame: Rect(10, 10, 100, 100), onscreen: true)],
+                                         onscreen: [146606, 86])
+        #expect(ranks[86] == 1) // Still uses the new full compositor order.
+    }
+
+    @Test(arguments: ["newSameOwner", "missingOriginal", "reusedNumber", "duplicate", "unknownOwner"])
+    func aChangedOwnerOrUnidentifiableSurfaceRequiresTheFullDirectory(_ change: String) {
+        let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
+        var rows = [row(86, pid: 41), row(156, pid: 41)]
+        switch change {
+        case "newSameOwner": rows.append(row(157, pid: 41)) // Includes auxiliary/attached surfaces, not just ordinary rows.
+        case "missingOriginal": rows.removeLast()
+        case "reusedNumber": rows[0] = row(86, pid: 42)
+        case "duplicate": rows.append(rows[0])
+        default: rows.append([kCGWindowNumber as String: NSNumber(value: 99)])
+        }
+        #expect(!Reader.boundWindowRows(rows, originals: originals).complete)
+    }
+
     private func window(_ number: UInt32, frame: Rect, onscreen: Bool?) -> CGWindowMetadata {
         .init(process: .init(pid: 41, launchEpochMicroseconds: 1), windowID: number,
               title: nil, frame: frame, isOnscreen: onscreen, frontToBackIndex: 0)

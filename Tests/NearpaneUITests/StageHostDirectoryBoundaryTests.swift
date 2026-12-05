@@ -9,6 +9,8 @@ import Testing
     let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
     var reads = 0, available = true, failNext = false
     var holdNext = false, held: CheckedContinuation<Void, Never>?
+    var scopedRows: [WindowObservation]? = nil, replyScopeChange: String? = nil
+    var fullRows = [WindowObservation]()
     private var selectionHolds = [UUID: CheckedContinuation<Void, Never>]()
     private var closed = false
     lazy var feed = CurrentDesktopWindows(read: { [weak self] request in
@@ -19,7 +21,21 @@ import Testing
         reads += 1
         if holdNext { holdNext = false; await withCheckedContinuation { held = $0 } }
         if failNext { failNext = false; throw ReaderFailure.unavailable }
-        return fixture.snapshot([], request: request, accessibility: .available)
+        var result = fixture.snapshot(fullRows, request: request, accessibility: .available)
+        if let originals = request.boundWindows {
+            result.windows = scopedRows ?? fullRows
+            result.native?.catalogComplete = false
+            result.native?.boundWindows = originals
+            result.native?.boundWindowReadComplete = true
+            if replyScopeChange == "identity" { result.native?.boundWindows = [.init(pid: 614, birth: 3401, number: 8)] }
+            if replyScopeChange == "incomplete" { result.native?.boundWindowReadComplete = false }
+            if replyScopeChange == "full" { result.native?.catalogComplete = true }
+        } else if replyScopeChange == "unexpectedPartial" {
+            result.native?.catalogComplete = false
+            result.native?.boundWindows = [.init(pid: 614, birth: 3400, number: 8)]
+            result.native?.boundWindowReadComplete = true
+        }
+        return result
     }
     @discardableResult func select() throws -> UUID {
         let accepted = navigation.submit(stage: true, needsInitialObservation: true,
@@ -60,6 +76,77 @@ import Testing
 }
 
 @MainActor struct StageHostDirectoryBoundaryTests {
+    @Test(.timeLimit(.minutes(1)))
+    func aPrivateBoundReadNeverPublishesOrRetiresOtherAppearances() async throws {
+        let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: .witness)
+        defer { harness.finish(scope) }
+        harness.fullRows = [harness.fixture.window(8), harness.fixture.window(9, rank: 1)]
+        harness.scopedRows = [harness.fixture.window(8)] // A held original can be absent from visible rows.
+        try await harness.start(scope, selection: true)
+        let full = try await harness.sample(scope)
+        let key = DesktopWindowKey(pid: 614, birth: 3400, number: 9)
+        let appearance = try #require(harness.feed.groupLifetime(of: key)), ui = harness.feed.snapshot
+        let originals = [NativeSpaceWindow(pid: 614, birth: 3400, number: 8), .init(pid: 614, birth: 3400, number: 9)]
+        let partial = try #require(await harness.feed.readBoundWindows(originals, within: scope, current: { true }))
+        #expect(partial.revision > full.revision && partial.native?.catalogComplete == false)
+        #expect(harness.feed.revision == full.revision && harness.feed.managementSnapshot == full)
+        #expect(harness.feed.snapshot == ui && harness.feed.groupLifetime(of: key) == appearance)
+        let groupScope = StageGroupScope(display: try #require(UUID(uuidString: harness.fixture.display)),
+                                        nativeSpace: harness.fixture.space)
+        let held = StageWindowState(window: originals[1], lifetime: appearance, frame: harness.fixture.rect,
+                                    visibility: .stageSpace, hiddenSpaceID: 9)
+        let observed = StageWindowSample(scope: groupScope, generation: UUID(), sequence: 2,
+            workArea: harness.fixture.rect, windows: [originals[1]: held], focus: nil, nativeID: 4)
+        let confirmed = harness.feed.confirmGroupLifetimes(previous: nil, current: observed, inventory: partial,
+            previousAppearances: [:], enrolled: [originals[1]: appearance])
+        #expect(confirmed[key] == appearance)
+        #expect(harness.feed.retainClosingDirectory(partial, within: scope) == nil)
+        let next = try await harness.sample(scope)
+        #expect(next.revision > partial.revision && next.native?.boundWindows == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["intent", "newChoice", "scope", "epoch", "session", "producer", "cancel"])
+    func aPrivateReadCannotOutliveItsOwnerJobOrOriginalProducer(_ change: String) async throws {
+        let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: .witness)
+        defer { harness.finish(scope) }
+        try await harness.start(scope, selection: true)
+        _ = try await harness.sample(scope)
+        var current = true
+        harness.holdNext = true
+        let action = Task { await harness.feed.readBoundWindows([.init(pid: 614, birth: 3400, number: 8)],
+            within: scope, current: { current }) }
+        while harness.held == nil { await Task.yield() }
+        switch change {
+        case "intent": current = false
+        case "newChoice": _ = try harness.select()
+        case "scope": harness.feed.endMetadataReadScope(scope)
+        case "epoch": harness.feed.invalidate()
+        case "session": harness.available = false
+        case "producer": _ = try await harness.sample(scope)
+        default: action.cancel()
+        }
+        harness.held?.resume(); harness.held = nil
+        let result = await action.value
+        #expect(result == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["identity", "incomplete", "full", "unexpectedPartial"])
+    func aPartialReplyCannotChangeTheRequestedScopeOrEnterThePublisher(_ change: String) async throws {
+        let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: .witness)
+        defer { harness.finish(scope) }
+        try await harness.start(scope, selection: true)
+        let full = try await harness.sample(scope)
+        harness.replyScopeChange = change
+        if change == "unexpectedPartial" {
+            let result = await harness.feed.readAfterAction(within: scope)
+            #expect(result == nil && harness.feed.managementSnapshot == nil)
+        } else {
+            let result = await harness.feed.readBoundWindows([.init(pid: 614, birth: 3400, number: 8)],
+                within: scope, current: { true })
+            #expect(result == nil && harness.feed.managementSnapshot == full)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.hide, .focusConfirmation, .placementConfirmation])
     func oneCompletedClosingDirectoryCanBoundTheNextFreshPhysicalPass(_ purpose: StageMetadataReadScope.Purpose) async throws {
         let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: purpose)

@@ -743,7 +743,10 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
 
     func confirmGroupLifetimes(previous: StageWindowSample?, current: StageWindowSample, inventory: DesktopSnapshot,
                                previousAppearances: [DesktopWindowKey: UUID], enrolled: [NativeSpaceWindow: UUID]) -> [DesktopWindowKey: UUID] {
-        guard inventory.sessionID == session, inventory.revision == revision, sessionAvailable() else { return [:] }
+        let originalCoverage = inventory.revision == nativeRequestRevision &&
+            inventory.native?.confirmsBoundWindows(Set(enrolled.keys)) == true
+        guard inventory.sessionID == session, (inventory.revision == revision || originalCoverage),
+              sessionAvailable() else { return [:] }
         if let previous {
             stageLifetimes.confirm(first: previous, second: current, previousAppearances: previousAppearances,
                                    appearances: lifetimes, enrolled: enrolled)
@@ -1552,6 +1555,40 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         return windows.sorted { (groupRank($0), ordinal($0), $0.id) < (groupRank($1), ordinal($1), $1.id) }
     }
 
+    var hasCurrentR4Selection: Bool {
+        guard let stamp = navigation.activeR4DisplayStamp else { return false }
+        return navigation.isCurrent(stamp.job)
+    }
+
+    /// Private evidence for an already-bound ordinary owner. It shares the existing
+    /// Reader service, but never enters readOutcome, management/UI publication or
+    /// the lifetime directory. A failed/changed scope asks the caller for a full read.
+    func readBoundWindows(_ windows: [NativeSpaceWindow], within metadata: StageMetadataReadScope,
+                          current: @MainActor () -> Bool) async -> DesktopSnapshot? {
+        guard DesktopReadRequest.validBoundWindows(windows), !Task.isCancelled,
+              let stamp = navigation.activeR4DisplayStamp, navigation.isCurrent(stamp.job),
+              hasMetadataReadScope(metadata), metadata.purpose != .restoreShow,
+              pending == nil, managementPendingReadID == nil, admittedObserver == nil,
+              initialStage == nil, events != nil, observationRequested, sessionAvailable(), current() else { return nil }
+        let originalEpoch = epoch, originalRevision = revision, originalProducer = latestReadIdentity
+        nativeRequestRevision &+= 1
+        let request = DesktopReadRequest(session: session, revision: nativeRequestRevision, parentPID: getpid(),
+            fixtureWindows: nil, anchors: [], experimentalSpaces: false, boundWindows: windows)
+        let began = ProcessInfo.processInfo.systemUptime
+        let result = try? await read(request)
+        guard !Task.isCancelled, epoch == originalEpoch, revision == originalRevision,
+              latestReadIdentity == originalProducer, nativeRequestRevision == request.revision,
+              navigation.isActiveR4DisplayStamp(stamp), navigation.isCurrent(stamp.job),
+              hasMetadataReadScope(metadata), pending == nil, managementPendingReadID == nil,
+              admittedObserver == nil, initialStage == nil, events != nil, observationRequested,
+              sessionAvailable(), current(), let result,
+              result.sessionID == request.session, result.revision == request.revision, result.isStructurallyValid,
+              let native = result.native, native.beganUptime >= began,
+              native.boundWindows.map(Set.init) == Set(windows), native.confirmsBoundWindows(Set(windows)),
+              result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else { return nil }
+        return result
+    }
+
     /// A gesture cannot use a coalesced inventory that started before its input or before its AX write.
     func readAfterAction(staging: InitialDirectoryStaging? = nil,
                          within metadata: StageMetadataReadScope? = nil) async -> DesktopSnapshot? {
@@ -1849,6 +1886,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             step = "reader-validation"
             guard var result = readback, self.sessionAvailable(),
                   result.sessionID == request.session, result.revision == request.revision, result.isStructurallyValid,
+                  result.native?.boundWindows == nil, result.native?.boundWindowReadComplete == nil,
                   result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else {
                 audit?.event("reader-rejected", ["reply": readback != nil, "sessionAvailable": self.sessionAvailable(),
                     "structurallyValid": readback?.isStructurallyValid == true])
