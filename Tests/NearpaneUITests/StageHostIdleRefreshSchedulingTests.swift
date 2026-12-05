@@ -83,6 +83,10 @@ import Testing
                 scope: scope, permissionsAvailable: true)
         }, readDirectory: {
             events.append("fresh directory")
+            // A real directory request suspends before its new sample begins.
+            // The empty synchronous fixture can otherwise share Date's clock
+            // tick with the request boundary and correctly fail strict freshness.
+            do { try await Task.sleep(for: .milliseconds(1)) } catch { return nil }
             return directory(previous.revision + 2, complete: outcome != "directoryStillMissing")
         }, read: {
             reads += 1; events.append("full witness")
