@@ -56,14 +56,47 @@ private func bounds(_ element: AXUIElement) -> CGRect? {
 private func matches(_ a: CGRect, _ b: CGRect) -> Bool {
     zip([a.minX,a.minY,a.width,a.height], [b.minX,b.minY,b.width,b.height]).allSatisfy { abs($0 - $1) <= 2 }
 }
-private func desktop() -> Row? {
-    guard let raw = NPReadInventory() as? [Row], raw.count == 1, let display = raw[0]["Display Identifier"] as? String,
-          let displayUUID = UUID(uuidString: display), let screen = NSScreen.screens.first, NSScreen.screens.count == 1,
-          let number = screen.deviceDescription[.init("NSScreenNumber")] as? UInt32,
-          let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue(),
-          UUID(uuidString: CFUUIDCreateString(nil, uuid) as String) == displayUUID,
-          let active = raw[0]["Current Space"] as? Row, let current = active["id64"] as? UInt64,
-          let rows = raw[0]["Spaces"] as? [Row], rows.count <= 64 else { return nil }
+private var boundDisplay: UUID?, protectedTopology: NSDictionary?
+private func screenUUID(_ screen: NSScreen) -> UUID? {
+    guard let number = screen.deviceDescription[.init("NSScreenNumber")] as? UInt32,
+          let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue() else { return nil }
+    return UUID(uuidString: CFUUIDCreateString(nil, uuid) as String)
+}
+private func selectedScreen() -> NSScreen? { NSScreen.screens.first { screenUUID($0) == boundDisplay } }
+private func selectedBounds() -> CGRect? {
+    (selectedScreen()?.deviceDescription[.init("NSScreenNumber")] as? UInt32).map(CGDisplayBounds)
+}
+private func desktop(home: UInt64? = nil) -> Row? {
+    guard let raw = NPReadInventory() as? [Row], !raw.isEmpty else { return nil }
+    let liveScreens = NSScreen.screens, ids = raw.compactMap { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) }
+    let physical = liveScreens.compactMap(screenUUID)
+    guard physical.count == liveScreens.count, Set(physical).count == physical.count,
+          ids.count == raw.count, Set(ids).count == ids.count, Set(ids) == Set(physical),
+          let main = CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID())?.takeRetainedValue() else { return nil }
+    let requested = boundDisplay ?? UUID(uuidString: CFUUIDCreateString(nil, main) as String)
+    let candidates = raw.filter { row in
+        if let home { return (row["Current Space"] as? Row)?["id64"] as? UInt64 == home }
+        return (row["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == requested
+    }
+    guard candidates.count == 1, let selected = candidates.first, let display = selected["Display Identifier"] as? String,
+          let displayUUID = UUID(uuidString: display), boundDisplay == nil || boundDisplay == displayUUID,
+          let active = selected["Current Space"] as? Row, let current = active["id64"] as? UInt64,
+          let rows = selected["Spaces"] as? [Row], rows.count <= 64 else { return nil }
+    let others = raw.filter { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) != displayUUID }.compactMap { row -> Row? in
+        guard let id = row["Display Identifier"] as? String, let active = row["Current Space"] as? Row,
+              let spaces = row["Spaces"] as? [Row] else { return nil }
+        return ["display": id, "current": active.filter { ["id64", "uuid", "type"].contains($0.key) },
+                "spaces": spaces.map { $0.filter { ["id64", "uuid", "type"].contains($0.key) } }]
+    }.sorted { ($0["display"] as! String) < ($1["display"] as! String) }
+    let screens = liveScreens.compactMap { screen -> Row? in
+        guard let id = screen.deviceDescription[.init("NSScreenNumber")] as? UInt32, let uuid = screenUUID(screen) else { return nil }
+        let box = CGDisplayBounds(id)
+        return ["display": uuid.uuidString, "bounds": [box.minX, box.minY, box.width, box.height],
+                "scale": screen.backingScaleFactor, "rotation": CGDisplayRotation(id)]
+    }.sorted { ($0["display"] as! String) < ($1["display"] as! String) }
+    let topology: Row = ["screens": screens, "otherDisplays": others]
+    guard screens.count == liveScreens.count, others.count == raw.count - 1,
+          protectedTopology?.isEqual(to: topology) != false else { return nil }
     var ordinary = [[String: Any]](), navigationOrder = [UInt64]()
     for row in rows {
         guard let id = row["id64"] as? UInt64, id > 0, let type = row["type"] as? Int else { return nil }
@@ -76,7 +109,9 @@ private func desktop() -> Row? {
     guard Set(ordinary.compactMap { $0["id"] as? UInt64 }).count == ordinary.count,
           let activeUUID = active["uuid"] as? String, let valid = UUID(uuidString: activeUUID), active["type"] as? Int == 0,
           ordinary.contains(where: { $0["id"] as? UInt64 == current && $0["uuid"] as? String == valid.uuidString }) else { return nil }
-    return ["display": displayUUID.uuidString, "ordinary": ordinary, "current": current, "navigationOrder": navigationOrder]
+    boundDisplay = displayUUID; protectedTopology = NSDictionary(dictionary: topology)
+    return ["display": displayUUID.uuidString, "ordinary": ordinary, "current": current, "navigationOrder": navigationOrder,
+            "protectedTopology": topology]
 }
 // A third-party ordinary surface would make this an uncontrolled user desktop.
 // Preserve the exact visibility rejection without collecting window titles or content.
@@ -141,9 +176,11 @@ private func fixtureCards(_ pid: pid_t, numbers: Set<String>) -> Row? {
     return ["fixtureCards": cards.sorted(), "ordinaryManagement": management.sorted()]
 }
 private func origin(_ host: pid_t, cards: Set<String>, appKitPoint: CGPoint? = nil) -> String {
+    // Global AppKit-to-Quartz Y conversion uses the menu-bar display, even for a selected secondary display.
     guard let screen = NSScreen.screens.first else { return "unknown" }
     let pointer = appKitPoint ?? NSEvent.mouseLocation
     let point = CGPoint(x: pointer.x, y: screen.frame.maxY - pointer.y)
+    guard selectedBounds()?.contains(point) == true else { return "unknown" }
     var actual: AXUIElement?
     if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &actual) == .success,
        var current = actual, let pid = owner(current), pid == host {
@@ -171,7 +208,7 @@ private func origin(_ host: pid_t, cards: Set<String>, appKitPoint: CGPoint? = n
     }
 }
 private func blankRegion(_ pid: pid_t) -> String? {
-    guard let screen = NSScreen.screens.first else { return nil }
+    guard let screen = selectedScreen() else { return nil }
     let f = screen.visibleFrame
     for (name, x, y): (String, CGFloat, CGFloat) in [
         ("upper-left", 0.12, 0.8), ("upper-right", 0.85, 0.8), ("lower-left", 0.12, 0.15),
@@ -266,7 +303,9 @@ private func enroll(_ config: Config) -> [Member]? {
 // Publish counts and signed system classifications, never third-party window numbers or titles.
 private func operatorInventory(_ ids: [UInt64], host: pid_t = 0) -> Row {
     guard AXIsProcessTrusted(), NPReadOnlySpacesOpen() == 1, let first = desktop(),
-          ids.count <= 2, Set(ids).count == ids.count else { return ["status": "UNAVAILABLE"] }
+          ids.count <= 2, Set(ids).count == ids.count,
+          let ordinary = first["ordinary"] as? [Row], ids.allSatisfy({ id in ordinary.contains { $0["id"] as? UInt64 == id } })
+    else { return ["status": "UNAVAILABLE"] }
     var occupancy = Row()
     if !ids.isEmpty {
         guard let census = NPContractMemberReport(ids.map { NSNumber(value: $0) } as CFArray, host) as? [String: Row] else {
@@ -422,7 +461,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
     let app = AXUIElementCreateApplication(host)
     guard birth(host) == stamp, appPath(host) == path, cdhash(host) == code,
           let mode = stageMode(), let first = desktop(), let home = first["current"] as? UInt64,
-          let displayID = first["display"] as? String,
+          let displayID = first["display"] as? String, let displayBounds = selectedBounds(),
           let windows = attr(app, kAXWindowsAttribute) as? [AXUIElement],
           let cg = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row] else { return nil }
     let hostWindows = Set(cg.compactMap { row in
@@ -434,6 +473,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
     var regions = [UInt32](), notices = [UInt32]()
     for window in windows where owner(window) == host && hostWindows.contains(NPReadAXWindowNumber(window)) {
         guard let panel = bounds(window) else { return nil }
+        guard panel.intersects(displayBounds) else { continue }
         let panelNumber = NPReadAXWindowNumber(window)
         panels.append(["window": panelNumber, "frame": frame(panel)])
         var queue: [(AXUIElement, String?)] = [(window, nil)], i = 0
@@ -553,7 +593,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
     return ["schema": 1, "event": controlsOnly ? "sidebarControlRead" : "sidebarGroupRead", "nonce": nonce.uuidString, "hostPID": host,
             "hostBirth": stamp, "hostCDHash": code, "hostExecutable": path, "stageManagerEnabled": mode,
             "home": home, "start": began, "end": ProcessInfo.processInfo.systemUptime,
-            "display": frame(CGDisplayBounds(CGMainDisplayID())), "displayID": displayID, "cards": cards,
+            "display": frame(displayBounds), "displayID": displayID, "cards": cards,
             "frontToBack": order, "members": originals, "intersections": intersections,
             "panels": panels, "controls": controls, "documents": documents,
             "regions": regions, "retainedPanelAX": native && regions.count == 1, "nativeNotices": notices, "nativeThumbnail": strip as Any? ?? NSNull(),
@@ -574,7 +614,10 @@ private func observe() {
           let config = try? JSONDecoder().decode(Config.self, from: fixtureBytes),
           ["com.apple.driver.AppleBluetoothMultitouch.trackpad", "com.apple.AppleMultitouchTrackpad"].contains(args[5]),
           AXIsProcessTrusted(), NPReadOnlySpacesOpen() == 1,
-          let start = desktop(), let home = start["current"] as? UInt64, let members = enroll(config) else {
+          let members = enroll(config), let firstMember = members.first,
+          let homes = NPReadWindowSpacesIncludingHidden(firstMember.number) as? [UInt64], homes.count == 1,
+          let home = homes.first, members.allSatisfy({ NPReadWindowSpacesIncludingHidden($0.number) as? [UInt64] == homes }),
+          let start = desktop(home: home) else {
         emit(["status": "BLOCKED", "reason": "hostFixtureOrDesktopEnrollmentUnavailable"]); return
     }
     let ids = Set(members.map { "current-desktop-window:\($0.pid):\($0.number)" })

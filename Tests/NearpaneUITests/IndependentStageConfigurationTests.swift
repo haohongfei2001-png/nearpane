@@ -213,6 +213,24 @@ import Testing
         #expect(!SignedStageProductCohort.matchingFrames(.zero, .zero))
     }
 
+    @Test func signedCohortBindsOriginalHomeAcrossCompleteDisplayInventory() throws {
+        let first = UUID(), second = UUID(), ordinary = UUID()
+        func row(_ display: UUID, _ home: UInt64) -> [String: Any] {
+            let space: [String: Any] = ["id64": home, "type": 0, "uuid": ordinary.uuidString]
+            return ["Display Identifier": display.uuidString, "Current Space": space, "Spaces": [space]]
+        }
+        let a = row(first, 4), b = row(second, 8705)
+        for inventory in [[a, b], [b, a]] {
+            #expect(try SignedStageProductCohort.desktopScope(home: 8705, inventory: inventory, displays: [first, second])
+                    == StageGroupScope(display: second, nativeSpace: ordinary))
+        }
+        for inventory in [[a, a, b], [a], [a, row(second, 4)]] {
+            #expect((try? SignedStageProductCohort.desktopScope(home: 8705, inventory: inventory, displays: [first, second])) == nil)
+        }
+        #expect((try? SignedStageProductCohort.desktopScope(home: 4, inventory: [a, b], displays: [first])) == nil)
+        #expect((try? SignedStageProductCohort.desktopScope(home: 4, inventory: [a, b], displays: [first, first])) == nil)
+    }
+
     @Test func exactMemberRequestSurvivesPresentationLagWithoutAcceptingAGroupButton() {
         // 0c4 native FAST/FULL restored the combined group physically while the
         // last published snapshot still omitted its members. The request must

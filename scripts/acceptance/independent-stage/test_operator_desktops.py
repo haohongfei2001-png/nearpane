@@ -41,6 +41,20 @@ class OperatorDesktopTests(unittest.TestCase):
         self.assertFalse(empty_pair(row, self.opening, [5]))
         self.assertFalse(empty_pair({**row, "desktop": self.original}, self.opening, [4, 5]))
 
+    def test_other_display_topology_is_preserved_from_begin_to_pair_and_between_reads(self):
+        topology = {"screens": [{"display": "screen"}, {"display": "other", "bounds": [1920, 0, 800, 1280]}],
+                    "otherDisplays": [{"display": "other", "current": 12, "spaces": [12, 13]}]}
+        original, opening = ({**value, "protectedTopology": copy.deepcopy(topology)} for value in (self.original, self.opening))
+        self.assertEqual(identify_pair(original, opening)["neighbor"], 5)
+        for change in ({**topology, "screens": topology["screens"][:1]},
+                       {**topology, "otherDisplays": [{"display": "other", "current": 13, "spaces": [12, 13]}]},
+                       {**topology, "otherDisplays": [{"display": "other", "current": 12, "spaces": [13, 12]}]}):
+            changed = {**opening, "protectedTopology": change}
+            with self.assertRaisesRegex(ValueError, "otherDisplayTopologyChanged"):
+                identify_pair(original, changed)
+            with patch("operator_desktops.time.sleep"), self.assertRaisesRegex(ValueError, "repeatWorkspaceReadbackUnavailable"):
+                twice(iter([{"uptime": 1., "desktop": opening}, {"uptime": 2., "desktop": changed}]).__next__, lambda _: True)
+
     def test_double_read_must_advance_and_hold_same_desktop(self):
         one = {"uptime": 12., "desktop": self.opening}
         with patch("operator_desktops.time.sleep"):

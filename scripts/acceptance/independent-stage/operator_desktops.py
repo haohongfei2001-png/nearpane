@@ -60,6 +60,8 @@ def snapshot(tool, ids=()):
 def identify_pair(original, now):
     if original["display"] != now["display"]:
         raise ValueError("operatorDisplayChanged")
+    if original.get("protectedTopology") != now.get("protectedTopology"):
+        raise ValueError("otherDisplayTopologyChanged")
     protected = {s["id"] for s in original["ordinary"]}
     if [s for s in now["ordinary"] if s["id"] in protected] != original["ordinary"]:
         raise ValueError("originalOrdinaryIdentityOrOrderChanged")

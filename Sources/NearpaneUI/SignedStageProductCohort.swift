@@ -115,13 +115,22 @@ import Security
         return .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
     }
 
-    private static func desktop() throws -> (StageGroupScope, UInt64) {
-        guard NSScreen.screens.count == 1, let inventory = NPReadInventory() as? [[String: Any]], inventory.count == 1,
-              let display = (inventory[0]["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)),
-              let current = inventory[0]["Current Space"] as? [String: Any], current["type"] as? Int == 0,
-              let space = (current["uuid"] as? String).flatMap(UUID.init(uuidString:)),
-              let home = current["id64"] as? UInt64, home > 0 else { throw StageSwitchError.unavailable }
-        return (.init(display: display, nativeSpace: space), home)
+    static func desktopScope(home: UInt64, inventory: [[String: Any]], displays: [UUID]) throws -> StageGroupScope {
+        let ids = inventory.compactMap { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) }
+        guard !displays.isEmpty, ids.count == inventory.count, Set(ids).count == ids.count,
+              Set(displays).count == displays.count, Set(ids) == Set(displays),
+              let scope = IndependentStageAcceptance.fixtureScope(home: home, inventory: inventory) else { throw StageSwitchError.unavailable }
+        return scope
+    }
+
+    private static func desktop(home: UInt64) throws -> (scope: StageGroupScope, others: NSArray, screens: [ScreenGeometry]) {
+        guard let inventory = NPReadInventory() as? [[String: Any]] else { throw StageSwitchError.unavailable }
+        let screens = SystemScreens.geometry().sorted { $0.id < $1.id }, displays = screens.compactMap { UUID(uuidString: $0.id) }
+        guard screens.count == NSScreen.screens.count, displays.count == screens.count else { throw StageSwitchError.unavailable }
+        let scope = try desktopScope(home: home, inventory: inventory, displays: displays)
+        let others = inventory.filter { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) != scope.display }
+            .sorted { ($0["Display Identifier"] as! String) < ($1["Display Identifier"] as! String) }
+        return (scope, others as NSArray, screens)
     }
 
     static func admit(_ url: URL) async throws -> (Config, SignedStageProductCohort) {
@@ -145,9 +154,18 @@ import Security
         if let systemHelper = config.systemHelper { helpers[systemHelper] = try helperDigest(systemHelper) }
         let host = try OrdinaryProcessImage.read(getpid())
         let hostHash = try OrdinaryProcessImage.signingDigest(getpid()).map { String(format: "%02x", $0) }.joined()
+        var protectedDesktop: (scope: StageGroupScope, others: NSArray, screens: [ScreenGeometry])?
         @MainActor func readEnrollment() throws -> (request: Grant.Request, receivers: [NativeSpaceWindow: AXUIElement]) {
             var receivers = [NativeSpaceWindow: AXUIElement]()
-            let (scope, home) = try desktop()
+            let numbers = config.fixtures.flatMap { $0.windows.map(\.number) }
+            guard let first = numbers.first, let homes = NPReadWindowSpacesIncludingHidden(first) as? [UInt64], homes.count == 1,
+                  let home = homes.first, numbers.allSatisfy({ NPReadWindowSpacesIncludingHidden($0) as? [UInt64] == homes })
+            else { throw StageSwitchError.ownership }
+            let current = try desktop(home: home), scope = current.scope
+            if let original = protectedDesktop {
+                guard current.scope == original.scope, current.others.isEqual(original.others), current.screens == original.screens
+                else { throw StageSwitchError.ownership }
+            } else { protectedDesktop = current }
             var fixtures = [Grant.Fixture]()
             for (offset, f) in config.fixtures.enumerated() {
                 let role = offset == 0 ? "A" : "B", folder = root.appendingPathComponent(role)
@@ -251,7 +269,7 @@ import Security
     /// used only for sidebar group observation; they never enter grant or receivers.
     func pressureDocuments(count: Int) throws -> Set<NativeSpaceWindow> {
         let r = grant.request
-        guard pressureTray, [0,3,8].contains(count), try Self.desktop().0 == r.scope,
+        guard pressureTray, [0,3,8].contains(count), try Self.desktop(home: r.home).scope == r.scope,
               grant.matchesLiveProfile(URL(fileURLWithPath: r.profile)) else { throw StageSwitchError.ownership }
         var observed = Set<NativeSpaceWindow>()
         for fixture in r.fixtures {
