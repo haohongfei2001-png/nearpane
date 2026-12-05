@@ -1,3 +1,4 @@
+import copy
 import json
 from pathlib import Path
 import tempfile
@@ -5,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import run
-from mixed_measurement import summarize_mixed
+from mixed_measurement import measurement_home_layout, summarize_mixed
 from selection_timing import summarize
 
 
@@ -42,6 +43,60 @@ def fixture_run():
 
 
 class MixedMeasurementTests(unittest.TestCase):
+    def test_automatic_measurement_uses_completed_layout_reads_for_group_usability(self):
+        product, navigation, baseline = fixture_run()
+        product["automaticLayoutReadbackRequired"] = True
+        for confirmed in list(product["events"]):
+            if confirmed["phase"] != "R4SwitchConfirmed":
+                continue
+            press = next(e for e in product["events"] if e["phase"] == "R4AccessibilityButton" and e["selection"] == confirmed["selection"])
+            common = {k: press[k] for k in ("selection", "step")}
+            start = press["inputUptime"]
+            proofs = []
+            for delay in (.5, .6):
+                rows = [dict(r, frame=[0,31,778,678], frameRequired=True) for r in confirmed["observations"][0]["windows"]]
+                read = dict(readStart=start+delay, readEnd=start+delay+.01, received=start+delay+.012, windows=rows,
+                            focus=dict(verified=True, frontPID=rows[[r["number"] for r in rows].index(press["window"])]["pid"],
+                                       focusedWindow=press["window"]), additionalProof=dict(sameSelectionAndCommittedGroup=True))
+                proofs.append(read)
+                product["events"].append(dict(common, phase="R4PhysicalPoll", uptime=start+delay+.013, observation=dict(read, verified=True)))
+            product["events"].append(dict(common, phase="R4SelectionSettled", uptime=start+.45))
+            confirmed.update(observations=proofs, uptime=start+.65, pressToDoubleReadMS=630,
+                             requiresCommittedLayoutAndTwoStablePhysicalReads=True)
+        result = summarize_mixed(product, summarize(product, navigation), baseline, 1)
+        self.assertEqual(result["status"], "OBSERVATIONS_RECORDED")
+        for sample in result["samples"]:
+            self.assertAlmostEqual(sample["metrics"]["targetGroupUsableObserved"]["durationMS"], 630)
+
+    def test_current_layout_changes_only_expected_frames_for_independent_home_readback(self):
+        windows = [dict(pid=200 + i, birth=900 + i, number=52 + i, executable=f"/fixture/{i}",
+                        frame=[120,386,250,202], home=12, expectedSpace=12, expectedOnScreen=True) for i in range(3)]
+        configuration = dict(mode="home", nonce="session", originalSpaceInventory=[12,16], windows=windows)
+        product = dict(automaticLayoutReadbackRequired=True, fixtureLayout="automatic", productScenario="mixedSelection", nonce="session",
+                       shutdownLayoutBaseline=dict(source="twoCurrentPhysicalReads", confirmed=True,
+                           windows=[dict(w, frame=[0,31,778,678]) for w in windows]))
+        result = measurement_home_layout(configuration, product)
+        self.assertIsNotNone(result)
+        self.assertEqual(result["originalSpaceInventory"], configuration["originalSpaceInventory"])
+        for original, current in zip(windows, result["windows"]):
+            self.assertEqual({k:v for k,v in original.items() if k != "frame"}, {k:v for k,v in current.items() if k != "frame"})
+            self.assertEqual(current["frame"], [0,31,778,678])
+            self.assertEqual(original["frame"], [120,386,250,202])
+        for change in (dict(pid=999), dict(birth=999), dict(number=999), dict(executable="/other"), dict(home=16),
+                       dict(frame=[0,31,778,0]), dict(frame=[0,31,float("nan"),678])):
+            altered = copy.deepcopy(product)
+            altered["shutdownLayoutBaseline"]["windows"][0].update(change)
+            self.assertIsNone(measurement_home_layout(configuration, altered))
+        altered = copy.deepcopy(product)
+        altered["shutdownLayoutBaseline"]["windows"][1] = altered["shutdownLayoutBaseline"]["windows"][0]
+        self.assertIsNone(measurement_home_layout(configuration, altered))
+        for change in (dict(confirmed=False), dict(source="initialFrame")):
+            altered = copy.deepcopy(product)
+            altered["shutdownLayoutBaseline"].update(change)
+            self.assertIsNone(measurement_home_layout(configuration, altered))
+        self.assertIsNone(measurement_home_layout(configuration, dict(product, nonce="another")))
+        self.assertIs(measurement_home_layout(configuration, {"fixtureLayout": "naturalSize"}), configuration)
+
     def test_natural_fixture_rule_is_explicit_for_latency_and_scoped_for_native_handoff(self):
         self.assertEqual(run.measurement_fixture_layout("mixedSelection"), "automatic")
         self.assertEqual(run.measurement_fixture_layout("mixedSelection", "naturalSize"), "naturalSize")

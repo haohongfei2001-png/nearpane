@@ -36,6 +36,27 @@ def source():
 
 
 class SelectionTimingTests(unittest.TestCase):
+    def test_automatic_group_usability_waits_for_commit_and_two_stable_layout_reads(self):
+        product, trace = source()
+        product["automaticLayoutReadbackRequired"] = True
+        metric = lambda: summarize(product, trace)["samples"][0]["metrics"]["targetGroupUsableObserved"]["durationMS"]
+        self.assertIsNone(metric())
+        confirmed = next(e for e in product["events"] if e["phase"] == "R4SwitchConfirmed")
+        confirmed["requiresCommittedLayoutAndTwoStablePhysicalReads"] = True
+        for read in confirmed["observations"]:
+            read.update(windows=[dict(pid=1001, number=51, frame=[0,31,778,678], frameRequired=True, framePreserved=True)],
+                        focus={"verified": True}, additionalProof={"sameSelectionAndCommittedGroup": True})
+        product["events"].append(dict(phase="R4SelectionSettled", selection="job-1", step="singletonCycle/0", uptime=100.28))
+        self.assertAlmostEqual(metric(), 420)
+        confirmed["observations"][1]["windows"][0]["frame"][3] = 677
+        self.assertIsNone(metric())
+        confirmed["observations"][1]["windows"][0]["frame"][3] = 678
+        confirmed["observations"][1]["additionalProof"]["sameSelectionAndCommittedGroup"] = False
+        self.assertIsNone(metric())
+        confirmed["observations"][1]["additionalProof"]["sameSelectionAndCommittedGroup"] = True
+        product["events"][-1]["uptime"] = 100.39
+        self.assertIsNone(metric())
+
     def test_presented_feedback_requires_both_edges_on_original_enrolled_group(self):
         product, trace = source()
         product["nonce"] = "session"

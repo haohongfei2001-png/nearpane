@@ -175,7 +175,8 @@ def summarize(product, navigation_rows, frame_evidence=None):
                     metrics["firstWindowChangeObserved"] = measured(start, poll["readEnd"],
                         readStartUptime=poll["readStart"], receivedUptime=poll["received"],
                         baselineUptime=baseline[0], changedWindows=[{"pid": key[0], "number": key[1]} for key in changed])
-            if validation_recorded and metrics["targetGroupUsableObserved"]["durationMS"] is None and poll.get("verified") is True:
+            if (product.get("automaticLayoutReadbackRequired") is not True and validation_recorded
+                    and metrics["targetGroupUsableObserved"]["durationMS"] is None and poll.get("verified") is True):
                 if states and isinstance(poll.get("focus"), dict) and poll["focus"].get("verified") is True:
                     metrics["targetGroupUsableObserved"] = measured(start, verified_at,
                         readStartUptime=poll["readStart"], physicalReadEndUptime=poll["readEnd"], receivedUptime=poll["received"])
@@ -190,5 +191,19 @@ def summarize(product, navigation_rows, frame_evidence=None):
                     and start + legacy / 1000 <= confirmed["uptime"] + 0.001):
                 metrics["completePhysicalConfirmation"] = measured(start, start + legacy / 1000,
                     physicalReadEndUptime=reads[1]["readEnd"], source="unchanged pressToDoubleReadMS")
+                if product.get("automaticLayoutReadbackRequired") is True:
+                    frames = [[(r.get("pid"), r.get("number"), r.get("frame")) for r in read.get("windows", [])] for read in reads]
+                    committed = one(correlated, "R4SelectionSettled")
+                    if (confirmed.get("requiresCommittedLayoutAndTwoStablePhysicalReads") is True
+                            and committed and number(committed.get("uptime")) and committed["uptime"] <= reads[0]["readStart"]
+                            and frames[0] and frames[0] == frames[1]
+                            and all(read.get("additionalProof", {}).get("sameSelectionAndCommittedGroup") is True
+                                    and read.get("focus", {}).get("verified") is True
+                                    and all(r.get("frameRequired") is True and r.get("framePreserved") is True
+                                            and isinstance(r.get("frame"), list) and len(r["frame"]) == 4
+                                            and all(type(v) in (int, float) and math.isfinite(v) for v in r["frame"])
+                                            for r in read.get("windows", [])) for read in reads)):
+                        metrics["targetGroupUsableObserved"] = measured(start, start + legacy / 1000,
+                            physicalReadEndUptime=reads[1]["readEnd"], source="committed group and two stable current-layout reads")
     report["status"] = "OBSERVATIONS_ONLY"
     return report

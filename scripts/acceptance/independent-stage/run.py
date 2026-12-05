@@ -22,7 +22,7 @@ import feedback_capture
 from build import build, ROOT
 from evaluate import split_inventory_records, split_inventory_status, host_split_observed, lifecycle_baseline_verified, original_windows_returned, LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import completed_profile, confirm_home_and_workers, full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
-from mixed_measurement import summarize_mixed
+from mixed_measurement import measurement_home_layout, summarize_mixed
 from natural_sibling import ticket_proof, worker_focus_proof
 from last_visible_yellow import ticket_proof as last_visible_ticket
 from rapid_takeover import cursor_inspection_request, native_fullscreen_control, takeover_proof
@@ -1264,6 +1264,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                                                     product_dir / "rapid-home-and-worker-exit-0.json", product_dir, apps, product_env)
                 if mixed:
                     home_config = readback_configuration(engine, {}, executable, "home")
+                    current_home = measurement_home_layout(home_config, product)
+                    product["independentCurrentLayoutBaselineConfirmed"] = current_home is not None
+                    if current_home is not None:
+                        home_config = current_home
                     home_config["diagnoseInventoryDelta"] = True
                     home = independent_readback(apps["Controller"]["executable"], home_config,
                                                 product_dir, "mixed-original-home", product_env)
@@ -1276,7 +1280,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                         product["operatorProfileReturn"] = workers
                         product["operatorOriginalWorkersReturned"] = (len(workers["ledgers"]) == 1
                             and len(workers["workers"]) == len(workers["matchingHostWorkers"]) > 0
-                            and confirm_home_and_workers(apps["Controller"]["executable"], readback_configuration(engine, {}, executable, "home"),
+                            and confirm_home_and_workers(apps["Controller"]["executable"], home_config,
                                 workers, product_dir, "operator-home-and-worker", product_env))
                         product["operatorHostExit"] = product_process.get("exit")
                     product["mixedTiming"] = summarize_mixed(product, timing, engine, iterations)
@@ -1504,6 +1508,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                         and (not hosted or (workspace_cleanup and workspace_cleanup.get("status") == "READY"
                                              and workspace_cleanup.get("cleanup") is True)))
         verified = (all_returned and product and product.get("status") == "MIXED_SELECTION_HOST_RETURNED"
+                    and (product.get("automaticLayoutReadbackRequired") is not True
+                         or product.get("independentCurrentLayoutBaselineConfirmed") is True)
                     and product.get("mixedTiming", {}).get("status") == "OBSERVATIONS_RECORDED"
                     and product.get("independentHomeAfterHost", {}).get("status") == "INDEPENDENT_READBACK_PASS")
         result.update(engine="NOT_RUN", R4ProductPath="MIXED_SELECTION_COMPLETE" if verified else "INCOMPLETE",

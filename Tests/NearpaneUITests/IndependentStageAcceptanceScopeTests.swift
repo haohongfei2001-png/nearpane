@@ -1,5 +1,5 @@
 import Foundation
-import NearpaneCore
+@testable import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
@@ -31,5 +31,71 @@ struct IndependentStageAcceptanceScopeTests {
         var changed = a
         changed["Current Space"] = ["id64": UInt64(4), "type": 0, "uuid": UUID().uuidString]
         #expect(IndependentStageAcceptance.fixtureScope(home: 4, inventory: [changed, b]) == nil)
+    }
+
+    @MainActor private func target() -> IndependentStageAcceptance.Target {
+        let window = IndependentStageAcceptance.Configuration.Window(index: 0, number: 52)
+        let fixture = IndependentStageAcceptance.Configuration.Fixture(directory: "/tmp/fixture", executable: "/tmp/fixture/A",
+            cdhash: nil, pid: 200, birth: 900, windows: [window])
+        return .init(fixture: fixture, window: window, frame: .init(x: 120, y: 386, width: 250, height: 202), home: 12)
+    }
+
+    @MainActor @Test func shutdownUsesTwoStableCurrentFramesWithoutChangingOriginalIdentityOrHome() throws {
+        let target = target(), actual = CGRect(x: 0, y: 31, width: 778, height: 678)
+        let executable = URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath()
+        for space in [UInt64(12), UInt64(14)] {
+            let read = IndependentStageAcceptance.WindowPhysicalRead(birth: 900, executable: executable, expectedExecutable: executable,
+                observed: (pid: 200, frame: actual, visible: space == 12), membership: [space], reverseMembership: [52])
+            let current = try #require(IndependentStageAcceptance.currentLayoutTargets([target], first: [read], second: [read]))
+            #expect(current.count == 1 && current[0].frame == actual && current[0].frame != target.frame)
+            #expect(current[0].key == target.key && current[0].home == 12)
+        }
+    }
+
+    @MainActor @Test func changedOrIncompletePhysicalIdentityCannotBecomeAShutdownFrameBaseline() {
+        let target = target(), actual = CGRect(x: 0, y: 31, width: 778, height: 678)
+        let executable = URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath()
+        func read(birth: UInt64 = 900, pid: Int32 = 200, frame: CGRect? = nil, visible: Bool = true,
+                  spaces: [UInt64] = [12], reverse: [UInt32] = [52], image: URL? = nil) -> IndependentStageAcceptance.WindowPhysicalRead {
+            .init(birth: birth, executable: image ?? executable, expectedExecutable: executable,
+                observed: (pid: pid, frame: frame ?? actual, visible: visible), membership: spaces, reverseMembership: reverse)
+        }
+        let original = read()
+        for changed in [read(birth: 901), read(pid: 201), read(frame: actual.offsetBy(dx: 1, dy: 0)),
+                        read(visible: false), read(spaces: [14]), read(spaces: [12, 14]), read(reverse: []),
+                        read(reverse: [52, 52]), read(image: URL(fileURLWithPath: "/tmp/other"))] {
+            #expect(IndependentStageAcceptance.currentLayoutTargets([target], first: [original], second: [changed]) == nil)
+        }
+        #expect(IndependentStageAcceptance.currentLayoutTargets([target], first: [], second: [original]) == nil)
+        #expect(IndependentStageAcceptance.currentLayoutTargets([target, target], first: [original, original], second: [original, original]) == nil)
+    }
+
+    @MainActor @Test func automaticMeasurementRequiresTheExactCommittedGroupAndItsRealLayout() throws {
+        let target = target(), work = SurfaceRect(x: 0, y: 31, width: 1024, height: 679)
+        let actual = SurfaceRect(x: 0, y: 31, width: 778, height: 678)
+        let member = StageGroupDirectory.Member(id: UUID(), windowHint: target.key, layout: StageGroupWindow.relativeFrame(actual, in: work))
+        let group = StageGroupDirectory.Group(id: UUID(), members: [member], selectedMember: member.id,
+            nativeSpace: first.nativeSpace, needsReorganization: nil, verifiedActive: true, name: nil, needsAutomaticLayout: nil)
+        let display = DisplayObservation(id: first.display.uuidString, frame: .init(width: 1024, height: 768),
+            rotationDegrees: 0, backingScale: 1, usable: work)
+        let expected = try #require(IndependentStageAcceptance.targetsForCommittedLayout([target], group: group,
+            scope: first, display: display, visible: [52]))
+        #expect(expected[0].frame == CGRect(x: 0, y: 31, width: 778, height: 678))
+        #expect(expected[0].key == target.key && expected[0].home == target.home)
+        for kind in 0..<4 {
+            var changed = group
+            switch kind {
+            case 0: changed.verifiedActive = false
+            case 1: changed.needsAutomaticLayout = true
+            case 2: changed.needsReorganization = true
+            default: changed.nativeSpace = UUID()
+            }
+            #expect(IndependentStageAcceptance.targetsForCommittedLayout([target], group: changed,
+                scope: first, display: display, visible: [52]) == nil)
+        }
+        #expect(IndependentStageAcceptance.targetsForCommittedLayout([target], group: group,
+            scope: second, display: display, visible: [52]) == nil)
+        #expect(IndependentStageAcceptance.targetsForCommittedLayout([target], group: group,
+            scope: first, display: display, visible: [52, 54]) == nil)
     }
 }

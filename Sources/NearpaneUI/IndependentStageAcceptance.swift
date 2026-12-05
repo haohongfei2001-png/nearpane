@@ -56,7 +56,7 @@ import Security
         }
     }
 
-    private struct Target: Sendable {
+    struct Target: Sendable {
         let fixture: Configuration.Fixture, window: Configuration.Window, frame: CGRect, home: UInt64
         var key: NativeSpaceWindow { .init(pid: fixture.pid, birth: fixture.birth, number: window.number) }
     }
@@ -65,7 +65,7 @@ import Security
         let input: [UInt32], epoch: UUID, command: Int
         var cleanupFront: OrdinaryProcessImage?
     }
-    private struct WindowPhysicalRead: Sendable {
+    struct WindowPhysicalRead: Sendable {
         let birth: UInt64?, executable: URL?, expectedExecutable: URL
         let observed: (pid: Int32, frame: CGRect, visible: Bool)?
         let membership: [UInt64]?, reverseMembership: [UInt32]?
@@ -242,6 +242,8 @@ import Security
             report["reason"] = "invalidFixtureLayoutMeasurement"; save(); return 2
         }
         report["fixtureLayout"] = fixtureLayout
+        let measuresCurrentLayout = measurement && fixtureLayout == "automatic"
+        if measuresCurrentLayout { report["automaticLayoutReadbackRequired"] = true }
         if fixtureLayout == "naturalSize" { report["automaticTilingValidation"] = "NOT_RUN" }
         // These snapshots bracket the timed input sequence and teardown. Only
         // the independent Controller can certify the original inventory's return.
@@ -392,6 +394,7 @@ import Security
         var actualInputs = 0
         var externalR4ClientConfirmed = false
         var switchLatenciesMS = [Double]()
+        var groupUsableLatenciesMS = [Double]()
         var productPassed = false
         var lastVisibleReturned = false
         var naturalSiblingReturned = false
@@ -640,6 +643,7 @@ import Security
                 }
                 let remaining = max(0, physicalDeadline - ProcessInfo.processInfo.systemUptime)
                 let readings = await waitForState(targets, visible: visible, focus: target, seconds: remaining,
+                    preservingFrames: !measuresCurrentLayout,
                     diagnostic: {
                         report["lastR4SwitchReadback"] = $0
                         // Reuse the existing physical reads. Poll completion is an
@@ -654,13 +658,13 @@ import Security
                 }
                 let latencyMS = (ProcessInfo.processInfo.systemUptime - pressedAt) * 1000
                 switchLatenciesMS.append(latencyMS)
-                record("R4SwitchConfirmed", ["window": target.window.number, "step": phase, "observations": readings,
+                record(measuresCurrentLayout ? "R4VisibilityAndFocusConfirmed" : "R4SwitchConfirmed", ["window": target.window.number, "step": phase, "observations": readings,
                     "selection": selectionGeneration.uuidString,
                     "pressToDoubleReadMS": latencyMS])
                 savePanel(controller.window, to: output.appendingPathComponent("r4-\(actualInputs).png"))
                 feed.changed()
                 try await Task.sleep(for: .milliseconds(120))
-                if requireSettlement {
+                if requireSettlement || measuresCurrentLayout {
                     // A standalone measurement or directory consumer needs the original
                     // job and its retained release work to finish before the next input.
                     // Its deadline still starts at this same physical input.
@@ -687,6 +691,36 @@ import Security
                         "exactMember": selected?.windowHint == target.key, "pressToSettlementMS": (settledAt - pressedAt) * 1000,
                         "originalDeadlineUptime": until])
                     guard settled else { throw Failure(reason: "R4SelectionNotSettled") }
+                    if measuresCurrentLayout {
+                        guard let committed,
+                              let display = feed.snapshot?.displays.first(where: { $0.id == r4Display }),
+                              let expected = targetsForCommittedLayout(targets, group: committed, scope: fixtureScope,
+                                                                       display: display, visible: visible),
+                              let layout = await waitForState(expected, visible: visible, focus: target,
+                                seconds: max(0, until - ProcessInfo.processInfo.systemUptime), requiringStableFrames: true,
+                                additionalProof: {
+                                    let same = navigation.ownershipEpoch == inputEpoch && navigation.generation == selectionGeneration &&
+                                        navigation.finishedActivity(for: selectionGeneration) && navigation.issue == nil &&
+                                        feed.groups.directory.displays.flatMap(\.groups).first(where: { $0.id == group }) == committed
+                                    return (same, ["sameSelectionAndCommittedGroup": same])
+                                }, diagnostic: { observation in
+                                    report["lastR4LayoutReadback"] = observation
+                                    record("R4PhysicalPoll", ["step": phase, "selection": selectionGeneration.uuidString,
+                                        "observation": observation])
+                                }),
+                              let actual = targetsAtReadback(expected, observations: layout),
+                              ProcessInfo.processInfo.systemUptime < until
+                        else { throw Failure(reason: "R4CurrentLayoutUnconfirmed") }
+                        targets = actual
+                        let usableMS = (ProcessInfo.processInfo.systemUptime - pressedAt) * 1000
+                        groupUsableLatenciesMS.append(usableMS)
+                        record("R4SwitchConfirmed", ["window": target.window.number, "step": phase, "observations": layout,
+                            "selection": selectionGeneration.uuidString, "pressToDoubleReadMS": usableMS,
+                            "requiresCommittedLayoutAndTwoStablePhysicalReads": true])
+                        record("R4GroupUsable", ["window": target.window.number, "group": group.uuidString, "step": phase,
+                            "selection": selectionGeneration.uuidString, "observations": layout,
+                            "pressToGroupUsableMS": usableMS, "requiresCommittedLayoutAndTwoStablePhysicalReads": true])
+                    }
                 }
             }
             if productScenario == .nativeSplitHost {
@@ -1402,11 +1436,25 @@ import Security
             let join = IndependentStageGroupEditing.enqueue(.joinCurrent, held: heldB, in: feed, current: live)
             try await join.value()
             let combinedKeys: Set<NativeSpaceWindow> = [targets[0].key, targets[2].key]
-            guard let combined = feed.groups.groups(in: scope).first(where: { Set($0.members.map(\.windowHint)) == combinedKeys }),
-                  let paired = await waitForState(targets, visible: [targets[0].window.number, targets[2].window.number],
-                                                  focus: targets[0], seconds: 8),
+            guard let combined = feed.groups.groups(in: scope).first(where: { Set($0.members.map(\.windowHint)) == combinedKeys })
+            else { throw Failure(reason: "crossAppJoinReadbackFailed") }
+            let pairVisible: Set<UInt32> = [targets[0].window.number, targets[2].window.number]
+            let pairTargets: [Target]? = measuresCurrentLayout ? feed.snapshot?.displays.first(where: { $0.id == r4Display }).flatMap {
+                targetsForCommittedLayout(targets, group: combined, scope: scope, display: $0, visible: pairVisible)
+            } : targets
+            guard let pairTargets,
+                  let paired = await waitForState(pairTargets, visible: pairVisible,
+                                                  focus: targets[0], seconds: 8, requiringStableFrames: measuresCurrentLayout,
+                    additionalProof: {
+                        let same = !measuresCurrentLayout || feed.groups.groups(in: scope).first(where: { $0.id == combined.id }) == combined
+                        return (same, ["sameCommittedGroup": same])
+                    }),
                   let siblingGroup = groupIDs[targets[1].window.number] else {
                 throw Failure(reason: "crossAppJoinReadbackFailed")
+            }
+            if measuresCurrentLayout {
+                guard let actual = targetsAtReadback(pairTargets, observations: paired) else { throw Failure(reason: "crossAppJoinLayoutMissing") }
+                targets = actual
             }
             record("crossAppJoin", ["entry": "IndependentStageGroupEditing.enqueue: production context-menu handler and navigation queue",
                 "group": combined.id.uuidString, "observations": paired, "pointerGestureClaimed": false])
@@ -1724,6 +1772,16 @@ import Security
             _ = await ownerCommand(first, action: "close", nonce: config.nonce, index: 2)
         }
         recordMixedInventory("beforeWorkerReturn")
+        // Automatic layout deliberately changes the launch geometry. Preserve
+        // the last independently measured layout through shutdown, including a
+        // failed selection; its original failure remains recorded above.
+        let shutdownTargets: [Target]? = measuresCurrentLayout ? await captureCurrentLayout(targets) : targets
+        report["shutdownLayoutBaseline"] = ["source": measuresCurrentLayout ? "twoCurrentPhysicalReads" : "originalFixtureFrames",
+            "confirmed": shutdownTargets != nil, "windows": (shutdownTargets ?? []).map {
+                ["number": $0.window.number, "pid": $0.fixture.pid, "birth": $0.fixture.birth, "home": $0.home,
+                 "executable": URL(fileURLWithPath: $0.fixture.executable).resolvingSymlinksInPath().path,
+                 "frame": [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height]] as [String: Any]
+            }]
         let shutdownStarted = ProcessInfo.processInfo.systemUptime
         record("stageWindowShutdownEnter", ["targets": targets.count])
         IndependentStageTrace.record("shutdown-enter", ["targets": targets.count])
@@ -1746,8 +1804,9 @@ import Security
                 report["assistedOriginalNativeReturn"] = ["attempted": true, "acknowledged": recovered, "before": prior]
             }
         }
-        let returned = await waitForState(targets, visible: Set(targets.map { $0.window.number }), focus: nil, seconds: 4,
-            diagnostic: { report["lastShutdownReturnReadback"] = $0 })
+        let returnObservations = await waitForState(shutdownTargets ?? targets, visible: Set(targets.map { $0.window.number }), focus: nil, seconds: 4,
+            requiringStableFrames: measuresCurrentLayout, diagnostic: { report["lastShutdownReturnReadback"] = $0 })
+        let returned = shutdownTargets == nil ? nil : returnObservations
         let physicalReturn: [String: Any] = ["confirmed": returned != nil, "observations": returned ?? []]
         if returned == nil {
             report["shutdownReturnDiagnostics"] = targets.map { shutdownDiagnostic($0, cohort: cohort) }
@@ -1772,8 +1831,13 @@ import Security
                 orderedLatencies[min(orderedLatencies.count - 1, max(0, Int((Double(orderedLatencies.count) * value).rounded(.up)) - 1))]
             }
             let summary: [String: Any] = ["samples": orderedLatencies.count, "p50": percentile(0.5),
-                "p95": percentile(0.95), "max": maximum, "measurement": "R4 press to two matching physical readbacks"]
+                "p95": percentile(0.95), "max": maximum, "measurement": "R4 press to two visibility and exact-focus physical readbacks"]
             report["switchLatencyMS"] = summary
+            if measuresCurrentLayout { report["visibilityAndFocusLatencyMS"] = summary }
+        }
+        if !groupUsableLatenciesMS.isEmpty {
+            report["groupUsableLatencyMS"] = ["samples": groupUsableLatenciesMS,
+                "measurement": "R4 press through committed group and two stable physical layout readbacks"]
         }
         report["cleanup"] = clean
         if switchingMeasured && clean {
@@ -3106,6 +3170,76 @@ import Security
         return nil
     }
 
+    static func targetsForCommittedLayout(_ targets: [Target], group: StageGroupDirectory.Group, scope: StageGroupScope,
+                                          display: DisplayObservation, visible: Set<UInt32>) -> [Target]? {
+        guard group.verifiedActive == true, group.needsReorganization != true, group.needsAutomaticLayout != true,
+              group.nativeSpace == scope.nativeSpace, UUID(uuidString: display.id) == scope.display,
+              let usable = display.usable, usable.geometry.isValid,
+              display.frame.geometry.isValid,
+              Set(group.members.map { $0.windowHint.number }) == visible,
+              Set(group.members.map(\.windowHint)).count == group.members.count,
+              Set(targets.map(\.key)).count == targets.count else { return nil }
+        var result = targets
+        for member in group.members {
+            guard let layout = member.layout, layout.geometry.isValid,
+                  let index = result.firstIndex(where: { $0.key == member.windowHint }) else { return nil }
+            let frame = CGRect(x: display.frame.x + usable.x + layout.x * usable.width,
+                               y: display.frame.y + usable.y + layout.y * usable.height,
+                               width: layout.width * usable.width, height: layout.height * usable.height)
+            let target = result[index]
+            result[index] = .init(fixture: target.fixture, window: target.window, frame: frame, home: target.home)
+        }
+        return result
+    }
+
+    private static func targetsAtReadback(_ targets: [Target], observations: [[String: Any]]) -> [Target]? {
+        guard observations.count == 2, let rows = observations.last?["windows"] as? [[String: Any]],
+              rows.count == targets.count else { return nil }
+        var result = [Target]()
+        for (target, row) in zip(targets, rows) {
+            guard row["number"] as? UInt32 == target.window.number,
+                  row["pid"] as? Int32 == target.fixture.pid, let f = row["frame"] as? [Double], f.count == 4 else {
+                return nil
+            }
+            result.append(.init(fixture: target.fixture, window: target.window,
+                                frame: .init(x: f[0], y: f[1], width: f[2], height: f[3]), home: target.home))
+        }
+        return result
+    }
+
+    nonisolated static func currentLayoutTargets(_ targets: [Target], first: [WindowPhysicalRead], second: [WindowPhysicalRead]) -> [Target]? {
+        guard !targets.isEmpty, first.count == targets.count, second.count == targets.count,
+              Set(targets.map(\.key)).count == targets.count else { return nil }
+        var result = [Target]()
+        for (index, target) in targets.enumerated() {
+            let a = first[index], b = second[index]
+            let expected = URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath()
+            guard a.birth == target.fixture.birth, b.birth == a.birth,
+                  a.executable == expected, b.executable == expected,
+                  a.expectedExecutable == expected, b.expectedExecutable == expected,
+                  let x = a.observed, let y = b.observed, x.pid == target.fixture.pid, y.pid == x.pid,
+                  x.frame == y.frame, x.visible == y.visible,
+                  [x.frame.minX, x.frame.minY, x.frame.width, x.frame.height].allSatisfy(\.isFinite),
+                  x.frame.width > 0, x.frame.height > 0,
+                  let spaces = a.membership, spaces.count == 1, spaces[0] > 0, b.membership == spaces,
+                  a.reverseMembership?.filter({ $0 == target.window.number }).count == 1,
+                  b.reverseMembership?.filter({ $0 == target.window.number }).count == 1 else { return nil }
+            result.append(.init(fixture: target.fixture, window: target.window, frame: y.frame, home: target.home))
+        }
+        return result
+    }
+
+    private static func captureCurrentLayout(_ targets: [Target]) async -> [Target]? {
+        let job = Task.detached(priority: .userInitiated) { () -> [Target]? in
+            let first = readPhysicalState(targets, focus: nil)
+            do { try await Task.sleep(for: .milliseconds(60)) } catch { return nil }
+            guard !Task.isCancelled else { return nil }
+            let second = readPhysicalState(targets, focus: nil)
+            return currentLayoutTargets(targets, first: first.windows, second: second.windows)
+        }
+        return await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
+    }
+
     /// These synchronous WindowServer and AX reads must not occupy the UI actor
     /// whose real navigation and freshness checks this acceptance is measuring.
     /// Only immutable values leave this task; AX objects stay in the reader.
@@ -3153,10 +3287,12 @@ import Security
 
     private static func waitForState(_ targets: [Target], visible: Set<UInt32>?, focus: Target?, seconds: Double,
                                      allAtHome: Bool = false, preservingFrames: Bool = true,
+                                     requiringStableFrames: Bool = false,
                                      additionalProof: (() -> (confirmed: Bool, evidence: [String: Any]))? = nil,
                                      diagnostic: (([String: Any]) -> Void)? = nil) async -> [[String: Any]]? {
         let until = ContinuousClock.now.advanced(by: .milliseconds(Int64(seconds * 1000)))
         var consecutive = [[String: Any]]()
+        var previousFrames: [CGRect]?
         while ContinuousClock.now < until {
             guard !Task.isCancelled else { return nil }
             let frontBefore = focus == nil ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -3195,7 +3331,8 @@ import Security
                     (!preservingFrames || matchingFrame)
                 observations.append(["number": number, "pid": target.fixture.pid, "space": space,
                     "home": target.home, "homeRequired": expectedAtHome, "onScreen": observed.visible,
-                    "visibilityMatched": onScreenMatches, "framePreserved": matchingFrame, "frameRequired": preservingFrames])
+                    "visibilityMatched": onScreenMatches, "framePreserved": matchingFrame, "frameRequired": preservingFrames,
+                    "frame": [Double(observed.frame.minX), Double(observed.frame.minY), Double(observed.frame.width), Double(observed.frame.height)]])
             }
             var focusRead: [String: Any] = ["required": focus != nil]
             if let focus {
@@ -3220,9 +3357,12 @@ import Security
             }
             if let diagnostic { var item = row; item["verified"] = valid; diagnostic(item) }
             if valid {
+                let frames = sample.windows.compactMap { $0.observed?.frame }
+                if requiringStableFrames, previousFrames != frames { consecutive.removeAll() }
+                previousFrames = frames
                 consecutive.append(row)
                 if consecutive.count == 2 { return consecutive }
-            } else { consecutive.removeAll() }
+            } else { consecutive.removeAll(); previousFrames = nil }
             try? await Task.sleep(for: .milliseconds(60))
         }
         return nil

@@ -6,6 +6,36 @@ import statistics
 from selection_timing import number
 
 
+def measurement_home_layout(configuration, product):
+    """Keep original identities/home/inventory; use the pre-exit measured layout."""
+    if product.get("automaticLayoutReadbackRequired") is not True:
+        return configuration
+    try:
+        baseline = product["shutdownLayoutBaseline"]
+        if (product.get("fixtureLayout") != "automatic" or product.get("productScenario") != "mixedSelection"
+                or product.get("nonce") != configuration["nonce"] or configuration["mode"] != "home"
+                or baseline["confirmed"] is not True or baseline["source"] != "twoCurrentPhysicalReads"):
+            return None
+        rows = baseline["windows"]
+        originals = configuration["windows"]
+        keys = lambda r: (r["pid"], r["birth"], r["number"], r["executable"])
+        measured = {keys(r): r for r in rows}
+        if len(rows) != len(measured) or len(rows) != len(originals) or set(measured) != {keys(r) for r in originals}:
+            return None
+        windows = []
+        for original in originals:
+            current = measured[keys(original)]
+            frame = current["frame"]
+            if (current["home"] != original["home"] or original["expectedSpace"] != original["home"]
+                    or original["expectedOnScreen"] is not True or len(frame) != 4 or frame[2] <= 0 or frame[3] <= 0
+                    or any(type(v) not in (int, float) or not math.isfinite(v) for v in frame)):
+                return None
+            windows.append(dict(original, frame=list(frame)))
+        return dict(configuration, windows=windows)
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+
+
 def summarize_mixed(product, timing, baseline, cycles):
     out = {"status": "INCOMPLETE", "samples": [], "qualificationGranted": False,
            "threeOrMoreMembers": "NOT_RUN", "cycles": cycles,
