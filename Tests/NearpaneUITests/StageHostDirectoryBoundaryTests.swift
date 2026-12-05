@@ -1,3 +1,4 @@
+import ApplicationServices
 import Foundation
 import NearpaneCore
 import NearpaneOrdinaryWindowRuntime
@@ -417,7 +418,7 @@ import Testing
             observations[key] = .init(
                 id: .init(pid: key.pid, launch: key.birth + (change == "otherBirth" && key == other ? 1 : 0),
                           number: key.number + (change == "otherNumber" && key == other ? 1 : 0)),
-                frame: actualFrame,
+                element: AXUIElementCreateApplication(key.pid), frame: actualFrame,
                 membership: key == hidden ? (change == "hiddenMembership" ? 61 : 60) : 4,
                 onscreen: state.visibility == .visible || (change == "hiddenOnscreen" && key == hidden),
                 minimized: change == "minimized" && key == other, focus: change == "focus" ? other : focus)
