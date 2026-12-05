@@ -542,7 +542,12 @@ import Testing
         let readbacks = fixture.writtenReadbackIntents.count - reads
         let journal = try readJournal(profile), distinctPosts = Set(finalPosts).count
         #expect(nativeWrites == [4, 3] && readbacks == (payload == "confirmed" ? 1 : 2))
-        #expect(finalPosts.count == 2 && distinctPosts == 2 && fixture.healthCalls == health + 2)
+        // The fixture has no final-minimization receiver: keep both independent
+        // post-HIDE observations and the existing third fresh fallback read.
+        let finalPostCount = finalPosts.count, healthDelta = fixture.healthCalls - health
+        #expect(finalPostCount == 3)
+        #expect(distinctPosts == 3)
+        #expect(healthDelta == 2)
         #expect(journal.pending == nil && fixture.metadataActive.isEmpty)
         #expect(store.activeGroup(in: fixture.scope) == groups[1].id && fixture.focus == groups[1].members[0].windowHint)
         fixture.beforeRead = nil
