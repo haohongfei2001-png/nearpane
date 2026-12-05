@@ -123,6 +123,7 @@ struct Reader {
             }
         }
         var seen = Set<UInt32>(), owners = [Int32: OwnerClassification](), processes = [Int32: ProcessIdentity]()
+        let applications = overview ? ApplicationCensus(applications: { NSWorkspace.shared.runningApplications }) : nil
         var missingOwners = [MissingOwnerRead]()
         var missingRows = [(Int32, UInt32, [String: Any])]()
         result.census?.expandedRows = list.count
@@ -169,7 +170,10 @@ struct Reader {
             } else {
                 if owners[pid] == nil {
                     let opening = overview ? OwnerProcessRead.read(pid) : nil
-                    let app = NSRunningApplication(processIdentifier: pid)
+                    let app: NSRunningApplication?
+                    if let opening {
+                        app = applications?.application(for: opening, direct: { NSRunningApplication(processIdentifier: $0) })
+                    } else { app = NSRunningApplication(processIdentifier: pid) }
                     let owner = OwnerClassification(app, overview: overview)
                     owners[pid] = owner
                     if overview, openingList == nil, owner.kind == .accepted, let app {

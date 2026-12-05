@@ -41,8 +41,36 @@ extension Reader {
         var identity: ProcessIdentity { .init(pid: queriedPID, launchEpochMicroseconds: liveBirth) }
     }
 
-    // Values for one CG census only. The closing census starts with a new
-    // map, fresh per-PID lookups and independent kernel incarnation reads.
+    /// One atomic AppKit roster per CG census avoids a series of independently
+    /// failing PID constructors. The roster is metadata, not proof that a PID
+    /// still exists: every result needs the original live kernel incarnation
+    /// on both sides. A new app absent from this run-loop roster still gets its
+    /// own direct lookup; duplicate or terminated entries cannot fall through.
+    struct ApplicationCensus<Application: OverviewApplicationOwner> {
+        private let byPID: [Int32: [Application]]
+
+        init(applications: () -> [Application]) {
+            byPID = Dictionary(grouping: applications(), by: \.processIdentifier)
+        }
+
+        func application(for opening: OwnerProcessRead,
+                         direct: (Int32) -> Application?,
+                         process: (Int32) -> OwnerProcessRead = OwnerProcessRead.read) -> Application? {
+            guard opening.liveBirth != nil else { return nil }
+            let pid = opening.queriedPID
+            let app: Application?
+            if let matches = byPID[pid] {
+                guard matches.count == 1 else { return nil }
+                app = matches.first
+            } else { app = direct(pid) }
+            guard let app, app.processIdentifier == pid, !app.isTerminated,
+                  Reader.sameLiveOwner(opening, process(pid)), !app.isTerminated else { return nil }
+            return app
+        }
+    }
+
+    // Values for one CG census only. The closing census starts with its own
+    // AppKit roster and independent kernel incarnation reads.
     struct OwnerClassification {
         enum Kind: String { case accepted, unavailable, nonregular, missingBundle, excludedBundle }
         let kind: Kind
@@ -177,8 +205,8 @@ extension Reader {
     func traceMissingOwners(_ rows: [MissingOwnerRead], boundary: String, retried: Bool, resolved: Bool) {
         struct Trace: Encodable {
             let event = "desktopOverviewOwnerLookupLoss"
-            let initialCall = "NSRunningApplication(processIdentifier:)"
-            let initialResult = "nil"
+            let initialCall = "NSWorkspace.runningApplications; direct PID lookup only for absent entries"
+            let initialResult = "noUniqueLiveApplication"
             let systemErrorAvailableFromAppKit = false
             let readSession: UUID, requestRevision: UInt64, boundary: String
             let checkedMissingPIDs: Int, truncated: Bool, retryEligible: Bool, recoveredWholeCohort: Bool

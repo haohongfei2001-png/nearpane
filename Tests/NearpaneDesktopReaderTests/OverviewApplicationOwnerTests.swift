@@ -21,6 +21,82 @@ import WindowGeometryCore
               systemErrno: birth == nil ? EACCES : nil, reportedPID: birth == nil ? nil : UInt32(pid), status: status, birth: birth)
     }
 
+    @Test func eachCensusKeepsLiveOwnersWhenPIDLookupsFailWithoutBorrowingAnOpaqueOwner() {
+        let originals = (120..<136).map { pid in let app = App(); app.processIdentifier = Int32(pid); return app }
+        var rosters = 0, directReads = 0, closingKernelReads = 0
+        for _ in 0..<2 {
+            let census = Reader.ApplicationCensus(applications: { rosters += 1; return originals })
+            var accepted = Set<Int32>()
+            for pid in originals.map(\.processIdentifier) + [999] {
+                let observed = census.application(for: process(pid), direct: { queried in
+                    directReads += 1; #expect(queried == 999); return nil
+                }, process: { queried in
+                    closingKernelReads += 1; return self.process(queried)
+                })
+                if Reader.OwnerClassification(observed).kind == .accepted { accepted.insert(pid) }
+            }
+            #expect(accepted == Set(originals.map(\.processIdentifier)))
+        }
+        #expect(rosters == 2 && directReads == 2 && closingKernelReads == 32)
+    }
+
+    @Test func anApplicationNewToTheRunLoopRosterStillGetsItsOwnLiveLookup() {
+        let pid = app.processIdentifier
+        let census = Reader.ApplicationCensus(applications: { [App]() })
+        var directReads = 0, closingKernelReads = 0
+        let observed = census.application(for: process(pid), direct: { queried in
+            directReads += 1; #expect(queried == pid); return self.app
+        }, process: { queried in
+            closingKernelReads += 1; return self.process(queried)
+        })
+        #expect(observed === app && directReads == 1 && closingKernelReads == 1)
+    }
+
+    @Test func theClosingCensusDoesNotReuseAnOpeningApplicationThatHasDisappeared() {
+        let pid = app.processIdentifier
+        let opening = Reader.ApplicationCensus(applications: { [self.app] })
+        let closing = Reader.ApplicationCensus(applications: { [App]() })
+        let first = opening.application(for: process(pid), direct: { _ in nil }, process: { self.process($0) })
+        let last = closing.application(for: process(pid), direct: { _ in nil }, process: { self.process($0) })
+        #expect(first === app && last == nil)
+    }
+
+    @Test(arguments: ["openingKernelMissing", "closingKernelMissing", "birthChanged", "zombie", "duplicate", "terminated", "terminatedDuringRead", "wrongPID", "wrongDirectPID"])
+    func aBatchEntryCannotSubstituteForAUniqueLiveOriginal(_ defect: String) {
+        let pid = app.processIdentifier
+        let census = Reader.ApplicationCensus(applications: {
+            defect == "wrongDirectPID" ? [] : (defect == "duplicate" ? [self.app, self.app] : [self.app])
+        })
+        if defect == "terminated" { app.isTerminated = true }
+        if defect == "wrongPID" || defect == "wrongDirectPID" { app.processIdentifier += 1 }
+        let opening = process(pid, defect == "openingKernelMissing" ? nil : 123)
+        let observed = census.application(for: opening, direct: { _ in self.app }, process: { queried in
+            if defect == "terminatedDuringRead" { self.app.isTerminated = true }
+            return self.process(queried, defect == "closingKernelMissing" ? nil : (defect == "birthChanged" ? 124 : 123),
+                                status: defect == "zombie" ? UInt32(SZOMB) : 2)
+        })
+        #expect(observed == nil)
+    }
+
+    @Test(arguments: ["accessory", "missingBundle", "excludedBundle", "hidden"])
+    func batchMetadataKeepsOrdinaryApplicationClassification(_ change: String) {
+        switch change {
+        case "accessory": app.activationPolicy = .accessory
+        case "missingBundle": app.bundleIdentifier = nil
+        case "excludedBundle": app.bundleIdentifier = "com.holdsnow.nearpane.alpha"
+        default: app.isHidden = true
+        }
+        let census = Reader.ApplicationCensus(applications: { [self.app] })
+        let observed = census.application(for: process(app.processIdentifier), direct: { _ in
+            Issue.record("A present census entry must not construct another PID object"); return nil
+        }, process: { self.process($0) })
+        let classification = Reader.OwnerClassification(observed)
+        let expected: Reader.OwnerClassification.Kind = change == "accessory" ? .nonregular :
+            (change == "missingBundle" ? .missingBundle : (change == "excludedBundle" ? .excludedBundle : .accepted))
+        #expect(classification.kind == expected)
+        #expect(classification.unhidden == (change != "hidden"))
+    }
+
     @Test func twoEmptyRostersWithAnyUnresolvedLookupCollapseStayIncomplete() {
         let complete = Reader.List()
         var incomplete = Reader.List()
