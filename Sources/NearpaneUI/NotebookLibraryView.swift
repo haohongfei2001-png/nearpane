@@ -215,7 +215,10 @@ struct NotebookLibraryView: View {
 
                 NotebookTextEditor(
                     text: Binding(get: { notebook.record(block.id)?.body ?? "" },
-                                  set: { _ = notebook.updateRecord(block.id, body: $0) }),
+                                  set: {
+                                      if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0) }
+                                      else { _ = notebook.updateRecord(block.id, body: $0) }
+                                  }),
                     identifier: "notebook-task-editor-" + block.id.uuidString,
                     fontSize: 14, foreground: SidebarTextColor.primary)
                     .frame(height: max(30, min(100, SidebarNotebook.taskRowHeight(block.body, width: width - 40))))

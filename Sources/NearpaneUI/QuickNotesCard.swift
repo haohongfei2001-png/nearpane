@@ -212,7 +212,10 @@ struct QuickNotesCard: View {
             let editorWidth = max(120, width - 2 * QuickNotesMetrics.inset)
             NotebookTextEditor(
                 text: Binding(get: { notebook.record(block.id)?.body ?? "" },
-                              set: { _ = notebook.updateRecord(block.id, body: $0) }),
+                              set: {
+                                  if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0) }
+                                  else { _ = notebook.updateRecord(block.id, body: $0) }
+                              }),
                 identifier: block.id == currentBlockID ? "quick-notes-editor" : "quick-notes-editor-" + block.id.uuidString,
                 fontSize: QuickNotesMetrics.bodySize,
                 lineSpacing: QuickNotesMetrics.bodySpacing,
