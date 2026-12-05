@@ -2460,6 +2460,22 @@ import NearpaneOrdinaryWindowRuntime
         return true
     }
 
+    /// An AX creation notice is not admission: its unowned receiver may already
+    /// have disappeared or never become an ordinary window. Only this initial
+    /// read may be deferred. The caller must still prove the complete original
+    /// group, and failures in the full candidate observations or commit propagate.
+    static func consumeCandidateArrival<Receiver>(receiver: () throws -> Receiver?,
+        record: (Receiver) async throws -> Bool) async throws -> Bool {
+        let candidate: Receiver?
+        do { candidate = try receiver() }
+        catch {
+            IndependentStageTrace.record("created-window-candidate-unavailable", ["reason": String(reflecting: error)])
+            return false
+        }
+        guard let candidate else { return false }
+        return try await record(candidate)
+    }
+
     /// Called only from the idle read lane. Provisional reads cannot authorize or publish a target.
     func consumeArrival(in store: StageGroupStore, owner: StageEngineOwner, current: @MainActor () -> Bool) async throws -> Bool {
         discardDirectoryBoundary()
@@ -2469,9 +2485,12 @@ import NearpaneOrdinaryWindowRuntime
                (0...5).contains(ProcessInfo.processInfo.systemUptime - event.notice.received),
                Self.retainsArrivalBaseline(event.baseline, latest: lastSample, in: store, generation: generation),
                bindings[event.baseline.source]?.monitor === event.source {
-                let receiver = try event.source.createdWindow(original: event.notice.element, number: event.notice.key.number)
-                if try await recordArrival(receiver, since: event.baseline, in: store, owner: owner,
-                    current: { current() && event.current() }) { return true }
+                if try await Self.consumeCandidateArrival(receiver: {
+                    try event.source.createdWindow(original: event.notice.element, number: event.notice.key.number)
+                }, record: { receiver in
+                    try await recordArrival(receiver, since: event.baseline, in: store, owner: owner,
+                        current: { current() && event.current() })
+                }) { return true }
             }
         }
         guard let watch = arrivalWatch, current(), owner.generation == generation,
@@ -2481,11 +2500,12 @@ import NearpaneOrdinaryWindowRuntime
               authorizedLifetimes[watch.source] == source.lifetime else { return false }
         let baseline = watch.baseline
         let epoch = arrivalEpoch
-        guard let monitor = try watch.monitor.nextCreation(watch.token) else { return false }
-        guard current(), epoch == arrivalEpoch,
-              monitor.id.pid == watch.source.pid, monitor.id.launch == watch.source.birth else { throw StageSwitchError.ownership }
-        return try await recordArrival(monitor, since: baseline, in: store, owner: owner,
-                                       current: { current() && epoch == self.arrivalEpoch })
+        return try await Self.consumeCandidateArrival(receiver: { try watch.monitor.nextCreation(watch.token) }, record: { monitor in
+            guard current(), epoch == arrivalEpoch,
+                  monitor.id.pid == watch.source.pid, monitor.id.launch == watch.source.birth else { throw StageSwitchError.ownership }
+            return try await recordArrival(monitor, since: baseline, in: store, owner: owner,
+                                           current: { current() && epoch == self.arrivalEpoch })
+        })
     }
 
     private func recordArrival(_ monitor: StageHostWindow, since baseline: StageGroupStore.ArrivalBaseline,

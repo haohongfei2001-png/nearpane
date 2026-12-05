@@ -165,8 +165,42 @@ import Testing
                 .init(window: created, lifetime: UUID(), frame: frame, visibility: .visible))
     }
 
+    @Test(arguments: ["absent", "ownership", "incomplete"])
+    func anUnqualifiedCreationCannotAdmitOrReleaseTheOriginalGroup(_ failure: String) async throws {
+        let context = try watchedArrival(), original = context.store.directory
+        var candidateReads = 0, arrivalProofs = 0
+        let admitted = try await StageWindowEngineWitness.consumeCandidateArrival(receiver: { () throws -> StageWindowState? in
+            candidateReads += 1
+            switch failure {
+            case "ownership": throw StageSwitchError.ownership
+            case "incomplete": throw StageSwitchError.incomplete
+            default: return nil
+            }
+        }, record: { candidate in
+            arrivalProofs += 1
+            Issue.record("An unqualified AX creation cannot reach group admission")
+            return candidate.window == context.created.window
+        })
+        #expect(!admitted && candidateReads == 1 && arrivalProofs == 0)
+        #expect(context.store.directory == original)
+        #expect(context.store.activeGroup(in: context.baseline.sample.scope) == context.baseline.group)
+        // Returning false supplies no original-window evidence. The idle caller
+        // must still execute its full physical read; even the same ownership
+        // error there remains a real failure, not another ignored creation.
+        var originalReads = 0, caught: StageSwitchError?
+        do {
+            _ = try await StageWindowEngineHost.readIdleGroup(scope: context.baseline.sample.scope,
+                current: { true }, retains: { _ in false }, readDirectory: { nil }, read: {
+                    originalReads += 1
+                    throw StageSwitchError.ownership
+                })
+        } catch { caught = error as? StageSwitchError }
+        #expect(originalReads == 1 && caught == .ownership)
+        #expect(context.store.directory == original)
+    }
+
     @Test(arguments: ["source-newWorkspace", "created-newWorkspace", "source-joinExisting", "created-joinExisting"])
-    func originalArrivalBaselineSurvivesACompleteReadWithTheNewWindowsFocus(_ choice: String) throws {
+    func originalArrivalBaselineSurvivesACompleteReadWithTheNewWindowsFocus(_ choice: String) async throws {
         let context = try watchedArrival(), store = context.store, baseline = context.baseline
         let original = baseline.sample, target = context.created, scope = original.scope
         let focus = choice.hasPrefix("created") ? target.window : baseline.source
@@ -189,8 +223,12 @@ import Testing
         var observed = original.windows
         observed[target.window] = target
         let placement: NewWindowPlacement = choice.hasSuffix("joinExisting") ? .joinExisting : .newWorkspace
-        try store.recordCreatedWindow(target.window, since: baseline,
-            first: sample(3, observed), second: sample(4, observed), placement: placement)
+        let admitted = try await StageWindowEngineWitness.consumeCandidateArrival(receiver: { target }, record: { candidate in
+            try store.recordCreatedWindow(candidate.window, since: baseline,
+                first: sample(3, observed), second: sample(4, observed), placement: placement)
+            return true
+        })
+        #expect(admitted)
         let groups = store.groups(in: scope)
         let destination = try #require(groups.first { $0.members.contains { $0.windowHint == target.window } })
         #expect(destination.needsAutomaticLayout == true)
@@ -290,7 +328,7 @@ import Testing
     }
 
     @Test(arguments: ["background", "focusChanged", "homeChanged", "originalChanged"])
-    func anObservedCreationCannotStealFocusOrSkipTheOriginalRosterProof(_ change: String) throws {
+    func anObservedCreationCannotStealFocusOrSkipTheOriginalRosterProof(_ change: String) async throws {
         let context = try directlyFocusedCreation(), baseline = context.baseline, before = baseline.sample
         var windows = before.windows; windows[context.created.window] = context.created
         if change == "originalChanged" { windows[baseline.source]?.frame.x += 1 }
@@ -301,10 +339,15 @@ import Testing
             workArea: before.workArea, windows: windows, focus: change == "focusChanged" ? before.focus : focus,
             nativeID: change == "homeChanged" ? 6 : before.nativeID)
         let directory = context.store.directory
-        #expect(throws: StageGroupError.staleBinding) {
-            try context.store.recordCreatedWindow(context.created.window, since: baseline, first: first, second: second,
-                                                 placement: .joinExisting)
-        }
+        var rejected = false
+        do {
+            _ = try await StageWindowEngineWitness.consumeCandidateArrival(receiver: { context.created }, record: { candidate in
+                try context.store.recordCreatedWindow(candidate.window, since: baseline, first: first, second: second,
+                                                     placement: .joinExisting)
+                return true
+            })
+        } catch StageGroupError.staleBinding { rejected = true }
+        #expect(rejected)
         #expect(context.store.directory == directory)
     }
 
