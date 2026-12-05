@@ -1008,10 +1008,13 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     if cancel_split:
         env["NEARPANE_SPLIT_CANCEL_FIXTURE"] = nonce
         config["nativeSplitCancelFixture"] = nonce
-    if host_split:
+    if host_split or product_scenario == "full":
         config["trackOriginalSplitMenus"] = True
         env["NEARPANE_SPLIT_TRACK_WINDOW_MENU"] = "1"
+    if host_split:
         env["NEARPANE_SPLIT_BOUNDARY_DIAGNOSTIC"] = "1"
+    elif product_scenario == "full":
+        env.pop("NEARPANE_SPLIT_BOUNDARY_DIAGNOSTIC", None)
     if split_control:
         config["nativeSplitControl"] = True
         if native_split_pairs is not None:

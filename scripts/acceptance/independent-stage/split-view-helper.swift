@@ -962,8 +962,44 @@ private final class OriginalPanelObservation: @unchecked Sendable {
         if r.operation == "pair" { return blocked("independentFixtureRequestedCancel") }
     }
     let needsDivider = r.operation == "pair" && r.originalTile != nil
-    let firstDivider = needsDivider ? pairDivider("openingDivider") : nil
-    let match = readPicker()
+    var firstDivider = needsDivider ? pairDivider("openingDivider") : nil
+    var match = readPicker()
+    if needsDivider, match.reason == "pickerNativeHalfPresentationUnverified", let tile = r.originalTile {
+        // Returning the companions and presenting their native picker thumbnails
+        // are separate observations. Wait only for this known presentation transition.
+        let deadline = tile.began + 7
+        func originalPickerContext() -> Bool {
+            guard tile.began.isFinite, tile.began <= ProcessInfo.processInfo.systemUptime,
+                  tile.nonce == r.nonce, tile.fixturePID == r.fixturePID, tile.fixtureBirth == r.fixtureBirth,
+                  tile.numbers == r.numbers, tile.home == r.home, tile.input == counters,
+                  r.nativeSpace == split, beforeInput(), NSScreen.screens.count == 1,
+                  NSScreen.screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 == display,
+                  CGDisplayBounds(display) == screenFrame,
+                  let fresh = Catalog.read(), fresh.current == r.home, fresh.kinds[r.home] == 0,
+                  fresh.displayUUID == tile.display, fresh.ordinaryUUID == tile.homeUUID, fresh.kinds[split] == 4,
+                  originalSourceSplit() == split, membership(r.numbers[1], r.home),
+                  window(r, index: 1, root: root).map({ CFEqual($0, target) }) == true,
+                  value(target, "AXFullScreen") as? Bool == false,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == front,
+                  owners.allSatisfy({ (try? $0.verify()) != nil }) else { return false }
+            return true
+        }
+        while match.press == nil, match.click == nil, match.reason == "pickerNativeHalfPresentationUnverified",
+              ProcessInfo.processInfo.systemUptime < deadline {
+            guard originalPickerContext() else { return blocked("originalPickerChangedDuringPresentation") }
+            do { try await Task.sleep(for: .milliseconds(50)) }
+            catch { return blocked("originalPickerPresentationWaitCancelled") }
+            guard originalPickerContext() else { return blocked("originalPickerChangedDuringPresentation") }
+            if ProcessInfo.processInfo.systemUptime >= deadline { break }
+            match = readPicker()
+        }
+        guard originalPickerContext() else { return blocked("originalPickerChangedDuringPresentation") }
+        if match.press != nil || match.click != nil {
+            // Keep both divider reads and the final picker read around the actual input.
+            firstDivider = pairDivider("openingDivider")
+            match = readPicker()
+        }
+    }
     result["route"] = match.route; result["pickerEvidence"] = match.evidence
     result["labelMatches"] = match.labelled
     if r.operation == "cancelPicker", match.reason == "pickerNativeHalfPresentationUnverified",
