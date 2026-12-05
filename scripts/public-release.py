@@ -881,17 +881,17 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     require(upgrade_from is None or R4, "A predecessor upgrade source belongs only to the R4 successor")
     prior_catalog, prior_pin = read_predecessor(upgrade_from) if upgrade_from else (None, None)
     release_inventory = None
-    pin = None
+    qualification_pin_data = None
     if R4:
         require(identity == "-" or qualification_pin, "Developer ID R4 requires an independent qualification public key and preallocated evidence ID")
         if qualification_pin:
             require(qualification_pin.is_file() and qualification_pin.stat().st_size <= 4096, "Invalid R4 pin file")
-            pin = validate_pin(json.loads(qualification_pin.read_bytes()))
+            qualification_pin_data = validate_pin(json.loads(qualification_pin.read_bytes()))
     require(not (reuse_riftlet_from and reuse_modules_from), "Choose only one module reuse input")
-    pin = published_modules_pin()
-    require(reuse_modules_from is None or pin is not None,
+    published_module_pin = published_modules_pin()
+    require(reuse_modules_from is None or published_module_pin is not None,
             "Frozen modules belong to a different host build/tag")
-    require(identity == "-" or pin is None or reuse_modules_from is not None,
+    require(identity == "-" or published_module_pin is None or reuse_modules_from is not None,
             "Published modules require --reuse-modules-from with the original signed candidate")
     require(reuse_riftlet_from is None or requires_published_riftlet(),
             "No frozen Riftlet resource is registered for this build/tag; another tag's seal cannot be reused")
@@ -951,8 +951,8 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     if prior_catalog:
         (resources / "UpgradeModules/PredecessorOfficialModules.json").write_bytes(prior_catalog)
         metadata["NearpaneR4Predecessor"] = prior_pin
-    if pin:
-        metadata[R4_PIN_KEY] = pin
+    if qualification_pin_data:
+        metadata[R4_PIN_KEY] = qualification_pin_data
     write_plist(app / "Contents/Info.plist", metadata)
     (resources / "Release").mkdir()
     if release_inventory:
@@ -985,6 +985,9 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     # Seal the pinned updater services before the enclosing automatic-update Host.
     for relative, identifier in signing.gate.update_runtime.COMPONENTS:
         seal(app / relative, identifier)
+    require(not (R4 and distribution) or (qualification_pin_data is not None
+            and info(app).get(R4_PIN_KEY) == qualification_pin_data),
+            "R4 qualification public key changed or disappeared before Host signing")
     seal(app, HOST_ID, PUBLIC_ENTITLEMENTS)
     verification = verify_app(app, distribution=distribution)
     require(source_state() == (revision, state), "Source changed while creating the candidate")

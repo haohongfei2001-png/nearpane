@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import sys
 import subprocess
 import tempfile
@@ -244,6 +245,65 @@ class SuccessorTests(unittest.TestCase):
                         {**pin, "publicKeyDER": base64.b64encode(header + bytes(64)).decode()}):
             with self.assertRaises(ValueError):
                 release.validate_pin(invalid)
+
+    def test_prepare_keeps_qualification_pin_separate_and_checks_it_before_host_signing(self):
+        # Public SEC 2 generator, never a release authority or private key.
+        der = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004"
+                            "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+                            "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5")
+        pin = {"evidenceID": str(uuid.uuid4()).upper(), "publicKeyDER": base64.b64encode(der).decode()}
+        class HostSigningReached(Exception):
+            pass
+        for remove_pin in (False, True):
+            with self.subTest(remove_pin=remove_pin), tempfile.TemporaryDirectory() as temporary:
+                source, output = Path(temporary)/"Nearpane.app", Path(temporary)/"candidate"
+                helpers = source/"Contents/Helpers"
+                helpers.mkdir(parents=True)
+                (source/"Contents/Resources").mkdir()
+                metadata = dict(NearpaneStageEngineSourceRevision="a"*40, NearpaneStageEngineSourceState="clean",
+                                NearpaneAutomationSHA256={})
+                for name in ("NearpaneDesktopReader", "NearpaneOrdinaryWindowController", "NearpaneAutomation",
+                             *(name for name, _ in release.R4_HOST_HELPERS)):
+                    path = helpers/name
+                    path.write_bytes(b"test-only helper")
+                    if name != "NearpaneAutomation":
+                        metadata[name+"SHA256"] = release.sha(path)
+                release.write_plist(source/"Contents/Info.plist", metadata)
+                pin_file = Path(temporary)/"public-pin.json"
+                pin_file.write_text(json.dumps(pin))
+                original_write = release.write_plist
+                signed_hosts = []
+                def write(path, value):
+                    value = dict(value)
+                    if remove_pin:
+                        value.pop(release.R4_PIN_KEY, None)
+                    original_write(path, value)
+                def command(*args):
+                    if args[0] == "/usr/bin/ditto":
+                        shutil.copytree(args[-2], args[-1])
+                    return ""
+                def seal(path, *args):
+                    if path == output/"Nearpane.app":
+                        signed_hosts.append(path)
+                        self.assertEqual(release.info(path)[release.R4_PIN_KEY], pin)
+                        raise HostSigningReached()
+                with patch.object(release.sys, "platform", "darwin"), \
+                     patch.object(release, "cmd", side_effect=command), \
+                     patch.object(release, "source_state", return_value=("a"*40, "clean")), \
+                     patch.object(release, "signer", return_value=(seal, True)), \
+                     patch.object(release, "make_modules", return_value={"modules":[]}), \
+                     patch.object(release, "bundle_signature"), patch.object(release, "write_plist", side_effect=write), \
+                     patch.object(release.signing.gate.update_runtime, "validate_configuration"), \
+                     patch.object(release.release_versions, "freeze_inventory", return_value={}), \
+                     patch.object(release.release_versions, "verify_predecessor"):
+                    if remove_pin:
+                        with self.assertRaisesRegex(ValueError, "before Host signing"):
+                            release.prepare(source, output, "installed-product", qualification_pin=pin_file)
+                        self.assertEqual(signed_hosts, [])
+                    else:
+                        with self.assertRaises(HostSigningReached):
+                            release.prepare(source, output, "installed-product", qualification_pin=pin_file)
+                        self.assertEqual(len(signed_hosts), 1)
 
     def test_predecessor_seals_follow_actual_host_and_reject_module_or_track_substitution(self):
         with patch.object(release, "BUILD", 119):
