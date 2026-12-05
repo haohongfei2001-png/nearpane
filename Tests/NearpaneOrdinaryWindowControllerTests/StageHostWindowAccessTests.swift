@@ -11,21 +11,23 @@ private final class OriginalApplicationLookup: OrdinaryApplicationReference {
     let executableURL: URL? = URL(fileURLWithPath: "/ordinary.app/Contents/MacOS/ordinary")
     let bundleIdentifier: String? = "net.example.ordinary"
     let activationPolicy: NSApplication.ActivationPolicy = .regular
-    let isTerminated = false
-    init(pid: pid_t) { processIdentifier = pid }
+    let isTerminated: Bool
+    init(pid: pid_t, terminated: Bool = false) { processIdentifier = pid; isTerminated = terminated }
 }
 
 @MainActor struct StageHostWindowAccessTests {
     @Test func aPresentOriginalApplicationDoesNotAddKernelProbesOrRepeatTheLookup() throws {
         let key = NativeSpaceWindow(pid: 101, birth: 200, number: 75), app = OriginalApplicationLookup(pid: 101)
-        var lookups = 0, probes = 0, retries = 0
+        var lookups = 0, probes = 0, retries = 0, censuses = 0
         let observed = try StageHostAccess.originalApplication(key, find: { pid in
             #expect(pid == key.pid); lookups += 1; return app
+        }, applications: {
+            censuses += 1; return []
         }, kernel: { _ in
             probes += 1
             throw StageSwitchError.unavailable
         }, retrying: { retries += 1 })
-        #expect(observed === app && lookups == 1 && probes == 0 && retries == 0)
+        #expect(observed === app && lookups == 1 && probes == 0 && retries == 0 && censuses == 0)
     }
 
     @Test func oneMissingApplicationLookupCanRecoverOnlyAcrossTheSameKernelImage() throws {
@@ -36,6 +38,8 @@ private final class OriginalApplicationLookup: OrdinaryApplicationReference {
             #expect(pid == key.pid)
             let first = events.isEmpty; events.append("lookup")
             return first ? nil : app
+        }, applications: {
+            events.append("census"); return []
         }, kernel: { pid in
             #expect(pid == key.pid); events.append("kernel"); return image
         }, retrying: { events.append("retry") })
@@ -46,11 +50,14 @@ private final class OriginalApplicationLookup: OrdinaryApplicationReference {
     func missingApplicationRetryNeverAcceptsAbsentOrChangedOriginals(_ change: String) {
         let key = NativeSpaceWindow(pid: 101, birth: 200, number: 75)
         let app = OriginalApplicationLookup(pid: change == "wrongPID" ? 102 : 101)
-        var lookups = 0, probes = 0
+        var lookups = 0, probes = 0, censuses = 0
+        var diagnostics = [String]()
         do {
             _ = try StageHostAccess.originalApplication(key, find: { _ in
                 lookups += 1
                 return lookups == 1 || change == "missing" ? nil : app
+            }, applications: {
+                censuses += 1; return []
             }, kernel: { _ in
                 probes += 1
                 return OrdinaryProcessImage(pid: probes == 2 && change == "changedPID" ? 102 : 101,
@@ -58,13 +65,73 @@ private final class OriginalApplicationLookup: OrdinaryApplicationReference {
                     executable: probes == 2 && change == "changedPath" ? URL(fileURLWithPath: "/other.app/Contents/MacOS/other") : app.executableURL!,
                     device: probes == 2 && change == "changedDevice" ? 3 : 1,
                     inode: probes == 2 && change == "changedInode" ? 3 : 2)
-            })
+            }, diagnostic: { diagnostics.append($0) })
             Issue.record("An absent or changed original application was accepted: \(change)")
         } catch {
             #expect((error as? StageSwitchError) == .ownership)
         }
         #expect(lookups == (change == "oldBirth" ? 1 : 2))
-        #expect(probes == (["missing", "wrongPID", "oldBirth"].contains(change) ? 1 : 2))
+        #expect(probes == (["wrongPID", "oldBirth"].contains(change) ? 1 : 2))
+        #expect(censuses == (change == "missing" ? 1 : 0))
+        let expected = change == "missing" ? "application-census-missing" :
+            change == "wrongPID" ? "application-retry-pid-mismatch" :
+            change == "oldBirth" ? "application-original-kernel-mismatch" : "application-retry-kernel-mismatch"
+        #expect(diagnostics.last == expected)
+        #expect(diagnostics.contains("application-retry-missing") == (change == "missing"))
+    }
+
+    @Test func aMissingPIDLookupCanUseOneUniqueCensusApplicationAcrossTheOriginalKernelImage() throws {
+        let key = NativeSpaceWindow(pid: 101, birth: 200, number: 75), app = OriginalApplicationLookup(pid: 101)
+        let image = OrdinaryProcessImage(pid: key.pid, launch: key.birth, executable: app.executableURL!, device: 1, inode: 2)
+        var events = [String]()
+        let observed = try StageHostAccess.originalApplication(key, find: { pid in
+            #expect(pid == key.pid); events.append("lookup"); return nil
+        }, applications: {
+            events.append("census"); return [OriginalApplicationLookup(pid: 102), app]
+        }, kernel: { pid in
+            #expect(pid == key.pid); events.append("kernel"); return image
+        }, retrying: { events.append("retry") })
+        #expect(observed === app)
+        #expect(events == ["lookup", "kernel", "retry", "lookup", "kernel", "census", "kernel"])
+    }
+
+    @Test(arguments: ["missing", "duplicatePID", "terminated", "beforePID", "beforeBirth", "beforePath",
+                       "beforeInode", "afterBirth", "afterPath", "afterDevice"])
+    func aCensusCannotReplaceTheOriginalProcessOrAnUnambiguousLiveApplication(_ change: String) {
+        let key = NativeSpaceWindow(pid: 101, birth: 200, number: 75)
+        let app = OriginalApplicationLookup(pid: 101, terminated: change == "terminated")
+        var lookups = 0, probes = 0, censuses = 0
+        var diagnostics = [String]()
+        do {
+            _ = try StageHostAccess.originalApplication(key, find: { _ in
+                lookups += 1; return nil
+            }, applications: {
+                censuses += 1
+                if change == "missing" { return [OriginalApplicationLookup(pid: 102)] }
+                if change == "duplicatePID" { return [app, OriginalApplicationLookup(pid: 101)] }
+                return [app]
+            }, kernel: { _ in
+                probes += 1
+                let changed = (probes == 2 && change.hasPrefix("before")) || (probes == 3 && change.hasPrefix("after"))
+                return OrdinaryProcessImage(pid: changed && change.hasSuffix("PID") ? 102 : 101,
+                    launch: changed && change.hasSuffix("Birth") ? 201 : 200,
+                    executable: changed && change.hasSuffix("Path") ? URL(fileURLWithPath: "/other.app/Contents/MacOS/other") : app.executableURL!,
+                    device: changed && change.hasSuffix("Device") ? 3 : 1,
+                    inode: changed && change.hasSuffix("Inode") ? 3 : 2)
+            }, diagnostic: { diagnostics.append($0) })
+            Issue.record("An unavailable or changed census application was accepted: \(change)")
+        } catch {
+            #expect((error as? StageSwitchError) == .ownership)
+        }
+        #expect(lookups == 2)
+        #expect(censuses == (change.hasPrefix("before") ? 0 : 1))
+        #expect(probes == (change.hasPrefix("after") ? 3 : 2))
+        #expect(diagnostics.contains("application-retry-missing"))
+        let expected = change.hasPrefix("before") ? "application-census-kernel-before-mismatch" :
+            change.hasPrefix("after") ? "application-census-kernel-after-mismatch" :
+            change == "missing" ? "application-census-missing" :
+            change == "duplicatePID" ? "application-census-ambiguous" : "application-census-terminated"
+        #expect(diagnostics.last == expected)
     }
 
     @Test func unmanagedFocusReadsAPanelWithoutWeakeningExactCGAXIdentity() {

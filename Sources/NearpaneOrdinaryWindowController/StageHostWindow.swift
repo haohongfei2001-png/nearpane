@@ -279,27 +279,53 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
         return !modal && !full
     }
 
-    /// AppKit can briefly omit a live PID from its application lookup. Only
-    /// that missing metadata gets one fresh lookup, bracketed by the original
-    /// kernel identity. This does not establish a role, AX receiver or writer;
-    /// the caller still performs every ordinary owner and window check below.
+    /// Missing per-PID AppKit metadata gets one fresh lookup, then one coherent
+    /// application-list lookup, both bracketed by the original kernel image.
+    /// NSWorkspace.runningApplications is documented thread safe. This only
+    /// supplies metadata; the original role, AX, signature and owner checks follow.
     nonisolated static func originalApplication(_ window: NativeSpaceWindow,
         find: (pid_t) -> (any OrdinaryApplicationReference)? = { NSRunningApplication(processIdentifier: $0) },
+        applications: () -> [any OrdinaryApplicationReference] = { NSWorkspace.shared.runningApplications },
         kernel: (pid_t) throws -> OrdinaryProcessImage = OrdinaryProcessImage.read,
-        retrying: (() -> Void)? = nil) throws -> any OrdinaryApplicationReference {
+        retrying: (() -> Void)? = nil, diagnostic: ((String) -> Void)? = nil) throws -> any OrdinaryApplicationReference {
         if let app = find(window.pid) { return app }
+        func reject(_ reason: String) throws -> Never {
+            diagnostic?(reason)
+            throw StageSwitchError.ownership
+        }
+        diagnostic?("application-original-kernel")
         let before = try kernel(window.pid)
-        guard before.pid == window.pid, before.launch == window.birth else { throw StageSwitchError.ownership }
+        guard before.pid == window.pid, before.launch == window.birth else {
+            try reject("application-original-kernel-mismatch")
+        }
         retrying?()
-        guard let app = find(window.pid), app.processIdentifier == window.pid,
-              try kernel(window.pid) == before else { throw StageSwitchError.ownership }
+        if let app = find(window.pid) {
+            guard app.processIdentifier == window.pid else { try reject("application-retry-pid-mismatch") }
+            diagnostic?("application-retry-kernel")
+            guard try kernel(window.pid) == before else { try reject("application-retry-kernel-mismatch") }
+            return app
+        }
+        diagnostic?("application-retry-missing")
+        // A missing lookup cannot cover an actual exit, PID reuse or exec change.
+        // Check that before asking the independent AppKit list for the original.
+        diagnostic?("application-census-kernel-before")
+        guard try kernel(window.pid) == before else { try reject("application-census-kernel-before-mismatch") }
+        diagnostic?("application-census")
+        let matches = applications().filter { $0.processIdentifier == window.pid }
+        guard matches.count == 1, let app = matches.first else {
+            try reject(matches.isEmpty ? "application-census-missing" : "application-census-ambiguous")
+        }
+        guard !app.isTerminated else { try reject("application-census-terminated") }
+        diagnostic?("application-census-kernel-after")
+        guard try kernel(window.pid) == before else { try reject("application-census-kernel-after-mismatch") }
         return app
     }
 
     nonisolated fileprivate static func original(_ window: NativeSpaceWindow,
         diagnostic: ((String, Int?, [String: Any]?) -> Void)? = nil) throws -> (OrdinaryOwnerIdentity, String, AXUIElement) {
         diagnostic?("application", nil, nil)
-        let app = try originalApplication(window, retrying: { diagnostic?("application-retry", nil, nil) })
+        let app = try originalApplication(window, retrying: { diagnostic?("application-retry", nil, nil) },
+                                          diagnostic: { diagnostic?($0, nil, nil) })
         diagnostic?("application-bundle", nil, nil)
         guard app.processIdentifier == window.pid, let bundle = app.bundleIdentifier else {
             throw StageSwitchError.ownership
