@@ -155,7 +155,10 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
             guard remaining > 0 else { return false }
             // The command pipe is re-enabled only after this handler returns.
             let runLoopBegan = tracing ? ProcessInfo.processInfo.systemUptime : 0
-            CFRunLoopRunInMode(.defaultMode, min(0.018, remaining), false)
+            // A bound R4 activation rechecks the real frontmost receiver after
+            // each handled source, within the same original wait budget.
+            CFRunLoopRunInMode(.defaultMode, min(0.018, remaining),
+                scope != nil && requireRaise && waitPhase == "frontmost")
             if tracing {
                 let elapsed = ProcessInfo.processInfo.systemUptime - runLoopBegan
                 runLoopDuration += elapsed; longestRunLoop = max(longestRunLoop, elapsed)
