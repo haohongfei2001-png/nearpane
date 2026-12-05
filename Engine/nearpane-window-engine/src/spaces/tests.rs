@@ -1549,13 +1549,35 @@ fn move_ack_and_two_complete_positive_views_share_the_total_budget() {
             let probe = state.sys.move_read_probe.as_ref().unwrap();
             assert_eq!(result.status, PASS, "membership ACK and both full original-AX views finish within the same move budget");
             assert_eq!(probe.see_calls.get(), 4);
-            assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(ack_ms + 340),
-                "the first view starts immediately after ACK; only the original inter-view wait remains");
+            assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(ack_ms + 336),
+                "both independent positive views run without an artificial scheduling interval");
             assert_eq!(state.sys.moved.len(), writes + 1);
             assert!(state.strikes.is_empty(), "slow all-positive observations are not membership/AX misses");
             assert!(!state.failed);
             assert_eq!(state.owned.is_empty(), !hidden);
         }
+    }
+}
+
+#[test]
+fn two_positive_move_views_never_enter_the_retry_timer() {
+    for hidden in [false, true] {
+        let (mut state, guard) = move_probe_fixture(hidden, MoveReadProbe {
+            // If the successful first view slept, this wake would exhaust the
+            // total deadline despite the original window being fully readable.
+            poll_wait_costs: RefCell::new(VecDeque::from([MOVE_CONFIRMATION_BUDGET])),
+            ..Default::default()
+        });
+        let writes = state.sys.moved.len();
+        let result = state.run(&request(1, if hidden { HIDE } else { SHOW }, 3), &guard);
+        let probe = state.sys.move_read_probe.as_ref().unwrap();
+        assert_eq!(result.status, PASS);
+        assert_eq!(probe.see_calls.get(), 4, "both views independently read the original before and after membership");
+        assert_eq!(probe.desktop_calls.get(), if hidden { 8 } else { 11 });
+        assert_eq!(probe.poll_wait_costs.borrow().len(), 1, "positive evidence does not schedule a retry");
+        assert_eq!(state.sys.moved.len(), writes + 1);
+        assert_eq!(state.owned.is_empty(), !hidden);
+        assert!(!state.failed);
     }
 }
 
@@ -1571,7 +1593,7 @@ fn an_overslept_membership_poll_reobserves_the_same_original_move() {
         let result = state.run(&request(1, if hidden { HIDE } else { SHOW }, 3), &guard);
         let probe = state.sys.move_read_probe.as_ref().unwrap();
         assert_eq!(result.status, PASS, "a 4 ms poll waking at 180 ms does not prove the move failed");
-        assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(184));
+        assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(180));
         assert_eq!(probe.desktop_calls.get(), if hidden { 9 } else { 12 },
             "retry reads a fresh scope before ACK and both views; SHOW also checks the empty slot before cleanup");
         assert_eq!(probe.see_calls.get(), 4, "both complete views retain their before/after original AX reads");
@@ -1601,7 +1623,9 @@ fn an_overslept_poll_cannot_renew_authority_or_the_original_confirmation_budget(
             3 => { probe.fault_on_see = Some((1, Why::Identity)); ((UNKNOWN, Why::Identity), 1) }
             4 => { probe.fault_on_see = Some((1, Why::AXCannotComplete)); ((TIMEOUT, Why::Uncertain), 1) }
             _ => {
-                probe.poll_wait_costs = RefCell::new(VecDeque::from([Duration::from_millis(180), Duration::from_millis(470)]));
+                // Real native reads, rather than a removed positive-view sleep,
+                // now spend the rest of the same move's total budget.
+                probe.see_costs = RefCell::new(VecDeque::from([Duration::from_millis(235); 2]));
                 ((TIMEOUT, Why::Uncertain), 2)
             }
         };
@@ -1708,8 +1732,8 @@ fn timed_out_hide_ack_retains_the_original_for_worker_return() {
 fn first_and_second_positive_views_share_the_original_move_confirmation_deadline() {
     for (ack_ms, costs, expected_reads, elapsed_ms) in [
         (0, [325, 325, 0, 0], 2, 650),
-        (0, [0, 0, 323, 323], 4, 650),
-        (100, [140, 140, 140, 140], 4, 664),
+        (0, [0, 0, 325, 325], 4, 650),
+        (100, [140, 140, 140, 140], 4, 660),
     ] {
         let (mut state, guard) = move_probe_fixture(false, MoveReadProbe {
             ack_forward_cost: Duration::from_millis(ack_ms),
@@ -1739,7 +1763,7 @@ fn post_view_scope_latency_and_authority_revocation_cannot_seal_a_move() {
         let mut probe = MoveReadProbe::default();
         let expected = match failure {
             0 => { probe.desktop_costs.insert(5, MOVE_CONFIRMATION_BUDGET); (TIMEOUT, Why::Uncertain) }
-            1 => { probe.desktop_costs.insert(8, Duration::from_millis(646)); (TIMEOUT, Why::Uncertain) }
+            1 => { probe.desktop_costs.insert(8, MOVE_CONFIRMATION_BUDGET); (TIMEOUT, Why::Uncertain) }
             2 => { probe.revoke_on_desktop = Some((2, allowed.clone())); (CANCELLED, Why::Stale) }
             3 => { probe.revoke_on_see = Some((2, allowed.clone())); (CANCELLED, Why::Stale) }
             4 => { probe.revoke_on_see = Some((4, allowed.clone())); (CANCELLED, Why::Stale) }
@@ -1783,7 +1807,7 @@ fn transient_full_view_errors_cannot_borrow_the_positive_confirmation_budget() {
         for scenario in 0..3 {
             let (costs, fault_at, reads, elapsed_ms) = match scenario {
                 0 => (vec![0, 60, 60], 1, 3, 124),
-                1 => (vec![80, 80], 3, 3, 164),
+                1 => (vec![80, 80], 3, 3, 160),
                 _ => (vec![116], 1, 1, 120),
             };
             let (mut state, guard) = move_probe_fixture(false, MoveReadProbe {
@@ -1816,7 +1840,7 @@ fn recovered_full_view_must_return_before_the_original_retry_deadline() {
     assert_eq!(state.run(&request(1, SHOW, 3), &guard).status, PASS);
     let probe = state.sys.move_read_probe.as_ref().unwrap();
     assert_eq!(probe.see_calls.get(), 5, "the recovered view and its consecutive successor are both complete");
-    assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(268));
+    assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(264));
     assert_eq!(state.sys.moved.len(), writes + 1);
     assert!(state.owned.is_empty() && state.slots.is_empty() && !state.failed);
 }

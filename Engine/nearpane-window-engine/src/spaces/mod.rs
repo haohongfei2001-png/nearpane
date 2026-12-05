@@ -872,7 +872,12 @@ impl<P: Platform> State<P> {
                     return Err(unknown(Why::Identity));
                 }
             }
-            self.sys.wait(Duration::from_millis(4));
+            // A second positive view is a new native AX/CG and membership read,
+            // bracketed by fresh scope/authority checks. It needs no timer gap.
+            // Only a real unavailable or unsettled observation backs off.
+            if retrying_miss {
+                self.sys.wait(Duration::from_millis(4));
+            }
         }
         bound.pending_target.set(None);
         a.fixture_membership_receipt(lease.window, target, hidden)?;
