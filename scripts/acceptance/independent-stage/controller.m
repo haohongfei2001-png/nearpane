@@ -569,8 +569,9 @@ static int runScenario(NSString *configuration) {
         BOOL baselineOnly=lifecycleBaseline||[config[@"engineScenario"] isEqual:@"mixedSelectionBaseline"];
         BOOL nativeControl=baselineOnly&&[config[@"nativeFullscreenControl"] isEqual:@YES];
         BOOL splitControl=baselineOnly&&[config[@"nativeSplitControl"] isEqual:@YES];
-        BOOL fixtureScopedBaseline=baselineOnly&&!nativeControl&&!splitControl&&
-            [@[@"mixedSelection",@"switching",@"rapidSelection"] containsObject:config[@"productScenario"]?:@""];
+        // Every read-only product baseline uses the original fixtures' scope.
+        // Standalone native mechanism probes keep their separate restrictions.
+        BOOL fixtureScopedBaseline=baselineOnly&&!nativeControl&&!splitControl;
         NSDictionary *focusDiagnostic=nil,*nativeFullscreen=nil,*nativeSplit=nil;
         NSMutableDictionary *yellowGuardRefusal=nil;
         connection=np_stage_connection();NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),homes=0;
