@@ -116,10 +116,10 @@ import SwiftUI
     }
 
     /// Panel geometry may instantiate the lazy notebook while the module is
-    /// disabled. Disk migration is committed only when the user actually opens it.
+    /// disabled. Commit migration and replayed journal changes only when opened.
     @discardableResult func activate() -> Bool {
         guard readable else { return false }
-        guard contents.migratedFromLegacy || pendingLegacyBackup != nil else { return true }
+        guard contents.migratedFromLegacy || pendingLegacyBackup != nil || hasUnsavedChanges else { return true }
         hasUnsavedChanges = true
         return retrySave()
     }

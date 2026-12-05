@@ -137,6 +137,78 @@ import Testing
         #expect(SidebarNotebook(directory: root).record(id)?.body == "输入中的最终版本，必须在进程退出后恢复。")
     }
 
+    @Test(arguments: [false, true])
+    func deferredJournalReplayCommitsOnActivationAndRetainsDataAfterWriteFailure(blockPrimaryWrite: Bool) throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let firstDate = Date(timeIntervalSince1970: 1_735_689_600)
+        let secondDate = firstDate.addingTimeInterval(86_400)
+        let first = SidebarNotebook.Record(body: "第一天原正文", createdAt: firstDate,
+            localDayKey: "2025-01-01", timeZoneIdentifier: "UTC")
+        let second = SidebarNotebook.Record(body: "第二天原正文", createdAt: secondDate,
+            localDayKey: "2025-01-02", timeZoneIdentifier: "UTC", joinsPrevious: true)
+        let undated = SidebarNotebook.Record(body: "旧无日期正文", createdAt: firstDate,
+            dateOrigin: .unknownLegacyDate)
+        let task = SidebarNotebook.Record(body: "已完成的独立待办", kind: .task, createdAt: firstDate,
+            isCompleted: true, completedAt: firstDate.addingTimeInterval(60),
+            localDayKey: "2025-01-01", timeZoneIdentifier: "UTC")
+        let writer = SidebarNotebook(directory: root)
+        #expect(writer.edit { contents in
+            contents.days = [
+                .init(dateKey: "2025-01-01", timeZoneIdentifier: "UTC", firstEntryAt: firstDate, blocks: [first]),
+                .init(dateKey: "2025-01-02", timeZoneIdentifier: "UTC", firstEntryAt: secondDate, blocks: [second])
+            ]
+            contents.undatedBlocks = [undated]
+            contents.taskRecords = [task]
+            contents.calculation = "2 + 3"
+            contents.words = [.init(source: "paper", translation: "纸", language: "zh-Hans")]
+        })
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let primaryBefore = try Data(contentsOf: primary)
+        let recoveryBefore = try Data(contentsOf: recovery)
+        for (id, text) in [(first.id, "第一天恢复的完整正文"), (second.id, "第二天最后输入的正文"),
+                           (undated.id, "恢复后仍无日期的正文"), (task.id, "保留完成状态的待办新正文")] {
+            #expect(writer.updateRecord(id, body: text))
+        }
+        let expected = writer.contents
+        #expect(!writer.hasUnsavedChanges)
+        let journalBefore = try Data(contentsOf: journal)
+        let filesBefore = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+
+        let reopened = SidebarNotebook(directory: root, migrateOnLoad: false)
+        #expect(reopened.readable && reopened.hasUnsavedChanges)
+        #expect(reopened.contents == expected)
+        #expect(try Data(contentsOf: primary) == primaryBefore)
+        #expect(try Data(contentsOf: recovery) == recoveryBefore)
+        #expect(try Data(contentsOf: journal) == journalBefore)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == filesBefore)
+
+        if blockPrimaryWrite {
+            let preserved = root.appendingPathComponent("primary-before-blocked-write.json")
+            try FileManager.default.moveItem(at: primary, to: preserved)
+            try FileManager.default.createDirectory(at: primary, withIntermediateDirectories: false)
+            #expect(!reopened.activate())
+            #expect(reopened.hasUnsavedChanges && reopened.issue != nil)
+            #expect(reopened.contents == expected)
+            #expect(try Data(contentsOf: journal) == journalBefore)
+            #expect(try Data(contentsOf: recovery) == recoveryBefore)
+            try FileManager.default.removeItem(at: primary)
+            try FileManager.default.moveItem(at: preserved, to: primary)
+        }
+
+        #expect(reopened.activate())
+        #expect(!reopened.hasUnsavedChanges && reopened.issue == nil)
+        #expect(reopened.contents == expected)
+        #expect(try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: primary)) == expected)
+        #expect(try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: recovery)) == expected)
+        #expect(!FileManager.default.fileExists(atPath: journal.path))
+        let nextOpen = SidebarNotebook(directory: root, migrateOnLoad: false)
+        #expect(nextOpen.readable && !nextOpen.hasUnsavedChanges)
+        #expect(nextOpen.contents == expected)
+    }
+
     @Test func schemaOneMigrationKeepsUndatedSourceOrderAndOriginalBytes() throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
