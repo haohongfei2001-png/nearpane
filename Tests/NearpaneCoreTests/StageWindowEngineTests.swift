@@ -892,6 +892,18 @@ import Testing
         #expect(fixture.ordinaryEffects == [.focus])
     }
 
+    @Test(arguments: ["active", "unsupported", "ended"])
+    func visibleFocusChecksKnownChannelTerminationWithoutAnotherHealthRead(_ change: String) async throws {
+        let (session, fixture, _, _) = try await focusPreflight()
+        fixture.activeChannel = change != "unsupported"
+        fixture.channelEnded = change == "ended"
+        let reads = fixture.sequence, health = fixture.healthCalls
+        let permitted = session.hasActiveSpacesChannel
+        #expect(permitted == (change == "active"))
+        #expect(fixture.sequence == reads && fixture.healthCalls == health)
+        #expect(fixture.ordinaryEffects.isEmpty && fixture.effects.isEmpty)
+    }
+
     @Test func aSealedFocusKeepsItsOriginalSequenceAndConsumesOnlyOneWritePermission() async throws {
         let (session, fixture, baseline, command) = try await focusPreflight()
         try await session.prepareBackend(baseline)

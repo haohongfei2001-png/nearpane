@@ -581,6 +581,11 @@ struct DesktopSurface: View {
             guard feed.stageEngine.routesGroupChoice else { throw StageSwitchError.unavailable }
             let selectionSnapshot = try await feed.stageEngine.prepareDisplaySelection(member, in: feed, current: valid) ?? snapshot
             guard valid() else { throw StageSwitchError.interrupted }
+            if intent == .member, try feed.stageEngine.focusVisibleMember(member, group: intended, appearance: lifetime,
+                                                                          in: feed, current: valid) {
+                IndependentStageTrace.record("group-visible-member-focus-confirmed", ["job": token.uuidString, "window": member.key.number])
+                return
+            }
             if let cold = feed.stageEngine.coldOpeningCurrent() {
                 let originalCurrent: @MainActor () -> Bool = {
                     if let original = member.originalWindow, let location = member.location {

@@ -129,6 +129,25 @@ import NearpaneOrdinaryWindowRuntime
             }
         }
 
+        func visibleFocusState(in observed: StageWindowSample, focused: NativeSpaceWindow, group: StageGroupDirectory.Group,
+                               claimed: Set<NativeSpaceWindow>) -> StageWindowState? {
+            guard owner.backend == .spaces, group.id == self.group, group.nativeSpace == identity.scope.nativeSpace,
+                  group.verifiedActive == true, group.needsReorganization != true,
+                  group.needsAutomaticLayout != true, group.members.count > 1,
+                  group.members.count == members.count,
+                  group.members.allSatisfy({ members[$0.id] == $0.windowHint }),
+                  observed.scope == identity.scope, observed.generation == identity.generation,
+                  owner.generation == identity.generation, observed.nativeID == identity.home,
+                  observed.foreignFocusScope == nil, focused != identity.window,
+                  members.values.contains(focused), observed.windows[focused]?.visibility == .visible,
+                  observed.windows[focused]?.hiddenSpaceID == nil,
+                  members[member] == identity.window, let state = observed.windows[identity.window],
+                  state.window == identity.window, state.lifetime == identity.lifetime,
+                  state.visibility == .visible, state.hiddenSpaceID == nil,
+                  Set(members.values).isDisjoint(with: claimed) else { return nil }
+            return state
+        }
+
         func parkedState(in observed: StageWindowSample, held: HeldGroup, current: OwnedMemberSelection?) -> StageWindowState? {
             guard current == self, held.id == group, held.owner == owner, held.scope == identity.scope,
                   members[member] == identity.window, owner.generation == identity.generation,
@@ -1510,6 +1529,54 @@ import NearpaneOrdinaryWindowRuntime
 
     func ownedMemberSelectionIsCurrent(_ stamp: OwnedMemberSelection, in feed: CurrentDesktopWindows) -> Bool {
         ownedMemberSelection(group: stamp.group, member: stamp.member, window: stamp.identity.window, in: feed) == stamp
+    }
+
+    /// A click between visible members is the same ordinary focus the user can
+    /// give the original window directly. It does not start a Space transaction
+    /// or keep the input lane occupied for a later whole-directory observation.
+    func focusVisibleMember(_ member: NativeSidebarMember, group: StageGroupDirectory.Group, appearance: UUID,
+                            in feed: CurrentDesktopWindows, current: @escaping @MainActor () -> Bool) throws -> Bool {
+        guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+        guard let location = member.location, let selected = group.members.first(where: { $0.windowHint == location.window }),
+              let stamp = ownedMemberSelection(group: group.id, member: selected.id, window: location.window, in: feed),
+              let engine, let session = engine.session, let witness,
+              let original = witness.visibleMemberFocusBaseline(stamp.identity, owner: stamp.owner),
+              stamp.visibleFocusState(in: original.sample, focused: original.focus, group: group,
+                  claimed: Set(group.members.map(\.windowHint).filter(witness.hasVisibilityClaim))) != nil,
+              member.source.session == stamp.identity.session, member.source.topology == stamp.identity.topology,
+              location.display == stamp.identity.scope.display, location.spaceUUID == stamp.identity.scope.nativeSpace,
+              UInt64(location.space) == stamp.identity.home else { return false }
+        func permitted() -> Bool {
+            !Task.isCancelled && current() && self.feed === feed && self.engine === engine && engine.session === session &&
+                self.witness === witness && engine.canObserve && session.hasActiveSpacesChannel &&
+                !self.releasing && !self.recoveryRequested && !self.terminationOwnsLane && !self.wallpaperPaused &&
+                self.heldRefresh == nil && self.minimizeTask == nil && self.pendingMinimized.isEmpty &&
+                self.idleNoticeWait == nil && self.finalMinimizationRead == nil &&
+                self.ownedMemberSelectionIsCurrent(stamp, in: feed) &&
+                feed.stillIntendsGroup(member, group: group, appearance: appearance) &&
+                witness.visibleMemberFocusBaseline(stamp.identity, owner: stamp.owner)?.sample.sequence == original.sample.sequence &&
+                engine.coordinator.observesActiveGroup(original.sample, owner: stamp.owner, mayManage: session.mayManage)
+        }
+        guard permitted() else { return false }
+        return try Self.performVisibleMemberFocus(current: permitted, focus: {
+            try witness.focusVisibleMember(stamp.identity, group: stamp.group, member: stamp.member,
+                owner: stamp.owner, baseline: original.sample, focused: original.focus, current: permitted)
+        }, remember: {
+            try feed.groups.rememberFocusedMember(stamp.member, lifetime: stamp.identity.lifetime,
+                                                  in: group, scope: stamp.identity.scope)
+        }, changed: { feed.changed() })
+    }
+
+    static func performVisibleMemberFocus(current: @MainActor () -> Bool,
+        focus: @MainActor () throws -> Bool, remember: @MainActor () throws -> Void,
+        changed: @MainActor () -> Void) throws -> Bool {
+        guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+        defer { changed() }
+        guard try focus() else { return false }
+        // No fallback or compensating writer follows an attempted focus. A new
+        // key press after success belongs to the now-focused original window.
+        if !Task.isCancelled, current() { try remember() }
+        return true
     }
 
     func chooseOwnedMember(_ stamp: OwnedMemberSelection, in feed: CurrentDesktopWindows, selectionToken: UUID,

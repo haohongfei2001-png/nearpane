@@ -35,6 +35,9 @@ import NearpaneOrdinaryWindowRuntime
     private var hostAccess: StageHostAccess?
     private var lastSnapshot: DesktopSnapshot?, lastStates = [NativeSpaceWindow:StageWindowState]()
     private var lastSample: StageWindowSample?
+    // A completed ordinary focus readback is not a new whole-group sample.
+    // Keep it separate, and stop using it after any later group observation.
+    private var visibleMemberFocus: (sequence: UInt64, window: NativeSpaceWindow)?
     private var lastAppearances = [DesktopWindowKey: UUID]()
     private var returnedSample: StageWindowSample?
     private var returnedSampleRevision: UInt64?
@@ -402,6 +405,31 @@ import NearpaneOrdinaryWindowRuntime
               lastSnapshot?.sessionID == session, lastSnapshot?.topologyFingerprint == topology else { return nil }
         return .init(generation: generation, scope: scope, session: session, topology: topology, home: native,
                      window: window, lifetime: binding.lifetime, original: ObjectIdentifier(binding.monitor))
+    }
+
+    /// A retained baseline names the original receiver only. The ordinary
+    /// writer still reads its real identity, frame, home and focus before AX.
+    func visibleMemberFocusBaseline(_ identity: RetainedMemberIdentity, owner: StageEngineOwner)
+        -> (sample: StageWindowSample, focus: NativeSpaceWindow)? {
+        guard metadataScopes.isEmpty, activeDirectoryReads == 0, pendingDeparture == nil,
+              releaseInput == nil, minimizationProof == nil,
+              retainedMemberIdentity(identity.window, owner: owner) == identity,
+              claims[identity.window] == nil, let sample = lastSample,
+              sample.sequence == sequence, sample.windows == lastStates, sample.foreignFocusScope == nil,
+              sample.windows[identity.window]?.visibility == .visible,
+              sample.windows[identity.window]?.hiddenSpaceID == nil else { return nil }
+        let focus = Self.visibleMemberFocus(in: sample, confirmed: visibleMemberFocus)
+        guard let focus, sample.windows[focus]?.visibility == .visible,
+              sample.windows[focus]?.hiddenSpaceID == nil else { return nil }
+        return (sample, focus)
+    }
+
+    static func visibleMemberFocus(in sample: StageWindowSample,
+                                   confirmed: (sequence: UInt64, window: NativeSpaceWindow)?) -> NativeSpaceWindow? {
+        guard let confirmed, confirmed.sequence == sample.sequence,
+              sample.windows[confirmed.window]?.visibility == .visible,
+              sample.windows[confirmed.window]?.hiddenSpaceID == nil else { return sample.focus }
+        return confirmed.window
     }
     /// A completed return retains read-only receiver identity, never its old
     /// leases. An explicit queued choice must still read the ordinary home anew.
@@ -1781,6 +1809,7 @@ import NearpaneOrdinaryWindowRuntime
         let heldBindings = bindings, heldClaims = claims, heldLeases = Set(leases.keys)
         let heldHome = home, heldOwner = self.owner, heldSequence = sequence
         let heldStates = lastStates, heldSnapshot = lastSnapshot, heldSample = lastSample
+        let heldFocus = heldSample.flatMap { Self.visibleMemberFocus(in: $0, confirmed: visibleMemberFocus) }
         func idleCatalogUnavailable(_ snapshot: DesktopSnapshot) -> IdleCatalogUnavailable? {
             guard !Task.isCancelled, !initialAttempt, candidate == nil, measured == nil, transition == nil,
                   heldPreparationCurrent == nil, coordinatedOpening == nil, releaseInput == nil,
@@ -2239,10 +2268,11 @@ import NearpaneOrdinaryWindowRuntime
         }
         step = "closing-roster"; reading = nil
         guard let last = await feed.readAfterAction(within: metadata) else { throw StageSwitchError.interrupted }
-        // A closing directory miss cannot conceal any physical change already
-        // observed in this read, including disagreeing or changed focus.
+        // A closing directory miss cannot conceal a physical change. The only
+        // later focus allowed here is the original writer's confirmed readback
+        // tied to this same whole-group sequence.
         if states == heldStates, Set(focuses).count == 1,
-           focuses.allSatisfy({ $0 == heldSample?.focus }), let pending = idleCatalogUnavailable(last) {
+           focuses.allSatisfy({ $0 == heldFocus }), let pending = idleCatalogUnavailable(last) {
             step = "idle-closing-catalog-incomplete"; rejectedRoster = last
             throw pending
         }
@@ -2689,6 +2719,28 @@ import NearpaneOrdinaryWindowRuntime
             guard c.action == .focus, lastSample?.focus == expectedFocus, lastSample?.foreignFocusScope == nil
             else { throw StageSwitchError.interrupted }
         }
+        let (binding, focusScope) = try ordinaryReceiver(c)
+        guard valid() else { throw UnsubmittedStageOrdinaryCommand(owner: binding.monitor.engineOwner, command: c) }
+        try binding.monitor.perform(c, scope: focusScope, coordinatedReadback: coordinatedReadback,
+                                    expectedFocus: expectedFocus, current: valid)
+    }
+
+    func focusVisibleMember(_ identity: RetainedMemberIdentity, group: UUID, member: UUID, owner: StageEngineOwner,
+                            baseline: StageWindowSample, focused: NativeSpaceWindow,
+                            current: @escaping @MainActor () -> Bool) throws -> Bool {
+        guard current(), let original = visibleMemberFocusBaseline(identity, owner: owner),
+              original.sample.sequence == baseline.sequence, original.focus == focused,
+              let state = baseline.windows[identity.window] else { return false }
+        let command = StageWindowCommand(intent: UUID(), group: group, member: member, generation: generation,
+            scope: scope, nativeID: baseline.nativeID, action: .focus, before: state, restoring: false, restoreFrame: nil)
+        discardDirectoryBoundary()
+        let (binding, focusScope) = try ordinaryReceiver(command)
+        let confirmed = try binding.monitor.focusVisibleMember(command, scope: focusScope, expectedFocus: focused, current: current)
+        if confirmed { visibleMemberFocus = (baseline.sequence, identity.window) }
+        return confirmed
+    }
+
+    private func ordinaryReceiver(_ c: StageWindowCommand) throws -> (Binding, OrdinaryFocusScope) {
         guard c.scope == scope, c.generation == generation, let b = bindings[c.before.window], !b.readOnly, b.lifetime == c.before.lifetime,
               lastStates[c.before.window] == c.before, c.before.visibility == .visible, let home, let snapshot = lastSnapshot,
               let order = snapshot.scopes.first(where: { $0.displayID == display })?.records,
@@ -2696,9 +2748,7 @@ import NearpaneOrdinaryWindowRuntime
               let focusScope = OrdinaryFocusScope(display:display,topology:snapshot.topologyFingerprint,order:order,
                   physicalDisplay:physical,separateSpaces:snapshot.separateSpaces), focusScope.desktop == home
         else { throw StageSwitchError.interrupted }
-        guard valid() else { throw UnsubmittedStageOrdinaryCommand(owner: b.monitor.engineOwner, command: c) }
-        try b.monitor.perform(c, scope: focusScope, coordinatedReadback: coordinatedReadback,
-                              expectedFocus: expectedFocus, current: valid)
+        return (b, focusScope)
     }
 
     func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,

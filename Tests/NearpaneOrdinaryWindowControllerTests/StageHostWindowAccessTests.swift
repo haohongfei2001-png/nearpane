@@ -261,6 +261,26 @@ private final class OriginalApplicationLookup: OrdinaryApplicationReference {
         }
     }
 
+    @Test(arguments: ["same", "birth", "receiver", "home", "frame", "offscreen", "minimized", "focus", "noFocus"])
+    func aVisibleMemberFocusCanDeferOnlyBeforeTheOriginalPhysicalObservationMatches(_ change: String) {
+        let id = ManagedWindowID(pid: 12, launch: 24, number: 9, element: UUID())
+        let focused = NativeSpaceWindow(pid: 12, birth: 24, number: 10)
+        let frame = SurfaceRect(x: 20, y: 30, width: 400, height: 300)
+        let before = StageWindowState(window: .init(pid: id.pid, birth: id.launch, number: id.number),
+                                      lifetime: UUID(), frame: frame, visibility: .visible)
+        let command = StageWindowCommand(intent: UUID(), group: UUID(), member: UUID(), generation: UUID(),
+            scope: .init(display: UUID(), nativeSpace: UUID()), nativeID: 8, action: .focus,
+            before: before, restoring: false, restoreFrame: nil)
+        let observedID = ManagedWindowID(pid: id.pid, launch: change == "birth" ? id.launch + 1 : id.launch,
+            number: id.number, element: change == "receiver" ? UUID() : id.element)
+        let observation = StageWindowPhysicalObservation(id: observedID,
+            frame: change == "frame" ? .init(x: 24, y: 30, width: 400, height: 300) : frame,
+            membership: change == "home" ? 9 : 8, onscreen: change != "offscreen", minimized: change == "minimized",
+            focus: change == "noFocus" ? nil : (change == "focus" ? before.window : focused))
+        let matches = StageHostWindow.matchesVisibleFocus(observation, command: command, id: id, expectedFocus: focused)
+        #expect(matches == (change == "same"))
+    }
+
     @Test func physicalInputRevocationDeadlineAndPrimitiveLimitEachEndTheIntent() throws {
         var fence = StageHostWindow.PrimitiveFence(now: 20, input: [2, 3, 4, 5, 6])
         try fence.check(now: 21, input: fence.originalInput, current: true)

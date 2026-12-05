@@ -51,6 +51,81 @@ import NearpaneCore
 }
 
 @MainActor struct StageHostOwnedSelectionTests {
+    @Test func aRealVisibleFocusNeverChangesTheWholeSampleSequenceOrSurvivesItsReplacement() {
+        let f = OwnedSelectionFixture()
+        let windows = [f.window: f.state(f.window, visibility: .visible, hidden: nil),
+                       f.other: f.state(f.other, visibility: .visible, hidden: nil)]
+        let first = StageWindowSample(scope: f.scope, generation: f.generation, sequence: 4,
+            workArea: .init(width: 900, height: 700), windows: windows, focus: f.other, nativeID: 4)
+        let focused = StageWindowEngineWitness.visibleMemberFocus(in: first, confirmed: (4, f.window))
+        #expect(focused == f.window && first.focus == f.other && first.sequence == 4)
+        let next = StageWindowSample(scope: f.scope, generation: f.generation, sequence: 5,
+            workArea: first.workArea, windows: windows, focus: f.other, nativeID: 4)
+        let afterRead = StageWindowEngineWitness.visibleMemberFocus(in: next, confirmed: (4, f.window))
+        #expect(afterRead == f.other && next.sequence == 5)
+        let outside = StageWindowEngineWitness.visibleMemberFocus(in: first,
+            confirmed: (4, .init(pid: f.window.pid, birth: f.window.birth + 1, number: f.window.number)))
+        #expect(outside == f.other)
+    }
+
+    @Test(arguments: ["same", "recentPhysicalFocus", "inactive", "layoutPending", "members", "hidden", "minimized", "claimed", "foreignFocus", "unrelatedFocus"])
+    func earlyVisibleFocusStaysInsideTheAlreadyActiveOriginalGroup(_ change: String) throws {
+        let f = OwnedSelectionFixture(), store = StageGroupStore(profile: nil)
+        let originals = [StageGroupWindow(display: f.scope.display, identity: f.window, lifetime: f.lifetime, nativeSpace: f.scope.nativeSpace),
+                         StageGroupWindow(display: f.scope.display, identity: f.other, lifetime: f.siblingLifetime, nativeSpace: f.scope.nativeSpace)]
+        try store.observe(originals); try store.join(originals[1], to: originals[0])
+        var group = try #require(store.groups(in: f.scope).first)
+        group.verifiedActive = true; group.needsAutomaticLayout = nil
+        let member = try #require(group.members.first { $0.windowHint == f.window })
+        let stamp = StageWindowEngineHost.OwnedMemberSelection(owner: f.owner, session: ObjectIdentifier(f.engine), revision: 0,
+            group: group.id, member: member.id, members: Dictionary(uniqueKeysWithValues: group.members.map { ($0.id, $0.windowHint) }),
+            identity: f.stamp().identity)
+        if change == "inactive" { group.verifiedActive = nil }
+        if change == "layoutPending" { group.needsAutomaticLayout = true }
+        if change == "members" { group.members.removeLast() }
+        let selected = f.state(f.window, visibility: change == "hidden" ? .stageSpace : (change == "minimized" ? .minimized : .visible),
+                               hidden: change == "hidden" ? 60 : nil)
+        let sample = StageWindowSample(scope: f.scope, generation: f.generation, sequence: 4,
+            workArea: .init(width: 900, height: 700), windows: [f.window: selected, f.other: f.state(f.other, visibility: .visible, hidden: nil)],
+            focus: change == "recentPhysicalFocus" ? f.window : f.other, nativeID: 4,
+            foreignFocusScope: change == "foreignFocus" ? .init(display: UUID(), nativeSpace: UUID()) : nil)
+        let focused = change == "unrelatedFocus" ? NativeSpaceWindow(pid: 700, birth: 600, number: 88) : f.other
+        let result = stamp.visibleFocusState(in: sample, focused: focused, group: group,
+                                             claimed: change == "claimed" ? [f.window] : [])
+        #expect((result != nil) == (change == "same" || change == "recentPhysicalFocus"))
+        #expect(sample.sequence == 4) // A later target focus is not a new whole-group observation.
+    }
+
+    @Test(arguments: ["same", "typingAfterFocus", "inputDuringReadback", "newSelectionAfterFocus", "unavailable", "newInputBefore", "writerFailure"])
+    func aConfirmedVisibleFocusEndsBeforeLaterInputAndNeverStartsAGroupRollback(_ change: String) throws {
+        let f = OwnedSelectionFixture(), originalRequest = UUID()
+        var request = originalRequest, input = change == "newInputBefore" ? 2 : 1
+        var focus: NativeSpaceWindow? = f.other, writes = 0, saves = 0, changes = 0, fallbacks = 0
+        let held = f.states
+        func run() throws {
+            let completed = try StageWindowEngineHost.performVisibleMemberFocus(current: {
+                input == 1 && request == originalRequest
+            }, focus: {
+                if change == "unavailable" { return false }
+                writes += 1; focus = f.window
+                if change == "typingAfterFocus" { input += 1 }
+                if change == "inputDuringReadback" { input += 1; throw StageSwitchError.interrupted }
+                if change == "newSelectionAfterFocus" { request = UUID() }
+                if change == "writerFailure" { throw StageSwitchError.incomplete }
+                return true
+            }, remember: { saves += 1 }, changed: { changes += 1 })
+            if !completed { fallbacks += 1 }
+        }
+        if change == "writerFailure" || change == "inputDuringReadback" || change == "newInputBefore" {
+            #expect(throws: StageSwitchError.self) { try run() }
+        } else { try run() }
+        let attempted = change != "unavailable" && change != "newInputBefore"
+        #expect(writes == (attempted ? 1 : 0) && focus == (attempted ? f.window : f.other))
+        #expect(saves == (change == "same" ? 1 : 0))
+        #expect(fallbacks == (change == "unavailable" ? 1 : 0) && changes == (change == "newInputBefore" ? 0 : 1))
+        #expect(f.states == held)
+    }
+
     @Test func withdrawnActivityFollowsOnlyTheOriginalAcceptedInputAcrossSystemTakeover() throws {
         let f = OwnedSelectionFixture()
         let navigation = NativeSidebarNavigation(beginUserActivity: { {} })

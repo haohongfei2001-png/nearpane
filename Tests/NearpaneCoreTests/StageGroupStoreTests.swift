@@ -71,6 +71,48 @@ import Testing
         #expect(store.groups(on: first).allSatisfy { $0.members.count == 1 })
     }
 
+    @Test(arguments: ["same", "lifetime", "oldGroup", "notActive", "layoutPending", "externalFile"])
+    func aConfirmedVisibleFocusRemembersOnlyTheMemberWithoutRewritingLayoutOrActivity(_ change: String) throws {
+        let profile = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let store = StageGroupStore(profile: profile), scope = StageGroupScope(display: first, nativeSpace: UUID())
+        let originals = (1...2).map { n -> StageGroupWindow in
+            let w = window(UInt32(n), display: first)
+            return .init(display: first, identity: w.identity, lifetime: w.lifetime,
+                         layout: w.layout, nativeSpace: scope.nativeSpace)
+        }
+        try store.observe(originals); try store.join(originals[1], to: originals[0])
+        let initial = try #require(store.groups(in: scope).first)
+        let manual = Dictionary(uniqueKeysWithValues: initial.members.enumerated().map { i, m in
+            (m.id, SurfaceRect(x: Double(i) * 0.2, y: 0.12, width: 0.55, height: 0.81))
+        })
+        try store.commitActivity(initial.id, preferred: initial.members[0].id, in: scope,
+            expected: store.directory, verifiedLayouts: manual, automaticLayoutApplied: true)
+        let before = store.directory
+        var expected = try #require(store.groups(in: scope).first)
+        let selected = expected.members[1]
+        let file = profile.appendingPathComponent("stage-groups-v2.json")
+        if change == "oldGroup" { expected.selectedMember = selected.id }
+        if change == "notActive" { expected.verifiedActive = nil }
+        if change == "layoutPending" { expected.needsAutomaticLayout = true }
+        if change == "externalFile" {
+            var bytes = try Data(contentsOf: file); bytes.append(0x20); try bytes.write(to: file)
+        }
+        let lifetime = change == "lifetime" ? UUID() : originals[1].lifetime
+        if change == "same" {
+            try store.rememberFocusedMember(selected.id, lifetime: lifetime, in: expected, scope: scope)
+            var wanted = before
+            wanted.displays[0].groups[0].selectedMember = selected.id
+            let reopened = StageGroupStore(profile: profile).directory
+            #expect(store.directory == wanted && reopened == wanted)
+        } else {
+            #expect(throws: StageGroupError.self) {
+                try store.rememberFocusedMember(selected.id, lifetime: lifetime, in: expected, scope: scope)
+            }
+            #expect(store.directory == before)
+        }
+    }
+
     @Test func applicationExclusionWaitsForReturnAndKeepsTheRemainingManualLayout() throws {
         let scope = StageGroupScope(display: first, nativeSpace: UUID()), store = StageGroupStore(profile: nil)
         let windows = (1...3).map { number in

@@ -292,6 +292,22 @@ public struct StageGroupWindow: Equatable, Sendable {
         groups(in: scope).first { $0.verifiedActive == true }?.id
     }
 
+    /// The original ordinary writer has confirmed an explicit focus inside the
+    /// already active group. Remember that choice only; this supplies no new
+    /// group, visibility or layout proof and never rewrites observed geometry.
+    package func rememberFocusedMember(_ member: UUID, lifetime: UUID,
+                                       in expected: StageGroupDirectory.Group, scope: StageGroupScope) throws {
+        guard expected.verifiedActive == true, expected.needsReorganization != true,
+              expected.needsAutomaticLayout != true,
+              let selected = expected.members.first(where: { $0.id == member }), isBound(selected, to: lifetime),
+              let d = directory.displays.firstIndex(where: { $0.id == scope.display }),
+              let g = directory.displays[d].groups.firstIndex(where: { $0 == expected && $0.nativeSpace == scope.nativeSpace })
+        else { throw StageGroupError.staleBinding }
+        var next = directory
+        next.displays[d].groups[g].selectedMember = member
+        try commit(next)
+    }
+
     /// A group enters a switch as a whole. Excluded, absent and unbound members remain in the directory.
     public func participatingGroups(in scope: StageGroupScope, lifetime: (NativeSpaceWindow) -> UUID?) -> [StageGroupDirectory.Group] {
         groups(in: scope).filter { group in

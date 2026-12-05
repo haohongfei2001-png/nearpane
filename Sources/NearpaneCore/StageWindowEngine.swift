@@ -456,6 +456,11 @@ package struct PreparedStageActivation {
         guard !closed, !frozen, witness.permits(owner, restoring: false) else { return nil }
         return owner.backend == .spaces ? .stageSpace : .parked
     }
+    /// The transport's local owner/terminal state, not a new worker health read.
+    package var hasActiveSpacesChannel: Bool {
+        owner.backend == .spaces && !closed && !frozen && !recovering && !backendFailed &&
+            transport.ownsActiveChannel(owner)
+    }
     package init(owner: StageEngineOwner, witness: any StageEngineWindowWitness, transport: any StageEngineTransport,
                  cohort: StageR4CohortAdmission? = nil, cohortReceiver: (@MainActor (NativeSpaceWindow) -> Bool)? = nil) {
         self.owner = owner; self.witness = witness; self.transport = transport
