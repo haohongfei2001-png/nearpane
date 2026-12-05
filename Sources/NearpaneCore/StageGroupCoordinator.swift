@@ -169,7 +169,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
         case .workAreaObstructed: return "系统界面占用了窗口退场区域，本次切换已停止。"
         case .incomplete: return "尚未核对完整的窗口组状态。"
         case .ownership: return "窗口归属已变化，请重新选择。"
-        case .recoveryRequired: return "上一次窗口操作仍有待确认的恢复记录。"
+        case .recoveryRequired: return "窗口恢复尚未完成，暂时无法切换窗口组。请稍后重试，或到原应用查看。"
         case .superseded: return "已收到新的工作集合选择。"
         case .minimizationFocusHandoffRequired: return "前台应用的最后一个窗口已保留原生最小化状态。"
         }

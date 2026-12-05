@@ -107,12 +107,12 @@ package final class WindowMonitor {
             let owner = Unmanaged<WindowMonitor>.fromOpaque(context).takeUnretainedValue()
             owner.receive(element, notification as String)
         }
-        try require(AXObserverCreate(id.pid,callback,&result) == .success, "系统无法建立逐窗事件观察。")
-        guard let result else { throw Refusal("系统未返回逐窗观察器。") }
+        try require(AXObserverCreate(id.pid,callback,&result) == .success, "暂时无法接收窗口变化通知，请稍后重试。")
+        guard let result else { throw Refusal("暂时无法接收窗口变化通知，请稍后重试。") }
         let context = Unmanaged.passUnretained(self).toOpaque()
         for name in [kAXWindowMovedNotification, kAXWindowResizedNotification, kAXUIElementDestroyedNotification] {
             try require(AXObserverAddNotification(result,element,name as CFString,context) == .success,
-                        "窗口不支持所需系统通知（" + name + "）。")
+                        "此应用暂时无法提供窗口变化通知，请在应用中调整窗口。")
         }
         observer = result
         let loop = CFRunLoopGetCurrent()!
@@ -225,7 +225,7 @@ package final class WindowMonitor {
 
     package func verify(_ frame: SurfaceRect, stageDeadline: TimeInterval? = nil,
                         stageReadPermit: (() throws -> Void)? = nil) throws -> AdmissionPair {
-        try require(baseline != nil && expectedFrame == frame, "窗口事务与观察器基线不符。")
+        try require(baseline != nil && expectedFrame == frame, "窗口位置暂时无法确认，本次调整已停止。请重试。")
         do { return try pair(expected: frame, stageDeadline: stageDeadline, stageReadPermit: stageReadPermit) }
         catch { failure = (error as? Refusal)?.message ?? "窗口状态无法核对。"; throw error }
     }
