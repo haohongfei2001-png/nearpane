@@ -30,7 +30,9 @@ package enum CurrentFocusScope {
         let original = input()
         try permit()
         try revalidate()
-        try require(input() == original, "用户已发出新的输入，原选窗操作已取消。")
+        // Input revokes this write. The Stage caller can still verify and
+        // finish an already focused group through its existing input settlement.
+        guard input() == original else { throw StageSwitchError.interrupted }
     }
 
     static func topology(_ fingerprint: String?, for scope: OrdinaryFocusScope) -> Evidence {

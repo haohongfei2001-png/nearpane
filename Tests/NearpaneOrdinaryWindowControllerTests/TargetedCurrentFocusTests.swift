@@ -151,10 +151,19 @@ struct TargetedCurrentFocusTests {
         try validateFocusAfterActivation(scope: scope, requireRaise: true) { events.append("earlyRead") }
         try CurrentFocusScope.authorizeStep(input: { input }, permit: { events.append("intent") }, revalidate: { events.append("read") })
         #expect(events == ["intent", "read"])
-        #expect(throws: Refusal.self) {
-            try CurrentFocusScope.authorizeStep(input: { input }, permit: {}, revalidate: { input[3] += 1 })
+        events.removeAll()
+        var wrote = false
+        #expect(throws: StageSwitchError.interrupted) {
+            // Focus can already have arrived before a following raise grant.
+            // A key during its fresh read must reach the Stage input settlement,
+            // without authorizing another setter or claiming an identity loss.
+            try CurrentFocusScope.authorizeStep(input: { input }, permit: { events.append("intent") }, revalidate: {
+                events.append("read"); input[3] += 1
+            })
+            wrote = true
         }
-        #expect(throws: Refusal.self) {
+        #expect(events == ["intent", "read"] && !wrote)
+        #expect(throws: StageSwitchError.interrupted) {
             // A newer input can arrive while the permission reply is in flight,
             // before the one complete post-grant read begins.
             try CurrentFocusScope.authorizeStep(input: { input }, permit: { input[3] += 1 }, revalidate: {})
