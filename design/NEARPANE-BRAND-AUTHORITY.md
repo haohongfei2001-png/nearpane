@@ -49,4 +49,6 @@
 
 可复现导出入口为 [`generate-brand-assets.sh`](../scripts/generate-brand-assets.sh)，资源完整性见 [production-manifest.json](assets/brand-20261205/production-manifest.json)。[App 母版](assets/brand-20261205/production/nearpane-app-icon.svg) 内嵌批准的栅格图形，不宣称已经完成纯矢量重绘；[完整 Logo](assets/brand-20261205/production/nearpane-logo.png) 同样来自原图裁切。
 
+菜单栏 1×／2× AppKit 离屏渲染和 ICNS 原生解包已通过；实际预览、检查范围及机器收据见 [原生图标检查记录](assets/brand-20261205/native-review/README.md)。
+
 设计图不是原生运行截图。源码中的新资源用于后续构建；某个已发行安装包是否采用新图标，仍以该包的 `NearpaneVisualAssetRevision` 和实际发行记录为准。彩色品牌母图不改变侧栏无 Logo、中性主体等既定产品规则。
