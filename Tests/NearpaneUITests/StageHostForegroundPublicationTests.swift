@@ -161,6 +161,68 @@ import Testing
 }
 
 @MainActor struct StageHostForegroundPublicationTests {
+    @Test(.timeLimit(.minutes(1)), arguments: ["beforeInput", "captureDrain", "incomplete", "nil",
+        "newChoice", "jobFinished", "ownership", "session"])
+    func anOldObserverDrainsWithoutReplacingTheNewSelectionsRosterOrEnvironment(_ change: String) async throws {
+        let race = ForegroundPublicationRace(blockHints: true), drain = ForegroundPublicationHold()
+        defer { drain.open(); race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        let original = try #require(seed.windows.first)
+        let key = try #require(DesktopWindowKey(original))
+        let appearance = try #require(race.feed.lifetime(of: key))
+        race.feed.changed()
+        let old = try await race.nextRequest(after: seed.revision)
+        let beforeInput = race.sample(old)
+        var draining = false
+        race.navigation.beginStageCaptureSuspension = {
+            .init(drain: {
+                draining = true; race.signal()
+                await drain.wait()
+                return true
+            }, resume: {})
+        }
+        let job = try race.submit()
+        try await race.until { draining }
+        var stale = change == "beforeInput" ? beforeInput : race.sample(old, complete: change != "incomplete")
+        // The unconfirmed roster cannot retire even a missing original. Its
+        // actual native bracket precedes completion of this input's drain.
+        stale.windows.removeAll()
+        drain.open()
+        try await race.until { race.started.contains(job) }
+        let boundary = try #require(race.navigation.initialR4ReadBoundary(for: job))
+        #expect(stale.native!.beganUptime < boundary.afterUptime)
+        let joiner = race.action(after: false)
+        try await race.until { race.joined.contains(old.revision) }
+        switch change {
+        case "newChoice": _ = try race.submit()
+        case "jobFinished":
+            race.finish(job)
+            try await race.until { race.ended == 1 }
+        case "ownership":
+            race.navigation.setDispatchAvailable(false)
+            race.navigation.setDispatchAvailable(true)
+        case "session": race.sessionAvailable = false
+        default: break
+        }
+        race.deliver(old, change == "nil" ? nil : stale)
+        #expect(await joiner.value == nil)
+        try await race.until { race.finishedPublishing.count == 2 }
+        #expect(race.feed.snapshot == seed && race.didSample == callbacks)
+        #expect(race.feed.lifetime(of: key) == appearance)
+        #expect(race.feed.managementSnapshot == (["ownership", "session"].contains(change) ? nil : seed))
+        #expect(race.feed.prepareInitialDirectory(seed, current: { true }) == nil)
+        #expect(race.foregroundPublished.isEmpty)
+        if ["beforeInput", "captureDrain", "incomplete", "nil"].contains(change) {
+            #expect(race.navigation.isCurrent(job) && race.navigation.issue == nil)
+            let action = race.action(afterSelection: boundary)
+            let current = try await race.nextRequest(after: old.revision), fresh = race.sample(current)
+            race.deliver(current, fresh)
+            #expect(await action.value == fresh)
+            #expect(race.feed.managementSnapshot == fresh && race.feed.snapshot == seed)
+            #expect(race.feed.lifetime(of: key) == appearance)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: ["same", "initialComplete", "superseded", "age", "producer", "scopeEnded"])
     func aPostInputObserverMayOpenOneWitnessWithoutAcquiringForegroundPublicationRights(_ change: String) async throws {
         let race = ForegroundPublicationRace()
@@ -610,7 +672,10 @@ import Testing
             try await race.until { race.publishing.contains(old.revision) }
             hold.open()
             try await race.until { race.finishedPublishing.contains(old.revision) }
-            #expect(race.feed.snapshot == fresh && race.didSample == callbacks + 1)
+            // This real post-input read may serve the foreground's initial
+            // directory. Its older observer never acquires presentation rights.
+            #expect(race.feed.snapshot == seed && race.didSample == callbacks)
+            #expect(race.feed.managementSnapshot == fresh)
         }
     }
 

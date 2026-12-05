@@ -166,13 +166,20 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-    func anAlreadyAdmittedObserverStillPublishesAndDrainsBeforeForegroundOwnership(incomplete: Bool) async throws {
+    func anAlreadyAdmittedObserverDrainsWithoutPublishingAcrossAR4Input(incomplete: Bool) async throws {
         let race = R4ObservationRace(), scope = StageMetadataReadScope(), hold = R4ObservationHold()
         defer { race.feed.endMetadataReadScope(scope); hold.open(); race.close() }
         let seed = try await race.seed()
         race.feed.changed()
         let prior = try await race.nextRequest(after: seed.revision)
-        race.publicationHolds[prior.revision] = hold
+        var drained = false, finished = false
+        race.feed.beforePublishingRead = { _ in
+            drained = true; race.signal(); await hold.wait()
+        }
+        let didFinish = race.feed.didFinishPublishingRead
+        race.feed.didFinishPublishingRead = { revision in
+            didFinish?(revision); finished = true; race.signal()
+        }
         let token = try race.submit()
         var acquired = false
         let acquire = Task {
@@ -184,18 +191,28 @@ import Testing
         try await race.until { race.started == [token] && race.waits.contains("drain") }
         race.feed.changed()
         let observed = race.answer(prior, complete: !incomplete)
-        try await race.until { race.publishing.contains(prior.revision) }
+        try await race.until { drained }
         #expect(!acquired && race.feed.snapshot == seed && race.navigation.blocksObserverAdmission)
         hold.open()
-        if incomplete { await #expect(throws: StageSwitchError.interrupted) { try await acquire.value } }
-        else { try await acquire.value }
-        try await race.until { race.finishedPublishing.contains(prior.revision) && race.registered.count == 1 }
-        #expect(acquired == !incomplete && race.feed.hasMetadataReadScope(scope) == !incomplete)
-        #expect(race.feed.snapshot == observed && race.published == [seed.revision, prior.revision])
+        try await acquire.value
+        try await race.until { finished && race.registered.count == 1 }
+        #expect(acquired && race.feed.hasMetadataReadScope(scope))
+        #expect(race.feed.snapshot == seed && race.published == [seed.revision])
+        #expect(race.feed.managementSnapshot == (incomplete ? seed : observed))
         #expect(race.requestCount == 2 && race.navigation.isDispatching)
+        // Draining is scheduling only. The metadata holder must still obtain
+        // its own real directory before any foreground window proof.
+        let reading = Task { await race.feed.readAfterAction(within: scope) }
+        defer { reading.cancel() }
+        let freshRequest = try await race.nextRequest(after: prior.revision)
+        let fresh = race.answer(freshRequest)
+        #expect(await reading.value == fresh && race.feed.managementSnapshot == fresh)
+        // This fixture's partial AX status keeps the existing immediate
+        // foreground failure publication; only the old observer was withheld.
+        #expect(race.feed.snapshot == fresh)
         race.feed.endMetadataReadScope(scope)
         race.finish(token)
-        let after = try await race.nextRequest(after: prior.revision)
+        let after = try await race.nextRequest(after: freshRequest.revision)
         race.answer(after)
         try await race.until { race.finishedPublishing.contains(after.revision) }
     }

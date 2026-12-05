@@ -767,9 +767,54 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let producer: UUID?
     }
     @MainActor private final class ObserverReadReceipt {
+        enum Disposition {
+            case observer
+            case initialSelection(NativeSidebarNavigation.R4InitialReadBoundary)
+            case superseded
+        }
         var identity: ReadIdentity
         var minimizationAttempt: IdleObserverReadAttempt?
-        init(epoch: UUID, revision: UInt64) { identity = .init(epoch: epoch, revision: revision, producer: nil) }
+        let navigationEpoch: UUID, selection: NativeSidebarNavigation.R4DisplayStamp?
+        var disposition = Disposition.observer
+        init(epoch: UUID, revision: UInt64, navigation: NativeSidebarNavigation) {
+            identity = .init(epoch: epoch, revision: revision, producer: nil)
+            navigationEpoch = navigation.ownershipEpoch
+            selection = navigation.lastAcceptedR4Selection
+        }
+        func mayPublish(_ navigation: NativeSidebarNavigation) -> Bool {
+            guard case .observer = disposition else { return false }
+            guard navigation.ownershipEpoch == navigationEpoch,
+                  navigation.lastAcceptedR4Selection == selection else {
+                disposition = .superseded; return false
+            }
+            return true
+        }
+    }
+
+    /// An admitted observer must drain its actual producer, but a newer R4
+    /// input ends its right to mutate the roster or publish an old failure.
+    /// Only a complete sample actually begun after that input and capture drain
+    /// may still serve the existing one-shot initial-selection read.
+    private func acceptsObserverResult(_ publication: ObserverReadReceipt?, _ value: DesktopSnapshot?) -> Bool {
+        guard let publication else { return true }
+        guard publication.navigationEpoch == navigation.ownershipEpoch else {
+            publication.disposition = .superseded; return false
+        }
+        let boundary: NativeSidebarNavigation.R4InitialReadBoundary?
+        switch publication.disposition {
+        case .superseded: return false
+        case .initialSelection(let admitted): boundary = admitted
+        case .observer:
+            if publication.selection == navigation.lastAcceptedR4Selection { return true }
+            boundary = navigation.lastAcceptedR4Selection.flatMap { navigation.initialR4ReadBoundary(for: $0.job) }
+        }
+        guard let boundary, let value, value.native?.catalogComplete == true,
+              value.native?.windowLimitReached == false,
+              initialSelectionDirectoryIsCurrent(value, after: boundary) else {
+            publication.disposition = .superseded; return false
+        }
+        publication.disposition = .initialSelection(boundary)
+        return true
     }
     @MainActor private final class CreatorReadCompletion {
         var mayPublish = false, mayNotifyObserver = false
@@ -841,8 +886,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         guard metadataReservation == nil, let identity = latestReadIdentity, identity.producer != nil else { return nil }
         let stamp: NativeSidebarNavigation.R4DisplayStamp
         if let selectionBoundary {
-            // A joined observer keeps its original producer and presentation
-            // rights. Only its actual post-input metadata may open this proof.
+            // A joined observer keeps its original producer identity. Only its
+            // actual post-input metadata may open this proof, not publish UI.
             guard initialSelectionDirectoryIsCurrent(value, after: selectionBoundary) else { return nil }
             stamp = selectionBoundary.stamp
         } else {
@@ -1083,6 +1128,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     private struct PendingRead {
         let id: UUID, revision: UInt64
         let metadata: StageMetadataReadScope?
+        let publication: ObserverReadReceipt?
         let task: Task<ReadOutcome?, Never>
     }
     @ObservationIgnored private var initialStage: InitialStage?
@@ -1512,15 +1558,17 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     metadataChanged()
                 }
                 let idleAttempt = idleObserverAttempt(observer)
-                let publication = ObserverReadReceipt(epoch: expected, revision: revision)
+                let publication = ObserverReadReceipt(epoch: expected, revision: revision, navigation: navigation)
                 var outcome = await readOutcome(observer: observer, idleAttempt: idleAttempt, publication: publication)
                 defer { didFinishPublishingRead?(outcome?.snapshot.revision) }
                 if let beforePublishingRead { await beforePublishingRead(outcome?.snapshot.revision) }
+                guard publication.mayPublish(navigation) else { changed(); continue }
                 switch await resolveIdleObserver(outcome, attempt: publication.minimizationAttempt ?? idleAttempt, publication: publication) {
                 case .discard: continue
                 case .publish(let resolved): outcome = resolved
                 }
                 guard !Task.isCancelled, expected == epoch else { continue }
+                guard publication.mayPublish(navigation) else { changed(); continue }
                 if let outcome, let token = outcome.stagedFor {
                     IndependentStageTrace.record("desktop-read-publication-staged", ["revision": outcome.snapshot.revision,
                                                                                      "token": token.uuidString])
@@ -1705,7 +1753,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             hadPrior = true
             priorIdentity = .init(epoch: expected, revision: prior.revision, producer: prior.id)
             let began = ProcessInfo.processInfo.systemUptime
-            priorResult = (await prior.task.value)?.snapshot
+            let result = (await prior.task.value)?.snapshot
+            if acceptsObserverResult(prior.publication, result) { priorResult = result }
             priorMS = (ProcessInfo.processInfo.systemUptime - began) * 1000
             if pending?.id == prior.id { pending = nil; metadataChanged() }
         }
@@ -1809,6 +1858,10 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let available = events != nil && sessionAvailable()
         let availabilityChecked = ProcessInfo.processInfo.systemUptime
         guard available else {
+            if !acceptsObserverResult(publication, nil) {
+                if !sessionAvailable() { revokeManagementObservation() }
+                return nil
+            }
             revokeManagementObservation()
             if epoch == enteringEpoch, revision == enteringRevision {
                 // This existing failure has no native producer or new revision.
@@ -1834,7 +1887,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             bindInitialStage(to: pending.id, revision: pending.revision)
             didJoinPendingRead?(pending.revision)
             let result = await pending.task.value
-            return expected == epoch && metadata.map(hasMetadataReadScope) != false ? result : nil
+            return expected == epoch && metadata.map(hasMetadataReadScope) != false &&
+                acceptsObserverResult(pending.publication, result?.snapshot) ? result : nil
         }
         nativeRequestRevision &+= 1
         discardForegroundDisplay()
@@ -1883,9 +1937,18 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 if let self, self.epoch == expected, self.revision == request.revision,
                    self.pending?.id == token, self.managementPendingReadID == token {
                     self.managementPendingReadID = nil
+                    let observerCurrent = self.acceptsObserverResult(publication, managementResult)
                     if Task.isCancelled || !self.observationRequested || self.events == nil ||
                         metadata.map(self.hasMetadataReadScope) == false {
                         self.managementSnapshot = nil
+                    } else if !observerCurrent {
+                        // The earlier snapshot already has an older revision,
+                        // so it cannot authorize this read or a window write.
+                        // Real session/ownership loss also revokes that evidence;
+                        // only a superseded input leaves its presentation intact.
+                        if publication?.navigationEpoch != self.navigation.ownershipEpoch || !self.sessionAvailable() {
+                            self.managementSnapshot = nil
+                        }
                     } else if !managementStaged {
                         self.managementSnapshot = managementResult
                         completion.mayPublish = true
@@ -1961,6 +2024,9 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             }
             step = "reader-epoch-check"
             guard !Task.isCancelled, expected == self.epoch else { audit?.event("reader-cancelled"); return nil }
+            guard self.acceptsObserverResult(publication, readback) else {
+                step = "observer-read-superseded"; return nil
+            }
             step = "reader-validation"
             guard var result = readback, self.sessionAvailable(),
                   result.sessionID == request.session, result.revision == request.revision, result.isStructurallyValid,
@@ -2074,6 +2140,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 historyMS = (ProcessInfo.processInfo.systemUptime - historyStarted) * 1000
                 step = "sidebar-history-validation"
                 guard !Task.isCancelled, expected == self.epoch, self.sessionAvailable(), self.panelRequested,
+                      self.acceptsObserverResult(publication, result),
                       result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else { return nil }
                 self.sidebarWindows = history
             } else { audit?.event("panel-observation-disabled") }
@@ -2098,6 +2165,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                self.groups.loadIssue == nil {
                 @MainActor func currentDirectory() -> Bool {
                     !Task.isCancelled && expected == self.epoch && self.sessionAvailable() &&
+                        self.acceptsObserverResult(publication, result) &&
                         (self.panelRequested || (self.stageOwnershipObserved && NativeSidebarNavigation.shared.dispatchAvailable))
                         && result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime)
                 }
@@ -2130,7 +2198,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             step = "complete"; completed = true
             return .init(snapshot: result, producerID: token, stagedFor: nil)
         }
-        pending = .init(id: token, revision: request.revision, metadata: metadata, task: task)
+        pending = .init(id: token, revision: request.revision, metadata: metadata, publication: publication, task: task)
         IndependentStageTrace.record("desktop-read-task-created", ["readSession": request.session.uuidString,
             "requestRevision": request.revision, "taskCreatedUptime": taskCreated,
             "readCallStartedUptime": readCallStarted, "metadataAdmittedUptime": metadataAdmitted,
@@ -2178,7 +2246,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 "publicationMS": (publicationFinished - publicationStarted) * 1000,
                 "sameProducer": sameProducer, "metadataCurrent": metadataCurrent, "published": published, "deferred": deferred])
         }
-        return expected == epoch && metadata.map(hasMetadataReadScope) != false ? result : nil
+        return expected == epoch && metadata.map(hasMetadataReadScope) != false &&
+            acceptsObserverResult(publication, result?.snapshot) ? result : nil
     }
 
     /// A read-only wake-up hint, independent of AppKit and safe on a background executor.

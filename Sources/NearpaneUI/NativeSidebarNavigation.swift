@@ -210,6 +210,9 @@ struct CrossSpaceFocusContinuity {
     // A read-only settlement witness. A release closure owns its activity until the final hold ends.
     @ObservationIgnored private weak var latestUserActivity: SidebarUserActivity?
     @ObservationIgnored private(set) var lastAcceptedUserRequest: UUID?
+    /// Retain the accepted input identity after completion/cancellation so an
+    /// older observer cannot regain its publication right when the lane empties.
+    @ObservationIgnored private(set) var lastAcceptedR4Selection: R4DisplayStamp?
     private(set) var generation = UUID()
     private var activeSelection: NativeSelectionPermit?
     private(set) var dispatchAvailable = true
@@ -334,7 +337,8 @@ struct CrossSpaceFocusContinuity {
 
     /// Ordinary opted-in jobs protect their initial observation. Explicit R4
     /// selections can keep new observers out until that actual job finishes.
-    /// An already admitted observer still owns its original read/publication.
+    /// An already admitted producer still drains; a new protected R4 input
+    /// ends its earlier observer's publication right.
     var blocksObserverAdmission: Bool {
         if let activeObservationJob {
             guard dispatchAvailable, activeObservationJob.epoch == ownershipEpoch else { return false }
@@ -488,6 +492,7 @@ struct CrossSpaceFocusContinuity {
             ? R4InitialReadBoundary(stamp: .init(job: generation, epoch: ownershipEpoch), date: Date(),
                 uptime: ProcessInfo.processInfo.systemUptime, input: NativeSelectionPermit.inputCounters(),
                 captureDrainedDate: nil, captureDrainedUptime: nil) : nil
+        if let initialReadBoundary { lastAcceptedR4Selection = initialReadBoundary.stamp }
         IndependentStageTrace.record("navigation-selection-accepted", [
             "job": generation.uuidString, "stage": stage, "selection": selection,
             "epoch": ownershipEpoch.uuidString, "pending": pending.count, "running": running,
