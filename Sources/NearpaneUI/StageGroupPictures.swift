@@ -197,23 +197,28 @@ struct ObservedPictureGroups {
 /// conditional view builder and its optional historical-selection closure.
 private struct StageGroupHistoryMemberTile: View {
     let image: CGImage?
-    let rect: CGRect
+    let frame: StageGroupMiniatureFrame
     let action: (() -> Void)?
     let label: String
     let identifier: String
 
     private struct Pixels: View {
         let image: CGImage?
-        let size: CGSize
+        let frame: StageGroupMiniatureFrame
 
         var body: some View {
+            // Clip the button label itself; clipping only the outer map leaves
+            // a partially offscreen member's AX bounds outside its card.
             SpaceWindowPixels(image: image)
-                .frame(width: size.width, height: size.height)
+                .frame(width: frame.original.width, height: frame.original.height)
+                .offset(x: frame.pictureInVisibleFrame.x, y: frame.pictureInVisibleFrame.y)
+                .frame(width: frame.visible.width, height: frame.visible.height, alignment: .topLeading)
+                .clipped()
                 .contentShape(Rectangle())
         }
     }
 
-    private var pixels: Pixels { Pixels(image: image, size: rect.size) }
+    private var pixels: Pixels { Pixels(image: image, frame: frame) }
 
     private func button(action: @escaping () -> Void) -> some View {
         let control: Button<Pixels> = Button(action: action, label: { pixels })
@@ -231,7 +236,7 @@ private struct StageGroupHistoryMemberTile: View {
                 pixels.accessibilityHidden(true)
             }
         }
-        .offset(x: rect.minX, y: rect.minY)
+        .offset(x: frame.visible.x, y: frame.visible.y)
     }
 }
 
@@ -246,18 +251,25 @@ struct StageGroupHistoryPicture: View {
         return canvas.width / max(1, canvas.height)
     }
 
-    private func memberRect(_ member: StageGroupDeparture.Member, in size: CGSize) -> CGRect {
+    func memberFrame(_ member: StageGroupDeparture.Member, in size: CGSize) -> StageGroupMiniatureFrame? {
+        let original: CGRect
         if let displayFrame {
-            return SpacePreviewGeometry(displayFrame: displayFrame, size: size)
-                .project(member.before.frame) ?? .zero
+            let projection = SpacePreviewGeometry(displayFrame: displayFrame, size: size)
+            guard let projected = projection.project(member.before.frame) else { return nil }
+            original = projected
+        } else {
+            let r = member.layout
+            original = CGRect(x: size.width * r.x, y: size.height * r.y,
+                              width: size.width * r.width, height: size.height * r.height)
         }
-        let r = member.layout
-        return CGRect(x: size.width * r.x, y: size.height * r.y,
-                      width: size.width * r.width, height: size.height * r.height)
+        return StageGroupMiniatureFrame(
+            original: .init(x: Double(original.minX), y: Double(original.minY),
+                            width: Double(original.width), height: Double(original.height)),
+            canvas: .init(width: Double(size.width), height: Double(size.height)))
     }
 
-    private func memberTile(_ member: StageGroupDeparture.Member, index: Int, size: CGSize) -> StageGroupHistoryMemberTile {
-        let rect: CGRect = memberRect(member, in: size)
+    private func memberTile(_ member: StageGroupDeparture.Member, index: Int, size: CGSize) -> StageGroupHistoryMemberTile? {
+        guard let frame = memberFrame(member, in: size) else { return nil }
         let image: CGImage? = images[member.id]
         let action: (() -> Void)?
         if let select, image != nil {
@@ -268,13 +280,13 @@ struct StageGroupHistoryPicture: View {
         }
         let label: String = "恢复组合并聚焦第 \(index + 1) 扇窗口"
         let identifier: String = "held-window:" + member.id.uuidString
-        return StageGroupHistoryMemberTile(image: image, rect: rect, action: action, label: label, identifier: identifier)
+        return StageGroupHistoryMemberTile(image: image, frame: frame, action: action, label: label, identifier: identifier)
     }
 
     private func mapContent(size: CGSize) -> some View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(departure.members.enumerated()), id: \.element.id) { index, member in
-                memberTile(member, index: index, size: size)
+                if let tile = memberTile(member, index: index, size: size) { tile }
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)

@@ -441,6 +441,60 @@ import Testing
         #expect(cache.count == 0 && frames(home).isEmpty)
     }
 
+    @Test(arguments: ["left", "right", "outside"], [false, true])
+    func heldMemberControlsCropToTheCanvasWithoutFittingTheWholeImage(edge: String, usesDisplay: Bool) throws {
+        let screen = SurfaceRect(x: -200, y: 50, width: 200, height: 100)
+        var state = members[0]
+        let x: Double = edge == "left" ? -230 : (edge == "right" ? -50 : 10)
+        state.frame = .init(x: x, y: 70, width: 100, height: 60)
+        let layout = try #require(StageGroupWindow.relativeFrame(state.frame, in: screen))
+        let member = StageGroupDeparture.Member(id: backMember, before: state, appearance: backLife, layout: layout, rank: 0)
+        let group = StageGroupDeparture(id: UUID(), group: groupID, generation: generation, session: session,
+            scope: scope, nativeID: 4, topology: "one-screen", area: screen, members: [member])
+        let size = CGSize(width: 200, height: 100)
+        var view = StageGroupHistoryPicture(departure: group, images: [:], select: { _ in },
+                                           displayFrame: usesDisplay ? screen : nil)
+        if edge == "outside" {
+            #expect(view.memberFrame(member, in: size) == nil)
+            return
+        }
+        let frame = try #require(view.memberFrame(member, in: size))
+        let expected = SurfaceRect(x: edge == "left" ? 0 : 150, y: 20,
+                                   width: edge == "left" ? 70 : 50, height: 60)
+        #expect(frame.visible == expected)
+        #expect(frame.original == .init(x: edge == "left" ? -30 : 150, y: 20, width: 100, height: 60))
+        #expect(frame.pictureInVisibleFrame == .init(x: edge == "left" ? -30 : 0, y: 0, width: 100, height: 60))
+        guard edge == "left" else { return }
+
+        // The original image changes color at x=50. Cropping its first 30
+        // points must put that boundary at canvas x=20, not shrink it to x=35.
+        let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(data: nil, width: 100, height: 60, bitsPerComponent: 8, bytesPerRow: 0,
+            space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(try #require(CGColor(colorSpace: colorSpace, components: [1, 0, 0, 1])))
+        context.fill(CGRect(x: 0, y: 0, width: 50, height: 60))
+        context.setFillColor(try #require(CGColor(colorSpace: colorSpace, components: [0, 0, 1, 1])))
+        context.fill(CGRect(x: 50, y: 0, width: 50, height: 60))
+        let pixels = try #require(context.makeImage())
+        view = StageGroupHistoryPicture(departure: group, images: [member.id: pixels],
+                                       displayFrame: usesDisplay ? screen : nil)
+        let renderer = ImageRenderer(content: view.frame(width: 200, height: 100).environment(\.colorScheme, .light))
+        renderer.scale = 1
+        let rendered = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let data = try #require(rendered.representation(using: .png, properties: [:]))
+        let bitmap = try #require(NSBitmapImageRep(data: data))
+        try #require(bitmap.samplesPerPixel == 4 && bitmap.bitsPerSample == 8 && bitmap.colorSpace == .sRGB)
+        func rgba(_ x: Int) -> [Int] {
+            var value = [Int](repeating: 0, count: 4)
+            bitmap.getPixel(&value, atX: x, y: 50)
+            return value
+        }
+        #expect(rgba(10) == [255, 0, 0, 255])
+        #expect(rgba(30) == [0, 0, 255, 255])
+        #expect(rgba(60) == [0, 0, 255, 255])
+        #expect(rgba(90)[3] == 0)
+    }
+
     @Test func productionGroupPictureRendersTheTwoStoredMembersInTheirActualOverlappingSlots() throws {
         let group = try #require(departure()), inventory = snapshot(3)
         let cache = Cache()
