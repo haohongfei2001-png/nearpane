@@ -132,6 +132,14 @@ public struct StageWindowCommand: Equatable, Sendable {
     }
     public internal(set) var minimizationOrigin: MinimizationOrigin? = nil
     public internal(set) var minimizationSibling: MinimizationSibling? = nil
+
+    /// A package-local description only; the retained ordinary writer still
+    /// requires its original receiver and current physical permission.
+    package static func visibleFocus(group: UUID, member: UUID, generation: UUID, scope: StageGroupScope,
+                                      nativeID: UInt64?, before: StageWindowState) -> Self {
+        .init(intent: UUID(), group: group, member: member, generation: generation, scope: scope,
+              nativeID: nativeID, action: .focus, before: before, restoring: false, restoreFrame: nil)
+    }
 }
 
 public extension StageWindowSession {

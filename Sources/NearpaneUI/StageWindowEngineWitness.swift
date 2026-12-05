@@ -2744,8 +2744,8 @@ import NearpaneOrdinaryWindowRuntime
         guard current(), let original = visibleMemberFocusBaseline(identity, owner: owner),
               original.sample.sequence == baseline.sequence, original.focus == focused,
               let state = baseline.windows[identity.window] else { return false }
-        let command = StageWindowCommand(intent: UUID(), group: group, member: member, generation: generation,
-            scope: scope, nativeID: baseline.nativeID, action: .focus, before: state, restoring: false, restoreFrame: nil)
+        let command = StageWindowCommand.visibleFocus(group: group, member: member, generation: generation,
+            scope: scope, nativeID: baseline.nativeID, before: state)
         discardDirectoryBoundary()
         let (binding, focusScope) = try ordinaryReceiver(command)
         let confirmed = try binding.monitor.focusVisibleMember(command, scope: focusScope, expectedFocus: focused, current: current)
