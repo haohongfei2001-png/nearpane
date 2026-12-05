@@ -10,7 +10,9 @@ import Foundation
 
     private static let navigationPhases: Set<String> = ["navigation-selection-accepted", "navigation-dequeue",
         "navigation-job-finished", "navigation-user-activity-end", "preview-capture-stop-pending",
-        "preview-capture-suspension-timeout"]
+        "preview-capture-suspension-timeout", "navigation-preview-drain-began", "navigation-preview-drain-ended",
+        "navigation-system-confirmation", "navigation-selection-began"]
+    private static let timingPhases: Set<String> = ["witness-read-completed"]
     private static let rejectionPhases: Set<String> = ["witness-read-rejected", "host-freeze",
         "navigation-job-failed", "group-choice-activation-error"]
 
@@ -47,11 +49,24 @@ import Foundation
         return result
     }
 
+    /// These timings already exist in the real read. Retain only small numeric
+    /// summaries in the isolated measurement; no additional query or stderr I/O.
+    static func acceptanceTiming(_ phase: String, fields: [String: Any]) -> [String: Any]? {
+        guard timingPhases.contains(phase) else { return nil }
+        var result: [String: Any] = [:]
+        for key in ["sequence", "durationMS", "boundFallbackMS", "openingDirectoryMS", "bindingMS",
+                    "physicalWindowsMS", "closingDirectoryMS", "sharedOpeningDirectory",
+                    "inheritedOpeningDirectory", "preparedInitialDirectory", "boundDirectory"] {
+            if let value = fields[key] as? NSNumber { result[key] = value }
+        }
+        return result
+    }
+
     static func record(_ phase: String, _ fields: [String: Any] = [:]) {
         RapidStageSelectionEvidence.active?.navigation(phase, fields)
         let diagnostic = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         let capture = acceptanceNavigation != nil &&
-            (navigationPhases.contains(phase) || rejectionPhases.contains(phase))
+            (navigationPhases.contains(phase) || rejectionPhases.contains(phase) || timingPhases.contains(phase))
         guard diagnostic || capture else { return }
         var event = fields
         event["event"] = "independentStageProduct"
@@ -64,6 +79,10 @@ import Foundation
                 // an older idle read may be the rejecting operation.
                 rejection["selectionAtObservation"] = NativeSidebarNavigation.shared.generation.uuidString
                 acceptanceNavigation?(rejection)
+            } else if var timing = acceptanceTiming(phase, fields: fields) {
+                timing["event"] = event["event"]; timing["phase"] = phase; timing["uptime"] = event["uptime"]
+                timing["selectionAtObservation"] = NativeSidebarNavigation.shared.generation.uuidString
+                acceptanceNavigation?(timing)
             } else { acceptanceNavigation?(event) }
         }
         guard diagnostic else { return }

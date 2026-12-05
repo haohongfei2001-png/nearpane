@@ -7,6 +7,16 @@ struct IndependentStageAcceptanceScopeTests {
     private let first = StageGroupScope(display: UUID(), nativeSpace: UUID())
     private let second = StageGroupScope(display: UUID(), nativeSpace: UUID())
 
+    @MainActor @Test func productionTimingRetainsExistingDurationsWithoutWindowContents() throws {
+        let fields: [String: Any] = ["sequence": UInt64(7), "durationMS": 31.2, "physicalWindowsMS": 8.4,
+            "boundDirectory": true, "windowTitle": "private", "openingRosterMetrics": ["title": "private"],
+            "pid": 123, "unrelated": 99]
+        let result = try #require(IndependentStageTrace.acceptanceTiming("witness-read-completed", fields: fields))
+        #expect(Set(result.keys) == ["sequence", "durationMS", "physicalWindowsMS", "boundDirectory"])
+        #expect(result["durationMS"] as? Double == 31.2 && result["boundDirectory"] as? Bool == true)
+        #expect(IndependentStageTrace.acceptanceTiming("arbitrary", fields: fields) == nil)
+    }
+
     @MainActor @Test func productionFailureReceiptKeepsOnlyBoundedKnownScalars() throws {
         let fields: [String: Any] = ["step": "physical-read", "window": UInt32(52), "reason": String(repeating: "x", count: 300),
             "windowTitle": "private title", "rosterSnapshot": ["windows": ["private title"]],
