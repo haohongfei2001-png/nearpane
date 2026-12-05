@@ -80,13 +80,16 @@ public final class TrayModule: HostModule {
         return sequence.displayOrder(chronology: chronology).map(TrayContentSlot.shot)
             + ((!connected || captureEntry) ? [.camera] : [])
     }
-    var hasCompactLatestRow: Bool { latestSlots.count <= 2 }
+    var hasCompactLatestRow: Bool { sequence.defaultIDs.isEmpty }
     var hasScrollableOverflow: Bool { slots.count > latestSlots.count }
     var displayedRows: [AssetRecord] { warehouseRows }
     public var hasRecentHistory: Bool { hasScrollableOverflow }
     // Scrolling opens the same sequence once; changes to individual records
     // cannot repeatedly change the outer height while a gesture is in progress.
-    public var rowCount: Int { browsingWarehouse || !hasCompactLatestRow ? 2 : 1 }
+    public var rowCount: Int {
+        if browsingWarehouse { return min(2, max(1, (slots.count + 1) / 2)) }
+        return hasCompactLatestRow ? 0 : min(2, (latestSlots.count + 1) / 2)
+    }
     func recordScrollOffset(_ value: CGFloat, browsing: Bool) {
         historyScrollOffset = max(0, value)
         browsingWarehouse = !captureSessionActive && browsing

@@ -146,6 +146,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         private var unfolded = false
         private var updating = false
         private var wheelActive = false
+        private var returningToLatest = false
         private var settleTimer: Timer?
         private var suspendedAnchor: TrayWarehouseAnchor?
         private var lastViewport = CGSize.zero
@@ -159,6 +160,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             settleTimer?.invalidate(); settleTimer = nil
             if event.scrollingDeltaY != 0 {
                 wheelActive = true
+                returningToLatest = event.scrollingDeltaY < 0
                 // Natural downward movement reveals the older items above the
                 // camera end. Both phased trackpads and ordinary wheels use it.
                 if event.scrollingDeltaY > 0 { unfold() }
@@ -191,7 +193,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             cancelScrollInteraction()
             guard let scroll, let value, !scroll.captureActive else { return }
             let distance = distanceFromLatest(in: scroll)
-            if unfolded, distance <= 0.5 {
+            if unfolded, returningToLatest, distance <= 0.5 {
                 unfolded = false
                 module?.warehouseScrollAnchor = nil
                 module?.recordScrollOffset(0, browsing: false)
