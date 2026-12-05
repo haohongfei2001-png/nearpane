@@ -131,6 +131,38 @@ static BOOL captureOwnerMembership(int32_t connection, NPStageOwnerAttachments *
     return YES;
 }
 
+// Every row has already passed the complete cross-source description union.
+// Keep every surface of the original owner, including unclassified auxiliaries.
+static BOOL captureOwnerSurfaces(NSArray *rows, NSSet *onscreen, NSSet *across,
+                                 int32_t pid, NPStageOwnerAttachments *out) {
+    out->surface_count = 0;
+    for (NSDictionary *item in rows) {
+        if ([item[(id)kCGWindowOwnerPID] intValue] != pid) continue;
+        if (out->surface_count >= NP_STAGE_SURFACE_LIMIT ||
+            !captureSurfaceFacts(item, onscreen, across, &out->surfaces[out->surface_count])) return NO;
+        ++out->surface_count;
+    }
+    qsort(out->surfaces, out->surface_count, sizeof(NPStageOwnerSurface), compareSurfaceNumbers);
+    return out->surface_count > 0;
+}
+
+static BOOL sameOwnerAttachments(const NPStageOwnerAttachments *a, const NPStageOwnerAttachments *b) {
+    if (!a || !b || a->space_count != b->space_count || a->space_count > NP_STAGE_CATALOG_LIMIT ||
+        a->surface_count != b->surface_count || a->surface_count > NP_STAGE_SURFACE_LIMIT ||
+        memcmp(a->spaces, b->spaces, a->space_count * sizeof(uint64_t))) return NO;
+    for (uint32_t i = 0; i < a->surface_count; ++i) {
+        const NPStageOwnerSurface *x = &a->surfaces[i], *y = &b->surfaces[i];
+        if (x->number != y->number || x->onscreen != y->onscreen ||
+            x->visible_across_spaces != y->visible_across_spaces || x->sharing != y->sharing ||
+            x->store != y->store || x->onscreen_attribute != y->onscreen_attribute ||
+            x->layer != y->layer || x->alpha != y->alpha ||
+            x->membership_count != y->membership_count || x->membership_count > NP_STAGE_SURFACE_SPACES ||
+            memcmp(x->membership, y->membership, x->membership_count * sizeof(uint64_t))) return NO;
+        for (int j = 0; j < 4; ++j) if (x->rect[j] != y->rect[j]) return NO;
+    }
+    return YES;
+}
+
 // Only count changed IDs. A new or otherwise undescribed number has unknown
 // ownership. Never infer that it belongs to a foreign process.
 static NSDictionary *ownerListDelta(NSSet *before, NSSet *after, NSArray *openingRows, int32_t pid) {
@@ -172,13 +204,28 @@ int32_t np_stage_owner_attachments(int32_t connection, uint32_t original, int32_
         if (!opening || !onscreen || !across || !reverse) return -3;
         NSArray *allRows = ownerDescriptionUnion(opening, rows, onscreen, across, reverse, original, pid, supplementalOwnerRows);
         if (!allRows) return -8;
-        for (NSDictionary *item in allRows) {
-            if ([item[(id)kCGWindowOwnerPID] intValue] != pid) continue;
-            if (!captureSurfaceFacts(item, onscreen, across, &measured.surfaces[measured.surface_count])) return -4;
-            ++measured.surface_count;
-        }
-        qsort(measured.surfaces, measured.surface_count, sizeof(NPStageOwnerSurface), compareSurfaceNumbers);
+        if (!captureOwnerSurfaces(allRows, onscreen, across, pid, &measured)) return -4;
         if (!captureOwnerMembership(connection, &measured, reverse)) return -5;
+
+        // Another process may open or close a surface while this owner is
+        // sampled. Resolve the closing universe independently; missing rows,
+        // unknown owners and new original-owner auxiliaries still cannot pass.
+        NPStageOwnerAttachments observed = {0};
+        observed.space_count = measured.space_count;
+        memcpy(observed.spaces, measured.spaces, spaces * sizeof(uint64_t));
+        CFArrayRef closingRaw = CGWindowListCreate(kCGWindowListOptionAll, kCGNullWindowID);
+        NSSet *closingIDs = ownerCensusIDs(closingRaw);
+        NSArray *closingRows = closingIDs ? CFBridgingRelease(CGWindowListCreateDescriptionFromArray(closingRaw)) : nil;
+        if (closingRaw) CFRelease(closingRaw);
+        NSSet *closingOnscreen = ownerCGNumbers(kCGWindowListOptionOnScreenOnly);
+        NSSet *closingAcross = ownerVisibleAcrossSpaces();
+        NSDictionary *closingReverse = ownerSpaceMembers(connection, &observed);
+        if (!closingIDs || !closingOnscreen || !closingAcross || !closingReverse) return -3;
+        NSArray *closingAllRows = ownerDescriptionUnion(closingIDs, closingRows, closingOnscreen,
+            closingAcross, closingReverse, original, pid, supplementalOwnerRows);
+        if (!closingAllRows) return -8;
+        if (!captureOwnerSurfaces(closingAllRows, closingOnscreen, closingAcross, pid, &observed)) return -4;
+        if (!captureOwnerMembership(connection, &observed, closingReverse)) return -5;
         uint64_t closing[NP_STAGE_CATALOG_LIMIT];
         int closingCount = np_stage_checked_inventory(connection, closing, NP_STAGE_CATALOG_LIMIT);
         if (closingCount <= 0 || closingCount != spaces || memcmp(measured.spaces, closing, spaces * sizeof(uint64_t))) {
@@ -187,7 +234,6 @@ int32_t np_stage_owner_attachments(int32_t connection, uint32_t original, int32_
                     "\"openingCount\":%d,\"closingCount\":%d}\n",original,spaces,closingCount);
             return -6;
         }
-        NSDictionary *closingReverse = ownerSpaceMembers(connection, &measured);
         NSString *phase = nil;
         NSNumber *changedSpace = nil;
         NSSet *before = nil, *after = nil;
@@ -201,19 +247,21 @@ int32_t np_stage_owner_attachments(int32_t connection, uint32_t original, int32_
                     break;
                 }
             }
-        } else if (![opening isEqualToSet:(after = ownerCGNumbers(kCGWindowListOptionAll))]) {
+        } else if (![opening isEqualToSet:(after = closingIDs)]) {
             before = opening; phase = @"cg-all";
-        } else if (![onscreen isEqualToSet:(after = ownerCGNumbers(kCGWindowListOptionOnScreenOnly))]) {
+        } else if (![onscreen isEqualToSet:(after = closingOnscreen)]) {
             before = onscreen; phase = @"cg-onscreen";
-        } else if (![across isEqualToSet:(after = ownerVisibleAcrossSpaces())]) {
+        } else if (![across isEqualToSet:(after = closingAcross)]) {
             before = across; phase = @"appkit-across-spaces";
         }
         BOOL connectionMatches = same(connection);
         uint64_t closingBirth = birth(pid);
-        if (phase || !connectionMatches || closingBirth != generation) {
+        BOOL ownerUnchanged = sameOwnerAttachments(&measured, &observed);
+        if (!ownerUnchanged || !connectionMatches || closingBirth != generation) {
             if (getenv("NP_SPACES_LAUNCH_TRACE")) {
                 NSDictionary *diagnostic = @{@"event": @"spacesOwnerCensusClose", @"window": @(original),
-                    @"phase": phase ?: @"owner-or-connection", @"space": changedSpace ?: NSNull.null,
+                    @"phase": phase ?: (ownerUnchanged ? @"owner-or-connection" : @"owner-footprint"),
+                    @"ownerUnchanged": @(ownerUnchanged), @"space": changedSpace ?: NSNull.null,
                     @"pid": @(pid), @"birth": @(generation), @"closingBirth": @(closingBirth),
                     @"connectionMatches": @(connectionMatches),
                     @"delta": phase ? ownerListDelta(before, after, allRows, pid) : NSNull.null};
@@ -222,7 +270,7 @@ int32_t np_stage_owner_attachments(int32_t connection, uint32_t original, int32_
             }
             return -6;
         }
-        *out = measured;
+        *out = observed;
         return 1;
     } @catch (NSException *e) { return -7; } }
 }

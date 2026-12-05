@@ -124,6 +124,64 @@ int main(int argc, char **argv) {
       if (![delta isEqual:@{@"read":@"changed", @"removed":@2, @"added":@2, @"openingOriginalOwner":@2,
                             @"openingOtherOwner":@1, @"absentFromOpeningDescriptions":@1}] ||
           ![ownerListDelta(ids, nil, @[original, other], 100) isEqual:@{@"read":@"unavailable"}]) return 11;
+      // A foreign surface disappearing from every view must not change this
+      // owner's complete footprint. Both description unions are independent;
+      // neither treats an unclassified or undescribed number as foreign.
+      NSMutableDictionary *sourceSurface = [original mutableCopy];
+      [sourceSurface addEntriesFromDictionary:@{(id)kCGWindowLayer:@0, (id)kCGWindowAlpha:@1,
+        (id)kCGWindowBounds:CFBridgingRelease(CGRectCreateDictionaryRepresentation(CGRectMake(10,20,300,200))),
+        (id)kCGWindowSharingState:@1, (id)kCGWindowStoreType:@2, (id)kCGWindowIsOnscreen:@YES}];
+      NSMutableDictionary *peerSurface = [sourceSurface mutableCopy];
+      peerSurface[(id)kCGWindowNumber]=@30; peerSurface[(id)kCGWindowLayer]=@42;
+      peerSurface[(id)kCGWindowIsOnscreen]=@NO;
+      NSSet *allBefore=[NSSet setWithObjects:@12,@24,@30,nil], *allAfter=[NSSet setWithObjects:@12,@30,nil];
+      NSSet *visibleBefore=[NSSet setWithObjects:@12,@24,nil], *visibleAfter=[NSSet setWithObject:@12];
+      NSDictionary *reverseBefore=@{@4:visibleBefore,@7:[NSSet setWithObject:@30]};
+      NSDictionary *reverseAfter=@{@4:visibleAfter,@7:[NSSet setWithObject:@30]};
+      NSArray *beforeRows=ownerDescriptionUnion(allBefore,@[sourceSurface,other,peerSurface],
+        visibleBefore,visibleBefore,reverseBefore,12,100,lookupExtraSurfaces);
+      NSArray *afterRows=ownerDescriptionUnion(allAfter,@[sourceSurface,peerSurface],
+        visibleAfter,visibleAfter,reverseAfter,12,100,lookupExtraSurfaces);
+      NPStageOwnerAttachments beforeOwner={0},afterOwner={0};
+      beforeOwner.space_count=afterOwner.space_count=2;
+      beforeOwner.spaces[0]=afterOwner.spaces[0]=4; beforeOwner.spaces[1]=afterOwner.spaces[1]=7;
+      if(!beforeRows||!afterRows||
+         !captureOwnerSurfaces(beforeRows,visibleBefore,visibleBefore,100,&beforeOwner)||
+         !captureOwnerSurfaces(afterRows,visibleAfter,visibleAfter,100,&afterOwner))return 30;
+      for(uint32_t i=0;i<2;i++){
+        beforeOwner.surfaces[i].membership_count=afterOwner.surfaces[i].membership_count=1;
+        beforeOwner.surfaces[i].membership[0]=afterOwner.surfaces[i].membership[0]=i?7:4;
+      }
+      if(beforeOwner.surface_count!=2||!sameOwnerAttachments(&beforeOwner,&afterOwner))return 31;
+      // Adding the independently identified foreign surface is equally irrelevant.
+      if(!sameOwnerAttachments(&afterOwner,&beforeOwner))return 32;
+      NPStageOwnerAttachments changedOwner=afterOwner;
+      changedOwner.surface_count=1;
+      if(sameOwnerAttachments(&beforeOwner,&changedOwner))return 33;
+      changedOwner=afterOwner; changedOwner.surfaces[1].number=31;
+      if(sameOwnerAttachments(&beforeOwner,&changedOwner))return 34;
+      changedOwner=afterOwner; changedOwner.surfaces[1].membership[0]=4;
+      if(sameOwnerAttachments(&beforeOwner,&changedOwner))return 35;
+      changedOwner=afterOwner; changedOwner.surfaces[1].rect[0]+=1;
+      if(sameOwnerAttachments(&beforeOwner,&changedOwner))return 36;
+      changedOwner=afterOwner; changedOwner.surfaces[1].visible_across_spaces=1;
+      if(sameOwnerAttachments(&beforeOwner,&changedOwner))return 37;
+      changedOwner=afterOwner; changedOwner.spaces[1]=8;
+      if(sameOwnerAttachments(&beforeOwner,&changedOwner))return 38;
+      // Same counts do not prove ownership: a new original-owner auxiliary
+      // is retained even when it is on an unrecognized, nonzero layer.
+      NSMutableDictionary *newAuxiliary=[peerSurface mutableCopy]; newAuxiliary[(id)kCGWindowNumber]=@24;
+      NSArray *newOwnerRows=ownerDescriptionUnion(allBefore,@[sourceSurface,newAuxiliary,peerSurface],
+        visibleAfter,visibleAfter,reverseBefore,12,100,lookupExtraSurfaces);
+      changedOwner=afterOwner;
+      if(!newOwnerRows||!captureOwnerSurfaces(newOwnerRows,visibleAfter,visibleAfter,100,&changedOwner)||
+         changedOwner.surface_count!=3||sameOwnerAttachments(&beforeOwner,&changedOwner))return 39;
+      if(ownerDescriptionUnion(allBefore,@[sourceSurface,@{(id)kCGWindowNumber:@24},peerSurface],
+         visibleAfter,visibleAfter,reverseBefore,12,100,lookupExtraSurfaces))return 40;
+      NSMutableDictionary *lostOwner=[sourceSurface mutableCopy];
+      lostOwner[(id)kCGWindowOwnerPID]=@200;
+      if(ownerDescriptionUnion(allAfter,@[lostOwner,peerSurface],visibleAfter,visibleAfter,
+         reverseAfter,12,100,lookupExtraSurfaces))return 41;
       const void *duplicates[] = {(void *)12,(void *)12};
       CFArrayRef raw=CFArrayCreate(NULL,duplicates,2,NULL);
       BOOL rejected=ownerCensusIDs(raw)==nil;
