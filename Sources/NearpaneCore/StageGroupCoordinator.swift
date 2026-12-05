@@ -1163,8 +1163,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         // minimize receiver armed across the last health await;
                         // an absent receiver retains the fresh fallback read.
                         retainedMinimizationHandoff = finalRead?(nil)
-                        if confirmations.metadata.purpose != .focusConfirmation,
-                           finalRead == nil || retainedMinimizationHandoff?.isCurrent == true,
+                        if finalRead == nil || retainedMinimizationHandoff?.isCurrent == true,
                            let engine = session as? StageEngineSession,
                            engine.hasMetadataReadScope(confirmations.metadata) {
                             completedWithPostWritePair = true
@@ -1726,8 +1725,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         for confirmation in 0..<2 { try await confirmPost(confirmation, within: postScope) }
                         try recordConfirmed(last.windows[id]!)
                         // A member click on the already visible group can finish in its one FOCUS
-                        // scope. The original two independent physical reads are compared again
-                        // against the final selection, then a third whole-roster read follows.
+                        // scope. Both independent whole-roster post-reads must pass every final
+                        // selection comparison before the existing health and authority checks.
                         guard selectingVisibleMember, ownsScope, id == preferred.windowHint,
                               ledger.pending?.entries.count == 1, let postScope,
                               engine.hasMetadataReadScope(postScope), let firstPost,

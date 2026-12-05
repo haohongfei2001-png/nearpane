@@ -1477,8 +1477,9 @@ import Testing
         #expect(try readJournal(profile).pending?.entries.last?.after == nil)
     }
 
-    @Test(arguments: ["unchanged", "bystanderMoved", "focusChanged", "supersededDuringHealth"])
-    func visibleMemberChoiceUsesThreeDistinctPostFocusReadsInTheOriginalScope(_ outcome: String) async throws {
+    @Test(arguments: ["unchanged", "bystanderMoved", "focusChanged", "supersededDuringHealth",
+                      "inputDuringHealth", "ownerDuringHealth", "scopeDuringHealth", "memberDuringHealth", "walDuringHealth"])
+    func visibleMemberChoiceReusesItsTwoDistinctPostFocusReadsInTheOriginalScope(_ outcome: String) async throws {
         let (profile, store, _, fixture, groups) = try setup()
         defer { try? FileManager.default.removeItem(at: profile) }
         let controller = try await spacesController(profile, store, fixture)
@@ -1496,7 +1497,8 @@ import Testing
         let held = try #require(leases.first?.hidden.window)
         fixture.ordinaryCommands.removeAll()
         var sequences = [UInt64](), scopes = Set<StageMetadataReadScope>()
-        var queued = false, retirementReads = [UInt64]()
+        var queued = false, current = true, healthObserved = false, retirementReads = [UInt64](), external: Data?
+        let journalURL = profile.appendingPathComponent("stage-visibility-v1.json")
         fixture.beforeRead = { [unowned fixture] in
             if queued { retirementReads.append(fixture.sequence + 1) }
             guard let scope = fixture.metadataActive.first, scope.purpose == .focusConfirmation else { return }
@@ -1504,18 +1506,34 @@ import Testing
             sequences.append(fixture.sequence + 1)
             let entry = try? readJournal(profile).pending?.entries.last
             #expect(entry?.action == .focus && entry?.before.window == second.windowHint)
-            #expect((entry?.after != nil) == (sequences.count == 3))
-            if sequences.count == 3 {
+            #expect(entry?.after == nil)
+            if sequences.count == 2 {
                 if outcome == "focusChanged" { fixture.focus = first.windowHint }
                 if outcome == "bystanderMoved" { fixture.windows[held]?.frame.x += 8 }
             }
         }
-        fixture.beforeHealth = {
-            if outcome == "supersededDuringHealth" && sequences.count == 3 { queued = true }
+        fixture.beforeHealth = { [unowned fixture, unowned controller] in
+            guard sequences.count == 2, !healthObserved else { return }
+            healthObserved = true
+            let sealed = (try? readJournal(profile))?.pending?.entries.last?.after != nil
+            #expect(sealed)
+            switch outcome {
+            case "supersededDuringHealth": current = false; queued = true
+            case "inputDuringHealth": current = false
+            case "ownerDuringHealth": controller.invalidate()
+            case "scopeDuringHealth": fixture.cancelMetadataReadScopes()
+            case "memberDuringHealth": fixture.canManage = false
+            case "walDuringHealth":
+                if var bytes = try? Data(contentsOf: journalURL) {
+                    bytes.append(0x20); external = bytes
+                    try? bytes.write(to: journalURL, options: .atomic)
+                }
+            default: break
+            }
         }
         func chooseSecond() async throws {
             try await controller.activate(pair.id, member: second.id, in: fixture.scope, consent: true,
-                                          current: { !queued }, newerChoice: { queued })
+                                          current: { current }, newerChoice: { queued })
         }
         if outcome == "unchanged" {
             try await chooseSecond()
@@ -1533,9 +1551,11 @@ import Testing
             await #expect(throws: (any Error).self) { try await chooseSecond() }
             #expect(store.groups(in: fixture.scope).first { $0.id == pair.id }?.selectedMember != second.id)
         }
-        #expect(sequences.count == 3 && sequences == sequences.sorted() && Set(sequences).count == 3)
+        #expect(sequences.count == 2 && sequences == sequences.sorted() && Set(sequences).count == 2)
         #expect(scopes.count == 1 && fixture.metadataActive.isEmpty)
         #expect(fixture.ordinaryCommands.filter { $0.action == .focus && $0.before.window == second.windowHint }.count == 1)
+        if outcome.hasSuffix("DuringHealth") { #expect(healthObserved) }
+        if let external { #expect(try Data(contentsOf: journalURL) == external) }
         fixture.beforeRead = nil
         fixture.beforeHealth = nil
         if outcome == "unchanged" || outcome == "supersededDuringHealth" { try await controller.release() }
@@ -1561,7 +1581,7 @@ import Testing
         fixture.effects.removeAll()
         fixture.ordinaryCommands.removeAll()
         var queued = false, retired = [StageGroupDirectory.Group]()
-        fixture.beforeRead = {
+        fixture.beforeHealth = {
             if let last = try? readJournal(profile).pending?.entries.last, last.action == .focus,
                last.after != nil, fixture.focus == second.windowHint { queued = true }
         }
@@ -1575,7 +1595,7 @@ import Testing
         #expect(queued && retired == [clicked] && after == expected && after != clicked)
         let journal = try readJournal(profile)
         #expect(journal.pending == nil && journal.owned == held && fixture.focus == second.windowHint)
-        fixture.beforeRead = nil
+        fixture.beforeHealth = nil
         try await controller.activate(pair.id, member: first.id, in: fixture.scope, consent: true, current: { true })
         #expect(fixture.effects.isEmpty && fixture.ordinaryCommands.map(\.action) == [.focus, .focus])
         #expect(fixture.ordinaryCommands.map(\.before.window) == [second.windowHint, first.windowHint])
