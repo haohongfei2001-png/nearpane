@@ -131,6 +131,11 @@ struct TargetedCurrentFocusTests {
         #expect(throws: Refusal.self) {
             try CurrentFocusScope.authorizeStep(input: { input }, permit: {}, revalidate: { input[3] += 1 })
         }
+        #expect(throws: Refusal.self) {
+            // A newer input can arrive while the permission reply is in flight,
+            // before the one complete post-grant read begins.
+            try CurrentFocusScope.authorizeStep(input: { input }, permit: { input[3] += 1 }, revalidate: {})
+        }
         #expect(throws: CancellationError.self) {
             try CurrentFocusScope.authorizeStep(input: { input }, permit: { throw CancellationError() },
                                                 revalidate: { Issue.record("A canceled intent cannot reach the post-grant read") })
@@ -138,6 +143,29 @@ struct TargetedCurrentFocusTests {
         #expect(throws: Refusal.self) {
             try CurrentFocusScope.authorizeStep(input: { input }, permit: {}, revalidate: { throw Refusal("changed") })
         }
+    }
+
+    @Test(arguments: ["owner", "window", "home", "frame"])
+    func aChangeDuringTheGrantCannotReachTheWindowSetter(_ change: String) throws {
+        let frame = SurfaceRect(width: 100, height: 80)
+        var granted = false, reads = 0, wrote = false
+        #expect(throws: Refusal.self) {
+            try CurrentFocusScope.authorizeStep(input: { [0, 0, 0, 0, 0] }, permit: { granted = true }, revalidate: {
+                reads += 1
+                let changed = granted ? change : "none"
+                let current: [String: Any] = ["id64": UInt64(changed == "home" ? 42 : 41), "type": 0, "uuid": a.uuidString]
+                let full: [String: Any] = ["id64": UInt64(53), "type": 4, "uuid": b.uuidString]
+                let row: [String: Any] = ["Display Identifier": display, "Current Space": current, "Spaces": [current, full]]
+                let evidence = CurrentFocusScope.decide(
+                    CurrentFocusScope.retainedIdentity(75, candidates: [(75, changed != "window")]),
+                    CurrentFocusScope.inventory([row], for: scope),
+                    CurrentFocusScope.surface(owner: changed == "owner" ? 18 : 17, pid: 17, layer: 0, visible: true, drawn: true,
+                        frame: changed == "frame" ? .init(x: 1, width: 100, height: 80) : frame, expected: frame))
+                try require(evidence == .confirmed, "The original window or its ordinary home changed during permission.")
+            })
+            wrote = true
+        }
+        #expect(granted && reads == 1 && !wrote)
     }
 
     @Test func archivedPairGeometryMissingPublicFlagsAndHardConflictsHaveDistinctReasons() throws {

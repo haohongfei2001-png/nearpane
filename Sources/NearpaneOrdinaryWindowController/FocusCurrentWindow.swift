@@ -167,7 +167,10 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
     if origin != id.pid {
         if !exact(kAXMainWindowAttribute) {
             phase = "main-window-setter"
-            try validate()
+            // The scoped permit performs the same complete read after the Host
+            // grant, including input continuity. A second read before that
+            // read-only handshake cannot make the later write proof fresher.
+            if scope == nil { try validate() }
             try permitWrite()
             try require(frontPID() == origin, "前台已变化，请重新选择。")
             writes.before(.main)
@@ -186,7 +189,7 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
         try require(before == origin || before == id.pid, "前台已变化，请重新选择。")
         if before != id.pid {
             phase = "frontmost-setter"
-            try validate()
+            if scope == nil { try validate() }
             try permitWrite()
             try require(frontPID() == origin && exact(kAXMainWindowAttribute), "前台已变化，请重新选择。")
             writes.before(.frontmost)
@@ -232,7 +235,7 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
             var writable = DarwinBoolean(false)
             if AXUIElementIsAttributeSettable(app, kAXFocusedWindowAttribute as CFString, &writable) == .success && writable.boolValue {
                 phase = "focused-window-setter"
-                try validate()
+                if scope == nil { try validate() }
                 try permitWrite()
                 try require(frontPID() == id.pid, "前台已变化，请重新选择。")
                 writes.before(.focusedWindow)
@@ -240,7 +243,7 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
                             "应用拒绝将焦点交给所选窗口。")
             } else if !exact(kAXMainWindowAttribute) {
                 phase = "fallback-main-window-setter"
-                try validate()
+                if scope == nil { try validate() }
                 try permitWrite()
                 try require(frontPID() == id.pid, "前台已变化，请重新选择。")
                 writes.before(.main)
