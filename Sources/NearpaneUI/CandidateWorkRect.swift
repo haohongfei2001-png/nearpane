@@ -58,7 +58,9 @@ import SwiftUI
                 return false
             }
             guard checked(snapshot.native?.stageManagerEnabled == false, "native-stage-manager"),
-                  checked(snapshot.native?.catalogComplete == true, "native-catalog") else { return false }
+                  checked(snapshot.native?.catalogComplete == true ||
+                    stageEngine?.permitsOwnedWindowObservation(in: snapshot, on: display) == true,
+                    "native-catalog") else { return false }
             guard let scope = snapshot.scopes.first(where: { $0.displayID == display }) else {
                 onRejection?("display-scope", managementFacts); return false
             }

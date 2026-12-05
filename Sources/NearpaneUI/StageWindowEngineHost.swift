@@ -816,6 +816,20 @@ import NearpaneOrdinaryWindowRuntime
     var blocksWindowDispatch: Bool { terminationOwnsLane || holdsDispatch }
     var routesGroupChoice: Bool { productCohort != nil || candidateMode || !admissions.isEmpty || blocksWindowDispatch }
 
+    /// A global roster change does not make the native desktop unreadable. Only
+    /// an already retained owner may proceed to its original window witnesses;
+    /// this neither enrolls a new owner nor supplies a window-write receipt.
+    func permitsOwnedWindowObservation(in snapshot: DesktopSnapshot, on display: String) -> Bool {
+        guard !releasing, !terminationOwnsLane, !recoveryRequested, !unreadableLedger,
+              !wallpaperPaused, !coldReturnPending, releaseInput == nil,
+              let engine, let session = engine.session, let witness, let granted,
+              !session.isFrozen, !session.backendFailed,
+              session.owner.backend == .spaces, engine.coordinator.retainedOwner == session.owner,
+              granted.scope == witness.scope, granted.evidence == session.owner.evidence,
+              UUID(uuidString: display) == witness.scope.display else { return false }
+        return witness.permitsBoundObservationEnvironment(snapshot, owner: session.owner)
+    }
+
     private func canHandOffDisplay(to scope: StageGroupScope) -> Bool {
         guard productCohort == nil, let engine, let session = engine.session, let witness, let granted,
               session.owner.backend == .spaces, witness.scope.display != scope.display,

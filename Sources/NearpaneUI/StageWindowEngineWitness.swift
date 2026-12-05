@@ -1005,10 +1005,17 @@ import NearpaneOrdinaryWindowRuntime
     static func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, after previous: DesktopSnapshot,
         scope: StageGroupScope, permissionsAvailable: Bool, retained: Set<NativeSpaceWindow> = [], now: Date = .now,
         uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
-        guard permissionsAvailable, previous.native?.catalogComplete == true ||
+        guard permissionsAvailable, snapshot.revision > previous.revision else { return false }
+        return matchesOwnedNativeEnvironment(snapshot, after: previous, scope: scope, retained: retained,
+            now: now, uptime: uptime)
+    }
+
+    private static func matchesOwnedNativeEnvironment(_ snapshot: DesktopSnapshot, after previous: DesktopSnapshot,
+        scope: StageGroupScope, retained: Set<NativeSpaceWindow>, now: Date, uptime: TimeInterval) -> Bool {
+        guard previous.native?.catalogComplete == true ||
                 previous.native?.confirmsBoundWindows(retained) == true,
               snapshot.native?.catalogComplete == false, snapshot.native?.stageManagerEnabled == false,
-              snapshot.sessionID == previous.sessionID, snapshot.revision > previous.revision,
+              snapshot.sessionID == previous.sessionID,
               snapshot.topologyConsistent, snapshot.topologyFingerprint == previous.topologyFingerprint,
               snapshot.displays == previous.displays, snapshot.separateSpaces == previous.separateSpaces,
               snapshot.scopes == previous.scopes else { return false }
@@ -1019,6 +1026,37 @@ import NearpaneOrdinaryWindowRuntime
         let original = previous.scopes.filter { $0.displayID == display.id }
             .flatMap(\.records).filter(\.isCurrent)
         return original.count == 1 && original[0] == catalog.current
+    }
+
+    /// Availability of the same native home is separate from completeness of
+    /// the global window roster. The incomplete publication cannot be consumed
+    /// as a directory: the existing bound D-AX-D read must still prove every
+    /// original, or take its normal complete-directory fallback before writing.
+    static func permitsBoundObservationEnvironment(_ snapshot: DesktopSnapshot, after previous: DesktopSnapshot,
+        scope: StageGroupScope, retained: Set<NativeSpaceWindow>, now: Date = .now,
+        uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        guard !retained.isEmpty, snapshot.native?.catalogIssues == ["windowRosterChanged"],
+              snapshot.native?.boundWindows == nil, snapshot.native?.boundWindowReadComplete == nil,
+              snapshot.native?.accessibility == .available || snapshot.native?.accessibility == .partial else { return false }
+        // A private directory advances the native request revision without
+        // publishing a replacement global catalogue. Its fresh original-window
+        // proof must not make this still-current native environment unusable.
+        return matchesOwnedNativeEnvironment(snapshot, after: previous, scope: scope, retained: retained,
+            now: now, uptime: uptime)
+    }
+
+    func permitsBoundObservationEnvironment(_ snapshot: DesktopSnapshot, owner: StageEngineOwner) -> Bool {
+        guard owner.backend == .spaces, self.owner == .spaces, owner.generation == generation,
+              releaseInput == nil, !bindings.isEmpty, let home, let previous = lastSnapshot, let sample = lastSample,
+              sample.scope == scope, sample.generation == generation, sample.sequence == sequence,
+              sample.windows == lastStates, Set(sample.windows.keys) == Set(bindings.keys),
+              bindings.allSatisfy({ sample.windows[$0.key]?.lifetime == $0.value.lifetime }),
+              sample.nativeID == UInt64(home.record), home.uuid == scope.nativeSpace, home.display == display,
+              previous.sessionID == session, previous.topologyFingerprint == topology,
+              previous.scopes == enrolledTopology, previous.displays == acceptedDisplays,
+              previous.separateSpaces == acceptedSeparateSpaces else { return false }
+        return Self.permitsBoundObservationEnvironment(snapshot, after: previous, scope: scope,
+            retained: Set(bindings.keys))
     }
 
     /// This is not a failed physical observation. Only the healthy, unchanged

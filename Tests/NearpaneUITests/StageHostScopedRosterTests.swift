@@ -79,6 +79,64 @@ import Testing
         #expect(retained && !absent && !extra)
     }
 
+    @Test(arguments: [false, true])
+    func aGlobalRosterChangePermitsFreshOwnedObservationButNeverSuppliesWindowProof(privateReadCompleted: Bool) throws {
+        var previous = fixture.snapshot([window()], accessibility: .available)
+        let request = DesktopReadRequest(session: previous.sessionID, revision: previous.revision + 1,
+            parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+        var publication = fixture.snapshot([window()], complete: false, request: request, accessibility: .partial)
+        publication.native?.catalogIssues = ["windowRosterChanged"]
+        if privateReadCompleted {
+            // The original private D-AX-D read has finished, while the global
+            // publication still describes the same independently observed home.
+            previous = publication
+            previous.revision += 1
+            previous.native?.catalogIssues = nil
+            previous.native?.boundWindows = [target]
+            previous.native?.boundWindowReadComplete = true
+        }
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        #expect(StageWindowEngineWitness.permitsBoundObservationEnvironment(publication, after: previous,
+            scope: scope, retained: [target]))
+        #expect(publication.native?.catalogComplete == false)
+        #expect(publication.native?.confirmsBoundWindows([target]) == false)
+        #expect(StageWindowEngineWitness.homeCatalog(publication, display: fixture.display, space: fixture.space,
+            session: previous.sessionID, topology: previous.topologyFingerprint, boundWindows: [target]) == nil)
+        // A cold/released Host still needs its ordinary complete enrollment.
+        let feed = CurrentDesktopWindows(read: { _ in throw StageSwitchError.unavailable },
+            sessionAvailable: { true }, fingerprint: { nil })
+        #expect(!feed.stageEngine.permitsOwnedWindowObservation(in: publication, on: fixture.display))
+    }
+
+    @Test(arguments: ["unbound", "incompleteBaseline", "otherIssue", "provider", "session", "home",
+                      "geometry", "topology", "stale", "privatePublication"])
+    func nativeEnvironmentAvailabilityCannotHideAnUnprovenOwnerOrChangedDesktop(_ change: String) throws {
+        var previous = fixture.snapshot([window()], accessibility: .available)
+        let request = DesktopReadRequest(session: previous.sessionID, revision: previous.revision + 1,
+            parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+        var publication = fixture.snapshot([window()], complete: false, request: request,
+            accessibility: change == "provider" ? .denied : .partial)
+        publication.native?.catalogIssues = ["windowRosterChanged"]
+        var scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        switch change {
+        case "incompleteBaseline": previous = publication
+        case "otherIssue": publication.native?.catalogIssues?.append("membershipChanged")
+        case "session": publication.sessionID = UUID()
+        case "home": scope = .init(display: scope.display, nativeSpace: UUID())
+        case "geometry":
+            publication.displays = [.init(id: fixture.display, frame: .init(width: 901, height: 700),
+                rotationDegrees: 0, backingScale: 1, usable: .init(width: 901, height: 700))]
+        case "topology": publication.topologyFingerprint = "changed"
+        case "stale": publication.sampledFrom = .distantPast; publication.sampledTo = .distantPast
+        case "privatePublication":
+            publication.native?.boundWindows = [target]
+            publication.native?.boundWindowReadComplete = true
+        default: break
+        }
+        #expect(!StageWindowEngineWitness.permitsBoundObservationEnvironment(publication, after: previous,
+            scope: scope, retained: change == "unbound" ? [] : [target]))
+    }
+
     @Test func unreadableUncontrolledSurfacesStayInTheDirectoryWithoutEnteringTheAXRoster() throws {
         let rows = [window(), window(number: 81, pid: 700),
                     window(number: 82, birth: nil, membership: .unknown)]
