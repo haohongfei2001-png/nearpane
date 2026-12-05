@@ -112,6 +112,9 @@ import NearpaneOrdinaryWindowRuntime
         var bindings: [NativeSpaceWindow: DirectoryBindingIdentity]
         var claims: [NativeSpaceWindow: VisibilityClaim], leases: [NativeSpaceWindow: ObjectIdentifier]
         var home: OrdinaryDesktopIdentity, input: [UInt32]
+        var arrivalEpoch: UInt64 = 0, writeRevision: UInt64 = 0
+        var arrivalWatch: UUID? = nil
+        var pendingArrival = false
     }
     @MainActor final class ClosingDirectory {
         let token: CurrentDesktopWindows.DirectoryBoundary, state: DirectoryReadState
@@ -195,10 +198,20 @@ import NearpaneOrdinaryWindowRuntime
         postOrdinaryCurrent = current
     }
 
+    /// A successful creation watch keeps its attempted source until cancellation;
+    /// that stable subscription is not an in-flight arrival. A new AXCreated
+    /// notice or a source that has not finished establishing its watch is.
+    static func pendingBoundArrival(observed: Bool, attempted: NativeSpaceWindow?, watched: NativeSpaceWindow?) -> Bool {
+        observed || attempted != watched
+    }
+    private var hasPendingBoundArrival: Bool {
+        Self.pendingBoundArrival(observed: observedArrival != nil, attempted: arrivalAttempt, watched: arrivalWatch?.source)
+    }
+
     private func directoryReadState(owner: StageEngineOwner, within metadata: StageMetadataReadScope,
                                     activeReads: Int = 1, requiringPostWrite: Bool = true) -> DirectoryReadState? {
         guard !Task.isCancelled, activeDirectoryReads == activeReads, owner.backend == .spaces, self.owner == .spaces, releaseInput == nil,
-              minimizationProof == nil,
+              minimizationProof == nil, nativeFullScreenReturn == nil, !hasPendingBoundArrival,
               !requiringPostWrite || (postWriteScope?.metadata == metadata && postWriteScope?.owner == owner),
               hasMetadataReadScope(metadata, owner: owner),
               metadata.purpose == .hide || metadata.purpose == .show ||
@@ -213,7 +226,8 @@ import NearpaneOrdinaryWindowRuntime
             snapshot: snapshot, windows: lastStates,
             bindings: bindings.mapValues { .init(lifetime: $0.lifetime, receiver: ObjectIdentifier($0.monitor), readOnly: $0.readOnly) },
             claims: claims, leases: leases.mapValues { ObjectIdentifier($0) }, home: home,
-            input: NativeSelectionPermit.inputCounters())
+            input: NativeSelectionPermit.inputCounters(), arrivalEpoch: arrivalEpoch, writeRevision: directoryWriteRevision,
+            arrivalWatch: arrivalWatch?.token, pendingArrival: hasPendingBoundArrival)
     }
 
     func consumeFocusObservation(_ baseline: StageWindowSample, owner: StageEngineOwner,
@@ -2140,7 +2154,7 @@ import NearpaneOrdinaryWindowRuntime
         let boundState: DirectoryReadState?
         if allowingBoundDirectory, feed.hasCurrentR4Selection, !initialAttempt,
            candidate == nil, measured == nil, transition == nil,
-           nativeFullScreenReturn == nil, observedArrival == nil, arrivalAttempt == nil,
+           nativeFullScreenReturn == nil, !hasPendingBoundArrival,
            let metadata, let focus = heldFocus, heldStates[focus]?.visibility == .visible,
            Set(heldStates.keys) == Set(heldBindings.keys),
            heldBindings.allSatisfy({ heldStates[$0.key]?.lifetime == $0.value.lifetime }) {
@@ -2150,15 +2164,10 @@ import NearpaneOrdinaryWindowRuntime
             Self.boundDirectoryWindows(after: $0.snapshot, retained: Set($0.bindings.keys),
                 required: Set(authorizedLifetimes.keys).union(claims.keys).union(leases.keys))
         }
-        let arrivalVersion = arrivalEpoch, watchedArrival = arrivalWatch?.token
-        let writeVersion = directoryWriteRevision
         let departingTarget = pendingDeparture?.target, departingSequence = pendingDeparture?.after
         func boundContextCurrent() -> Bool {
             guard let boundState, let metadata, boundRequest != nil,
                   directoryReadState(owner: owner, within: metadata, requiringPostWrite: false) == boundState,
-                  observedArrival == nil, arrivalAttempt == nil, arrivalEpoch == arrivalVersion,
-                  arrivalWatch?.token == watchedArrival, nativeFullScreenReturn == nil,
-                  directoryWriteRevision == writeVersion,
                   pendingDeparture?.target == departingTarget, pendingDeparture?.after == departingSequence,
                   heldPreparationCurrent?() != false, coordinatedOpening?.current() != false else { return false }
             return true
@@ -2171,7 +2180,7 @@ import NearpaneOrdinaryWindowRuntime
         } else if let boundRequest, let metadata {
             guard let fresh = await feed.readBoundWindows(boundRequest, within: metadata, current: boundContextCurrent)
             else { try requireFullDirectory() }
-            openingRead = fresh
+            openingRead = fresh.snapshot
         } else if let staging {
             let cancellation = staging.cancellation
             openingRead = await withTaskCancellationHandler {
@@ -2512,6 +2521,7 @@ import NearpaneOrdinaryWindowRuntime
         }
         step = "closing-roster"; reading = nil
         let closingRead: DesktopSnapshot?
+        var boundClosing: CurrentDesktopWindows.BoundDirectoryRead?
         if let boundRequest, let metadata {
             // The real global focus is never inferred from an omitted directory
             // row. An external/nil endpoint uses the unchanged full focus path.
@@ -2519,10 +2529,10 @@ import NearpaneOrdinaryWindowRuntime
                 try requireFullDirectory()
             }
             guard boundContextCurrent(), let fresh = await feed.readBoundWindows(boundRequest, within: metadata,
-                current: boundContextCurrent), fresh.scopes == first.scopes,
-                fresh.displays == first.displays, fresh.separateSpaces == first.separateSpaces
+                current: boundContextCurrent), fresh.snapshot.scopes == first.scopes,
+                fresh.snapshot.displays == first.displays, fresh.snapshot.separateSpaces == first.separateSpaces
             else { try requireFullDirectory() }
-            closingRead = fresh
+            boundClosing = fresh; closingRead = fresh.snapshot
         } else { closingRead = await feed.readAfterAction(within: metadata) }
         guard let last = closingRead else { throw StageSwitchError.interrupted }
         if boundRequest != nil && !boundContextCurrent() { try requireFullDirectory() }
@@ -2632,9 +2642,9 @@ import NearpaneOrdinaryWindowRuntime
         let selectionClosing = !initialAttempt && candidate == nil && measured == nil && transition == nil &&
             coordinatedOpening == nil && releaseInput == nil && metadata?.purpose == .witness &&
             heldPreparationCurrent?() != false
-        if last.native?.boundWindows == nil, allowsBoundary || selectionClosing, let metadata,
+        if allowsBoundary || selectionClosing, let metadata,
            let state = directoryReadState(owner: owner, within: metadata, requiringPostWrite: !selectionClosing),
-           let token = feed.retainClosingDirectory(last, within: metadata) {
+           let token = feed.retainClosingDirectory(last, within: metadata, boundRead: boundClosing) {
             closingDirectory = .init(token: token, state: state)
         }
         IndependentStageTrace.record("witness-read-completed", ["sequence": sequence, "windows": states.count,

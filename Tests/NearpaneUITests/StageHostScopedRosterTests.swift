@@ -19,6 +19,16 @@ import Testing
                 isOnscreen: visible, onActiveDesktop: true, overviewSpaceID: "4", overviewOrdinaryRole: nil))
     }
 
+    @Test(arguments: ["none", "stableWatch", "created", "startingWatch", "changedSource"])
+    func aStableCreationWatchDoesNotDisableBoundDirectoryProof(_ phase: String) {
+        let watched: NativeSpaceWindow? = phase == "none" || phase == "startingWatch" ? nil : target
+        let attempted: NativeSpaceWindow? = phase == "none" ? nil : phase == "changedSource" ?
+            .init(pid: target.pid, birth: target.birth, number: 81) : target
+        let pending = StageWindowEngineWitness.pendingBoundArrival(observed: phase == "created",
+            attempted: attempted, watched: watched)
+        #expect(pending == (phase != "none" && phase != "stableWatch"))
+    }
+
     @Test func aPrivateRequestCoversKnownSameOwnerRowsWithoutAdmittingTheBystander() throws {
         let sibling = NativeSpaceWindow(pid: 614, birth: 3400, number: 81)
         let temporary = window(number: 146606, pid: 702, birth: 1794786957628325, rank: 2, membership: .unknown,

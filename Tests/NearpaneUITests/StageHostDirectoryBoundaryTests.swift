@@ -87,7 +87,8 @@ import Testing
         let key = DesktopWindowKey(pid: 614, birth: 3400, number: 9)
         let appearance = try #require(harness.feed.groupLifetime(of: key)), ui = harness.feed.snapshot
         let originals = [NativeSpaceWindow(pid: 614, birth: 3400, number: 8), .init(pid: 614, birth: 3400, number: 9)]
-        let partial = try #require(await harness.feed.readBoundWindows(originals, within: scope, current: { true }))
+        let read = try #require(await harness.feed.readBoundWindows(originals, within: scope, current: { true }))
+        let partial = read.snapshot
         #expect(partial.revision > full.revision && partial.native?.catalogComplete == false)
         #expect(harness.feed.revision == full.revision && harness.feed.managementSnapshot == full)
         #expect(harness.feed.snapshot == ui && harness.feed.groupLifetime(of: key) == appearance)
@@ -103,6 +104,74 @@ import Testing
         #expect(harness.feed.retainClosingDirectory(partial, within: scope) == nil)
         let next = try await harness.sample(scope)
         #expect(next.revision > partial.revision && next.native?.boundWindows == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["initial-show", "focus-hide", "show-focus", "second-post"])
+    func aPrivateClosingKeepsTheExistingPrimitiveAndFinalPairReuse(_ route: String) async throws {
+        let harness = DirectoryBoundaryFeed()
+        let purpose: StageMetadataReadScope.Purpose = route == "initial-show" ? .witness :
+            route == "focus-hide" ? .focusConfirmation : route == "show-focus" ? .show : .hide
+        let scope = StageMetadataReadScope(purpose: purpose)
+        var successor: StageMetadataReadScope?
+        defer { if let successor { harness.feed.endMetadataReadScope(successor) }; harness.finish(scope) }
+        try await harness.start(scope, selection: true)
+        let published = try await harness.sample(scope)
+        let read = try #require(await harness.feed.readBoundWindows([.init(pid: 614, birth: 3400, number: 8)],
+            within: scope, current: { true }))
+        let sample = read.snapshot
+        let now = try #require(sample.native?.endedUptime) + 0.01
+        harness.feed.directoryBoundaryClock = { now }
+        // The old full publication and a partial without its actual receipt
+        // cannot be relabelled as this new closing observation.
+        #expect(harness.feed.retainClosingDirectory(published, within: scope) == nil)
+        #expect(harness.feed.retainClosingDirectory(sample, within: scope) == nil)
+        let token = try #require(harness.feed.retainClosingDirectory(sample, within: scope, boundRead: read))
+        let consumer: StageMetadataReadScope
+        if route == "second-post" { consumer = scope }
+        else {
+            let next = StageMetadataReadScope(purpose: route == "show-focus" ? .focusPreparation :
+                route == "initial-show" ? .show : .hide)
+            successor = next; consumer = next
+            #expect(harness.feed.endMetadataReadScope(scope, handingOff: token))
+            try await harness.feed.acquireMetadataReadScope(next, current: { true })
+        }
+        let calls = harness.reads
+        #expect(harness.feed.hasClosingDirectory(token, within: consumer))
+        #expect(harness.feed.consumeClosingDirectory(token, within: consumer) == sample)
+        #expect(harness.feed.consumeClosingDirectory(token, within: consumer) == nil)
+        #expect(harness.reads == calls && harness.feed.managementSnapshot == published)
+        #expect(harness.feed.retainClosingDirectory(sample, within: consumer, boundRead: read) == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["age", "native-read", "full-producer", "newChoice", "scope", "mutatedSnapshot"])
+    func privateClosingProvenanceCannotBeReplayedOrOutliveItsNativeRequest(_ change: String) async throws {
+        let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: .show)
+        defer { harness.finish(scope) }
+        try await harness.start(scope, selection: true)
+        let published = try await harness.sample(scope)
+        let originals = [NativeSpaceWindow(pid: 614, birth: 3400, number: 8)]
+        let read = try #require(await harness.feed.readBoundWindows(originals, within: scope, current: { true }))
+        var now = try #require(read.snapshot.native?.endedUptime) + 0.01
+        harness.feed.directoryBoundaryClock = { now }
+        if change == "mutatedSnapshot" {
+            var copied = read.snapshot; copied.native?.boundWindows = [.init(pid: 614, birth: 3400, number: 9)]
+            #expect(harness.feed.retainClosingDirectory(copied, within: scope, boundRead: read) == nil)
+            #expect(harness.feed.retainClosingDirectory(read.snapshot, within: scope, boundRead: read) == nil)
+            return
+        }
+        let token = try #require(harness.feed.retainClosingDirectory(read.snapshot, within: scope, boundRead: read))
+        switch change {
+        case "age": now += 0.101
+        case "native-read":
+            _ = try #require(await harness.feed.readBoundWindows(originals, within: scope, current: { true }))
+            #expect(harness.feed.revision == published.revision && harness.feed.managementSnapshot == published)
+        case "full-producer": _ = try await harness.sample(scope)
+        case "newChoice": _ = try harness.select()
+        default: harness.feed.endMetadataReadScope(scope)
+        }
+        #expect(!harness.feed.hasClosingDirectory(token, within: scope))
+        #expect(harness.feed.consumeClosingDirectory(token, within: scope) == nil)
+        #expect(harness.feed.retainClosingDirectory(read.snapshot, within: scope, boundRead: read) == nil)
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: ["intent", "newChoice", "scope", "epoch", "session", "producer", "cancel"])
@@ -410,7 +479,7 @@ import Testing
         #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["same", "input", "lifetime", "receiver", "readOnly", "claim", "lease", "sequence", "scope", "owner", "topology", "snapshot", "state", "home", "metadata"], ["sameScope", "nextVisibility", "nextFocus", "initialVisibility"])
+    @Test(.timeLimit(.minutes(1)), arguments: ["same", "input", "lifetime", "receiver", "readOnly", "claim", "lease", "sequence", "scope", "owner", "topology", "snapshot", "state", "home", "metadata", "arrivalEpoch", "arrivalWatch", "pendingArrival", "writeRevision"], ["sameScope", "nextVisibility", "nextFocus", "initialVisibility"])
     func onlyTheUnchangedWholeWitnessMayConsumeTheBoundary(_ change: String, _ handoff: String) async throws {
         let betweenPrimitives = handoff != "sameScope"
         final class Identity {}
@@ -471,6 +540,10 @@ import Testing
         case "state": current.windows[window]?.frame.x += 1
         case "home": current.home = .init(display: harness.fixture.display, record: "5", uuid: UUID())
         case "metadata": current.metadata = .init(purpose: .hide)
+        case "arrivalEpoch": current.arrivalEpoch += 1
+        case "arrivalWatch": current.arrivalWatch = UUID()
+        case "pendingArrival": current.pendingArrival = true
+        case "writeRevision": current.writeRevision += 1
         default: break
         }
         if betweenPrimitives, change != "same", let successor {

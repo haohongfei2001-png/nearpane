@@ -760,7 +760,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         /// Travels with this exact task result even after its action has ended.
         let stagedFor: UUID?
     }
-    private struct ReadIdentity: Equatable, Sendable {
+    fileprivate struct ReadIdentity: Equatable, Sendable {
         let epoch: UUID, revision: UInt64
         /// Nil only for a failure before any producer was created or joined.
         let producer: UUID?
@@ -793,10 +793,33 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// once, synchronously, in its ready metadata reservation. A completed
     /// primitive may explicitly hand it to the next primitive of the same choice.
     struct DirectoryBoundary: Equatable { fileprivate let id: UUID }
+    /// A local receipt from the actual private Reader call. Its initializer and
+    /// provenance stay in this file; copying/mutating snapshot alone cannot lend
+    /// it as a closing boundary. It never represents a published full catalogue.
+    @MainActor final class BoundDirectoryRead {
+        let snapshot: DesktopSnapshot
+        fileprivate let identity: ReadIdentity, publication: DesktopSnapshot
+        fileprivate let metadata: StageMetadataReadScope
+        fileprivate let selection: NativeSidebarNavigation.R4DisplayStamp
+        fileprivate let windows: Set<NativeSpaceWindow>
+        private var retained = false
+        fileprivate func consume(_ value: DesktopSnapshot, within metadata: StageMetadataReadScope) -> Bool {
+            guard !retained else { return false }
+            retained = true
+            return snapshot == value && self.metadata == metadata
+        }
+        fileprivate init(snapshot: DesktopSnapshot, identity: ReadIdentity, publication: DesktopSnapshot,
+                         metadata: StageMetadataReadScope, selection: NativeSidebarNavigation.R4DisplayStamp,
+                         windows: Set<NativeSpaceWindow>) {
+            self.snapshot = snapshot; self.identity = identity; self.publication = publication
+            self.metadata = metadata; self.selection = selection; self.windows = windows
+        }
+    }
     private struct ClosingDirectory {
         let token: DirectoryBoundary
         var metadata: StageMetadataReadScope
         let identity: ReadIdentity, snapshot: DesktopSnapshot
+        let boundRead: BoundDirectoryRead?
         let selection: NativeSidebarNavigation.R4DisplayStamp?
         let confirmedAt: TimeInterval
         var awaitingNextScope = false, inherited = false
@@ -836,16 +859,21 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             value.native?.windowLimitReached == false && value.nativeIsFresh(now: .now, uptime: now)
     }
 
-    func retainClosingDirectory(_ value: DesktopSnapshot, within metadata: StageMetadataReadScope) -> DirectoryBoundary? {
+    func retainClosingDirectory(_ value: DesktopSnapshot, within metadata: StageMetadataReadScope,
+                                boundRead: BoundDirectoryRead? = nil) -> DirectoryBoundary? {
         directoryBoundary = nil
         guard metadata.purpose != .focusPreparation, let identity = latestReadIdentity, identity.producer != nil else { return nil }
+        if let boundRead {
+            guard boundRead.consume(value, within: metadata), boundRead.identity == identity else { return nil }
+        } else if value.native?.boundWindows != nil { return nil }
         let token = DirectoryBoundary(id: UUID())
-        let selection = latestSelectionRead?.identity == identity ? latestSelectionRead?.stamp : nil
+        let selection = boundRead?.selection ?? (latestSelectionRead?.identity == identity ? latestSelectionRead?.stamp : nil)
         // The Witness calls this only after its complete physical, closing and
         // focus validation. Bound the following unobserved gap, not time spent
         // completing that proof. The native sample retains its original age.
         let closing = ClosingDirectory(token: token, metadata: metadata, identity: identity, snapshot: value,
-            selection: selection, confirmedAt: directoryBoundaryClock?() ?? ProcessInfo.processInfo.systemUptime)
+            boundRead: boundRead, selection: selection,
+            confirmedAt: directoryBoundaryClock?() ?? ProcessInfo.processInfo.systemUptime)
         guard directoryBoundaryIsCurrent(closing, within: metadata) else { return nil }
         directoryBoundary = closing
         return token
@@ -869,8 +897,11 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
 
     private func directorySelectionIsCurrent(_ closing: ClosingDirectory) -> Bool {
         guard let stamp = closing.selection else { return false }
-        return latestSelectionRead?.identity == closing.identity && latestSelectionRead?.stamp == stamp &&
-            navigation.isActiveR4DisplayStamp(stamp) && navigation.isCurrent(stamp.job)
+        let sameRead: Bool
+        if let bound = closing.boundRead {
+            sameRead = bound.identity == closing.identity && bound.selection == stamp
+        } else { sameRead = latestSelectionRead?.identity == closing.identity && latestSelectionRead?.stamp == stamp }
+        return sameRead && navigation.isActiveR4DisplayStamp(stamp) && navigation.isCurrent(stamp.job)
     }
 
     private func directoryBoundaryIsCurrent(_ closing: ClosingDirectory, within metadata: StageMetadataReadScope) -> Bool {
@@ -886,13 +917,18 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         guard !Task.isCancelled, events != nil, observationRequested, sessionAvailable(),
               pending == nil, admittedObserver == nil, managementPendingReadID == nil,
               identity.epoch == epoch, identity.revision == revision, identity == latestReadIdentity,
-              managementSnapshot == value, value.sessionID == session, value.revision == revision,
+              value.sessionID == session, value.revision == nativeRequestRevision,
               value.isStructurallyValid, value.topologyConsistent, let native = value.native,
-              native.catalogComplete == true, !native.windowLimitReached,
-              native.endedUptime.isFinite, now.isFinite, closing.confirmedAt.isFinite,
+              !native.windowLimitReached, native.endedUptime.isFinite, now.isFinite, closing.confirmedAt.isFinite,
               value.nativeIsFresh(now: .now, uptime: now),
               now >= closing.confirmedAt, now - closing.confirmedAt <= 0.1 else { return false }
-        return true
+        if let bound = closing.boundRead {
+            return bound.snapshot == value && bound.identity == identity && managementSnapshot == bound.publication &&
+                value.revision > identity.revision && native.boundWindows.map(Set.init) == bound.windows &&
+                native.confirmsBoundWindows(bound.windows) && directorySelectionIsCurrent(closing)
+        }
+        return managementSnapshot == value && value.revision == revision && native.catalogComplete == true &&
+            native.boundWindows == nil
     }
 
     /// Publishing a real sample is not successful selection or window authority.
@@ -1564,20 +1600,26 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// Reader service, but never enters readOutcome, management/UI publication or
     /// the lifetime directory. A failed/changed scope asks the caller for a full read.
     func readBoundWindows(_ windows: [NativeSpaceWindow], within metadata: StageMetadataReadScope,
-                          current: @MainActor () -> Bool) async -> DesktopSnapshot? {
+                          current: @MainActor () -> Bool) async -> BoundDirectoryRead? {
         guard DesktopReadRequest.validBoundWindows(windows), !Task.isCancelled,
               let stamp = navigation.activeR4DisplayStamp, navigation.isCurrent(stamp.job),
               hasMetadataReadScope(metadata), metadata.purpose != .restoreShow,
               pending == nil, managementPendingReadID == nil, admittedObserver == nil,
-              initialStage == nil, events != nil, observationRequested, sessionAvailable(), current() else { return nil }
-        let originalEpoch = epoch, originalRevision = revision, originalProducer = latestReadIdentity
+              initialStage == nil, events != nil, observationRequested, sessionAvailable(), current(),
+              let originalProducer = latestReadIdentity, originalProducer.producer != nil,
+              originalProducer.epoch == epoch, originalProducer.revision == revision,
+              let publication = managementSnapshot, publication.sessionID == session, publication.revision == revision,
+              publication.isStructurallyValid, publication.native?.boundWindows == nil else { return nil }
+        let originalEpoch = epoch, originalRevision = revision
+        directoryBoundary = nil
         nativeRequestRevision &+= 1
         let request = DesktopReadRequest(session: session, revision: nativeRequestRevision, parentPID: getpid(),
             fixtureWindows: nil, anchors: [], experimentalSpaces: false, boundWindows: windows)
         let began = ProcessInfo.processInfo.systemUptime
         let result = try? await read(request)
         guard !Task.isCancelled, epoch == originalEpoch, revision == originalRevision,
-              latestReadIdentity == originalProducer, nativeRequestRevision == request.revision,
+              latestReadIdentity == originalProducer, managementSnapshot == publication,
+              nativeRequestRevision == request.revision,
               navigation.isActiveR4DisplayStamp(stamp), navigation.isCurrent(stamp.job),
               hasMetadataReadScope(metadata), pending == nil, managementPendingReadID == nil,
               admittedObserver == nil, initialStage == nil, events != nil, observationRequested,
@@ -1586,7 +1628,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
               let native = result.native, native.beganUptime >= began,
               native.boundWindows.map(Set.init) == Set(windows), native.confirmsBoundWindows(Set(windows)),
               result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else { return nil }
-        return result
+        return .init(snapshot: result, identity: originalProducer, publication: publication,
+                     metadata: metadata, selection: stamp, windows: Set(windows))
     }
 
     /// A gesture cannot use a coalesced inventory that started before its input or before its AX write.
