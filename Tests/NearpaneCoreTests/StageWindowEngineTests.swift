@@ -2511,11 +2511,19 @@ import Testing
         let session = try #require(controller.session)
         let owner = session.owner
         var queued = false, settlementSequences = [UInt64](), observed: StageWindowCommand?
+        var queuedHealth = 0, writesAtUnsubmitted = 0
+        fixture.beforeHealth = {
+            guard queued else { return }
+            queuedHealth += 1
+            let prefix = try? readJournal(profile).pending
+            let sealedPrefix = prefix.map { !$0.entries.isEmpty && $0.entries.allSatisfy { $0.after != nil } } == true
+            #expect(sealedPrefix)
+        }
         fixture.beforeOrdinaryWrite = { command in
             guard case .place = command.action else { return }
             // A real next click can arrive while the original writer pumps its
             // read-only preflight. No primitive has entered in this case.
-            observed = command; queued = true
+            observed = command; queued = true; writesAtUnsubmitted = fixture.effects.count
             throw UnsubmittedStageOrdinaryCommand(owner: owner, command: command)
         }
         fixture.beforeRead = { [unowned fixture] in
@@ -2528,18 +2536,70 @@ import Testing
         let unwritten = try #require(observed)
         let journal = try readJournal(profile)
         #expect(unwritten.action == .place(fixture.displayArea) && fixture.ordinaryEffects.isEmpty)
-        #expect(settlementSequences.count == 4 && Set(settlementSequences).count == 4)
+        #expect(settlementSequences.count == 2 && Set(settlementSequences).count == 2)
+        #expect(queuedHealth == 1 && fixture.effects.count == writesAtUnsubmitted)
         #expect(settlementSequences == settlementSequences.sorted())
         #expect(journal.pending == nil && journal.owned.count == 2 && !controller.coordinator.requiresRecovery)
         #expect(controller.session === session && session.qualifiedHiddenState != nil && fixture.revokes == 0)
         #expect(store.activeGroup(in: fixture.scope) == nil && fixture.metadataActive.isEmpty)
-        fixture.beforeOrdinaryWrite = nil; fixture.beforeRead = nil
+        fixture.beforeOrdinaryWrite = nil; fixture.beforeRead = nil; fixture.beforeHealth = nil
         try await activate(groups[2], controller, fixture)
         #expect(store.activeGroup(in: fixture.scope) == groups[2].id && fixture.focus == groups[2].members[0].windowHint)
         #expect(fixture.windows[groups[2].members[0].windowHint]?.frame == fixture.displayArea)
         try await controller.release()
         let returned = try readJournal(profile)
         #expect(returned.pending == nil && returned.owned.isEmpty && !controller.coordinator.requiresRecovery)
+    }
+
+    @Test(arguments: ["secondPhysicalWindowChange", "epochDuringFinalHealth"])
+    func anUnsentTailCannotRetireItsPrefixAfterPhysicalOrEpochChange(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        fixture.automaticLayoutArea = fixture.displayArea
+        fixture.metadataEnabled = true
+        fixture.focus = groups[0].members[0].windowHint
+        let controller = try await spacesController(profile, store, fixture)
+        let session = try #require(controller.session)
+        var queued = false, changed = false, reads = 0, queuedHealth = 0
+        var unsent: StageWindowCommand?
+        var writesAtUnsubmitted = 0
+        fixture.beforeOrdinaryWrite = { command in
+            guard case .place = command.action else { return }
+            queued = true; unsent = command; writesAtUnsubmitted = fixture.effects.count
+            throw UnsubmittedStageOrdinaryCommand(owner: session.owner, command: command)
+        }
+        fixture.beforeRead = { [unowned fixture] in
+            guard queued, let unsent else { return }
+            reads += 1
+            if change == "secondPhysicalWindowChange", reads == 2 {
+                fixture.windows[unsent.before.window]?.frame.x += 7
+                changed = true
+            }
+        }
+        fixture.beforeHealth = {
+            guard queued else { return }
+            queuedHealth += 1
+            if change == "epochDuringFinalHealth" {
+                controller.coordinator.invalidate()
+                changed = true
+            }
+        }
+        var failure: StageSwitchError?
+        do {
+            try await controller.activate(groups[0].id, member: nil, in: fixture.scope, consent: true,
+                                          current: { !queued }, newerChoice: { queued })
+        } catch { failure = error as? StageSwitchError }
+        let pending = try #require(try readJournal(profile).pending)
+        let last = try #require(pending.entries.last)
+        let stillUnsent = last.intent == unsent?.intent && last.after == nil
+        #expect(changed && reads >= 2 && failure != nil && failure != .superseded)
+        if change == "secondPhysicalWindowChange" { #expect(reads == 2) }
+        #expect(queuedHealth == (change == "epochDuringFinalHealth" ? 1 : 0))
+        #expect(stillUnsent == (change == "secondPhysicalWindowChange"))
+        #expect(fixture.effects.count == writesAtUnsubmitted && fixture.ordinaryEffects.isEmpty)
+        #expect(controller.coordinator.requiresRecovery && session.isFrozen)
+        #expect(store.activeGroup(in: fixture.scope) == nil && fixture.metadataActive.isEmpty)
+        fixture.beforeOrdinaryWrite = nil; fixture.beforeRead = nil; fixture.beforeHealth = nil
     }
 
     @Test(arguments: ["primitive", "input", "authority", "owner", "command", "identity"])
