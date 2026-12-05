@@ -75,7 +75,7 @@ import Testing
         #expect(WorkspacePolicySettings.exclusionIdentifier(at: root.appendingPathComponent("absent.app")) == nil)
     }
 
-    @Test func failedRuleSaveKeepsTheSavedApplicationExclusionUntilRetry() async throws {
+    @Test func failedRuleSaveKeepsTheSavedApplicationRulesAndLayoutUntilRetry() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: root) }
@@ -91,6 +91,10 @@ import Testing
         saved.excludedApps.insert("test.excluded")
         saved.applicationLayouts = ["test.centered": .centered]
         try #require(host.setWorkspacePreferences(saved))
+        let screen = ScreenGeometry(id: "saved-layout", frame: .init(width: 1600, height: 1000),
+                                    visibleFrame: .init(width: 1600, height: 970))
+        let currentWorkArea = SurfaceRect(y: 30, width: 1600, height: 970)
+        let savedArea = try #require(manager.stageLayoutArea(on: screen.id, currentWorkArea: currentWorkArea, screens: [screen]))
 
         // Preserve the saved file, but make its original parent unwritable as a
         // directory. This exercises the real failed atomic save and UI draft.
@@ -105,12 +109,14 @@ import Testing
         #expect(effective == saved)
         #expect(StageWindowEngineHost.applicationRuleExcludes(.init(pid: 52, birth: 8, number: 123),
             preferences: effective, application: (birth: 8, bundle: "test.excluded")))
+        #expect(manager.stageLayoutArea(on: screen.id, currentWorkArea: currentWorkArea, screens: [screen]) == savedArea)
 
         try fm.removeItem(at: parent)
         try fm.moveItem(at: backup, to: parent)
         #expect(host.setWorkspacePreferences(host.workspacePreferencesDraft))
         #expect(host.unsavedWorkspacePreferences == nil && manager.stageWindowPreferences == draft)
         #expect(try store.load().workspaces == draft)
+        #expect(manager.stageLayoutArea(on: screen.id, currentWorkArea: currentWorkArea, screens: [screen]) == savedArea)
     }
 
     @Test func rulesRequireFreshRetainedIdentityAndNeverStartManagement() async {

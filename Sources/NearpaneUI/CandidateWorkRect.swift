@@ -100,9 +100,11 @@ import SwiftUI
         host?.configuration.workspaces
     }
 
-    func stageLayoutArea(on display: String, currentWorkArea: SurfaceRect) -> SurfaceRect? {
-        guard let host, host.unsavedWorkspacePreferences == nil, !suspended else { return nil }
-        let screens = SystemScreens.geometry()
+    func stageLayoutArea(on display: String, currentWorkArea: SurfaceRect,
+                         screens suppliedScreens: [ScreenGeometry]? = nil) -> SurfaceRect? {
+        // An unsaved settings draft does not suspend the last saved layout rules.
+        guard let host, !suspended else { return nil }
+        let screens = suppliedScreens ?? SystemScreens.geometry()
         guard let first = screens.first, let target = Self.selectedDisplay(display, on: screens, restrictedTo: scopedDisplay) else { return nil }
         func quartz(_ frame: SurfaceRect) -> SurfaceRect {
             .init(x: frame.x, y: first.frame.y + first.frame.height - frame.y - frame.height,
