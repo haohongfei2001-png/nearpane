@@ -20,6 +20,37 @@ static bool decoded(CFArrayRef values, AXError batch, CFIndex index, CFTypeID ty
 }
 
 int main(void) {
+    // Decode the actual complete array passed to the production identity scan.
+    // A later complete value can grow or shrink; no old count truncates it or
+    // turns that unrelated lifecycle change into an original-receiver failure.
+    const void *entries[97];
+    for(unsigned i=0;i<97;i++)entries[i]=i%2?kCFBooleanTrue:kCFBooleanFalse;
+    const CFIndex counts[]={3,2,4,0,96};
+    for(unsigned i=0;i<sizeof(counts)/sizeof(counts[0]);i++) {
+        CFArrayRef windows=CFArrayCreate(NULL,entries,counts[i],&kCFTypeArrayCallBacks);
+        NPStageBindingWindows listed=np_stage_binding_windows(windows,kAXErrorSuccess);
+        check("the complete current window array supplies its own count",
+              listed.error==kAXErrorSuccess && listed.values==windows && listed.count==counts[i]);
+        if(counts[i])check("the last returned entry remains in the identity scan",
+                          listed.values && CFArrayGetValueAtIndex(listed.values,counts[i]-1)==entries[counts[i]-1]);
+        CFRelease(windows);
+    }
+    CFArrayRef tooMany=CFArrayCreate(NULL,entries,97,&kCFTypeArrayCallBacks);
+    NPStageBindingWindows listed=np_stage_binding_windows(tooMany,kAXErrorSuccess);
+    check("the existing whole-list size bound is preserved",
+          listed.error==kAXErrorFailure && !listed.values && listed.count==97);
+    listed=np_stage_binding_windows(tooMany,kAXErrorCannotComplete);
+    check("an unavailable list is not decoded as a successful snapshot",
+          listed.error==kAXErrorCannotComplete && !listed.values);
+    CFRelease(tooMany);
+    listed=np_stage_binding_windows(NULL,kAXErrorSuccess);
+    check("a missing list is not an empty successful list",listed.error==kAXErrorFailure && !listed.values);
+    listed=np_stage_binding_windows(kCFBooleanFalse,kAXErrorSuccess);
+    check("a wrong list container cannot reach the identity scan",listed.error==kAXErrorFailure && !listed.values);
+    listed=np_stage_binding_windows(NULL,kAXErrorAttributeUnsupported);
+    check("an unsupported window list preserves its actual error",
+          listed.error==kAXErrorAttributeUnsupported && !listed.values);
+
     check("one failed listed number with the original receiver requests a new read",
           np_stage_binding_failure_status(true,false,false,true)==kAXErrorIllegalArgument);
     check("a conflicting member in the same incomplete list wins",

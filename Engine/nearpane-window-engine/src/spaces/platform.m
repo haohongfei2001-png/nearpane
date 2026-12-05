@@ -557,18 +557,17 @@ static AXUIElementRef boundWindowWithOrigin(uint32_t n,int32_t pid,uint64_t star
     if (!number) {bindingFailure(read,n,pid,"window-number-symbol",kAXErrorNotImplemented,0,0);return NULL;}
     bindingTimingPhase(&timing,1);
     AXUIElementRef app=AXUIElementCreateApplication(pid);
-    CFArrayRef windows=NULL; CFIndex count=0;
+    CFTypeRef windowValue=NULL;
     AXError error=app?AXUIElementSetMessagingTimeout(app,0.15f):kAXErrorInvalidUIElement;
     const char *phase="app-timeout";
-    if(error==kAXErrorSuccess){phase="window-count";error=AXUIElementGetAttributeValueCount(app,kAXWindowsAttribute,&count);}
-    BOOL enumerated=error==kAXErrorSuccess && count>=0 && count<=96;
-    if(enumerated && count){
-        phase="window-list";error=AXUIElementCopyAttributeValues(app,kAXWindowsAttribute,0,count,&windows);
-        enumerated=error==kAXErrorSuccess && windows && CFGetTypeID(windows)==CFArrayGetTypeID() && CFArrayGetCount(windows)==count;
+    if(error==kAXErrorSuccess){
+        phase="window-list";error=AXUIElementCopyAttributeValue(app,kAXWindowsAttribute,&windowValue);
     }
-    if(!enumerated){
-        bindingFailure(read,n,pid,phase,error,(long long)count,windows?(long long)CFGetTypeID(windows):0);
-        if(app)CFRelease(app);if(windows)CFRelease(windows);return NULL;
+    NPStageBindingWindows listed=np_stage_binding_windows(windowValue,error);
+    CFArrayRef windows=listed.values; CFIndex count=listed.count;
+    if(listed.error!=kAXErrorSuccess){
+        bindingFailure(read,n,pid,phase,listed.error,(long long)count,windowValue?(long long)CFGetTypeID(windowValue):0);
+        if(app)CFRelease(app);if(windowValue)CFRelease(windowValue);return NULL;
     }
     AXUIElementRef found=NULL;
     BOOL complete=YES;

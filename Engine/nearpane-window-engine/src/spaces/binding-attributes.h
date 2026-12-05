@@ -2,6 +2,19 @@
 #define NP_SPACES_BINDING_ATTRIBUTES_H
 #include <ApplicationServices/ApplicationServices.h>
 
+/* AXWindows is one complete attribute value. Its count belongs to this returned
+ * array, never to an earlier count query that can race a window's lifecycle.
+ * The caller still checks every listed identity and the retained receiver. */
+typedef struct { CFArrayRef values; CFIndex count; AXError error; } NPStageBindingWindows;
+static inline NPStageBindingWindows np_stage_binding_windows(CFTypeRef value, AXError result) {
+    if(result!=kAXErrorSuccess)return (NPStageBindingWindows){NULL,0,result};
+    if(!value || CFGetTypeID(value)!=CFArrayGetTypeID())
+        return (NPStageBindingWindows){NULL,0,kAXErrorFailure};
+    CFIndex count=CFArrayGetCount((CFArrayRef)value);
+    if(count<0 || count>96)return (NPStageBindingWindows){NULL,count,kAXErrorFailure};
+    return (NPStageBindingWindows){(CFArrayRef)value,count,kAXErrorSuccess};
+}
+
 /* Borrowed values from one options=0 AX multiple-attribute result. A successful
  * batch can contain a separate AXError or CFNull at any position; it is never
  * evidence that the attribute is false or has its usual value. No native reads
