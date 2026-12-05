@@ -1892,16 +1892,22 @@ import Security
                before.id == first.home, let adjacent = adjacentOrdinary(to: before.id) {
                 try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeDesktopSwitch")
                 let outbound: CGKeyCode = adjacent.forward ? 124 : 123
-                sendControlArrow(outbound)
-                let arrived = await waitDesktop(adjacent.id, seconds: 5)
+                let outboundIssued = sendControlArrow(outbound)
+                let arrived = outboundIssued ? await waitDesktop(adjacent.id, seconds: 5) : false
                 let yielded = arrived ? await waitForState(targets, visible: [], focus: nil, seconds: 5, allAtHome: true) : nil
                 // Return only from the exact adjacent desktop we just selected.
                 // A different desktop is preserved if external activity changed it.
-                if currentDesktop()?.id == adjacent.id { sendControlArrow(adjacent.forward ? 123 : 124) }
+                var inboundIssued = false
+                if currentDesktop()?.id == adjacent.id { inboundIssued = sendControlArrow(adjacent.forward ? 123 : 124) }
                 let back = await waitDesktop(before.id, seconds: 5)
                 let returned = back ? await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 8) : nil
                 report["nativeDesktopSwitch"] = yielded != nil && returned != nil ? "PASS" : "FAIL"
                 record("nativeDesktopSwitch", ["source": before.id, "destination": adjacent.id,
+                    "outboundInputIssued": outboundIssued, "arrivedAtDestination": arrived,
+                    "inboundInputIssued": inboundIssued, "returnedToSource": back,
+                    "reason": !arrived ? "nativeDesktopEntryUnconfirmed" :
+                        (yielded == nil ? "originalWindowReturnUnconfirmed" :
+                            (returned == nil ? "focusedGroupResumeUnconfirmed" : "nativeDesktopRoundTripConfirmed")),
                     "sourceWindowMembershipPreserved": yielded != nil, "focusedGroupAutomaticallyResumed": returned != nil,
                     "focusedWindow": returned?.window ?? 0, "resumeObservations": returned?.observations ?? [],
                     "input": "existing Control-arrow system shortcut; physical trackpad gesture not asserted"])
@@ -1909,25 +1915,35 @@ import Security
 
             if CGPreflightPostEventAccess(), currentDesktop()?.id == first.home {
                 try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeAppExpose")
-                sendControlArrow(125) // Existing system App Exposé action.
+                let issued = sendControlArrow(125) // Existing system App Exposé action.
                 let until = ContinuousClock.now.advanced(by: .seconds(4))
-                var exposed = false, overviewReading = [String: Any]()
-                while ContinuousClock.now < until {
+                var exposed = false, subtypeConfirmed = false, overviewReading = [String: Any]()
+                while issued && ContinuousClock.now < until {
                     if let read = await panels.observeMissionControl() {
                         overviewReading = ["mode": read.mode, "evidence": read.evidence, "start": read.start, "end": read.end]
-                        if read.mode == 1 { exposed = true; break }
+                        if read.mode == 1 {
+                            exposed = true
+                            subtypeConfirmed = read.evidence == "signedDockAppExposeIdentifier"
+                            break
+                        }
                     }
                     try await Task.sleep(for: .milliseconds(80))
                 }
                 let yielded = exposed ? await waitForState(targets, visible: nil, focus: nil, seconds: 5, allAtHome: true) : nil
                 let overviewTree = exposed ? readOverviewTree(targets) : ["status": "NOT_RUN"]
-                sendEscape()
+                if exposed { sendEscape() }
                 let returned = await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 8)
-                // The existing signed-Dock reader proves an overview, not its
-                // App Exposé subtype. Preserve the actual tree for cloud analysis.
-                report["appExpose"] = exposed && yielded != nil && returned != nil ? "UNKNOWN" : "FAIL"
-                record("appExpose", ["nativeOverviewObserved": exposed, "realWindowsReturned": yielded != nil,
-                    "reason": "appExposeSubtypeUnconfirmed", "appExposeSubtypeConfirmed": false,
+                // The signed Dock identifier distinguishes App Exposé from a
+                // generic overview. Both original-window return and focused
+                // group resumption still require their own two physical reads.
+                let roundTrip = exposed && yielded != nil && returned != nil
+                report["appExpose"] = roundTrip ? (subtypeConfirmed ? "PASS" : "UNKNOWN") : "FAIL"
+                record("appExpose", ["inputIssued": issued, "nativeOverviewObserved": exposed, "realWindowsReturned": yielded != nil,
+                    "reason": !exposed ? "appExposeEntryUnconfirmed" :
+                        (!subtypeConfirmed ? "appExposeSubtypeUnconfirmed" :
+                            (yielded == nil ? "originalWindowReturnUnconfirmed" :
+                                (returned == nil ? "focusedGroupResumeUnconfirmed" : "nativeAppExposeRoundTripConfirmed"))),
+                    "appExposeSubtypeConfirmed": subtypeConfirmed,
                     "overviewReading": overviewReading, "dockOverviewTree": overviewTree, "entryObservations": yielded ?? [],
                     "focusedGroupAutomaticallyResumed": returned != nil, "focusedWindow": returned?.window ?? 0,
                     "resumeObservations": returned?.observations ?? []])
@@ -3280,12 +3296,13 @@ import Security
         return false
     }
 
-    private static func sendControlArrow(_ code: CGKeyCode) {
-        let source = CGEventSource(stateID: .privateState)
-        let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)
-        let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)
-        down?.flags = .maskControl; up?.flags = .maskControl
-        down?.post(tap: .cghidEventTap); up?.post(tap: .cghidEventTap)
+    private static func sendControlArrow(_ code: CGKeyCode) -> Bool {
+        guard let source = CGEventSource(stateID: .privateState),
+              let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false) else { return false }
+        down.flags = .maskControl; up.flags = .maskControl
+        down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
+        return true
     }
 
     private static func sendEscape() {
