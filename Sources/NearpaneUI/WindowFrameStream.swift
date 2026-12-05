@@ -338,7 +338,7 @@ import os
                         #endif
                         if !stopped {
                             let failure = error as NSError
-                            IndependentStageTrace.record("preview-capture-stop-rejected", [
+                            IndependentStageTrace.record("preview-capture-stop-pending", [
                                 "reason": "\(failure.domain)/\(failure.code)",
                                 "step": startReadback.error.map { "start=\($0.domain)/\($0.code)" } ?? "started",
                                 "pid": target.key.pid, "window": target.key.number])
