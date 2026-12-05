@@ -29,10 +29,92 @@ enum ProductPreviewProgram {
               replace("document.visibilityState === 'visible' && document.hasFocus() && visible(binding.editor)",
                       "document.visibilityState === 'visible' && visible(binding.editor)") else { return original }
 
+        // A file field or attachment opener may be mounted/replaced after the
+        // click. The native tab and editor own the action, not an old DOM node.
+        let preparationStart = "  function prepareAttachment(binding, generation) {"
+        let preparationEnd = "  function preserveSelection(binding) {"
+        guard let preparationLower = source.range(of: preparationStart),
+              let preparationUpper = source.range(of: preparationEnd, range: preparationLower.upperBound..<source.endIndex)
+        else { return original }
+        source.replaceSubrange(preparationLower.lowerBound..<preparationUpper.lowerBound, with: """
+          function prepareAttachment(binding, generation) {
+            const entries = entryControls(binding), field = directInput(binding, entries);
+            return {field, opener: entries.length === 1 ? entries[0] : null,
+              current: () => generation.writable(), close() {}};
+          }
+
+        """)
+        guard replace("""
+            if (prepared?.field && input !== prepared.field)
+              return retire('targetInvalidBeforeInput', 'prepare', 'targetChanged');
+            const enabledField = input && prepared?.acceptsEnabledField?.(input);
+            if (input && (!prepared || input === prepared.field || enabledField)) {
+        """, """
+            if (input) {
+        """), replace("execute(input, false, enabledField ? prepared.acceptsEnabledField : undefined)", "execute(input)"),
+              replace("""
+            if (prepared && (!prepared.opener || !entries.includes(prepared.opener)))
+              return retire('attachmentEntryUnavailable', 'entry', 'entryUnavailable');
+            return discoverThroughEntry(op, prepared ? [prepared.opener] : entries, execute, retire);
+        """, """
+            return discoverThroughEntry(op, entries, execute, retire);
+        """) else { return original }
+
+        // Before any setter has run, the same original editor can receive a
+        // normal image-paste event when the page exposes no usable file picker.
+        // It contains only this File, changes no system clipboard or draft text,
+        // and is never attempted after a submitted/uncertain file input.
+        guard replace("  const retire = (reason, stage, cause) => {", """
+          let fallbackInput = null;
+          const retire = (reason, stage, cause) => {
+            const fallback = fallbackInput;
+            if (fallback && op.inputCount === 0 && validDraft(op.binding)
+                && ['attachmentEntryUnavailable','attachmentInputNotCreated'].includes(reason)) {
+              fallbackInput = null;
+              return fallback();
+            }
+        """), replace("  const run = () => {", """
+          fallbackInput = () => {
+            const binding = op.binding;
+            if (!validDraft(binding)) return retire('targetInvalidBeforeInput', 'prepare', 'targetChanged');
+            if (registry.busy.has(binding.form)) return retire('inputExecutionBusy', 'prepare', 'executionBusy');
+            const restore = preserveSelection(binding);
+            try {
+              const paste = new ClipboardEvent('paste', {clipboardData: transfer,
+                bubbles: true, cancelable: true, composed: true});
+              if (paste.clipboardData?.files.length !== 1)
+                return retire('inputPreparationFailed', 'prepare', 'unsupportedInput');
+              op.recoverySurface = op.mediaType === 'image/png' ? recoverySurface(op) : null;
+              op.oldErrorMembers = failureShellBeforeInput(op.name);
+              op.previewBaseline = new WeakMap([...document.querySelectorAll(previewSelector)].map(node => [node, previewValue(node)]));
+              op.converted = convertedBaseline(op, file);
+              if (native.applicationID === 'com.microsoft.edgemac') op.encodedPreview = watchEncodedPreview(file, op.name);
+              registry.files.set(file, op);
+              registry.busy.add(binding.form);
+              // Once entered, an exception/observation miss stays unknown.
+              op.inputCount = 1; op.inputSequence = tick(); op.inputTime = performance.now();
+              op.blobSerialBeforeInput = registry.blobSerial ?? 0; registry.blobWindowUntil = op.inputTime + 10000;
+              diag.stage = 'change'; diag.setterEntered = true;
+              binding.editor.dispatchEvent(paste);
+              op.changeReturned = true; diag.changeReturned = true; diag.stage = 'observation';
+              if (op.mediaType === 'image/png') rememberEnrolledDraft(binding, registry.witnessGeneration);
+            } catch (error) {
+              diag.exceptionType = exceptionName(error); diag.cause = 'deliveryUncertain';
+            } finally {
+              registry.busy.delete(binding.form); op.executionPending = false; restore();
+            }
+            if (op.inputCount === 0) return retire('inputPreparationFailed', 'prepare', 'unsupportedInput');
+            const result = observe(op);
+            if (op.changeReturned && !op.start && !op.reportedCardFailure && sameDraft(op.binding)) watchHandoff(op);
+            return result;
+          };
+          const run = () => {
+        """) else { return original }
+
         // The application already identifies this new card by the unique input
         // filename and original draft. Scaling, transcoding, browser zoom and a
         // different preview URL do not change which file crossed the input.
-        let start = "    async function matches(original, url, converted) {"
+        let start = "    // Each slice ends on a three-byte boundary. Do not materialize another"
         let end = "    const altered = record =>"
         guard let lower = source.range(of: start), let upper = source.range(of: end, range: lower.upperBound..<source.endIndex)
         else { return original }
