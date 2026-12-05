@@ -162,6 +162,7 @@ struct NearpaneApp {
             }
             // The build script supplies --native-build-input for the un-packaged
             // intermediate App. Final packaged public Apps take the strict path above.
+            if PublicReleasePreset.isActive && args != ["--verify-bundled-resources", "--native-build-input"] { exit(2) }
             #if canImport(SaytileKit) && canImport(RiftletAdapters)
             do {
                 // Read and validate packaged files. No GUI, store, target, device or transport is created.
