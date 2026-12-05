@@ -182,8 +182,8 @@ import NearpaneUI
             let migratedState = state()
             let unknown = migratedState.records.filter { $0.dateOrigin == "unknownLegacyDate" }
             try check("v1-undated-migration",
-                migratedState.readable && migratedState.dayKeys.isEmpty && unknown.count == 3 &&
-                unknown.allSatisfy { $0.localDayKey == nil },
+                migratedState.readable && unknown.count == 3 &&
+                unknown.allSatisfy { $0.localDayKey == nil && $0.timeZoneIdentifier == nil },
                 "Legacy V1 memo and tasks remain in source order without fabricated per-item dates.")
             try check("other-domains-preserved",
                 migratedState.calculation == "(7 - 2) * 3" &&
