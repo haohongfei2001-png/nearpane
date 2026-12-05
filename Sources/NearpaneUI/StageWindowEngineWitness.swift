@@ -278,8 +278,11 @@ import NearpaneOrdinaryWindowRuntime
 
     func observeSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
         expected: StageWindowState, focus: NativeSpaceWindow?, settling: Bool) async throws -> StageWindowPhysicalObservation {
+        // This entry only reads the retained original. The closing check below
+        // proves the native environment before the result can advance a command;
+        // querying the same inventory here grants no additional write authority.
         guard let value = selectionContinuation, value.token == token, value.owner == owner,
-              continuationIsCurrent(value, settling: settling), command.scope == scope, command.generation == generation,
+              continuationIsCurrent(value, settling: settling, readEnvironment: false), command.scope == scope, command.generation == generation,
               command.nativeID == value.baseline.nativeID, !command.restoring,
               value.states[command.before.window] == command.before, mayManage(command.before),
               let binding = value.bindings[command.before.window], let home,
