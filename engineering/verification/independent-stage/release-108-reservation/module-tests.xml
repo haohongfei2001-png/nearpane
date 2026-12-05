@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="36" failures="0" skipped="0" time="0.270428417">
+    <testcase classname="NearpaneCoreTests.PublicReleasePresetTests" name="olderProfileWithoutMusicDoesNotAcquireAnEnabledModuleOnUpgrade()" time="0.030137625" />
+    <testcase classname="NearpaneCoreTests.PublicReleasePresetTests" name="freshProfileStartsOnlyPreinstalledMusicAndPersistsItsChoice()" time="0.038172042" />
+    <testcase classname="NearpaneCoreTests.PublicReleasePresetTests" name="predecessorKeepsItsExactChoicesAndAppendsTheNewDisabledSpacesModuleOnce()" time="0.123931333" />
+    <testcase classname="NearpaneCoreTests.PublicReleasePresetTests" name="installedGateIsCheckedBeforeAnyRuntimeIsConstructed()" time="0.0257405" />
+    <testcase classname="NearpaneCoreTests.PublicReleasePresetTests" name="upgradeKeepsRetiredAndFutureModulePreferencesWithoutStartingThem()" time="0.013696167" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="missingPublishedPackageIsNotReportedAsTheUsersNetwork(status:)" time="0.126427542" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="legacyCompatibilityNeverAcceptsUnknownOrInvalidResources(previousBuild:failure:)" time="0.243561833" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="explicitReinstallRestoresBundledMusicOfflineAndPersists()" time="0.129652584" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="r4UpgradeReplacesOnlyAnExistingVerified101Riftlet(previouslyInstalled:)" time="0.258877166" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="failedOptionalRedownloadKeepsDeletionIntentAndRetryRestoresModule()" time="0.269881375" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="optionalModuleUsesAnActualDownloadedArchiveAndRestoresItsReceipt()" time="0.200324083" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="alteredHashOrLengthIsRejectedBeforeExtraction(shorten:)" time="0.204755042" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="qualificationStagesAnAuthenticatedWorkerInANewProfileWithoutGrantingStart()" time="0.244970333" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="successfulReinstallReplacesTheContainerAndCleansOldStaging()" time="0.123955834" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="spacesInstallationRejectsSignedButUnqualifiedMeasurementsAndCleansDownload()" time="0.117526375" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="firstLaunchSeedsMusicOfflineAndLeavesRiftletUndownloaded()" time="0.054542459" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="upgradeKeepsThePublishedRiftletResourcesUsableOffline(previousBuild:)" time="0.211380167" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="extractedBundleItselfCannotBeAnExternalSymlink()" time="0.120887" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="downloadedArchiveSymlinkIsRefusedWithoutDeletingItsTarget()" time="0.230696583" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="failedCurrentPackageDownloadRetainsTheCompatiblePreviousInstallation(previousBuild:)" time="0.263300333" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="changedInstalledReceiptIsRecheckedBeforeEveryStart()" time="0.077076542" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="legitimateFrameworkSymlinksStayInsideTheInstalledPackage()" time="0.108241084" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="serverFailureAndSuccessfulSecureResponseStayDistinct()" time="0.130883833" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="newHostRefreshesPreviouslyInstalledBundledMusicOffline()" time="0.141929375" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="resourceSymlinkOutsideThePackageIsRefused()" time="0.155390917" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="missingBundledMusicFallsBackToItsPinnedDownload()" time="0.120029958" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="r4UpgradesOnlyTheOriginalSignedPredecessorRiftlet(_:_:)" time="0.241276416" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="failedSignaturePreservesThePreviousValidInstallation()" time="0.22258975" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="damagedBundledMusicKeepsDeletionIntentAndCanBeRetried(shorten:)" time="0.248834125" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="symlinkedInstallationDirectoriesNeverTouchTheirTargets(component:)" time="0.118331083" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="firstLaunchWithMissingSeedRequestsACompleteAppWithoutDownloading()" time="0.034036291" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="interruptedDeletionCannotResurrectLeftoverResourcesOnUpgrade(id:)" time="0.266106625" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="realZipListingRejectsPathsOutsideTheExpectedBundle(entry:)" time="0.124014958" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="realZipExtractorAcceptsARegularFileInTheExpectedBundle()" time="0.132321708" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="malformedBundledModuleRequestsACompleteAppWithoutDownloading()" time="0.096851625" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="deletionSurvivesRestartAndKeepsPersonalFiles()" time="0.091125625" />
+  </testsuite>
+</testsuites>

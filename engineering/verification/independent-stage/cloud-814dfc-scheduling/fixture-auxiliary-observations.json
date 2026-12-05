@@ -1,0 +1,1810 @@
+{
+  "revision": "814dfc81ca9a92badca321d41152ad21aae995e7",
+  "run": 46265394743,
+  "qualificationGranted": false,
+  "scope": "Positive fixture-owned AppKit observations in this run, not a classifier or prior-run CG identity mapping.",
+  "lanes": {
+    "fast": {
+      "distinctPositiveAppKitIdentities": 6,
+      "numberedWindows": [
+        {
+          "fixture": "FixtureA",
+          "pid": 10690,
+          "birth": 1795957692740777,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              126,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 62,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "fast-FixtureA.stderr.log.gz",
+            "line": 4,
+            "record": {
+              "birth": 1795957692740777,
+              "commandSequence": 1,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10690,
+              "truncated": 0,
+              "uptime": 437.9031352916667,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    120,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 62,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "fast-FixtureA.stderr.log.gz",
+            "line": 6,
+            "record": {
+              "birth": 1795957692740777,
+              "commandSequence": 1,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10690,
+              "truncated": 0,
+              "uptime": 442.28611020833335,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    120,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 62,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 3
+        },
+        {
+          "fixture": "FixtureA",
+          "pid": 10690,
+          "birth": 1795957692740777,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              406,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 63,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "fast-FixtureA.stderr.log.gz",
+            "line": 5,
+            "record": {
+              "birth": 1795957692740777,
+              "commandSequence": 1,
+              "coordinateSystem": "AppKit-screen",
+              "count": 4,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10690,
+              "truncated": 0,
+              "uptime": 438.28252195833335,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    120,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 62,
+                  "styleMask": 32768,
+                  "visible": true
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    406,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 63,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "fast-FixtureA.stderr.log.gz",
+            "line": 5,
+            "record": {
+              "birth": 1795957692740777,
+              "commandSequence": 1,
+              "coordinateSystem": "AppKit-screen",
+              "count": 4,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10690,
+              "truncated": 0,
+              "uptime": 438.28252195833335,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    120,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 62,
+                  "styleMask": 32768,
+                  "visible": true
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    406,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 63,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 1
+        },
+        {
+          "fixture": "FixtureA",
+          "pid": 10690,
+          "birth": 1795957692740777,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              126,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 70,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "fast-FixtureA.stderr.log.gz",
+            "line": 8,
+            "record": {
+              "birth": 1795957692740777,
+              "commandSequence": 1,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10690,
+              "truncated": 0,
+              "uptime": 443.28979495833335,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    120,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 70,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "fast-FixtureA.stderr.log.gz",
+            "line": 10,
+            "record": {
+              "birth": 1795957692740777,
+              "commandSequence": 1,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10690,
+              "truncated": 0,
+              "uptime": 452.36866058333334,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    120,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 70,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 3
+        },
+        {
+          "fixture": "FixtureA",
+          "pid": 10690,
+          "birth": 1795957692740777,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              406,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 72,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "fast-FixtureA.stderr.log.gz",
+            "line": 9,
+            "record": {
+              "birth": 1795957692740777,
+              "commandSequence": 1,
+              "coordinateSystem": "AppKit-screen",
+              "count": 4,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10690,
+              "truncated": 0,
+              "uptime": 443.817965,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    120,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 70,
+                  "styleMask": 32768,
+                  "visible": true
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    406,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 72,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "fast-FixtureA.stderr.log.gz",
+            "line": 9,
+            "record": {
+              "birth": 1795957692740777,
+              "commandSequence": 1,
+              "coordinateSystem": "AppKit-screen",
+              "count": 4,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10690,
+              "truncated": 0,
+              "uptime": 443.817965,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    120,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 70,
+                  "styleMask": 32768,
+                  "visible": true
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    406,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 72,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 1
+        },
+        {
+          "fixture": "FixtureB",
+          "pid": 10706,
+          "birth": 1795957694124290,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              686,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 64,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "fast-FixtureB.stderr.log.gz",
+            "line": 3,
+            "record": {
+              "birth": 1795957694124290,
+              "commandSequence": 0,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10706,
+              "truncated": 0,
+              "uptime": 438.7507204583334,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    680,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    686,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 64,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "fast-FixtureB.stderr.log.gz",
+            "line": 3,
+            "record": {
+              "birth": 1795957694124290,
+              "commandSequence": 0,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10706,
+              "truncated": 0,
+              "uptime": 438.7507204583334,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    680,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    686,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 64,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 1
+        },
+        {
+          "fixture": "FixtureB",
+          "pid": 10706,
+          "birth": 1795957694124290,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              686,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 74,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "fast-FixtureB.stderr.log.gz",
+            "line": 5,
+            "record": {
+              "birth": 1795957694124290,
+              "commandSequence": 0,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10706,
+              "truncated": 0,
+              "uptime": 446.79532445833337,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    680,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    686,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 74,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "fast-FixtureB.stderr.log.gz",
+            "line": 5,
+            "record": {
+              "birth": 1795957694124290,
+              "commandSequence": 0,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 10706,
+              "truncated": 0,
+              "uptime": 446.79532445833337,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    680,
+                    8,
+                    312,
+                    237
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    686,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 74,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 1
+        }
+      ]
+    },
+    "full": {
+      "distinctPositiveAppKitIdentities": 7,
+      "numberedWindows": [
+        {
+          "fixture": "FixtureA",
+          "pid": 30029,
+          "birth": 1795957902424403,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              126,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 83,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 8,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 810.2223340833334,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "SPRoundedWindow",
+                  "frame": [
+                    125,
+                    -20,
+                    332,
+                    265
+                  ],
+                  "key": false,
+                  "level": 101,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 0,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 83,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 9,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 2,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 811.5604457500001,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 83,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 2
+        },
+        {
+          "fixture": "FixtureA",
+          "pid": 30029,
+          "birth": 1795957902424403,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              126,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 89,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 11,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 2,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 815.2925085,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 89,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 11,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 2,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 815.2925085,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 89,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 1
+        },
+        {
+          "fixture": "FixtureA",
+          "pid": 30029,
+          "birth": 1795957902424403,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              126,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 94,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 13,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 2,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 820.7925244166668,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 94,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 13,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 2,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 820.7925244166668,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 94,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 1
+        },
+        {
+          "fixture": "FixtureA",
+          "pid": 30029,
+          "birth": 1795957902424403,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              126,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 99,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 15,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 2,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 825.9925038333333,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 99,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 15,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 2,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 825.9925038333333,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 99,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 1
+        },
+        {
+          "fixture": "FixtureA",
+          "pid": 30029,
+          "birth": 1795957902424403,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              126,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 107,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 17,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 2,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 830.3944018750001,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 107,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 18,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 830.4761229166667,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 107,
+                  "styleMask": 32768,
+                  "visible": true
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    406,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 111,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 2
+        },
+        {
+          "fixture": "FixtureA",
+          "pid": 30029,
+          "birth": 1795957902424403,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              406,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 111,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 18,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 830.4761229166667,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 107,
+                  "styleMask": 32768,
+                  "visible": true
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    406,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 111,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "full-FixtureA.stderr.log.gz",
+            "line": 18,
+            "record": {
+              "birth": 1795957902424403,
+              "commandSequence": 5,
+              "coordinateSystem": "AppKit-screen",
+              "count": 3,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30029,
+              "truncated": 0,
+              "uptime": 830.4761229166667,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    126,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 107,
+                  "styleMask": 32768,
+                  "visible": true
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    406,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 111,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 1
+        },
+        {
+          "fixture": "FixtureB",
+          "pid": 30031,
+          "birth": 1795957903056780,
+          "window": {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              686,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 113,
+            "styleMask": 32768,
+            "visible": true
+          },
+          "coordinateSystem": "AppKit-screen",
+          "firstPositiveObservation": {
+            "file": "full-FixtureB.stderr.log.gz",
+            "line": 5,
+            "record": {
+              "birth": 1795957903056780,
+              "commandSequence": 0,
+              "coordinateSystem": "AppKit-screen",
+              "count": 2,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30031,
+              "truncated": 0,
+              "uptime": 830.4911867916667,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    686,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 113,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "lastPositiveObservation": {
+            "file": "full-FixtureB.stderr.log.gz",
+            "line": 5,
+            "record": {
+              "birth": 1795957903056780,
+              "commandSequence": 0,
+              "coordinateSystem": "AppKit-screen",
+              "count": 2,
+              "event": "fixtureAuxiliaryWindowInventory",
+              "pid": 30031,
+              "truncated": 0,
+              "uptime": 830.4911867916667,
+              "windows": [
+                {
+                  "class": "TUINSWindow",
+                  "frame": [
+                    0,
+                    0,
+                    500,
+                    500
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": null,
+                  "styleMask": 32768,
+                  "visible": false
+                },
+                {
+                  "class": "NSLocalWindowSharingWindow",
+                  "frame": [
+                    686,
+                    356,
+                    66,
+                    20
+                  ],
+                  "key": false,
+                  "level": 0,
+                  "miniaturized": false,
+                  "number": 113,
+                  "styleMask": 32768,
+                  "visible": true
+                }
+              ]
+            }
+          },
+          "positiveSampleCount": 1
+        }
+      ]
+    },
+    "diag": {
+      "distinctPositiveAppKitIdentities": 0,
+      "numberedWindows": []
+    }
+  },
+  "limits": [
+    "A later AppKit inventory omission does not prove CG departure.",
+    "Inspected successful host/controller traces contain no exact same-run CG row paired to these numbered auxiliary windows.",
+    "No class assignment to earlier8ce candidate85/79/83 is established. Size and relative position alone do not classify them.",
+    "Distinct PID/birth/number identities in these own-AppKit records are separate from repeated Witness metric counts."
+  ]
+}

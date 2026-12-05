@@ -141,6 +141,7 @@ struct QuickNotesCard: View {
             guard !Task.isCancelled else { return }
             conversionFeedback = false
         }
+        .simultaneousGesture(TapGesture().onEnded { notebook.markBoardInUse() })
         .onDisappear { completedFeedback = nil }
     }
 
@@ -227,7 +228,7 @@ struct QuickNotesCard: View {
 
     private func noteEditor(_ note: SidebarNotebook.Record, availableHeight: Double) -> some View {
         NotebookTextEditor(text: Binding(get: { notebook.records.first { $0.id == note.id }?.body ?? "" },
-            set: { calculationResult = nil; _ = notebook.updateRecord(note.id, body: $0) }), identifier: "quick-notes-editor",
+            set: { notebook.markBoardInUse(); calculationResult = nil; _ = notebook.updateRecord(note.id, body: $0) }), identifier: "quick-notes-editor",
             fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
             foreground: SidebarTextColor.primary,
             focusRequest: noteFocus, contextMenuActions: noteActions(note))
@@ -330,7 +331,7 @@ struct QuickNotesCard: View {
                 .accessibilityLabel(item.isCompleted ? "取消完成" : "完成待办")
                 .accessibilityIdentifier("quick-notes-toggle-" + item.id.uuidString)
             NotebookTextEditor(text: Binding(get: { notebook.records.first { $0.id == item.id }?.body ?? "" },
-                set: { _ = notebook.updateRecord(item.id, body: $0) }),
+                set: { notebook.markBoardInUse(); _ = notebook.updateRecord(item.id, body: $0) }),
                 identifier: "quick-notes-task-editor-" + item.id.uuidString,
                 fontSize: QuickNotesMetrics.taskSize, lineSpacing: QuickNotesMetrics.taskSpacing,
                 foreground: SidebarTextColor.primary,
@@ -411,6 +412,7 @@ struct QuickNotesCard: View {
     private func newNote() {
         NotebookTextEditor.finishMarkedText()
         if notebook.beginNote() != nil {
+            notebook.markBoardInUse()
             noteFocus += 1; focusedTask = nil; calculationResult = nil; conversionFeedback = false
         }
     }

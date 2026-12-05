@@ -5,15 +5,38 @@ import Foundation
 import NearpaneCore
 import Security
 
+private struct EncodedMinimizationSibling: Sendable {
+    let request: Data
+    let input: [UInt32]
+}
+
 /// The worker remains the original native engine owner if the Host exits. Closing
 /// either pipe starts release-only cleanup from its retained AX objects. There is
 /// deliberately no same-process fallback and no reconstruction from saved IDs.
 actor SpacesEngineWorker {
+    struct MinimizationSibling: Sendable {
+        let descriptor: NativeStageEngineRequest
+        let inputCounters: [UInt32]
+    }
     nonisolated let acquisitionEpoch: UInt64 = 1
     private nonisolated let channel: SpacesWorkerChannel
 
-    init?(owner: StageEngineOwner, profile: URL) {
-        do { channel = try SpacesWorkerChannel(owner: owner, profile: profile) }
+    nonisolated static func validProfileDirectory(_ profile: URL, installed: Bool) -> Bool {
+        if installed {
+            guard OrdinaryProcessImage.canonicalPath(profile) == profile.path else { return false }
+        } else {
+            // Foundation standardizes /private/tmp and /tmp to the same path.
+            // Use the profile store's path check, including its symlink refusal,
+            // instead of comparing that representation with the original URL.
+            do { try ProfileLease.checkPath(profile) } catch { return false }
+        }
+        var directory = stat()
+        return lstat(profile.path, &directory) == 0 && directory.st_uid == getuid() &&
+            directory.st_mode & S_IFMT == S_IFDIR
+    }
+
+    init?(owner: StageEngineOwner, profile: URL, executable: URL) {
+        do { channel = try SpacesWorkerChannel(owner: owner, profile: profile, executable: executable) }
         catch {
             SpacesWorkerLifecycle.trace("worker-initializer-rejected", ["error": String(describing: error)])
             return nil
@@ -26,12 +49,13 @@ actor SpacesEngineWorker {
         try await submit(.init(backend: UInt32(NP_SPACES), operation: UInt32(NP_LAUNCH), intent: UUID()),
                          timeoutMilliseconds: 9_000, expectedEpoch: expectedEpoch)
     }
-    func releaseSpaces(expectedEpoch: UInt64? = nil) async throws -> NativeStageEngineReceipt {
-        try await submit(.init(backend: UInt32(NP_SPACES), operation: UInt32(NP_RELEASE_SPACES), intent: UUID()),
-                         timeoutMilliseconds: 9_000, expectedEpoch: expectedEpoch)
+    func releaseSpaces(expectedEpoch: UInt64? = nil, systemOverviewReturn: Bool = false) async throws -> NativeStageEngineReceipt {
+        var request = NativeStageEngineRequest(backend: UInt32(NP_SPACES), operation: UInt32(NP_RELEASE_SPACES), intent: UUID())
+        request.systemOverviewReturn = systemOverviewReturn
+        return try await submit(request, timeoutMilliseconds: 9_000, expectedEpoch: expectedEpoch)
     }
     func submit(_ input: NativeStageEngineRequest, timeoutMilliseconds: UInt32 = 1000,
-                expectedEpoch: UInt64? = nil) async throws -> NativeStageEngineReceipt {
+                expectedEpoch: UInt64? = nil, minimizationSibling: MinimizationSibling? = nil, originalInput: [UInt32]? = nil, originalHeld: NativeStageEngineRequest? = nil) async throws -> NativeStageEngineReceipt {
         let priority = Task.currentPriority, started = ProcessInfo.processInfo.systemUptime
         try Task.checkCancellation()
         guard input.backend == NP_SPACES else { throw NativeStageEngineError.correlation }
@@ -62,6 +86,18 @@ actor SpacesEngineWorker {
             "timeoutMilliseconds": timeoutMilliseconds])
         var raw = NativeStageWindowEngine.encode(input, timeout: timeoutMilliseconds, epoch: epoch)
         let payload = withUnsafeBytes(of: &raw) { Data($0) }, channel = channel
+        guard originalInput == nil || (input.operation == NP_HIDE_MINIMIZED && minimizationSibling == nil && originalInput?.count == 5)
+        else { throw NativeStageEngineError.correlation }
+        guard originalHeld == nil || originalInput != nil else { throw NativeStageEngineError.correlation }
+        let heldPayload = originalHeld.map {
+            var held = NativeStageWindowEngine.encode($0, timeout: timeoutMilliseconds, epoch: epoch)
+            return withUnsafeBytes(of: &held) { Data($0) }
+        }
+        let siblingBytes = originalInput.map { EncodedMinimizationSibling(request: heldPayload ?? payload, input: $0) } ?? minimizationSibling.map {
+            var sibling = NativeStageWindowEngine.encode($0.descriptor, timeout: timeoutMilliseconds, epoch: epoch)
+            return EncodedMinimizationSibling(request: withUnsafeBytes(of: &sibling) { Data($0) }, input: $0.inputCounters)
+        }
+        let operation = UInt32(siblingBytes == nil ? NP_SW_SUBMIT : NP_SW_SUBMIT_MINIMIZED_SIBLING)
         let submitCreated = ProcessInfo.processInfo.systemUptime
         let accepted = try await Task.detached(priority: priority) {
             let entered = ProcessInfo.processInfo.systemUptime
@@ -69,7 +105,7 @@ actor SpacesEngineWorker {
                 "epoch": epoch, "requestStartUptime": started, "taskCreatedUptime": submitCreated,
                 "taskStartedUptime": entered, "queueMS": (entered - submitCreated) * 1000,
                 "taskPriority": Task.currentPriority.rawValue])
-            return try channel.exchange(UInt32(NP_SW_SUBMIT), request: payload)
+            return try channel.exchange(operation, request: payload, minimizationSibling: siblingBytes)
         }.value
         guard accepted.transport == NP_OK, accepted.ticket > 0 else {
             throw NativeStageEngineError.transport(accepted.transport)
@@ -89,7 +125,7 @@ actor SpacesEngineWorker {
                             "epoch": epoch, "ticket": ticket, "requestStartUptime": started,
                             "taskCreatedUptime": created, "taskStartedUptime": entered, "taskPriority": actualPriority])
                     }
-                    return (try channel.exchange(UInt32(NP_SW_POLL), ticket: ticket), entered, actualPriority)
+                    return (try channel.exchange(UInt32(NP_SW_POLL), ticket: ticket, request: originalInput == nil ? nil : payload), entered, actualPriority)
                 }.value
                 if tracing {
                     completedPollCount += 1
@@ -150,27 +186,33 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
     private var epoch: UInt64 = 1, serial: UInt64 = 0
     private var ready = false, failed = false, closed = false
 
-    init(owner: StageEngineOwner, profile: URL) throws {
+    init(owner: StageEngineOwner, profile: URL, executable: URL) throws {
         SpacesWorkerLifecycle.trace("worker-initializer-enter")
         let bundle = Bundle.main, root = bundle.bundleURL.resolvingSymlinksInPath()
-        let executable = root.appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
+        let installed = PublicReleasePreset.isR4
+        let expected = installed ? SpacesWorkerLifecycle.installedWorker(in: profile) :
+            root.appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
         let host = root.appendingPathComponent("Contents/MacOS/NearpaneHost")
-        guard bundle.executableURL?.resolvingSymlinksInPath() == host,
-              executable.resolvingSymlinksInPath() == executable,
+        guard (installed || IndependentStagePolicy.candidateHasScope),
+              bundle.executableURL?.resolvingSymlinksInPath() == host,
+              executable.path == expected.path,
+              (installed ? OrdinaryProcessImage.canonicalPath(executable) == executable.path :
+                  executable.resolvingSymlinksInPath() == executable),
               let seal = bundle.object(forInfoDictionaryKey: "NearpaneSpacesEngineSHA256") as? String,
               seal.count == 64, let bytes = try? Data(contentsOf: executable, options: .mappedIfSafe),
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == seal,
-              Self.signed(executable, identifier: "com.holdsnow.nearpane.spaces-engine")
+              let workerCDHash = Self.signingDigest(executable, installed: installed)
         else { SpacesWorkerLifecycle.trace("worker-image-or-seal-rejected"); throw Failure.unavailable }
-        var directory = stat()
-        // The profile URL can be constructed before createDirectory(), without a
-        // directory URL hint. Compare canonical paths, not that representation bit.
-        guard profile.resolvingSymlinksInPath().path == profile.path,
-              lstat(profile.path, &directory) == 0, directory.st_uid == getuid(),
-              directory.st_mode & S_IFMT == S_IFDIR else {
+        guard SpacesEngineWorker.validProfileDirectory(profile, installed: installed) else {
             SpacesWorkerLifecycle.trace("worker-profile-rejected"); throw Failure.unavailable
         }
         let nonce = UUID(), hostStamp = try SpacesWorkerLifecycle.ProcessStamp.read(getpid())
+        if installed {
+            let digest = try OrdinaryProcessImage.signingDigest(hostStamp.pid)
+            guard digest.map({ String(format: "%02x", $0) }).joined() == owner.environment.hostCDHash else {
+                throw Failure.unavailable
+            }
+        }
         let path = profile.appendingPathComponent("spaces-worker-" + nonce.uuidString.lowercased() + ".jsonl")
         let fd = open(path.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw Failure.unavailable }
@@ -191,10 +233,10 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
         // These copies must not keep either direction artificially alive after exit.
         try? input.fileHandleForReading.close(); try? output.fileHandleForWriting.close()
         do {
-            let child = try SpacesWorkerLifecycle.ProcessStamp.read(process.processIdentifier)
-            guard child.executable == executable.path else { throw Failure.unavailable }
+            let child = try SpacesWorkerLifecycle.ProcessStamp.read(process.processIdentifier, installed: installed)
+            guard child.executable == executable.path, try OrdinaryProcessImage.signingDigest(child.pid) == workerCDHash else { throw Failure.unavailable }
             try SpacesWorkerLifecycle.publish(owner: owner, profile: profile, nonce: nonce,
-                                              host: hostStamp, worker: child)
+                                              host: hostStamp, worker: child, installedWorkerSHA256: installed ? seal : nil)
             SpacesWorkerLifecycle.trace("worker-lifecycle-durable", ["pid": child.pid, "generation": owner.generation.uuidString])
         } catch {
             // No request has been submitted. The original child still consumes EOF
@@ -207,12 +249,18 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
         // Do not terminate the child: it owns the only surviving native leases.
         try? writer.close(); try? reader.close(); try? diagnostic.close()
     }
-    private static func signed(_ file: URL, identifier: String) -> Bool {
-        var code: SecStaticCode?, requirement: SecRequirement?
-        let rule = "identifier \"\(identifier)\""
-        return SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess &&
-            SecStaticCodeCreateWithPath(file as CFURL, [], &code) == errSecSuccess &&
-            code.map { SecStaticCodeCheckValidity($0, SecCSFlags(rawValue: kSecCSStrictValidate), requirement) == errSecSuccess } == true
+    private static func signingDigest(_ file: URL, installed: Bool) -> Data? {
+        var code: SecStaticCode?, requirement: SecRequirement?, info: CFDictionary?
+        var rule = #"identifier "com.holdsnow.nearpane.spaces-engine""#
+        if installed {
+            rule += #" and anchor apple generic and certificate leaf[subject.OU] = "ZB9D4T66QB" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"#
+        }
+        guard SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess,
+              let requirement, SecStaticCodeCreateWithPath(file as CFURL, [], &code) == errSecSuccess, let code,
+              SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSStrictValidate), requirement) == errSecSuccess,
+              SecCodeCopySigningInformation(code, .init(rawValue: kSecCSSigningInformation), &info) == errSecSuccess
+        else { return nil }
+        return (info as? [String: Any])?[kSecCodeInfoUnique as String] as? Data
     }
     func currentEpoch() throws -> UInt64 {
         stateLock.lock(); defer { stateLock.unlock() }
@@ -257,7 +305,8 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
         do { try send(packet(operation, serial: 0, ticket: ticket), seconds: 0.1) }
         catch { abort() }
     }
-    private func packet(_ operation: UInt32, serial: UInt64, ticket: UInt64, request: Data? = nil) throws -> Data {
+    private func packet(_ operation: UInt32, serial: UInt64, ticket: UInt64,
+                        request: Data? = nil, minimizationSibling: EncodedMinimizationSibling? = nil) throws -> Data {
         var message = NPSpacesWorkerRequest()
         message.magic = UInt32(NP_SW_MAGIC); message.version = UInt32(NP_SW_VERSION)
         message.operation = operation; message.size = UInt32(MemoryLayout<NPSpacesWorkerRequest>.size)
@@ -266,6 +315,18 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
             guard request.count == MemoryLayout<NPRequest>.size else { throw Failure.protocolMismatch }
             message.request = request.withUnsafeBytes { $0.loadUnaligned(as: NPRequest.self) }
         }
+        if operation == NP_SW_SUBMIT_MINIMIZED_SIBLING {
+            guard message.request.operation == NP_HIDE_MINIMIZED, let minimizationSibling,
+                  minimizationSibling.request.count == MemoryLayout<NPRequest>.size, minimizationSibling.input.count == 5 else { throw Failure.protocolMismatch }
+            var pair = NPSpacesSiblingWorkerRequest()
+            message.size = UInt32(MemoryLayout<NPSpacesSiblingWorkerRequest>.size)
+            pair.command = message
+            pair.sibling = minimizationSibling.request.withUnsafeBytes { $0.loadUnaligned(as: NPRequest.self) }
+            let input = minimizationSibling.input
+            pair.hid = (input[0], input[1], input[2], input[3], input[4])
+            return withUnsafeBytes(of: &pair) { Data($0) }
+        }
+        guard minimizationSibling == nil else { throw Failure.protocolMismatch }
         return withUnsafeBytes(of: &message) { Data($0) }
     }
     private func send(_ data: Data, seconds: TimeInterval) throws {
@@ -296,9 +357,8 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
             throw Failure.channelLost
         }
     }
-    private func receive() throws -> NPSpacesWorkerReply {
-        var data = Data(count: MemoryLayout<NPSpacesWorkerReply>.size)
-        let deadline = ProcessInfo.processInfo.systemUptime + 5
+    private func readBytes(_ count: Int, deadline: TimeInterval) throws -> Data {
+        var data = Data(count: count)
         try data.withUnsafeMutableBytes { bytes in
             var offset = 0
             while offset < bytes.count {
@@ -309,26 +369,46 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
                 try wait(reader.fileDescriptor, event: Int16(POLLIN), deadline: deadline)
             }
         }
-        let reply = data.withUnsafeBytes { $0.loadUnaligned(as: NPSpacesWorkerReply.self) }
-        guard reply.magic == NP_SW_MAGIC, reply.version == NP_SW_VERSION, reply.size == data.count,
-              reply.reserved == 0 else { throw Failure.protocolMismatch }
-        return reply
+        return data
     }
-    func exchange(_ operation: UInt32, ticket: UInt64 = 0, request: Data? = nil) throws -> SpacesWorkerResponse {
+    private func receive(for original: NPRequest? = nil) throws -> (NPSpacesWorkerReply, StageNativeFocusEndpoint?) {
+        let deadline = ProcessInfo.processInfo.systemUptime + 5
+        let data = try readBytes(MemoryLayout<NPSpacesWorkerReply>.size, deadline: deadline)
+        let reply = data.withUnsafeBytes { $0.loadUnaligned(as: NPSpacesWorkerReply.self) }
+        guard reply.magic == NP_SW_MAGIC, reply.version == NP_SW_VERSION, reply.reserved == 0 else { throw Failure.protocolMismatch }
+        if reply.size == data.count { return (reply,nil) }
+        guard let original, reply.size == data.count + MemoryLayout<NPMinimizedHandoffEndpoint>.size,
+              original.operation == NP_HIDE_MINIMIZED, original.backend == NP_SPACES, reply.operation == NP_SW_POLL,
+              reply.transport == NP_OK, reply.receipt.status == NP_PASS, reply.receipt.epoch == original.epoch,
+              reply.epoch == original.epoch, UUID(uuid: reply.receipt.intent) == UUID(uuid: original.intent),
+              reply.receipt.owned > 0, reply.receipt.flags & UInt32(NP_HIDDEN | NP_OWNED | NP_VISIBLE) == UInt32(NP_HIDDEN | NP_OWNED),
+              reply.receipt.native_id > 0, reply.receipt.native_id != original.native_id else { throw Failure.protocolMismatch }
+        let body = try readBytes(MemoryLayout<NPMinimizedHandoffEndpoint>.size, deadline: deadline)
+        let endpoint = body.withUnsafeBytes { $0.loadUnaligned(as: NPMinimizedHandoffEndpoint.self) }
+        guard endpoint.pid > 1, endpoint.pid != original.pid, endpoint.birth > 0, endpoint.reserved == 0 else { throw Failure.protocolMismatch }
+        switch (endpoint.kind, endpoint.number) {
+        case (1, let n) where n > 0 && n != original.window:
+            return (reply,.window(.init(pid: endpoint.pid,birth: endpoint.birth,number: n)))
+        case (2, 0): return (reply,.finderDesktop(pid: endpoint.pid,birth: endpoint.birth))
+        default: throw Failure.protocolMismatch
+        }
+    }
+    func exchange(_ operation: UInt32, ticket: UInt64 = 0, request: Data? = nil, minimizationSibling: EncodedMinimizationSibling? = nil) throws -> SpacesWorkerResponse {
         exchangeLock.lock(); defer { exchangeLock.unlock() }
         do {
             _ = try currentEpoch()
             if !ready {
-                let hello = try receive()
+                let (hello, _) = try receive()
                 guard hello.operation == NP_SW_READY, hello.serial == 0, hello.ticket == 0,
                       hello.transport == NP_OK, hello.epoch == 1 else { throw Failure.protocolMismatch }
                 ready = true
             }
             serial += 1
-            try send(packet(operation, serial: serial, ticket: ticket, request: request), seconds: 1)
-            let reply = try receive()
+            try send(packet(operation, serial: serial, ticket: ticket, request: request, minimizationSibling: minimizationSibling), seconds: 1)
+            let original = operation == NP_SW_POLL ? request?.withUnsafeBytes { $0.loadUnaligned(as: NPRequest.self) } : nil
+            let (reply, endpoint) = try receive(for: original)
             guard reply.operation == operation, reply.serial == serial,
-                  operation == NP_SW_SUBMIT || reply.ticket == ticket,
+                  operation == NP_SW_SUBMIT || operation == NP_SW_SUBMIT_MINIMIZED_SIBLING || reply.ticket == ticket,
                   reply.epoch > 0 || operation == NP_SW_CLOSE && reply.transport == NP_OK
             else { throw Failure.protocolMismatch }
             stateLock.lock(); epoch = max(epoch, reply.epoch); stateLock.unlock()
@@ -337,7 +417,7 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
                 guard r.size == MemoryLayout<NPReceipt>.size, r.version == NP_ENGINE_ABI else { throw Failure.protocolMismatch }
             }
             return .init(transport: reply.transport, ticket: reply.ticket,
-                         receipt: .init(status: r.status, flags: r.flags, detail: r.detail, owned: r.owned,
+                         receipt: .init(minimizationHandoffEndpoint: endpoint, status: r.status, flags: r.flags, detail: r.detail, owned: r.owned,
                                         nativeID: r.native_id, epoch: r.epoch,
                                         frame: SurfaceRect(x: r.frame.x, y: r.frame.y, width: r.frame.width, height: r.frame.height),
                                         intent: UUID(uuid: r.intent)))

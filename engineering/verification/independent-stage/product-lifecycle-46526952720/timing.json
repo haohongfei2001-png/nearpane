@@ -1,0 +1,90 @@
+{
+  "run": 46526952720,
+  "source": "5e986c3e14778583751a96da838750764d5d1488",
+  "population": "Hosted normal engineering product run; no paired baseline. Includes the final selected-already-visible press. Native frame capture was off.",
+  "qualificationGranted": false,
+  "all": {
+    "completePhysicalConfirmation": {
+      "observed": 17,
+      "samples": 17,
+      "medianMS": 1428.73
+    },
+    "feedbackPresented": {
+      "observed": 0,
+      "samples": 17,
+      "medianMS": null
+    },
+    "firstWindowChangeObserved": {
+      "observed": 15,
+      "samples": 17,
+      "medianMS": 451.194
+    },
+    "inputQueueWait": {
+      "observed": 17,
+      "samples": 17,
+      "medianMS": 11.91
+    },
+    "retainedActivityFinished": {
+      "observed": 17,
+      "samples": 17,
+      "medianMS": 1759.523
+    },
+    "targetGroupUsableObserved": {
+      "observed": 17,
+      "samples": 17,
+      "medianMS": 1355.48
+    },
+    "transactionTaskFinished": {
+      "observed": 17,
+      "samples": 17,
+      "medianMS": 1759.955
+    },
+    "transactionWorkFinished": {
+      "observed": 17,
+      "samples": 17,
+      "medianMS": 1759.955
+    }
+  },
+  "warmSingleton": {
+    "completePhysicalConfirmation": {
+      "observed": 9,
+      "samples": 9,
+      "medianMS": 1428.73
+    },
+    "feedbackPresented": {
+      "observed": 0,
+      "samples": 9,
+      "medianMS": null
+    },
+    "firstWindowChangeObserved": {
+      "observed": 9,
+      "samples": 9,
+      "medianMS": 460.44
+    },
+    "inputQueueWait": {
+      "observed": 9,
+      "samples": 9,
+      "medianMS": 11.91
+    },
+    "retainedActivityFinished": {
+      "observed": 9,
+      "samples": 9,
+      "medianMS": 1716.712
+    },
+    "targetGroupUsableObserved": {
+      "observed": 9,
+      "samples": 9,
+      "medianMS": 1355.48
+    },
+    "transactionTaskFinished": {
+      "observed": 9,
+      "samples": 9,
+      "medianMS": 1716.832
+    },
+    "transactionWorkFinished": {
+      "observed": 9,
+      "samples": 9,
+      "medianMS": 1716.832
+    }
+  }
+}

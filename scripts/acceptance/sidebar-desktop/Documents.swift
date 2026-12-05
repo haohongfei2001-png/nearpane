@@ -97,7 +97,7 @@ final class Documents: NSObject, NSApplicationDelegate {
         // its geometry. Re-read that handshake even when the command is unchanged.
         guard data != previous else { publish(); return }
         previous = data
-        let count = min(16, max(1, command["count"] as? Int ?? 3))
+        let count = min(16, max(0, command["count"] as? Int ?? 3))
         let dark = command["dark"] as? Bool ?? false
         let horizontal = ["bottom", "top"].contains(command["edge"] as? String ?? "right")
         let layout = command["layout"] as? String ?? "natural"
@@ -235,7 +235,8 @@ final class Documents: NSObject, NSApplicationDelegate {
         }
         // The onscreen API guarantees front-to-back ordering. An all-window
         // inventory can describe the same windows without witnessing their stack.
-        let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+        let inventory = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]]
+        let rows = inventory ?? []
         let ownRows = rows.filter { ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
         func global(_ rect: NSRect) -> CGRect {
             CGRect(x: rect.minX, y: mainTop - rect.maxY, width: rect.width, height: rect.height)
@@ -263,7 +264,9 @@ final class Documents: NSObject, NSApplicationDelegate {
         }
         // setFrame updates AppKit before WindowServer necessarily publishes the
         // requested bounds. An existing CG row alone is not a ready new command.
-        let ready = !windows.isEmpty && requestedFrames.count == windows.count && records.count == windows.count
+        let ordinary = ownRows.filter { ($0[kCGWindowLayer as String] as? Int) == 0 }
+        let ready = inventory != nil && (!windows.isEmpty || ordinary.isEmpty)
+            && requestedFrames.count == windows.count && records.count == windows.count
             && records.allSatisfy { $0["geometryMatchesRequest"] as? Bool == true }
         let appKit: [[String: Any]] = windows.map { ["number": $0.windowNumber, "visible": $0.isVisible,
             "onActiveSpace": $0.isOnActiveSpace, "frame": NSStringFromRect($0.frame)] }

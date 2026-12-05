@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/build-paths.sh
-engine_inputs=(Package.swift Engine/nearpane-window-engine Sources Products/LyricTile Resources Dependencies scripts/build-app.sh scripts/build-window-engine.sh scripts/acceptance/window-engine/corner/build-guardian.sh)
+engine_inputs=(Package.swift Engine/nearpane-window-engine Sources Products/LyricTile Resources Dependencies scripts/build-app.sh scripts/r4_release_versions.py scripts/build-window-engine.sh scripts/acceptance/window-engine/corner/build-guardian.sh)
 engine_revision="$(git rev-parse HEAD 2>/dev/null || echo unversioned)"
 engine_source_state=modified
 if [[ "$engine_revision" != unversioned && -z "$(git status --porcelain --untracked-files=all -- "${engine_inputs[@]}")" ]]; then
@@ -46,11 +46,15 @@ elif (( $# > 1 )); then
     prepare_only=1
   fi
 fi
-scratch="$build_root/app-native"
+# Reuse an existing SwiftPM build in place; Clang's module cache is path-bound.
+scratch="${NEARPANE_APP_SWIFTPM_SCRATCH:-$build_root/app-native}"
 if [ "${NEARPANE_FOUNDATION_ONLY:-0}" = 1 ]; then scratch="$build_root/foundation-app-native"; fi
 # Package.swift reads domains.lock.json, an input SwiftPM's manifest cache does
 # not track. Re-evaluate both manifests while retaining compiled object caches.
 compile=(swift build --build-system native --manifest-cache none --disable-build-manifest-caching -c "$configuration")
+if [[ "${NEARPANE_PUBLIC_PRESET:-}" == spaces-r4 && "$configuration" == release ]]; then
+  compile+=(--force-resolved-versions)
+fi
 if [[ -n "${NEARPANE_P0_DIAGNOSTIC_PUBLIC_KEY:-}" ]]; then
   [[ -n "$candidate_dir" && "${NEARPANE_FROZEN_SOURCE:-0}" == 1 && "${NEARPANE_FOUNDATION_ONLY:-0}" != 1 ]] ||
     { echo "A diagnostic build requires the private frozen full-candidate staging entry" >&2; exit 2; }

@@ -1,0 +1,391 @@
+{
+  "run": 46511337590,
+  "overall": "UNKNOWN",
+  "reason": "lastVisibleWindowSetupFailed",
+  "controlsObserved": true,
+  "allOriginalsReturned": true,
+  "cleanup": true,
+  "originalAXRetained": 0,
+  "phases": {
+    "before": [
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            13
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            13
+          ]
+        },
+        "inAXWindows": true,
+        "layer": 0,
+        "frame": [
+          400,
+          386,
+          250,
+          202
+        ],
+        "onscreen": true,
+        "AXNumberRead": 0,
+        "AXPositionRead": 0,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      },
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            13
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            13
+          ]
+        },
+        "inAXWindows": true,
+        "layer": 0,
+        "frame": [
+          400,
+          386,
+          250,
+          202
+        ],
+        "onscreen": true,
+        "AXNumberRead": 0,
+        "AXPositionRead": 0,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      }
+    ],
+    "otherOrdinary": [
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            12
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            12
+          ]
+        },
+        "inAXWindows": false,
+        "layer": 0,
+        "frame": [
+          400,
+          386,
+          250,
+          202
+        ],
+        "onscreen": false,
+        "AXNumberRead": 0,
+        "AXPositionRead": 0,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      },
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            12
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            12
+          ]
+        },
+        "inAXWindows": false,
+        "layer": 0,
+        "frame": [
+          400,
+          386,
+          250,
+          202
+        ],
+        "onscreen": false,
+        "AXNumberRead": 0,
+        "AXPositionRead": 0,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      }
+    ],
+    "homeAfterMove": [
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            13
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            13
+          ]
+        },
+        "inAXWindows": true,
+        "layer": 0,
+        "frame": [
+          400,
+          386,
+          250,
+          202
+        ],
+        "onscreen": true,
+        "AXNumberRead": 0,
+        "AXPositionRead": 0,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      },
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            13
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            13
+          ]
+        },
+        "inAXWindows": true,
+        "layer": 0,
+        "frame": [
+          400,
+          386,
+          250,
+          202
+        ],
+        "onscreen": true,
+        "AXNumberRead": 0,
+        "AXPositionRead": 0,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      }
+    ],
+    "frameMatchedWhileVisible": [
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            13
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            13
+          ]
+        },
+        "inAXWindows": true,
+        "layer": 0,
+        "frame": [
+          0,
+          268,
+          500,
+          500
+        ],
+        "onscreen": true,
+        "AXNumberRead": 0,
+        "AXPositionRead": 0,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      },
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            13
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            13
+          ]
+        },
+        "inAXWindows": true,
+        "layer": 0,
+        "frame": [
+          0,
+          268,
+          500,
+          500
+        ],
+        "onscreen": true,
+        "AXNumberRead": 0,
+        "AXPositionRead": 0,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      }
+    ],
+    "orderedOut": [
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            13
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            13
+          ]
+        },
+        "inAXWindows": false,
+        "layer": 0,
+        "frame": [
+          0,
+          268,
+          500,
+          500
+        ],
+        "onscreen": false,
+        "AXNumberRead": -25201,
+        "AXPositionRead": -25202,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      },
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            13
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            13
+          ]
+        },
+        "inAXWindows": false,
+        "layer": 0,
+        "frame": [
+          0,
+          268,
+          500,
+          500
+        ],
+        "onscreen": false,
+        "AXNumberRead": -25201,
+        "AXPositionRead": -25202,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      }
+    ],
+    "homeAfterOrderFront": [
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            13
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            13
+          ]
+        },
+        "inAXWindows": true,
+        "layer": 0,
+        "frame": [
+          400,
+          386,
+          250,
+          202
+        ],
+        "onscreen": true,
+        "AXNumberRead": -25201,
+        "AXPositionRead": -25202,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      },
+      {
+        "identity": 69,
+        "homeOrOther": {
+          "forward": [
+            13
+          ],
+          "forwardRead": 1,
+          "reverse": [
+            13
+          ]
+        },
+        "inAXWindows": true,
+        "layer": 0,
+        "frame": [
+          400,
+          386,
+          250,
+          202
+        ],
+        "onscreen": true,
+        "AXNumberRead": -25201,
+        "AXPositionRead": -25202,
+        "unattachedObserved": [
+          83,
+          82,
+          80,
+          77,
+          68
+        ]
+      }
+    ]
+  },
+  "sourceFocusedAttribute": "NOT_RUN",
+  "applicationHideTest": "NOT_RUN",
+  "desktopReturn": [
+    13,
+    12,
+    1
+  ],
+  "productQualification": false
+}

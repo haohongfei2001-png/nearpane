@@ -18,11 +18,32 @@ public struct StageWindowState: Codable, Equatable, Sendable {
     }
 }
 
+/// The frontmost process whose supported AXFocusedWindow attribute explicitly returned no value.
+public struct StageFocuslessApplication: Codable, Equatable, Sendable {
+    public let pid: Int32, birth: UInt64
+
+    public init(pid: Int32, birth: UInt64) {
+        self.pid = pid
+        self.birth = birth
+    }
+
+    func owns(_ window: NativeSpaceWindow) -> Bool { pid == window.pid && birth == window.birth }
+}
+
+/// The native endpoint independently read from NSWorkspace and the front application's AX object.
+public enum StageNativeFocusEndpoint: Codable, Equatable, Sendable {
+    case window(NativeSpaceWindow)
+    case noFocusedWindow(StageFocuslessApplication)
+    case finderDesktop(pid: Int32, birth: UInt64)
+}
+
 public struct StageWindowSample: Sendable {
     public let scope: StageGroupScope, generation: UUID, sequence: UInt64
     public let workArea: SurfaceRect, windows: [NativeSpaceWindow: StageWindowState]
     /// Independently matched global AXFocusedWindow and CG ID. Nil if the match is unavailable.
     public let focus: NativeSpaceWindow?
+    public let focuslessApplication: StageFocuslessApplication?
+    public let nativeFocusEndpoint: StageNativeFocusEndpoint?
     /// Set only when the exact focused window is independently visible on another physical display.
     public let foreignFocusScope: StageGroupScope?
     public let nativeID: UInt64?
@@ -30,11 +51,36 @@ public struct StageWindowSample: Sendable {
     public let frontToBack: [NativeSpaceWindow]
     public init(scope: StageGroupScope, generation: UUID, sequence: UInt64, workArea: SurfaceRect,
                 windows: [NativeSpaceWindow: StageWindowState], focus: NativeSpaceWindow?, nativeID: UInt64? = nil,
-                foreignFocusScope: StageGroupScope? = nil, frontToBack: [NativeSpaceWindow] = []) {
+                foreignFocusScope: StageGroupScope? = nil, frontToBack: [NativeSpaceWindow] = [],
+                focuslessApplication: StageFocuslessApplication? = nil, nativeFocusEndpoint: StageNativeFocusEndpoint? = nil) {
         self.scope = scope; self.generation = generation; self.sequence = sequence
         self.workArea = workArea; self.windows = windows; self.focus = focus; self.nativeID = nativeID
         self.foreignFocusScope = foreignFocusScope
         self.frontToBack = frontToBack
+        self.focuslessApplication = focuslessApplication
+        self.nativeFocusEndpoint = nativeFocusEndpoint
+    }
+
+    func hasMinimizedFocuslessOwner(_ window: NativeSpaceWindow) -> Bool {
+        guard windows[window]?.visibility == .minimized, focus == nil, foreignFocusScope == nil,
+              let app = focuslessApplication, app.owns(window), nativeFocusEndpoint == .noFocusedWindow(app)
+        else { return false }
+        return !windows.values.contains { $0.visibility == .visible && app.owns($0.window) }
+    }
+
+    @MainActor func requireMinimizationHandoff(for window: NativeSpaceWindow, originalOwnerMeasured: Bool = false) throws {
+        // Clearing AXMinimized off-desktop can make this last window key again,
+        // even though AXFocusedWindow correctly had no value after the yellow click.
+        if windows[window]?.visibility == .minimized, focus == nil, foreignFocusScope == nil,
+           let app = focuslessApplication, app.owns(window),
+           !windows.values.contains(where: { $0.visibility == .visible && app.owns($0.window) }) {
+            if originalOwnerMeasured && hasMinimizedFocuslessOwner(window) { return }
+            StageEngineLifecycleTrace.record("minimization-kept-native", [
+                "window": window.number, "frontPID": app.pid, "frontBirth": app.birth,
+                "sampleSequence": sequence, "generation": generation.uuidString, "home": nativeID ?? 0,
+                "visibleOriginals": windows.values.filter { $0.visibility == .visible }.count])
+            throw StageSwitchError.minimizationFocusHandoffRequired
+        }
     }
 }
 
@@ -59,6 +105,8 @@ public enum StageWindowAction: Codable, Equatable, Sendable {
     func checkHealth() async throws
     func checkRetirementSurface(_ sample: StageWindowSample, bottomOnly: Bool) async throws
     func read(_ scope: StageGroupScope) async throws -> StageWindowSample
+    func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
+                         currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext?
     func apply(_ action: StageWindowAction, to before: StageWindowState, in scope: StageGroupScope, generation: UUID) async throws
 }
 
@@ -66,9 +114,37 @@ public struct StageWindowCommand: Equatable, Sendable {
     public let intent, group, member, generation: UUID
     public let scope: StageGroupScope, nativeID: UInt64?, action: StageWindowAction, before: StageWindowState
     public let restoring: Bool, restoreFrame: SurfaceRect?
+    /// The other enrolled member that received native focus after the yellow
+    /// action. This identity is valid only on the original minimized HIDE.
+    public struct MinimizationSibling: Equatable, Sendable {
+        public let group, member: UUID
+        public let state: StageWindowState
+        public let inputCounters: [UInt32]
+    }
+    public struct HeldOwnerPeer: Equatable, Sendable {
+        public let group, member: UUID
+        public let state: StageWindowState
+    }
+    public struct MinimizationOrigin: Equatable, Sendable {
+        public internal(set) var heldPeer: HeldOwnerPeer? = nil
+        public let notice: StageWindowMinimization
+        public let inputCounters: [UInt32]
+    }
+    public internal(set) var minimizationOrigin: MinimizationOrigin? = nil
+    public internal(set) var minimizationSibling: MinimizationSibling? = nil
+
+    /// A package-local description only; the retained ordinary writer still
+    /// requires its original receiver and current physical permission.
+    package static func visibleFocus(group: UUID, member: UUID, generation: UUID, scope: StageGroupScope,
+                                      nativeID: UInt64?, before: StageWindowState) -> Self {
+        .init(intent: UUID(), group: group, member: member, generation: generation, scope: scope,
+              nativeID: nativeID, action: .focus, before: before, restoring: false, restoreFrame: nil)
+    }
 }
 
 public extension StageWindowSession {
+    func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
+                         currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext? { nil }
     func mayManage(_ state: StageWindowState) -> Bool { true }
     func prepareBackend(_ sample: StageWindowSample) async throws {}
     func rememberVisible(_ command: StageWindowCommand) async throws {}
@@ -83,6 +159,7 @@ public extension StageWindowSession {
 
 public enum StageSwitchError: LocalizedError, Equatable {
     case busy, unavailable, interrupted, workAreaObstructed, incomplete, ownership, recoveryRequired, superseded
+    case minimizationFocusHandoffRequired
 
     public var errorDescription: String? {
         switch self {
@@ -92,8 +169,9 @@ public enum StageSwitchError: LocalizedError, Equatable {
         case .workAreaObstructed: return "系统界面占用了窗口退场区域，本次切换已停止。"
         case .incomplete: return "尚未核对完整的窗口组状态。"
         case .ownership: return "窗口归属已变化，请重新选择。"
-        case .recoveryRequired: return "上一次窗口操作仍有待确认的恢复记录。"
+        case .recoveryRequired: return "窗口恢复尚未完成，暂时无法切换窗口组。请稍后重试，或到原应用查看。"
         case .superseded: return "已收到新的工作集合选择。"
+        case .minimizationFocusHandoffRequired: return "前台应用的最后一个窗口已保留原生最小化状态。"
         }
     }
 }
@@ -129,6 +207,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
         var workArea: SurfaceRect? = nil
         var yieldedFocus: NativeSpaceWindow? = nil
         var focusAtSurfaceInterruption: NativeSpaceWindow? = nil
+        var focusAtCancellation: NativeSpaceWindow? = nil
     }
     struct Release: Codable {
         let intent: UUID, owned: Ownership
@@ -160,7 +239,19 @@ public enum StageSwitchError: LocalizedError, Equatable {
     private var journalCommitUnconfirmed = false
     private var busy = false
     private var epoch = UUID()
+    private var coldOpeningRevision = UUID()
     private var groupStacking = [UUID: [NativeSpaceWindow]]()
+    /// Two distinct, already checked post-write observations from one primitive.
+    /// This value never escapes its still-owned metadata scope or grants a write.
+    private struct SelectionConfirmations {
+        let metadata: StageMetadataReadScope
+        let beforeSequence: UInt64
+        let first, second: StageWindowSample
+    }
+    private struct MinimizedRetirement {
+        let first: StageWindowSample, command: StageWindowCommand
+        let original: StageWindowState, layout: SurfaceRect, directory: StageGroupDirectory
+    }
 
     // A queued card may outlive its parked representation. Only this executor's most
     // recent, fully read-back show prefix can admit that card on its next activation.
@@ -226,6 +317,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
               ledger.pending == nil, ledger.owned.isEmpty, let releases = ledger.releases,
               releases.allSatisfy({ $0.restored == true && $0.owned.owner == owner }) else { return false }
         return releases.contains { $0.intent == intent }
+    }
+    func verifiedActivity(in scope: StageGroupScope, ownedBy owner: StageEngineOwner) -> UUID? {
+        guard ledger.owner == owner, ledger.activeScopes?.contains(scope) == true,
+              (try? verifyJournal()) != nil else { return nil }
+        return store.activeGroup(in: scope)
     }
     public var retainedOwner: StageEngineOwner? { ledger.owner }
 
@@ -335,6 +431,18 @@ public enum StageSwitchError: LocalizedError, Equatable {
             ledger.owned.contains { $0.scope == scope && $0.group == group && $0.member == member && $0.hidden == state && $0.owner == owner }
     }
     public var hasWindowAuthority: Bool { busy || !ledger.owned.isEmpty || requiresRecovery || ledger.owner != nil }
+    /// Continuity for one extra directory read before enrollment. These are the
+    /// already loaded bytes, not a new disk attestation; the original WAL checks
+    /// still verify the file before any window operation may depend on it.
+    package func coldOpeningCurrent() -> (@MainActor () -> Bool)? {
+        guard !hasWindowAuthority, (ledger.activeScopes ?? []).isEmpty else { return nil }
+        let originalEpoch = epoch, originalRevision = coldOpeningRevision, originalBytes = bytes
+        return { [weak self] in
+            guard let self else { return false }
+            return self.epoch == originalEpoch && self.coldOpeningRevision == originalRevision &&
+                self.bytes == originalBytes && !self.hasWindowAuthority && (self.ledger.activeScopes ?? []).isEmpty
+        }
+    }
     public func permitsRetirement(of key: NativeSpaceWindow) -> Bool {
         !busy && !requiresRecovery && !ledger.owned.contains { $0.hidden.window == key }
     }
@@ -420,7 +528,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
     /// The engine first moves the minimized window into its hidden Space and only then
     /// clears AXMinimized. Previously minimized Dock windows never enter this method.
     public func retireMinimized(_ window: NativeSpaceWindow, in scope: StageGroupScope,
-                                session: StageWindowSession, current: @escaping @MainActor () -> Bool) async throws {
+                                session: StageWindowSession, revalidation: StageMinimizationRevalidation? = nil,
+                                originalNotice: StageWindowMinimization? = nil, current: @escaping @MainActor () -> Bool) async throws {
         guard !busy, !requiresRecovery, let owner = session.engineOwner, owner.backend == .spaces,
               session.qualifiedHiddenState == .stageSpace, ledger.owner == owner,
               !ledger.owned.contains(where: { $0.hidden.window == window }), current() else {
@@ -429,58 +538,280 @@ public enum StageSwitchError: LocalizedError, Equatable {
         busy = true
         defer { busy = false }
         let token = epoch
-        let first = try await session.read(scope)
-        guard current(), token == epoch, first.generation == owner.generation,
-              let before = first.windows[window], before.visibility == .minimized, before.hiddenSpaceID == nil,
-              session.mayManage(before), let native = first.nativeID, native > 0,
-              let existing = store.groups(in: scope).first(where: { $0.members.contains { $0.windowHint == window } }),
-              let oldMember = existing.members.first(where: { $0.windowHint == window }), store.isBound(oldMember, to: before.lifetime),
-              let layout = StageGroupWindow.relativeFrame(before.frame, in: first.workArea) else { throw StageSwitchError.ownership }
-        if existing.members.count > 1 {
-            guard !ledger.owned.contains(where: { $0.group == existing.id }) else { throw StageSwitchError.ownership }
-            try store.detach(.init(display:scope.display, identity:window, lifetime:before.lifetime,
-                layout:layout, nativeSpace:scope.nativeSpace), from:existing.id)
+        func prepare(_ first: StageWindowSample, layouts: [UUID: SurfaceRect] = [:],
+                     transition: StageMinimizationRevalidation? = nil) throws -> MinimizedRetirement {
+            guard current(), token == epoch, !Task.isCancelled, first.scope == scope, first.generation == owner.generation,
+                  session.engineOwner == owner, session.qualifiedHiddenState == .stageSpace,
+                  let before = first.windows[window], before.visibility == .minimized, before.hiddenSpaceID == nil,
+                  session.mayManage(before), let native = first.nativeID, native > 0,
+                  let existing = store.groups(in: scope).first(where: { $0.members.contains { $0.windowHint == window } }),
+                  let oldMember = existing.members.first(where: { $0.windowHint == window }), store.isBound(oldMember, to: before.lifetime),
+                  let layout = StageGroupWindow.relativeFrame(before.frame, in: first.workArea),
+                  existing.members.count == 1 || !ledger.owned.contains(where: { $0.group == existing.id })
+            else { throw StageSwitchError.ownership }
+            var origin: StageWindowCommand.MinimizationOrigin?
+            if let notice = originalNotice ?? transition?.intent, first.hasMinimizedFocuslessOwner(window) {
+                guard current(), notice.window == window, notice.lifetime == before.lifetime, notice.expectedSibling == nil,
+                      transition == nil || transition?.intent == notice, let engine = session as? StageEngineSession,
+                      engine.minimizationIsCurrent(notice), let input = engine.minimizationInputCounters(notice), input.count == 5
+                else { throw StageSwitchError.interrupted }
+                let peers = first.windows.values.filter { $0.window != window && $0.window.pid == window.pid && $0.window.birth == window.birth }
+                let owned = ledger.owned.filter { $0.hidden.window.pid == window.pid && $0.hidden.window.birth == window.birth }
+                var held: StageWindowCommand.HeldOwnerPeer?
+                if !peers.isEmpty || !owned.isEmpty {
+                    guard peers.count == 1, owned.count == 1, let peer = peers.first, let record = owned.first,
+                          record.owner == owner, record.scope == scope, record.nativeID == native,
+                          record.hidden == peer, record.original.window == peer.window, record.original.frame == peer.frame,
+                          record.original.lifetime == peer.lifetime, peer.visibility == .stageSpace,
+                          let parking = peer.hiddenSpaceID, parking > 0, parking != native,
+                          let group = record.group, group != existing.id, let member = record.member, member != oldMember.id,
+                          let saved = store.groups(in: scope).first(where: { $0.id == group })?.members.first(where: { $0.id == member }),
+                          saved.windowHint == peer.window, store.isBound(saved, to: peer.lifetime), session.mayManage(peer)
+                    else { throw StageSwitchError.minimizationFocusHandoffRequired }
+                    held = .init(group:group, member:member, state:peer)
+                }
+                if engine.observesEnrolledMinimizedOwner(before, home: native, held: held) {
+                    origin = .init(heldPeer: held, notice: notice, inputCounters: input)
+                }
+            }
+            try first.requireMinimizationHandoff(for: window, originalOwnerMeasured: origin != nil)
+            var sibling: StageWindowCommand.MinimizationSibling?
+            if let transition, let focused = first.focus, focused != window,
+               focused.pid == window.pid, focused.birth == window.birth, first.foreignFocusScope == nil,
+               existing.verifiedActive == true, existing.needsReorganization != true, existing.members.count == 2,
+               let partner = existing.members.first(where: { $0.windowHint == focused }),
+               let state = first.windows[focused], state.visibility == .visible, state.hiddenSpaceID == nil,
+               transition.baseline.focus == window, transition.baseline.windows[focused] == state,
+               store.isBound(partner, to: state.lifetime), session.mayManage(state) {
+                // Copy the input retained at the original notice, after the Host revalidates
+                // that exact receiver and revision. The worker checks it again after queueing.
+                guard current(), let input = (session as? StageEngineSession)?.minimizationInputCounters(transition.intent),
+                      input.count == 5 else { throw StageSwitchError.interrupted }
+                sibling = .init(group: existing.id, member: partner.id, state: state, inputCounters: input)
+            }
+            if let required = transition?.intent.expectedSibling, sibling?.state.window != required {
+                throw StageSwitchError.ownership
+            }
+            let directory = store.directory, intent = UUID(), primitive = UUID()
+            func recordPending(group: UUID, member: UUID) throws {
+                try update {
+                    $0.pending = .init(scope:scope, generation:first.generation, target:group, preferred:window,
+                        originalFocus:first.focus, before:Array(first.windows.values), ownedBefore:$0.owned.filter { $0.scope == scope },
+                        entries:[.init(action:.hide, before:before, intent:primitive, group:group, member:member)],
+                        owner:owner, intent:intent, nativeID:native, workArea:first.workArea)
+                }
+            }
+            // This is the original, prepared HIDE intent, not an issued command
+            // or an after-image. Persist it before an equivalent layout update.
+            try recordPending(group: existing.id, member: oldMember.id)
+            if let transition {
+                guard let engine = session as? StageEngineSession else { throw StageSwitchError.ownership }
+                try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts)
+                try engine.commitMinimizationTransition(transition.intent, observed: first)
+            }
+            if existing.members.count > 1 {
+                try store.detach(.init(display:scope.display, identity:window, lifetime:before.lifetime,
+                    layout:layout, nativeSpace:scope.nativeSpace), from:existing.id, keepingLayout: true)
+            }
+            guard let group = store.groups(in:scope).first(where: { $0.members.contains { $0.windowHint == window } }),
+                  let member = group.members.first(where: { $0.windowHint == window }), member.id == oldMember.id else {
+                throw StageSwitchError.ownership
+            }
+            if group.id != existing.id { try recordPending(group: group.id, member: member.id) }
+            var command = StageWindowCommand(intent:primitive, group:group.id, member:member.id, generation:first.generation,
+                scope:scope, nativeID:native, action:.hide, before:before, restoring:false, restoreFrame:nil)
+            command.minimizationOrigin = origin
+            if let sibling {
+                guard group.id != sibling.group, let remaining = store.groups(in: scope).first(where: { $0.id == sibling.group }),
+                      remaining.members.count == 1, let partner = remaining.members.first, partner.id == sibling.member,
+                      partner.windowHint == sibling.state.window, store.isBound(partner, to: sibling.state.lifetime)
+                else { throw StageSwitchError.ownership }
+                command.minimizationSibling = sibling
+            }
+            var original = before; original.visibility = .visible
+            return .init(first: first, command: command, original: original, layout: layout, directory: store.directory)
         }
-        guard let group = store.groups(in:scope).first(where: { $0.members.contains { $0.windowHint == window } }),
-              let member = group.members.first(where: { $0.windowHint == window }) else { throw StageSwitchError.ownership }
-        let directory = store.directory, intent = UUID(), primitive = UUID()
-        var original = before
-        original.visibility = .visible
-        try update {
-            $0.pending = .init(scope:scope, generation:first.generation, target:group.id, preferred:window,
-                originalFocus:first.focus, before:Array(first.windows.values), ownedBefore:$0.owned.filter { $0.scope == scope },
-                entries:[.init(action:.hide, before:before, intent:primitive, group:group.id, member:member.id)],
-                owner:owner, intent:intent, nativeID:native, workArea:first.workArea)
+        let prepared: MinimizedRetirement
+        if let revalidation {
+            guard let engine = session as? StageEngineSession else { throw StageSwitchError.ownership }
+            prepared = try await engine.withMetadataReadScope(purpose: .witness) { metadata in
+                guard let metadata, engine.hasMetadataReadScope(metadata) else { throw StageSwitchError.interrupted }
+                let (sample, layouts) = try await self.revalidateIdleMinimization(revalidation, window: window,
+                    scope: scope, owner: owner, engine: engine, metadata: metadata, token: token, current: current)
+                return try prepare(sample, layouts: layouts, transition: revalidation)
+            }
+        } else {
+            let first = try await session.read(scope)
+            prepared = try prepare(first)
         }
-        let command = StageWindowCommand(intent:primitive, group:group.id, member:member.id, generation:first.generation,
-            scope:scope, nativeID:native, action:.hide, before:before, restoring:false, restoreFrame:nil)
-        try await session.dispatch(command)
-        var last = first, hidden: StageWindowState?
+        let first = prepared.first, command = prepared.command, before = command.before, original = prepared.original
+        guard let native = first.nativeID, current(), token == epoch, !Task.isCancelled, session.engineOwner == owner,
+              session.qualifiedHiddenState == .stageSpace else { throw StageSwitchError.interrupted }
+        if let notice = originalNotice {
+            StageEngineLifecycleTrace.record("minimized-original-command", ["noticeID": notice.event.uuidString,
+                "intent": command.intent.uuidString, "generation": owner.generation.uuidString,
+                "pid": window.pid, "birth": window.birth, "window": window.number, "home": native,
+                "lifetime": before.lifetime.uuidString, "group": command.group.uuidString, "member": command.member.uuidString])
+        }
+        func finish(_ firstPost: StageDispatchObservation? = nil,
+                    transition: (StageEngineSession, StageWindowMinimization, StageMetadataReadScope)? = nil) async throws {
+            var last = first, hidden: StageWindowState?
+            for index in 0..<2 {
+                let sample: StageWindowSample
+                if index == 0, let firstPost { sample = firstPost.sample }
+                else if let (engine, intent, metadata) = transition {
+                    sample = try await engine.readMinimizationTransition(scope, intent: intent, baseline: first, within: metadata)
+                } else { sample = try await session.read(scope) }
+                guard current(), token == epoch, !Task.isCancelled,
+                      session.engineOwner == owner, sample.scope == scope,
+                      sample.generation == first.generation, sample.nativeID == native,
+                      sample.sequence > last.sequence, sample.windows.keys == first.windows.keys,
+                      let after = sample.windows[window], after.lifetime == before.lifetime,
+                      after.visibility == .stageSpace, let hiddenID = after.hiddenSpaceID, hiddenID > 0, hiddenID != native,
+                      matches(after.frame, original.frame), sample.focus != window,
+                      hidden == nil || hidden == after,
+                      first.windows.keys.filter({ $0 != window }).allSatisfy({ first.windows[$0] == sample.windows[$0] })
+                else { throw StageSwitchError.incomplete }
+                if let (engine, _, _) = transition {
+                    guard sample.frontToBack == first.frontToBack, index == 0 || sample.workArea == last.workArea
+                    else { throw StageSwitchError.incomplete }
+                    if let proof = firstPost?.handoff {
+                        guard proof.confirms(source: window, before: first, after: sample, now: engine.minimizationObservationUptime())
+                        else { throw StageSwitchError.incomplete }
+                    } else {
+                        guard sample.focus == first.focus, sample.foreignFocusScope == first.foreignFocusScope,
+                              sample.nativeFocusEndpoint == first.nativeFocusEndpoint else { throw StageSwitchError.incomplete }
+                    }
+                }
+                StageEngineLifecycleTrace.record("minimized-original-post", ["intent": command.intent.uuidString,
+                    "generation": owner.generation.uuidString, "window": window.number, "sequence": sample.sequence,
+                    "lifetime": after.lifetime.uuidString, "hiddenSpace": hiddenID, "index": index])
+                hidden = after; last = sample
+            }
+            guard let hidden else { throw StageSwitchError.incomplete }
+            if let (engine, intent, metadata) = transition {
+                try await engine.checkHealth()
+                guard current(), token == epoch, !Task.isCancelled, engine.hasMetadataReadScope(metadata),
+                      engine.minimizationIsCurrent(intent), store.directory == prepared.directory else {
+                    throw StageSwitchError.interrupted
+                }
+                try verifyJournal(); try store.verifyPersistedDirectory()
+            }
+            try await session.didVerify(command, after:hidden)
+            try update {
+                $0.pending?.entries[0].after = hidden
+                $0.owned.append(.init(scope:scope, original:original, hidden:hidden, owner:owner,
+                    group:command.group, member:command.member, nativeID:native))
+            }
+            let focused = last.focus.flatMap { focus in
+                store.groups(in:scope).first { group in group.members.contains { $0.windowHint == focus } }
+                    .flatMap { group in group.members.first { $0.windowHint == focus }.map { (group.id, $0.id) } }
+            }
+            var layouts = [command.member:prepared.layout]
+            if transition != nil, first.workArea != last.workArea {
+                // Both complete post-HIDE observations proved the same original
+                // usable area. Preserve every saved absolute layout across its
+                // reversible animation change, including other hidden groups.
+                for member in store.groups(in: scope).flatMap(\.members) {
+                    guard let relative = layouts[member.id] ?? member.layout,
+                          let layout = StageGroupWindow.relativeFrame(absolute(relative, work: first.workArea), in: last.workArea)
+                    else { throw StageSwitchError.recoveryRequired }
+                    layouts[member.id] = layout
+                }
+            }
+            try store.saveObservedActivity(focused, in:scope, expected:prepared.directory, verifiedLayouts:layouts)
+            if let (engine, intent, _) = transition {
+                try engine.commitMinimizationTransition(intent, observed: last)
+            }
+            try update { $0.pending = nil }
+        }
+        if let engine = session as? StageEngineSession, let begin = engine.beginMinimizationRetirement {
+            try await engine.withMetadataReadScope(purpose: .hide) { metadata in
+                guard let metadata, let intent = begin(command, metadata) else { throw StageSwitchError.interrupted }
+                defer { engine.endMinimizationRetirement(command) }
+                let firstPost = try await engine.dispatchMinimizationRetirement(command, baseline: first,
+                    intent: intent, within: metadata)
+                try await finish(firstPost, transition: (engine, intent, metadata))
+            }
+        } else {
+            try await session.dispatch(command)
+            try await finish()
+        }
+    }
+
+    /// An idle original-object notice can follow a completely committed choice.
+    /// Its saved visible sample is only a comparison baseline: two new whole
+    /// witnesses and native health must prove the unique external transition.
+    private func revalidateIdleMinimization(_ transition: StageMinimizationRevalidation,
+        window: NativeSpaceWindow, scope: StageGroupScope, owner: StageEngineOwner,
+        engine: StageEngineSession, metadata: StageMetadataReadScope, token: UUID,
+        current: @escaping @MainActor () -> Bool) async throws -> (StageWindowSample, [UUID: SurfaceRect]) {
+        let intent = transition.intent, baseline = transition.baseline, directory = store.directory
+        let groups = store.groups(in: scope), members = groups.flatMap(\.members)
+        guard intent.source.usesIdleBaseline, intent.window == window,
+              baseline.scope == scope, baseline.generation == owner.generation, baseline.sequence > 0,
+              let native = baseline.nativeID, native > 0, baseline.focus == window, baseline.foreignFocusScope == nil,
+              let visible = baseline.windows[window], visible.lifetime == intent.lifetime,
+              visible.visibility == .visible, visible.hiddenSpaceID == nil,
+              let active = groups.first(where: { $0.verifiedActive == true && $0.members.contains { $0.windowHint == window } }),
+              matchesActiveSet(active, groups: groups, sample: baseline),
+              !journalCommitUnconfirmed, ledger.pending == nil, (ledger.releases ?? []).isEmpty,
+              let journal = bytes else { throw StageSwitchError.recoveryRequired }
+        if intent.source == .idleSibling {
+            guard let sibling = intent.expectedSibling, sibling != window, sibling.pid == window.pid, sibling.birth == window.birth,
+                  active.members.count == 2, active.members.contains(where: { $0.windowHint == sibling }),
+                  baseline.windows[sibling]?.visibility == .visible else { throw StageSwitchError.ownership }
+        }
+        func authorityCurrent() -> Bool {
+            current() && !Task.isCancelled && epoch == token && !journalCommitUnconfirmed && bytes == journal &&
+                ledger.pending == nil && ledger.owner == owner && (ledger.releases ?? []).isEmpty &&
+                engine.owner == owner && engine.qualifiedHiddenState == .stageSpace &&
+                engine.hasMetadataReadScope(metadata) && engine.minimizationIsCurrent(intent) &&
+                directory == store.directory && members.allSatisfy { member in
+                    guard let state = baseline.windows[member.windowHint] else { return false }
+                    return engine.mayManage(state) && store.isBound(member, to: state.lifetime)
+                }
+        }
+        func contains(_ outer: SurfaceRect, _ inner: SurfaceRect) -> Bool {
+            outer.geometry.isValid && inner.geometry.isValid && outer.width > 0 && outer.height > 0 &&
+                outer.x <= inner.x && outer.y <= inner.y && outer.x + outer.width >= inner.x + inner.width &&
+                outer.y + outer.height >= inner.y + inner.height
+        }
+        guard authorityCurrent() else { throw StageSwitchError.interrupted }
+        try verifyJournal(); try store.verifyPersistedDirectory()
+        var expected = baseline.windows, minimized = visible
+        minimized.visibility = .minimized; expected[window] = minimized
+        var observed: StageWindowSample?
         for _ in 0..<2 {
-            let sample = try await session.read(scope)
-            guard current(), token == epoch, sample.generation == first.generation, sample.nativeID == native,
-                  sample.sequence > last.sequence, sample.windows.keys == first.windows.keys,
-                  let after = sample.windows[window], after.lifetime == before.lifetime,
-                  after.visibility == .stageSpace, let hiddenID = after.hiddenSpaceID, hiddenID > 0, hiddenID != native,
-                  matches(after.frame, original.frame), sample.focus != window,
-                  hidden == nil || hidden == after,
-                  first.windows.keys.filter({ $0 != window }).allSatisfy({ first.windows[$0] == sample.windows[$0] })
-            else { throw StageSwitchError.incomplete }
-            hidden = after; last = sample
+            let sample = try await engine.readMinimizationTransition(scope, intent: intent, baseline: baseline, within: metadata)
+            if intent.source == .idleSibling, sample.focus != intent.expectedSibling {
+                throw StageSwitchError.ownership
+            }
+            guard authorityCurrent(), sample.sequence > (observed?.sequence ?? baseline.sequence),
+                  sample.windows == expected, sample.focus != window, sample.foreignFocusScope == nil,
+                  sample.focus.map({ sample.windows[$0]?.visibility == .visible }) != false,
+                  sample.frontToBack == baseline.frontToBack.filter({ $0 != window }),
+                  contains(sample.workArea, baseline.workArea),
+                  observed.map({ sample.workArea == $0.workArea && sample.focus == $0.focus &&
+                      sample.focuslessApplication == $0.focuslessApplication && sample.nativeFocusEndpoint == $0.nativeFocusEndpoint }) != false,
+                  ledger.owned.allSatisfy({ $0.owner == owner && sample.windows[$0.hidden.window] == $0.hidden })
+            else { throw StageSwitchError.recoveryRequired }
+            observed = sample
         }
-        guard let hidden else { throw StageSwitchError.incomplete }
-        try await session.didVerify(command, after:hidden)
-        try update {
-            $0.pending?.entries[0].after = hidden
-            $0.owned.append(.init(scope:scope, original:original, hidden:hidden, owner:owner,
-                group:group.id, member:member.id, nativeID:native))
+        guard let observed else { throw StageSwitchError.recoveryRequired }
+        try await engine.checkHealth()
+        guard authorityCurrent() else { throw StageSwitchError.interrupted }
+        try verifyJournal(); try store.verifyPersistedDirectory()
+        var layouts = [UUID: SurfaceRect]()
+        if observed.workArea != baseline.workArea {
+            for member in members {
+                guard let relative = member.layout,
+                      let layout = StageGroupWindow.relativeFrame(absolute(relative, work: baseline.workArea), in: observed.workArea)
+                else { throw StageSwitchError.recoveryRequired }
+                layouts[member.id] = layout
+            }
         }
-        let focused = last.focus.flatMap { focus in
-            store.groups(in:scope).first { group in group.members.contains { $0.windowHint == focus } }
-                .flatMap { group in group.members.first { $0.windowHint == focus }.map { (group.id, $0.id) } }
-        }
-        try store.saveObservedActivity(focused, in:scope, expected:directory, verifiedLayouts:[member.id:layout])
-        try update { $0.pending = nil }
+        return (observed, layouts)
     }
 
     /// The caller supplies the current explicit selection and its enrolled window identities.
@@ -488,8 +819,22 @@ public enum StageSwitchError: LocalizedError, Equatable {
     public func activate(_ group: UUID, member: UUID?, in scope: StageGroupScope,
                          consent: Bool, session: StageWindowSession,
                          resumingFrom: StageWindowSample? = nil,
-                         current: @MainActor () -> Bool = { true },
+                         onRetiredMemberFocus: (@MainActor (StageGroupDirectory.Group) -> Void)? = nil,
+                         current: @escaping @MainActor () -> Bool = { true },
                          newerChoice: @MainActor () -> Bool = { false }) async throws {
+        try await activate(group, member: member, in: scope, consent: consent, session: session,
+            preparation: nil, resumingFrom: resumingFrom, onRetiredMemberFocus: onRetiredMemberFocus,
+            current: current, newerChoice: newerChoice)
+    }
+
+    func activate(_ group: UUID, member: UUID?, in scope: StageGroupScope,
+                  consent: Bool, session: StageWindowSession, preparation: PreparedStageActivation?,
+                  resumingFrom: StageWindowSample? = nil,
+                  onRetiredMemberFocus: (@MainActor (StageGroupDirectory.Group) -> Void)? = nil,
+                  current: @escaping @MainActor () -> Bool = { true },
+                  inputChanged: @escaping @MainActor () -> Bool = { false },
+                  renewInput: @MainActor () -> Bool = { false },
+                  newerChoice: @MainActor () -> Bool = { false }) async throws {
         var entryStep = "entry", reachedBackend = false
         defer {
             if !reachedBackend, ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
@@ -511,6 +856,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
             throw StageSwitchError.unavailable
         }
         busy = true
+        coldOpeningRevision = UUID()
         defer {
             busy = false
             if Task.isCancelled || !newerChoice() || requiresRecovery { yieldedRestore = nil }
@@ -518,11 +864,22 @@ public enum StageSwitchError: LocalizedError, Equatable {
         let token = epoch, directory = store.directory
         func requireCurrentIntent() throws {
             guard epoch == token, !Task.isCancelled else { throw StageSwitchError.interrupted }
+            if (session as? StageEngineSession)?.minimizationPending() == true { throw StageSwitchError.interrupted }
             if !current() { throw newerChoice() ? StageSwitchError.superseded : .interrupted }
         }
         try requireCurrentIntent()
         entryStep = "initial-witness"
-        var first = try await session.read(scope)
+        let warmPreparation: PreparedStageActivation?
+        if let preparation, resumingFrom == nil {
+            guard let engine = session as? StageEngineSession, preparation.sample.scope == scope else {
+                throw StageSwitchError.interrupted
+            }
+            try engine.validateWarmSelection(preparation, sample: preparation.sample)
+            warmPreparation = preparation
+        } else { warmPreparation = try await (session as? StageEngineSession)?.prepareWarmSelection(scope) }
+        var first: StageWindowSample
+        if let warmPreparation { first = warmPreparation.sample }
+        else { first = try await session.read(scope) }
         try requireCurrentIntent()
         if let resumingFrom {
             guard let previous, previous.group == group, previous.owner == session.engineOwner,
@@ -582,11 +939,27 @@ public enum StageSwitchError: LocalizedError, Equatable {
             guard order.count == targets.count, Set(order) == targets else { return nil }
             return [preferred.windowHint] + order.filter { $0 != preferred.windowHint }
         }
-        let alreadyVisible = target.verifiedActive == true && first.focus.map(targets.contains) == true &&
+        let automaticLayout: [UUID: SurfaceRect]?
+        let manuallyArranged = activeMembers.contains { member in
+            guard let saved = member.layout, let state = first.windows[member.windowHint],
+                  state.visibility == .visible, held[member.windowHint] == nil else { return false }
+            return !matches(state.frame, absolute(saved, work: first.workArea))
+        }
+        if mechanism == .stageSpace, target.needsAutomaticLayout == true, manuallyArranged {
+            // A manual adjustment made after discovery also wins over first layout.
+            automaticLayout = [:]
+        } else if mechanism == .stageSpace, target.needsAutomaticLayout == true,
+           let context = try session.automaticLayout(for: activeMembers.map(\.windowHint), in: scope, currentWorkArea: first.workArea) {
+            automaticLayout = StageGroupAutomaticLayout.frames(for: activeMembers, in: first.workArea, context: context)
+        } else { automaticLayout = nil }
+        let alreadyVisible = automaticLayout == nil && target.verifiedActive == true && first.focus.map(targets.contains) == true &&
             Set(held.keys) == ids.subtracting(targets)
+        let selectingVisibleMember = alreadyVisible && member == preferred.id && targets.count > 1 &&
+            first.focus != preferred.windowHint
         var targetLayouts = [UUID: SurfaceRect]()
         for m in activeMembers {
-            if alreadyVisible {
+            if let planned = automaticLayout?[m.id] { targetLayouts[m.id] = planned }
+            else if alreadyVisible || (held[m.windowHint] == nil && first.windows[m.windowHint]?.visibility == .visible) {
                 guard let current = first.windows[m.windowHint],
                       let layout = StageGroupWindow.relativeFrame(current.frame, in: first.workArea) else { throw StageSwitchError.incomplete }
                 targetLayouts[m.id] = layout
@@ -616,16 +989,20 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 }
             }
             reachedBackend = true
-            try await session.prepareBackend(first)
-            try requireCurrentIntent()
-            let postLaunch = try await session.read(scope)
-            try requireCurrentIntent()
-            guard epoch == token, session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
-                  postLaunch.scope == scope, postLaunch.generation == first.generation, postLaunch.sequence > first.sequence,
-                  postLaunch.nativeID == first.nativeID, postLaunch.workArea == first.workArea,
-                  postLaunch.windows == first.windows, postLaunch.focus == first.focus,
-                  postLaunch.foreignFocusScope == first.foreignFocusScope else { throw StageSwitchError.interrupted }
-            first = postLaunch
+            if let warmPreparation, let engine = session as? StageEngineSession {
+                try engine.consumeWarmSelection(warmPreparation, sample: first)
+            } else {
+                try await session.prepareBackend(first)
+                try requireCurrentIntent()
+                let postLaunch = try await session.read(scope)
+                try requireCurrentIntent()
+                guard epoch == token, session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
+                      postLaunch.scope == scope, postLaunch.generation == first.generation, postLaunch.sequence > first.sequence,
+                      postLaunch.nativeID == first.nativeID, postLaunch.workArea == first.workArea,
+                      postLaunch.windows == first.windows, postLaunch.focus == first.focus,
+                      postLaunch.foreignFocusScope == first.foreignFocusScope else { throw StageSwitchError.interrupted }
+                first = postLaunch
+            }
             if mechanism == .stageSpace {
                 // Include the selected group's already visible windows, which
                 // may never have passed through HIDE/SHOW. These are read-only
@@ -643,19 +1020,86 @@ public enum StageSwitchError: LocalizedError, Equatable {
             }
         }
         var last = first
-        func requireFocus(_ sample: StageWindowSample, _ expected: NativeSpaceWindow?) throws {
+        var inputRetirementOnly = false
+        var unsubmittedInputCommand: StageWindowCommand?
+        var completedPlacementReadOnly: (journal: Data, directory: StageGroupDirectory)?
+        func canCompletePlacedSelection() -> Bool {
+            guard let owner, owner.backend == .spaces, mechanism == .stageSpace,
+                  epoch == token, !Task.isCancelled, session.engineOwner == owner,
+                  session.qualifiedHiddenState == mechanism, ledger.owner == owner,
+                  (ledger.activeScopes ?? []).contains(scope),
+                  (session as? StageEngineSession)?.hasActiveSpacesChannel == true,
+                  (session as? StageEngineSession)?.minimizationPending() == false,
+                  !journalCommitUnconfirmed, (ledger.releases ?? []).isEmpty,
+                  let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                  pending.scope == scope, pending.generation == first.generation, pending.target == group,
+                  pending.nativeID == first.nativeID, pending.workArea == first.workArea,
+                  pending.preferred == preferred.windowHint, !pending.verifiedDirectoryCommit,
+                  pending.yieldedFocus == nil, pending.focusAtCancellation == nil, pending.focusAtSurfaceInterruption == nil,
+                  pending.entries.contains(where: { if case .place = $0.action { return true }; return false }),
+                  pending.entries.allSatisfy({ $0.intent != nil && $0.after != nil && $0.undoIntent == nil &&
+                      $0.undoBefore == nil && $0.measuredReturnIntent == nil && $0.guardianPending == nil }),
+                  last.sequence > first.sequence, last.scope == scope, last.generation == first.generation,
+                  last.nativeID == first.nativeID, last.workArea == first.workArea,
+                  last.focus == preferred.windowHint, last.foreignFocusScope == nil,
+                  directory.hasSameWindowGroups(as: store.directory, in: scope),
+                  expectedStack.map({ last.frontToBack.filter(targets.contains) == $0 }) != false else { return false }
+            var expected = Dictionary(uniqueKeysWithValues: pending.before.map { ($0.window, $0) })
+            for entry in pending.entries { expected[entry.before.window] = entry.after }
+            let parked = ledger.owned.filter { $0.scope == scope }, outgoing = ids.subtracting(targets)
+            guard last.windows == expected, parked.count == outgoing.count,
+                  Set(parked.map { $0.hidden.window }) == outgoing,
+                  parked.allSatisfy({ last.windows[$0.hidden.window] == $0.hidden }) else { return false }
+            // All actual write-loop conditions are already satisfied. An earlier
+            // sealed PLACE never permits finishing a still-unwritten later member.
+            return activeMembers.allSatisfy { member in
+                guard let state = last.windows[member.windowHint], state.visibility == .visible,
+                      state.hiddenSpaceID == nil else { return false }
+                return targetLayouts[member.id].map { matches(state.frame, absolute($0, work: first.workArea)) } ?? true
+            }
+        }
+        func inputSettlementAvailable() -> Bool {
+            ownsScope && mechanism == .stageSpace && automaticLayout == nil && target.needsAutomaticLayout != true &&
+                epoch == token && !Task.isCancelled && session.engineOwner == owner &&
+                session.qualifiedHiddenState == mechanism && ledger.owner == owner &&
+                (session as? StageEngineSession)?.hasActiveSpacesChannel == true &&
+                (session as? StageEngineSession)?.minimizationPending() == false
+        }
+        func requireReadOnlySelection() throws {
+            if let completion = completedPlacementReadOnly {
+                guard bytes == completion.journal, store.directory == completion.directory,
+                      canCompletePlacedSelection() else { throw StageSwitchError.interrupted }
+            } else {
+                guard inputSettlementAvailable() else { throw StageSwitchError.interrupted }
+            }
+            if newerChoice() { throw StageSwitchError.superseded }
+            guard current() || inputChanged() else { throw StageSwitchError.interrupted }
+        }
+        // Local to this activation: its entry health has passed above. If an
+        // ordinary visibility writer omits the intermediate full-slot census,
+        // finish that census before committing or handing off its proven prefix.
+        var requiresSelectionHealth = false
+        var departingFocus: (group: UUID, member: UUID)?
+        func requireFocus(_ sample: StageWindowSample, _ expected: NativeSpaceWindow?, deferringToMinimization: Bool = true) throws {
             guard sample.focus == expected else {
-                invalidate()
-                if let focus = sample.focus, ledger.pending != nil { try update { $0.pending?.yieldedFocus = focus } }
+                if !deferringToMinimization || (session as? StageEngineSession)?.minimizationPending() != true {
+                    invalidate()
+                    if let focus = sample.focus, ledger.pending != nil { try update { $0.pending?.yieldedFocus = focus } }
+                }
                 throw StageSwitchError.interrupted
             }
         }
         // Check the session directly, without capturing it in nested predicates.
-        @MainActor func validate(_ next: StageWindowSample) throws -> StageWindowSample {
+        @MainActor func validate(_ next: StageWindowSample, after sequence: UInt64? = nil,
+                                reusingLastForPreflight: Bool = false) throws -> StageWindowSample {
             guard epoch == token, directory.hasSameWindowGroups(as: store.directory, in: scope), session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
                   next.nativeID == first.nativeID,
                   next.scope == scope, next.generation == first.generation, next.workArea == first.workArea,
-                  next.sequence > last.sequence, next.windows.keys == first.windows.keys,
+                  (next.sequence > (sequence ?? last.sequence) ||
+                    (sequence == nil && reusingLastForPreflight && next.sequence == last.sequence &&
+                     next.windows == last.windows && next.focus == last.focus &&
+                     next.foreignFocusScope == last.foreignFocusScope && next.frontToBack == last.frontToBack)),
+                  next.windows.keys == first.windows.keys,
                   next.windows.allSatisfy({ $0.key == $0.value.window && $0.value.lifetime == first.windows[$0.key]?.lifetime })
             else { throw StageSwitchError.interrupted }
             for member in enrolled {
@@ -666,30 +1110,192 @@ public enum StageSwitchError: LocalizedError, Equatable {
             guard otherIDs.allSatisfy({ next.windows[$0] == first.windows[$0] }) else { throw StageSwitchError.interrupted }
             return next
         }
-        func read() async throws -> StageWindowSample {
-            let next = try await session.read(scope)
+        func read(within metadata: StageMetadataReadScope? = nil) async throws -> StageWindowSample {
+            let next: StageWindowSample
+            if let metadata, let engine = session as? StageEngineSession {
+                next = try await engine.read(scope, within: metadata)
+            } else { next = try await session.read(scope) }
             return try validate(next)
         }
-        func verifySelection() async throws {
-            let parked = ledger.owned.filter { $0.scope == scope }
-            guard Set(parked.map { $0.hidden.window }) == ids.subtracting(targets) else { throw StageSwitchError.incomplete }
-            for _ in 0..<3 {
-                try requireCurrentIntent()
-                let next = try await read()
-                try requireCurrentIntent()
-                try requireFocus(next, preferred.windowHint)
-                guard next.foreignFocusScope == nil, next.windows == last.windows,
-                      expectedStack.map({ next.frontToBack.filter(targets.contains) == $0 }) != false,
-                      parked.allSatisfy({ next.windows[$0.hidden.window] == $0.hidden }),
-                      activeMembers.allSatisfy({ m in
-                          guard let value = next.windows[m.windowHint], value.visibility == .visible else { return false }
-                          return targetLayouts[m.id].map { matches(value.frame, absolute($0, work: first.workArea)) } ?? true
-                      }) else { throw StageSwitchError.incomplete }
-                last = next
+        func retireObservedPrefix(_ pending: Transaction) throws {
+            var layouts = [UUID: SurfaceRect]()
+            for entry in pending.entries where entry.action == .hide {
+                guard let member = entry.member, let frame = StageGroupWindow.relativeFrame(entry.before.frame, in: first.workArea),
+                      ledger.owned.contains(where: { $0.owner == owner && $0.scope == scope && $0.member == member &&
+                          $0.original == entry.before && $0.hidden == entry.after }) else { throw StageSwitchError.recoveryRequired }
+                layouts[member] = frame
             }
-            if !parked.isEmpty {
-                // The independent AX reads can still show the correct geometry after the
-                // compositor or pointer shield has yielded. Ask the owning worker last.
+            let activeBefore = onRetiredMemberFocus == nil ? nil : store.groups(in: scope).first { $0.id == group && $0.verifiedActive == true }
+            try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts,
+                                           departingFocus: departingFocus)
+            try update { $0.pending = nil }
+            // A queued click on this same two-or-more-member card can arrive after
+            // its focus write but before this verified prefix clears active status.
+            // Notify only after the original receipt has settled and its WAL closed.
+            if let onRetiredMemberFocus, let activeBefore, activeBefore.members.count > 1,
+               pending.entries.count == 1, let entry = pending.entries.first, entry.action == .focus,
+               entry.group == group, entry.after != nil, last.focus == entry.before.window,
+               activeBefore.members.contains(where: { $0.id == entry.member && $0.windowHint == entry.before.window }) {
+                var expected = activeBefore
+                expected.verifiedActive = nil
+                if store.groups(in: scope).contains(expected) { onRetiredMemberFocus(activeBefore) }
+            }
+            let resumed = resumingFrom == nil ? nil : previous
+            let shown = Set(pending.entries.filter { $0.action == .show && $0.group == group }.compactMap(\.member))
+                .union(resumed?.shown ?? [])
+            if let owner, !shown.isEmpty {
+                yieldedRestore = .init(group: group, owner: owner, sample: last,
+                    formerLeases: resumed?.formerLeases ?? originalHeld.filter { $0.group == group && $0.owner == owner }, shown: shown)
+            }
+        }
+        func verifySelection(reusing confirmations: SelectionConfirmations? = nil,
+                             completingAfterInput: Bool = false,
+                             finalRead: (@MainActor (StageWindowSample?) -> StageFinalMinimizationRead?)? = nil) async throws {
+            func requireCompletionIntent() throws {
+                if completingAfterInput { try requireReadOnlySelection() }
+                else { try requireCurrentIntent() }
+            }
+            let sealedJournal = bytes, sealedDirectory = store.directory
+            let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
+            var confirmation = 0, evaluatedCount = 0, evaluated = [String]()
+            var observed: StageWindowSample?
+            func key(_ value: NativeSpaceWindow?) -> Any {
+                guard let value else { return NSNull() }
+                return ["pid": value.pid, "birth": value.birth, "window": value.number] as [String: Any]
+            }
+            func frame(_ value: SurfaceRect) -> [Any] {
+                [value.x, value.y, value.width, value.height].map { $0.isFinite ? $0 as Any : NSNull() }
+            }
+            func state(_ value: StageWindowState?) -> Any {
+                guard let value else { return NSNull() }
+                return ["identity": key(value.window), "lifetime": value.lifetime.uuidString,
+                        "frame": frame(value.frame), "visibility": value.visibility.rawValue,
+                        "hiddenSpace": value.hiddenSpaceID.map { $0 as Any } ?? NSNull()] as [String: Any]
+            }
+            func keys(_ values: [NativeSpaceWindow]) -> [String: Any] {
+                ["count": values.count, "truncated": values.count > 64, "values": values.prefix(64).map { key($0) }]
+            }
+            func states(_ values: [NativeSpaceWindow: StageWindowState]) -> [String: Any] {
+                let order = values.keys.sorted { ($0.pid, $0.birth, $0.number) < ($1.pid, $1.birth, $1.number) }
+                return ["count": values.count, "truncated": values.count > 64,
+                        "values": order.prefix(64).map { state(values[$0]) }]
+            }
+            func scopeFacts(_ value: StageGroupScope?) -> Any {
+                guard let value else { return NSNull() }
+                return ["display": value.display.uuidString, "space": value.nativeSpace.uuidString]
+            }
+            func checked(_ value: Bool, _ reason: String, facts: () -> [String: Any]) -> Bool {
+                guard tracing else { return value }
+                evaluatedCount += 1
+                if evaluated.count < 64 { evaluated.append(reason) }
+                if !value {
+                    let event: [String: Any] = ["event": "stageSelectionVerificationRejected", "reason": reason,
+                        "group": group.uuidString, "intent": intent.uuidString, "generation": first.generation.uuidString,
+                        "scope": scopeFacts(scope), "confirmation": confirmation,
+                        "lastSequence": last.sequence, "sequence": observed.map { $0.sequence as Any } ?? NSNull(),
+                        "preferredFocus": key(preferred.windowHint), "actualFocus": key(observed?.focus),
+                        "evaluated": evaluated, "evaluatedCount": evaluatedCount, "evaluatedTruncated": evaluatedCount > 64,
+                        "comparison": facts(), "uptime": ProcessInfo.processInfo.systemUptime]
+                    if var data = try? JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]) {
+                        data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
+                    }
+                }
+                return value
+            }
+            let parked = ledger.owned.filter { $0.scope == scope }
+            let parkedIDs = Set(parked.map { $0.hidden.window }), expectedParkedIDs = ids.subtracting(targets)
+            guard checked(parkedIDs == expectedParkedIDs, "parked-members", facts: {
+                ["expected": keys(Array(expectedParkedIDs)), "actual": keys(Array(parkedIDs))]
+            }) else { throw StageSwitchError.incomplete }
+            if let confirmations {
+                guard owner?.backend == .spaces, confirmations.second.sequence == last.sequence,
+                      confirmations.first.sequence > confirmations.beforeSequence,
+                      confirmations.second.sequence > confirmations.first.sequence,
+                      confirmations.second.windows == last.windows,
+                      confirmations.second.focus == last.focus,
+                      confirmations.second.foreignFocusScope == last.foreignFocusScope,
+                      confirmations.second.frontToBack == last.frontToBack
+                else { throw StageSwitchError.interrupted }
+            }
+            var confirmationSequence = confirmations?.beforeSequence ?? last.sequence
+            var confirmedSequences = [UInt64]()
+            var completedWithPostWritePair = false
+            var retainedMinimizationHandoff: StageFinalMinimizationRead?
+            for index in 0..<3 {
+                try requireCompletionIntent()
+                let next: StageWindowSample
+                if let confirmations, index < 2 {
+                    // Both samples were independently read after this exact
+                    // primitive, under the metadata scope still owning this call.
+                    // Re-run every final selection comparison; do not turn the
+                    // coordinator's last state into another physical observation.
+                    next = try validate(index == 0 ? confirmations.first : confirmations.second,
+                                        after: confirmationSequence)
+                } else {
+                    if let confirmations, index == 2 {
+                        // The two independent post-write observations above have
+                        // already passed every final comparison. Keep the original
+                        // minimize receiver armed across the last health await;
+                        // an absent receiver retains the fresh fallback read.
+                        retainedMinimizationHandoff = finalRead?(nil)
+                        if finalRead == nil || retainedMinimizationHandoff?.isCurrent == true,
+                           let engine = session as? StageEngineSession,
+                           engine.hasMetadataReadScope(confirmations.metadata) {
+                            completedWithPostWritePair = true
+                            break
+                        }
+                    }
+                    next = try await read(within: confirmations?.metadata)
+                    if confirmations != nil, index == 2 { _ = finalRead?(next) }
+                }
+                try requireCompletionIntent()
+                if finalRead != nil, confirmations != nil, index == 2 {
+                    // The caller still holds the exact HIDE scope. A complete
+                    // minimize sample must reach its read-only proof before we
+                    // classify its lost focus as an unrelated takeover.
+                    guard next.focus == preferred.windowHint else { throw StageSwitchError.interrupted }
+                } else { try requireFocus(next, preferred.windowHint) }
+                confirmation = index + 1; observed = next; evaluated.removeAll(keepingCapacity: true); evaluatedCount = 0
+                // Only the original comparisons run, in their original short-circuit order.
+                // A failed comparison logs its already-read values; later checks stay unevaluated.
+                guard checked(next.foreignFocusScope == nil, "foreign-focus", facts: {
+                          ["expected": NSNull(), "actual": scopeFacts(next.foreignFocusScope)]
+                      }), checked(next.windows == last.windows, "window-states", facts: {
+                          ["expected": states(last.windows), "actual": states(next.windows)]
+                      }), expectedStack.map({ expected in
+                          let actual = next.frontToBack.filter(targets.contains)
+                          return checked(actual == expected, "stack", facts: { ["expected": keys(expected), "actual": keys(actual)] })
+                      }) != false,
+                      parked.allSatisfy({ entry in
+                          let actual = next.windows[entry.hidden.window]
+                          return checked(actual == entry.hidden, "parked-state", facts: {
+                              ["expected": state(entry.hidden), "actual": state(actual)]
+                          })
+                      }),
+                      activeMembers.allSatisfy({ m in
+                          guard let value = next.windows[m.windowHint] else {
+                              return checked(false, "active-member-missing", facts: { ["expected": key(m.windowHint), "actual": NSNull()] })
+                          }
+                          guard checked(value.visibility == .visible, "active-member-visible", facts: {
+                              ["expected": StageWindowState.Visibility.visible.rawValue, "actual": state(value)]
+                          }) else { return false }
+                          return targetLayouts[m.id].map { relative in
+                              let expected = absolute(relative, work: first.workArea)
+                              return checked(matches(value.frame, expected), "active-member-frame", facts: {
+                                  ["identity": key(m.windowHint), "expected": frame(expected), "actual": frame(value.frame)]
+                              })
+                          } ?? true
+                      }) else { throw StageSwitchError.incomplete }
+                confirmationSequence = next.sequence
+                confirmedSequences.append(next.sequence)
+                // Rechecking the first two values must not move the current
+                // read sequence backwards, even transiently.
+                if confirmations == nil || index == 2 { last = next }
+            }
+            if !parked.isEmpty || requiresSelectionHealth {
+                // Check every retained slot and its occupants at the selection
+                // boundary, including after the last SHOW emptied the ledger.
+                // Corner also needs the owning compositor/pointer-shield proof.
                 do {
                     try await session.checkHealth()
                 } catch StageSwitchError.workAreaObstructed {
@@ -700,14 +1306,83 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     }
                     throw StageSwitchError.workAreaObstructed
                 }
-                try requireCurrentIntent()
+                // Only a visibility scope may retire its settled prefix for a
+                // newer card here. FOCUS and PLACE keep their separate, fresh
+                // prefix-settlement reads when the selection is superseded.
+                if let confirmations, confirmations.metadata.purpose == .hide || confirmations.metadata.purpose == .show,
+                   let sealedJournal, let engine = session as? StageEngineSession,
+                   !current(), newerChoice(), epoch == token, !Task.isCancelled, !engine.minimizationPending(),
+                   engine.hasMetadataReadScope(confirmations.metadata),
+                   session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
+                   !journalCommitUnconfirmed, bytes == sealedJournal, ledger.owner == owner,
+                   store.directory == sealedDirectory, directory.hasSameWindowGroups(as: sealedDirectory, in: scope),
+                   (ledger.releases ?? []).isEmpty, let pending = ledger.pending,
+                   pending.intent == intent, pending.owner == owner, !pending.verifiedDirectoryCommit,
+                   pending.yieldedFocus == nil, pending.focusAtSurfaceInterruption == nil, pending.focusAtCancellation == nil,
+                   pending.entries.allSatisfy({ $0.after != nil && $0.undoIntent == nil &&
+                       $0.measuredReturnIntent == nil && $0.guardianPending == nil }),
+                   enrolled.allSatisfy({ member in
+                       guard let state = last.windows[member.windowHint] else { return false }
+                       return session.mayManage(state) && store.isBound(member, to: state.lifetime)
+                   }) {
+                    // The complete post-write comparisons and the owning worker's
+                    // last health query have already passed, just as for a normal
+                    // commit. A newer choice only retires that sealed prefix here:
+                    // no window write, old activity commit, or lease release follows.
+                    // This does not assert that the samples postdate the new input;
+                    // the successor must still prove its own fresh physical state.
+                    try verifyJournal()
+                    try store.verifyPersistedDirectory()
+                    try retireObservedPrefix(pending)
+                    StageEngineLifecycleTrace.record("selection-yielded-after-final-verification", [
+                        "intent": intent.uuidString, "group": group.uuidString,
+                        "metadata": confirmations.metadata.id.uuidString, "sequences": confirmedSequences,
+                        "owned": ledger.owned.count])
+                    throw StageSwitchError.superseded
+                }
+                try requireCompletionIntent()
                 guard session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
                       directory.hasSameWindowGroups(as: store.directory, in: scope) else { throw StageSwitchError.interrupted }
+            }
+            if completingAfterInput {
+                // Input can legitimately change during the final health await.
+                // Re-observe the actual group afterwards; do not lend an old HID
+                // permit or its earlier samples to the read-only commit.
+                let confirmed = last
+                let final = try await read()
+                try requireReadOnlySelection()
+                try requireFocus(final, preferred.windowHint)
+                guard final.windows == confirmed.windows, final.foreignFocusScope == nil,
+                      expectedStack.map({ final.frontToBack.filter(targets.contains) == $0 }) != false
+                else { throw StageSwitchError.interrupted }
+                last = final
+            }
+            if completedWithPostWritePair, let confirmations {
+                // Health is the only remaining suspension after the confirmed
+                // pair. Recheck its exact read authority and live bindings before
+                // committing, without inventing another physical observation.
+                guard let engine = session as? StageEngineSession,
+                      engine.hasMetadataReadScope(confirmations.metadata),
+                      finalRead == nil || retainedMinimizationHandoff?.isCurrent == true,
+                      enrolled.allSatisfy({ member in
+                          guard let state = last.windows[member.windowHint] else { return false }
+                          return session.mayManage(state) && store.isBound(member, to: state.lifetime)
+                      }) else { throw StageSwitchError.interrupted }
+            }
+            if let confirmations, ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
+                let event: [String: Any] = ["event": "stageSelectionVerificationBatch", "intent": intent.uuidString,
+                    "group": group.uuidString, "metadata": confirmations.metadata.id.uuidString,
+                    "sequences": confirmedSequences, "reusedPostWriteObservations": 2,
+                    "newFinalObservations": confirmedSequences.count - 2, "uptime": ProcessInfo.processInfo.systemUptime]
+                if var data = try? JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]) {
+                    data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
+                }
             }
         }
         // Reselecting an intact, focused workset only observes. Its previously committed leases remain authoritative.
         if ownsScope, alreadyVisible, first.focus == preferred.windowHint, first.foreignFocusScope == nil,
-           target.selectedMember == preferred.id, activeMembers.allSatisfy({ targetLayouts[$0.id] == $0.layout }) {
+           target.selectedMember == preferred.id, activeMembers.allSatisfy({ targetLayouts[$0.id] == $0.layout }),
+           expectedStack.map({ first.frontToBack.filter(targets.contains) == $0 }) != false {
             try await verifySelection()
             try verifyJournal()
             try store.verifyPersistedDirectory()
@@ -718,125 +1393,806 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 originalFocus: first.focus, before: Array(first.windows.values), ownedBefore: originalHeld,
                 owner: owner, intent: intent, nativeID: first.nativeID, workArea: first.workArea)
         }
-        @MainActor func perform(_ action: StageWindowAction, id: NativeSpaceWindow,
-                                check: (StageWindowState, StageWindowSample) -> Bool) async throws {
-            try requireCurrentIntent()
-            let pre = try await read()
-            try requireCurrentIntent()
-            try requireFocus(pre, last.focus)
-            guard pre.foreignFocusScope == last.foreignFocusScope, pre.windows == last.windows,
-                  let before = pre.windows[id] else { throw StageSwitchError.interrupted }
-            last = pre
-            let primitive = UUID()
-            guard let member = members.first(where: { $0.windowHint == id }),
-                  let owningGroup = groups.first(where: { $0.members.contains(where: { $0.id == member.id }) }) else { throw StageSwitchError.interrupted }
-            try update { $0.pending?.entries.append(.init(action: action, before: before, intent: primitive, group: owningGroup.id, member: member.id)) }
-            guard epoch == token else { throw StageSwitchError.interrupted }
-            let command = StageWindowCommand(intent:primitive,group:owningGroup.id,member:member.id,generation:first.generation,
-                scope:scope,nativeID:first.nativeID,action:action,before:before,restoring:false,restoreFrame:held[id]?.original.frame)
-            var coordinatedPost: StageWindowSample?
-            do {
-                if let engine = session as? StageEngineSession, engine.owner.backend == .spaces, !command.restoring {
-                    coordinatedPost = try await engine.dispatch(command, coordinatedPreflight: pre)
-                } else {
-                    try await session.dispatch(command)
-                }
+        var verifiedLayouts = alreadyVisible || automaticLayout != nil ? targetLayouts : [:]
+        var selectionCommitted = false
+        var minimizationTransitionAttempted = false
+        // Only this group's explicit first automatic layout may extend the
+        // owned transaction. A returning manual layout keeps its observed path.
+        let continuingFirstLayout = ownsScope && target.needsAutomaticLayout == true &&
+            automaticLayout?.isEmpty == false && !manuallyArranged
+        var continuation = ownsScope && (automaticLayout == nil || continuingFirstLayout) && !selectingVisibleMember
+            ? (session as? StageEngineSession)?.beginSelectionContinuation(first) : nil
+        var continuationNeedsSettlement = false
+        defer { if let continuation { (session as? StageEngineSession)?.endSelectionContinuation(continuation) } }
+        func endContinuation() {
+            if let continuation { (session as? StageEngineSession)?.endSelectionContinuation(continuation) }
+            continuation = nil
+        }
+        func settleContinuation(within metadata: StageMetadataReadScope? = nil,
+                                unfinishedFocusAfterInput: Bool = false) async throws -> StageWindowSample? {
+            guard continuationNeedsSettlement else { endContinuation(); return nil }
+            guard let value = continuation else { throw StageSwitchError.recoveryRequired }
+            let expected = value.windows, focus = value.focus
+            endContinuation()
+            let observed = try await read(within: metadata)
+            guard observed.windows == expected, observed.foreignFocusScope == nil,
+                  observed.focus == focus || (unfinishedFocusAfterInput && observed.focus == preferred.windowHint) else {
+                throw StageSwitchError.interrupted
             }
-            catch let proof as SupersededBeforeStageWrite {
-                func canWithdraw() -> Bool {
-                    guard session is StageEngineSession, proof.owner == owner, proof.command == command,
-                          !Task.isCancelled, epoch == token, !current(), newerChoice(),
-                          session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
-                          let pending = ledger.pending, pending.intent == intent, pending.target == group,
-                          pending.owner == owner, !pending.verifiedDirectoryCommit, let last = pending.entries.last
-                    else { return false }
-                    return last.intent == primitive && last.group == command.group && last.member == command.member &&
-                        last.action == action && last.before == before && last.after == nil && last.undoIntent == nil &&
-                        last.measuredReturnIntent == nil && last.guardianPending == nil
-                }
-                guard canWithdraw() else { throw StageSwitchError.recoveryRequired }
-                for _ in 0..<2 {
-                    let next = try await read()
-                    guard canWithdraw(), next.focus == pre.focus, next.foreignFocusScope == pre.foreignFocusScope,
-                          next.windows == pre.windows else { throw StageSwitchError.recoveryRequired }
-                    last = next
-                }
-                try update { _ = $0.pending?.entries.popLast() }
-                throw StageSwitchError.superseded
+            last = observed
+            continuationNeedsSettlement = false
+            return observed
+        }
+        func yieldToObservedMinimization(_ minimized: StageWindowMinimization, baseline: StageWindowSample,
+            completing: (command: StageWindowCommand, after: StageWindowState)? = nil,
+            within metadata: StageMetadataReadScope? = nil) async throws -> Never {
+            guard let engine = session as? StageEngineSession, let owner, owner.backend == .spaces,
+                  !journalCommitUnconfirmed, let sealedJournal = bytes,
+                  let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                  pending.scope == scope, pending.generation == first.generation, pending.target == group,
+                  pending.nativeID == first.nativeID, pending.workArea == first.workArea,
+                  !pending.verifiedDirectoryCommit, pending.yieldedFocus == nil,
+                  pending.focusAtSurfaceInterruption == nil, pending.focusAtCancellation == nil,
+                  !pending.entries.isEmpty, (ledger.releases ?? []).isEmpty,
+                  minimized.window == preferred.windowHint, let visible = baseline.windows[minimized.window],
+                  visible.lifetime == minimized.lifetime, visible.visibility == .visible, visible.hiddenSpaceID == nil,
+                  baseline.generation == first.generation, baseline.scope == scope, baseline.nativeID == first.nativeID,
+                  baseline.workArea == first.workArea, baseline.focus == minimized.window, baseline.foreignFocusScope == nil
+            else { throw StageSwitchError.recoveryRequired }
+
+            var proven = pending
+            if let completing {
+                let command = completing.command, after = completing.after
+                guard let metadata, engine.hasMetadataReadScope(metadata), command.action == .hide,
+                      !command.restoring, command.generation == first.generation, command.scope == scope,
+                      command.nativeID == first.nativeID, command.before.visibility == .visible,
+                      command.before.window != minimized.window, command.before.frame == after.frame,
+                      command.before.window == after.window, command.before.lifetime == after.lifetime,
+                      after.visibility == .stageSpace, (after.hiddenSpaceID ?? 0) > 0, after.hiddenSpaceID != first.nativeID,
+                      !ledger.owned.contains(where: { $0.hidden.window == after.window }),
+                      let entry = proven.entries.last, entry.intent == command.intent, entry.action == .hide,
+                      entry.before == command.before, entry.group == command.group, entry.member == command.member,
+                      entry.after == nil, entry.undoIntent == nil, entry.undoBefore == nil,
+                      entry.measuredReturnIntent == nil, entry.guardianPending == nil
+                else { throw StageSwitchError.recoveryRequired }
+                proven.entries[proven.entries.count - 1].after = after
             }
-            catch let proof as MeasuredCornerHide {
-                guard let engine = session as? StageEngineSession, proof.owner == owner, proof.command == command,
-                      epoch == token, current(), !Task.isCancelled, action == .hide, before.visibility == .visible,
-                      let native = command.nativeID, var pending = ledger.pending, pending.intent == intent,
-                      pending.owner == owner, !pending.verifiedDirectoryCommit, let index = pending.entries.indices.last,
-                      pending.entries[index].intent == primitive, pending.entries[index].after == nil,
-                      pending.entries[index].undoIntent == nil, pending.entries[index].measuredReturnIntent == nil
+            guard proven.entries.allSatisfy({ $0.intent != nil && $0.after != nil && $0.undoIntent == nil &&
+                $0.undoBefore == nil && $0.measuredReturnIntent == nil && $0.guardianPending == nil })
+            else { throw StageSwitchError.recoveryRequired }
+            var expected = Dictionary(uniqueKeysWithValues: proven.before.map { ($0.window, $0) })
+            for entry in proven.entries { expected[entry.before.window] = entry.after }
+            guard expected == baseline.windows else { throw StageSwitchError.recoveryRequired }
+            var retired = visible; retired.visibility = .minimized
+            expected[minimized.window] = retired
+
+            func authorityCurrent() -> Bool {
+                !Task.isCancelled && epoch == token && !journalCommitUnconfirmed && bytes == sealedJournal &&
+                    session.engineOwner == owner && session.qualifiedHiddenState == mechanism && ledger.owner == owner &&
+                    engine.minimizationObservationIsCurrent(minimized) && metadata.map(engine.hasMetadataReadScope) != false &&
+                    ledger.pending?.intent == pending.intent && ledger.pending?.entries.count == pending.entries.count &&
+                    ledger.pending?.verifiedDirectoryCommit == false && (ledger.releases ?? []).isEmpty &&
+                    directory.hasSameWindowGroups(as: store.directory, in: scope) &&
+                    enrolled.allSatisfy { member in
+                        guard let state = baseline.windows[member.windowHint] else { return false }
+                        return session.mayManage(state) && store.isBound(member, to: state.lifetime)
+                    }
+            }
+            func contains(_ outer: SurfaceRect, _ inner: SurfaceRect) -> Bool {
+                outer.geometry.isValid && inner.geometry.isValid && outer.width > 0 && outer.height > 0 &&
+                    outer.x <= inner.x && outer.y <= inner.y &&
+                    outer.x + outer.width >= inner.x + inner.width && outer.y + outer.height >= inner.y + inner.height
+            }
+            guard authorityCurrent() else { throw StageSwitchError.recoveryRequired }
+            try verifyJournal()
+            var observed: StageWindowSample?
+            for _ in 0..<2 {
+                let next = try await engine.readMinimizationTransition(scope, intent: minimized, baseline: baseline, within: metadata)
+                guard authorityCurrent(), next.sequence > (observed?.sequence ?? baseline.sequence),
+                      next.windows == expected, next.foreignFocusScope == nil, next.focus != minimized.window,
+                      next.focus.map({ next.windows[$0]?.visibility == .visible }) != false,
+                      observed.map({ next.focus == $0.focus && next.workArea == $0.workArea }) != false,
+                      next.frontToBack == baseline.frontToBack.filter({ $0 != minimized.window }),
+                      contains(next.workArea, first.workArea),
+                      ledger.owned.allSatisfy({ $0.owner == owner && next.windows[$0.hidden.window] == $0.hidden })
                 else { throw StageSwitchError.recoveryRequired }
-                let undo = UUID()
-                pending.entries[index].measuredReturnIntent = undo
-                try update { $0.pending = pending }
-                defer { engine.freeze(); invalidate() }
-                try await engine.returnMeasured(proof, intent: undo, baseline: pre)
-                try verifyJournal()
-                guard ledger.pending?.intent == intent, ledger.pending?.entries.last?.measuredReturnIntent == undo
+                observed = next
+            }
+            guard let observed else { throw StageSwitchError.recoveryRequired }
+            if !ledger.owned.isEmpty || completing != nil || requiresSelectionHealth { try await session.checkHealth() }
+            guard authorityCurrent() else { throw StageSwitchError.recoveryRequired }
+            try verifyJournal()
+            try store.verifyPersistedDirectory()
+
+            var layouts = [UUID: SurfaceRect]()
+            for entry in proven.entries where entry.action == .hide {
+                guard let member = entry.member,
+                      let layout = StageGroupWindow.relativeFrame(entry.before.frame, in: first.workArea),
+                      ledger.owned.contains(where: { $0.owner == owner && $0.scope == scope &&
+                          $0.member == member && $0.original == entry.before && $0.hidden == entry.after }) ||
+                        (completing?.command.intent == entry.intent && completing?.after == entry.after)
                 else { throw StageSwitchError.recoveryRequired }
-                pending.entries.removeLast()
-                // The other entries still belong to the failed switch. A complete
-                // physical return never commits its target group or replays focus.
+                layouts[member] = layout
+            }
+            if observed.workArea != first.workArea {
+                // Keep every existing absolute layout. This explicit conversion
+                // is saved at the old transaction's durable retirement boundary;
+                // a future owner never interprets an old ratio in a new area.
+                let local = store.groups(in: scope).flatMap(\.members)
+                guard local.count == enrolled.count, Set(local.map(\.id)) == Set(enrolled.map(\.id)) else {
+                    throw StageSwitchError.recoveryRequired
+                }
+                var rebased = [UUID: SurfaceRect]()
+                for member in local {
+                    guard let relative = layouts[member.id] ?? member.layout,
+                          let state = observed.windows[member.windowHint], store.isBound(member, to: state.lifetime),
+                          let next = StageGroupWindow.relativeFrame(absolute(relative, work: first.workArea), in: observed.workArea)
+                    else { throw StageSwitchError.recoveryRequired }
+                    rebased[member.id] = next
+                }
+                layouts = rebased
+            }
+            if let completing {
+                // The native receipt and first post were already checked before
+                // this read-only branch. Two later whole-roster proofs now seal
+                // only that exact HIDE, including its still-retained return frame.
                 try update {
-                    $0.pending = pending.entries.isEmpty ? nil : pending
-                    $0.lastLiveCornerReturn = .init(transaction: intent, intent: primitive, group: command.group,
-                        member: command.member, owner: proof.owner, scope: scope, nativeID: native, before: before,
-                        measuredReturnIntent: undo)
+                    $0.pending = proven
+                    $0.owned.append(.init(scope: scope, original: completing.command.before, hidden: completing.after,
+                        owner: owner, group: completing.command.group, member: completing.command.member, nativeID: first.nativeID))
                 }
-                throw StageSwitchError.incomplete
             }
-            catch let proof as UnsubmittedCornerHide {
-                let yielding: Bool
-                if epoch == token, !Task.isCancelled, proof.yieldedFocus == nil, !current(), newerChoice() {
-                    yielding = session.qualifiedHiddenState == mechanism
-                } else {
-                    yielding = false
-                }
-                try recordWithdrawal(proof, command: command, transaction: intent, target: group,
-                                     owner: session.engineOwner, yieldingToChoice: yielding)
-                throw yielding ? StageSwitchError.superseded : .interrupted
-            }
-            var firstAfter: StageWindowState?
-            func requireSettlingIntent() throws {
-                // An already-sent primitive must settle before yielding to a
-                // newer card. Other lost input and cancellation still stop it.
-                guard epoch == token, !Task.isCancelled, current() || newerChoice() else { throw StageSwitchError.interrupted }
-            }
-            for confirmation in 0..<2 {
-                if coordinatedPost != nil { try requireSettlingIntent() }
-                let post: StageWindowSample
-                if confirmation == 0, let coordinatedPost { post = try validate(coordinatedPost) }
-                else { post = try await read() }
-                if coordinatedPost != nil { try requireSettlingIntent() }
-                try requireFocus(post, action == .focus ? id : pre.focus)
-                guard post.foreignFocusScope == (action == .focus ? nil : pre.foreignFocusScope),
-                      let value = post.windows[id], check(value, post),
-                      firstAfter == nil || firstAfter == value,
-                      action != .focus || value == before,
-                      pre.windows.keys.filter({ $0 != id }).allSatisfy({ post.windows[$0] == pre.windows[$0] }) else {
+            try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts,
+                                           departingFocus: departingFocus)
+            try engine.commitMinimizationTransition(minimized, observed: observed)
+            try update { $0.pending = nil }
+            last = observed
+            StageEngineLifecycleTrace.record("selection-yielded-to-minimization", [
+                "window": minimized.window.number, "event": minimized.event.uuidString,
+                "source": minimized.source.rawValue, "sequence": observed.sequence, "owned": ledger.owned.count,
+                "completedInterruptedHide": completing != nil, "layoutRebased": observed.workArea != first.workArea])
+            throw StageSelectionYieldedToMinimization(intent: minimized)
+        }
+        func commitSelection(completingAfterInput: Bool = false) throws {
+            if completingAfterInput { try requireReadOnlySelection() }
+            else { try requireCurrentIntent() }
+            for member in activeMembers {
+                guard let state = last.windows[member.windowHint], state.visibility == .visible,
+                      let actual = StageGroupWindow.relativeFrame(state.frame, in: last.workArea) else {
                     throw StageSwitchError.incomplete
                 }
-                firstAfter = value
-                last = post
+                verifiedLayouts[member.id] = actual
             }
-            let confirmed = last.windows[id]!
-            try update {
-                let i = $0.pending!.entries.count-1
-                $0.pending!.entries[i].after = confirmed
-                if owner?.backend == .corner, action == .hide || action == .show { $0.pending!.entries[i].guardianPending = true }
-                if action == .hide { $0.owned.append(.init(scope: scope, original: before, hidden: confirmed, owner: owner,
-                    group: owningGroup.id, member: member.id, nativeID: first.nativeID)) }
-                if action == .show { $0.owned.removeAll { $0.scope == scope && $0.hidden.window == id } }
+            try update { $0.pending?.verifiedDirectoryCommit = true }
+            try store.commitActivity(group, preferred: preferred.id, in: scope, expected: directory,
+                                     verifiedLayouts: verifiedLayouts, automaticLayoutApplied: automaticLayout != nil,
+                                     departingFocus: departingFocus)
+            try update { $0.pending = nil }
+            selectionCommitted = true
+        }
+        func canFinishSelection(after primitive: UUID, firstPost: StageWindowSample) -> Bool {
+            guard owner?.backend == .spaces, epoch == token, !Task.isCancelled, current(),
+                  !journalCommitUnconfirmed, ledger.owner == owner, (ledger.releases ?? []).isEmpty,
+                  let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                  pending.scope == scope, pending.generation == first.generation, pending.target == group,
+                  pending.nativeID == first.nativeID, pending.workArea == first.workArea,
+                  pending.preferred == preferred.windowHint, pending.yieldedFocus == nil,
+                  pending.focusAtSurfaceInterruption == nil, pending.focusAtCancellation == nil,
+                  !pending.verifiedDirectoryCommit, pending.entries.last?.intent == primitive,
+                  pending.entries.allSatisfy({ $0.after != nil && $0.undoIntent == nil &&
+                      $0.measuredReturnIntent == nil && $0.guardianPending == nil }),
+                  last.focus == preferred.windowHint, last.foreignFocusScope == nil,
+                  firstPost.windows == last.windows, firstPost.focus == last.focus,
+                  firstPost.foreignFocusScope == last.foreignFocusScope,
+                  expectedStack.map({ last.frontToBack.filter(targets.contains) == $0 &&
+                      firstPost.frontToBack.filter(targets.contains) == $0 }) != false else { return false }
+            let parked = ledger.owned.filter { $0.scope == scope }
+            guard Set(parked.map { $0.hidden.window }) == ids.subtracting(targets),
+                  parked.allSatisfy({ last.windows[$0.hidden.window] == $0.hidden }) else { return false }
+            // These are exactly the conditions of every remaining SHOW, HIDE,
+            // PLACE and FOCUS below. If any write is still needed, retain the
+            // ordinary final verification path after it has actually happened.
+            return activeMembers.allSatisfy { member in
+                guard let state = last.windows[member.windowHint], state.visibility == .visible else { return false }
+                return targetLayouts[member.id].map { matches(state.frame, absolute($0, work: first.workArea)) } ?? true
             }
-            if owner?.backend == .corner, action == .hide || action == .show {
-                try await session.didVerify(command,after:confirmed)
-                try update { $0.pending!.entries[$0.pending!.entries.count-1].guardianPending = nil }
+        }
+        @MainActor func perform(_ action: StageWindowAction, id: NativeSpaceWindow,
+                     check: (StageWindowState, StageWindowSample) -> Bool) async throws {
+            // Once the user is using the selected group, only positively proved
+            // outgoing retirement may continue. Never replay focus or placement.
+            guard !inputRetirementOnly || action == .hide else { throw StageSwitchError.interrupted }
+            try requireCurrentIntent()
+            let primitive = UUID(), primitiveInput = WindowSelectionInput.counters()
+            guard let before = (continuation?.windows ?? last.windows)[id], let member = members.first(where: { $0.windowHint == id }),
+                  let owningGroup = groups.first(where: { $0.members.contains(where: { $0.id == member.id }) }) else { throw StageSwitchError.interrupted }
+            let command = StageWindowCommand(intent:primitive,group:owningGroup.id,member:member.id,generation:first.generation,
+                scope:scope,nativeID:first.nativeID,action:action,before:before,restoring:false,restoreFrame:held[id]?.original.frame)
+            func recordConfirmed(_ confirmed: StageWindowState) throws {
+                try update {
+                    let i = $0.pending!.entries.count-1
+                    $0.pending!.entries[i].after = confirmed
+                    if owner?.backend == .corner, action == .hide || action == .show { $0.pending!.entries[i].guardianPending = true }
+                    if action == .hide { $0.owned.append(.init(scope: scope, original: before, hidden: confirmed, owner: owner,
+                        group: owningGroup.id, member: member.id, nativeID: first.nativeID)) }
+                    if action == .show { $0.owned.removeAll { $0.scope == scope && $0.hidden.window == id } }
+                }
+            }
+            func performObserved(within metadata: StageMetadataReadScope?) async throws {
+                let prepared: PreparedSpacesDispatch?
+                let pre: StageWindowSample
+                if let engine = session as? StageEngineSession, engine.owner.backend == .spaces {
+                    let baseline = continuation?.baseline ?? last, sealedJournal = bytes
+                    // This continuity check permits the next preflight, including
+                    // one adjacent FOCUS from the sealed visibility result. The
+                    // append below still verifies the on-disk journal before a write.
+                    func openingCurrent() -> Bool {
+                        let followsVisibility = ledger.pending?.entries.last.map {
+                            ($0.action == .hide || $0.action == .show) && $0.after != nil
+                        } == true
+                        let visibility = (action == .hide || action == .show) && metadata != nil
+                        let focus = action == .focus && metadata == nil && (followsVisibility || continuation != nil)
+                        let placement: Bool
+                        if case .place = action { placement = continuingFirstLayout && continuation != nil && metadata == nil }
+                        else { placement = false }
+                        guard visibility || focus || placement,
+                              busy, epoch == token, !Task.isCancelled, current(), !journalCommitUnconfirmed,
+                              let sealedJournal, bytes == sealedJournal, (ledger.releases ?? []).isEmpty,
+                              ledger.owner == owner, session.engineOwner == owner,
+                              let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                              pending.scope == scope, pending.generation == first.generation, pending.target == group,
+                              pending.nativeID == first.nativeID, pending.workArea == first.workArea,
+                              !pending.verifiedDirectoryCommit, pending.yieldedFocus == nil,
+                              pending.focusAtSurfaceInterruption == nil, pending.focusAtCancellation == nil,
+                              pending.entries.allSatisfy({ entry in
+                                  if case .place = entry.action, !continuingFirstLayout { return false }
+                                  return entry.after != nil && entry.intent != nil && entry.intent != primitive &&
+                                      entry.undoIntent == nil && entry.undoBefore == nil &&
+                                      entry.measuredReturnIntent == nil && entry.guardianPending == nil
+                              }), last.sequence == baseline.sequence, last.scope == baseline.scope,
+                              last.generation == baseline.generation, last.nativeID == baseline.nativeID,
+                              last.windows == baseline.windows, last.focus == baseline.focus,
+                              last.foreignFocusScope == baseline.foreignFocusScope, last.workArea == baseline.workArea,
+                              last.frontToBack == baseline.frontToBack,
+                              directory.hasSameWindowGroups(as: store.directory, in: scope) else { return false }
+                        return true
+                    }
+                    let receipt = try await engine.prepareCoordinatedDispatch(command, after: baseline,
+                        within: metadata, openingCurrent: openingCurrent, continuation: continuation)
+                    requiresSelectionHealth = requiresSelectionHealth || receipt.requiresSelectionHealth
+                    prepared = receipt
+                    if continuation != nil { pre = receipt.sample }
+                    else { pre = try validate(receipt.sample, reusingLastForPreflight:
+                        receipt.reusesFocusObservation || receipt.reusesVisibilityDirectory) }
+                } else {
+                    prepared = nil
+                    pre = try await read(within: metadata)
+                }
+                try requireCurrentIntent()
+                if continuation == nil {
+                    try requireFocus(pre, last.focus)
+                    guard pre.foreignFocusScope == last.foreignFocusScope, pre.windows == last.windows,
+                          pre.windows[id] == before else { throw StageSwitchError.interrupted }
+                }
+                let expectedBefore = continuation?.windows ?? pre.windows
+                let expectedFocus = continuation?.focus ?? pre.focus
+                // These are the existing two complete physical observations
+                // before our first write. Preserve the user's actual group
+                // member, rather than a previous sidebar-selected member. Later
+                // focus writes cannot replace it, and an external focus supplies
+                // no remembered member. Persist only at the normal commit below.
+                if mechanism == .stageSpace, ledger.pending?.entries.isEmpty == true,
+                   pre.foreignFocusScope == nil, let focused = pre.focus,
+                   pre.windows[focused]?.visibility == .visible, pre.windows[focused]?.hiddenSpaceID == nil,
+                   let departing = groups.first(where: { $0.id != group && $0.members.contains { $0.windowHint == focused } }),
+                   let member = departing.members.first(where: { $0.windowHint == focused }) {
+                    departingFocus = (departing.id, member.id)
+                }
+                last = pre
+                try update { $0.pending?.entries.append(.init(action: action, before: before, intent: primitive, group: owningGroup.id, member: member.id)) }
+                guard epoch == token else { throw StageSwitchError.interrupted }
+                var coordinatedPost: StageWindowSample?
+                var primitiveReceipt: StagePrimitiveReceipt?
+                do {
+                    if let engine = session as? StageEngineSession, let prepared {
+                        if continuation != nil { primitiveReceipt = try await engine.dispatchPrimitive(command, prepared: prepared) }
+                        else { coordinatedPost = try await engine.dispatch(command, prepared: prepared) }
+                    } else {
+                        try await session.dispatch(command)
+                    }
+                }
+                catch let proof as InputInterruptedBeforeStageWrite {
+                    guard proof.owner == owner, proof.command == command else { throw StageSwitchError.ownership }
+                    unsubmittedInputCommand = command
+                    throw StageSwitchError.interrupted
+                }
+                catch let proof as SupersededBeforeStageWrite {
+                    func canWithdraw() -> Bool {
+                        guard session is StageEngineSession, proof.owner == owner, proof.command == command,
+                              !Task.isCancelled, epoch == token, !current(), newerChoice(),
+                              session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
+                              let pending = ledger.pending, pending.intent == intent, pending.target == group,
+                              pending.owner == owner, !pending.verifiedDirectoryCommit, let last = pending.entries.last
+                        else { return false }
+                        return last.intent == primitive && last.group == command.group && last.member == command.member &&
+                            last.action == action && last.before == before && last.after == nil && last.undoIntent == nil &&
+                            last.measuredReturnIntent == nil && last.guardianPending == nil
+                    }
+                    guard canWithdraw() else { throw StageSwitchError.recoveryRequired }
+                    endContinuation()
+                    continuationNeedsSettlement = false
+                    for _ in 0..<2 {
+                        let next = try await read(within: metadata)
+                        guard canWithdraw(), next.focus == expectedFocus, next.foreignFocusScope == pre.foreignFocusScope,
+                              next.windows == expectedBefore else { throw StageSwitchError.recoveryRequired }
+                        last = next
+                    }
+                    try update { _ = $0.pending?.entries.popLast() }
+                    if let prefix = ledger.pending, !prefix.entries.isEmpty,
+                       let engine = session as? StageEngineSession {
+                        let sealedJournal = bytes, sealedDirectory = store.directory
+                        func canRetireConfirmedPrefix() -> Bool {
+                            guard !Task.isCancelled, epoch == token, !current(), newerChoice(),
+                                  !engine.minimizationPending(), session.engineOwner == owner,
+                                  session.qualifiedHiddenState == mechanism, !journalCommitUnconfirmed,
+                                  let sealedJournal, bytes == sealedJournal, ledger.owner == owner,
+                                  store.directory == sealedDirectory,
+                                  directory.hasSameWindowGroups(as: sealedDirectory, in: scope),
+                                  metadata.map(engine.hasMetadataReadScope) != false,
+                                  (ledger.releases ?? []).isEmpty,
+                                  prefix.intent == intent, prefix.owner == owner, !prefix.verifiedDirectoryCommit,
+                                  prefix.entries.allSatisfy({ $0.after != nil && $0.guardianPending != true && $0.undoIntent == nil }),
+                                  enrolled.allSatisfy({ member in
+                                      guard let state = last.windows[member.windowHint] else { return false }
+                                      return session.mayManage(state) && store.isBound(member, to: state.lifetime)
+                                  }) else { return false }
+                            return true
+                        }
+                        if canRetireConfirmedPrefix() {
+                            // The exact unsent command's two fresh whole reads
+                            // already proved this sealed prefix. Pop changed only
+                            // the WAL; retire here before leaving its read scope,
+                            // without another window write or duplicate pair.
+                            if !ledger.owned.isEmpty || requiresSelectionHealth {
+                                try await session.checkHealth()
+                            }
+                            if canRetireConfirmedPrefix() {
+                                try verifyJournal()
+                                try store.verifyPersistedDirectory()
+                                try retireObservedPrefix(prefix)
+                            }
+                            // A changed scope or a new minimization keeps the
+                            // original outer settlement/recovery path below.
+                        }
+                    }
+                    throw StageSwitchError.superseded
+                }
+                catch let proof as MeasuredCornerHide {
+                    guard let engine = session as? StageEngineSession, proof.owner == owner, proof.command == command,
+                          epoch == token, current(), !Task.isCancelled, action == .hide, before.visibility == .visible,
+                          let native = command.nativeID, var pending = ledger.pending, pending.intent == intent,
+                          pending.owner == owner, !pending.verifiedDirectoryCommit, let index = pending.entries.indices.last,
+                          pending.entries[index].intent == primitive, pending.entries[index].after == nil,
+                          pending.entries[index].undoIntent == nil, pending.entries[index].measuredReturnIntent == nil
+                    else { throw StageSwitchError.recoveryRequired }
+                    let undo = UUID()
+                    pending.entries[index].measuredReturnIntent = undo
+                    try update { $0.pending = pending }
+                    defer { engine.freeze(); invalidate() }
+                    try await engine.returnMeasured(proof, intent: undo, baseline: pre)
+                    try verifyJournal()
+                    guard ledger.pending?.intent == intent, ledger.pending?.entries.last?.measuredReturnIntent == undo
+                    else { throw StageSwitchError.recoveryRequired }
+                    pending.entries.removeLast()
+                    // The other entries still belong to the failed switch. A complete
+                    // physical return never commits its target group or replays focus.
+                    try update {
+                        $0.pending = pending.entries.isEmpty ? nil : pending
+                        $0.lastLiveCornerReturn = .init(transaction: intent, intent: primitive, group: command.group,
+                            member: command.member, owner: proof.owner, scope: scope, nativeID: native, before: before,
+                            measuredReturnIntent: undo)
+                    }
+                    throw StageSwitchError.incomplete
+                }
+                catch let proof as UnsubmittedCornerHide {
+                    let yielding: Bool
+                    if epoch == token, !Task.isCancelled, proof.yieldedFocus == nil, !current(), newerChoice() {
+                        yielding = session.qualifiedHiddenState == mechanism
+                    } else {
+                        yielding = false
+                    }
+                    try recordWithdrawal(proof, command: command, transaction: intent, target: group,
+                                         owner: session.engineOwner, yieldingToChoice: yielding)
+                    throw yielding ? StageSwitchError.superseded : .interrupted
+                }
+                if let receipt = primitiveReceipt {
+                    guard receipt.command == command,
+                          receipt.focus == (action == .focus ? id : expectedFocus) else { throw StageSwitchError.incomplete }
+                    continuationNeedsSettlement = true
+                    try recordConfirmed(receipt.after)
+                    requiresSelectionHealth = true
+                    return
+                }
+                var firstAfter: StageWindowState?
+                var firstPost: StageWindowSample?
+                func requireSettlingIntent() throws {
+                    // Settle a real receipt before handling either a newer card
+                    // or input in the selected window. Neither admits another write.
+                    guard epoch == token, !Task.isCancelled,
+                          current() || newerChoice() || (inputSettlementAvailable() && inputChanged())
+                    else { throw StageSwitchError.interrupted }
+                }
+                func finishesPhysicalSelection(_ sample: StageWindowSample) -> Bool {
+                    let hidden = Set(ledger.owned.filter { $0.scope == scope }.map { $0.hidden.window }).union([id])
+                    guard hidden == ids.subtracting(targets),
+                          expectedStack.map({ sample.frontToBack.filter(targets.contains) == $0 }) != false else { return false }
+                    return activeMembers.allSatisfy { member in
+                        guard let state = sample.windows[member.windowHint], state.visibility == .visible else { return false }
+                        return targetLayouts[member.id].map { matches(state.frame, absolute($0, work: first.workArea)) } ?? true
+                    }
+                }
+                func confirmPost(_ confirmation: Int, within metadata: StageMetadataReadScope?) async throws {
+                    // Only the second post-read of a positively completed HIDE
+                    // can encounter the observed minimize animation here. A
+                    // missing native receipt or first complete post never enters
+                    // this branch, and no new window command runs while it waits.
+                    let transitionCandidate = confirmation == 1 && action == .hide && id != preferred.windowHint &&
+                        coordinatedPost != nil && metadata != nil && firstPost.map(finishesPhysicalSelection) == true
+                    var attemptedPost: StageWindowSample?
+                    do {
+                        if coordinatedPost != nil { try requireSettlingIntent() }
+                        let post: StageWindowSample
+                        if confirmation == 0, let coordinatedPost { post = try validate(coordinatedPost) }
+                        else { post = try await read(within: metadata) }
+                        attemptedPost = post
+                        if coordinatedPost != nil { try requireSettlingIntent() }
+                        if transitionCandidate {
+                            guard post.focus == pre.focus else { throw StageSwitchError.interrupted }
+                        } else { try requireFocus(post, action == .focus ? id : pre.focus) }
+                        guard post.foreignFocusScope == (action == .focus ? nil : pre.foreignFocusScope),
+                              let value = post.windows[id], check(value, post),
+                              firstAfter == nil || firstAfter == value,
+                              action != .focus || value == before,
+                              pre.windows.keys.filter({ $0 != id }).allSatisfy({ post.windows[$0] == pre.windows[$0] }) else {
+                            throw StageSwitchError.incomplete
+                        }
+                        firstAfter = value
+                        if confirmation == 0 { firstPost = post }
+                        last = post
+                    } catch {
+                        if transitionCandidate, let engine = session as? StageEngineSession,
+                           let metadata, engine.hasMetadataReadScope(metadata), epoch == token, !Task.isCancelled,
+                           session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
+                           let firstPost, let after = firstAfter,
+                           let visible = firstPost.windows[preferred.windowHint], visible.visibility == .visible,
+                           visible.hiddenSpaceID == nil, firstPost.focus == preferred.windowHint, firstPost.foreignFocusScope == nil {
+                            minimizationTransitionAttempted = true
+                            let notified = engine.minimizationPending() ? await engine.confirmedMinimization() : nil
+                            let minimized = if let notified { notified } else { await engine.observeMinimizationTransition(visible) }
+                            if let minimized, engine.minimizationObservationIsCurrent(minimized) {
+                                try await yieldToObservedMinimization(minimized, baseline: firstPost,
+                                    completing: (command, after), within: metadata)
+                            }
+                        }
+                        // A failed state probe cannot turn an unrelated external
+                        // focus change into a successful or reusable selection.
+                        if transitionCandidate, let attemptedPost, attemptedPost.focus != pre.focus {
+                            try requireFocus(attemptedPost, pre.focus)
+                        }
+                        throw error
+                    }
+                }
+                func hasFollowingVisibilityOrFocusWrite(within metadata: StageMetadataReadScope?) -> Bool {
+                    guard action == .show || action == .focus || action == .hide,
+                          let prepared, let engine = session as? StageEngineSession, let metadata,
+                          ownsScope, automaticLayout == nil, owner?.backend == .spaces,
+                          engine.hasActiveSpacesChannel, engine.hasMetadataReadScope(metadata),
+                          !engine.minimizationPending(), epoch == token, !Task.isCancelled, current(),
+                          WindowSelectionInput.counters() == primitiveInput,
+                          !journalCommitUnconfirmed, ledger.owner == owner, (ledger.releases ?? []).isEmpty,
+                          let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                          pending.scope == scope, pending.generation == first.generation, pending.target == group,
+                          pending.nativeID == first.nativeID, !pending.verifiedDirectoryCommit,
+                          pending.yieldedFocus == nil, pending.focusAtSurfaceInterruption == nil,
+                          pending.focusAtCancellation == nil, pending.entries.last?.intent == primitive,
+                          pending.entries.allSatisfy({ entry in
+                              if case .place = entry.action { return false }
+                              return entry.intent != nil && entry.undoIntent == nil && entry.undoBefore == nil &&
+                                  entry.measuredReturnIntent == nil && entry.guardianPending == nil &&
+                                  (entry.intent == primitive ? entry.after == nil : entry.after != nil)
+                          }), let firstPost, firstPost.sequence == last.sequence,
+                          firstPost.sequence > prepared.sample.sequence,
+                          firstPost.windows == last.windows, firstPost.focus == last.focus,
+                          last.foreignFocusScope == nil, let focused = last.focus,
+                          last.windows[focused]?.visibility == .visible,
+                          directory.hasSameWindowGroups(as: store.directory, in: scope) else { return false }
+                    // These are positive conditions of the actual loops below,
+                    // not the inverse of a failed final-verification predicate.
+                    let anotherShow = action == .show && activeMembers.contains {
+                        held[$0.windowHint] != nil && last.windows[$0.windowHint]?.visibility == .stageSpace
+                    }
+                    let incomingFocus = action == .show && last.focus != preferred.windowHint &&
+                        last.windows[preferred.windowHint]?.visibility == .visible
+                    let anotherHide = members.contains {
+                        !targets.contains($0.windowHint) && held[$0.windowHint] == nil &&
+                            last.windows[$0.windowHint]?.visibility == .visible
+                    }
+                    return anotherShow || incomingFocus || anotherHide
+                }
+                func confirmNormalPost(within metadata: StageMetadataReadScope?) async throws -> Bool {
+                    try await confirmPost(0, within: metadata)
+                    if hasFollowingVisibilityOrFocusWrite(within: metadata) {
+                        // Native visibility retains its paired views and READBACK;
+                        // ordinary FOCUS retains its own real before/after reads.
+                        // This first complete Host sample seals only this step.
+                        // A later final pair or superseded-prefix settlement is
+                        // still required before the selection can be committed.
+                        requiresSelectionHealth = true
+                        return false
+                    }
+                    try await confirmPost(1, within: metadata)
+                    return true
+                }
+                if case .place = action, let prepared, let engine = session as? StageEngineSession {
+                    // The writer has returned with its own original-window proof.
+                    // Keep the two complete coordinator post-reads in one existing
+                    // read-only scope, so a finished layout can use them for the
+                    // final selection comparisons instead of reading them again.
+                    let recorded = bytes
+                    try await engine.withOrdinaryConfirmations(after: prepared, current: { [self] in
+                        busy && epoch == token && current() && !journalCommitUnconfirmed &&
+                            recorded != nil && bytes == recorded && ledger.pending?.intent == intent &&
+                            ledger.pending?.entries.last?.intent == primitive && ledger.pending?.entries.last?.after == nil &&
+                            directory.hasSameWindowGroups(as: store.directory, in: scope)
+                    }) { postScope in
+                        for confirmation in 0..<2 { try await confirmPost(confirmation, within: postScope) }
+                        try recordConfirmed(last.windows[id]!)
+                        guard let postScope, engine.hasMetadataReadScope(postScope), let firstPost,
+                              canFinishSelection(after: primitive, firstPost: firstPost) else { return }
+                        try await verifySelection(reusing: .init(metadata: postScope, beforeSequence: prepared.sample.sequence,
+                                                                 first: firstPost, second: last))
+                        try commitSelection()
+                    }
+                    return
+                }
+                if action == .focus, let prepared, let engine = session as? StageEngineSession {
+                    var recorded = bytes
+                    var recordedAfter: StageWindowState?
+                    try await engine.withOrdinaryConfirmations(after: prepared, current: { [self] in
+                        busy && epoch == token && current() && !journalCommitUnconfirmed &&
+                            recorded != nil && bytes == recorded && ledger.pending?.intent == intent &&
+                            ledger.pending?.entries.last?.intent == primitive && ledger.pending?.entries.last?.after == recordedAfter &&
+                            directory.hasSameWindowGroups(as: store.directory, in: scope)
+                    }) { postScope in
+                        let confirmedPair = try await confirmNormalPost(within: postScope)
+                        let confirmed = last.windows[id]!
+                        try recordConfirmed(confirmed)
+                        // Sealing this complete Host observation does not invalidate its
+                        // closing directory. It may bound the next HIDE's fresh
+                        // physical pass; another WAL change or finished choice does.
+                        recordedAfter = confirmed
+                        recorded = bytes
+                        // A member click on the already visible group can finish in its one FOCUS
+                        // scope. Both independent whole-roster post-reads must pass every final
+                        // selection comparison before the existing health and authority checks.
+                        guard confirmedPair, selectingVisibleMember, ownsScope, id == preferred.windowHint,
+                              ledger.pending?.entries.count == 1, let postScope,
+                              engine.hasMetadataReadScope(postScope), let firstPost,
+                              canFinishSelection(after: primitive, firstPost: firstPost) else { return }
+                        try await verifySelection(reusing: .init(metadata: postScope, beforeSequence: pre.sequence,
+                                                                 first: firstPost, second: last))
+                        try commitSelection()
+                    }
+                    return
+                }
+                let confirmedPair = try await confirmNormalPost(within: metadata)
+                let confirmed = last.windows[id]!
+                try recordConfirmed(confirmed)
+                if owner?.backend == .corner, action == .hide || action == .show {
+                    try await session.didVerify(command,after:confirmed)
+                    try update { $0.pending!.entries[$0.pending!.entries.count-1].guardianPending = nil }
+                }
+                if confirmedPair, let metadata, let firstPost, owner?.backend == .spaces,
+                   action == .hide || action == .show, canFinishSelection(after: primitive, firstPost: firstPost) {
+                    // The two post reads and final verification remain inside the
+                    // primitive's original scope. Commit before releasing it,
+                    // then return from activation without another native write.
+                    let baseline = last
+                    var finalVerificationStarted = false, finalObservation: StageWindowSample?
+                    var finalMinimizationRead: StageFinalMinimizationRead?
+                    defer { finalMinimizationRead?.finish() }
+                    var trackFinalVerification: (@MainActor (StageWindowSample?) -> StageFinalMinimizationRead?)?
+                    if action == .hide {
+                        trackFinalVerification = { sample in
+                            finalVerificationStarted = true; finalObservation = sample
+                            if sample == nil, id != preferred.windowHint,
+                               let engine = session as? StageEngineSession {
+                                // Both post-HIDE samples have passed every final
+                                // comparison in this exact scope. Capture the
+                                // read-only context before final health (or the
+                                // fallback third observation) can suspend.
+                                finalMinimizationRead = engine.armFinalMinimizationRead(baseline, metadata)
+                            }
+                            return finalMinimizationRead
+                        }
+                    }
+                    do {
+                        try await verifySelection(reusing: .init(metadata: metadata, beforeSequence: pre.sequence,
+                            first: firstPost, second: baseline), finalRead: trackFinalVerification)
+                    } catch {
+                        var failure = error
+                        if finalVerificationStarted, action == .hide, id != preferred.windowHint,
+                           let engine = session as? StageEngineSession, engine.hasMetadataReadScope(metadata),
+                           epoch == token, !Task.isCancelled, session.engineOwner == owner,
+                           session.qualifiedHiddenState == mechanism,
+                           let visible = baseline.windows[preferred.windowHint], visible.visibility == .visible,
+                           visible.hiddenSpaceID == nil, baseline.focus == preferred.windowHint, baseline.foreignFocusScope == nil {
+                            minimizationTransitionAttempted = true
+                            let notified = engine.minimizationPending() ? await engine.confirmedMinimization() : nil
+                            let minimized: StageWindowMinimization?
+                            if let notified { minimized = notified }
+                            else if let finalMinimizationRead {
+                                // A screen change may have invalidated ordinary
+                                // member presentation while this read awaited.
+                                // Join only the context armed before that read;
+                                // never recapture a newer context or probe budget.
+                                minimized = await finalMinimizationRead.observe()
+                            }
+                            else if current() { minimized = await engine.observeMinimizationTransition(visible) }
+                            else { minimized = nil }
+                            if let minimized, engine.minimizationObservationIsCurrent(minimized) {
+                                do { try await yieldToObservedMinimization(minimized, baseline: baseline, within: metadata) }
+                                catch let yielded as StageSelectionYieldedToMinimization { throw yielded }
+                                catch { failure = error }
+                            }
+                        }
+                        if let finalObservation, finalObservation.focus != preferred.windowHint {
+                            try requireFocus(finalObservation, preferred.windowHint, deferringToMinimization: false)
+                        }
+                        throw failure
+                    }
+                    try commitSelection()
+                }
+            }
+            if let engine = session as? StageEngineSession, engine.owner.backend == .spaces,
+               action == .hide || action == .show {
+                try await engine.withMetadataReadScope(purpose: action == .hide ? .hide : .show) { try await performObserved(within: $0) }
+            } else { try await performObserved(within: nil) }
+        }
+        func finishAfterSelectionInput() async throws {
+            guard inputSettlementAvailable(), inputChanged(), !newerChoice() else { throw StageSwitchError.interrupted }
+            while true {
+                guard inputSettlementAvailable(), !journalCommitUnconfirmed, (ledger.releases ?? []).isEmpty,
+                      let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                      !pending.verifiedDirectoryCommit, pending.target == group, pending.preferred == preferred.windowHint,
+                      pending.yieldedFocus == nil, pending.focusAtCancellation == nil, pending.focusAtSurfaceInterruption == nil,
+                      !pending.entries.isEmpty, pending.entries.allSatisfy({ entry in
+                          guard entry.intent != nil, entry.undoIntent == nil, entry.undoBefore == nil,
+                                entry.measuredReturnIntent == nil, entry.guardianPending == nil else { return false }
+                          switch entry.action { case .hide, .show, .focus: return true; case .place: return false }
+                      }) else { throw StageSwitchError.recoveryRequired }
+
+                guard let sealedJournal = bytes else { throw StageSwitchError.recoveryRequired }
+                var expected = Dictionary(uniqueKeysWithValues: pending.before.map { ($0.window, $0) })
+                var unfinishedFocus: Int?, unsubmitted: Int?
+                for (index, entry) in pending.entries.enumerated() {
+                    if let after = entry.after { expected[entry.before.window] = after; continue }
+                    guard index == pending.entries.count - 1 else { throw StageSwitchError.recoveryRequired }
+                    if entry.action == .focus, entry.before.window == preferred.windowHint {
+                        unfinishedFocus = index
+                    } else if let command = unsubmittedInputCommand,
+                              command.intent == entry.intent, command.action == entry.action,
+                              command.before == entry.before, command.group == entry.group, command.member == entry.member,
+                              command.scope == scope, command.generation == first.generation, command.nativeID == first.nativeID {
+                        // Only the original session's positive before-writer receipt
+                        // can withdraw an unsealed Space command. Unknown or failed
+                        // native tickets retain their recovery obligation.
+                        unsubmitted = index
+                    } else { throw StageSwitchError.recoveryRequired }
+                }
+                func targetIsUsable(_ sample: StageWindowSample) -> Bool {
+                    sample.focus == preferred.windowHint && sample.foreignFocusScope == nil &&
+                        expectedStack.map({ sample.frontToBack.filter(targets.contains) == $0 }) != false &&
+                        activeMembers.allSatisfy { member in
+                            guard let state = sample.windows[member.windowHint], state.visibility == .visible,
+                                  state.hiddenSpaceID == nil else { return false }
+                            return targetLayouts[member.id].map { matches(state.frame, absolute($0, work: first.workArea)) } ?? true
+                        }
+                }
+                for _ in 0..<2 {
+                    let observed = try await read()
+                    guard inputSettlementAvailable(), current() || inputChanged() || newerChoice(),
+                          bytes == sealedJournal, ledger.pending?.intent == pending.intent else { throw StageSwitchError.recoveryRequired }
+                    try requireFocus(observed, preferred.windowHint)
+                    guard observed.windows == expected, targetIsUsable(observed) else { throw StageSwitchError.recoveryRequired }
+                    last = observed
+                }
+                // HEALTH must prove that a native command left no pending target,
+                // failed slot or other unresolved worker obligation.
+                try await session.checkHealth()
+                guard inputSettlementAvailable(), current() || inputChanged() || newerChoice(),
+                      bytes == sealedJournal, ledger.pending?.intent == pending.intent else { throw StageSwitchError.recoveryRequired }
+                try verifyJournal()
+                try store.verifyPersistedDirectory()
+                if let unfinishedFocus {
+                    // The ordinary writer may have focused successfully before
+                    // noticing the new key. Seal only these two actual whole reads.
+                    try update { $0.pending?.entries[unfinishedFocus].after = last.windows[preferred.windowHint] }
+                } else if let unsubmitted {
+                    guard unsubmitted == pending.entries.count - 1 else { throw StageSwitchError.recoveryRequired }
+                    try update { _ = $0.pending?.entries.popLast() }
+                }
+                unsubmittedInputCommand = nil
+                inputRetirementOnly = true
+                StageEngineLifecycleTrace.record("selection-input-prefix-confirmed", [
+                    "intent": intent.uuidString, "group": group.uuidString, "sequence": last.sequence,
+                    "owned": ledger.owned.count, "focus": preferred.windowHint.number])
+                if newerChoice() { throw StageSwitchError.superseded }
+                try requireReadOnlySelection()
+
+                let remaining = members.filter { !targets.contains($0.windowHint) && last.windows[$0.windowHint]?.visibility == .visible }
+                if remaining.isEmpty {
+                    try await verifySelection(completingAfterInput: true)
+                    try commitSelection(completingAfterInput: true)
+                    return
+                }
+                // Continuous typing suspends this same job without repeated AX,
+                // inventory or HEALTH polling. A real newer choice takes the
+                // existing superseded-prefix route at the next wake.
+                var input = WindowSelectionInput.counters()
+                while true {
+                    try requireReadOnlySelection()
+                    try await Task.sleep(nanoseconds: 80_000_000)
+                    try requireReadOnlySelection()
+                    let next = WindowSelectionInput.counters()
+                    if next == input {
+                        if renewInput(), current() { break }
+                        // A key may arrive during renewal itself. Keep the same
+                        // sealed prefix waiting; that race is not an owner failure.
+                        try requireReadOnlySelection()
+                        guard inputChanged() else { throw StageSwitchError.interrupted }
+                    }
+                    input = WindowSelectionInput.counters()
+                }
+                do {
+                    for member in remaining {
+                        guard let observed = last.windows[member.windowHint], observed.visibility == .visible,
+                              !ledger.owned.contains(where: { $0.scope == scope && $0.hidden.window == member.windowHint }),
+                              let layout = StageGroupWindow.relativeFrame(observed.frame, in: first.workArea)
+                        else { throw StageSwitchError.interrupted }
+                        verifiedLayouts[member.id] = layout
+                        // A new metadata scope and the unchanged original preflight
+                        // authorize each remaining write under the renewed input.
+                        try await perform(.hide, id: member.windowHint) { value, _ in
+                            value.visibility == .stageSpace && (value.hiddenSpaceID ?? 0) > 0 && value.hiddenSpaceID != first.nativeID
+                        }
+                        if selectionCommitted { return }
+                    }
+                    try await verifySelection(completingAfterInput: true)
+                    try commitSelection(completingAfterInput: true)
+                    return
+                } catch {
+                    guard (error as? StageSwitchError) == .interrupted,
+                          inputSettlementAvailable(), inputChanged(), !newerChoice() else { throw error }
+                    // If another key revoked a genuinely new write permit, prove
+                    // the now-real prefix again before waiting; never replay it.
+                }
+            }
+        }
+        func applyTargetLayouts() async throws {
+            for m in activeMembers {
+                let id = m.windowHint
+                if let relative = targetLayouts[m.id] {
+                    var frame = absolute(relative, work: first.workArea)
+                    if automaticLayout?[m.id] != nil {
+                        frame = .init(x: frame.x.rounded(), y: frame.y.rounded(),
+                                      width: frame.width.rounded(), height: frame.height.rounded())
+                    }
+                    if let f = (continuation?.windows ?? last.windows)[id]?.frame, !matches(f, frame) {
+                        try await perform(.place(frame), id: id) { value, _ in value.visibility == .visible && self.matches(value.frame, frame) }
+                        if selectionCommitted { return }
+                    }
+                }
             }
         }
         do {
@@ -847,47 +2203,155 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     try await perform(.show, id:member.windowHint) { value, _ in
                         value.visibility == .visible && self.matches(value.frame,previous.original.frame)
                     }
+                    if selectionCommitted { return }
                 }
             }
+            if (continuation?.focus ?? last.focus) != preferred.windowHint {
+                try await perform(.focus, id: preferred.windowHint) { state, sample in
+                    state.visibility == .visible && sample.focus == preferred.windowHint
+                }
+                if selectionCommitted { return }
+            }
+            for m in members where !targets.contains(m.windowHint) && held[m.windowHint] == nil {
+                guard let observed = (continuation?.windows ?? last.windows)[m.windowHint], observed.visibility == .visible,
+                      let layout = StageGroupWindow.relativeFrame(observed.frame, in: first.workArea) else { throw StageSwitchError.incomplete }
+                verifiedLayouts[m.id] = layout
+                try await perform(.hide, id: m.windowHint) { value, _ in value.visibility == mechanism &&
+                    (mechanism == .stageSpace ? (value.hiddenSpaceID ?? 0) > 0 && value.hiddenSpaceID != first.nativeID : value.hiddenSpaceID == nil) }
+                if selectionCommitted { return }
+            }
+            if continuingFirstLayout, continuation != nil {
+                try await applyTargetLayouts()
+                if selectionCommitted { return }
+            }
+            if continuationNeedsSettlement, let engine = session as? StageEngineSession {
+                let beforeSequence = last.sequence
+                let lastAction = ledger.pending?.entries.last?.action
+                let purpose: StageMetadataReadScope.Purpose = lastAction == .hide ? .hide : .witness
+                try await engine.withMetadataReadScope(purpose: purpose) { (metadata: StageMetadataReadScope?) async throws -> Void in
+                    guard let metadata, let opening = try await settleContinuation(within: metadata) else {
+                        throw StageSwitchError.interrupted
+                    }
+                    // Any remaining layout or real stacking repair continues
+                    // through the existing fully observed path.
+                    guard opening.focus == preferred.windowHint,
+                          expectedStack.map({ opening.frontToBack.filter(targets.contains) == $0 }) != false,
+                          activeMembers.allSatisfy({ m in
+                              guard let state = opening.windows[m.windowHint], state.visibility == .visible else { return false }
+                              return targetLayouts[m.id].map { matches(state.frame, absolute($0, work: first.workArea)) } ?? true
+                          }) else { return }
+                    var finalMinimization: StageFinalMinimizationRead?
+                    defer { finalMinimization?.finish() }
+                    do {
+                        let closing = try await read(within: metadata)
+                        last = closing
+                        let finalRead: (@MainActor (StageWindowSample?) -> StageFinalMinimizationRead?)?
+                        if lastAction == .hide {
+                            finalRead = { (sample: StageWindowSample?) -> StageFinalMinimizationRead? in
+                                if sample == nil { finalMinimization = engine.armFinalMinimizationRead(closing, metadata) }
+                                return finalMinimization
+                            }
+                        } else { finalRead = nil }
+                        try await verifySelection(reusing: .init(metadata: metadata, beforeSequence: beforeSequence,
+                            first: opening, second: closing), finalRead: finalRead)
+                    } catch {
+                        // The first real whole observation already proves every
+                        // completed primitive. Preserve the original unnotified
+                        // minimize handoff if the second read meets its animation.
+                        if lastAction == .hide, engine.hasMetadataReadScope(metadata), epoch == token, !Task.isCancelled,
+                           session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
+                           let visible = opening.windows[preferred.windowHint], visible.visibility == .visible,
+                           visible.hiddenSpaceID == nil, opening.focus == preferred.windowHint {
+                            minimizationTransitionAttempted = true
+                            let notified: StageWindowMinimization? = engine.minimizationPending() ? await engine.confirmedMinimization() : nil
+                            let minimized: StageWindowMinimization?
+                            if let notified { minimized = notified }
+                            else if let finalMinimization { minimized = await finalMinimization.observe() }
+                            else { minimized = await engine.observeMinimizationTransition(visible) }
+                            if let minimized, engine.minimizationObservationIsCurrent(minimized) {
+                                try await yieldToObservedMinimization(minimized, baseline: opening, within: metadata)
+                            }
+                        }
+                        throw error
+                    }
+                    try commitSelection()
+                }
+                if selectionCommitted { return }
+            }
+            endContinuation()
+            try await applyTargetLayouts()
+            if selectionCommitted { return }
             if let expectedStack, last.frontToBack.filter(targets.contains) != expectedStack {
-                // AX focus/raise is already the exact-window production primitive. Only
-                // repair stacking when the compositor did not preserve it on return.
+                // SHOW, HIDE and PLACE can all disturb stacking. Repair only after their
+                // confirmations, using the same exact-window focus/raise primitive.
                 for id in expectedStack.reversed() where last.focus != id {
                     try await perform(.focus, id: id) { state, sample in
                         state.visibility == .visible && sample.focus == id
                     }
+                    if selectionCommitted { return }
                 }
             }
             if last.focus != preferred.windowHint {
                 try await perform(.focus, id: preferred.windowHint) { state, sample in
                     state.visibility == .visible && sample.focus == preferred.windowHint
                 }
-            }
-            var verifiedLayouts = alreadyVisible ? targetLayouts : [:]
-            for m in members where !targets.contains(m.windowHint) && held[m.windowHint] == nil {
-                guard let observed = last.windows[m.windowHint], observed.visibility == .visible,
-                      let layout = StageGroupWindow.relativeFrame(observed.frame, in: first.workArea) else { throw StageSwitchError.incomplete }
-                try await perform(.hide, id: m.windowHint) { value, _ in value.visibility == mechanism &&
-                    (mechanism == .stageSpace ? (value.hiddenSpaceID ?? 0) > 0 && value.hiddenSpaceID != first.nativeID : value.hiddenSpaceID == nil) }
-                verifiedLayouts[m.id] = layout
-            }
-            for m in activeMembers {
-                let id = m.windowHint
-                if let relative = targetLayouts[m.id] {
-                    let frame = absolute(relative, work: first.workArea)
-                    if let f = last.windows[id]?.frame, !matches(f, frame) {
-                        try await perform(.place(frame), id: id) { value, _ in value.visibility == .visible && self.matches(value.frame, frame) }
-                    }
-                }
+                if selectionCommitted { return }
             }
             try await verifySelection()
-            try update { $0.pending?.verifiedDirectoryCommit = true }
-            try store.commitActivity(group, preferred: preferred.id, in: scope, expected: directory, verifiedLayouts: verifiedLayouts)
-            try update { $0.pending = nil }
+            try commitSelection()
         } catch {
+            var failure = error
+            if continuationNeedsSettlement {
+                // A receipt is a real target result, not a complete prefix. The
+                // original input/new-choice/recovery paths may only see it after
+                // a fresh whole-window observation has caught up with all writes.
+                guard !Task.isCancelled, !journalCommitUnconfirmed else {
+                    endContinuation(); throw StageSwitchError.recoveryRequired
+                }
+                // The existing input finisher can prove a real FOCUS that noticed
+                // a new key only at its tail. Let its fresh pair and HEALTH seal
+                // that unfinished WAL entry; the continuation cannot seal it.
+                let unfinishedFocus = ledger.pending?.entries.last
+                let focusAfterInput = (error as? StageSwitchError) == .interrupted &&
+                    inputSettlementAvailable() && inputChanged() && !newerChoice() &&
+                    unfinishedFocus?.action == .focus && unfinishedFocus?.before.window == preferred.windowHint &&
+                    unfinishedFocus?.after == nil
+                do { _ = try await settleContinuation(unfinishedFocusAfterInput: focusAfterInput) }
+                catch { endContinuation(); throw StageSwitchError.recoveryRequired }
+            } else { endContinuation() }
+            if (error as? StageSwitchError) == .interrupted, inputChanged(), !newerChoice(),
+               canCompletePlacedSelection(), let sealedJournal = bytes {
+                // Every PLACE and every other write is already positively sealed.
+                // Only fresh final observation and commit may follow; never renew
+                // a writer, replay placement or enter the outgoing-retirement loop.
+                completedPlacementReadOnly = (sealedJournal, store.directory)
+                do {
+                    try verifyJournal()
+                    try store.verifyPersistedDirectory()
+                    requiresSelectionHealth = true
+                    try await verifySelection(completingAfterInput: true)
+                    try verifyJournal()
+                    try store.verifyPersistedDirectory()
+                    try commitSelection(completingAfterInput: true)
+                    return
+                } catch { failure = error }
+            } else if (error as? StageSwitchError) == .interrupted, inputSettlementAvailable(), inputChanged() {
+                do { try await finishAfterSelectionInput(); return }
+                catch { failure = error }
+            }
+            if failure is StageSelectionYieldedToMinimization { throw failure }
             guard !journalCommitUnconfirmed else { throw StageSwitchError.recoveryRequired }
+            if !minimizationTransitionAttempted, let engine = session as? StageEngineSession, owner?.backend == .spaces,
+               let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+               !pending.verifiedDirectoryCommit, !pending.entries.isEmpty,
+               pending.entries.allSatisfy({ $0.intent != nil && $0.after != nil && $0.undoIntent == nil &&
+                   $0.measuredReturnIntent == nil && $0.guardianPending != true }),
+               engine.minimizationPending(), let minimized = await engine.confirmedMinimization(),
+               engine.minimizationIsCurrent(minimized) {
+                try await yieldToObservedMinimization(minimized, baseline: last)
+            }
             if ledger.pending?.entries.isEmpty == true { try update { $0.pending = nil } }
-            else if (error as? StageSwitchError) == .superseded, let pending = ledger.pending {
+            else if (failure as? StageSwitchError) == .superseded, let pending = ledger.pending {
                 // Keep the same executor and its sealed leases. Only retire a fully observed prefix.
                 guard pending.intent == intent, !pending.verifiedDirectoryCommit,
                       pending.entries.allSatisfy({ $0.after != nil && $0.guardianPending != true && $0.undoIntent == nil }),
@@ -899,32 +2363,35 @@ public enum StageSwitchError: LocalizedError, Equatable {
                           next.windows == expected.windows else { throw StageSwitchError.recoveryRequired }
                     last = next
                 }
-                if !ledger.owned.isEmpty {
+                if !ledger.owned.isEmpty || requiresSelectionHealth {
                     try await session.checkHealth()
                     guard newerChoice(), !Task.isCancelled, epoch == token, session.engineOwner == owner,
                           session.qualifiedHiddenState == mechanism else { throw StageSwitchError.recoveryRequired }
                 }
-                var layouts = [UUID: SurfaceRect]()
-                for entry in pending.entries where entry.action == .hide {
-                    guard let member = entry.member, let frame = StageGroupWindow.relativeFrame(entry.before.frame, in: first.workArea),
-                          ledger.owned.contains(where: { $0.owner == owner && $0.scope == scope && $0.member == member &&
-                              $0.original == entry.before && $0.hidden == entry.after }) else { throw StageSwitchError.recoveryRequired }
-                    layouts[member] = frame
-                }
-                try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts)
-                try update { $0.pending = nil }
-                let resumed = resumingFrom == nil ? nil : previous
-                let shown = Set(pending.entries.filter { $0.action == .show && $0.group == group }.compactMap(\.member))
-                    .union(resumed?.shown ?? [])
-                if let owner, !shown.isEmpty {
-                    yieldedRestore = .init(group: group, owner: owner, sample: last,
-                        formerLeases: resumed?.formerLeases ?? originalHeld.filter { $0.group == group && $0.owner == owner }, shown: shown)
-                }
+                try retireObservedPrefix(pending)
+            } else if (failure as? StageSwitchError) == .interrupted, Task.isCancelled,
+                      epoch == token, current(), let owner, owner.backend == .spaces,
+                      session.engineOwner == owner, let pending = ledger.pending,
+                      pending.intent == intent, pending.owner == owner, !pending.verifiedDirectoryCommit,
+                      pending.yieldedFocus == nil, pending.focusAtSurfaceInterruption == nil,
+                      last.generation == pending.generation, last.scope == pending.scope,
+                      last.nativeID == pending.nativeID, last.workArea == pending.workArea,
+                      last.sequence > first.sequence, last.focus == pending.preferred, last.foreignFocusScope == nil,
+                      !pending.entries.isEmpty, pending.entries.allSatisfy({ entry in
+                          guard entry.intent != nil, entry.after != nil, entry.undoIntent == nil,
+                                entry.guardianPending != true else { return false }
+                          switch entry.action { case .hide, .show, .focus: return true; case .place: return false }
+                      }), (ledger.releases ?? []).isEmpty {
+                // Cancellation after a fully confirmed prefix revokes every further
+                // switch write. Preserve only its last verified focus for the old
+                // owner's release; fresh complete readback must still prove the
+                // original windows and unchanged focus before the journal can close.
+                try update { $0.pending?.focusAtCancellation = last.focus }
             } else if epoch == token, current(), !Task.isCancelled, ledger.pending?.verifiedDirectoryCommit == false {
                 // A revoked generation or a may-have-issued entry cannot be rolled back by inference.
                 _ = try? await compensate(session, token: token, current: current)
             }
-            throw error
+            throw failure
         }
     }
 
@@ -1164,13 +2631,15 @@ public enum StageSwitchError: LocalizedError, Equatable {
         // Retain the durable owner until the prior worker has also positively confirmed zero leases and closed.
     }
 
-    /// Closing a yielded Stage transaction is read-only. An uncertain primitive, layout change
+    /// Closing a yielded or cancelled Stage transaction is read-only. An uncertain primitive, layout change
     /// or incomplete Guardian exchange remains the former worker's responsibility.
     private func confirmInterruptedRelease(_ pending: Transaction, owner: StageEngineOwner,
                                            session: StageWindowSession, token: UUID) async throws {
         guard pending.owner == owner, pending.generation == owner.generation, let transaction = pending.intent,
-              let focus = pending.yieldedFocus ?? pending.focusAtSurfaceInterruption,
-              pending.focusAtSurfaceInterruption.map({ $0 == pending.preferred && pending.yieldedFocus == nil }) != false,
+              let focus = pending.yieldedFocus ?? pending.focusAtSurfaceInterruption ?? pending.focusAtCancellation,
+              pending.focusAtSurfaceInterruption.map({ $0 == pending.preferred && pending.yieldedFocus == nil && pending.focusAtCancellation == nil }) != false,
+              pending.focusAtCancellation.map({ $0 == pending.preferred && owner.backend == .spaces &&
+                  pending.yieldedFocus == nil && pending.focusAtSurfaceInterruption == nil }) != false,
               let area = pending.workArea, !pending.verifiedDirectoryCommit,
               !pending.entries.isEmpty, pending.entries.allSatisfy({ entry in
                   guard entry.intent != nil, entry.after != nil, entry.undoIntent == nil, entry.guardianPending != true else { return false }
@@ -1187,7 +2656,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
             let sample = try await session.read(pending.scope)
             guard epoch == token, session.engineOwner == owner, sample.generation == owner.generation, sample.scope == pending.scope,
                   sample.nativeID == pending.nativeID, sample.workArea == area, sample.focus == focus,
-                  (pending.focusAtSurfaceInterruption == nil || sample.foreignFocusScope == nil),
+                  ((pending.focusAtSurfaceInterruption == nil && pending.focusAtCancellation == nil) || sample.foreignFocusScope == nil),
                   sample.windows == expected else { throw StageSwitchError.recoveryRequired }
             return sample.sequence
         }

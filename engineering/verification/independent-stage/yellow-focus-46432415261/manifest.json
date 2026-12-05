@@ -1,0 +1,60 @@
+{
+  "run": 46432415261,
+  "head": "c4229a1920169fd7932c13c2669aabe038965c5e",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "bytes": 37744,
+      "sha256": "4cec4675e080f964df53b62a40d7c8adebf9ce7afea184448d5910ca64c953f9"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "bytes": 31217,
+      "sha256": "d7b41893fc6f737ff73c30f9fdef4dcca9334cd54110bf1492f0067f3e5f1248"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "bytes": 17025,
+      "sha256": "9f760a076146cc4b81e25677e40082777e3d6619407956c9ad0855706e141eee"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "bytes": 207682,
+      "sha256": "a84d66edef99c715574784bd3054800fb987860fbee46b8d4effccca492a72e9"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "bytes": 591,
+      "sha256": "7e81bd488fa8cd7e894074d6c3e857a52104bb55ba3fd0ec58f29318d6260d99"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "bytes": 579,
+      "sha256": "9b279c1dd1a9e8b0125a1bb7fe3c723791037b7b2f9a4d006ec483dfa233b5b3"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "bytes": 859,
+      "sha256": "9e96944f257db3ca7c57d8892b9450f578dfd057899025c168de9c63b5b69ec8"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "bytes": 643,
+      "sha256": "ab61de4499c8ac225c473d56b35f1e6d17e23c60d720a10a807fb7adfb7b2862"
+    }
+  ]
+}

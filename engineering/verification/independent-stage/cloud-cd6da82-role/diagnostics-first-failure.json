@@ -1,0 +1,414 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "revision": "cd6da821c9adb91b38a131f7ec3e7d5f23d8f74f",
+  "lane": "diagnostics",
+  "directTrace": [
+    {
+      "file": "engine.stderr.log",
+      "line": 257,
+      "record": {
+        "event": "spacesBindingFailure",
+        "window": 54,
+        "pid": 11765,
+        "phase": "window-count",
+        "axError": -25204,
+        "first": 0,
+        "second": 0
+      }
+    },
+    {
+      "file": "engine.stderr.log",
+      "line": 258,
+      "record": {
+        "event": "spacesBindingTiming",
+        "window": 54,
+        "pid": 11765,
+        "completed": false,
+        "phase": 1,
+        "beganUptime": 541.410407375,
+        "endedUptime": 541.570298333,
+        "durationMS": 159.891,
+        "preconditionMS": 0.01,
+        "windowListMS": 159.881,
+        "identityScanMS": 0.0,
+        "minimizedBeforeMS": 0.0,
+        "attributeBatchMS": 0.0,
+        "minimizedAfterMS": 0.0,
+        "returnIdentityMS": 0.0
+      }
+    },
+    {
+      "file": "engine.stderr.log",
+      "line": 259,
+      "record": {
+        "event": "spacesLeaseFault",
+        "phase": "minimized-original-binding",
+        "status": 2,
+        "detail": 209,
+        "pid": 11765,
+        "birth": 1795941026077792,
+        "window": 54,
+        "home": 12,
+        "parking": 0
+      }
+    },
+    {
+      "file": "engine.log",
+      "line": 34,
+      "record": {
+        "detail": 209,
+        "event": "engineReceipt",
+        "flags": 0,
+        "nativeSpace": 0,
+        "operation": 14,
+        "owned": 0,
+        "phase": "initial-yellow-button-retire",
+        "poll": 0,
+        "seconds": 0.19341750000000957,
+        "status": 2,
+        "submit": 0,
+        "uptime": 541.6010259583334,
+        "verified": false
+      }
+    },
+    {
+      "file": "engine.log",
+      "line": 35,
+      "record": {
+        "event": "independentReadback",
+        "observations": 2,
+        "phase": "initial-yellow-button-bystander",
+        "read": {
+          "birth": 1795941026077792,
+          "expectedOnScreen": true,
+          "expectedSpace": 12,
+          "foreignProcess": true,
+          "geometryPreserved": true,
+          "identityMatches": true,
+          "number": 56,
+          "onScreen": 1,
+          "pid": 11765,
+          "spaceContainsWindow": true,
+          "verified": true,
+          "windowSpace": 12,
+          "windowSpaceCount": 1
+        },
+        "uptime": 541.9087265833334
+      }
+    },
+    {
+      "file": "engine.log",
+      "line": 36,
+      "record": {
+        "event": "independentReadback",
+        "observations": 2,
+        "phase": "initial-yellow-button-bystander",
+        "read": {
+          "birth": 1795941027281409,
+          "expectedOnScreen": true,
+          "expectedSpace": 12,
+          "foreignProcess": true,
+          "geometryPreserved": true,
+          "identityMatches": true,
+          "number": 57,
+          "onScreen": 1,
+          "pid": 11813,
+          "spaceContainsWindow": true,
+          "verified": true,
+          "windowSpace": 12,
+          "windowSpaceCount": 1
+        },
+        "uptime": 542.0937229166667
+      }
+    },
+    {
+      "file": "engine.log",
+      "line": 37,
+      "record": {
+        "event": "check",
+        "name": "initialYellowButton",
+        "scope": "first yellow minimize before any ordinary HIDE/SHOW, using the initially retained standard AX window; independent bystanders and return",
+        "status": "FAIL",
+        "uptime": 542.0938018333334
+      }
+    },
+    {
+      "file": "engine.log",
+      "line": 38,
+      "record": {
+        "detail": 225,
+        "event": "engineReceipt",
+        "flags": 32,
+        "nativeSpace": 0,
+        "operation": 13,
+        "owned": 0,
+        "phase": "cleanup-all-spaces/1",
+        "poll": 0,
+        "seconds": 0.008502749999934167,
+        "status": 0,
+        "submit": 0,
+        "uptime": 542.1023709166667,
+        "verified": true
+      }
+    },
+    {
+      "file": "engine.log",
+      "line": 39,
+      "record": {
+        "event": "engineDestroyed",
+        "status": 0,
+        "uptime": 542.1025774583334
+      }
+    },
+    {
+      "file": "engine.log",
+      "line": 40,
+      "record": {
+        "engineDestroyConfirmed": true,
+        "engineReleaseConfirmed": true,
+        "event": "cleanupFinalReadback",
+        "lastObservation": {
+          "inventoryAfter": [
+            1,
+            4,
+            5,
+            6,
+            7,
+            9,
+            10,
+            11,
+            12
+          ],
+          "inventoryBefore": [
+            1,
+            4,
+            5,
+            6,
+            7,
+            9,
+            10,
+            11,
+            12
+          ],
+          "originalInventoryRestored": true,
+          "verified": true,
+          "windows": [
+            {
+              "birth": 1795941026077792,
+              "expectedOnScreen": true,
+              "expectedSpace": 12,
+              "foreignProcess": true,
+              "geometryPreserved": true,
+              "identityMatches": true,
+              "number": 54,
+              "onScreen": 1,
+              "pid": 11765,
+              "spaceContainsWindow": true,
+              "verified": true,
+              "windowSpace": 12,
+              "windowSpaceCount": 1
+            },
+            {
+              "birth": 1795941026077792,
+              "expectedOnScreen": true,
+              "expectedSpace": 12,
+              "foreignProcess": true,
+              "geometryPreserved": true,
+              "identityMatches": true,
+              "number": 56,
+              "onScreen": 1,
+              "pid": 11765,
+              "spaceContainsWindow": true,
+              "verified": true,
+              "windowSpace": 12,
+              "windowSpaceCount": 1
+            },
+            {
+              "birth": 1795941027281409,
+              "expectedOnScreen": true,
+              "expectedSpace": 12,
+              "foreignProcess": true,
+              "geometryPreserved": true,
+              "identityMatches": true,
+              "number": 57,
+              "onScreen": 1,
+              "pid": 11813,
+              "spaceContainsWindow": true,
+              "verified": true,
+              "windowSpace": 12,
+              "windowSpaceCount": 1
+            }
+          ]
+        },
+        "observations": [
+          {
+            "inventoryAfter": [
+              1,
+              4,
+              5,
+              6,
+              7,
+              9,
+              10,
+              11,
+              12
+            ],
+            "inventoryBefore": [
+              1,
+              4,
+              5,
+              6,
+              7,
+              9,
+              10,
+              11,
+              12
+            ],
+            "originalInventoryRestored": true,
+            "verified": true,
+            "windows": [
+              {
+                "birth": 1795941026077792,
+                "expectedOnScreen": true,
+                "expectedSpace": 12,
+                "foreignProcess": true,
+                "geometryPreserved": true,
+                "identityMatches": true,
+                "number": 54,
+                "onScreen": 1,
+                "pid": 11765,
+                "spaceContainsWindow": true,
+                "verified": true,
+                "windowSpace": 12,
+                "windowSpaceCount": 1
+              },
+              {
+                "birth": 1795941026077792,
+                "expectedOnScreen": true,
+                "expectedSpace": 12,
+                "foreignProcess": true,
+                "geometryPreserved": true,
+                "identityMatches": true,
+                "number": 56,
+                "onScreen": 1,
+                "pid": 11765,
+                "spaceContainsWindow": true,
+                "verified": true,
+                "windowSpace": 12,
+                "windowSpaceCount": 1
+              },
+              {
+                "birth": 1795941027281409,
+                "expectedOnScreen": true,
+                "expectedSpace": 12,
+                "foreignProcess": true,
+                "geometryPreserved": true,
+                "identityMatches": true,
+                "number": 57,
+                "onScreen": 1,
+                "pid": 11813,
+                "spaceContainsWindow": true,
+                "verified": true,
+                "windowSpace": 12,
+                "windowSpaceCount": 1
+              }
+            ]
+          },
+          {
+            "inventoryAfter": [
+              1,
+              4,
+              5,
+              6,
+              7,
+              9,
+              10,
+              11,
+              12
+            ],
+            "inventoryBefore": [
+              1,
+              4,
+              5,
+              6,
+              7,
+              9,
+              10,
+              11,
+              12
+            ],
+            "originalInventoryRestored": true,
+            "verified": true,
+            "windows": [
+              {
+                "birth": 1795941026077792,
+                "expectedOnScreen": true,
+                "expectedSpace": 12,
+                "foreignProcess": true,
+                "geometryPreserved": true,
+                "identityMatches": true,
+                "number": 54,
+                "onScreen": 1,
+                "pid": 11765,
+                "spaceContainsWindow": true,
+                "verified": true,
+                "windowSpace": 12,
+                "windowSpaceCount": 1
+              },
+              {
+                "birth": 1795941026077792,
+                "expectedOnScreen": true,
+                "expectedSpace": 12,
+                "foreignProcess": true,
+                "geometryPreserved": true,
+                "identityMatches": true,
+                "number": 56,
+                "onScreen": 1,
+                "pid": 11765,
+                "spaceContainsWindow": true,
+                "verified": true,
+                "windowSpace": 12,
+                "windowSpaceCount": 1
+              },
+              {
+                "birth": 1795941027281409,
+                "expectedOnScreen": true,
+                "expectedSpace": 12,
+                "foreignProcess": true,
+                "geometryPreserved": true,
+                "identityMatches": true,
+                "number": 57,
+                "onScreen": 1,
+                "pid": 11813,
+                "spaceContainsWindow": true,
+                "verified": true,
+                "windowSpace": 12,
+                "windowSpaceCount": 1
+              }
+            ]
+          }
+        ],
+        "uptime": 542.59020275,
+        "verified": true
+      }
+    },
+    {
+      "file": "engine.log",
+      "line": 41,
+      "record": {
+        "event": "check",
+        "name": "cleanup",
+        "scope": "all enrolled foreign windows on their original desktop; no owned Space remains",
+        "status": "PASS",
+        "uptime": 542.5903854166667
+      }
+    }
+  ],
+  "sourceInference": [
+    "controller.m yellowCycle calls fixture minimize and confirms miniaturized before requesting NP_HIDE_MINIMIZED; actual request proves that condition passed.",
+    "spaces/mod.rs hide_minimized fails in adopt_minimized before get_slot and move_window, so the failed native retire request did not create its parking slot or move this window.",
+    "Fixture minimize and restoration are separate window actions; windowWrites=1 is an attempted engine hide/restore request counter, not a successful move count."
+  ],
+  "separation": "This independent controller does not execute the production R4 Witness roster predicate."
+}

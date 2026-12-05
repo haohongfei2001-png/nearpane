@@ -1,0 +1,2 @@
+Public release: Command '['git', '-C', PosixPath('/private/tmp/nearpane-r4-candidate-a3074b2'), 'ls-remote', '--refs', 'https://github.com/haohongfei2001-png/nearpane.git', 'refs/heads/main', 'refs/pull/40/head']' timed out after 90 seconds
+fatal: unable to access 'https://github.com/haohongfei2001-png/nearpane.git/': Empty reply from server

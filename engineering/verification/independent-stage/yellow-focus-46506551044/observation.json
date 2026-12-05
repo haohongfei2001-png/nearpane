@@ -1,0 +1,422 @@
+{
+  "run": 46506551044,
+  "head": "b88649959b5575dcd46215f2e9cc2cb045b009d0",
+  "environment": {
+    "exactTarget": false,
+    "kernelBuild": "26A434",
+    "sipEnabled": false
+  },
+  "scope": "PAIRED_INVENTORIES_OBSERVED",
+  "actor": "NSRunningApplication.hide / NSRunningApplication.unhide",
+  "rawHide": false,
+  "rawUnhide": false,
+  "sourceReactivated": false,
+  "op14Status": 0,
+  "sourcePark": 16,
+  "ticketDeadline": 216.372573625,
+  "postTicketKeyAppDeliveries": 1,
+  "postTicketKeyReceivers": [
+    53
+  ],
+  "ownerCleanupAttempts": 0,
+  "twoMatchedOwnersAtEveryMeasuredPhase": [
+    {
+      "phase": "visible",
+      "owners": [
+        {
+          "pid": 2526,
+          "birth": 1796071235684263,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 2,
+            "TUINSWindow": 1,
+            "NSMenuBarReplicantWindow": 4
+          }
+        },
+        {
+          "pid": 2536,
+          "birth": 1796071237510137,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 1,
+            "NSMenuBarReplicantWindow": 4,
+            "TUINSWindow": 1,
+            "SPRoundedWindow": 1
+          }
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "owners": [
+        {
+          "pid": 2526,
+          "birth": 1796071235684263,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 2,
+            "TUINSWindow": 1,
+            "NSMenuBarReplicantWindow": 4
+          }
+        },
+        {
+          "pid": 2536,
+          "birth": 1796071237510137,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 1,
+            "NSMenuBarReplicantWindow": 4,
+            "TUINSWindow": 1
+          }
+        }
+      ]
+    },
+    {
+      "phase": "before",
+      "owners": [
+        {
+          "pid": 2526,
+          "birth": 1796071235684263,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 2,
+            "TUINSWindow": 1,
+            "NSMenuBarReplicantWindow": 4
+          }
+        },
+        {
+          "pid": 2536,
+          "birth": 1796071237510137,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 1,
+            "NSMenuBarReplicantWindow": 4,
+            "TUINSWindow": 1
+          }
+        }
+      ]
+    },
+    {
+      "phase": "afterHide",
+      "owners": [
+        {
+          "pid": 2526,
+          "birth": 1796071235684263,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 2,
+            "TUINSWindow": 1,
+            "NSMenuBarReplicantWindow": 4
+          }
+        },
+        {
+          "pid": 2536,
+          "birth": 1796071237510137,
+          "hidden": true,
+          "classes": {
+            "YellowProbeWindow": 1,
+            "NSMenuBarReplicantWindow": 4,
+            "TUINSWindow": 1
+          }
+        }
+      ]
+    },
+    {
+      "phase": "afterHide",
+      "owners": [
+        {
+          "pid": 2526,
+          "birth": 1796071235684263,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 2,
+            "TUINSWindow": 1,
+            "NSMenuBarReplicantWindow": 4
+          }
+        },
+        {
+          "pid": 2536,
+          "birth": 1796071237510137,
+          "hidden": true,
+          "classes": {
+            "YellowProbeWindow": 1,
+            "NSMenuBarReplicantWindow": 4,
+            "TUINSWindow": 1
+          }
+        }
+      ]
+    },
+    {
+      "phase": "afterExternalUnhide",
+      "owners": [
+        {
+          "pid": 2526,
+          "birth": 1796071235684263,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 2,
+            "TUINSWindow": 1,
+            "NSMenuBarReplicantWindow": 4
+          }
+        },
+        {
+          "pid": 2536,
+          "birth": 1796071237510137,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 1,
+            "NSMenuBarReplicantWindow": 4,
+            "TUINSWindow": 1
+          }
+        }
+      ]
+    },
+    {
+      "phase": "afterExternalUnhide",
+      "owners": [
+        {
+          "pid": 2526,
+          "birth": 1796071235684263,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 2,
+            "TUINSWindow": 1,
+            "NSMenuBarReplicantWindow": 4
+          }
+        },
+        {
+          "pid": 2536,
+          "birth": 1796071237510137,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 1,
+            "NSMenuBarReplicantWindow": 4,
+            "TUINSWindow": 1
+          }
+        }
+      ]
+    },
+    {
+      "phase": "afterOriginalTicket",
+      "owners": [
+        {
+          "pid": 2526,
+          "birth": 1796071235684263,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 2,
+            "TUINSWindow": 1,
+            "NSMenuBarReplicantWindow": 4
+          }
+        },
+        {
+          "pid": 2536,
+          "birth": 1796071237510137,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 1,
+            "NSMenuBarReplicantWindow": 4,
+            "TUINSWindow": 1
+          }
+        }
+      ]
+    },
+    {
+      "phase": "returned",
+      "owners": [
+        {
+          "pid": 2526,
+          "birth": 1796071235684263,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 2,
+            "TUINSWindow": 1,
+            "NSMenuBarReplicantWindow": 4
+          }
+        },
+        {
+          "pid": 2536,
+          "birth": 1796071237510137,
+          "hidden": false,
+          "classes": {
+            "YellowProbeWindow": 1,
+            "NSMenuBarReplicantWindow": 4,
+            "TUINSWindow": 1
+          }
+        }
+      ]
+    }
+  ],
+  "exactSameFiveRawBackingRowsBeforeHideAndAfterUnhide": true,
+  "fiveRawFixtureRowsAtNativeMinimization": {
+    "69": {
+      "alpha": 1,
+      "appKit": {
+        "canBecomeKey": false,
+        "canBecomeMain": false,
+        "class": "NSMenuBarReplicantWindow",
+        "hasParent": false,
+        "ignoresMouse": false,
+        "key": false,
+        "level": 0,
+        "listed": false,
+        "main": false,
+        "miniaturized": false,
+        "panel": false,
+        "sheet": false,
+        "style": 0,
+        "visible": false
+      },
+      "frame": [
+        0,
+        0,
+        1024,
+        30
+      ],
+      "layer": 0,
+      "listedOnscreen": false,
+      "number": 69,
+      "onscreenAttribute": null,
+      "sharing": 1,
+      "store": 1
+    },
+    "66": {
+      "alpha": 1,
+      "appKit": {
+        "canBecomeKey": false,
+        "canBecomeMain": false,
+        "class": "NSMenuBarReplicantWindow",
+        "hasParent": false,
+        "ignoresMouse": false,
+        "key": false,
+        "level": 0,
+        "listed": false,
+        "main": false,
+        "miniaturized": false,
+        "panel": false,
+        "sheet": false,
+        "style": 0,
+        "visible": false
+      },
+      "frame": [
+        0,
+        0,
+        1024,
+        30
+      ],
+      "layer": 0,
+      "listedOnscreen": false,
+      "number": 66,
+      "onscreenAttribute": null,
+      "sharing": 1,
+      "store": 1
+    },
+    "65": {
+      "alpha": 1,
+      "appKit": {
+        "canBecomeKey": false,
+        "canBecomeMain": false,
+        "class": "NSMenuBarReplicantWindow",
+        "hasParent": false,
+        "ignoresMouse": false,
+        "key": false,
+        "level": 0,
+        "listed": false,
+        "main": false,
+        "miniaturized": false,
+        "panel": false,
+        "sheet": false,
+        "style": 0,
+        "visible": false
+      },
+      "frame": [
+        0,
+        0,
+        1024,
+        30
+      ],
+      "layer": 0,
+      "listedOnscreen": false,
+      "number": 65,
+      "onscreenAttribute": null,
+      "sharing": 1,
+      "store": 1
+    },
+    "62": {
+      "alpha": 1,
+      "appKit": {
+        "canBecomeKey": false,
+        "canBecomeMain": false,
+        "class": "NSMenuBarReplicantWindow",
+        "hasParent": false,
+        "ignoresMouse": false,
+        "key": false,
+        "level": 0,
+        "listed": false,
+        "main": false,
+        "miniaturized": false,
+        "panel": false,
+        "sheet": false,
+        "style": 0,
+        "visible": false
+      },
+      "frame": [
+        0,
+        0,
+        1024,
+        30
+      ],
+      "layer": 0,
+      "listedOnscreen": false,
+      "number": 62,
+      "onscreenAttribute": null,
+      "sharing": 1,
+      "store": 1
+    },
+    "57": {
+      "alpha": 1,
+      "appKit": {
+        "canBecomeKey": false,
+        "canBecomeMain": false,
+        "class": "TUINSWindow",
+        "hasParent": false,
+        "ignoresMouse": false,
+        "key": false,
+        "level": 0,
+        "listed": true,
+        "main": false,
+        "miniaturized": false,
+        "panel": false,
+        "sheet": false,
+        "style": 32768,
+        "visible": false
+      },
+      "frame": [
+        0,
+        268,
+        500,
+        500
+      ],
+      "layer": 0,
+      "listedOnscreen": false,
+      "number": 57,
+      "onscreenAttribute": null,
+      "sharing": 1,
+      "store": 1
+    }
+  },
+  "allWindowsAndInventoryReturned": true,
+  "originalWindowReturn": true,
+  "children": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "createdDesktopRemoved": true,
+  "generalProcessWideWriteAuthorized": false
+}

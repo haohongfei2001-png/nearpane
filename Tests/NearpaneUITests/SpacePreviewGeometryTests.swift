@@ -68,6 +68,33 @@ import Testing
         #expect(layout.members.map(\.id.number) == [3])
     }
 
+    @Test(arguments: ["left", "right", "top", "bottom", "allEdges"])
+    func sharedCanvasBoundsMemberHitAreaWithoutResizingTheImage(edge: String) throws {
+        let display = DisplayObservation(id: "screen", frame: .init(x: -100, y: -50, width: 400, height: 300),
+            rotationDegrees: 0, backingScale: 2, usable: .init(width: 400, height: 300))
+        let frame: SurfaceRect
+        switch edge {
+        case "left": frame = .init(x: -140, y: 0, width: 100, height: 80)
+        case "right": frame = .init(x: 260, y: 0, width: 100, height: 80)
+        case "top": frame = .init(x: 0, y: -90, width: 100, height: 80)
+        case "bottom": frame = .init(x: 0, y: 220, width: 100, height: 80)
+        default: frame = .init(x: -140, y: -90, width: 480, height: 380)
+        }
+        let layout = SpacePreviewGroupLayout(windows: [member(3, frame: frame, display: display, rank: 0)],
+            display: display, size: CGSize(width: 200, height: 150))
+        let projected = try #require(layout.members.first)
+        let viewport = CGRect(x: 0, y: 0, width: 200, height: 150)
+        #expect(viewport.contains(projected.visibleFrame))
+        #expect(projected.visibleFrame == projected.frame.intersection(viewport))
+        // Observed logical bounds can round-trip through normalized metadata;
+        // compare the unchanged half-scale image with the projection tolerance.
+        #expect(abs(projected.frame.width - frame.width / 2) < 0.0001)
+        #expect(abs(projected.frame.height - frame.height / 2) < 0.0001)
+        #expect(projected.pictureOrigin.x == projected.frame.minX - projected.visibleFrame.minX)
+        #expect(projected.pictureOrigin.y == projected.frame.minY - projected.visibleFrame.minY)
+        #expect(projected.pictureOrigin.x <= 0 && projected.pictureOrigin.y <= 0)
+    }
+
     @Test func fullDisplayProjectionPreservesTheReservedStripAndRelativeWindowSizes() throws {
         let projection = SpacePreviewGeometry(displayFrame: .init(width: 1920, height: 1080),
                                                size: CGSize(width: 224, height: 126))

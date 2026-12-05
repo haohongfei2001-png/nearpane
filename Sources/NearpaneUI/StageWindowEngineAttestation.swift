@@ -7,10 +7,18 @@ import NearpaneWindowEngine
 
 /// The shipped code can pin a physical receipt ID and independent signing key before the final Host is
 /// signed. The detached physical result can then refer to its actual runtime cdhash without self-reference.
-enum StageWindowEngineAttestation {
-    struct Pin { let evidence: UUID, publicKeyDER: Data }
+package enum StageWindowEngineAttestation {
+    struct Pin {
+        let evidence: UUID, publicKeyDER: Data
+        var release: StageR4ReleaseAuthority?
+    }
+    static var releasePins: [Pin] {
+        guard let info = Bundle.main.infoDictionary, let authority = StageR4ReleaseAuthority(metadata: info) else { return [] }
+        return [Pin(evidence: authority.evidence, publicKeyDER: authority.publicKeyDER, release: authority)]
+    }
     struct Envelope: Codable { let version: Int, payload, signature: Data }
     static func verify(_ data: Data, pin: Pin) -> StageEngineQualification? {
+        if let authority = pin.release { return authority.verify(data) }
         guard data.count <= 98_304, let envelope = try? JSONDecoder().decode(Envelope.self,from:data),
               envelope.version == 1, envelope.payload.count <= 65_536,
               let key = try? P256.Signing.PublicKey(derRepresentation:pin.publicKeyDER),
@@ -23,7 +31,7 @@ enum StageWindowEngineAttestation {
     static func read(_ pin: Pin, profile: URL) -> StageEngineQualification? {
         let url = profile.appendingPathComponent("StageEngineEvidence").appendingPathComponent(pin.evidence.uuidString + ".json")
         guard (try? ProfileLease.checkPath(url)) != nil else { return nil }
-        let fd = open(url.path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC)
+        let fd = open(url.path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK)
         guard fd >= 0 else { return nil }
         let file = FileHandle(fileDescriptor:fd,closeOnDealloc:true)
         var info = stat()
@@ -62,6 +70,17 @@ enum StageWindowEngineAttestation {
         if measured("permission-post-event", { CGPreflightPostEventAccess() }) { permissions.insert(.postEvent) }
         if measured("permission-screen-capture", { CGPreflightScreenCaptureAccess() }) { permissions.insert(.screenCapture) }
         return permissions
+    }
+
+    /// Sample the same environment used for normal admission, without opening a profile or a worker.
+    @MainActor package static func measuredReleaseEnvironment() async throws -> StageEngineEnvironment {
+        guard PublicReleasePreset.isR4, !IndependentStagePolicy.candidateRequested, releasePins.count == 1,
+              Bundle.main.bundleURL.resolvingSymlinksInPath().path == "/Applications/Nearpane.app" else {
+            throw StageSwitchError.unavailable
+        }
+        let snapshot = try await NativeDesktopProvider.packaged(fixtureWindows: { [] }).snapshot()
+        guard let environment = installedEnvironment(snapshot) else { throw StageSwitchError.incomplete }
+        return environment
     }
 
     @MainActor static func installedEnvironment(_ snapshot: DesktopSnapshot) -> StageEngineEnvironment? {

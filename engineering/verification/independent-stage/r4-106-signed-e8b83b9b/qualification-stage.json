@@ -1,0 +1,26 @@
+{
+  "candidateProfile": "/private/tmp/nearpane-106-physical-profile-e8b83b9b/first",
+  "evidenceID": "59427622-A0A0-86BB-8EAE-E18996C144FB",
+  "hostCDHash": "b65d08015d65b8e099d978b080eaf06adabcf8f7",
+  "hostWorkerSession": "NOT_RUN",
+  "installedWorkerProtocol": "Spaces worker protocol: PASS (sizes, correlation, installed profile and Spaces-only boundary)\nRelease host: 0.1.0 (106)",
+  "moduleArchiveSHA256": "2c46fcdf153574a50b9638d9788a48583d58a559c3ed6cd9f977686d98e4f932",
+  "qualificationGranted": false,
+  "signedHostABIProbe": {
+    "abi": 1,
+    "closed": true,
+    "engines": [
+      {
+        "backend": "corner",
+        "unqualifiedWriteRefused": true
+      },
+      {
+        "backend": "spaces",
+        "unqualifiedWriteRefused": true
+      }
+    ]
+  },
+  "status": "FIXTURE_STAGED",
+  "workerCDHash": "ddfad00fd55646082cd774197413d2093ec45389",
+  "workerSHA256": "0dec3f32620d1417b36ef004095b1f4aa451a418d6c13dc4d62de46a05e2bbc3"
+}

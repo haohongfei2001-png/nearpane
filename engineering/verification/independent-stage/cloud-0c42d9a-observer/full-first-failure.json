@@ -1,0 +1,1456 @@
+{
+  "schema": 1,
+  "revision": "0c42d9ad2d2795b6e2992d136957c8ef0921e781",
+  "qualificationGranted": false,
+  "sourceTrace": "full-product.stderr.log.gz",
+  "directTrace": [
+    {
+      "line": 2500,
+      "record": {
+        "epoch": 1,
+        "event": "spacesHostLifecycle",
+        "intent": "80CEA127-4DC1-4D1D-85E9-47A0E5B53A35",
+        "operation": 3,
+        "phase": "worker-request-enter",
+        "requestedPriority": 25,
+        "requestStartUptime": 1836.5173055833334,
+        "timeoutMilliseconds": 2000,
+        "uptime": 1836.5174905833335
+      }
+    },
+    {
+      "line": 2503,
+      "record": {
+        "cancelled": false,
+        "completedPollCount": 8,
+        "detail": 224,
+        "durationMS": 66.90220833343119,
+        "epoch": 1,
+        "event": "spacesHostLifecycle",
+        "flags": 174,
+        "intent": "80CEA127-4DC1-4D1D-85E9-47A0E5B53A35",
+        "maxPollQueueMS": 0.025166666773657198,
+        "operation": 3,
+        "owned": 2,
+        "phase": "worker-request-exit",
+        "pollCount": 8,
+        "pollPriorities": [
+          25
+        ],
+        "requestedPriority": 25,
+        "requestStartUptime": 1836.5173055833334,
+        "returnPriority": 25,
+        "status": 0,
+        "step": "complete",
+        "terminalReceipt": true,
+        "uptime": 1836.5843248750002,
+        "waitPriorities": [
+          25
+        ]
+      }
+    },
+    {
+      "line": 2504,
+      "record": {
+        "epoch": 1,
+        "event": "spacesHostLifecycle",
+        "intent": "80CEA127-4DC1-4D1D-85E9-47A0E5B53A35",
+        "operation": 2,
+        "phase": "worker-request-enter",
+        "requestedPriority": 25,
+        "requestStartUptime": 1836.5855639583335,
+        "timeoutMilliseconds": 2000,
+        "uptime": 1836.5858077500002
+      }
+    },
+    {
+      "line": 2507,
+      "record": {
+        "cancelled": false,
+        "completedPollCount": 2,
+        "detail": 200,
+        "durationMS": 19.272874999842315,
+        "epoch": 1,
+        "event": "spacesHostLifecycle",
+        "flags": 174,
+        "intent": "80CEA127-4DC1-4D1D-85E9-47A0E5B53A35",
+        "maxPollQueueMS": 0.022041666852601338,
+        "operation": 2,
+        "owned": 2,
+        "phase": "worker-request-exit",
+        "pollCount": 2,
+        "pollPriorities": [
+          25
+        ],
+        "requestedPriority": 25,
+        "requestStartUptime": 1836.5855639583335,
+        "returnPriority": 25,
+        "status": 0,
+        "step": "complete",
+        "terminalReceipt": true,
+        "uptime": 1836.6049505416668,
+        "waitPriorities": [
+          25
+        ]
+      }
+    },
+    {
+      "line": 2522,
+      "record": {
+        "bindingMS": 0.8276250000562868,
+        "closingDirectoryMS": 19.082958333228817,
+        "closingRosterMetrics": {
+          "candidateCount": 1,
+          "candidateEnumerationCompleted": true,
+          "explicitNonordinaryCount": 0,
+          "nestedInPhaseDurations": true,
+          "retainedCount": 1,
+          "roleReadCount": 0,
+          "roleReadMaxMS": 0,
+          "roleReadTotalMS": 0,
+          "roleTimingIncludesTaskQueueAndActorResume": true
+        },
+        "durationMS": 74.74695833320766,
+        "event": "independentStageProduct",
+        "focusLocal": true,
+        "focusPID": 59284,
+        "focusWindow": 54,
+        "foreignFocus": false,
+        "managed": 3,
+        "openingDirectoryMS": 27.468166666494653,
+        "openingRosterMetrics": {
+          "candidateCount": 1,
+          "candidateEnumerationCompleted": true,
+          "explicitNonordinaryCount": 0,
+          "nestedInPhaseDurations": true,
+          "retainedCount": 1,
+          "roleReadCount": 0,
+          "roleReadMaxMS": 0,
+          "roleReadTotalMS": 0,
+          "roleTimingIncludesTaskQueueAndActorResume": true
+        },
+        "phase": "witness-read-completed",
+        "physicalWindowsMS": 27.37279166672124,
+        "roster": 1,
+        "sequence": 109,
+        "unchangedPermitTiming": {
+          "availabilityPhaseIncludesRejectionFacts": true,
+          "count": 12,
+          "maxMS": 5.798208333317234,
+          "nestedInPhaseDurations": true,
+          "phaseDurationsNestedInPermit": true,
+          "phases": {
+            "ordinary/accessibility": {
+              "count": 12,
+              "maxMS": 0.006458333245973336,
+              "totalMS": 0.025291666361226817
+            },
+            "ordinary/availability": {
+              "count": 12,
+              "maxMS": 0.1311666667334066,
+              "totalMS": 1.2333750003108435
+            },
+            "ordinary/backend-owner": {
+              "count": 12,
+              "maxMS": 0.00037500012695090845,
+              "totalMS": 0.002375000121901394
+            },
+            "ordinary/corner-permissions": {
+              "count": 12,
+              "maxMS": 0.000374999899577233,
+              "totalMS": 0.0015833329598535784
+            },
+            "ordinary/generation": {
+              "count": 12,
+              "maxMS": 0.0006250002115848474,
+              "totalMS": 0.004208333621136262
+            },
+            "ordinary/native-stage-manager": {
+              "count": 12,
+              "maxMS": 0.09729166663419164,
+              "totalMS": 0.3802499998073472
+            },
+            "ordinary/session": {
+              "count": 12,
+              "maxMS": 5.533708333359755,
+              "totalMS": 8.124583333938062
+            }
+          },
+          "totalMS": 9.872291666624733
+        },
+        "uptime": 1836.680695125,
+        "windows": 3
+      }
+    },
+    {
+      "line": 2534,
+      "record": {
+        "bindingMS": 0.5744583334035269,
+        "closingDirectoryMS": 18.847958333481074,
+        "closingRosterMetrics": {
+          "candidateCount": 1,
+          "candidateEnumerationCompleted": true,
+          "explicitNonordinaryCount": 0,
+          "nestedInPhaseDurations": true,
+          "retainedCount": 1,
+          "roleReadCount": 0,
+          "roleReadMaxMS": 0,
+          "roleReadTotalMS": 0,
+          "roleTimingIncludesTaskQueueAndActorResume": true
+        },
+        "durationMS": 54.02674999982082,
+        "event": "independentStageProduct",
+        "focusLocal": true,
+        "focusPID": 59284,
+        "focusWindow": 54,
+        "foreignFocus": false,
+        "managed": 3,
+        "openingDirectoryMS": 19.16095833325926,
+        "openingRosterMetrics": {
+          "candidateCount": 1,
+          "candidateEnumerationCompleted": true,
+          "explicitNonordinaryCount": 0,
+          "nestedInPhaseDurations": true,
+          "retainedCount": 1,
+          "roleReadCount": 0,
+          "roleReadMaxMS": 0,
+          "roleReadTotalMS": 0,
+          "roleTimingIncludesTaskQueueAndActorResume": true
+        },
+        "phase": "witness-read-completed",
+        "physicalWindowsMS": 15.447958333197676,
+        "roster": 1,
+        "sequence": 110,
+        "unchangedPermitTiming": {
+          "availabilityPhaseIncludesRejectionFacts": true,
+          "count": 12,
+          "maxMS": 0.7818333333489136,
+          "nestedInPhaseDurations": true,
+          "phaseDurationsNestedInPermit": true,
+          "phases": {
+            "ordinary/accessibility": {
+              "count": 12,
+              "maxMS": 0.0026666666599339806,
+              "totalMS": 0.01937500064741471
+            },
+            "ordinary/availability": {
+              "count": 12,
+              "maxMS": 0.3198749998318817,
+              "totalMS": 1.5641249997315754
+            },
+            "ordinary/backend-owner": {
+              "count": 12,
+              "maxMS": 0.000374999899577233,
+              "totalMS": 0.0027083333407063037
+            },
+            "ordinary/corner-permissions": {
+              "count": 12,
+              "maxMS": 0.00012500004231696948,
+              "totalMS": 0.0010000001111620804
+            },
+            "ordinary/generation": {
+              "count": 12,
+              "maxMS": 0.0007083333457558183,
+              "totalMS": 0.004041666215925943
+            },
+            "ordinary/native-stage-manager": {
+              "count": 12,
+              "maxMS": 0.030666666589240776,
+              "totalMS": 0.21341666729313147
+            },
+            "ordinary/session": {
+              "count": 12,
+              "maxMS": 0.42829166659430484,
+              "totalMS": 2.535458333341012
+            }
+          },
+          "totalMS": 4.444833333536735
+        },
+        "uptime": 1836.7360285416669,
+        "windows": 3
+      }
+    },
+    {
+      "line": 2549,
+      "record": {
+        "bindingMS": 1.0508749999189604,
+        "closingDirectoryMS": 30.538708333324394,
+        "closingRosterMetrics": {
+          "candidateCount": 1,
+          "candidateEnumerationCompleted": true,
+          "explicitNonordinaryCount": 0,
+          "nestedInPhaseDurations": true,
+          "retainedCount": 1,
+          "roleReadCount": 0,
+          "roleReadMaxMS": 0,
+          "roleReadTotalMS": 0,
+          "roleTimingIncludesTaskQueueAndActorResume": true
+        },
+        "durationMS": 84.94241666653579,
+        "event": "independentStageProduct",
+        "focusLocal": true,
+        "focusPID": 59284,
+        "focusWindow": 54,
+        "foreignFocus": false,
+        "managed": 3,
+        "openingDirectoryMS": 26.672666666627265,
+        "openingRosterMetrics": {
+          "candidateCount": 1,
+          "candidateEnumerationCompleted": true,
+          "explicitNonordinaryCount": 0,
+          "nestedInPhaseDurations": true,
+          "retainedCount": 1,
+          "roleReadCount": 0,
+          "roleReadMaxMS": 0,
+          "roleReadTotalMS": 0,
+          "roleTimingIncludesTaskQueueAndActorResume": true
+        },
+        "phase": "witness-read-completed",
+        "physicalWindowsMS": 26.684916666681602,
+        "roster": 1,
+        "sequence": 111,
+        "unchangedPermitTiming": {
+          "availabilityPhaseIncludesRejectionFacts": true,
+          "count": 12,
+          "maxMS": 1.331083333298011,
+          "nestedInPhaseDurations": true,
+          "phaseDurationsNestedInPermit": true,
+          "phases": {
+            "ordinary/accessibility": {
+              "count": 12,
+              "maxMS": 0.008041666660574265,
+              "totalMS": 0.045458333943315665
+            },
+            "ordinary/availability": {
+              "count": 12,
+              "maxMS": 0.3068749999783904,
+              "totalMS": 1.97008333316262
+            },
+            "ordinary/backend-owner": {
+              "count": 12,
+              "maxMS": 0.0005416668500402011,
+              "totalMS": 0.003208333737347857
+            },
+            "ordinary/corner-permissions": {
+              "count": 12,
+              "maxMS": 0.0003333334461785853,
+              "totalMS": 0.002125000492014806
+            },
+            "ordinary/generation": {
+              "count": 12,
+              "maxMS": 0.0010833332453330513,
+              "totalMS": 0.007083332775437157
+            },
+            "ordinary/native-stage-manager": {
+              "count": 12,
+              "maxMS": 0.08933333333516202,
+              "totalMS": 0.4778333332069451
+            },
+            "ordinary/session": {
+              "count": 12,
+              "maxMS": 1.1687500000334694,
+              "totalMS": 4.891916667247642
+            }
+          },
+          "totalMS": 7.521499999711523
+        },
+        "uptime": 1836.8238503333334,
+        "windows": 3
+      }
+    },
+    {
+      "line": 2564,
+      "record": {
+        "bindingMS": 0.6489166664778168,
+        "closingDirectoryMS": 29.1463333333013,
+        "closingRosterMetrics": {
+          "candidateCount": 1,
+          "candidateEnumerationCompleted": true,
+          "explicitNonordinaryCount": 0,
+          "nestedInPhaseDurations": true,
+          "retainedCount": 1,
+          "roleReadCount": 0,
+          "roleReadMaxMS": 0,
+          "roleReadTotalMS": 0,
+          "roleTimingIncludesTaskQueueAndActorResume": true
+        },
+        "durationMS": 70.19304166647089,
+        "event": "independentStageProduct",
+        "focusLocal": true,
+        "focusPID": 59284,
+        "focusWindow": 54,
+        "foreignFocus": false,
+        "managed": 3,
+        "openingDirectoryMS": 20.910083333319562,
+        "openingRosterMetrics": {
+          "candidateCount": 1,
+          "candidateEnumerationCompleted": true,
+          "explicitNonordinaryCount": 0,
+          "nestedInPhaseDurations": true,
+          "retainedCount": 1,
+          "roleReadCount": 0,
+          "roleReadMaxMS": 0,
+          "roleReadTotalMS": 0,
+          "roleTimingIncludesTaskQueueAndActorResume": true
+        },
+        "phase": "witness-read-completed",
+        "physicalWindowsMS": 19.498916666861987,
+        "roster": 1,
+        "sequence": 112,
+        "unchangedPermitTiming": {
+          "availabilityPhaseIncludesRejectionFacts": true,
+          "count": 12,
+          "maxMS": 0.9942500000761356,
+          "nestedInPhaseDurations": true,
+          "phaseDurationsNestedInPermit": true,
+          "phases": {
+            "ordinary/accessibility": {
+              "count": 12,
+              "maxMS": 0.00916666658667964,
+              "totalMS": 0.027874999432242475
+            },
+            "ordinary/availability": {
+              "count": 12,
+              "maxMS": 0.307083333382252,
+              "totalMS": 1.6489583329075685
+            },
+            "ordinary/backend-owner": {
+              "count": 12,
+              "maxMS": 0.0005416666226665257,
+              "totalMS": 0.0029583334253402427
+            },
+            "ordinary/corner-permissions": {
+              "count": 12,
+              "maxMS": 0.0002499998572602635,
+              "totalMS": 0.0016666665487719001
+            },
+            "ordinary/generation": {
+              "count": 12,
+              "maxMS": 0.005041666781835374,
+              "totalMS": 0.010250000286760041
+            },
+            "ordinary/native-stage-manager": {
+              "count": 12,
+              "maxMS": 0.09495833342043625,
+              "totalMS": 0.33354166703247756
+            },
+            "ordinary/session": {
+              "count": 12,
+              "maxMS": 0.5707499999516585,
+              "totalMS": 2.884124999582127
+            }
+          },
+          "totalMS": 5.0007500001356675
+        },
+        "uptime": 1836.899024,
+        "windows": 3
+      }
+    },
+    {
+      "line": 2565,
+      "record": {
+        "drained": true,
+        "durationMS": 72.58504166679813,
+        "epoch": "ABD0B3F5-D0BB-48F6-B6E6-A4056F07692A",
+        "event": "independentStageProduct",
+        "phase": "metadata-scope-ended",
+        "purpose": "witness",
+        "scope": "C285F2C2-155A-4255-9CFB-81FA4E829945",
+        "uptime": 1836.8992590416667
+      }
+    },
+    {
+      "line": 2566,
+      "record": {
+        "epoch": "ABD0B3F5-D0BB-48F6-B6E6-A4056F07692A",
+        "event": "independentStageProduct",
+        "pendingProducer": false,
+        "pendingPublisher": false,
+        "phase": "metadata-scope-reserved",
+        "purpose": "witness",
+        "queuedMS": 0.3883750000568398,
+        "scope": "0557A7F9-04F2-4FD5-9AB2-E5790703E0A5",
+        "uptime": 1836.9016144166667
+      }
+    },
+    {
+      "line": 2567,
+      "record": {
+        "durationMS": 0.7753750001029402,
+        "epoch": "ABD0B3F5-D0BB-48F6-B6E6-A4056F07692A",
+        "event": "independentStageProduct",
+        "pendingProducer": false,
+        "pendingPublisher": false,
+        "phase": "metadata-scope-drained",
+        "purpose": "witness",
+        "scope": "0557A7F9-04F2-4FD5-9AB2-E5790703E0A5",
+        "uptime": 1836.90199475
+      }
+    },
+    {
+      "line": 2568,
+      "record": {
+        "auditCreationMS": 0.0005416666226665257,
+        "creatorKind": "metadata-owner",
+        "creatorPriority": 25,
+        "dispatching": true,
+        "event": "independentStageProduct",
+        "metadataAdmittedUptime": 1836.9023592916667,
+        "phase": "desktop-read-task-created",
+        "preTaskCreationMS": 0.14291666684584925,
+        "readCallStartedUptime": 1836.9023585833334,
+        "readSession": "4B705E28-6285-4F58-A1B0-08B9C3852C8A",
+        "requestConstructionMS": 0.0004583334884955548,
+        "requestRevision": 252,
+        "sessionAvailabilityMS": 0.13433333333523478,
+        "taskCreatedUptime": 1836.9025015000002,
+        "uptime": 1836.9025785416668
+      }
+    },
+    {
+      "line": 2569,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "desktop-read-task-started",
+        "readSession": "4B705E28-6285-4F58-A1B0-08B9C3852C8A",
+        "requestRevision": 252,
+        "taskCreatedUptime": 1836.9025015000002,
+        "taskPriority": 25,
+        "taskStartedUptime": 1836.9026550833335,
+        "uptime": 1836.9027245416669
+      }
+    },
+    {
+      "line": 2570,
+      "record": {
+        "dispatchAvailable": true,
+        "event": "independentStageProduct",
+        "needsInitialObservation": true,
+        "pending": 0,
+        "phase": "navigation-submit",
+        "running": true,
+        "selection": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "uptime": 1836.9170345416667
+      }
+    },
+    {
+      "line": 2571,
+      "record": {
+        "event": "independentStageProduct",
+        "job": "09AFA5ED-E837-4597-A2C0-0DB4D7EE9377",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1836.9172435
+      }
+    },
+    {
+      "line": 2572,
+      "record": {
+        "completed": true,
+        "durationMS": 22.964875000070606,
+        "event": "independentStageProduct",
+        "groupProjectionMS": 0.2555416667746613,
+        "incompleteCatalog": {
+          "catalogCensus": {
+            "first": {
+              "acceptedWindows": 19,
+              "eligibleSurfaceRows": 26,
+              "expandedRows": 39,
+              "ownerRejectedRows": 7,
+              "ownersAccepted": 3,
+              "ownersChecked": 7,
+              "ownersExcludedBundle": 0,
+              "ownersMissingBundle": 0,
+              "ownersNotRegular": 4,
+              "ownersUnavailable": 0,
+              "parentExcludedRows": 0,
+              "publicRows": 35
+            },
+            "second": {
+              "acceptedWindows": 0,
+              "eligibleSurfaceRows": 26,
+              "expandedRows": 39,
+              "ownerRejectedRows": 26,
+              "ownersAccepted": 0,
+              "ownersChecked": 7,
+              "ownersExcludedBundle": 0,
+              "ownersMissingBundle": 0,
+              "ownersNotRegular": 0,
+              "ownersUnavailable": 7,
+              "parentExcludedRows": 0,
+              "publicRows": 35
+            }
+          },
+          "catalogComplete": false,
+          "catalogIssueCount": 1,
+          "catalogIssues": [
+            "windowRosterChanged"
+          ],
+          "catalogIssuesTruncated": false
+        },
+        "nativeAgeOnReturnMS": 21.556208333322502,
+        "nativeBeganUptime": 1836.9033105,
+        "nativeBeginAfterRequestMS": 0.43337500005691254,
+        "nativeDurationMS": 21.01404166660359,
+        "nativeEndedUptime": 1836.9243245416667,
+        "nativeEndToReturnMS": 0.5421666667189129,
+        "observeDirectoryMS": 0.006666666877208627,
+        "phase": "desktop-read-task-exit",
+        "readerAwaitMS": 21.989583333379414,
+        "readerAwaitStartedUptime": 1836.902877125,
+        "readerReturnedUptime": 1836.9248667083334,
+        "readSession": "4B705E28-6285-4F58-A1B0-08B9C3852C8A",
+        "receivedReply": true,
+        "remainingProcessingMS": 0.7130833330393216,
+        "requestRevision": 252,
+        "sidebarHistoryMS": 0,
+        "step": "complete",
+        "taskCreatedUptime": 1836.9025015000002,
+        "taskPriority": 25,
+        "taskQueueMS": 0.1535833332582115,
+        "taskStartedUptime": 1836.9026550833335,
+        "uptime": 1836.9257127916667
+      }
+    },
+    {
+      "line": 2573,
+      "record": {
+        "boundaryDate": 1795948588.1765919,
+        "boundaryRevision": 251,
+        "boundaryUptime": 1836.9023557500002,
+        "cancelled": false,
+        "completed": true,
+        "durationMS": 28.92979166654186,
+        "epochMatches": true,
+        "event": "independentStageProduct",
+        "freshReadMS": 28.92654166680586,
+        "freshRequestedUptime": 1836.9023573333334,
+        "hadPrior": false,
+        "pendingRead": false,
+        "phase": "after-action-directory-read",
+        "priorWaitMS": 0,
+        "receivedRevision": 252,
+        "reusedPrior": false,
+        "revision": 252,
+        "step": "complete",
+        "uptime": 1836.9314177916667
+      }
+    },
+    {
+      "line": 2574,
+      "record": {
+        "bindings": 3,
+        "claims": 2,
+        "durationMS": 29.493291666540244,
+        "event": "independentStageProduct",
+        "expectedDisplay": "2109FE05-700B-4D86-963C-08B091DE5E60",
+        "expectedSession": "4B705E28-6285-4F58-A1B0-08B9C3852C8A",
+        "expectedSpace": "8461DF1D-942B-3910-BAE6-BF193C1CFC8A",
+        "openingRosterMetrics": {
+          "candidateCount": 0,
+          "candidateEnumerationCompleted": false,
+          "explicitNonordinaryCount": 0,
+          "nestedInPhaseDurations": true,
+          "retainedCount": 0,
+          "roleReadCount": 0,
+          "roleReadMaxMS": 0,
+          "roleReadTotalMS": 0,
+          "roleTimingIncludesTaskQueueAndActorResume": true
+        },
+        "phase": "witness-read-rejected",
+        "pid": 0,
+        "rosterRejection": {
+          "reason": "catalog-complete",
+          "stage": "home-catalog"
+        },
+        "rosterSnapshot": {
+          "catalogCensus": {
+            "first": {
+              "acceptedWindows": 19,
+              "eligibleSurfaceRows": 26,
+              "expandedRows": 39,
+              "ownerRejectedRows": 7,
+              "ownersAccepted": 3,
+              "ownersChecked": 7,
+              "ownersExcludedBundle": 0,
+              "ownersMissingBundle": 0,
+              "ownersNotRegular": 4,
+              "ownersUnavailable": 0,
+              "parentExcludedRows": 0,
+              "publicRows": 35
+            },
+            "second": {
+              "acceptedWindows": 0,
+              "eligibleSurfaceRows": 26,
+              "expandedRows": 39,
+              "ownerRejectedRows": 26,
+              "ownersAccepted": 0,
+              "ownersChecked": 7,
+              "ownersExcludedBundle": 0,
+              "ownersMissingBundle": 0,
+              "ownersNotRegular": 0,
+              "ownersUnavailable": 7,
+              "parentExcludedRows": 0,
+              "publicRows": 35
+            }
+          },
+          "catalogComplete": "false",
+          "catalogIssueCount": 1,
+          "catalogIssues": [
+            "windowRosterChanged"
+          ],
+          "catalogIssuesTruncated": false,
+          "displayCount": 1,
+          "displayPresent": true,
+          "freshness": "fresh",
+          "matchingScopeCount": 1,
+          "nativeBeganUptime": 1836.9033105,
+          "nativeEndedUptime": 1836.9243245416667,
+          "population": "workWindows",
+          "revision": 252,
+          "sampledFrom": 1795948588.177547,
+          "sampledTo": 1795948588.198456,
+          "scopeCount": 1,
+          "scopeFactsTruncated": false,
+          "scopes": [
+            {
+              "recordCount": 2,
+              "records": [
+                {
+                  "current": false,
+                  "fullscreenUUID": "unavailable",
+                  "id": "1",
+                  "ordinaryUUID": "unavailable"
+                },
+                {
+                  "current": true,
+                  "fullscreenUUID": "unavailable",
+                  "id": "12",
+                  "ordinaryUUID": "8461DF1D-942B-3910-BAE6-BF193C1CFC8A"
+                }
+              ]
+            }
+          ],
+          "separateSpaces": "true",
+          "session": "4B705E28-6285-4F58-A1B0-08B9C3852C8A",
+          "spaces": "observed",
+          "stageManagerEnabled": "false",
+          "topologyConsistent": true,
+          "windowCount": 0,
+          "windowLimitReached": false
+        },
+        "sequence": 112,
+        "step": "opening-roster",
+        "unchangedPermitTiming": {
+          "availabilityPhaseIncludesRejectionFacts": true,
+          "count": 0,
+          "maxMS": 0,
+          "nestedInPhaseDurations": true,
+          "phaseDurationsNestedInPermit": true,
+          "phases": {},
+          "totalMS": 0
+        },
+        "uptime": 1836.9316693333335,
+        "window": 0
+      }
+    },
+    {
+      "line": 2575,
+      "record": {
+        "drained": true,
+        "durationMS": 30.649916666789068,
+        "epoch": "ABD0B3F5-D0BB-48F6-B6E6-A4056F07692A",
+        "event": "independentStageProduct",
+        "phase": "metadata-scope-ended",
+        "purpose": "witness",
+        "scope": "0557A7F9-04F2-4FD5-9AB2-E5790703E0A5",
+        "uptime": 1836.9318733750001
+      }
+    },
+    {
+      "line": 2576,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "尚未核对完整的窗口组状态。",
+        "uptime": 1836.9331917083334
+      }
+    },
+    {
+      "line": 2577,
+      "record": {
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "2C78EC29-D818-469C-94F0-145F35A5896E",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1836.9333042500002
+      }
+    },
+    {
+      "line": 2578,
+      "record": {
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "ED3F7B20-BCE0-4C92-98D6-A4D57E8D78E9",
+        "event": "independentStageProduct",
+        "job": "09AFA5ED-E837-4597-A2C0-0DB4D7EE9377",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1836.9334364583335,
+        "userActivity": true
+      }
+    },
+    {
+      "line": 2580,
+      "record": {
+        "eligibleBeforeAccept": true,
+        "event": "independentStageProduct",
+        "evidence": "signedDockAXListWithoutMC",
+        "phase": "dispatch-dock-confirmation-read",
+        "readEnd": 1836.9349913333335,
+        "readStart": 1836.9336393750002,
+        "requestMilliseconds": 6.018458333301169,
+        "sameGeneration": true,
+        "uptime": 1836.9396484166668,
+        "visibility": "ordinary"
+      }
+    },
+    {
+      "line": 2581,
+      "record": {
+        "confirmed": true,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "event": "independentStageProduct",
+        "phase": "navigation-system-confirmation",
+        "sameEpoch": true,
+        "uptime": 1836.9401769166668
+      }
+    },
+    {
+      "line": 2582,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-failed",
+        "reason": "窗口或焦点已变化，本次切换已停止。",
+        "uptime": 1836.9404613333334
+      }
+    },
+    {
+      "line": 2583,
+      "record": {
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "09AFA5ED-E837-4597-A2C0-0DB4D7EE9377",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1836.9409375833334
+      }
+    },
+    {
+      "line": 2587,
+      "record": {
+        "completed": true,
+        "durationMS": 27.448249999906693,
+        "event": "independentStageProduct",
+        "groupProjectionMS": 0.47945833330231835,
+        "nativeAgeOnReturnMS": 24.24750000000131,
+        "nativeBeganUptime": 1836.9773496666667,
+        "nativeBeginAfterRequestMS": 0.540583333304312,
+        "nativeDurationMS": 23.787416666664285,
+        "nativeEndedUptime": 1837.0011370833333,
+        "nativeEndToReturnMS": 0.46008333333702467,
+        "observeDirectoryMS": 0.006541666834891657,
+        "phase": "desktop-read-task-exit",
+        "readerAwaitMS": 24.78808333330562,
+        "readerAwaitStartedUptime": 1836.9768090833334,
+        "readerReturnedUptime": 1837.0015971666667,
+        "readSession": "4B705E28-6285-4F58-A1B0-08B9C3852C8A",
+        "receivedReply": true,
+        "remainingProcessingMS": 2.1741666664638615,
+        "requestRevision": 253,
+        "sidebarHistoryMS": 0,
+        "step": "complete",
+        "taskCreatedUptime": 1836.9735835000001,
+        "taskPriority": 17,
+        "taskQueueMS": 2.908958333364353,
+        "taskStartedUptime": 1836.9764924583335,
+        "uptime": 1837.0040262083335
+      }
+    },
+    {
+      "line": 2589,
+      "record": {
+        "catalogComplete": true,
+        "dispatching": false,
+        "epoch": "ABD0B3F5-D0BB-48F6-B6E6-A4056F07692A",
+        "event": "independentStageProduct",
+        "nativeBeganUptime": 1836.9773496666667,
+        "nativeEndedUptime": 1837.0011370833333,
+        "nativeFreshAtPublication": true,
+        "navigationEpoch": "ED3F7B20-BCE0-4C92-98D6-A4D57E8D78E9",
+        "observer": "B7B116CB-716F-45A0-95F5-7142F98D9AE0",
+        "phase": "desktop-observer-published",
+        "publicationUptime": 1837.0155401666668,
+        "snapshotPresent": true,
+        "snapshotRevision": 253,
+        "snapshotSession": "4B705E28-6285-4F58-A1B0-08B9C3852C8A",
+        "uptime": 1837.0156404166669,
+        "wallSampledToAgeMS": 14.50192928314209
+      }
+    },
+    {
+      "line": 2618,
+      "record": {
+        "creatorPriority": 17,
+        "currentRequest": true,
+        "deliveryAgeMilliseconds": 19.820583333284958,
+        "event": "independentStageProduct",
+        "evidence": "signedDockAXListWithoutMC",
+        "generation": "CD5583F2-3624-496D-BE88-FD22AA186EB6",
+        "hostPresent": true,
+        "nativeQueueSubmittedBeforeDeliveryTask": true,
+        "phase": "dispatch-dock-poll-completed",
+        "readEnd": 1837.0167380416667,
+        "readStart": 1837.0153582916669,
+        "requestID": "0E0ECB6A-7626-414B-920F-38FA7B8CE458",
+        "requestStart": 1837.0151492083335,
+        "sameGeneration": true,
+        "taskPriority": 17,
+        "uptime": 1837.0366613750002,
+        "visibility": "ordinary"
+      }
+    },
+    {
+      "line": 2621,
+      "record": {
+        "epoch": 2,
+        "event": "spacesHostLifecycle",
+        "intent": "CD0C3F34-ACFE-4B96-BECC-B7C62E603819",
+        "operation": 13,
+        "phase": "worker-request-enter",
+        "requestedPriority": 21,
+        "requestStartUptime": 1837.0372585833334,
+        "timeoutMilliseconds": 9000,
+        "uptime": 1837.0376767083335
+      }
+    },
+    {
+      "line": 2626,
+      "record": {
+        "catalogComplete": false,
+        "dispatching": false,
+        "epoch": "ABD0B3F5-D0BB-48F6-B6E6-A4056F07692A",
+        "event": "independentStageProduct",
+        "nativeBeganUptime": 1837.0570258333335,
+        "nativeEndedUptime": 1837.0954385833334,
+        "nativeFreshAtPublication": true,
+        "navigationEpoch": "ED3F7B20-BCE0-4C92-98D6-A4D57E8D78E9",
+        "observer": "AF904386-2942-4311-8F5F-C7B2F6AFFB08",
+        "phase": "desktop-observer-published",
+        "publicationUptime": 1837.1052295416669,
+        "snapshotPresent": true,
+        "snapshotRevision": 254,
+        "snapshotSession": "4B705E28-6285-4F58-A1B0-08B9C3852C8A",
+        "uptime": 1837.1054532500002,
+        "wallSampledToAgeMS": 10.012984275817871
+      }
+    },
+    {
+      "line": 2629,
+      "record": {
+        "cancelled": false,
+        "completedPollCount": 16,
+        "detail": 225,
+        "durationMS": 191.09370833348294,
+        "epoch": 2,
+        "event": "spacesHostLifecycle",
+        "flags": 32,
+        "intent": "CD0C3F34-ACFE-4B96-BECC-B7C62E603819",
+        "maxPollQueueMS": 0.009458333352085901,
+        "operation": 13,
+        "owned": 0,
+        "phase": "worker-request-exit",
+        "pollCount": 16,
+        "pollPriorities": [
+          21
+        ],
+        "requestedPriority": 21,
+        "requestStartUptime": 1837.0372585833334,
+        "returnPriority": 21,
+        "status": 0,
+        "step": "complete",
+        "terminalReceipt": true,
+        "uptime": 1837.2284772500002,
+        "waitPriorities": [
+          21
+        ]
+      }
+    }
+  ],
+  "status": "FAIL",
+  "reason": "R4SwitchReadbackFailed",
+  "actualR4Inputs": 8,
+  "physicalConfirmationCount": 7,
+  "originalSwitchLatencyMS": {
+    "max": 3114.8972916666935,
+    "measurement": "R4 press to two matching physical readbacks",
+    "p50": 1926.5229166667268,
+    "p95": 3114.8972916666935,
+    "samples": 7
+  },
+  "actualInputEvents": [
+    {
+      "exactMember": false,
+      "group": "0711813B-AF3A-4985-B2CB-BB8823B041F7",
+      "inputUptime": 1818.8268917500002,
+      "phase": "R4AccessibilityButton",
+      "physicalDeadlineUptime": 1826.8268917500002,
+      "route": "externalAXPress",
+      "step": "singletonCycle/0",
+      "uptime": 1818.9505021666669,
+      "window": 54
+    },
+    {
+      "exactMember": false,
+      "group": "3161E73D-1B11-4D8C-8F3E-FFFE8710DDC3",
+      "inputUptime": 1822.3534054166669,
+      "phase": "R4AccessibilityButton",
+      "physicalDeadlineUptime": 1830.3534054166669,
+      "route": "externalAXPress",
+      "step": "singletonCycle/1",
+      "uptime": 1822.3914199583335,
+      "window": 56
+    },
+    {
+      "exactMember": false,
+      "group": "AF5B4692-1BFA-4AE0-A340-5F9983468AB6",
+      "inputUptime": 1824.6506030416667,
+      "phase": "R4AccessibilityButton",
+      "physicalDeadlineUptime": 1832.6506030416667,
+      "route": "externalAXPress",
+      "step": "singletonCycle/2",
+      "uptime": 1824.6767540416668,
+      "window": 57
+    },
+    {
+      "exactMember": false,
+      "group": "0711813B-AF3A-4985-B2CB-BB8823B041F7",
+      "inputUptime": 1827.759353375,
+      "phase": "R4AccessibilityButton",
+      "physicalDeadlineUptime": 1835.759353375,
+      "route": "externalAXPress",
+      "step": "singletonCycle/3",
+      "uptime": 1827.8398832916669,
+      "window": 54
+    },
+    {
+      "exactMember": false,
+      "group": "3161E73D-1B11-4D8C-8F3E-FFFE8710DDC3",
+      "inputUptime": 1830.2884544166668,
+      "phase": "R4AccessibilityButton",
+      "physicalDeadlineUptime": 1838.2884544166668,
+      "route": "externalAXPress",
+      "step": "singletonCycle/4",
+      "uptime": 1830.36684375,
+      "window": 56
+    },
+    {
+      "exactMember": false,
+      "group": "AF5B4692-1BFA-4AE0-A340-5F9983468AB6",
+      "inputUptime": 1832.57042,
+      "phase": "R4AccessibilityButton",
+      "physicalDeadlineUptime": 1840.57042,
+      "route": "externalAXPress",
+      "step": "singletonCycle/5",
+      "uptime": 1832.6157555833333,
+      "window": 57
+    },
+    {
+      "exactMember": false,
+      "group": "0711813B-AF3A-4985-B2CB-BB8823B041F7",
+      "inputUptime": 1834.6809936250002,
+      "phase": "R4AccessibilityButton",
+      "physicalDeadlineUptime": 1842.6809936250002,
+      "route": "externalAXPress",
+      "step": "singletonCycle/6",
+      "uptime": 1834.7388210833335,
+      "window": 54
+    },
+    {
+      "exactMember": false,
+      "group": "3161E73D-1B11-4D8C-8F3E-FFFE8710DDC3",
+      "inputUptime": 1836.9165209583334,
+      "phase": "R4AccessibilityButton",
+      "physicalDeadlineUptime": 1844.9165209583334,
+      "route": "externalAXPress",
+      "step": "singletonCycle/7",
+      "uptime": 1836.9722714583334,
+      "window": 56
+    }
+  ],
+  "confirmationEvents": [
+    {
+      "phase": "R4SwitchConfirmed",
+      "pressToDoubleReadMS": 3114.8972916666935,
+      "step": "singletonCycle/0",
+      "uptime": 1821.9417962083335,
+      "window": 54
+    },
+    {
+      "phase": "R4SwitchConfirmed",
+      "pressToDoubleReadMS": 1914.0769999999065,
+      "step": "singletonCycle/1",
+      "uptime": 1824.2674844583335,
+      "window": 56
+    },
+    {
+      "phase": "R4SwitchConfirmed",
+      "pressToDoubleReadMS": 2593.95187500013,
+      "step": "singletonCycle/2",
+      "uptime": 1827.2445636666669,
+      "window": 57
+    },
+    {
+      "phase": "R4SwitchConfirmed",
+      "pressToDoubleReadMS": 2179.808083333455,
+      "step": "singletonCycle/3",
+      "uptime": 1829.9391635000002,
+      "window": 54
+    },
+    {
+      "phase": "R4SwitchConfirmed",
+      "pressToDoubleReadMS": 1915.777583333238,
+      "step": "singletonCycle/4",
+      "uptime": 1832.2042517916668,
+      "window": 56
+    },
+    {
+      "phase": "R4SwitchConfirmed",
+      "pressToDoubleReadMS": 1749.303458333543,
+      "step": "singletonCycle/5",
+      "uptime": 1834.3197252916668,
+      "window": 57
+    },
+    {
+      "phase": "R4SwitchConfirmed",
+      "pressToDoubleReadMS": 1926.5229166667268,
+      "step": "singletonCycle/6",
+      "uptime": 1836.6075177500002,
+      "window": 54
+    }
+  ],
+  "productWorkerFiles": [
+    "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl"
+  ],
+  "nativeMovesFile": "full-native-moves.json",
+  "idleObserverStagingCount": 0,
+  "idleObserverConfirmationCount": 0,
+  "coordinatedStagingCount": 0,
+  "coordinatedRetryCount": 0,
+  "navigationSuperseded": [
+    {
+      "line": 514,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1822.5994784166667
+      }
+    },
+    {
+      "line": 858,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1824.9388531250002
+      }
+    },
+    {
+      "line": 1207,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1828.0206595000002
+      }
+    },
+    {
+      "line": 1565,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1830.5703432916669
+      }
+    },
+    {
+      "line": 1908,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1832.8048050416667
+      }
+    },
+    {
+      "line": 2267,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1834.9594791666668
+      }
+    },
+    {
+      "line": 2576,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "尚未核对完整的窗口组状态。",
+        "uptime": 1836.9331917083334
+      }
+    }
+  ],
+  "lastSuccessfulPhysicalInput": 7,
+  "eighthInputBoundary": {
+    "previousJob": "2C78EC29-D818-469C-94F0-145F35A5896E",
+    "newJob": "09AFA5ED-E837-4597-A2C0-0DB4D7EE9377",
+    "window": 56,
+    "pressUptime": 1836.9165209583334,
+    "metadataScope": "0557A7F9-04F2-4FD5-9AB2-E5790703E0A5",
+    "metadataScopePurpose": "witness",
+    "creatorKind": "metadata-owner",
+    "nativeStart": 1836.9033105,
+    "nativeEnd": 1836.9243245416667,
+    "nativeDurationMS": 21.01404166660359,
+    "revision": 252,
+    "witnessSequenceAtRejection": 112,
+    "step": "opening-roster",
+    "acceptedFirst": 19,
+    "acceptedSecond": 0,
+    "ownersCheckedSecond": 7,
+    "ownersUnavailableSecond": 7,
+    "ownersAcceptedSecond": 0
+  },
+  "sourceInterpretation": {
+    "readerOwnerFailure": "At exact head, NearpaneDesktopReader/Reader.swift131 constructs NSRunningApplication(processIdentifier:pid);141 increments ownersUnavailable only when that returns nil. This is not an AX role error code. Per-PID causes are not retained.",
+    "producerPurpose": "StageGroupCoordinator.verifySelection has three ordinary read confirmations (726–763), reached after the switch effects (1000). After post-HIDE sequences109/110, confirmations111/112 complete; the third opening fails before sequence113 completion. This mapping is source plus trace, not a separately logged caller label.",
+    "currentAtStart": "The source requires current intent immediately before each verification read (727;520–523). The next request is submitted after native read start. This supports current intent at read admission; it is not a raw additional current field.",
+    "actorSeparation": "Reader and OverviewReaderService are MainActor in the separately spawned reader process; Dock native reads use the Host dedicated dock-observation queue, and the press helper is a separate process. Temporal overlap does not prove a shared actor or failure cause."
+  },
+  "originalLastR4SwitchReadback": {
+    "focus": {
+      "expectedPID": 59284,
+      "expectedWindow": 56,
+      "focusedElementTypeConfirmed": true,
+      "focusedTimeoutSetError": 0,
+      "focusedWindow": 54,
+      "focusedWindowRead": 0,
+      "frontPID": 59284,
+      "frontPIDBefore": 59284,
+      "frontUnchanged": true,
+      "required": true,
+      "rootTimeoutSetError": 0,
+      "verified": false
+    },
+    "readEnd": 1844.7821846666668,
+    "readStart": 1844.7754041666667,
+    "received": 1844.82594175,
+    "uptime": 1844.82594175,
+    "verified": false,
+    "windows": [
+      {
+        "framePreserved": true,
+        "frameRequired": true,
+        "home": 12,
+        "homeRequired": false,
+        "number": 54,
+        "onScreen": true,
+        "pid": 59284,
+        "space": 12,
+        "visibilityMatched": false
+      },
+      {
+        "framePreserved": true,
+        "frameRequired": true,
+        "home": 12,
+        "homeRequired": true,
+        "number": 56,
+        "onScreen": true,
+        "pid": 59284,
+        "space": 12,
+        "visibilityMatched": true
+      },
+      {
+        "framePreserved": true,
+        "frameRequired": true,
+        "home": 12,
+        "homeRequired": false,
+        "number": 57,
+        "onScreen": true,
+        "pid": 59325,
+        "space": 12,
+        "visibilityMatched": false
+      }
+    ]
+  },
+  "cleanup": true,
+  "originalShutdownEvents": {
+    "lastShutdownReturnReadback": {
+      "focus": {
+        "required": false
+      },
+      "readEnd": 1845.2492925000001,
+      "readStart": 1845.2195579166669,
+      "received": 1845.2993579166668,
+      "uptime": 1845.2993579166668,
+      "verified": true,
+      "windows": [
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 54,
+          "onScreen": true,
+          "pid": 59284,
+          "space": 12,
+          "visibilityMatched": true
+        },
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 56,
+          "onScreen": true,
+          "pid": 59284,
+          "space": 12,
+          "visibilityMatched": true
+        },
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 57,
+          "onScreen": true,
+          "pid": 59325,
+          "space": 12,
+          "visibilityMatched": true
+        }
+      ]
+    },
+    "shutdownReturnReadback": {
+      "confirmed": true,
+      "observations": [
+        {
+          "readEnd": 1845.048455625,
+          "readStart": 1845.034644125,
+          "received": 1845.0968393333335,
+          "uptime": 1845.0968393333335,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 54,
+              "onScreen": true,
+              "pid": 59284,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 56,
+              "onScreen": true,
+              "pid": 59284,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 57,
+              "onScreen": true,
+              "pid": 59325,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        },
+        {
+          "readEnd": 1845.2492925000001,
+          "readStart": 1845.2195579166669,
+          "received": 1845.2993579166668,
+          "uptime": 1845.2993579166668,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 54,
+              "onScreen": true,
+              "pid": 59284,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 56,
+              "onScreen": true,
+              "pid": 59284,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 57,
+              "onScreen": true,
+              "pid": 59325,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        }
+      ]
+    },
+    "stageWindowShutdown": {
+      "end": 1845.0326105416668,
+      "milliseconds": 2.043666666622812,
+      "released": true,
+      "start": 1845.0305668750002
+    }
+  },
+  "limits": [
+    "The failing read starts before the eighth press; do not attribute its initiation or owner lookup failure to the new click.",
+    "The opening is within final verification of the seventh selection, not cold preparation C, coordinated HIDE/SHOW opening B, idle observer A, or the FAST pending-observer drain boundary.",
+    "ownersUnavailable proves seven NSRunningApplication initializations returned nil, not seven process exits or a specific lower-level cause.",
+    "The navigation-job-superseded label on the seventh job has an incomplete-state reason; do not substitute it for proof of a clean typed superseded recovery.",
+    "Seven physical confirmations do not establish seven finally settled transactions.",
+    "A and B staging/retry events remain absent in this trace.",
+    "Later recovery SHOW/return is not a successful eighth user selection.",
+    "Original cleanup=true and two external home/frame observations are retained without reconstructing historical WAL from its terminal empty state.",
+    "No controlled speed comparison or release qualification is claimed."
+  ],
+  "hostTraceFile": "full-product.stderr.log.gz"
+}

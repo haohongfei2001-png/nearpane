@@ -15,30 +15,43 @@ on:
       validation_mode:
         description: Build source, or install one fixed notarized engineering draft
         type: choice
-        options: [candidate, installation-smoke]
+        options: [candidate, installation-smoke, r4-installation-smoke, r4-sparkle-startup, r4-private-sparkle, r4-public-profile-upgrades, r4-ordinary-105]
         default: candidate
       engineering_release_id:
-        description: This repository's unpublished engineering Release ID (smoke only)
+        description: This repository's unpublished engineering Release ID (installation or private Sparkle)
         type: string
       dmg_asset_id:
-        description: Exact final notarized DMG asset ID in that draft (smoke only)
+        description: Fixed draft asset ID (notarized DMG for installation, update ZIP for private Sparkle)
         type: string
       dmg_sha256:
-        description: Expected final DMG SHA-256 (smoke only)
+        description: SHA-256 of the fixed draft asset (DMG or update ZIP)
         type: string
       expected_source:
-        description: Exact 40-character source revision sealed in the app (smoke only)
+        description: Exact 40-character source revision sealed in the target app
+        type: string
+      observe_ordinary_105:
+        description: Observe the existing normal R4 manager and bounded health during the 105 upgrade
+        type: boolean
+        default: false
+      module_release_id:
+        description: Optional other draft for the historical e8 module enclosure only
+        type: string
+      module_asset_id:
+        description: Fixed Spaces ZIP asset ID in the R4 install draft (historical e8 uses its packet)
+        type: string
+      module_packet_sha256:
+        description: Optional direct Spaces ZIP SHA-256, required for the historical private packet
         type: string
 permissions:
   contents: read
 concurrency:
   group: public-000-${{ github.ref }}-${{ inputs.validation_mode || 'candidate' }}
-  cancel-in-progress: ${{ inputs.validation_mode != 'installation-smoke' }}
+  cancel-in-progress: ${{ !inputs.validation_mode || inputs.validation_mode == 'candidate' }}
 jobs:
   candidate:
     # Experience iterations run the focused native gate first. Dispatch this complete
     # release build explicitly on the frozen passing revision before signing.
-    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.validation_mode != 'installation-smoke') && (github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24') }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'candidate') && (github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24') }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -168,8 +181,34 @@ jobs:
             .build/helper-runtime
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
 
+  r4-public-profile-upgrades:
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.validation_mode == 'r4-public-profile-upgrades' || inputs.validation_mode == 'r4-ordinary-105') }}
+    permissions: {contents: write}
+    uses: ./.github/workflows/r4-public-profile-upgrades.yml
+    with:
+      only_105: ${{ inputs.validation_mode == 'r4-ordinary-105' }}
+      observe_ordinary_105: ${{ inputs.observe_ordinary_105 || inputs.validation_mode == 'r4-ordinary-105' }}
+      frozen_source: ${{ inputs.expected_source }}
+      install_draft: ${{ inputs.engineering_release_id }}
+      dmg_asset: ${{ inputs.dmg_asset_id }}
+      dmg_sha: ${{ inputs.dmg_sha256 }}
+      module_draft: ${{ inputs.module_release_id }}
+      module_asset: ${{ inputs.module_asset_id }}
+      module_packet_sha: ${{ inputs.module_packet_sha256 }}
+
+  r4-private-sparkle:
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.validation_mode == 'r4-private-sparkle' || inputs.validation_mode == 'r4-sparkle-startup') }}
+    permissions: {contents: write}
+    uses: ./.github/workflows/r4-private-sparkle.yml
+    with:
+      release_id: ${{ inputs.engineering_release_id }}
+      zip_asset: ${{ inputs.dmg_asset_id }}
+      zip_sha: ${{ inputs.dmg_sha256 }}
+      frozen_source: ${{ inputs.expected_source }}
+      startup_only: ${{ inputs.validation_mode == 'r4-sparkle-startup' }}
+
   installation-smoke:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'installation-smoke' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.validation_mode == 'installation-smoke' || inputs.validation_mode == 'r4-installation-smoke') }}
     runs-on: macos-26
     timeout-minutes: 20
     permissions:
@@ -180,6 +219,17 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+      - name: Check out the original R4 version and update settings
+        if: ${{ inputs.validation_mode == 'r4-installation-smoke' }}
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.expected_source }}
+          path: frozen-r4-install-source
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Sources/NearpaneCore/PublicReleasePreset.swift
+            /Dependencies/nearpane-update-channel.json
       # Intentionally no cache restore, build/signing credentials, fixture flags,
       # home override, TCC edits or quarantine removal in this fresh runner job.
       - name: Install and start the exact notarized engineering candidate
@@ -189,8 +239,12 @@ jobs:
           FIXED_ASSET_ID: ${{ inputs.dmg_asset_id }}
           FIXED_DMG_SHA256: ${{ inputs.dmg_sha256 }}
           FIXED_SOURCE: ${{ inputs.expected_source }}
+          FIXED_SPACES_ASSET_ID: ${{ inputs.module_asset_id }}
+          SMOKE_MODE: ${{ inputs.validation_mode }}
         run: |
-          python3 scripts/acceptance/public-000-install-smoke.py \
+          extra=()
+          if [[ -n "$FIXED_SPACES_ASSET_ID" ]]; then extra+=(--spaces-asset-id "$FIXED_SPACES_ASSET_ID"); fi
+          python3 scripts/acceptance/public-000-install-smoke.py "${extra[@]}" --mode "$SMOKE_MODE" --frozen-source frozen-r4-install-source \
             --release-id "$FIXED_RELEASE_ID" --asset-id "$FIXED_ASSET_ID" \
             --sha256 "$FIXED_DMG_SHA256" --expected-source "$FIXED_SOURCE" \
             --output build/public-000-install-evidence
@@ -211,6 +265,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-0.0.0-clean-install-${{ github.run_id }}
+          name: ${{ inputs.validation_mode == 'r4-installation-smoke' && 'Nearpane-R4-clean-install' || 'Nearpane-0.0.0-clean-install' }}-${{ github.run_id }}
           path: build/public-000-install-evidence
           if-no-files-found: warn

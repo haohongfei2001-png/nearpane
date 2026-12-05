@@ -1,0 +1,60 @@
+{
+  "run": 46411329539,
+  "head": "fd6e178a00df15e0a0e62bc4aeed80292599fbb1",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "size": 166905,
+      "sha256": "c6e2a833c7ab813b9805bdaa481cbca3cd0557e153925bd6a0237f6d918c1a3f"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "size": 148914,
+      "sha256": "afd0a78f3424509e11bc5039d12d2a10ef0283e1e8fd1283a9993d44c3351045"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "size": 19223,
+      "sha256": "00c7aabb3a314861917598cc609cb0681c540435f6c9c50d5edff69e0de97505"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "size": 315569,
+      "sha256": "7e6b23410f0cdf090485206e133346bfdd532e298b73e85c3117707bc8ca1193"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "size": 591,
+      "sha256": "cae6da4272faf9894b901299bf31d13b049c30088d91f96829f2ad688a8adca5"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "size": 579,
+      "sha256": "43df3099b9dfc72b4dc026511134fb710112704b412f0bd0bc4ed00db8f8d970"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "size": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "size": 860,
+      "sha256": "71cb221c5d54391686a45248c4d90dd1115ac522c5b40fe9d92cd6c7d4b3d52b"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "size": 644,
+      "sha256": "13d962ebcf585f645ba080ecab11da0916222393b16e1cb621fc0ba18a27f76a"
+    }
+  ]
+}

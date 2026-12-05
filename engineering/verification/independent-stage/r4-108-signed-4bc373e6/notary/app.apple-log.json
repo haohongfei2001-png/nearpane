@@ -1,0 +1,246 @@
+{
+  "archiveFilename": "Nearpane-0.1.0-108-arm64.zip",
+  "issues": null,
+  "jobId": "8c2f33d7-b012-4c6c-b5e1-776e695e12b5",
+  "logFormatVersion": 1,
+  "sha256": "fdd0091ef64c76572ebbe52bc9560ef1d2c2dd895f40fec96d680a6baa8741c3",
+  "status": "Accepted",
+  "statusCode": 0,
+  "statusSummary": "Ready for distribution",
+  "ticketContents": [
+    {
+      "arch": null,
+      "cdhash": "5614e909c41df12e504b2ba5b08d67a9b9ead602",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Resources/UpgradeModules/Nearpane-0.1.0-108-riftlet.zip/Riftlet.nearmodule/Contents/Resources/Riftlet_RiftletAdapters.bundle"
+    },
+    {
+      "cdhash": "c2f3a678873cd3d4a20bd5695405c9109c07549a",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Resources/UpgradeModules/Nearpane-0.1.0-108-riftlet.zip/Riftlet.nearmodule/Contents/Resources/Riftlet_RiftletAdapters.bundle/Contents/Info.plist"
+    },
+    {
+      "arch": null,
+      "cdhash": "139f3c38bca380409e9db4b42f9e942c1776f474",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Resources/UpgradeModules/Nearpane-0.1.0-108-riftlet.zip/Riftlet.nearmodule"
+    },
+    {
+      "arch": null,
+      "cdhash": "95180fc76dd5351a2be3edc0b957ce6f180a6070",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Resources/BundledModules/Nearpane-0.1.0-108-lyrics.zip/LyricTile.nearmodule"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "c03e0880c73e673601366e2eb4f3e5433082e25d",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Resources/BundledModules/Nearpane-0.1.0-108-lyrics.zip/LyricTile.nearmodule/Contents/Resources/MediaRemote/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "3c72551b060f07d1eecd05faeecfcc27a06df78f",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "0dcab7f829797e76d0be4b7150459a305e29dd54",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "3c72551b060f07d1eecd05faeecfcc27a06df78f",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "0dcab7f829797e76d0be4b7150459a305e29dd54",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "8f14c14866c3dbc271689042a984d85b2c9aec0c",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Helpers/NearpaneDesktopReader"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "3c72551b060f07d1eecd05faeecfcc27a06df78f",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "0dcab7f829797e76d0be4b7150459a305e29dd54",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "8cbcd06cfa631798946b788e09ea830aa1cf9c00",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "b0511e41fffdb5bdc010ca05a62f0f795d48563a",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "79e782695202eb379fda4afb027843c608bb25f4",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Helpers/NearpaneSpaceAction"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "ebe97080d9e321ca9b98f2afaf7516b4337742cb",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Helpers/NearpaneAutomation"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "bcda479b790137c2d132cd6027cb81cb5a99cbfe",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "9a49e482423ddec111b806b6a762c55dd4c36087",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "ef4a15621971c193f019fecf64034a41de42f27f",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Helpers/NearpaneOrdinaryWindowController"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "e63b43ec1e52b15ef6d93bc9fd5dd282890785db",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Helpers/NearpaneCornerGuardian"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "d09608494be3cf2f844b00fabc995c140eea1319",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "df77cd033b0f8a0a557fa563c07e5537d79e6f8b",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "0c93b8c5ae0707a3424b3c14a5243f7f0ac2f386",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/Current"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "ae42037a97a325f27c7127f2deb5be785b22e7a4",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/Current"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/MacOS/NearpaneHost"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "8cbcd06cfa631798946b788e09ea830aa1cf9c00",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "b0511e41fffdb5bdc010ca05a62f0f795d48563a",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "0c93b8c5ae0707a3424b3c14a5243f7f0ac2f386",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "ae42037a97a325f27c7127f2deb5be785b22e7a4",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "d09608494be3cf2f844b00fabc995c140eea1319",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "df77cd033b0f8a0a557fa563c07e5537d79e6f8b",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader"
+    },
+    {
+      "arch": "x86_64",
+      "cdhash": "bcda479b790137c2d132cd6027cb81cb5a99cbfe",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "9a49e482423ddec111b806b6a762c55dd4c36087",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "e63b43ec1e52b15ef6d93bc9fd5dd282890785db",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Helpers/NearpaneCornerGuardian"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "8f14c14866c3dbc271689042a984d85b2c9aec0c",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Helpers/NearpaneDesktopReader"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "ebe97080d9e321ca9b98f2afaf7516b4337742cb",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Helpers/NearpaneAutomation"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "ef4a15621971c193f019fecf64034a41de42f27f",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Helpers/NearpaneOrdinaryWindowController"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "79e782695202eb379fda4afb027843c608bb25f4",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-108-arm64.zip/Nearpane.app/Contents/Helpers/NearpaneSpaceAction"
+    }
+  ],
+  "uploadDate": "2026-12-02T07:41:34.051Z"
+}

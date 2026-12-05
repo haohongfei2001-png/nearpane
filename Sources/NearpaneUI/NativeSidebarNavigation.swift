@@ -145,6 +145,8 @@ struct CrossSpaceFocusContinuity {
         IndependentStageTrace.record("navigation-user-activity-begin", ["job": job.uuidString])
     }
 
+    var hasEnded: Bool { end == nil }
+
     func completeJob() { release(0) }
 
     func retainCompletion() -> Completion? {
@@ -171,10 +173,46 @@ struct CrossSpaceFocusContinuity {
     // subsequently focus a window after a newer explicit choice.
     static let shared = NativeSidebarNavigation()
     typealias Work = @MainActor (UUID) async throws -> Void
+    typealias Outcome = Result<Void, Error>
+    typealias ReportOutcome = @MainActor (Outcome) -> Void
     typealias ActivityCompletion = @MainActor () -> Void
     typealias BeginUserActivity = @MainActor () -> ActivityCompletion
+    /// Acquiring a preview suspension closes admission synchronously. The job
+    /// retains its cleanup before awaiting the real capture create/start/stop
+    /// drain, so cancellation cannot abandon an acquired suspension.
+    @MainActor final class StageCaptureSuspension {
+        let drain: @MainActor () async -> Bool
+        private var finish: ActivityCompletion?
+        private var holds: Set<Int> = [0]
+        private var nextHold = 1
+
+        init(drain: @escaping @MainActor () async -> Bool, resume: @escaping ActivityCompletion) {
+            self.drain = drain; finish = resume
+        }
+        func resume() { release(0) }
+        fileprivate func retainCompletion() -> ActivityCompletion? {
+            guard holds.contains(0) else { return nil }
+            let hold = nextHold
+            nextHold += 1; holds.insert(hold)
+            return { self.release(hold) }
+        }
+        private func release(_ hold: Int) {
+            guard holds.remove(hold) != nil, holds.isEmpty else { return }
+            let completion = finish
+            finish = nil
+            completion?()
+        }
+    }
+    @ObservationIgnored var beginStageCaptureSuspension: (@MainActor () -> StageCaptureSuspension)?
+    @ObservationIgnored private var runningCaptureSuspension: StageCaptureSuspension?
     @ObservationIgnored private let beginUserActivity: BeginUserActivity
     @ObservationIgnored private var runningUserActivity: SidebarUserActivity?
+    // A read-only settlement witness. A release closure owns its activity until the final hold ends.
+    @ObservationIgnored private weak var latestUserActivity: SidebarUserActivity?
+    @ObservationIgnored private(set) var lastAcceptedUserRequest: UUID?
+    /// Retain the accepted input identity after completion/cancellation so an
+    /// older observer cannot regain its publication right when the lane empties.
+    @ObservationIgnored private(set) var lastAcceptedR4Selection: R4DisplayStamp?
     private(set) var generation = UUID()
     private var activeSelection: NativeSelectionPermit?
     private(set) var dispatchAvailable = true
@@ -196,6 +234,13 @@ struct CrossSpaceFocusContinuity {
         windowSwitch.cancel()
         ownershipEpoch = UUID()
         generation = UUID()
+        let displayCompletions = r4DisplayCompletions.values
+        r4DisplayCompletions.removeAll()
+        for completion in displayCompletions { completion.finish(false) }
+        // The revoked job can still be finishing recovery. Keep its actual
+        // identity, with admission open, until its own defer reaches dequeue.
+        activeObservationJob?.waiting = false
+        finishObserverWaits(false)
         activeSelection?.revoke()
         let discarded = pending
         pending.removeAll()
@@ -204,32 +249,198 @@ struct CrossSpaceFocusContinuity {
         canSwitch = false
         canMove = false
         recordedCapability = nil
+        for job in discarded { job.completion?.finish(.failure(StageSwitchError.interrupted)) }
     }
     @ObservationIgnored var stageOwnsWindowDispatch: @MainActor () -> Bool = { false }
     @ObservationIgnored var confirmDispatch: (@MainActor () async -> Bool)?
     private var recordedCapability: String?
     private static let log = Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "NativeSpaceActions")
+    @MainActor private final class JobCompletion {
+        private var report: ReportOutcome?
+        init(_ report: @escaping ReportOutcome) { self.report = report }
+        func finish(_ outcome: Outcome) {
+            let report = self.report
+            self.report = nil
+            report?(outcome)
+        }
+    }
     private struct Job {
         let token: UUID, epoch: UUID, selection: Bool, stage: Bool
+        let needsInitialObservation: Bool
+        let holdsObserverAdmissionUntilCompletion: Bool
+        let initialReadBoundary: R4InitialReadBoundary?
         let activity: SidebarUserActivity?
+        let completion: JobCompletion?
         let run: Work
+    }
+    private struct ObservationJob {
+        let token: UUID, epoch: UUID
+        let stage: Bool
+        var waiting: Bool
+        let holdsObserverAdmissionUntilCompletion: Bool
+        var initialReadBoundary: R4InitialReadBoundary?
+    }
+    /// Identifies an actual protected R4 job, including its superseded tail.
+    /// It can admit display updates only; it never grants a window operation.
+    struct R4DisplayStamp: Equatable {
+        let job: UUID, epoch: UUID
+    }
+    /// The actual input boundary, usable only while this same protected job is
+    /// preparing its first observation. It never authorizes a post-write read.
+    struct R4InitialReadBoundary: Equatable {
+        let stamp: R4DisplayStamp
+        let date: Date, uptime: TimeInterval
+        let input: [UInt32]
+        let captureDrainedDate: Date?
+        let captureDrainedUptime: TimeInterval?
+        var afterDate: Date { max(date, captureDrainedDate ?? date) }
+        var afterUptime: TimeInterval { max(uptime, captureDrainedUptime ?? uptime) }
+    }
+    private struct R4DisplayCompletion {
+        let stamp: R4DisplayStamp
+        let finish: @MainActor (Bool) -> Void
+    }
+    @ObservationIgnored private var r4DisplayCompletions = [UUID: R4DisplayCompletion]()
+
+    /// One latest presentation callback per feed, not a window operation or a
+    /// retained metadata scope. Completion runs before the original stamp ends.
+    @discardableResult
+    func onR4DisplayCompletion(for publisher: UUID, stamp: R4DisplayStamp,
+                               finish: @escaping @MainActor (Bool) -> Void) -> Bool {
+        guard activeObservationJob?.stage == true, isActiveR4DisplayStamp(stamp) else { return false }
+        r4DisplayCompletions[publisher] = .init(stamp: stamp, finish: finish)
+        return true
+    }
+
+    func cancelR4DisplayCompletion(for publisher: UUID) {
+        r4DisplayCompletions.removeValue(forKey: publisher)
     }
     private var pending: [Job] = []
     private var running = false
+    @ObservationIgnored private var activeObservationJob: ObservationJob?
+    @ObservationIgnored private var observerWaiters = [UUID: CheckedContinuation<Bool, Never>]()
+    @ObservationIgnored var didRegisterObserverWait: ((UUID) -> Void)?
     /// Capture refreshes yield while an explicit window action owns this lane.
     /// Include queued work so they cannot slip between two rapid choices.
     var isDispatching: Bool { running || !pending.isEmpty }
     var idleGeneration: UUID? { dispatchAvailable && !isDispatching ? generation : nil }
+    func finishedActivity(for token: UUID) -> Bool {
+        idleGeneration == token && latestUserActivity?.hasEnded != false
+    }
+
     /// Starting an idle observation and checking the action lane are one actor turn.
     /// A caller still owns completion of a read that began before the next action.
     func whenIdle(_ observe: @MainActor () -> Void) {
         guard !isDispatching else { return }
         observe()
     }
+
+    /// Ordinary opted-in jobs protect their initial observation. Explicit R4
+    /// selections can keep new observers out until that actual job finishes.
+    /// An already admitted producer still drains; a new protected R4 input
+    /// ends its earlier observer's publication right.
+    var blocksObserverAdmission: Bool {
+        if let activeObservationJob {
+            guard dispatchAvailable, activeObservationJob.epoch == ownershipEpoch else { return false }
+            return activeObservationJob.waiting || activeObservationJob.holdsObserverAdmissionUntilCompletion
+        }
+        return dispatchAvailable && pending.first?.needsInitialObservation == true
+    }
+
+    var activeR4DisplayStamp: R4DisplayStamp? {
+        guard dispatchAvailable, let active = activeObservationJob,
+              active.epoch == ownershipEpoch, active.holdsObserverAdmissionUntilCompletion else { return nil }
+        return .init(job: active.token, epoch: active.epoch)
+    }
+
+    func isActiveR4DisplayStamp(_ stamp: R4DisplayStamp) -> Bool {
+        activeR4DisplayStamp == stamp
+    }
+
+    func initialR4ReadBoundary(for job: UUID) -> R4InitialReadBoundary? {
+        guard let active = activeObservationJob, active.waiting, active.token == job,
+              active.stage, active.holdsObserverAdmissionUntilCompletion,
+              isCurrent(job), let boundary = active.initialReadBoundary,
+              isActiveR4DisplayStamp(boundary.stamp), boundary.input == NativeSelectionPermit.inputCounters()
+        else { return nil }
+        return boundary
+    }
+
+    func isCurrentInitialR4ReadBoundary(_ boundary: R4InitialReadBoundary) -> Bool {
+        initialR4ReadBoundary(for: boundary.stamp.job) == boundary
+    }
+
+    /// Called only at an explicit foreground read's existing successful boundary.
+    /// This is scheduling, not a permission or confirmation of a window action.
+    @discardableResult
+    func completeInitialObservation(for token: UUID, in epoch: UUID) -> Bool {
+        guard dispatchAvailable, ownershipEpoch == epoch, var active = activeObservationJob,
+              active.token == token, active.epoch == epoch, active.waiting else { return false }
+        active.waiting = false
+        activeObservationJob = active
+        IndependentStageTrace.record("navigation-initial-observation-complete", [
+            "job": token.uuidString, "epoch": epoch.uuidString,
+            "observerAdmissionBlocked": blocksObserverAdmission])
+        if !blocksObserverAdmission { finishObserverWaits(true) }
+        return true
+    }
+
+    private func finishObservationJob(_ job: Job, outcome: Outcome) {
+        guard activeObservationJob?.token == job.token, activeObservationJob?.epoch == job.epoch else { return }
+        let stamp = R4DisplayStamp(job: job.token, epoch: job.epoch)
+        let completions = r4DisplayCompletions.filter { $0.value.stamp == stamp }
+        for publisher in completions.keys { r4DisplayCompletions.removeValue(forKey: publisher) }
+        let succeeded: Bool
+        if case .success = outcome {
+            succeeded = !Task.isCancelled && dispatchAvailable && job.epoch == ownershipEpoch &&
+                (!job.selection || isCurrent(job.token))
+        } else { succeeded = false }
+        for completion in completions.values {
+            // Publishing one feed can synchronously notify an observer that
+            // submits another choice. That first callback cannot lend its old
+            // success/current decision to any remaining publisher.
+            completion.finish(succeeded && !Task.isCancelled && dispatchAvailable && job.epoch == ownershipEpoch &&
+                (!job.selection || isCurrent(job.token)))
+        }
+        activeObservationJob = nil
+        finishObserverWaits(true)
+    }
+
+    /// Only scheduling: an admission notification never grants window authority.
+    /// The caller owns its cancellation handle and rechecks its own epoch on return.
+    func waitForObserverAdmission(_ id: UUID, current: @escaping @MainActor () -> Bool = { true }) async -> Bool {
+        let expected = ownershipEpoch
+        let resumed = await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                guard !Task.isCancelled, current() else { continuation.resume(returning: false); return }
+                guard blocksObserverAdmission else { continuation.resume(returning: true); return }
+                guard observerWaiters[id] == nil else { continuation.resume(returning: false); return }
+                observerWaiters[id] = continuation
+                didRegisterObserverWait?(id)
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.cancelObserverWait(id) }
+        }
+        return resumed && !Task.isCancelled && expected == ownershipEpoch && current()
+    }
+
+    func cancelObserverWait(_ id: UUID) {
+        observerWaiters.removeValue(forKey: id)?.resume(returning: false)
+    }
+
+    private func finishObserverWaits(_ ready: Bool) {
+        let waiting = observerWaiters.values
+        observerWaiters.removeAll()
+        for waiter in waiting { waiter.resume(returning: ready) }
+    }
     /// An ownership observer may start release from a different MainActor task.
-    /// Keep the running user's work alive until that particular release returns.
+    /// Keep the running user's activity and preview suspension alive until that
+    /// particular release returns. Unresolved ledger state does not retain either.
     func retainRunningUserActivity() -> ActivityCompletion? {
-        runningUserActivity?.retainCompletion()
+        let activity = runningUserActivity?.retainCompletion()
+        let captures = runningCaptureSuspension?.retainCompletion()
+        guard activity != nil || captures != nil else { return nil }
+        return { activity?(); captures?() }
     }
     private(set) var issue: String?
     private(set) var canSwitch = false
@@ -251,54 +462,161 @@ struct CrossSpaceFocusContinuity {
         return canSwitch
     }
 
+    @discardableResult
     func submit(selection: Bool = true, stage: Bool = false, userActivity: Bool = true,
-                prepare: (() -> Void)? = nil, _ work: @escaping Work) {
+                needsInitialObservation: Bool = false,
+                holdsObserverAdmissionUntilCompletion: Bool = false,
+                prepare: (() -> Void)? = nil, outcome: ReportOutcome? = nil,
+                _ work: @escaping Work) -> UUID? {
+        let completion = outcome.map { JobCompletion($0) }
         IndependentStageTrace.record("navigation-submit", ["stage": stage, "selection": selection,
             "dispatchAvailable": dispatchAvailable, "stageOwnsDispatch": stageOwnsWindowDispatch(),
-            "pending": pending.count, "running": running])
-        guard dispatchAvailable, stage || !stageOwnsWindowDispatch() else { return }
-        if selection && pending.last?.selection == true { pending.removeLast().activity?.completeJob() }
-        guard pending.count < 8 else { issue = "已有操作在等待，请稍后再试。"; return }
+            "pending": pending.count, "running": running, "needsInitialObservation": needsInitialObservation])
+        guard dispatchAvailable, stage || !stageOwnsWindowDispatch() else {
+            completion?.finish(.failure(StageSwitchError.interrupted)); return nil
+        }
+        if selection && pending.last?.selection == true {
+            let discarded = pending.removeLast()
+            RapidStageSelectionEvidence.active?.discarded(discarded.token)
+            discarded.activity?.completeJob()
+            discarded.completion?.finish(.failure(StageSwitchError.superseded))
+        }
+        guard pending.count < 8 else {
+            issue = "已有操作在等待，请稍后再试。"
+            completion?.finish(.failure(StageSwitchError.busy)); return nil
+        }
         activeSelection?.revoke()
         generation = UUID(); issue = nil
+        if userActivity { lastAcceptedUserRequest = generation }
+        let initialReadBoundary = selection && stage && needsInitialObservation && holdsObserverAdmissionUntilCompletion
+            ? R4InitialReadBoundary(stamp: .init(job: generation, epoch: ownershipEpoch), date: Date(),
+                uptime: ProcessInfo.processInfo.systemUptime, input: NativeSelectionPermit.inputCounters(),
+                captureDrainedDate: nil, captureDrainedUptime: nil) : nil
+        if let initialReadBoundary { lastAcceptedR4Selection = initialReadBoundary.stamp }
+        IndependentStageTrace.record("navigation-selection-accepted", [
+            "job": generation.uuidString, "stage": stage, "selection": selection,
+            "epoch": ownershipEpoch.uuidString, "pending": pending.count, "running": running,
+            "precedingJob": activeObservationJob?.token.uuidString as Any? ?? NSNull()
+        ])
         let activity = userActivity ? SidebarUserActivity(job: generation, end: beginUserActivity()) : nil
+        latestUserActivity = activity
         if let prepare { prepare() } else { windowSwitch.cancel() }
-        pending.append(Job(token: generation, epoch: ownershipEpoch, selection: selection, stage: stage,
-                           activity: activity, run: work))
-        guard !running else { return }
+        let submitted = Job(token: generation, epoch: ownershipEpoch, selection: selection, stage: stage,
+                            needsInitialObservation: needsInitialObservation,
+                            holdsObserverAdmissionUntilCompletion: stage && needsInitialObservation && holdsObserverAdmissionUntilCompletion,
+                            initialReadBoundary: initialReadBoundary,
+                            activity: activity,
+                            completion: completion, run: work)
+        pending.append(submitted)
+        if !blocksObserverAdmission { finishObserverWaits(true) }
+        guard !running else { return submitted.token }
         running = true
         Task(priority: .userInitiated) {
             while !pending.isEmpty {
                 let job = pending.removeFirst()
+                activeObservationJob = .init(token: job.token, epoch: job.epoch, stage: job.stage, waiting: job.needsInitialObservation,
+                    holdsObserverAdmissionUntilCompletion: job.holdsObserverAdmissionUntilCompletion,
+                    initialReadBoundary: nil)
+                if !blocksObserverAdmission { finishObserverWaits(true) }
                 runningUserActivity = job.activity
+                var result: Outcome = .failure(StageSwitchError.interrupted)
+                var captureSuspension: StageCaptureSuspension?
                 defer {
+                    captureSuspension?.resume()
+                    runningCaptureSuspension = nil
+                    finishObservationJob(job, outcome: result)
                     runningUserActivity = nil
                     job.activity?.completeJob()
+                    job.completion?.finish(result)
+                    let succeeded: Bool
+                    if case .success = result { succeeded = true } else { succeeded = false }
+                    IndependentStageTrace.record("navigation-job-finished", [
+                        "job": job.token.uuidString, "successful": succeeded,
+                        "epoch": job.epoch.uuidString, "pending": pending.count
+                    ])
                 }
                 IndependentStageTrace.record("navigation-dequeue", ["stage": job.stage,
                     "job": job.token.uuidString, "userActivity": job.activity != nil,
                     "taskPriority": Task.currentPriority.rawValue,
                     "dispatchAvailable": dispatchAvailable, "sameEpoch": job.epoch == ownershipEpoch,
+                    "epoch": job.epoch.uuidString, "needsInitialObservation": job.needsInitialObservation,
                     "currentSelection": !job.selection || isCurrent(job.token), "stageOwnsDispatch": stageOwnsWindowDispatch()])
                 guard dispatchAvailable, job.epoch == ownershipEpoch, !job.selection || isCurrent(job.token),
                       job.stage || !stageOwnsWindowDispatch() else { continue }
-                if let confirmDispatch {
-                    let confirmed = await confirmDispatch()
-                    IndependentStageTrace.record("navigation-system-confirmation", ["confirmed": confirmed,
-                        "dispatchAvailable": dispatchAvailable, "sameEpoch": job.epoch == ownershipEpoch,
-                        "currentSelection": !job.selection || isCurrent(job.token)])
-                    guard confirmed, dispatchAvailable, job.epoch == ownershipEpoch,
-                          !job.selection || isCurrent(job.token), job.stage || !stageOwnsWindowDispatch() else { continue }
+                var executionStep = "capture-admission"
+                do {
+                    var captureDrain: Task<(confirmed: Bool, date: Date, uptime: TimeInterval), Never>?
+                    if job.stage, let beginStageCaptureSuspension {
+                        let suspension = beginStageCaptureSuspension()
+                        captureSuspension = suspension
+                        runningCaptureSuspension = suspension
+                        let began = ProcessInfo.processInfo.systemUptime
+                        IndependentStageTrace.record("navigation-preview-drain-began", ["job": job.token.uuidString])
+                        // Closing capture admission is synchronous. Its native
+                        // teardown and the independent Dock observation can wait
+                        // concurrently; neither needs the other's result. Retain
+                        // teardown even if Dock rejects or a new click supersedes
+                        // this job before we join it.
+                        let finishDrain = suspension.retainCompletion()
+                        captureDrain = Task {
+                            defer { finishDrain?() }
+                            let drained = await suspension.drain()
+                            let date = Date(), uptime = ProcessInfo.processInfo.systemUptime
+                            IndependentStageTrace.record("navigation-preview-drain-ended", [
+                                "job": job.token.uuidString, "drained": drained,
+                                "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000])
+                            return (drained && !Task.isCancelled, date, uptime)
+                        }
+                    }
+                    if let confirmDispatch {
+                        executionStep = "system-confirmation"
+                        let confirmed = await confirmDispatch()
+                        IndependentStageTrace.record("navigation-system-confirmation", ["confirmed": confirmed,
+                            "dispatchAvailable": dispatchAvailable, "sameEpoch": job.epoch == ownershipEpoch,
+                            "currentSelection": !job.selection || isCurrent(job.token)])
+                        guard confirmed, dispatchAvailable, job.epoch == ownershipEpoch,
+                              !job.selection || isCurrent(job.token), job.stage || !stageOwnsWindowDispatch() else { continue }
+                    }
+                    var captureBoundary: (date: Date, uptime: TimeInterval)?
+                    if let captureDrain {
+                        executionStep = "capture-drain"
+                        let drained = await captureDrain.value
+                        // Teardown is scheduling, never window authority. A
+                        // newer choice or system takeover still revokes this job.
+                        // The first window directory still starts only after all
+                        // original create/start/stop work has actually completed.
+                        guard !Task.isCancelled, dispatchAvailable, job.epoch == ownershipEpoch,
+                              !job.selection || isCurrent(job.token) else { throw StageSwitchError.interrupted }
+                        guard drained.confirmed else { throw StageSwitchError.unavailable }
+                        captureBoundary = (drained.date, drained.uptime)
+                    }
+                    if let input = job.initialReadBoundary, var active = activeObservationJob,
+                       active.token == job.token, active.epoch == job.epoch {
+                        active.initialReadBoundary = .init(stamp: input.stamp, date: input.date, uptime: input.uptime,
+                            input: input.input, captureDrainedDate: captureBoundary?.date,
+                            captureDrainedUptime: captureBoundary?.uptime)
+                        activeObservationJob = active
+                    }
+                    executionStep = "selection"
+                    try await job.run(job.token)
+                    result = .success(())
                 }
-                do { try await job.run(job.token) }
                 catch where job.epoch == ownershipEpoch && (!job.selection || job.token == generation) {
-                    IndependentStageTrace.record("navigation-job-failed", ["reason": error.localizedDescription])
+                    result = .failure(error)
+                    IndependentStageTrace.record("navigation-job-failed", ["reason": error.localizedDescription,
+                        "errorType": String(reflecting: type(of: error)), "step": executionStep,
+                        "job": job.token.uuidString, "epoch": job.epoch.uuidString])
                     issue = error.localizedDescription
                 }
-                catch { IndependentStageTrace.record("navigation-job-superseded", ["reason": error.localizedDescription]) }
+                catch {
+                    result = .failure(error)
+                    IndependentStageTrace.record("navigation-job-superseded", ["reason": error.localizedDescription])
+                }
             }
             running = false
+            finishObserverWaits(true)
         }
+        return submitted.token
     }
 
     func isCurrent(_ token: UUID) -> Bool { dispatchAvailable && generation == token }

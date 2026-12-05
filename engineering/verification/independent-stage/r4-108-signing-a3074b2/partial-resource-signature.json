@@ -1,0 +1,17 @@
+[
+  {
+    "name": "CodeDirectory",
+    "bytes": 228,
+    "sha256": "139f3c38bca380409e9db4b42f9e942c1776f474e066f1a791f9c8d99e12eda5"
+  },
+  {
+    "name": "CodeRequirements",
+    "bytes": 196,
+    "sha256": "9c02894911de8e466ded91ae2e4336c71a1e7251fe4549874af612cbc33b2581"
+  },
+  {
+    "name": "CodeResources",
+    "bytes": 6978,
+    "sha256": "f0a146e29a2c687a1a8c828f8ca5470b17cd5679982aa3090845d16dcee2fef8"
+  }
+]

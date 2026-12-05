@@ -1,0 +1,311 @@
+{
+  "buildRunID": "independent-40d16cc992e5",
+  "candidate": {
+    "status": "NOT_RUN"
+  },
+  "hostSampling": "enabled",
+  "productScenario": "full",
+  "revision": "be6ba9714efab52cff9f03b36f97c9bc1295fba9",
+  "runtime": {
+    "R4ProductPath": "NOT_RUN",
+    "appExpose": "NOT_RUN",
+    "applicationExitLifecycle": "NOT_RUN",
+    "ciWorkspaceCleanup": {
+      "cleanup": true,
+      "created": {
+        "id": 12,
+        "type": 0,
+        "uuid": "56355C26-0E01-E21C-2C1C-4668E58CF712"
+      },
+      "current": 1,
+      "currentHasSystemUUID": false,
+      "directWindowOperations": 0,
+      "lastRecordedStep": "observed:missionControlStablyClosed",
+      "originalCurrent": 1,
+      "phase": "cleaned",
+      "physicalGestureClaimed": false,
+      "process": {
+        "exit": 0,
+        "log": "ci-workspace-cleanup.log",
+        "status": "PASS",
+        "stderr": "ci-workspace-cleanup.stderr.log"
+      },
+      "qualificationGranted": false,
+      "schema": 1,
+      "status": "READY",
+      "systemInputs": 11
+    },
+    "ciWorkspaceCleanupBeforeFixtures": null,
+    "ciWorkspacePreparation": {
+      "cleanup": false,
+      "created": {
+        "id": 12,
+        "type": 0,
+        "uuid": "56355C26-0E01-E21C-2C1C-4668E58CF712"
+      },
+      "current": 12,
+      "currentHasSystemUUID": true,
+      "directWindowOperations": 0,
+      "lastRecordedStep": "observed:missionControlStablyClosedAtEntry",
+      "originalCurrent": 1,
+      "phase": "readyCreated",
+      "physicalGestureClaimed": false,
+      "process": {
+        "exit": 0,
+        "log": "ci-workspace-prepare.log",
+        "status": "PASS",
+        "stderr": "ci-workspace-prepare.stderr.log"
+      },
+      "qualificationGranted": false,
+      "schema": 1,
+      "status": "READY",
+      "systemInputs": 6
+    },
+    "coldHiddenPreview": "NOT_RUN",
+    "desktopGestures": "NOT_RUN",
+    "diagnostic": "yellow-focus",
+    "engine": "NOT_RUN",
+    "engineReceipt": {
+      "R4ProductPath": "NOT_RUN",
+      "checks": {
+        "cleanup": {
+          "scope": "all enrolled foreign windows on their original desktop; no owned Space remains",
+          "status": "PASS"
+        },
+        "crossAppGroup": {
+          "status": "NOT_RUN"
+        },
+        "focusRestore": {
+          "status": "NOT_RUN"
+        },
+        "foreignRoundTrip": {
+          "status": "NOT_RUN"
+        },
+        "initialVisibleBindings": {
+          "scope": "two existing NP_READBACK receipts per initial visible foreign window; retained standard AX identity, original home and frame; no Space write",
+          "status": "PASS"
+        },
+        "initialYellowButton": {
+          "status": "NOT_RUN"
+        },
+        "launchCanary": {
+          "scope": "controller-owned panel only",
+          "status": "PASS"
+        },
+        "repeatedSwitch": {
+          "status": "NOT_RUN"
+        },
+        "sameAppIndependent": {
+          "status": "NOT_RUN"
+        },
+        "yellowButton": {
+          "status": "NOT_RUN"
+        }
+      },
+      "cleanup": true,
+      "desktopGestures": "NOT_RUN",
+      "enrolledWindows": [
+        {
+          "attempted": true,
+          "birth": 1796036569146017,
+          "directory": "/Users/runner/work/_temp/yellow-focus/runtime/FixtureA",
+          "executable": "/Users/runner/work/_temp/yellow-focus/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+          "frame": [
+            120,
+            386,
+            250,
+            202
+          ],
+          "group": "8C0F26AB-4F09-4DB4-BEF4-5810401F5044",
+          "hidden": false,
+          "index": 0,
+          "lifetime": "89369CEC-38D2-4633-BC3D-E81DCC73BCF7",
+          "member": "D02201BD-450A-44FA-B9CB-350922C00DC0",
+          "number": 53,
+          "pid": 3199
+        },
+        {
+          "attempted": true,
+          "birth": 1796036569146017,
+          "directory": "/Users/runner/work/_temp/yellow-focus/runtime/FixtureA",
+          "executable": "/Users/runner/work/_temp/yellow-focus/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+          "frame": [
+            400,
+            386,
+            250,
+            202
+          ],
+          "group": "8DBF8C70-4001-4FAB-9E61-5B8422A9EAD7",
+          "hidden": true,
+          "index": 1,
+          "lifetime": "38716C77-BD88-46BB-83A8-3E0FB3AD7E1E",
+          "member": "28AAC271-E667-4F55-8C08-EC1BE9044FA8",
+          "number": 55,
+          "parking": 14,
+          "pid": 3199
+        },
+        {
+          "attempted": true,
+          "birth": 1796036570261116,
+          "directory": "/Users/runner/work/_temp/yellow-focus/runtime/FixtureB",
+          "executable": "/Users/runner/work/_temp/yellow-focus/runtime/kit/FixtureB.app/Contents/MacOS/FixtureB",
+          "frame": [
+            680,
+            386,
+            250,
+            202
+          ],
+          "group": "CB291CE4-5904-43E4-AC7E-8B56E427148F",
+          "hidden": true,
+          "index": 0,
+          "lifetime": "6956E8E2-DC4C-41F8-9C2C-9166A102AD3B",
+          "member": "2D4433D6-4E5F-4CD3-B011-E963F762BB0F",
+          "number": 56,
+          "parking": 15,
+          "pid": 3334
+        }
+      ],
+      "fixtureFocusCommands": 2,
+      "foreignProcesses": true,
+      "fullScreenSplitView": "NOT_RUN",
+      "missionControl": "NOT_RUN",
+      "nonce": "b82c72b4-56d6-455f-87cb-e95989ce3b05",
+      "operationReason": "originalHideUnconfirmed",
+      "operationStatus": "UNKNOWN",
+      "ordinaryHome": 12,
+      "originalSpaceInventory": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12
+      ],
+      "qualificationGranted": false,
+      "reason": "originalHideUnconfirmed",
+      "schema": 1,
+      "setupAXWrites": 2,
+      "status": "UNKNOWN",
+      "targetEnvironment": {
+        "exactTarget": false,
+        "kernelBuild": "26A434",
+        "sipEnabled": false
+      },
+      "windowWrites": 3,
+      "windowWritesScope": "engine hide/restore request attempts, including rejected or unverified requests",
+      "yellowFocus": {
+        "beforeYellow": {
+          "fixture": {
+            "active": true,
+            "appCount": 0,
+            "birth": 1796036569146017,
+            "firstResponderClass": "NSTextView",
+            "firstResponderIsDocumentInput": 1,
+            "key": true,
+            "main": true,
+            "marker": 5643010336185152180,
+            "miniaturized": false,
+            "number": 53,
+            "pid": 3199,
+            "unassignedCount": 0,
+            "uptime": 207.81080720833336,
+            "windowCount": 0
+          },
+          "front": {
+            "attributeNamesRead": -25200,
+            "closingProcess": {
+              "birth": 1796036569146017,
+              "bytes": 136,
+              "errno": 0,
+              "pid": 3199
+            },
+            "confirmedAXNoValue": false,
+            "focusNumber": 53,
+            "focusNumberRead": 0,
+            "focusPID": 3199,
+            "focusPIDRead": 0,
+            "focusedWindowRead": 0,
+            "known": true,
+            "openingProcess": {
+              "birth": 1796036569146017,
+              "bytes": 136,
+              "errno": 0,
+              "pid": 3199
+            },
+            "otherFocusedWindowPhysical": null,
+            "sameOriginalAXObject": true,
+            "timeoutSet": 0,
+            "workspaceBirth": 1796036569146017,
+            "workspacePID": 3199
+          }
+        },
+        "observed": false,
+        "originalTicket": {
+          "began": 208.54608316666668,
+          "birth": 1796036569146017,
+          "deadline": 211.54608316666668,
+          "epoch": 1,
+          "generation": "B5DDBEFA-3670-425D-8130-B9D6FEA0646E",
+          "group": "8C0F26AB-4F09-4DB4-BEF4-5810401F5044",
+          "lifetime": "89369CEC-38D2-4633-BC3D-E81DCC73BCF7",
+          "member": "D02201BD-450A-44FA-B9CB-350922C00DC0",
+          "naturalConvergence": false,
+          "originalHome": 12,
+          "originalIntent": "14636075-C7F4-415A-8143-333C7812E34B",
+          "outcome": "originalHideUnconfirmed",
+          "parking": 0,
+          "pid": 3199,
+          "retainedToDeadline": false,
+          "target": 53
+        },
+        "outcome": "originalHideUnconfirmed"
+      }
+    },
+    "exactTargetEngine": "NOT_PROVEN",
+    "fixtureCleanup": [
+      {
+        "command": "ownedWindowQuit",
+        "exit": 0
+      },
+      {
+        "command": "ownedWindowQuit",
+        "exit": 0
+      }
+    ],
+    "fullScreenSplitView": "NOT_RUN",
+    "groupMergeSplit": "NOT_RUN",
+    "hostCrashRecovery": "NOT_RUN",
+    "hostSampling": "enabled",
+    "missionControl": "NOT_RUN",
+    "nativeDesktopReveal": "NOT_RUN",
+    "nativeDesktopSwitch": "NOT_RUN",
+    "nativeFullScreen": "NOT_RUN",
+    "newWindowLifecycle": "NOT_RUN",
+    "overall": "INCOMPLETE",
+    "platformDiagnosticReceipt": null,
+    "platformForeignMechanism": "NOT_RUN",
+    "productReceipt": null,
+    "productScenario": "full",
+    "qualificationGranted": false,
+    "schema": 1,
+    "status": "INCOMPLETE",
+    "traceEnvironment": {
+      "NP_SPACES_LAUNCH_TRACE": "1",
+      "NP_SPACES_TOPOLOGY_TRACE": "1"
+    },
+    "tracePolicy": "diagnostic",
+    "windowCloseLifecycle": "NOT_RUN",
+    "yellowButtonRouting": "NOT_RUN"
+  },
+  "schema": 1,
+  "source": "NOT_RUN",
+  "toolchain": {
+    "cargo": "/opt/homebrew/opt/rustup/bin/cargo",
+    "source": "PATH",
+    "status": "AVAILABLE"
+  },
+  "tracePolicy": "diagnostic"
+}

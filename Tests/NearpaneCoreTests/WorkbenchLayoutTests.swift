@@ -72,7 +72,7 @@ struct WorkbenchLayoutTests {
         }
     }
 
-    @Test func shortNotebookPanelScrollsWithoutClippingOrDroppingAnEditor() {
+    @Test func shortNotebookPanelKeepsTheEditorAndScrollsWhenExpandedTasksNeedRoom() {
         let settings = DisplaySettings().applyingWorkbenchVisualPolicy()
         let order = [BuiltinCatalog.memo, BuiltinCatalog.clock]
         #expect(settings.sizeForm(width: 240, height: 120, content: .toolsOnly, voice: false, tray: false,
@@ -83,9 +83,16 @@ struct WorkbenchLayoutTests {
                                   toolOrder: order) == .compact)
         let layout = LayoutComposer.compose(width: 240, height: 120, pinnedCount: 0, expanded: false,
             content: .toolsOnly, voiceEnabled: false, trayEnabled: false, toolOrder: order)
-        #expect(layout.contentHeight > 120)
-        #expect(layout.additionalTools[BuiltinCatalog.memo]?.height == 128)
+        #expect(layout.contentHeight == 120)
+        #expect(layout.additionalTools[BuiltinCatalog.memo]?.height == 80)
         #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 32)
+
+        let open = LayoutComposer.compose(width: 240, height: 120, pinnedCount: 0, expanded: false,
+            content: .toolsOnly, voiceEnabled: false, trayEnabled: false, notesHeight: 144, notesMinimumHeight: 144,
+            toolOrder: order, usage: .init(activeTools: [BuiltinCatalog.memo]))
+        #expect(open.contentHeight > 120)
+        #expect(open.additionalTools[BuiltinCatalog.memo]?.height == 144)
+        #expect(open.additionalTools[BuiltinCatalog.clock]?.height == 32)
     }
 
     @Test func spacesAndClockFollowEveryPositionWithoutOverlapOrMissingModules() throws {
@@ -104,7 +111,7 @@ struct WorkbenchLayoutTests {
                     for (a, b) in zip(regions, regions.dropFirst()) { #expect(a.y + a.height < b.y) }
                     #expect(layout.windowArea.height >= 95.99)
                     #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 32)
-                    #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == (viewport == 220 ? 160 : 192))
+                    #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
                     #expect(layout.collapsedTools.isEmpty)
                     #expect(layout.moduleRail == nil)
                     if viewport == 220 { #expect(layout.contentHeight > viewport) }

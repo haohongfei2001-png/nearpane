@@ -43,6 +43,24 @@ struct SpacePreviewGeometry {
     }
 }
 
+/// The clickable viewport is the visible intersection; the picture keeps its
+/// original dimensions and is cropped inside that viewport.
+struct StageGroupMiniatureFrame: Equatable {
+    let original: SurfaceRect
+    let visible: SurfaceRect
+
+    init?(original: SurfaceRect, canvas: SurfaceRect) {
+        guard let intersection = original.geometry.intersection(canvas.geometry) else { return nil }
+        self.original = original
+        self.visible = SurfaceRect(intersection)
+    }
+
+    var pictureInVisibleFrame: SurfaceRect {
+        SurfaceRect(x: original.x - visible.x, y: original.y - visible.y,
+                    width: original.width, height: original.height)
+    }
+}
+
 /// A workgroup is one composition, not a collection of independently fitted
 /// window cards. Every member uses the same display transform; front members
 /// paint last and an unavailable position never becomes a guessed tile.
@@ -50,7 +68,14 @@ struct SpacePreviewGroupLayout {
     struct Member: Identifiable {
         let id: DesktopWindowKey
         let window: WindowObservation
+        /// The uncropped image rectangle preserves the observed aspect ratio.
         let frame: CGRect
+        /// Button, drag and AX bounds stop at the canvas, including offscreen members.
+        let visibleFrame: CGRect
+
+        var pictureOrigin: CGPoint {
+            CGPoint(x: frame.minX - visibleFrame.minX, y: frame.minY - visibleFrame.minY)
+        }
     }
 
     let members: [Member]
@@ -60,9 +85,32 @@ struct SpacePreviewGroupLayout {
         let frontToBack = windows.sorted { ($0.metadata?.frontToBack ?? .max) < ($1.metadata?.frontToBack ?? .max) }
         members = DesktopWindowRow.rows(frontToBack).reversed().compactMap { row in
             guard let frame = SpacePreviewGeometry.frame(of: row.window, on: display),
-                  let rect = projection.project(frame) else { return nil }
-            return Member(id: row.id, window: row.window, frame: rect)
+                  let cropped = StageGroupMiniatureFrame(original: frame, canvas: display.frame),
+                  let rect = projection.project(cropped.original),
+                  let visible = projection.project(cropped.visible) else { return nil }
+            return Member(id: row.id, window: row.window, frame: rect, visibleFrame: visible)
         }
+    }
+}
+
+/// The production visible-group strip contributes its full natural length to
+/// the surrounding roster, which may append held or historical group cards.
+struct SpacePreviewCardStrip<Content: View>: View {
+    let horizontal: Bool
+    let cardWidth: CGFloat
+    let content: Content
+
+    init(horizontal: Bool, cardWidth: CGFloat, @ViewBuilder content: () -> Content) {
+        self.horizontal = horizontal; self.cardWidth = cardWidth; self.content = content()
+    }
+
+    var body: some View {
+        let stack = horizontal ? AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        stack { content }
+            // Only the cross-axis is one card wide. Constraining a horizontal
+            // strip to that width loses scroll extent and overlaps later cards.
+            .frame(width: horizontal ? nil : cardWidth, alignment: .topLeading)
     }
 }
 
@@ -71,10 +119,10 @@ struct SpacePreviewGroupLayout {
 struct SpacePreviewGroupCanvas<Content: View>: View {
     let windows: [WindowObservation]
     let display: DisplayObservation
-    let content: (WindowObservation, CGSize) -> Content
+    let content: (SpacePreviewGroupLayout.Member) -> Content
 
     init(windows: [WindowObservation], display: DisplayObservation,
-         @ViewBuilder content: @escaping (WindowObservation, CGSize) -> Content) {
+         @ViewBuilder content: @escaping (SpacePreviewGroupLayout.Member) -> Content) {
         self.windows = windows
         self.display = display
         self.content = content
@@ -85,14 +133,29 @@ struct SpacePreviewGroupCanvas<Content: View>: View {
             let layout = SpacePreviewGroupLayout(windows: windows, display: display, size: proxy.size)
             ZStack(alignment: .topLeading) {
                 ForEach(layout.members) { member in
-                    content(member.window, member.frame.size)
-                        .frame(width: member.frame.width, height: member.frame.height)
-                        .offset(x: member.frame.minX, y: member.frame.minY)
+                    content(member)
+                        .frame(width: member.visibleFrame.width, height: member.visibleFrame.height)
+                        .offset(x: member.visibleFrame.minX, y: member.visibleFrame.minY)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
         .clipped()
+    }
+}
+
+/// Crop the pixels inside the interactive viewport, instead of only clipping an
+/// oversized Button outside it. SwiftUI's visual clipping alone does not bound AX.
+struct SpacePreviewMemberPixels<Content: View>: View {
+    let member: SpacePreviewGroupLayout.Member
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .frame(width: member.frame.width, height: member.frame.height)
+            .offset(x: member.pictureOrigin.x, y: member.pictureOrigin.y)
+            .frame(width: member.visibleFrame.width, height: member.visibleFrame.height, alignment: .topLeading)
+            .clipped()
     }
 }
 
@@ -102,6 +165,7 @@ struct SpacePreviewPresentation {
     let size: CGSize
     var settings = PanelGlassSettings()
     var selected = false
+    var pending = false
 }
 
 /// All current, held and remembered worksets use the same frame. Selection is
@@ -110,6 +174,7 @@ struct SpacePreviewCard<Content: View>: View {
     let size: CGSize
     var settings = PanelGlassSettings()
     var selected = false
+    var pending = false
     var hoverEnabled = false
     var selectBackground: (() -> Void)?
     let content: Content
@@ -118,12 +183,13 @@ struct SpacePreviewCard<Content: View>: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isEnabled) private var isEnabled
 
-    init(size: CGSize, settings: PanelGlassSettings = .init(), selected: Bool = false,
+    init(size: CGSize, settings: PanelGlassSettings = .init(), selected: Bool = false, pending: Bool = false,
          hoverEnabled: Bool = false, selectBackground: (() -> Void)? = nil,
          @ViewBuilder content: () -> Content) {
         self.size = size
         self.settings = settings
         self.selected = selected
+        self.pending = pending
         self.hoverEnabled = hoverEnabled
         self.selectBackground = selectBackground
         self.content = content()
@@ -149,7 +215,13 @@ struct SpacePreviewCard<Content: View>: View {
                 }
             }
             .overlay {
-                if selected {
+                if pending {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(contrast == .increased ? 0.95 : scheme == .dark ? 0.72 : 0.56),
+                                      style: StrokeStyle(lineWidth: contrast == .increased ? 2 : 1.4, dash: [3, 3]))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                } else if selected {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .strokeBorder(Color.primary.opacity(contrast == .increased ? 0.95 : scheme == .dark ? 0.72 : 0.56),
                                       lineWidth: contrast == .increased ? 2 : 1.4)

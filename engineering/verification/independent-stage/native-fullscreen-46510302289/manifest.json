@@ -1,0 +1,329 @@
+{
+  "run": 46510302289,
+  "head": "d677e186bdff5e1a996ba71772f1c7f6c15062a8",
+  "scope": "One native disposable FixtureB window, no NearpaneHost or engine handle",
+  "terminal": "NATIVE_FULLSCREEN_CONTROL_OBSERVED",
+  "control": "OBSERVED",
+  "engineCreated": false,
+  "originalCatalogAndWindowsReturned": true,
+  "qualificationGranted": false,
+  "observation": {
+    "originalInventory": [
+      1,
+      4,
+      5,
+      6,
+      7,
+      9,
+      10,
+      11,
+      12
+    ],
+    "home": 12,
+    "window": 55,
+    "pid": 2127,
+    "birth": 1796071890581931,
+    "preflight": {
+      "engineAbsent": true,
+      "hosted": true,
+      "ordinaryConsole": true,
+      "originalOwnerFullscreen": false
+    },
+    "entryRequests": 1,
+    "exitRequests": 1,
+    "entryAcknowledged": true,
+    "exitAcknowledged": true,
+    "nativeFullscreenSeenTwice": true,
+    "windowsReturned": true,
+    "observed": true,
+    "exactStartingFocus": true,
+    "before": {
+      "closingGlobal": [
+        12,
+        11,
+        10,
+        9,
+        7,
+        6,
+        5,
+        4,
+        1
+      ],
+      "current": 12,
+      "currentType": 0,
+      "extraSpaces": {},
+      "global": [
+        12,
+        11,
+        10,
+        9,
+        7,
+        6,
+        5,
+        4,
+        1
+      ],
+      "ownerFullscreen": false,
+      "windowForward": [
+        12
+      ]
+    },
+    "beforeExit": {
+      "closingGlobal": [
+        13,
+        13,
+        12,
+        11,
+        10,
+        9,
+        7,
+        6,
+        5,
+        4,
+        1
+      ],
+      "current": 13,
+      "currentType": 4,
+      "extraSpaces": {
+        "13": {
+          "closingOccupants": [
+            71,
+            55,
+            76,
+            72,
+            74,
+            75
+          ],
+          "openingOccupants": [
+            71,
+            55,
+            76,
+            72,
+            74,
+            75
+          ],
+          "owners": [
+            {
+              "appleAnchorResult": -67050,
+              "classification": "otherFixtureSurface",
+              "closingBirth": 1796071890581931,
+              "descriptionCount": 1,
+              "descriptionOnscreen": true,
+              "layer": 0,
+              "number": 71,
+              "openingBirth": 1796071890581931,
+              "pid": 2127,
+              "signingID": "com.holdsnow.stage-engine-fixture-b",
+              "signingInfoResult": 0
+            },
+            {
+              "appleAnchorResult": -67050,
+              "classification": "enrolledWindow",
+              "closingBirth": 1796071890581931,
+              "descriptionCount": 1,
+              "descriptionOnscreen": true,
+              "layer": 0,
+              "number": 55,
+              "openingBirth": 1796071890581931,
+              "pid": 2127,
+              "signingID": "com.holdsnow.stage-engine-fixture-b",
+              "signingInfoResult": 0
+            },
+            {
+              "appleAnchorResult": 0,
+              "classification": "appleSignedOccupant",
+              "closingBirth": 1796071736863804,
+              "descriptionCount": 1,
+              "descriptionOnscreen": true,
+              "layer": -2147483622,
+              "number": 76,
+              "openingBirth": 1796071736863804,
+              "pid": 343,
+              "signingID": "com.apple.WindowManager",
+              "signingInfoResult": 0
+            },
+            {
+              "appleAnchorResult": 0,
+              "classification": "appleSignedOccupant",
+              "closingBirth": 1796071736863804,
+              "descriptionCount": 1,
+              "descriptionOnscreen": true,
+              "layer": -2147483624,
+              "number": 72,
+              "openingBirth": 1796071736863804,
+              "pid": 343,
+              "signingID": "com.apple.WindowManager",
+              "signingInfoResult": 0
+            },
+            {
+              "appleAnchorResult": 0,
+              "classification": "unknown",
+              "closingBirth": 0,
+              "descriptionCount": 1,
+              "descriptionOnscreen": null,
+              "layer": 24,
+              "number": 74,
+              "openingBirth": 0,
+              "pid": 166,
+              "signingID": "com.apple.WindowServer",
+              "signingInfoResult": 0
+            },
+            {
+              "appleAnchorResult": 0,
+              "classification": "unknown",
+              "closingBirth": 0,
+              "descriptionCount": 1,
+              "descriptionOnscreen": null,
+              "layer": -2147483602,
+              "number": 75,
+              "openingBirth": 0,
+              "pid": 166,
+              "signingID": "com.apple.WindowServer",
+              "signingInfoResult": 0
+            }
+          ],
+          "type": 4
+        }
+      },
+      "global": [
+        13,
+        13,
+        12,
+        11,
+        10,
+        9,
+        7,
+        6,
+        5,
+        4,
+        1
+      ],
+      "ownerFullscreen": true,
+      "windowForward": [
+        13
+      ]
+    },
+    "afterExit": {
+      "closingGlobal": [
+        12,
+        11,
+        10,
+        9,
+        7,
+        6,
+        5,
+        4,
+        1
+      ],
+      "current": 12,
+      "currentType": 0,
+      "extraSpaces": {},
+      "global": [
+        12,
+        11,
+        10,
+        9,
+        7,
+        6,
+        5,
+        4,
+        1
+      ],
+      "ownerFullscreen": false,
+      "windowForward": [
+        12
+      ]
+    }
+  },
+  "fixtureCleanup": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "ciWorkspaceCleanup": true,
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "size": 48348,
+      "sha256": "3a387ac36816a8717a5d6717cbb53447bf9a4b8ba565133696f69125df8053b5"
+    },
+    {
+      "original": "runtime/config.json",
+      "file": "runtime-config.json",
+      "size": 2328,
+      "sha256": "50b023a8f3048430eea6944ab88d51f7d790749955ee7caa840d5ea4b80ccf52"
+    },
+    {
+      "original": "runtime/summary.json",
+      "file": "runtime-summary.json.gz",
+      "size": 44079,
+      "sha256": "e2604a943e977f8dc00a22b7b305f82a090af9dc41378c7bf236901720314b08"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "size": 32928,
+      "sha256": "50facdcb0d5a562ed09e079c13c2d0d6beb992351f79df662c47b9dedb12cdca"
+    },
+    {
+      "original": "runtime/engine.json",
+      "file": "runtime-engine.json",
+      "size": 92,
+      "sha256": "5a2f1fb2f8673ce64de917c563087b857865589284893bbe29116d13b57266f3"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "size": 9998,
+      "sha256": "179fc09d0addec41ece332403a6f8e233199ed758615e13eb170993e9cafda88"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "size": 31494,
+      "sha256": "8b01f7c3479d08e1db28936934fcb5366ae5f46fdfc8e74f10b02d327203ddbe"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "size": 869,
+      "sha256": "5c9cd1f46a192054136fc119429fd6f2550c07504a6165d2935520e0a0495e81"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "size": 645,
+      "sha256": "7cfd2348f71d5570d117d4b84561902fdcc4b2392ec606f303f74392f6ded97c"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "size": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "size": 591,
+      "sha256": "a2d79b978b42e20f230f713b2f48ec5dfe2724914c5a11e9cae943fac0ec54e6"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "size": 579,
+      "sha256": "8d763917c50bad880548697b22222b3ea65f2a3eee315b793993f4e6ed74ac0d"
+    },
+    {
+      "original": "runtime/ci-workspace-state.json",
+      "file": "runtime-ci-workspace-state.json.gz",
+      "size": 5149,
+      "sha256": "8e881f2de9a15536b1faf6f5f4c1ee89428ed4aad946d9324f40e6f23db82d9c"
+    }
+  ]
+}

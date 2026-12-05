@@ -1,0 +1,25 @@
+{
+  "cases": 102,
+  "failures": 0,
+  "rootAttributes": {},
+  "sourceSHA256": {
+    "Sources/NearpaneUI/CandidateWorkRect.swift": "a3fedd2e0dd494b56c0ecad81a8c8974e2fb72c23dc46df2486b18f193af361a",
+    "Sources/NearpaneUI/CurrentDesktopWindows.swift": "73763bd1c6c527671bea83177b1b285f215dd631479062906d4bee692d59efab",
+    "Sources/NearpaneUI/EmbeddedModules.swift": "4d9c95c63f3599a674e2fda83928fde411b855236221d63b97c4fc90ec440e9c",
+    "Sources/NearpaneUI/IndependentStageAcceptance.swift": "5069a26a604442759d66d58b0a3c00b6495e9ba0a29d6a11fb86e2419387eb9b",
+    "Tests/NearpaneUITests/StageHostManagementObservationTests.swift": "964116ff8faff55531cdfdc49ade3d83e9b9f515dc45fda0ad41ea5bcf5e812d"
+  },
+  "xmlBytes": 17651,
+  "xmlSHA256": "91c5858e7ef2b7246d248551c3b127f584b107956c3065bcbd447dd5880bf743",
+  "baseRevision": "cd6da821c9adb91b38a131f7ec3e7d5f23d8f74f",
+  "targetKernelBuild": "26A428",
+  "testStatus": "PASS",
+  "testFunctions": 102,
+  "qualificationGranted": false,
+  "filter": "StageHost|StagePhysicalReadBatch|IndependentStageDockCompletion|MissionControlReaderScheduling",
+  "limits": [
+    "Component tests and source compilation only; no formal R4 runtime or window transition was executed by this target test command."
+  ],
+  "xunitSuites": 1,
+  "swiftSuites": 23
+}

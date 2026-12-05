@@ -31,6 +31,15 @@ class SplitObservationTests(unittest.TestCase):
                             path.with_name('test_split_picker_v6.swift'),'-o',binary],check=True,timeout=35)
             subprocess.run([binary],check=True,timeout=3)
 
+    @unittest.skipUnless(sys.platform == 'darwin', 'requires the macOS SDK')
+    def test_original_menu_presentation_without_gui(self):
+        fixture = path.parent.parent / 'independent-stage'
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / 'menu-state'
+            subprocess.run(['xcrun', 'swiftc', fixture / 'split-menu-presentation.swift',
+                            fixture / 'test-split-menu-presentation.swift', '-o', binary], check=True, timeout=35)
+            subprocess.run([binary], check=True, timeout=3)
+
     def test_actual_unequal_geometry_and_window_order(self):
         self.assertTrue(module.system_pair(self.view,4))
         self.assertTrue(module.host_layout(self.view))

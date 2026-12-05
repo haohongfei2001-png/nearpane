@@ -8,7 +8,7 @@ import NearpaneCore
 private typealias ViewState<T> = State<T>
 
 /// The voice board stays directly usable in its sidebar slot. Space pressure
-/// reduces the scrollable reading area without creating a preview surface.
+/// can compact only an idle board, without creating a preview surface.
 public struct VoiceSurface: View {
     let module: VoiceModule
     @ViewState private var surfaceID = UUID()
@@ -37,6 +37,7 @@ public struct VoiceSurface: View {
             content(size: geometry.size)
         }
         .onAppear { module.setBoardEditing(editing != nil, surface: surfaceID) }
+        .simultaneousGesture(TapGesture().onEnded { module.markBoardResultInUse() })
         .onChange(of: editing) { _, value in module.setBoardEditing(value != nil, surface: surfaceID) }
         .onDisappear { module.setBoardEditing(false, surface: surfaceID) }
     }
@@ -100,7 +101,7 @@ public struct VoiceSurface: View {
                             }
                             ForEach(module.rows) { row in
                                 if !row.text.isEmpty {
-                                    TranscriptLine(text: row.text, fontSize: fontSize, lineSpacing: lineSpacing) { panel in
+                                    TranscriptLine(recordID: row.id, text: row.text, fontSize: fontSize, lineSpacing: lineSpacing) { panel in
                                         Task { [weak panel] in
                                             guard let text = await module.editText(row.id) else { return }
                                             releaseEditorFocus = { [weak panel] in
@@ -146,6 +147,7 @@ public struct VoiceSurface: View {
 
     private var copyControl: some View {
         Button {
+            module.markBoardResultInUse()
             copied = copy(module.transcript, to: pasteboard)
         } label: {
             Group {
@@ -222,6 +224,7 @@ struct TranscriptEditor: View {
 
 /// AppKit supplies the selection menu for selectable text. Add the row's edit action to that same menu.
 struct TranscriptLine: NSViewRepresentable {
+    var recordID: UUID? = nil
     let text: String
     var fontSize: Double? = nil
     var lineSpacing: Double? = nil
@@ -266,6 +269,7 @@ struct TranscriptLine: NSViewRepresentable {
     }
 
     func updateNSView(_ view: TextView, context: Context) {
+        view.setAccessibilityIdentifier(recordID.map { "voice-transcript-" + $0.uuidString })
         if let ink = NSColor(cgColor: Color.accentColor.resolve(in: context.environment).cgColor) {
             view.insertionPointColor = ink
             let highContrast = context.environment.colorSchemeContrast == .increased

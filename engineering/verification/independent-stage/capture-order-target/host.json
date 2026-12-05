@@ -1,0 +1,10 @@
+{
+  "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428\n",
+  "architecture": "arm64",
+  "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0\n",
+  "environment": {
+    "NEARPANE_RUN_ID": "pr16-native",
+    "NEARPANE_FOUNDATION_ONLY": "1"
+  },
+  "nativeDesktopMutations": false
+}

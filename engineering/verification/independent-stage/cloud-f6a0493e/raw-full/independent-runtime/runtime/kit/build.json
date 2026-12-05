@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "apps": {
+    "FixtureA": {
+      "bundle": "com.holdsnow.stage-engine-fixture-a",
+      "app": "/Users/runner/work/_temp/independent-runtime/runtime/kit/FixtureA.app",
+      "executable": "/Users/runner/work/_temp/independent-runtime/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+      "sha256": "86d304ae70f490bd30013e0e85ab3b1eb0b9679cff8a352344ac3469b65f7a39"
+    },
+    "FixtureB": {
+      "bundle": "com.holdsnow.stage-engine-fixture-b",
+      "app": "/Users/runner/work/_temp/independent-runtime/runtime/kit/FixtureB.app",
+      "executable": "/Users/runner/work/_temp/independent-runtime/runtime/kit/FixtureB.app/Contents/MacOS/FixtureB",
+      "sha256": "949fe50f54cd1db0c6a4e8e8debab9f64b09f081f0a8269f54eba0458e8f3194"
+    },
+    "Controller": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-controller",
+      "app": "/Users/runner/work/_temp/independent-runtime/runtime/kit/Controller.app",
+      "executable": "/Users/runner/work/_temp/independent-runtime/runtime/kit/Controller.app/Contents/MacOS/Controller",
+      "sha256": "1630ed0a8d4be4880900e53216bee95ea1513ac683468ab32e2d339660746976"
+    },
+    "SplitViewHelper": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-split-helper",
+      "executable": "/Users/runner/work/_temp/independent-runtime/runtime/kit/SplitViewHelper",
+      "sha256": "6bf3588df31fb4fb17d0d083f7f85769eb5586ecb995323f7ad6b27e5a292a70"
+    },
+    "CIWorkspace": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-ci-workspace",
+      "executable": "/Users/runner/work/_temp/independent-runtime/runtime/kit/CIWorkspace",
+      "sha256": "989d835a22badcd9fa37e08a1df8df596867065c53e4a7b88786a247cf2746bd"
+    }
+  },
+  "archiveSHA256": "451898d0241d9eea275dfcb00d6c6a845f556c18a53e2100a8cd313fcc392a07"
+}

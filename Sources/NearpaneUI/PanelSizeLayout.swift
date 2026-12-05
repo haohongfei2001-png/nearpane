@@ -14,7 +14,7 @@ struct PanelSizeLayout {
           trayRows: Int = 1, trayFeedbackHeight: Double = 0, lyricsHeight: Double = 0, notesHeight: Double = 128,
           notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
           pinnedCount: Int = 0, expanded: Bool = false, spaceCount: Int = 1,
-          displayAspectRatio: Double? = nil) {
+          displayAspectRatio: Double? = nil, usage: SidebarUsageState = .init()) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge) else { return nil }
         referenceHeight = full.height
         referenceWidth = full.width
@@ -25,7 +25,7 @@ struct PanelSizeLayout {
             referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight,
             lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
             edge: selectedEdge, spaceCount: spaceCount,
-            displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
+            displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height), usage: usage)
         let maximum = horizontal ? full.width : full.height
         let extent = min(maximum, max(PanelSizeMetrics.minimumSide,
                                      horizontal ? layout.contentWidth : layout.contentHeight))
@@ -37,6 +37,6 @@ struct PanelSizeLayout {
             lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight,
             toolOrder: toolOrder, pinnedCount: pinnedCount,
             edge: selectedEdge, spaceCount: spaceCount,
-            displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
+            displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height), usage: usage)
     }
 }

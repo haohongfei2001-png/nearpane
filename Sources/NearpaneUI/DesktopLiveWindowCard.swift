@@ -121,7 +121,7 @@ struct CurrentWindowCard: View {
         Button(action: select) {
             if let spacePreview {
                 SpacePreviewCard(size: spacePreview.size, settings: spacePreview.settings,
-                                 selected: spacePreview.selected, hoverEnabled: selectable) {
+                                 selected: spacePreview.selected, pending: spacePreview.pending, hoverEnabled: selectable) {
                     GeometryReader { proxy in
                         let geometry = SpacePreviewGeometry(displayFrame: spacePreview.displayFrame, size: proxy.size)
                         if let frame = spacePreview.windowFrame, let rect = geometry.project(frame) {

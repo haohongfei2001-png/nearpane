@@ -588,6 +588,48 @@ struct TrayWarehouseTests {
         #expect(scroll.contentView.bounds.minY == 0) // A real return to latest clears the retained anchor.
     }
 
+    @Test func horizontalPressureKeepsCancelVisibleAndRestoresBothHistoryAxes() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-horizontal-history-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tray = module(root, store: try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation))
+        let coordinator = TrayWarehouseScroll.Coordinator()
+        let scroll = TrayWarehouseScroll.CaptureAwareScrollView(frame: NSRect(x: 0, y: 0, width: 120, height: 144))
+        scroll.borderType = .noBorder; scroll.scrollerStyle = .overlay
+        scroll.contentView = TrayWarehouseScroll.CaptureAwareClipView()
+        let collection = NSCollectionView(), layout = NSCollectionViewFlowLayout()
+        collection.collectionViewLayout = layout
+        collection.register(TrayWarehouseScroll.WarehouseItem.self, forItemWithIdentifier: TrayWarehouseScroll.WarehouseItem.identifier)
+        collection.dataSource = coordinator; collection.delegate = coordinator
+        scroll.documentView = collection; coordinator.scroll = scroll
+        defer { TrayWarehouseScroll.dismantleNSView(scroll, coordinator: coordinator) }
+        let slots: [TrayContentSlot] = (0..<3).map { _ in .shot(UUID()) } + [.camera]
+            + (0..<12).map { _ in .shot(UUID()) }
+        func update(captureActive: Bool, width: CGFloat = 120) {
+            coordinator.update(TrayWarehouseScroll(module: tray, slots: slots, viewport: NSSize(width: width, height: 144),
+                cell: NSSize(width: 111, height: 63), columnGap: 6, rowGap: 6, padding: 6,
+                compactEntryHeight: nil, hasOverflow: true, captureActive: captureActive) { _, _ in AnyView(EmptyView()) }, in: scroll)
+        }
+        update(captureActive: false)
+        #expect(collection.frame.width == 240 && scroll.hasHorizontalScroller)
+        scroll.contentView.scroll(to: NSPoint(x: 50, y: 160)); coordinator.userScrolled(in: scroll)
+        let anchor = tray.warehouseScrollAnchor
+        update(captureActive: true)
+        let camera = try #require(collection.collectionViewLayout?.layoutAttributesForItem(at: IndexPath(item: 3, section: 0))).frame
+        #expect(camera == NSRect(x: 123, y: 75, width: 111, height: 63))
+        #expect(scroll.contentView.bounds.contains(camera))
+        #expect(!scroll.hasHorizontalScroller)
+        update(captureActive: false)
+        #expect(scroll.contentView.bounds.minX == 50 && scroll.contentView.bounds.minY == 160)
+        #expect(tray.warehouseScrollAnchor == anchor && scroll.hasHorizontalScroller)
+        scroll.contentView.scroll(to: NSPoint(x: 60, y: 160)); coordinator.userScrolled(in: scroll)
+        update(captureActive: false)
+        #expect(scroll.contentView.bounds.minX == 60) // A redraw must not rewind native horizontal input.
+        update(captureActive: false, width: 240)
+        let expandedCamera = try #require(collection.collectionViewLayout?.layoutAttributesForItem(at: IndexPath(item: 3, section: 0))).frame
+        #expect(expandedCamera == camera) // Returning to the full-width board must preserve both columns.
+        #expect(scroll.contentView.bounds.minY == 160 && !scroll.hasHorizontalScroller)
+    }
+
     @Test func activeCaptureShowsTheWholeCancelCellWhenOnlyOneContentRowFits() throws {
         let slots = (0..<3).map { _ in TrayContentSlot.shot(UUID()) } + [.camera]
         let geometry = TrayWarehouseScrollGeometry(slots: slots, cell: .init(width: 111, height: 63), gap: 6, padding: 6)

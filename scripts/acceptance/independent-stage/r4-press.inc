@@ -1,5 +1,5 @@
-// Included by Controller. This client presses one exported AX button in its
-// directly launching acceptance Host; it never invokes a product handler.
+// Included by Controller. The launching acceptance Host can request a single
+// exported AX button press or an independent read-only observation of its sidebar.
 #import <Security/Security.h>
 #import <sys/stat.h>
 #import <fcntl.h>
@@ -10,6 +10,7 @@
 #import <stdlib.h>
 #import <string.h>
 #include "r4-file-identity.h"
+#include "r4-signed-host.h"
 
 static BOOL r4Integer(id value,uint64_t *number) {
     if(![value isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)value)==CFBooleanGetTypeID())return NO;
@@ -55,9 +56,11 @@ static BOOL r4HostMatches(NSDictionary *host) {
     return r4FileIdentityMatches([host[@"executable"] fileSystemRepresentation],path,device,inode) &&
         pid==(uint64_t)getppid() && birth((int32_t)pid)==started;
 }
-static BOOL r4HostSignature(NSDictionary *host) {
+static BOOL r4HostSignature(NSDictionary *host, NSString *phase, NSString *nonce) {
     if(!r4HostMatches(host))return NO;
     NSString *exe=r4Canonical(host[@"executable"]);
+    if ([exe isEqual:@"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"])
+        return NPVerifiedR4Host([host[@"pid"] intValue], [host[@"birth"] unsignedLongLongValue], phase, nonce) && r4HostMatches(host);
     NSString *app=exe.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
     NSBundle *bundle=app?[NSBundle bundleWithPath:app]:nil;uint64_t marker=0;
     if(![exe.lastPathComponent isEqual:@"NearpaneHost"] ||
@@ -77,6 +80,7 @@ static BOOL r4HostSignature(NSDictionary *host) {
 }
 static BOOL r4Identifier(NSString *value) {
     if(![value isKindOfClass:NSString.class] || !value.length || value.length>320)return NO;
+    if([value hasPrefix:@"held-window:"]) return [[NSUUID alloc] initWithUUIDString:[value substringFromIndex:@"held-window:".length]] != nil;
     for(NSString *prefix in @[@"current-desktop-window:",@"native-space-window:",@"stage-group-select:",@"native-held-group:"])
         if([value hasPrefix:prefix] && value.length>prefix.length)return YES;
     return NO;
@@ -104,6 +108,28 @@ static BOOL r4Rect(AXUIElementRef element,CGRect *frame,AXError *error) {
     return r4RectValues(position,size,frame);
 }
 static NSArray *r4Frame(CGRect frame) { return @[@(frame.origin.x),@(frame.origin.y),@(frame.size.width),@(frame.size.height)]; }
+// A member button is drawn inside its group card. Observe the original AX
+// ancestor to locate that card's feedback border without inferring padding.
+static NSDictionary *r4MemberCard(AXUIElementRef button,AXUIElementRef panel,pid_t pid,CGRect panelFrame,double deadline) {
+    id cursor=(__bridge id)button;
+    for(unsigned depth=0;depth<12 && NSProcessInfo.processInfo.systemUptime<deadline;depth++) {
+        cursor=r4Attribute((__bridge AXUIElementRef)cursor,kAXParentAttribute,NULL);
+        if(!r4Element(cursor) || CFEqual((__bridge CFTypeRef)cursor,panel))return nil;
+        AXUIElementRef parent=(__bridge AXUIElementRef)cursor;
+        pid_t owner=0;
+        if(AXUIElementGetPid(parent,&owner)!=kAXErrorSuccess || owner!=pid)return nil;
+        id identifier=r4Attribute(parent,kAXIdentifierAttribute,NULL);
+        NSString *prefix=@"native-window-group:";
+        if(![identifier isKindOfClass:NSString.class] || ![identifier hasPrefix:prefix])continue;
+        if(![[NSUUID alloc] initWithUUIDString:[identifier substringFromIndex:prefix.length]])return nil;
+        id window=r4Attribute(parent,kAXWindowAttribute,NULL);
+        CGRect frame;
+        if(!r4Element(window) || !CFEqual((__bridge CFTypeRef)window,panel) ||
+           !r4Rect(parent,&frame,NULL) || !CGRectContainsRect(panelFrame,frame))return nil;
+        return @{@"identifier":identifier,@"frame":r4Frame(frame),@"ownerPID":@(owner),@"sameRetainedPanel":@YES};
+    }
+    return nil;
+}
 static BOOL r4SameFrame(CGRect a,CGRect b) {
     return fabs(a.origin.x-b.origin.x)<=2 && fabs(a.origin.y-b.origin.y)<=2 &&
         fabs(a.size.width-b.size.width)<=2 && fabs(a.size.height-b.size.height)<=2;
@@ -221,10 +247,14 @@ static BOOL r4Button(AXUIElementRef element,AXUIElementRef panel,NSDictionary *h
         if(actions)CFRelease(actions);diagnostic[@"pressSupported"]=actionsKnown?@(presses):NSNull.null;
         diagnostic[@"actionRead"]=@(actionRead);
     }
-    return isEnabled && mapped && inside && own && presses;
+    // An offscreen match may be scrolled into view, but is never pressable.
+    // Keep the same complete identity/ownership/action checks for that match.
+    BOOL verified=isEnabled && mapped && framed && own && presses;
+    diagnostic[@"verifiedControl"]=@(verified);
+    return verified && inside;
 }
 static NSArray *r4Buttons(AXUIElementRef panel,NSDictionary *host,NSSet<NSString *> *identifiers,
-                         CGRect frame,double deadline,NSMutableDictionary *report) {
+                         CGRect frame,double deadline,NSMutableDictionary *report,NSMutableArray *offscreen) {
     NSMutableArray *queue=[NSMutableArray arrayWithObject:(__bridge id)panel],*matches=[NSMutableArray array],*rows=[NSMutableArray array];
     CFMutableSetRef visited=CFSetCreateMutable(NULL,0,&kCFTypeSetCallBacks);BOOL complete=YES;NSUInteger count=0;
     while(queue.count) {
@@ -237,6 +267,8 @@ static NSArray *r4Buttons(AXUIElementRef panel,NSDictionary *host,NSSet<NSString
         NSMutableDictionary *row=[NSMutableDictionary dictionary];
         if(r4Button(node,panel,host,identifiers,frame,YES,row))
             [matches addObject:@{@"element":object,@"identifier":row[@"identifier"]}];
+        else if(offscreen && [row[@"verifiedControl"] isEqual:@YES] && [row[@"insidePanel"] isEqual:@NO])
+            [offscreen addObject:@{@"element":object,@"identifier":row[@"identifier"],@"offscreen":@YES}];
         if(rows.count<48)[rows addObject:row];
         AXError error=kAXErrorFailure;id children=r4Attribute(node,kAXChildrenAttribute,&error);
         if(error==kAXErrorAttributeUnsupported || error==kAXErrorNoValue)continue;
@@ -245,7 +277,240 @@ static NSArray *r4Buttons(AXUIElementRef panel,NSDictionary *host,NSSet<NSString
     }
     CFRelease(visited);report[@"visited"]=@(count);report[@"complete"]=@(complete);report[@"nodes"]=rows;
     report[@"matchingButtons"]=@(matches.count);
+    if(offscreen)report[@"offscreenMatchingButtons"]=@(offscreen.count);
     return complete?matches:nil;
+}
+// Follow the actual target's AX ancestors. A scroll operation is confined to
+// its original Host panel; nested scroll areas also clip the visible viewport.
+static NSDictionary *r4ScrollContainer(AXUIElementRef button,AXUIElementRef panel,NSDictionary *host,
+                                      CGRect panelFrame,double deadline) {
+    id cursor=(__bridge id)button,nearest=nil;CGRect viewport=panelFrame;
+    for(unsigned depth=0;depth<24 && NSProcessInfo.processInfo.systemUptime<deadline;depth++) {
+        cursor=r4Attribute((__bridge AXUIElementRef)cursor,kAXParentAttribute,NULL);
+        if(!r4Element(cursor))return nil;
+        AXUIElementRef parent=(__bridge AXUIElementRef)cursor;pid_t pid=0;
+        if(AXUIElementGetPid(parent,&pid)!=kAXErrorSuccess || pid!=[host[@"pid"] intValue])return nil;
+        if(CFEqual(parent,panel))return nearest?@{@"element":nearest,@"viewport":[NSValue valueWithRect:viewport]}:nil;
+        id role=r4Attribute(parent,kAXRoleAttribute,NULL);
+        if(![role isEqual:(__bridge NSString *)kAXScrollAreaRole])continue;
+        id window=r4Attribute(parent,kAXWindowAttribute,NULL);CGRect frame=CGRectNull;
+        if(!r4Element(window) || !CFEqual((__bridge CFTypeRef)window,panel) || !r4Rect(parent,&frame,NULL))return nil;
+        viewport=CGRectIntersection(viewport,frame);
+        if(CGRectIsNull(viewport) || CGRectIsEmpty(viewport))return nil;
+        if(!nearest)nearest=cursor;
+    }
+    return nil;
+}
+static NSArray *r4ScrollActions(AXUIElementRef element,NSMutableDictionary *report) {
+    CFArrayRef actions=NULL;AXError read=AXUIElementCopyActionNames(element,&actions);
+    NSArray *names=CFBridgingRelease(actions);
+    BOOL valid=read==kAXErrorSuccess && [names isKindOfClass:NSArray.class] && names.count<=64;
+    if(valid)for(id name in names)if(![name isKindOfClass:NSString.class])valid=NO;
+    if(report){report[@"scrollbarActionsRead"]=@(read);report[@"scrollbarActions"]=valid?names:NSNull.null;}
+    return valid?names:nil;
+}
+static BOOL r4SupportsAction(AXUIElementRef element,CFStringRef action) {
+    return [r4ScrollActions(element,nil) containsObject:(__bridge NSString *)action];
+}
+static BOOL r4ScrollNumber(id value,double *number) {
+    if(!value || CFGetTypeID((__bridge CFTypeRef)value)!=CFNumberGetTypeID())return NO;
+    *number=[value doubleValue];return isfinite(*number);
+}
+static BOOL r4NextScrollValue(double minimum,double maximum,double current,int direction,
+                              double *lower,double *upper,double *next) {
+    if(!isfinite(minimum) || !isfinite(maximum) || !isfinite(current) || minimum>=maximum ||
+       current<minimum || current>maximum || (direction!=1 && direction!=-1) ||
+       !isfinite(*lower) || !isfinite(*upper) || *lower<minimum || *upper>maximum || *lower>*upper)return NO;
+    if(direction>0)*lower=fmax(*lower,current);else *upper=fmin(*upper,current);
+    if(*lower>*upper)return NO;
+    *next=*lower+(*upper-*lower)/2;
+    return isfinite(*next) && (direction>0?*next>current:*next<current);
+}
+static NSArray *r4ScrollInput(void) {
+    const CGEventType types[]={kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventKeyDown,kCGEventScrollWheel};
+    NSMutableArray *counts=[NSMutableArray array];
+    for(unsigned i=0;i<5;i++)[counts addObject:@(CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,types[i]))];
+    return counts;
+}
+static BOOL r4ScrollInputUnchanged(NSDictionary *state) {
+    return [state[@"originalInput"] isEqual:r4ScrollInput()];
+}
+static BOOL r4OperatorStillCurrent(NSDictionary *config,NSDictionary *host);
+
+// Only the actual original scroll area under this point can receive the wheel.
+// A same-PID overlay or another module's scroll view is not a matching hit.
+static BOOL r4ScrollViewportHit(AXUIElementRef area,AXUIElementRef panel,NSDictionary *host,CGPoint point,
+                                double deadline,NSMutableDictionary *report) {
+    AXUIElementRef system=AXUIElementCreateSystemWide(),hit=NULL;
+    AXUIElementSetMessagingTimeout(system,.25f);
+    AXError error=AXUIElementCopyElementAtPosition(system,point.x,point.y,&hit);CFRelease(system);
+    report[@"hitRead"]=@(error);id cursor=CFBridgingRelease(hit);
+    if(error!=kAXErrorSuccess || !r4Element(cursor))return NO;
+    for(unsigned depth=0;depth<24 && NSProcessInfo.processInfo.systemUptime<deadline && r4Element(cursor);depth++) {
+        AXUIElementRef element=(__bridge AXUIElementRef)cursor;pid_t pid=0;
+        AXUIElementSetMessagingTimeout(element,.25f);
+        id window=r4Attribute(element,kAXWindowAttribute,NULL);
+        if(AXUIElementGetPid(element,&pid)!=kAXErrorSuccess || pid!=[host[@"pid"] intValue] ||
+           !r4Element(window) || !CFEqual((__bridge CFTypeRef)window,panel))return NO;
+        if(CFEqual(element,area)){report[@"sameOriginalScrollArea"]=@YES;return YES;}
+        if(CFEqual(element,panel))return NO;
+        cursor=r4Attribute(element,kAXParentAttribute,NULL);
+    }
+    return NO;
+}
+static BOOL r4ScrollWheel(AXUIElementRef button,AXUIElementRef panel,NSDictionary *host,NSDictionary *config,
+                          CGRect panelFrame,NSDictionary *container,BOOL vertical,int direction,double deadline,
+                          NSMutableDictionary *state,NSMutableDictionary *report) {
+    CGRect viewport=[container[@"viewport"] rectValue];
+    CGPoint point=CGPointMake(CGRectGetMidX(viewport),CGRectGetMidY(viewport));
+    report[@"point"]=@[@(point.x),@(point.y)];report[@"action"]=@"CGEventScrollWheel";
+    report[@"originalHIDInput"]=state[@"originalInput"];report[@"hidBefore"]=r4ScrollInput();
+    report[@"postAccess"]=@(CGPreflightPostEventAccess());
+    if(![report[@"postAccess"] boolValue] || !r4ScrollInputUnchanged(state) ||
+       !r4OperatorStillCurrent(config,host) || !r4ScrollViewportHit((__bridge AXUIElementRef)container[@"element"],
+           panel,host,point,deadline,report)) {
+        report[@"reason"]=@"wheelContextOrHitUnconfirmed";return NO;
+    }
+    NSDictionary *fresh=r4ScrollContainer(button,panel,host,panelFrame,deadline);CGRect cg=CGRectNull,ax=CGRectNull;
+    if(!fresh || !CFEqual((__bridge CFTypeRef)fresh[@"element"],(__bridge CFTypeRef)container[@"element"]) ||
+       !CGRectEqualToRect([fresh[@"viewport"] rectValue],viewport) || !r4CGPanel(host,&cg) ||
+       !r4SameFrame(cg,panelFrame) || !r4Rect(panel,&ax,NULL) || !r4SameFrame(ax,panelFrame) ||
+       !r4HostMatches(host) || !r4ScrollInputUnchanged(state) || !r4OperatorStillCurrent(config,host) ||
+       NSProcessInfo.processInfo.systemUptime>=deadline) {
+        report[@"reason"]=@"wheelViewportOrInputChanged";return NO;
+    }
+    // The private state table identifies only this helper's event. Never
+    // subtract an assumed event from the original HID/operator counters.
+    CGEventSourceRef source=CGEventSourceCreate(kCGEventSourceStatePrivate);
+    if(source)CGEventSourceSetLocalEventsSuppressionInterval(source,0);
+    int32_t amount=(int32_t)fmax(1,fmin(320,floor((vertical?viewport.size.height:viewport.size.width)/3)));
+    int32_t delta=-direction*amount;
+    CGEventRef event=source?CGEventCreateScrollWheelEvent(source,kCGScrollEventUnitPixel,2,
+        vertical?delta:0,vertical?0:delta):NULL;
+    if(!event){if(source)CFRelease(source);report[@"reason"]=@"wheelCreationFailed";return NO;}
+    CGEventSourceStateID own=CGEventSourceGetSourceStateID(source);
+    report[@"privateSourceState"]=@(own);report[@"axis"]=vertical?@"vertical":@"horizontal";report[@"delta"]=@(delta);
+    if(own==kCGEventSourceStatePrivate || own==kCGEventSourceStateCombinedSessionState || own==kCGEventSourceStateHIDSystemState) {
+        CFRelease(event);CFRelease(source);report[@"reason"]=@"wheelPrivateSourceUnconfirmed";return NO;
+    }
+    uint64_t marker=0;arc4random_buf(&marker,sizeof(marker));
+    CGEventSetFlags(event,0);CGEventSetLocation(event,point);
+    CGEventSetIntegerValueField(event,kCGEventSourceUserData,(int64_t)marker);
+    uint32_t before=CGEventSourceCounterForEventType(own,kCGEventScrollWheel),after=before;
+    report[@"privateCounterBefore"]=@(before);report[@"marker"]=@(marker);
+    if(!r4ScrollInputUnchanged(state) || !r4OperatorStillCurrent(config,host) || NSProcessInfo.processInfo.systemUptime>=deadline) {
+        CFRelease(event);CFRelease(source);report[@"reason"]=@"wheelInputChangedBeforePost";return NO;
+    }
+    double started=NSProcessInfo.processInfo.systemUptime;
+    report[@"actionStartedUptime"]=@(started);CGEventPost(kCGSessionEventTap,event);report[@"posted"]=@YES;
+    double until=fmin(deadline,started+.25);
+    do {
+        pump(.01);after=CGEventSourceCounterForEventType(own,kCGEventScrollWheel);
+    } while(after==before && r4ScrollInputUnchanged(state) && NSProcessInfo.processInfo.systemUptime<until);
+    report[@"privateCounterAfter"]=@(after);report[@"hidAfter"]=r4ScrollInput();
+    BOOL observed=(uint32_t)(after-before)==1 && r4ScrollInputUnchanged(state) && r4OperatorStillCurrent(config,host);
+    report[@"privateEventObserved"]=@(observed);report[@"actionReturnedUptime"]=@(NSProcessInfo.processInfo.systemUptime);
+    report[@"reason"]=observed?@"wheelObservedRequiresRediscovery":@"wheelEventOrInputUnconfirmed";
+    CFRelease(event);CFRelease(source);return observed;
+}
+static BOOL r4RequestWheel(NSMutableDictionary *state,NSMutableDictionary *report,NSString *reason) {
+    state[@"wheelFallback"]=@YES;report[@"rediscoverForWheel"]=@YES;report[@"reason"]=reason;return NO;
+}
+static BOOL r4ScrollButton(NSDictionary *selected,AXUIElementRef panel,NSDictionary *host,CGRect panelFrame,
+                           NSDictionary *config,double deadline,NSMutableDictionary *state,NSMutableDictionary *report) {
+    AXUIElementRef button=(__bridge AXUIElementRef)selected[@"element"];
+    NSMutableDictionary *fresh=[NSMutableDictionary dictionary];
+    r4Button(button,panel,host,[NSSet setWithObject:selected[@"identifier"]],panelFrame,YES,fresh);
+    report[@"target"]=fresh;
+    if(![fresh[@"verifiedControl"] isEqual:@YES]){report[@"reason"]=@"scrollTargetChanged";return NO;}
+    NSDictionary *container=r4ScrollContainer(button,panel,host,panelFrame,deadline);
+    if(!container){report[@"reason"]=@"scrollAncestorUnconfirmed";return NO;}
+    CGRect viewport=[container[@"viewport"] rectValue],bounds=CGRectNull;
+    if(!r4Rect(button,&bounds,NULL)){report[@"reason"]=@"scrollTargetFrameUnreadable";return NO;}
+    report[@"viewport"]=r4Frame(viewport);report[@"targetFrame"]=r4Frame(bounds);
+    if(CGRectContainsRect(CGRectInset(viewport,-1,-1),bounds)) {
+        report[@"reason"]=@"targetAlreadyInViewport";return YES;
+    }
+    if(bounds.size.width>viewport.size.width+2 || bounds.size.height>viewport.size.height+2) {
+        report[@"reason"]=@"targetLargerThanViewport";return NO;
+    }
+    BOOL vertical=CGRectGetMinY(bounds)<CGRectGetMinY(viewport)-1 || CGRectGetMaxY(bounds)>CGRectGetMaxY(viewport)+1;
+    int direction=vertical?(CGRectGetMinY(bounds)<CGRectGetMinY(viewport)?-1:1):
+        (CGRectGetMinX(bounds)<CGRectGetMinX(viewport)?-1:1);
+    if([state[@"wheelFallback"] boolValue])
+        return r4ScrollWheel(button,panel,host,config,panelFrame,container,vertical,direction,deadline,state,report);
+    AXUIElementRef actionElement=button;CFStringRef action=NULL;id value=nil;BOOL pageAction=NO;
+    if(![state[@"scrollToVisibleAttempted"] boolValue] && r4SupportsAction(button,CFSTR("AXScrollToVisible"))) {
+        state[@"scrollToVisibleAttempted"]=@YES;action=CFSTR("AXScrollToVisible");
+    } else {
+        AXUIElementRef area=(__bridge AXUIElementRef)container[@"element"];
+        CFStringRef page=vertical?(direction>0?CFSTR("AXScrollDownByPage"):CFSTR("AXScrollUpByPage")):
+            (direction>0?CFSTR("AXScrollRightByPage"):CFSTR("AXScrollLeftByPage"));
+        if(![state[@"pageActionFailed"] boolValue] && r4SupportsAction(area,page)) {
+            actionElement=area;action=page;pageAction=YES;
+        }
+        else {
+            id bar=r4Attribute(area,vertical?kAXVerticalScrollBarAttribute:kAXHorizontalScrollBarAttribute,NULL);
+            if(!r4Element(bar))return r4RequestWheel(state,report,@"scrollbarUnavailable");
+            actionElement=(__bridge AXUIElementRef)bar;pid_t pid=0;
+            id role=r4Attribute(actionElement,kAXRoleAttribute,NULL),window=r4Attribute(actionElement,kAXWindowAttribute,NULL);
+            if(![role isEqual:(__bridge NSString *)kAXScrollBarRole] || !r4Element(window) ||
+               !CFEqual((__bridge CFTypeRef)window,panel) || AXUIElementGetPid(actionElement,&pid)!=kAXErrorSuccess ||
+               pid!=[host[@"pid"] intValue]){report[@"reason"]=@"scrollbarIdentityUnconfirmed";return NO;}
+            Boolean settable=0;AXError settableRead=AXUIElementIsAttributeSettable(actionElement,kAXValueAttribute,&settable);
+            report[@"scrollbarValueSettableRead"]=@(settableRead);report[@"scrollbarValueSettable"]=@(settable);
+            if(![state[@"scrollbarValueFailed"] boolValue] && settableRead==kAXErrorSuccess && settable) {
+                double minimum=0,maximum=0,current=0,next=0;
+                AXError minimumRead=kAXErrorFailure,maximumRead=kAXErrorFailure,currentRead=kAXErrorFailure;
+                BOOL minOK=r4ScrollNumber(r4Attribute(actionElement,kAXMinValueAttribute,&minimumRead),&minimum);
+                BOOL maxOK=r4ScrollNumber(r4Attribute(actionElement,kAXMaxValueAttribute,&maximumRead),&maximum);
+                BOOL currentOK=r4ScrollNumber(r4Attribute(actionElement,kAXValueAttribute,&currentRead),&current);
+                report[@"scrollbarRange"]=@{@"minimumRead":@(minimumRead),@"maximumRead":@(maximumRead),@"valueRead":@(currentRead),
+                    @"minimum":minOK?@(minimum):NSNull.null,@"maximum":maxOK?@(maximum):NSNull.null,@"value":currentOK?@(current):NSNull.null};
+                if(minOK && maxOK && currentOK) {
+                    BOOL sameBar=r4Element(state[@"bar"]) && CFEqual((__bridge CFTypeRef)state[@"bar"],actionElement) &&
+                        [state[@"minimum"] isEqual:@(minimum)] && [state[@"maximum"] isEqual:@(maximum)];
+                    double lower=sameBar?[state[@"lower"] doubleValue]:minimum,upper=sameBar?[state[@"upper"] doubleValue]:maximum;
+                    if(r4NextScrollValue(minimum,maximum,current,direction,&lower,&upper,&next)) {
+                        // Visit an actual end once, then narrow by fresh target geometry.
+                        if(!sameBar)next=direction>0?maximum:minimum;
+                        state[@"bar"]=bar;state[@"minimum"]=@(minimum);state[@"maximum"]=@(maximum);
+                        state[@"lower"]=@(lower);state[@"upper"]=@(upper);value=@(next);
+                        report[@"scrollbarBefore"]=@(current);report[@"scrollbarRequested"]=value;
+                    } else report[@"scrollbarValueReason"]=@"scrollbarCannotAdvance";
+                } else report[@"scrollbarValueReason"]=@"scrollbarRangeUnreadable";
+            }
+            if(!value) {
+                action=direction>0?kAXIncrementAction:kAXDecrementAction;
+                NSArray *actions=r4ScrollActions(actionElement,report);
+                if(![actions containsObject:(__bridge NSString *)action]) {
+                    report[@"scrollbarActionUnavailable"]=@YES;
+                    return r4RequestWheel(state,report,report[@"scrollbarValueReason"] ?: @"scrollbarActionUnavailable");
+                }
+            }
+        }
+    }
+    if(!r4HostMatches(host) || NSProcessInfo.processInfo.systemUptime>=deadline) {
+        report[@"reason"]=@"scrollContextExpired";return NO;
+    }
+    report[@"action"]=value?@"AXValue":(__bridge NSString *)action;
+    report[@"actionStartedUptime"]=@(NSProcessInfo.processInfo.systemUptime);
+    AXError error=value?AXUIElementSetAttributeValue(actionElement,kAXValueAttribute,(__bridge CFTypeRef)value):
+        AXUIElementPerformAction(actionElement,action);
+    report[@"axError"]=@(error);report[@"actionReturnedUptime"]=@(NSProcessInfo.processInfo.systemUptime);
+    report[@"reason"]=error==kAXErrorSuccess?@"scrollIssuedRequiresRediscovery":@"scrollActionReturnedError";
+    if(error!=kAXErrorSuccess && (pageAction || (action && CFEqual(action,CFSTR("AXScrollToVisible"))) || value)) {
+        // An advertised AX scroll can fail after moving partially (or not at
+        // all). Retain its actual error and never replay it for this target.
+        // The caller must rediscover the same card/panel and current viewport
+        // before the existing bounded scrollbar path may run.
+        if(pageAction)state[@"pageActionFailed"]=@YES;
+        if(value)state[@"scrollbarValueFailed"]=@YES;
+        report[@"rediscoverForScrollbar"]=@YES;
+    } else if(error!=kAXErrorSuccess) {
+        return r4RequestWheel(state,report,@"scrollActionReturnedError");
+    }
+    return error==kAXErrorSuccess;
 }
 static BOOL r4Save(int descriptor,NSDictionary *report) {
     NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:NULL];
@@ -256,7 +521,275 @@ static BOOL r4Save(int descriptor,NSDictionary *report) {
     }
     return fsync(descriptor)==0;
 }
-static int runR4Press(NSString *requestPath) {
+// Physical operator receipts bind the original pair and HID epoch to the
+// final AX action, after potentially slow out-of-process element discovery.
+#include "r4-feedback-baseline.h"
+
+static BOOL r4OperatorStillCurrent(NSDictionary *config,NSDictionary *host) {
+    NSDictionary *scope=config[@"operatorRapid"];
+    if(!scope)return YES;
+    if(![config[@"productScenario"] isEqual:@"rapidTakeover"]||![scope[@"nonce"] isEqual:config[@"nonce"]]||
+       [NSProcessInfo.processInfo.environment[@"GITHUB_ACTIONS"] isEqual:@"true"]||!fixtureConsoleAvailable())return NO;
+    NSArray *input=scope[@"input"],*pair=scope[@"pair"];
+    const CGEventType types[]={kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventKeyDown,kCGEventScrollWheel};
+    if(input.count!=5||pair.count!=2)return NO;
+    int32_t front=frontmostApplication().processIdentifier;
+    BOOL allowed=front==[host[@"pid"] intValue]&&r4HostMatches(host);
+    for(NSDictionary *f in config[@"fixtures"])if(front==[f[@"pid"] intValue]&&ownerMatches(f))allowed=YES;
+    if(!allowed)return NO;
+    NPStageDesktop list[512];int n=np_stage_desktops(np_stage_connection(),list,512),currents=0;
+    NSMutableSet *matched=[NSMutableSet set];
+    for(int i=0;i<n&&n<=512;i++) {
+        NPStageDesktop d=list[i];
+        if(d.current){currents++;if(d.kind!=0||d.id!=[scope[@"home"] unsignedLongLongValue])return NO;}
+        if(d.kind||![[[NSUUID alloc] initWithUUIDBytes:d.display] isEqual:[[NSUUID alloc] initWithUUIDString:scope[@"display"]]])continue;
+        for(NSDictionary *original in pair)if(d.id==[original[@"id"] unsignedLongLongValue]&&
+            [[[NSUUID alloc] initWithUUIDBytes:d.uuid] isEqual:[[NSUUID alloc] initWithUUIDString:original[@"uuid"]]])[matched addObject:@(d.id)];
+    }
+    if(currents!=1||matched.count!=2||![matched containsObject:scope[@"home"]])return NO;
+    for(int i=0;i<5;i++)if(![input[i] isEqual:@(CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,types[i]))])return NO;
+    return YES;
+}
+
+// Read only the three original fixture surfaces. The optional rapid gate observes
+// a real window change, not a product job, worker phase, or button highlight.
+static NSArray *r4RapidWindows(NSDictionary *config, NPStageDesktop *originalHome, BOOL initial) {
+    NSArray *fixtures=config[@"fixtures"];
+    if(![fixtures isKindOfClass:NSArray.class] || fixtures.count!=2)return nil;
+    int c=np_stage_connection();if(c<=0)return nil;
+    NSMutableArray *rows=[NSMutableArray array];NSMutableSet *numbers=[NSMutableSet set];
+    uint64_t homeID=initial?0:originalHome->id;
+    for(NSDictionary *fixture in fixtures) {
+        if(![fixture isKindOfClass:NSDictionary.class] || !ownerMatches(fixture) ||
+           ![fixture[@"windows"] isKindOfClass:NSArray.class])return nil;
+        for(NSDictionary *window in fixture[@"windows"]) {
+            uint64_t number=0;NPStageWindow cg={0};uint64_t spaces[128],members[8192];
+            if(![window isKindOfClass:NSDictionary.class] || !r4Integer(window[@"number"],&number) ||
+               !number || number>UINT32_MAX || [numbers containsObject:@(number)] || rows.count>=3 ||
+               np_stage_window((uint32_t)number,&cg)!=1 || cg.pid!=[fixture[@"pid"] intValue] ||
+               cg.birth!=[fixture[@"birth"] unsignedLongLongValue] || cg.layer_zero!=1 || cg.onboard>1 ||
+               np_stage_membership(c,(uint32_t)number,spaces,128)!=1 || !spaces[0])return nil;
+            for(int i=0;i<4;i++)if(!isfinite(cg.rect[i]) || (i>=2&&cg.rect[i]<=0))return nil;
+            if(!homeID)homeID=spaces[0];
+            if(initial && (spaces[0]!=homeID || cg.onboard!=1))return nil;
+            int count=np_stage_occupants(c,spaces[0],members,8192),found=0;
+            if(count<=0||count>8192)return nil;
+            for(int i=0;i<count;i++)if(members[i]==number)found++;
+            if(found!=1)return nil;
+            if(spaces[0]!=homeID) {
+                count=np_stage_occupants(c,homeID,members,8192);
+                if(count<0||count>8192)return nil;
+                for(int i=0;i<count;i++)if(members[i]==number)return nil;
+            }
+            if(!ownerMatches(fixture))return nil;
+            [numbers addObject:@(number)];
+            [rows addObject:@{@"pid":@(cg.pid),@"birth":@(cg.birth),@"number":@(number),@"home":@(homeID),
+                @"space":@(spaces[0]),@"spaceContainsWindow":@YES,@"homeContainsWindow":[NSNumber numberWithBool:(spaces[0]==homeID)],
+                @"onScreen":[NSNumber numberWithBool:(cg.onboard==1)],@"frame":@[@(cg.rect[0]),@(cg.rect[1]),@(cg.rect[2]),@(cg.rect[3])]}];
+        }
+    }
+    if(rows.count!=3)return nil;
+    NPStageDesktop desktops[64],matched={0};int count=np_stage_desktops(c,desktops,64),found=0;
+    if(count<=0||count>64)return nil;
+    for(int i=0;i<count;i++)if(desktops[i].id==homeID && desktops[i].current && desktops[i].kind==0){matched=desktops[i];found++;}
+    if(found!=1)return nil;
+    if(initial)*originalHome=matched;
+    else if(matched.id!=originalHome->id || memcmp(matched.uuid,originalHome->uuid,16) ||
+            memcmp(matched.display,originalHome->display,16))return nil;
+    return rows;
+}
+static BOOL r4WaitForFirstWindowChange(NSDictionary *config,NSDictionary *host,NSString *path,NSData *bytes,
+                                      NPStageDesktop home,NSArray *before,NSArray *input,double until,NSMutableDictionary *report) {
+    NSMutableDictionary *proof=[@{@"status":@"NOT_PROVEN",@"before":before,@"deadlineUptime":@(until),
+        @"originalInput":input,@"waitedForProductSettlement":@NO} mutableCopy];
+    report[@"firstWindowChange"]=proof;
+    do {
+        if(!r4HostMatches(host) || ![input isEqual:r4ScrollInput()] ||
+           ![[NSData dataWithContentsOfFile:path] isEqual:bytes] || !r4OperatorStillCurrent(config,host)) {
+            proof[@"reason"]=@"originalHostInputOrConfigurationChanged";return NO;
+        }
+        NSArray *after=r4RapidWindows(config,&home,NO);
+        if(!after){proof[@"reason"]=@"originalFixtureOrHomeReadUnconfirmed";return NO;}
+        NSMutableArray *changed=[NSMutableArray array];
+        for(NSUInteger i=0;i<before.count;i++) {
+            NSDictionary *a=before[i],*b=after[i];
+            BOOL moved=![a[@"space"] isEqual:b[@"space"]] && [b[@"onScreen"] isEqual:@NO];
+            BOOL resized=[a[@"space"] isEqual:b[@"space"]] && [b[@"onScreen"] isEqual:@YES] &&
+                         ![a[@"frame"] isEqual:b[@"frame"]];
+            if(moved||resized)[changed addObject:b[@"number"]];
+        }
+        if(![input isEqual:r4ScrollInput()] || !r4HostMatches(host)) {
+            proof[@"reason"]=@"originalHostOrInputChangedDuringRead";return NO;
+        }
+        if(changed.count && NSProcessInfo.processInfo.systemUptime<until) {
+            proof[@"status"]=@"OBSERVED";proof[@"after"]=after;proof[@"changedWindows"]=changed;
+            proof[@"observedUptime"]=@(NSProcessInfo.processInfo.systemUptime);return YES;
+        }
+        pump(.01);
+    } while(NSProcessInfo.processInfo.systemUptime<until);
+    proof[@"reason"]=@"firstWindowChangeNotObservedWithinOriginalBudget";return NO;
+}
+
+// The frozen split diagnostic runs the original Host. A later AX selection is
+// permitted only after the original pair action and a visible source on its home.
+static BOOL r4ReturnedFromSplit(NSString *output, NSDictionary *config, NSMutableDictionary *report) {
+    NSString *requestPath=[output stringByAppendingPathComponent:@"split-tile-request.json"];
+    if(![NSFileManager.defaultManager fileExistsAtPath:requestPath])return YES;
+    NSDictionary *request=r4ReadFile(requestPath,NULL);
+    NSDictionary *tile=r4ReadFile([output stringByAppendingPathComponent:@"split-tile-receipt.json"],NULL);
+    NSDictionary *pair=r4ReadFile([output stringByAppendingPathComponent:@"split-pair-receipt.json"],NULL);
+    BOOL paired=([pair[@"issued"] isEqual:@YES]&&(!pair[@"axError"]||[pair[@"axError"] isEqual:@0]))||
+                [pair[@"alreadyTogether"] isEqual:@YES];
+    NSArray *fixtures=config[@"fixtures"];if(![fixtures isKindOfClass:NSArray.class])return NO;
+    NSDictionary *fixture=fixtures.firstObject;if(![fixture isKindOfClass:NSDictionary.class])return NO;
+    NSArray *windows=fixture[@"windows"];if(![windows isKindOfClass:NSArray.class]||windows.count!=2)return NO;
+    NSDictionary *document=windows.firstObject;if(![document isKindOfClass:NSDictionary.class])return NO;
+    NSArray *numbers=request[@"numbers"],*frame=tile[@"originalSourceCGFrame"];
+    if(!paired||![tile[@"issued"] isEqual:@YES]||![tile[@"axError"] isEqual:@0]||
+       ![request[@"nonce"] isEqual:config[@"nonce"]]||![request[@"fixturePID"] isEqual:fixture[@"pid"]]||
+       ![request[@"fixtureBirth"] isEqual:fixture[@"birth"]]||![request[@"fixtureExecutable"] isEqual:fixture[@"executable"]]||
+       ![numbers isKindOfClass:NSArray.class]||numbers.count!=2||
+       ![numbers.firstObject isEqual:document[@"number"]]||
+       ![frame isKindOfClass:NSArray.class]||frame.count!=4)return NO;
+    for(id coordinate in frame)if(![coordinate isKindOfClass:NSNumber.class]||!isfinite([coordinate doubleValue]))return NO;
+    uint64_t targetHome=0;if(!r4Integer(request[@"home"],&targetHome)||targetHome==0)return NO;
+    connection=np_stage_connection();
+    NPStageDesktop catalog[512];int n=np_stage_desktops(connection,catalog,512),current=0;
+    if(n<=0||n>512)return NO;
+    for(int i=0;i<n;i++)if(catalog[i].current){if(catalog[i].kind!=0||catalog[i].id!=targetHome)return NO;current++;}
+    if(current!=1)return NO;
+    NSMutableDictionary *target=[fixture mutableCopy];target[@"number"]=numbers.firstObject;target[@"frame"]=frame;
+    NSDictionary *observed=observe(target,targetHome,YES);report[@"splitSourceCheck"]=observed;
+    return [observed[@"verified"] isEqual:@YES];
+}
+
+// Read the system hit target at an actual exported control's center. Keep only
+// enrolled identifiers, and require a retained control in the hit's ancestry.
+static NSDictionary *r4SidebarHit(CGRect bounds, AXUIElementRef panel, pid_t pid,
+                                  NSDictionary *buttons, NSSet *allowed, double deadline) {
+    CGPoint point=CGPointMake(CGRectGetMidX(bounds),CGRectGetMidY(bounds));
+    AXUIElementRef system=AXUIElementCreateSystemWide(),hit=NULL;
+    AXUIElementSetMessagingTimeout(system,.25f);
+    AXError status=AXUIElementCopyElementAtPosition(system,point.x,point.y,&hit);
+    CFRelease(system);
+    NSMutableDictionary *sample=[@{@"point":@[@(point.x),@(point.y)],@"hitRead":@(status),@"matched":@NO} mutableCopy];
+    id cursor=CFBridgingRelease(hit);
+    if(status!=kAXErrorSuccess || !r4Element(cursor))return sample;
+    AXUIElementRef element=(__bridge AXUIElementRef)cursor;
+    AXUIElementSetMessagingTimeout(element,.25f);
+    pid_t owner=0;
+    AXError ownerRead=AXUIElementGetPid(element,&owner);
+    sample[@"ownerRead"]=@(ownerRead);sample[@"ownerPID"]=@(owner);
+    if(ownerRead!=kAXErrorSuccess || owner!=pid)return sample;
+    id window=r4Attribute(element,kAXWindowAttribute,NULL);
+    BOOL mapped=r4Element(window) && CFEqual((__bridge CFTypeRef)window,panel);
+    sample[@"sameRetainedPanel"]=@(mapped);
+    if(!mapped)return sample;
+    for(unsigned depth=0;depth<12 && r4Element(cursor) && NSProcessInfo.processInfo.systemUptime<deadline;depth++) {
+        element=(__bridge AXUIElementRef)cursor;
+        if(CFEqual(element,panel) || AXUIElementGetPid(element,&owner)!=kAXErrorSuccess || owner!=pid)break;
+        for(NSString *identifier in buttons) {
+            if(!CFEqual(element,(__bridge AXUIElementRef)buttons[identifier]))continue;
+            sample[@"identifier"]=identifier;sample[@"depth"]=@(depth);
+            sample[@"matched"]=@([allowed containsObject:identifier]);return sample;
+        }
+        cursor=r4Attribute(element,kAXParentAttribute,NULL);
+    }
+    return sample;
+}
+
+static BOOL r4ObserveSidebar(AXUIElementRef panel,NSDictionary *host,NSSet *identifiers,
+                             NSDictionary *scope,CGRect panelFrame,double deadline,NSMutableDictionary *report) {
+    NSString *visible=scope[@"visible"],*held=scope[@"held"],*member=scope[@"selected"],*parked=scope[@"heldMember"];
+    for(NSString *field in @[@"visible",@"held",@"selected",@"heldMember"])
+        if(![scope[field] isKindOfClass:NSString.class])return NO;
+    if(![identifiers containsObject:visible] || ![identifiers containsObject:held] ||
+       ![identifiers containsObject:member] || ![identifiers containsObject:parked] ||
+       ![visible hasPrefix:@"stage-group-select:"] || ![held hasPrefix:@"native-held-group:"] ||
+       ![member hasPrefix:@"native-space-window:"] || ![parked hasPrefix:@"held-window:"])return NO;
+    report[@"scope"]=scope;report[@"panelFrame"]=r4Frame(panelFrame);
+    report[@"observationStartUptime"]=@(NSProcessInfo.processInfo.systemUptime);
+    NSMutableDictionary *tree=[NSMutableDictionary dictionary],*elements=[NSMutableDictionary dictionary];
+    NSMutableDictionary *frames=[NSMutableDictionary dictionary],*parents=[NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString *,NSValue *> *rectangles=[NSMutableDictionary dictionary];
+    NSArray *buttons=r4Buttons(panel,host,identifiers,panelFrame,deadline,tree,nil);
+    report[@"tree"]=tree; report[@"controlFrames"]=frames; report[@"visibleMemberCards"]=parents;
+    if(!buttons)return NO;
+    NSArray *nodes=tree[@"nodes"];
+    BOOL completeControls=nodes.count==[tree[@"visited"] unsignedIntegerValue];
+    NSMutableSet *seen=[NSMutableSet set];
+    for(NSDictionary *node in nodes) {
+        NSString *key=node[@"identifier"];
+        if(!r4Identifier(key))continue;
+        if(![identifiers containsObject:key] || [seen containsObject:key])completeControls=NO;
+        [seen addObject:key];
+    }
+    report[@"completeEnrolledControlCensus"]=@(completeControls);
+    pid_t pid=[host[@"pid"] intValue];
+    for(NSDictionary *button in buttons) {
+        NSString *identifier=button[@"identifier"];AXUIElementRef element=(__bridge AXUIElementRef)button[@"element"];
+        CGRect bounds=CGRectNull;
+        if(elements[identifier] || !r4Rect(element,&bounds,NULL) || !CGRectContainsRect(panelFrame,bounds))return NO;
+        elements[identifier]=button[@"element"];frames[identifier]=r4Frame(bounds);
+        rectangles[identifier]=[NSValue valueWithRect:bounds];
+        if([identifier hasPrefix:@"native-space-window:"]) {
+            NSDictionary *card=r4MemberCard(element,panel,pid,panelFrame,deadline);
+            if(card)parents[identifier]=card;
+        }
+    }
+    // A held member tile is exported only when it has historical pixels. Its
+    // original group's background remains a real AX control in either case.
+    NSMutableSet *required=[identifiers mutableCopy];[required removeObject:parked];
+    if(![required isSubsetOfSet:[NSSet setWithArray:elements.allKeys]])return NO;
+    CGRect visibleBounds=rectangles[visible].rectValue,heldBounds=rectangles[held].rectValue,memberBounds=rectangles[member].rectValue;
+    report[@"visibleControlFrame"]=r4Frame(visibleBounds);
+    report[@"heldControlFrame"]=r4Frame(heldBounds);
+    BOOL disjoint=!CGRectIntersectsRect(visibleBounds,heldBounds);
+    report[@"groupControlFramesDisjoint"]=@(disjoint);
+    NSDictionary *visibleHit=r4SidebarHit(memberBounds,panel,pid,elements,[NSSet setWithObject:member],deadline);
+    NSDictionary *heldHit=r4SidebarHit(heldBounds,panel,pid,elements,[NSSet setWithObjects:held,parked,nil],deadline);
+    report[@"visibleHit"]=visibleHit;report[@"heldHit"]=heldHit;
+    NSString *parent=[@"native-window-group:" stringByAppendingString:[visible substringFromIndex:@"stage-group-select:".length]];
+    BOOL oneCard=parents.count==2;
+    for(NSDictionary *card in parents.allValues)oneCard=oneCard && [card[@"identifier"] isEqual:parent] &&
+        [card[@"frame"] isEqual:parents[member][@"frame"]];
+    report[@"bothMembersOnOriginalVisibleCard"]=@(oneCard);
+    if(oneCard) {
+        NSArray *f=parents[member][@"frame"];
+        CGRect outer=CGRectMake([f[0] doubleValue],[f[1] doubleValue],[f[2] doubleValue],[f[3] doubleValue]);
+        report[@"visibleCardAndHeldControlDisjoint"]=@(!CGRectIntersectsRect(outer,heldBounds));
+        NSSet *pair=[NSSet setWithArray:parents.allKeys];
+        for(NSString *other in pair) {
+            if([other isEqual:member])continue;
+            CGRect intersection=CGRectIntersection(memberBounds,rectangles[other].rectValue);
+            if(!CGRectIsEmpty(intersection)) {
+                report[@"memberIntersection"]=r4Frame(intersection);
+                report[@"memberIntersectionHit"]=r4SidebarHit(intersection,panel,pid,elements,pair,deadline);
+            }
+        }
+    }
+    NSMutableDictionary *closing=[NSMutableDictionary dictionary];
+    BOOL stationary=YES;
+    for(NSString *identifier in elements) {
+        AXUIElementRef element=(__bridge AXUIElementRef)elements[identifier];CGRect final=CGRectNull;
+        id window=r4Attribute(element,kAXWindowAttribute,NULL);
+        if(!r4Element(window) || !CFEqual((__bridge CFTypeRef)window,panel) || !r4Rect(element,&final,NULL)) {
+            stationary=NO;continue;
+        }
+        closing[identifier]=r4Frame(final);
+        if(!CGRectEqualToRect(rectangles[identifier].rectValue,final))stationary=NO;
+    }
+    report[@"closingControlFrames"]=closing;report[@"controlsStationaryThroughHits"]=@(stationary);
+    CGRect finalPanel=CGRectNull;
+    BOOL samePanel=r4CGPanel(host,&finalPanel)&&CGRectEqualToRect(finalPanel,panelFrame);
+    report[@"samePanelAfterHits"]=@(samePanel);
+    return stationary && completeControls && disjoint && oneCard && [report[@"visibleCardAndHeldControlDisjoint"] boolValue] &&
+        CGRectContainsRect(visibleBounds,memberBounds) &&
+        [visibleHit[@"matched"] boolValue] && [heldHit[@"matched"] boolValue] &&
+        samePanel && NSProcessInfo.processInfo.systemUptime<deadline;
+}
+
+static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BOOL observeOnly) {
     @autoreleasepool {
         NSDictionary *request=r4ReadFile(requestPath,NULL),*host=request[@"host"];
         NSString *nonce=request[@"nonce"],*configuration=request[@"configuration"],*resultPath=request[@"result"];
@@ -269,15 +802,25 @@ static int runR4Press(NSString *requestPath) {
             if(!r4Integer(request[@"schema"],&schema) || schema!=1 || ![host isKindOfClass:NSDictionary.class] ||
                ![nonce isKindOfClass:NSString.class] || ![[NSUUID alloc] initWithUUIDString:nonce] ||
                ![configuration isKindOfClass:NSString.class] || ![resultPath isKindOfClass:NSString.class])break;
+            // The verified direct parent supplies its actual launch configuration
+            // independently of the mutable request. Restart retains a different
+            // filename in the same phase; neither request may choose another file.
+            R4FileIdentity configIdentity={0};
+            BOOL originalConfig=r4ReadFileIdentity(originalConfiguration.fileSystemRepresentation,&configIdentity);
             NSData *configBytes=nil;NSDictionary *config=r4ReadFile(configuration,&configBytes);
             NSString *output=r4Canonical(config[@"output"]),*requestReal=r4Canonical(requestPath),*configReal=r4Canonical(configuration);
             struct stat folder={0};
             if(!output || stat(output.fileSystemRepresentation,&folder)!=0 || !S_ISDIR(folder.st_mode) || folder.st_uid!=getuid() ||
                !r4Integer(config[@"schema"],&schema) || schema!=1 || ![config[@"nonce"] isEqual:nonce] ||
-               ![configReal isEqual:[output stringByAppendingPathComponent:@"config.json"]] ||
+               !originalConfig || !r4FileIdentityMatches(configuration.fileSystemRepresentation,originalConfiguration.fileSystemRepresentation,
+                                                        configIdentity.device,configIdentity.inode) ||
+               ![configReal.stringByDeletingLastPathComponent isEqual:output] ||
+               ([r4Canonical(host[@"executable"]) isEqual:@"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"] &&
+                ![configReal isEqual:[output stringByAppendingPathComponent:@"config.json"]]) ||
                ![requestReal.stringByDeletingLastPathComponent isEqual:output] ||
                ![r4Canonical(resultPath.stringByDeletingLastPathComponent) isEqual:output] ||
                ![resultPath.lastPathComponent hasSuffix:@".json"] || [resultPath.lastPathComponent isEqual:@"config.json"] ||
+               [resultPath.lastPathComponent isEqual:configReal.lastPathComponent] ||
                [resultPath.lastPathComponent isEqual:requestReal.lastPathComponent]){report[@"reason"]=@"configurationScopeMismatch";break;}
             NSString *destination=[output stringByAppendingPathComponent:resultPath.lastPathComponent];
             descriptor=open(destination.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
@@ -286,14 +829,47 @@ static int runR4Press(NSString *requestPath) {
             if(![values isKindOfClass:NSArray.class] || ![values count] || [values count]>8)break;
             NSMutableSet<NSString *> *identifiers=[NSMutableSet set];BOOL valid=YES;
             for(id value in values){if(!r4Identifier(value) || [identifiers containsObject:value]){valid=NO;break;}[identifiers addObject:value];}
-            if(!valid)break;
-            if(!r4HostSignature(host)){report[@"reason"]=@"directAcceptanceParentUnconfirmed";break;}
+            if(!valid || observeOnly!=[request[@"sidebarObservation"] isKindOfClass:NSDictionary.class] ||
+               (!observeOnly && request[@"sidebarObservation"]))break;
+            if(!r4HostSignature(host,output,nonce)){report[@"reason"]=@"directAcceptanceParentUnconfirmed";break;}
             if(!AXIsProcessTrusted()){report[@"reason"]=@"controllerAccessibilityUnavailable";break;}
+            if([NSProcessInfo.processInfo.environment[@"NEARPANE_SPLIT_BOUNDARY_DIAGNOSTIC"] isEqual:@"1"] &&
+               !r4ReturnedFromSplit(output,config,report)){
+                report[@"reason"]=@"unconfirmedNativeSplitReturnBeforeNextSelection";break;
+            }
             R4WindowNumber reader=(R4WindowNumber)dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow");
             if(!reader){report[@"reason"]=@"windowNumberReaderUnavailable";break;}
             application=AXUIElementCreateApplication([host[@"pid"] intValue]);AXUIElementSetMessagingTimeout(application,.25f);
             double deadline=NSProcessInfo.processInfo.systemUptime+6;
+            if(observeOnly) {
+                report[@"reason"]=@"sidebarGeometryOrHitUnconfirmed";report[@"host"]=host;
+                AXError error=kAXErrorFailure;
+                panel=r4CopyPanel(application,host,reader,&error);
+                report[@"windowListRead"]=@(error);
+                CGRect frame=CGRectNull,axFrame=CGRectNull;
+                if(panel && r4CGPanel(host,&frame) && r4Rect(panel,&axFrame,&error) && r4SameFrame(axFrame,frame) &&
+                   r4ObserveSidebar(panel,host,identifiers,request[@"sidebarObservation"],frame,deadline,report)) {
+                    report[@"status"]=@"OBSERVED";report[@"reason"]=@"originalGroupControlsAndMemberHits";result=0;
+                }
+                break;
+            }
+            id hostDeadline=request[@"buttonDeadlineUptime"];
+            if(hostDeadline){
+                if(CFGetTypeID((__bridge CFTypeRef)hostDeadline)!=CFNumberGetTypeID()||!isfinite([hostDeadline doubleValue])){
+                    report[@"reason"]=@"invalidReturnControlDeadline";break;
+                }
+                deadline=MIN(deadline,[hostDeadline doubleValue]);
+                report[@"buttonDeadlineUptime"]=@(deadline);
+                if(NSProcessInfo.processInfo.systemUptime>=deadline){report[@"reason"]=@"returnControlDeadlineExpired";break;}
+            }
             NSDictionary *selected=nil;NSString *selectedIdentifier=nil;CGRect frame=CGRectNull;
+            NSMutableDictionary *scrollState=[@{@"originalInput":r4ScrollInput()} mutableCopy];
+            NSMutableArray *scrolls=[NSMutableArray array];
+            NSString *framePath=[output stringByAppendingPathComponent:@"feedback-frames.jsonl"];
+            BOOL armFrames=[config[@"productScenario"] isEqual:@"mixedSelection"] &&
+                [NSFileManager.defaultManager fileExistsAtPath:framePath];
+            for (NSString *idString in identifiers)
+                if (![idString hasPrefix:@"native-held-group:"] && ![idString hasPrefix:@"stage-group-select:"]) armFrames=NO;
             report[@"discoveryBudgetMS"]=@6000;report[@"attributeTimeoutMS"]=@250;report[@"prePressRediscoveries"]=@0;
             do {
                 if(!r4HostMatches(host)){report[@"reason"]=@"parentChanged";break;}
@@ -305,7 +881,9 @@ static int runR4Press(NSString *requestPath) {
                         report[@"panelFrame"]=r4Frame(frame);
                         NSMutableDictionary *tree=[NSMutableDictionary dictionary];
                         NSSet<NSString *> *expected=selectedIdentifier?[NSSet setWithObject:selectedIdentifier]:identifiers;
-                        NSArray *buttons=r4Buttons(panel,host,expected,frame,deadline,tree);report[@"tree"]=tree;
+                        NSMutableArray *offscreen=[NSMutableArray array];
+                        NSArray *buttons=r4Buttons(panel,host,expected,frame,deadline,tree,offscreen);report[@"tree"]=tree;
+                        if(buttons)buttons=[buttons arrayByAddingObjectsFromArray:offscreen];
                         NSMutableArray *groups=[NSMutableArray array];
                         for(NSDictionary *button in buttons) {
                             NSString *key=button[@"identifier"];
@@ -322,6 +900,57 @@ static int runR4Press(NSString *requestPath) {
                         report[@"reason"]=buttons?@"buttonMissingOrAmbiguous":@"accessibilityTreeIncomplete";
                     } else {report[@"reason"]=@"panelAXGeometryUnconfirmed";report[@"panelFrameRead"]=@(error);}
                 } else report[@"reason"]=@"panelIdentityOrVisibilityUnconfirmed";
+                if(selected && scrolls.count && ![selected[@"offscreen"] boolValue]) {
+                    NSDictionary *container=r4ScrollContainer((__bridge AXUIElementRef)selected[@"element"],panel,host,frame,deadline);
+                    CGRect bounds=CGRectNull;
+                    if(!container || !r4Rect((__bridge AXUIElementRef)selected[@"element"],&bounds,NULL)) {
+                        report[@"reason"]=@"scrolledViewportUnconfirmed";selected=nil;break;
+                    }
+                    if(!CGRectContainsRect(CGRectInset([container[@"viewport"] rectValue],-1,-1),bounds)) {
+                        NSMutableDictionary *clipped=[selected mutableCopy];clipped[@"offscreen"]=@YES;selected=clipped;
+                    }
+                }
+                if(selected && [selected[@"offscreen"] boolValue]) {
+                    report[@"scrollPreparation"]=scrolls;
+                    if(scrolls.count>=16){report[@"reason"]=@"scrollDiscoveryBudgetExhausted";selected=nil;break;}
+                    NSData *freshBytes=nil;r4ReadFile(configuration,&freshBytes);CGRect currentPanel=CGRectNull;
+                    if(![configBytes isEqual:freshBytes] ||
+                       !r4FileIdentityMatches(configuration.fileSystemRepresentation,originalConfiguration.fileSystemRepresentation,
+                                              configIdentity.device,configIdentity.inode) || !r4HostSignature(host,output,nonce) ||
+                       !r4CGPanel(host,&currentPanel) || !r4SameFrame(frame,currentPanel) ||
+                       !r4MapsToPanel(panel,host,reader,nil) || !r4OperatorStillCurrent(config,host) || !r4ScrollInputUnchanged(scrollState)) {
+                        report[@"reason"]=@"scrollContextChanged";selected=nil;break;
+                    }
+                    NSMutableDictionary *step=[@{@"identifier":selectedIdentifier} mutableCopy];[scrolls addObject:step];
+                    BOOL scrolled=r4ScrollButton(selected,panel,host,currentPanel,config,deadline,scrollState,step);
+                    selected=nil;
+                    if(!scrolled && ![step[@"rediscoverForScrollbar"] isEqual:@YES] && ![step[@"rediscoverForWheel"] isEqual:@YES]) {
+                        report[@"reason"]=step[@"reason"] ?: @"scrollUnconfirmed";break;
+                    }
+                    // Re-enumerate the exact pinned semantic target. No retained
+                    // offscreen element can reach the single press below.
+                    pump(.06);continue;
+                }
+                if (selected && armFrames) {
+                    // Keep the ordinary discovery deadline. Read the actual original control and reacquire it
+                    // through all normal AX/CG/owner checks after the independent pre-input observation.
+                    armFrames=NO;
+                    CGRect card=CGRectNull; AXError frameError=kAXErrorFailure;
+                    double began=NSProcessInfo.processInfo.systemUptime,limit=MIN(began+2.5,deadline-.75);
+                    NSDictionary *match=nil;
+                    if (r4Rect((__bridge AXUIElementRef)selected[@"element"],&card,&frameError)) {
+                        do {
+                            match=r4CleanBaseline(r4RecentRawFrames(framePath),host,nonce,frame,card,NSProcessInfo.processInfo.systemUptime);
+                            if (match || !r4HostMatches(host)) break;
+                            pump(.04);
+                        } while (NSProcessInfo.processInfo.systemUptime<limit);
+                    }
+                    report[@"feedbackPreparation"]=@{@"beganUptime":@(began),@"endedUptime":@(NSProcessInfo.processInfo.systemUptime),
+                        @"cleanBaseline":match ?: (id)NSNull.null,@"panel":r4Frame(frame),
+                        @"card":CGRectIsNull(card)?(id)NSNull.null:r4Frame(card)};
+                    selected=nil;
+                    continue;
+                }
                 if(selected) {
                     NSData *freshBytes=nil;r4ReadFile(configuration,&freshBytes);
                     NSMutableDictionary *last=[NSMutableDictionary dictionary];CGRect freshFrame=CGRectNull;
@@ -332,8 +961,10 @@ static int runR4Press(NSString *requestPath) {
                     NSMutableDictionary *panelIdentity=[NSMutableDictionary dictionary];
                     report[@"prePressPanelIdentity"]=panelIdentity;
                     NSString *contextFailure=nil;
-                    if(!r4ContextCheck(context,@"configurationBytes",[configBytes isEqual:freshBytes]))contextFailure=@"configurationBytesChangedOrUnreadable";
-                    else if(!r4ContextCheck(context,@"parentSignatureAndIdentity",r4HostSignature(host)))contextFailure=@"parentSignatureOrIdentityUnconfirmed";
+                    if(!r4ContextCheck(context,@"configurationBytes",[configBytes isEqual:freshBytes] &&
+                        r4FileIdentityMatches(configuration.fileSystemRepresentation,originalConfiguration.fileSystemRepresentation,
+                                              configIdentity.device,configIdentity.inode)))contextFailure=@"configurationBytesChangedOrUnreadable";
+                    else if(!r4ContextCheck(context,@"parentSignatureAndIdentity",r4HostSignature(host,output,nonce)))contextFailure=@"parentSignatureOrIdentityUnconfirmed";
                     else if(!r4ContextCheck(context,@"onScreenCGPanel",r4CGPanel(host,&freshFrame)))contextFailure=@"onScreenCGPanelUnconfirmed";
                     else if(!r4ContextCheck(context,@"retainedAXPanelIdentity",r4MapsToPanel(panel,host,reader,panelIdentity)))contextFailure=@"retainedAXPanelIdentityUnconfirmed";
                     if(!CGRectIsNull(freshFrame)) {
@@ -364,8 +995,22 @@ static int runR4Press(NSString *requestPath) {
                     // not the same action list. The actual action is attempted once.
                     last[@"sameOriginalElement"]=@YES;last[@"actionsPreviouslyConfirmed"]=@YES;
                     last[@"actionRead"]=@"NOT_REPEATED";
+                    if([config[@"productScenario"] isEqual:@"mixedSelection"] && [selectedIdentifier hasPrefix:@"native-space-window:"]) {
+                        NSDictionary *card=r4MemberCard((__bridge AXUIElementRef)selected[@"element"],panel,[host[@"pid"] intValue],
+                                                        freshFrame,MIN(deadline,NSProcessInfo.processInfo.systemUptime+.20));
+                        if(card)last[@"enclosingGroupCard"]=card;
+                    }
                     BOOL validButton=r4Button((__bridge AXUIElementRef)selected[@"element"],panel,host,
                         [NSSet setWithObject:selectedIdentifier],freshFrame,NO,last);
+                    if(validButton && scrolls.count) {
+                        NSDictionary *container=r4ScrollContainer((__bridge AXUIElementRef)selected[@"element"],panel,host,freshFrame,deadline);
+                        CGRect bounds=CGRectNull;
+                        BOOL visible=container && r4Rect((__bridge AXUIElementRef)selected[@"element"],&bounds,NULL) &&
+                            CGRectContainsRect(CGRectInset([container[@"viewport"] rectValue],-1,-1),bounds);
+                        last[@"insideScrollViewport"]=@(visible);
+                        if(container)last[@"scrollViewport"]=r4Frame([container[@"viewport"] rectValue]);
+                        validButton=visible;
+                    }
                     BOOL sameParent=r4HostMatches(host);report[@"prePress"]=last;
                     if(!validButton || !sameParent) {
                         // A pre-press attribute read can be incomplete or refer to
@@ -399,12 +1044,51 @@ static int runR4Press(NSString *requestPath) {
                 pump(.06);
             } while(NSProcessInfo.processInfo.systemUptime<deadline);
             if(!selected)break;
+            // The retained element's 250 ms timeout bounded the attribute reads.
+            // Give this one action its own bounded acknowledgement wait; a returned
+            // error remains a failure and never permits rediscovery or another press.
+            AXUIElementRef button=(__bridge AXUIElementRef)selected[@"element"];
+            if(hostDeadline)report[@"controlReadyUptime"]=@(NSProcessInfo.processInfo.systemUptime);
+            report[@"actionTimeoutMS"]=@1000;
+            AXError timeoutSet=AXUIElementSetMessagingTimeout(button,1.0f);
+            report[@"actionTimeoutSetError"]=@(timeoutSet);
+            if(timeoutSet!=kAXErrorSuccess){report[@"reason"]=@"actionTimeoutUnavailable";break;}
+            if(!r4OperatorStillCurrent(config,host) || (scrolls.count && !r4ScrollInputUnchanged(scrollState))) {
+                report[@"reason"]=@"operatorInputOrOriginalDesktopChanged";break;
+            }
+            BOOL firstChange=[NSProcessInfo.processInfo.environment[@"NEARPANE_R4_RAPID_FIRST_WINDOW_CHANGE"] isEqual:@"1"] &&
+                [config[@"productScenario"] isEqual:@"rapidSelection"];
+            NSArray *rapidBefore=nil,*rapidInput=nil;NPStageDesktop rapidHome={0};
+            if(firstChange) {
+                NSArray *fixtures=config[@"fixtures"];
+                NSDictionary *fixture=[fixtures isKindOfClass:NSArray.class]?fixtures.firstObject:nil;
+                NSArray *windows=[fixture isKindOfClass:NSDictionary.class]?fixture[@"windows"]:nil;
+                NSDictionary *window=[windows isKindOfClass:NSArray.class]?windows.firstObject:nil;
+                if(![window isKindOfClass:NSDictionary.class]){report[@"reason"]=@"rapidFixtureMissing";break;}
+                NSString *first=[NSString stringWithFormat:@"current-desktop-window:%@:%@",fixture[@"pid"],window[@"number"]];
+                firstChange=[identifiers containsObject:first];
+                if(firstChange) {
+                    rapidInput=r4ScrollInput();rapidBefore=r4RapidWindows(config,&rapidHome,YES);
+                    if(!rapidBefore || ![rapidInput isEqual:r4ScrollInput()]) {
+                        report[@"reason"]=@"firstWindowChangeBaselineUnconfirmed";break;
+                    }
+                }
+            }
+            double actionStarted=NSProcessInfo.processInfo.systemUptime;
+            if(actionStarted>=deadline){report[@"reason"]=@"discoveryDeadlineBeforePress";break;}
             report[@"issued"]=@YES;
-            report[@"inputUptime"]=@(NSProcessInfo.processInfo.systemUptime);
-            AXError pressed=AXUIElementPerformAction((__bridge AXUIElementRef)selected[@"element"],kAXPressAction);
+            report[@"inputUptime"]=@(actionStarted);report[@"actionStartedUptime"]=@(actionStarted);
+            AXError pressed=AXUIElementPerformAction(button,kAXPressAction);
+            double actionReturned=NSProcessInfo.processInfo.systemUptime;
+            report[@"actionReturnedUptime"]=@(actionReturned);
+            report[@"actionDurationMS"]=@((actionReturned-actionStarted)*1000);
             report[@"axError"]=@(pressed);report[@"status"]=pressed==kAXErrorSuccess?@"ISSUED":@"BLOCKED";
             report[@"reason"]=pressed==kAXErrorSuccess?@"realAccessibilityPressIssued":@"accessibilityPressReturnedError";
             result=pressed==kAXErrorSuccess?0:2;
+            if(firstChange && pressed==kAXErrorSuccess && !r4WaitForFirstWindowChange(config,host,configuration,configBytes,
+                rapidHome,rapidBefore,rapidInput,MIN(deadline,actionStarted+2.5),report)) {
+                report[@"status"]=@"BLOCKED";report[@"reason"]=@"firstWindowChangeUnconfirmed";result=2;
+            }
         } while(NO);
         if(panel)CFRelease(panel);if(application)CFRelease(application);
         report[@"uptime"]=@(NSProcessInfo.processInfo.systemUptime);

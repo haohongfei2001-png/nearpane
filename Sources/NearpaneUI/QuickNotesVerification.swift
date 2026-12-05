@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import NearpaneCore
 
 /// Read-only observations and explicitly labelled seed content for the packaged,
 /// executable-bound native acceptance profile. This is not a second notes store.
@@ -21,6 +22,10 @@ public struct QuickNotesVerificationState: Codable, Equatable, Sendable {
 }
 
 extension EmbeddedModules {
+    @MainActor public var quickNotesVerificationPriority: Int {
+        sidebarUsage.priority(of: BuiltinCatalog.memo)
+    }
+
     @MainActor public var quickNotesVerificationState: QuickNotesVerificationState {
         Self.quickNotesState(notebook)
     }

@@ -1,12 +1,44 @@
 import Foundation
 
-/// A signed product decision. Developer builds retain their complete development catalog.
+/// The initial public preset and its successor share the same product identity.
 public enum PublicReleasePreset {
-    public static var isActive: Bool { Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == version }
-    public static let moduleIDs: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
-    public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics]
-    public static let version = "0.0.3"
-    public static let build = 118
     public static let teamID = "ZB9D4T66QB"
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
+    public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics]
+
+    // The release tooling reads the same reviewed literals when freezing a candidate.
+    static let currentVersion = "0.0.3"
+    static let currentBuild = 118
+    public static let r4Build = 121
+    public static let r4Version = "0.1.0"
+
+    public static var isR4: Bool {
+        let bundle = Bundle.main
+        return bundle.bundleIdentifier == "com.holdsnow.nearpane.alpha"
+            && bundle.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == r4Version
+            && bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == r4Version
+            && bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String == String(r4Build)
+    }
+    private static var isFirstRelease: Bool {
+        Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == "0.0.0"
+    }
+    public static var isActive: Bool {
+        isFirstRelease || Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == currentVersion || isR4
+    }
+    static func persistedModules(_ saved: [ModulePreference], registered: [ModulePreference]) -> [ModulePreference] {
+        guard !saved.isEmpty else { return registered }
+        guard !saved.contains(where: { $0.id == BuiltinCatalog.desktop }),
+              let spaces = registered.first(where: { $0.id == BuiltinCatalog.desktop && !$0.enabled })
+        else { return saved }
+        return saved + [spaces]
+    }
+
+    static func moduleIDs(for build: Int) -> Set<String> {
+        var ids: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
+        if build == r4Build { ids.insert(BuiltinCatalog.desktop) }
+        return ids
+    }
+    public static var moduleIDs: Set<String> { moduleIDs(for: build) }
+    public static var version: String { isR4 ? r4Version : (isFirstRelease ? "0.0.0" : currentVersion) }
+    public static var build: Int { isR4 ? r4Build : (isFirstRelease ? 101 : currentBuild) }
 }

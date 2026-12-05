@@ -1,0 +1,45 @@
+{
+  "command": [
+    "python3",
+    "-m",
+    "unittest",
+    "test_compare",
+    "test_lifecycle_runner",
+    "test_evaluate"
+  ],
+  "cwd": "/workspace/scratch/0b127ec8278c/nearpane/scripts/acceptance/independent-stage",
+  "environmentOverrides": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "startedAtUTC": "2026-11-29T18:13:56.550496+00:00",
+  "endedAtUTC": "2026-11-29T18:14:02.818963+00:00",
+  "durationSeconds": 6.268484632004402,
+  "exitCode": 0,
+  "sourceBefore": {
+    "Sources/NearpaneUI/IndependentStageAcceptance.swift": "5c95c411dfca07961c41bc3f0e733ff05465b9dd482fbe5c112b048939c03823",
+    "Tests/NearpaneUITests/IndependentStageConfigurationTests.swift": "24ad3ef24b325f0d1e8c064d98eb6c1b0c3e7890019a71f890089e4038d95b2f",
+    "scripts/acceptance/independent-stage/run.py": "db6210d81968c3f68dcc873e6602547ae66101ffade8b075d0c84476b2a67ede",
+    "scripts/acceptance/independent-stage/compare.py": "82a460b861f06af67f6ac5dca52b1c73562c56c0f60699c4b31cad2d80cab4b7",
+    "scripts/acceptance/independent-stage/test_compare.py": "2a11638859fd330bbaf8058ff357bd27d282b7b591547216d0e3f9bab67cee06",
+    "scripts/acceptance/independent-stage/test_lifecycle_runner.py": "008b74bfd592f5950f50713445f938e9f033d6f11d3f8182cede4892d2d0f538"
+  },
+  "sourceAfter": {
+    "Sources/NearpaneUI/IndependentStageAcceptance.swift": "5c95c411dfca07961c41bc3f0e733ff05465b9dd482fbe5c112b048939c03823",
+    "Tests/NearpaneUITests/IndependentStageConfigurationTests.swift": "24ad3ef24b325f0d1e8c064d98eb6c1b0c3e7890019a71f890089e4038d95b2f",
+    "scripts/acceptance/independent-stage/run.py": "db6210d81968c3f68dcc873e6602547ae66101ffade8b075d0c84476b2a67ede",
+    "scripts/acceptance/independent-stage/compare.py": "82a460b861f06af67f6ac5dca52b1c73562c56c0f60699c4b31cad2d80cab4b7",
+    "scripts/acceptance/independent-stage/test_compare.py": "2a11638859fd330bbaf8058ff357bd27d282b7b591547216d0e3f9bab67cee06",
+    "scripts/acceptance/independent-stage/test_lifecycle_runner.py": "008b74bfd592f5950f50713445f938e9f033d6f11d3f8182cede4892d2d0f538"
+  },
+  "sourceUnchanged": true,
+  "outputs": {
+    "python-unittest.stdout.log": {
+      "bytes": 687,
+      "sha256": "492f9960da3f5149773cff291b4c6660ef58dc18298abc3be7c92b7284d3563d"
+    },
+    "python-unittest.stderr.log": {
+      "bytes": 134,
+      "sha256": "7442bc03a69956f8f3ac5dd435f28ff4d485871b5374afbe6596be109900cc42"
+    }
+  }
+}

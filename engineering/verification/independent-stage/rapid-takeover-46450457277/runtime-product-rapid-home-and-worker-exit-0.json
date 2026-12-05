@@ -1,0 +1,87 @@
+{
+  "cleanup" : false,
+  "mode" : "home",
+  "nonce" : "5e357e63-382a-45e9-a8b8-844e0010413d",
+  "observations" : [
+    {
+      "hostUnchanged" : true,
+      "observedSpaceInventory" : [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        20
+      ],
+      "originalInventoryRestored" : false,
+      "uptime" : 865.83197454166668,
+      "verified" : false,
+      "windows" : [
+        {
+          "birth" : 1796053172510687,
+          "expectedOnScreen" : true,
+          "expectedSpace" : 12,
+          "foreignProcess" : true,
+          "geometryPreserved" : true,
+          "identityMatches" : true,
+          "number" : 52,
+          "onScreen" : 1,
+          "pid" : 22214,
+          "spaceContainsWindow" : true,
+          "verified" : true,
+          "windowSpace" : 12,
+          "windowSpaceCount" : 1
+        },
+        {
+          "birth" : 1796053172510687,
+          "expectedOnScreen" : true,
+          "expectedSpace" : 12,
+          "foreignProcess" : true,
+          "geometryPreserved" : true,
+          "identityMatches" : true,
+          "number" : 54,
+          "onScreen" : 1,
+          "pid" : 22214,
+          "spaceContainsWindow" : true,
+          "verified" : true,
+          "windowSpace" : 12,
+          "windowSpaceCount" : 1
+        },
+        {
+          "birth" : 1796053174128723,
+          "expectedOnScreen" : true,
+          "expectedSpace" : 12,
+          "foreignProcess" : true,
+          "geometryPreserved" : true,
+          "identityMatches" : true,
+          "number" : 55,
+          "onScreen" : 1,
+          "pid" : 22398,
+          "spaceContainsWindow" : true,
+          "verified" : true,
+          "windowSpace" : 12,
+          "windowSpaceCount" : 1
+        }
+      ],
+      "worker" : {
+        "birth" : 1796053179605482,
+        "observedBirth" : 0,
+        "originalIdentityGone" : true,
+        "originalIdentityLive" : false,
+        "pid" : 22426,
+        "readBytes" : 0,
+        "readErrno" : 3,
+        "requested" : 1,
+        "verified" : true
+      }
+    }
+  ],
+  "qualificationGranted" : false,
+  "schema" : 1,
+  "status" : "UNKNOWN",
+  "windowWrites" : 0
+}

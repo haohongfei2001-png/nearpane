@@ -1,0 +1,1075 @@
+{
+  "run": 46513558301,
+  "source": "ca923022f457066337b36fa69d0c257f3e19b22a",
+  "status": "YELLOW_FOCUS_OBSERVED",
+  "reason": "externalOwnerScopeMeasured",
+  "cleanup": true,
+  "sourceFocus": {
+    "focusAttributeBeforeYellow": {
+      "boundOriginalResponder": true,
+      "currentUIElementRead": 0,
+      "currentIsRetainedResponder": true,
+      "containingNumber": 73,
+      "setAttempts": 0,
+      "window": {
+        "available": true,
+        "birth": 1796073018846647,
+        "boolean": false,
+        "namesRead": 0,
+        "ownerRead": 0,
+        "pid": 2315,
+        "read": 0,
+        "role": "AXWindow",
+        "roleRead": 0,
+        "settable": false,
+        "settableRead": 0,
+        "supportsFocused": true
+      },
+      "originalResponder": {
+        "available": true,
+        "birth": 1796073018846647,
+        "boolean": true,
+        "namesRead": 0,
+        "ownerRead": 0,
+        "pid": 2315,
+        "read": 0,
+        "role": "AXTextField",
+        "roleRead": 0,
+        "settable": true,
+        "settableRead": 0,
+        "supportsFocused": true
+      }
+    },
+    "focusAttributeWhileMinimized": [
+      {
+        "boundOriginalResponder": true,
+        "currentUIElementRead": -25212,
+        "currentIsRetainedResponder": false,
+        "containingNumber": null,
+        "setAttempts": 0,
+        "window": {
+          "available": true,
+          "birth": 1796073018846647,
+          "boolean": false,
+          "namesRead": 0,
+          "ownerRead": 0,
+          "pid": 2315,
+          "read": 0,
+          "role": "AXWindow",
+          "roleRead": 0,
+          "settable": false,
+          "settableRead": 0,
+          "supportsFocused": true
+        },
+        "originalResponder": {
+          "available": true,
+          "birth": 1796073018846647,
+          "boolean": false,
+          "namesRead": 0,
+          "ownerRead": 0,
+          "pid": 2315,
+          "read": 0,
+          "role": "AXTextField",
+          "roleRead": 0,
+          "settable": true,
+          "settableRead": 0,
+          "supportsFocused": true
+        }
+      },
+      {
+        "boundOriginalResponder": true,
+        "currentUIElementRead": -25212,
+        "currentIsRetainedResponder": false,
+        "containingNumber": null,
+        "setAttempts": 0,
+        "window": {
+          "available": true,
+          "birth": 1796073018846647,
+          "boolean": false,
+          "namesRead": 0,
+          "ownerRead": 0,
+          "pid": 2315,
+          "read": 0,
+          "role": "AXWindow",
+          "roleRead": 0,
+          "settable": false,
+          "settableRead": 0,
+          "supportsFocused": true
+        },
+        "originalResponder": {
+          "available": true,
+          "birth": 1796073018846647,
+          "boolean": false,
+          "namesRead": 0,
+          "ownerRead": 0,
+          "pid": 2315,
+          "read": 0,
+          "role": "AXTextField",
+          "roleRead": 0,
+          "settable": true,
+          "settableRead": 0,
+          "supportsFocused": true
+        }
+      }
+    ],
+    "focusAttributeAfterReturn": {
+      "boundOriginalResponder": true,
+      "currentUIElementRead": -25212,
+      "currentIsRetainedResponder": false,
+      "containingNumber": null,
+      "setAttempts": 0,
+      "window": {
+        "available": true,
+        "birth": 1796073018846647,
+        "boolean": false,
+        "namesRead": 0,
+        "ownerRead": 0,
+        "pid": 2315,
+        "read": 0,
+        "role": "AXWindow",
+        "roleRead": 0,
+        "settable": false,
+        "settableRead": 0,
+        "supportsFocused": true
+      },
+      "originalResponder": {
+        "available": true,
+        "birth": 1796073018846647,
+        "boolean": false,
+        "namesRead": 0,
+        "ownerRead": 0,
+        "pid": 2315,
+        "read": 0,
+        "role": "AXTextField",
+        "roleRead": 0,
+        "settable": true,
+        "settableRead": 0,
+        "supportsFocused": true
+      }
+    }
+  },
+  "neverOrdered": {
+    "allNontargetSurfacesPreservedDuringAndAfter": false,
+    "allNontargetSurfacesRestored": false,
+    "closeAck": true,
+    "constructAck": true,
+    "controlsRemovedFromFixtureCGAndAX": false,
+    "externalHideBool": false,
+    "externalUnhideBool": false,
+    "fixtureCleanupUnhideAck": true,
+    "hideAttempts": 1,
+    "hideConfirmed": true,
+    "keyEvents": 0,
+    "observed": 1,
+    "preloadScopeConfirmed": true,
+    "productionAdmission": false,
+    "unhideAttempts": 1,
+    "usedForRetirement": false
+  },
+  "phases": {
+    "beforeConstruction": [
+      {
+        "rowCount": 6,
+        "complete": true,
+        "workerStatus": 1,
+        "sameOwnerNumbers": true,
+        "allExtraFactsAgree": true,
+        "controlled": [],
+        "controlsExternal": {},
+        "added": [],
+        "missing": [
+          90,
+          91
+        ],
+        "changedByWindow": {}
+      },
+      {
+        "rowCount": 6,
+        "complete": true,
+        "workerStatus": 1,
+        "sameOwnerNumbers": true,
+        "allExtraFactsAgree": true,
+        "controlled": [],
+        "controlsExternal": {},
+        "added": [],
+        "missing": [
+          90,
+          91
+        ],
+        "changedByWindow": {}
+      }
+    ],
+    "beforeHide": [
+      {
+        "rowCount": 8,
+        "complete": true,
+        "workerStatus": 1,
+        "sameOwnerNumbers": true,
+        "allExtraFactsAgree": true,
+        "controlled": [
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "document",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 90,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 15,
+            "visible": false
+          },
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "nonactivatingPanel",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 91,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 139,
+            "visible": false
+          }
+        ],
+        "controlsExternal": {
+          "90": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 90,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 90,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          },
+          "91": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 91,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 91,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          }
+        },
+        "added": [],
+        "missing": [],
+        "changedByWindow": {}
+      },
+      {
+        "rowCount": 8,
+        "complete": true,
+        "workerStatus": 1,
+        "sameOwnerNumbers": true,
+        "allExtraFactsAgree": true,
+        "controlled": [
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "document",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 90,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 15,
+            "visible": false
+          },
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "nonactivatingPanel",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 91,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 139,
+            "visible": false
+          }
+        ],
+        "controlsExternal": {
+          "90": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 90,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 90,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          },
+          "91": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 91,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 91,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          }
+        },
+        "added": [],
+        "missing": [],
+        "changedByWindow": {}
+      }
+    ],
+    "afterHide": [
+      {
+        "rowCount": 8,
+        "complete": false,
+        "workerStatus": 1,
+        "sameOwnerNumbers": true,
+        "allExtraFactsAgree": true,
+        "controlled": [
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "document",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 90,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 15,
+            "visible": false
+          },
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "nonactivatingPanel",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 91,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 139,
+            "visible": false
+          }
+        ],
+        "controlsExternal": {
+          "90": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 90,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 90,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          },
+          "91": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 91,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 91,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          }
+        },
+        "added": [],
+        "missing": [],
+        "changedByWindow": {}
+      },
+      {
+        "rowCount": 8,
+        "complete": true,
+        "workerStatus": 1,
+        "sameOwnerNumbers": true,
+        "allExtraFactsAgree": true,
+        "controlled": [
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "document",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 90,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 15,
+            "visible": false
+          },
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "nonactivatingPanel",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 91,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 139,
+            "visible": false
+          }
+        ],
+        "controlsExternal": {
+          "90": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 90,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 90,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          },
+          "91": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 91,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 91,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          }
+        },
+        "added": [],
+        "missing": [],
+        "changedByWindow": {}
+      }
+    ],
+    "afterUnhide": [
+      {
+        "rowCount": 8,
+        "complete": true,
+        "workerStatus": 1,
+        "sameOwnerNumbers": true,
+        "allExtraFactsAgree": true,
+        "controlled": [
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "document",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 90,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 15,
+            "visible": false
+          },
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "nonactivatingPanel",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 91,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 139,
+            "visible": false
+          }
+        ],
+        "controlsExternal": {
+          "90": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 90,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 90,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          },
+          "91": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 91,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 91,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          }
+        },
+        "added": [],
+        "missing": [],
+        "changedByWindow": {}
+      },
+      {
+        "rowCount": 8,
+        "complete": true,
+        "workerStatus": 1,
+        "sameOwnerNumbers": true,
+        "allExtraFactsAgree": true,
+        "controlled": [
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "document",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 90,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 15,
+            "visible": false
+          },
+          {
+            "canBecomeKey": true,
+            "canBecomeMain": false,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "hasParent": false,
+            "key": false,
+            "kind": "nonactivatingPanel",
+            "listed": true,
+            "main": false,
+            "miniaturized": false,
+            "number": 91,
+            "retainedByFixture": true,
+            "sheet": false,
+            "style": 139,
+            "visible": false
+          }
+        ],
+        "controlsExternal": {
+          "90": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 90,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 90,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          },
+          "91": {
+            "external": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "listedOnscreen": false,
+              "listedVisibleAcrossAllSpaces": false,
+              "number": 91,
+              "onscreenAttribute": null,
+              "sharing": 1,
+              "store": 1
+            },
+            "inAX": false,
+            "where": {
+              "forward": [],
+              "forwardRead": 0,
+              "reverse": []
+            },
+            "worker": {
+              "alpha": 1,
+              "frame": [
+                0,
+                268,
+                500,
+                500
+              ],
+              "layer": 0,
+              "membership": [],
+              "number": 91,
+              "onscreen": false,
+              "visibleAcrossSpaces": false
+            },
+            "agrees": true
+          }
+        },
+        "added": [],
+        "missing": [],
+        "changedByWindow": {}
+      }
+    ],
+    "afterClose": [
+      {
+        "rowCount": 8,
+        "complete": true,
+        "workerStatus": 1,
+        "sameOwnerNumbers": true,
+        "allExtraFactsAgree": true,
+        "controlled": [],
+        "controlsExternal": {},
+        "added": [],
+        "missing": [],
+        "changedByWindow": {
+          "90": [
+            "fixtureControl"
+          ],
+          "91": [
+            "fixtureControl"
+          ]
+        }
+      },
+      {
+        "rowCount": 8,
+        "complete": true,
+        "workerStatus": 1,
+        "sameOwnerNumbers": true,
+        "allExtraFactsAgree": true,
+        "controlled": [],
+        "controlsExternal": {},
+        "added": [],
+        "missing": [],
+        "changedByWindow": {
+          "90": [
+            "fixtureControl"
+          ],
+          "91": [
+            "fixtureControl"
+          ]
+        }
+      }
+    ]
+  },
+  "documents": {
+    "homeAfterMoveConfirmed": true,
+    "matchAuxiliaryFrameAck": true,
+    "moveBackReturn": 1,
+    "moveToOtherReturn": 1,
+    "number": 72,
+    "observed": true,
+    "orderedOutConfirmed": true,
+    "orderFrontAck": true,
+    "orderOutAck": true,
+    "originalsReadyForIndependentYellow": true,
+    "otherOrdinaryConfirmed": true,
+    "restoreDocumentFrameAck": true,
+    "returned": true,
+    "sameRetainedAXAfterReturn": 0,
+    "takesApplicationHide": false
+  },
+  "stageReturn": true,
+  "overallSummary": "INCOMPLETE",
+  "qualificationGranted": false,
+  "independentExternalUnhideReturn": "UNKNOWN: original owner fallback ran before external-only observations",
+  "postExitControlCGAbsence": "NOT_RUN"
+}

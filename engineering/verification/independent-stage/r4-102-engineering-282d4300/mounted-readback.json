@@ -1,0 +1,25 @@
+{
+  "adHocStrictDeepSignatureVerified": true,
+  "applicationsDropTarget": true,
+  "artifacts": {
+    "Nearpane-0.1.0-102-arm64.dmg": "8409e2b2a00b64cb71a6e414544801309213c322ec8dab52f2d5cafa2ab58486",
+    "Nearpane-0.1.0-102-arm64.zip": "b1886ab1ff4038db79c861acd8d82874f5c6e4ce3b8b26fb49332acdfdfe8d30",
+    "Nearpane-0.1.0-102-lyrics.zip": "fb4581b87f282e21f6e64772dee9fd63a0b9d6444d49de6084a5ab00b4b2949e",
+    "Nearpane-0.1.0-102-riftlet.zip": "dcaf1ab314bc4bd1ff8d1d0a0a30bfbc8c49a9cbf4998aadfc970c6214f35541",
+    "Nearpane-0.1.0-102-spaces.zip": "2c22dab83d144227c1b24a4aeaf3c609136ca49b274adcc5c969a5af6049f8ef"
+  },
+  "bundleFileOrLinkCount": 140,
+  "detached": true,
+  "feedURL": "https://nearpane.com/updates/nearpane/appcast.xml",
+  "gatekeeper": "NOT_RUN",
+  "installInstructionsMatch": true,
+  "moduleCount": 3,
+  "notarization": "NOT_RUN",
+  "productQualification": "NOT_RUN",
+  "publicDecision": "HOLD",
+  "scope": "ad_hoc_engineering_installer_readback",
+  "signedWorkerSHA256": "0bb9fc6b926e66c52cb2a58db336eaef98f4fd995b9f845026e849d21800748b",
+  "source": "282d4300298b8cfce715a08c9ef7fd98c738fbf3",
+  "updatePublicKeyMatches": true,
+  "verifiedMountedApp": "c526732c4e51876c5c932d11580812c0c69673358718469258984802186f85aa"
+}

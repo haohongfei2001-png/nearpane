@@ -1,0 +1,34 @@
+{
+  "activeDisplayCount" : 1,
+  "activeDisplayStatus" : 0,
+  "displays" : [
+    {
+      "current" : 4,
+      "currentType" : 0,
+      "display" : "3CABDCB3-3795-41D2-9FFD-27A521ADD5F8",
+      "spaces" : [
+        {
+          "id" : 4,
+          "type" : 0
+        },
+        {
+          "id" : 8640,
+          "type" : 4
+        }
+      ]
+    }
+  ],
+  "inventoryReadable" : 1,
+  "mainDisplayBounds" : [
+    0,
+    0,
+    1920,
+    1080
+  ],
+  "mainDisplayID" : 2,
+  "mainDisplayMirrored" : 0,
+  "onlineDisplayCount" : 1,
+  "onlineDisplayStatus" : 0,
+  "readOnlyOpenStatus" : 1,
+  "recordedUTC" : "2026-12-04T08:52:50Z"
+}

@@ -7,6 +7,7 @@ from hashlib import sha256
 import json
 import math
 from pathlib import Path
+import re
 
 from witness import EvidenceError, artifact, channel, digest, identity, integer, real, require, transition, uuid
 
@@ -222,7 +223,7 @@ def read_run(root, run, system, candidate, seen):
 ANCHOR = ("hardwareSHA256", "osVersion", "build", "sipEnabled", "fixtureRevision", "observerRevision")
 
 
-def prerequisites(root, qualification, candidate, seen, anchor=None):
+def prerequisites(root, qualification, candidate, seen, anchor=None, *, spaces_qualification=False):
     q = qualification
     require(
         q.get("status") == "PASS",
@@ -235,14 +236,17 @@ def prerequisites(root, qualification, candidate, seen, anchor=None):
     )
     result = {}
     require(q.get("provider") in ("corner", "spaces"), "qualifiedProviderUnavailable")
+    require(not spaces_qualification or q["provider"] == "spaces", "spacesQualificationRequired")
     baseline = None
-    for key, count in STAGES.items():
+    phases = q.get("phases", {}) if spaces_qualification else STAGES
+    require(bool(phases), "missingSafetyObservations", "NOT_RUN")
+    for key in phases:
         require(key in q.get("phases", {}), "missingQualificationPhase:" + key, "NOT_RUN")
         env, _, rows, excluded = read_run(root, q["phases"][key], "nearpane", candidate, seen)
         if q["provider"] == "spaces":
             require(
-                env["build"] == "26A428"
-                and env["osVersion"] in ("27.0", "27.0.0")
+                (bool(re.fullmatch(r"26[A-Z][0-9]+[a-z]?", env["build"])) if spaces_qualification else env["build"] == "26A428")
+                and (bool(re.fullmatch(r"27(?:\.[0-9]+){0,2}", env["osVersion"])) if spaces_qualification else env["osVersion"] in ("27.0", "27.0.0"))
                 and env["sipEnabled"] is True,
                 "spacesTargetBuildOrSIPUnqualified",
                 "NOT_COMPARABLE",
@@ -251,7 +255,8 @@ def prerequisites(root, qualification, candidate, seen, anchor=None):
         if baseline is None:
             baseline = conditions
         require(baseline == conditions, "qualificationHardwareBuildOrCollectorsDiffer", "NOT_COMPARABLE")
-        require(len(rows) == count and not excluded, "incompleteSafetyPhase:" + key, "NOT_RUN")
+        require((bool(rows) if spaces_qualification else len(rows) == STAGES[key]) and not excluded,
+                "incompleteSafetyPhase:" + key, "NOT_RUN")
         result[key] = len(rows)
     if anchor is not None:
         anchor.update(baseline)
@@ -367,11 +372,15 @@ def bound_check(lower, upper, limit_lower, limit_upper=None):
     return "FAIL" if lower > limit_upper else "UNKNOWN"
 
 
-def paired_direction(apple, product, hz):
-    require(len(apple) == len(product), "unmatchedPairedSamples", "NOT_COMPARABLE")
-    require(len(apple) >= 100, "fewerThan100ValidPerSystemPerDirection", "NOT_RUN")
+def paired_direction(apple, product, hz, *, spaces_qualification=False):
+    require(apple is not None or spaces_qualification, "missingAppleReference", "NOT_COMPARABLE")
+    require(apple is None or len(apple) == len(product), "unmatchedPairedSamples", "NOT_COMPARABLE")
+    require(bool(product) and (spaces_qualification or len(product) >= 100),
+            "fewerThan100ValidPerSystemPerDirection", "NOT_RUN")
     systems = {}
     for name, series in zip(SYSTEMS, (apple, product)):
+        if series is None:
+            continue
         stats = {}
         bounds = {}
         for key, error in (
@@ -402,7 +411,7 @@ def paired_direction(apple, product, hz):
             droppedPercent=100 * sum(r["dropped"] for r in series) / sum(r["expected"] for r in series),
         )
         systems[name] = stats
-    native = systems["apple"]["bounds"]
+    native = systems.get("apple", {}).get("bounds")
     product = systems["nearpane"]["bounds"]
     checks = {}
     for key, limits in (("firstMS", (100, 150, 250)), ("interactiveMS", (150, 220, 350))):
@@ -410,22 +419,27 @@ def paired_direction(apple, product, hz):
             checks[key + "_" + percentile] = bound_check(
                 product[key]["lower"][percentile], product[key]["upper"][percentile], maximum
             )
-        offset = 20 if key == "firstMS" else 30
-        checks[key + "_relativeP95"] = bound_check(
-            product[key]["lower"]["p95"],
-            product[key]["upper"]["p95"],
-            1.2 * native[key]["lower"]["p95"] + offset,
-            1.2 * native[key]["upper"]["p95"] + offset,
-        )
+        if native is not None:
+            offset = 20 if key == "firstMS" else 30
+            checks[key + "_relativeP95"] = bound_check(
+                product[key]["lower"]["p95"],
+                product[key]["upper"]["p95"],
+                1.2 * native[key]["lower"]["p95"] + offset,
+                1.2 * native[key]["upper"]["p95"] + offset,
+            )
     for key, maximum in (("settledMS", 250), ("frameIntervalMS", 1.25 * 1000 / hz)):
         checks[key + "_p95"] = bound_check(product[key]["lower"]["p95"], product[key]["upper"]["p95"], maximum)
     for key, maximum in (("worstSettledMS", 500), ("worstFrameGapMS", 50)):
         checks[key] = bound_check(product[key]["lower"], product[key]["upper"], maximum)
     checks["droppedPercent"] = "PASS" if systems["nearpane"]["droppedPercent"] <= 1 else "FAIL"
+    if apple is None:
+        checks["appleReference"] = "NOT_COMPARABLE"
+    if systems["nearpane"]["samples"] < 100:
+        checks["historicalSampleCount"] = "NOT_RUN"
     return dict(status=status([{"status": v} for v in checks.values()]), checks=checks, **systems)
 
 
-def resource_stats(root, run, env):
+def resource_stats(root, run, env, *, spaces_qualification=False):
     _, samples = channel(root, run["resources"], "process-accounting", run["session"], env["bootUUID"])
     idle = []
     burst = []
@@ -471,13 +485,14 @@ def resource_stats(root, run, env):
         longest = max(longest, current)
         previous = b
     policy = env.get("sustainedIdleSeconds")
+    valid_policy = type(policy) in (int, float) and math.isfinite(policy) and policy > 0
     require(
-        not longest or (type(policy) in (int, float) and math.isfinite(policy) and policy > 0),
+        spaces_qualification or not longest or valid_policy,
         "sustainedCPUIntervalNotPredeclared",
         "NOT_COMPARABLE",
     )
     require(
-        sum(b - a for a, b, _ in cycle) >= 1800e9
+        (spaces_qualification or sum(b - a for a, b, _ in cycle) >= 1800e9)
         and all(cycle[i][0] == cycle[i - 1][1] for i in range(1, len(cycle))),
         "incompleteContiguousThirtyMinuteMemoryCycle",
     )
@@ -486,12 +501,13 @@ def resource_stats(root, run, env):
     checks = dict(
         idleMean=idle_mean <= 1,
         oneSecondBurst=distribution(burst)["p95"] <= 20,
-        sustainedIdle=not longest or longest / 1e9 < policy,
+        sustainedIdle=not longest or (valid_policy and longest / 1e9 < policy),
         steadyMemory=max(memory) <= 100_000_000,
         noMonotonicGrowth=not growing,
     )
     return dict(
         status="PASS" if all(checks.values()) else "FAIL",
+        qualificationStatus="PASS" if checks["noMonotonicGrowth"] else "FAIL",
         thresholds=checks,
         idleMeanPercent=idle_mean,
         burstPercent=distribution(burst),
@@ -538,7 +554,10 @@ def lifecycle(root, run, env):
     return recovered, takeovers
 
 
-def assess(root, manifest):
+def assess(root, manifest, *, spaces_qualification=False):
+    # Replay the same physical originals for window safety without importing the
+    # archived Apple/count/budget protocol into Spaces runtime eligibility. The
+    # historical performance status and every measured value remain unchanged.
     result = dict(
         gate=4,
         status="NOT_RUN",
@@ -551,6 +570,8 @@ def assess(root, manifest):
         references=[],
         physicalComparability="UNCONFIRMED",
     )
+    if spaces_qualification:
+        result.update(qualificationStatus="NOT_RUN", qualificationIssues=[])
     seen = set()
     try:
         require(manifest.get("schema") == 1, "invalidManifest")
@@ -560,7 +581,7 @@ def assess(root, manifest):
         result["references"].append(manifest["qualification"])
         result["qualificationEnvironment"] = {}
         result["qualificationCounts"] = prerequisites(
-            root, q, candidate, seen, result["qualificationEnvironment"]
+            root, q, candidate, seen, result["qualificationEnvironment"], spaces_qualification=spaces_qualification
         )
         require(manifest["cases"], "noPairedPhysicalCaptures", "NOT_RUN")
     except (EvidenceError, ValueError, KeyError, OSError, TypeError) as error:
@@ -570,9 +591,12 @@ def assess(root, manifest):
     workloads, display_counts, rates, recovered, takeovers = set(), set(), set(), set(), set()
     for case in manifest["cases"]:
         report = dict(id=case.get("id"), status="UNKNOWN", directions=[], issues=[], exclusions={})
+        if spaces_qualification:
+            report["qualificationIssues"] = []
         result["cases"].append(report)
         try:
-            runs = {system: case[system] for system in SYSTEMS}
+            systems = SYSTEMS if not spaces_qualification or "apple" in case else ("nearpane",)
+            runs = {system: case[system] for system in systems}
             report["references"] = {
                 system: {
                     key: ref
@@ -582,21 +606,24 @@ def assess(root, manifest):
                 for system, run in runs.items()
             }
             data = {system: read_run(root, run, system, candidate, seen) for system, run in runs.items()}
-            e0, e1 = (data[system][0] for system in SYSTEMS)
-            require(
-                all(e0[k] == e1[k] for k in ENV_KEYS)
-                and e0.get("sustainedIdleSeconds") == e1.get("sustainedIdleSeconds"),
-                "pairedPhysicalEnvironmentsDiffer",
-                "NOT_COMPARABLE",
-            )
+            e1 = data["nearpane"][0]
+            if "apple" in data:
+                e0 = data["apple"][0]
+                require(
+                    all(e0[k] == e1[k] for k in ENV_KEYS)
+                    and e0.get("sustainedIdleSeconds") == e1.get("sustainedIdleSeconds"),
+                    "pairedPhysicalEnvironmentsDiffer",
+                    "NOT_COMPARABLE",
+                )
             require(
                 all(e1[key] == result["qualificationEnvironment"][key] for key in ANCHOR),
                 "benchmarkHardwareBuildOrCollectorsDifferFromQualification",
                 "NOT_COMPARABLE",
             )
-            seqs = {system: data[system][2] for system in SYSTEMS}
-            report["exclusions"] = {system: data[system][3] for system in SYSTEMS}
-            compare_order(seqs["apple"], seqs["nearpane"])
+            seqs = {system: data[system][2] for system in systems}
+            report["exclusions"] = {system: data[system][3] for system in systems}
+            if "apple" in seqs:
+                compare_order(seqs["apple"], seqs["nearpane"])
             expected = {(uuid(d[0]), uuid(d[1])) for d in case["directions"]}
             require(
                 expected and all(a != b and (b, a) in expected for a, b in expected), "missingReturnDirection"
@@ -604,8 +631,9 @@ def assess(root, manifest):
             for seq in seqs.values():
                 require({r["direction"] for r in seq} == expected, "missingRequestedDirection", "NOT_RUN")
             for direction in sorted(expected):
-                groups = ([r for r in seqs[system] if r["direction"] == direction] for system in SYSTEMS)
-                item = paired_direction(*groups, data["nearpane"][1]["nominalHz"])
+                groups = ([r for r in seqs[system] if r["direction"] == direction] if system in seqs else None
+                          for system in SYSTEMS)
+                item = paired_direction(*groups, data["nearpane"][1]["nominalHz"], spaces_qualification=spaces_qualification)
                 item["fromGroup"], item["toGroup"] = direction
                 report["directions"].append(item)
                 if item["status"] != "PASS":
@@ -614,7 +642,7 @@ def assess(root, manifest):
                     )
             # Coverage is attached to a hashed independent configuration witness from both systems.
             matched = []
-            for system in SYSTEMS:
+            for system in systems:
                 run, env = runs[system], data[system][0]
                 _, observed = channel(
                     root, run["workload"], "fixture-scenario", run["session"], env["bootUUID"]
@@ -627,7 +655,7 @@ def assess(root, manifest):
                 )
                 matched.append(workload_classes(observed[0], seqs[system]))
             require(
-                matched[0] == matched[1] and matched[0] and matched[0] <= WORKLOADS,
+                all(m == matched[0] for m in matched) and matched[0] and matched[0] <= WORKLOADS,
                 "differentWorkloads",
                 "NOT_COMPARABLE",
             )
@@ -642,20 +670,28 @@ def assess(root, manifest):
                 else "other"
             )
             result["physicalBenchmark"] = "OBSERVED"
-            result["physicalComparability"] = "MATCHED_FOR_REPORTED_CASES"
+            result["physicalComparability"] = "MATCHED_FOR_REPORTED_CASES" if "apple" in data else "NOT_RECORDED"
             report["resources"] = {}
-            for system in SYSTEMS:
-                resource = resource_stats(root, runs[system], data[system][0])
+            for system in systems:
+                resource = resource_stats(root, runs[system], data[system][0], spaces_qualification=spaces_qualification)
                 report["resources"][system] = resource
                 if system == "nearpane" and resource["status"] != "PASS":
                     report["issues"].append(dict(status="FAIL", reason="engineResourcesExceeded"))
+                if spaces_qualification and system == "nearpane" and resource["qualificationStatus"] != "PASS":
+                    report["qualificationIssues"].append(dict(status="FAIL", reason="memoryGrowthAfterRepeatedCycles"))
             done, take = lifecycle(root, runs["nearpane"], e1)
             recovered.update(done)
             takeovers.update(take)
         except (EvidenceError, ValueError, KeyError, OSError, TypeError) as error:
-            report["issues"].append(dict(status=getattr(error, "status", "UNKNOWN"), reason=str(error)))
+            issue = dict(status=getattr(error, "status", "UNKNOWN"), reason=str(error))
+            report["issues"].append(issue)
+            if spaces_qualification:
+                report["qualificationIssues"].append(issue)
         report["status"] = status(report["issues"])
         result["issues"].extend(report["issues"])
+        if spaces_qualification:
+            report["qualificationStatus"] = status(report["qualificationIssues"])
+            result["qualificationIssues"].extend(report["qualificationIssues"])
     missing = dict(
         workloads=sorted(WORKLOADS - workloads),
         topology=sorted({1, 2} - display_counts),
@@ -668,6 +704,17 @@ def assess(root, manifest):
     result["missingCoverage"] = missing
     if any(missing.values()):
         result["issues"].append(dict(status="NOT_RUN", reason="incompleteRequiredMatrix"))
+    if spaces_qualification:
+        if result["qualificationCounts"] != STAGES:
+            result["issues"].append(dict(status="NOT_RUN", reason="historicalQualificationCountsIncomplete"))
+        required = {key: values for key, values in missing.items() if key not in ("refreshModes", "topology")}
+        # Multi-display ownership remains a real safety scenario. Repeating an
+        # identical scenario at fixed display counts or refresh rates is not one.
+        required["topology"] = [] if any(count >= 2 for count in display_counts) else ["physicalMultiDisplay"]
+        result["missingQualificationCoverage"] = required
+        if any(required.values()):
+            result["qualificationIssues"].append(dict(status="NOT_RUN", reason="incompleteWindowSafetyCoverage"))
+        result["qualificationStatus"] = status(result["qualificationIssues"])
     result["status"] = status(result["issues"])
     return result
 

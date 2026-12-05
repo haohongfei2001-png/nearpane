@@ -1,0 +1,50 @@
+{
+  "qualificationGranted": false,
+  "moves": [
+    {
+      "worker": "spaces-worker-9d67198a-7bb5-4435-8bbc-77832a830c89.jsonl",
+      "line": 136,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 88,
+        "pid": 19078,
+        "target": 33,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 6.559,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 74.422
+      }
+    },
+    {
+      "worker": "spaces-worker-9d67198a-7bb5-4435-8bbc-77832a830c89.jsonl",
+      "line": 218,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 88,
+        "pid": 19078,
+        "target": 12,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 3.216,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 150.18
+      }
+    }
+  ],
+  "limits": [
+    "Native move records include launch canary and cleanup movements; associate exact target and original input separately.",
+    "Two positive full views do not alone establish controller final settlement."
+  ],
+  "hostTraceFile": "fast-product.stderr.log.gz",
+  "workerFiles": {
+    "spaces-worker-9d67198a-7bb5-4435-8bbc-77832a830c89.jsonl": "fast-worker-1.jsonl.gz"
+  },
+  "revision": "78bf65d7a958cbcde63122bc2111c18464eb0262"
+}

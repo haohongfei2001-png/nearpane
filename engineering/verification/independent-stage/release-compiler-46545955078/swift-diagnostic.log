@@ -1,0 +1,8 @@
+candidate	Verify optimized application compilation before the full suite	2026-12-01T00:37:49.9144550Z /Users/runner/work/nearpane/nearpane/Sources/NearpaneUI/SignedStageProductCohort.swift:170:21: error: sending 'originals' risks causing data races [#SendingRisksDataRace]
+candidate	Verify optimized application compilation before the full suite	2026-12-01T00:37:49.9146940Z 168 |                     let id = NativeSpaceWindow(pid: f.pid, birth: f.birth, number: w.number)
+candidate	Verify optimized application compilation before the full suite	2026-12-01T00:37:49.9148530Z 169 |                     let ax = try originalAX(id)
+candidate	Verify optimized application compilation before the full suite	2026-12-01T00:37:49.9149440Z 170 |                     if let saved = originals[id], !CFEqual(ax, saved) { throw StageSwitchError.ownership }
+candidate	Verify optimized application compilation before the full suite	2026-12-01T00:37:49.9152300Z     |                     |- error: sending 'originals' risks causing data races [#SendingRisksDataRace]
+candidate	Verify optimized application compilation before the full suite	2026-12-01T00:37:49.9153320Z     |                     `- note: task-isolated 'originals' is captured by a main actor-isolated closure. main actor-isolated uses in closure may race against later nonisolated uses
+candidate	Verify optimized application compilation before the full suite	2026-12-01T00:37:49.9155010Z 171 |                     originals[id] = ax
+candidate	Verify optimized application compilation before the full suite	2026-12-01T00:37:49.9155680Z 172 |                     return Grant.Member(index: w.index, number: w.number, frame: try ordinaryFrame(id, home: home, receiver: ax))

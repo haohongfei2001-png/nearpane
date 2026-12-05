@@ -1,0 +1,14 @@
+{
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "build": 101,
+  "publicDMG": {
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg",
+    "bytes": 28538711,
+    "sha256": "a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e"
+  },
+  "treeSHA256": "706c2c15f737eae0de5073751014ee5aa672c4c47ead509c4cc9de1a8472c036",
+  "arm64CDHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+  "regularInstalled101SameTree": true,
+  "DMGAndAppStapledAndAssessed": true,
+  "upgraded": false
+}

@@ -1,0 +1,515 @@
+{
+  "sourceRevision": "5e986c3e14778583751a96da838750764d5d1488",
+  "run": 46526952720,
+  "qualificationGranted": false,
+  "matchedPersistentServiceTimingsByCreator": {
+    "observer": 176,
+    "direct": 10,
+    "metadata-owner": 396
+  },
+  "allMetadataOwned": {
+    "requests": 396,
+    "completedProducers": 396,
+    "wall": {
+      "hostBeforeTask": {
+        "n": 396,
+        "medianMS": 0.246,
+        "p95MS": 0.796,
+        "sumMS": 140.398
+      },
+      "taskQueue": {
+        "n": 396,
+        "medianMS": 0.258,
+        "p95MS": 1.231,
+        "sumMS": 269.208
+      },
+      "hostBeforeReaderAwait": {
+        "n": 396,
+        "medianMS": 0.362,
+        "p95MS": 1.177,
+        "sumMS": 209.474
+      },
+      "toServiceNativeEntry": {
+        "n": 396,
+        "medianMS": 0.339,
+        "p95MS": 0.879,
+        "sumMS": 179.286
+      },
+      "serviceNativeAndCoding": {
+        "n": 396,
+        "medianMS": 21.195,
+        "p95MS": 33.968,
+        "sumMS": 8989.862
+      },
+      "fromServiceThroughHostDecodeAndResume": {
+        "n": 396,
+        "medianMS": 0.706,
+        "p95MS": 1.579,
+        "sumMS": 362.166
+      },
+      "hostAfterReaderThroughProducerCommit": {
+        "n": 396,
+        "medianMS": 1.207,
+        "p95MS": 2.646,
+        "sumMS": 585.407
+      },
+      "totalThroughProducerCommit": {
+        "n": 396,
+        "medianMS": 25.315,
+        "p95MS": 41.13,
+        "sumMS": 10735.8
+      }
+    },
+    "nativePhases": {
+      "accessibility-permission": {
+        "n": 396,
+        "medianMS": 0.005,
+        "p95MS": 0.015,
+        "sumMS": 2.883
+      },
+      "background-inventory": {
+        "n": 396,
+        "medianMS": 0.146,
+        "p95MS": 0.407,
+        "sumMS": 77.977
+      },
+      "background-inventory-agreement": {
+        "n": 396,
+        "medianMS": 0.024,
+        "p95MS": 0.051,
+        "sumMS": 11.01
+      },
+      "background-window-roles": {
+        "n": 396,
+        "medianMS": 1.21,
+        "p95MS": 2.564,
+        "sumMS": 560.754
+      },
+      "boundary-inventory-agreement": {
+        "n": 396,
+        "medianMS": 0.017,
+        "p95MS": 0.036,
+        "sumMS": 8.607
+      },
+      "catalog-availability": {
+        "n": 396,
+        "medianMS": 0.132,
+        "p95MS": 0.353,
+        "sumMS": 69.205
+      },
+      "closing-stage-preference": {
+        "n": 396,
+        "medianMS": 0.048,
+        "p95MS": 0.125,
+        "sumMS": 24.753
+      },
+      "closing-topology-session-and-limits": {
+        "n": 396,
+        "medianMS": 0.745,
+        "p95MS": 1.382,
+        "sumMS": 326.146
+      },
+      "current-window-roles": {
+        "n": 396,
+        "medianMS": 1.647,
+        "p95MS": 3.554,
+        "sumMS": 713.86
+      },
+      "entry": {
+        "n": 396,
+        "medianMS": 0.004,
+        "p95MS": 0.009,
+        "sumMS": 2.137
+      },
+      "first-active-and-logical": {
+        "n": 396,
+        "medianMS": 0.701,
+        "p95MS": 1.242,
+        "sumMS": 300.158
+      },
+      "first-boundary": {
+        "n": 396,
+        "medianMS": 2.055,
+        "p95MS": 3.999,
+        "sumMS": 907.546
+      },
+      "first-window-list": {
+        "n": 396,
+        "medianMS": 4.882,
+        "p95MS": 9.443,
+        "sumMS": 2199.506
+      },
+      "last-boundary": {
+        "n": 396,
+        "medianMS": 2.098,
+        "p95MS": 3.739,
+        "sumMS": 924.039
+      },
+      "last-logical": {
+        "n": 396,
+        "medianMS": 0.53,
+        "p95MS": 0.889,
+        "sumMS": 226.204
+      },
+      "opening-stage-preference": {
+        "n": 396,
+        "medianMS": 0.04,
+        "p95MS": 0.105,
+        "sumMS": 20.256
+      },
+      "opening-topology": {
+        "n": 396,
+        "medianMS": 0.308,
+        "p95MS": 0.62,
+        "sumMS": 132.47
+      },
+      "response-encode": {
+        "n": 396,
+        "medianMS": 0.119,
+        "p95MS": 0.311,
+        "sumMS": 60.16
+      },
+      "second-active": {
+        "n": 396,
+        "medianMS": 0.169,
+        "p95MS": 0.366,
+        "sumMS": 86.837
+      },
+      "second-window-list": {
+        "n": 396,
+        "medianMS": 4.437,
+        "p95MS": 9.314,
+        "sumMS": 2094.497
+      },
+      "session-and-request": {
+        "n": 396,
+        "medianMS": 0.253,
+        "p95MS": 0.75,
+        "sumMS": 146.25
+      },
+      "snapshot-construction": {
+        "n": 396,
+        "medianMS": 0.127,
+        "p95MS": 0.325,
+        "sumMS": 65.227
+      },
+      "snapshot-validation": {
+        "n": 396,
+        "medianMS": 0.01,
+        "p95MS": 0.028,
+        "sumMS": 5.444
+      },
+      "window-classification": {
+        "n": 396,
+        "medianMS": 0.044,
+        "p95MS": 0.113,
+        "sumMS": 23.937
+      }
+    },
+    "nativeComponents": {
+      "twoWindowCensuses": {
+        "n": 396,
+        "medianMS": 9.754,
+        "p95MS": 16.202,
+        "sumMS": 4294.003
+      },
+      "twoSpaceBoundaries": {
+        "n": 396,
+        "medianMS": 4.283,
+        "p95MS": 7.121,
+        "sumMS": 1831.586
+      },
+      "twoAXRolePasses": {
+        "n": 396,
+        "medianMS": 2.91,
+        "p95MS": 5.6,
+        "sumMS": 1274.613
+      }
+    },
+    "projection": {
+      "n": 396,
+      "medianMS": 0.219,
+      "p95MS": 0.717,
+      "sumMS": 124.93
+    },
+    "observeDirectory": {
+      "n": 396,
+      "medianMS": 0.01,
+      "p95MS": 0.023,
+      "sumMS": 4.801
+    },
+    "creatorResumption": {
+      "n": 352,
+      "medianMS": 0.135,
+      "p95MS": 1.338,
+      "sumMS": 544.635
+    },
+    "creatorPublication": {
+      "n": 352,
+      "medianMS": 0.028,
+      "p95MS": 0.077,
+      "sumMS": 14.676
+    },
+    "creatorPublicationFlags": {
+      "deferred": 352
+    }
+  },
+  "nineWarmSingletons": {
+    "requests": 189,
+    "completedProducers": 189,
+    "wall": {
+      "hostBeforeTask": {
+        "n": 189,
+        "medianMS": 0.253,
+        "p95MS": 0.907,
+        "sumMS": 71.86
+      },
+      "taskQueue": {
+        "n": 189,
+        "medianMS": 0.263,
+        "p95MS": 1.146,
+        "sumMS": 118.975
+      },
+      "hostBeforeReaderAwait": {
+        "n": 189,
+        "medianMS": 0.378,
+        "p95MS": 1.266,
+        "sumMS": 104.118
+      },
+      "toServiceNativeEntry": {
+        "n": 189,
+        "medianMS": 0.349,
+        "p95MS": 0.999,
+        "sumMS": 89.005
+      },
+      "serviceNativeAndCoding": {
+        "n": 189,
+        "medianMS": 21.414,
+        "p95MS": 34.377,
+        "sumMS": 4394.944
+      },
+      "fromServiceThroughHostDecodeAndResume": {
+        "n": 189,
+        "medianMS": 0.744,
+        "p95MS": 1.695,
+        "sumMS": 185.533
+      },
+      "hostAfterReaderThroughProducerCommit": {
+        "n": 189,
+        "medianMS": 1.226,
+        "p95MS": 2.646,
+        "sumMS": 296.403
+      },
+      "totalThroughProducerCommit": {
+        "n": 189,
+        "medianMS": 25.902,
+        "p95MS": 42.414,
+        "sumMS": 5260.838
+      }
+    },
+    "nativePhases": {
+      "accessibility-permission": {
+        "n": 189,
+        "medianMS": 0.006,
+        "p95MS": 0.014,
+        "sumMS": 1.417
+      },
+      "background-inventory": {
+        "n": 189,
+        "medianMS": 0.146,
+        "p95MS": 0.403,
+        "sumMS": 35.118
+      },
+      "background-inventory-agreement": {
+        "n": 189,
+        "medianMS": 0.024,
+        "p95MS": 0.051,
+        "sumMS": 5.254
+      },
+      "background-window-roles": {
+        "n": 189,
+        "medianMS": 1.171,
+        "p95MS": 2.437,
+        "sumMS": 265.739
+      },
+      "boundary-inventory-agreement": {
+        "n": 189,
+        "medianMS": 0.018,
+        "p95MS": 0.036,
+        "sumMS": 4.248
+      },
+      "catalog-availability": {
+        "n": 189,
+        "medianMS": 0.131,
+        "p95MS": 0.339,
+        "sumMS": 31.84
+      },
+      "closing-stage-preference": {
+        "n": 189,
+        "medianMS": 0.049,
+        "p95MS": 0.142,
+        "sumMS": 12.717
+      },
+      "closing-topology-session-and-limits": {
+        "n": 189,
+        "medianMS": 0.757,
+        "p95MS": 1.496,
+        "sumMS": 167.061
+      },
+      "current-window-roles": {
+        "n": 189,
+        "medianMS": 1.538,
+        "p95MS": 3.524,
+        "sumMS": 324.718
+      },
+      "entry": {
+        "n": 189,
+        "medianMS": 0.004,
+        "p95MS": 0.009,
+        "sumMS": 0.871
+      },
+      "first-active-and-logical": {
+        "n": 189,
+        "medianMS": 0.703,
+        "p95MS": 1.213,
+        "sumMS": 146.305
+      },
+      "first-boundary": {
+        "n": 189,
+        "medianMS": 2.074,
+        "p95MS": 4.055,
+        "sumMS": 433.506
+      },
+      "first-window-list": {
+        "n": 189,
+        "medianMS": 5.079,
+        "p95MS": 11.153,
+        "sumMS": 1092.307
+      },
+      "last-boundary": {
+        "n": 189,
+        "medianMS": 2.11,
+        "p95MS": 3.739,
+        "sumMS": 439.602
+      },
+      "last-logical": {
+        "n": 189,
+        "medianMS": 0.534,
+        "p95MS": 0.874,
+        "sumMS": 110.361
+      },
+      "opening-stage-preference": {
+        "n": 189,
+        "medianMS": 0.041,
+        "p95MS": 0.112,
+        "sumMS": 9.598
+      },
+      "opening-topology": {
+        "n": 189,
+        "medianMS": 0.312,
+        "p95MS": 0.654,
+        "sumMS": 68.291
+      },
+      "response-encode": {
+        "n": 189,
+        "medianMS": 0.113,
+        "p95MS": 0.301,
+        "sumMS": 28.154
+      },
+      "second-active": {
+        "n": 189,
+        "medianMS": 0.167,
+        "p95MS": 0.467,
+        "sumMS": 46.256
+      },
+      "second-window-list": {
+        "n": 189,
+        "medianMS": 4.515,
+        "p95MS": 10.617,
+        "sumMS": 1052.707
+      },
+      "session-and-request": {
+        "n": 189,
+        "medianMS": 0.254,
+        "p95MS": 0.715,
+        "sumMS": 70.59
+      },
+      "snapshot-construction": {
+        "n": 189,
+        "medianMS": 0.13,
+        "p95MS": 0.382,
+        "sumMS": 33.031
+      },
+      "snapshot-validation": {
+        "n": 189,
+        "medianMS": 0.01,
+        "p95MS": 0.03,
+        "sumMS": 2.692
+      },
+      "window-classification": {
+        "n": 189,
+        "medianMS": 0.043,
+        "p95MS": 0.12,
+        "sumMS": 12.561
+      }
+    },
+    "nativeComponents": {
+      "twoWindowCensuses": {
+        "n": 189,
+        "medianMS": 10.212,
+        "p95MS": 18.798,
+        "sumMS": 2145.014
+      },
+      "twoSpaceBoundaries": {
+        "n": 189,
+        "medianMS": 4.372,
+        "p95MS": 6.964,
+        "sumMS": 873.108
+      },
+      "twoAXRolePasses": {
+        "n": 189,
+        "medianMS": 2.837,
+        "p95MS": 5.269,
+        "sumMS": 590.457
+      }
+    },
+    "projection": {
+      "n": 189,
+      "medianMS": 0.221,
+      "p95MS": 0.753,
+      "sumMS": 64.134
+    },
+    "observeDirectory": {
+      "n": 189,
+      "medianMS": 0.01,
+      "p95MS": 0.023,
+      "sumMS": 2.344
+    },
+    "creatorResumption": {
+      "n": 189,
+      "medianMS": 0.14,
+      "p95MS": 0.654,
+      "sumMS": 46.565
+    },
+    "creatorPublication": {
+      "n": 189,
+      "medianMS": 0.031,
+      "p95MS": 0.077,
+      "sumMS": 8.29
+    },
+    "creatorPublicationFlags": {
+      "deferred": 189
+    }
+  },
+  "warmReadCounts": {
+    "singletonCycle/1": 21,
+    "singletonCycle/2": 21,
+    "singletonCycle/3": 21,
+    "singletonCycle/4": 21,
+    "singletonCycle/5": 21,
+    "singletonCycle/6": 21,
+    "singletonCycle/7": 21,
+    "singletonCycle/8": 21,
+    "singletonCycle/9": 21
+  }
+}

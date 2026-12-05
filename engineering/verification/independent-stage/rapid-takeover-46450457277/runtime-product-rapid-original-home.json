@@ -1,0 +1,79 @@
+{
+  "cleanup" : false,
+  "mode" : "home",
+  "nonce" : "5e357e63-382a-45e9-a8b8-844e0010413d",
+  "observations" : [
+    {
+      "hostUnchanged" : true,
+      "observedSpaceInventory" : [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        20
+      ],
+      "originalInventoryRestored" : false,
+      "uptime" : 886.05658875000006,
+      "verified" : false,
+      "windows" : [
+        {
+          "birth" : 1796053172510687,
+          "expectedOnScreen" : true,
+          "expectedSpace" : 12,
+          "foreignProcess" : true,
+          "geometryPreserved" : true,
+          "identityMatches" : true,
+          "number" : 52,
+          "onScreen" : 1,
+          "pid" : 22214,
+          "spaceContainsWindow" : true,
+          "verified" : true,
+          "windowSpace" : 12,
+          "windowSpaceCount" : 1
+        },
+        {
+          "birth" : 1796053172510687,
+          "expectedOnScreen" : true,
+          "expectedSpace" : 12,
+          "foreignProcess" : true,
+          "geometryPreserved" : true,
+          "identityMatches" : true,
+          "number" : 54,
+          "onScreen" : 1,
+          "pid" : 22214,
+          "spaceContainsWindow" : true,
+          "verified" : true,
+          "windowSpace" : 12,
+          "windowSpaceCount" : 1
+        },
+        {
+          "birth" : 1796053174128723,
+          "expectedOnScreen" : true,
+          "expectedSpace" : 12,
+          "foreignProcess" : true,
+          "geometryPreserved" : true,
+          "identityMatches" : true,
+          "number" : 55,
+          "onScreen" : 1,
+          "pid" : 22398,
+          "spaceContainsWindow" : true,
+          "verified" : true,
+          "windowSpace" : 12,
+          "windowSpaceCount" : 1
+        }
+      ],
+      "worker" : {
+        "requested" : 0
+      }
+    }
+  ],
+  "qualificationGranted" : false,
+  "schema" : 1,
+  "status" : "UNKNOWN",
+  "windowWrites" : 0
+}

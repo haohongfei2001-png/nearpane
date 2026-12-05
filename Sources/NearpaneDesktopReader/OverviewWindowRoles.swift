@@ -4,13 +4,13 @@ import NearpaneCore
 import WindowGeometryCore
 
 /// Roster evidence only. No title, document, child contents or action handle leaves this read.
-struct OverviewWindowRole {
+struct OverviewWindowRole: Sendable {
     let ordinary: Bool?
     let minimized: Bool?
     let fullscreen: Bool?
     var frame: Rect? = nil
 
-    struct Owner {
+    struct Owner: Sendable {
         var windows: [UInt32: OverviewWindowRole] = [:]
         var everyNumberKnown = true
         var allRolesRead = true
@@ -22,7 +22,7 @@ struct OverviewWindowRole {
         return current && owner?.everyNumberKnown == true ? false : nil
     }
 
-    struct Target: Equatable {
+    struct Target: Equatable, Sendable {
         let pid: Int32
         var numbers: Set<UInt32>
     }
@@ -39,6 +39,38 @@ struct OverviewWindowRole {
         return result
     }
 
+    /// Different applications have independent AX connections. Read a bounded
+    /// number together, keeping every connection and AX window on its own lane.
+    /// The full opening and closing CG/Space boundaries still bracket all lanes.
+    static func scheduleIndependentOwners(_ targets: [Target], deadline: Double,
+        now: @escaping @Sendable () -> Double,
+        readOwner: @escaping @Sendable (Target, Double) -> Owner?) -> [Int32: Owner] {
+        guard targets.count > 1, Set(targets.map(\.pid)).count == targets.count else {
+            return schedule(targets, deadline: deadline, now: now, readOwner: readOwner)
+        }
+        final class Results: @unchecked Sendable {
+            private let lock = NSLock()
+            private var owners = [Int32: Owner]()
+            func merge(_ next: [Int32: Owner]) {
+                lock.lock(); defer { lock.unlock() }
+                owners.merge(next, uniquingKeysWith: { _, last in last })
+            }
+            func finish() -> [Int32: Owner] {
+                lock.lock(); defer { lock.unlock() }
+                return owners
+            }
+        }
+        let result = Results(), lanes = min(4, targets.count)
+        DispatchQueue.concurrentPerform(iterations: lanes) { lane in
+            let assigned = stride(from: lane, to: targets.count, by: lanes).map { targets[$0] }
+            let observed = autoreleasepool {
+                schedule(assigned, deadline: deadline, now: now, readOwner: readOwner)
+            }
+            result.merge(observed)
+        }
+        return result.finish()
+    }
+
     private static func rotated<T>(_ array: [T], revision: UInt64) -> [T] {
         guard array.count > 1 else { return array }
         let first = Int(revision % UInt64(array.count))
@@ -47,7 +79,7 @@ struct OverviewWindowRole {
 
     static func read(targets: [Target], revision: UInt64, deadline: Double, frameNumbers: Set<UInt32> = []) -> [Int32: Owner] {
         let clock = ProcessInfo.processInfo
-        return schedule(rotated(targets, revision: revision), deadline: deadline, now: { clock.systemUptime }) {
+        return scheduleIndependentOwners(rotated(targets, revision: revision), deadline: deadline, now: { clock.systemUptime }) {
             readOwner($0, revision: revision, deadline: $1, includeFrame: !$0.numbers.isDisjoint(with: frameNumbers))
         }
     }

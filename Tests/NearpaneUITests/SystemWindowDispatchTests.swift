@@ -13,6 +13,33 @@ import Testing
         #expect(MissionControlVisibility.classify([.overview, .overview, .dockList]) == .unknown)
     }
 
+    @Test(arguments: ["overview", "unknown", "ordinary", "stopped", "suspended", "stage-manager"])
+    func systemReturnRequiresAFreshPositiveDockReadAfterGenericOcclusion(_ boundary: String) async {
+        let value: MissionControlVisibility = boundary == "unknown" ? .unknown : boundary == "ordinary" ? .ordinary : .exposed
+        let reader = MissionControlVisibilityReader(sample: { (value, "test-native-reading") })
+        let host = HostSession(store: MemoryConfigurationStore()), lane = NativeSidebarNavigation()
+        let primary = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: primary, navigation: lane, missionControlReader: reader, present: { _ in })
+        defer { panels.stop(); primary.close() }
+        panels.setMissionControl(.ordinary)
+        panels.setMissionControl(.unknown, evidence: "panelOcclusionChanged")
+        if boundary == "stopped" { panels.stop() }
+        if boundary == "suspended" { panels.setSuspended(true) }
+        if boundary == "stage-manager" { panels.setSystemManagesWindows(true) }
+        let accepted = await panels.confirmOverviewReturn()
+        #expect(accepted == (boundary == "overview"))
+    }
+
+    @Test func positiveOverviewDeliveryCanReplaceUnknownButLaterNativeContradictionCannot() {
+        let reading: MissionControlVisibilityReader.Reading = (.exposed, "signedDockMCIdentifier", 10, 10.1)
+        #expect(DisplayPanels.confirmsOverviewReturn(reading, latest: .unknown, latestInterval: nil, now: 10.3))
+        #expect(DisplayPanels.confirmsOverviewReturn(reading, latest: .exposed, latestInterval: (10.15, 10.2), now: 10.3))
+        #expect(DisplayPanels.confirmsOverviewReturn(reading, latest: .ordinary, latestInterval: (9.8, 9.9), now: 10.3))
+        #expect(!DisplayPanels.confirmsOverviewReturn(reading, latest: .ordinary, latestInterval: (10.15, 10.2), now: 10.3))
+        #expect(!DisplayPanels.confirmsOverviewReturn(reading, latest: .unknown, latestInterval: (10.15, 10.2), now: 10.3))
+        #expect(!DisplayPanels.confirmsOverviewReturn(reading, latest: .exposed, latestInterval: nil, now: 11))
+    }
+
     @Test func observedAppExposeChildSuppressesHostInteractionDespiteTheOrdinaryDockList() throws {
         let expose = try #require(MissionControlVisibility.overviewChild(identifier: "appexpose"))
         let host = HostSession(store: MemoryConfigurationStore()), lane = NativeSidebarNavigation()

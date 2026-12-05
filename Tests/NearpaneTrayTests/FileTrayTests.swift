@@ -70,6 +70,7 @@ struct FileTrayTests {
         let importing = Task { await module.importFiles(Array(originals.prefix(2))) }
         var signal = started.stream.makeAsyncIterator()
         _ = await signal.next()
+        #expect(module.sidebarInUse && !module.sidebarHasContent)
         #expect(await module.updateRequiresTrayToFinish())
         module.stop()
         await module.importFiles([originals[2]])

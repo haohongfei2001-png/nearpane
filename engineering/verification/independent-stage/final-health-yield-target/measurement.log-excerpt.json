@@ -1,0 +1,24 @@
+{
+  "sourcePath": "/tmp/nearpane-pr16-p1-measurement-ci.log",
+  "sourceBytes": 593612,
+  "sourceSHA256": "6a9ffb4ff1f05057b526865a3e7ea311ce50d4865951de8f5c9fff0306792945",
+  "sourceLines": 7625,
+  "oneBasedInclusive": true,
+  "segments": [
+    {
+      "startLine": 1,
+      "endLine": 8,
+      "text": "warning: multiple associated items are never used\n   --> src/corner/geometry.rs:62:18\n    |\n55  | impl Rect {\n    | --------- associated items in this implementation\n...\n62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {\n    |                  ^^^^^^^^^^\n"
+    },
+    {
+      "startLine": 6062,
+      "endLine": 6064,
+      "text": "[225/226] Linking NearpanePackageTests\nBuild complete! (150.27s)\n◇ Test run started.\n"
+    },
+    {
+      "startLine": 7601,
+      "endLine": 7625,
+      "text": "◇ Test revokedObserverWaitsCannotBlockANewFeedEpoch(_:) started.\n◇ Test case passing 1 argument change → \"stop\" to revokedObserverWaitsCannotBlockANewFeedEpoch(_:) started.\n◇ Test case passing 1 argument change → \"epoch\" to revokedObserverWaitsCannotBlockANewFeedEpoch(_:) started.\n◇ Test case passing 1 argument change → \"before-registration\" to revokedObserverWaitsCannotBlockANewFeedEpoch(_:) started.\n✔ Test revokedObserverWaitsCannotBlockANewFeedEpoch(_:) with 3 test cases passed after 0.006 seconds.\n◇ Test eachActualQueuedJobOwnsItsGateAndAReadyJobKeepsPublishing() started.\n✔ Test eachActualQueuedJobOwnsItsGateAndAReadyJobKeepsPublishing() passed after 0.006 seconds.\n◇ Test anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) started.\n◇ Test case passing 1 argument replacesPending → false to anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) started.\n◇ Test case passing 1 argument replacesPending → true to anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) started.\n✔ Test anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) with 2 test cases passed after 0.003 seconds.\n◇ Test aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) started.\n◇ Test case passing 1 argument fails → false to aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) started.\n◇ Test case passing 1 argument fails → true to aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) started.\n✔ Test aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) with 2 test cases passed after 0.004 seconds.\n◇ Test anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.\n◇ Test case passing 1 argument cancelBeforeRegistration → false to anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.\n◇ Test case passing 1 argument cancelBeforeRegistration → true to anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.\n✔ Test anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) with 2 test cases passed after 0.002 seconds.\n✔ Suite StageHostNavigationObservationTests passed after 4.162 seconds.\n✔ Test cancellationDoesNotBlockTheMainActorAndReapsItsExactChild() passed after 4.179 seconds.\n✔ Suite DesktopOverviewReaderTests passed after 4.182 seconds.\n✔ Test continuousR4JobsShowTheirActualFreshSamplesWithoutCallingTheObserverConsumers() passed after 6.171 seconds.\n✔ Suite StageHostForegroundPublicationTests passed after 6.207 seconds.\n✔ Test run with 438 tests in 69 suites passed after 6.209 seconds.\n"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "run": 46406981053,
+  "head": "279eefe16db6281918224fd5b881f67f45be4083",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "sha256": "eaa6d51325074accd747881c7bd376d0e13c68ca843acfae38e470676a4c33dd",
+      "size": 104795
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json",
+      "sha256": "54f1af9fcf70b982f7caa1fc814afa0d52632b43356de1a96bf93f224d899ae7",
+      "size": 4429
+    },
+    {
+      "original": "runtime/product/product-result.json",
+      "file": "runtime-product-product-result.json.gz",
+      "sha256": "4b4b3cc201912457555097e2741d2bdfae1d14eb1bf244aaab6b63bf9401a82a",
+      "size": 79933
+    },
+    {
+      "original": "runtime/product/selection-timing.json",
+      "file": "runtime-product-selection-timing.json",
+      "sha256": "392144e87be285fd5b3ba6208ce39cf8927221b7edaf85eab06f56136156f82c",
+      "size": 7082
+    },
+    {
+      "original": "runtime/product.stderr.log",
+      "file": "runtime-product.stderr.log.gz",
+      "sha256": "64bd7a6a9a71e32f46f1cb210bcffd89f046e6267ee748c12832204bec597256",
+      "size": 347848
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+      "size": 117
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "sha256": "2869f1d7c0d7f09d76af3e7a46f46b5383cddb9003e5a7797fb437b8e1ed02e8",
+      "size": 579
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "sha256": "79bd0d49c921115c509176ff119c950ecfefbdf2918977a97746f6c808ada433",
+      "size": 591
+    }
+  ]
+}

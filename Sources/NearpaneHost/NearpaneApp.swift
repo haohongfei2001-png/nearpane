@@ -515,6 +515,25 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         readDesktopAvailability(.sample)
     }
 
+    /// The separately signed three-window session exposes only these original read-only observers.
+    func observeSignedGestureMetrics(host: HostSession, modules: EmbeddedModules, panels: DisplayPanels) -> @MainActor () -> Void {
+        self.host = host; self.modules = modules; self.panels = panels
+        let center = DistributedNotificationCenter.default()
+        center.addObserver(self, selector: #selector(readSignedGestureMetrics(_:)),
+                           name: .init("com.holdsnow.nearpane.preview-metrics.request"), object: String(getpid()))
+        return { [self] in
+            center.removeObserver(self, name: .init("com.holdsnow.nearpane.preview-metrics.request"), object: String(getpid()))
+            self.host = nil; self.modules = nil; self.panels = nil
+        }
+    }
+
+    @objc private func readSignedGestureMetrics(_ notification: Notification) {
+        let check = notification.userInfo?["check"] as? String
+        guard check == nil || check == "permissions" || check == "mission-control-read-v1" else { return }
+        readDesktopAvailability(.sample)
+        readPreviewMetrics(notification)
+    }
+
     private var lastPermissionDiagnostic: TimeInterval = -.infinity
     private var draftQualificationPending = false
     private var overviewObservationPending = false
@@ -744,20 +763,22 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                       candidate: candidate, boundDraft: boundDraft, installation: installation)
         self.modules = modules
         connectManagementNavigation(modules)
-        if independent { modules.connectIndependentStageObservation() }
+        if independent || PublicReleasePreset.isR4 { modules.connectIndependentStageObservation() }
         if let selectionService, testSession == nil, candidate, let id = UUID(uuidString: support.lastPathComponent) {
             modules.bindSelectionService(selectionService, generation: id)
         }
         modules.workRect?.setOrdinaryHold("session", active: sessionUnavailable)
         #if canImport(SaytileKit)
-        if !independent && !profileTrial && !enrolledFullscreenTrial { modules.workRect?.start() }
+        if !independent && !PublicReleasePreset.isR4 && !profileTrial && !enrolledFullscreenTrial { modules.workRect?.start() }
         #else
-        if !independent { modules.workRect?.start() }
+        if !independent && !PublicReleasePreset.isR4 { modules.workRect?.start() }
         #endif
         let provider: any DesktopObservationProvider
         // The signed read-only helper also supplies native-fullscreen presentation.
         // Public HostSession never admits experimental Space inventory or scheduling.
-        if PublicReleasePreset.isActive { provider = NativeDesktopProvider.packaged(toolsPresentationOnly: true) }
+        if PublicReleasePreset.isActive && !PublicReleasePreset.isR4 {
+            provider = NativeDesktopProvider.packaged(toolsPresentationOnly: true)
+        }
         else if testSession == nil { provider = NativeDesktopProvider.packaged() }
         else {
             #if canImport(RiftletCore) && canImport(SaytileKit)
@@ -787,7 +808,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if testSession == nil { modules.boundary?.start(host: session) }
         traceFullscreenStartup("host-started")
         guard !Task.isCancelled else { return }
-        if candidate, testSession == nil { modules.workRect?.restoreCleanDesktopPermission() }
+        if candidate, !PublicReleasePreset.isR4, testSession == nil { modules.workRect?.restoreCleanDesktopPermission() }
         let updater = ApplicationUpdater(allowNetwork: testSession == nil && candidate && !independent, activityBlock: { [weak modules] in
             guard let modules else { return "暂时无法核对运行状态，请稍后安装。" }
             return await modules.updateRelaunchBlock()
@@ -931,7 +952,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } catch { NSApp.terminate(nil); return }
         }
         #endif
-        session.presentationChanged = { [weak self] in self?.updatePanels() }
         updatePanels()
         traceFullscreenStartup("panels-updated")
         if passiveDisplayID == nil {
@@ -1255,7 +1275,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case NSWorkspace.activeSpaceDidChangeNotification:
             selectionService?.invalidateSelectionContext()
             modules?.stopWindowContentPreview(spaceChanged: true, reason: "active-space")
-            host?.invalidateDesktop(settling: true)
+            // DisplayPanels owns the same event once the surface is assembled.
+            if panels == nil { host?.invalidateDesktop(settling: true) }
         default:
             modules?.desktopWindowsChanged()
             host?.refreshAfterWindowChange()

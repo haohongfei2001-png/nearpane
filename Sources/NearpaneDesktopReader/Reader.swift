@@ -22,6 +22,61 @@ struct Reader {
         return SHA256.hash(data: Data((request.session.uuidString + title).utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
+    static func boundWindowRows(_ rows: [[String: Any]], originals: [NativeSpaceWindow])
+        -> (rows: [[String: Any]], complete: Bool) {
+        guard DesktopReadRequest.validBoundWindows(originals) else { return ([], false) }
+        let owners = Set(originals.map(\.pid))
+        let byNumber = Dictionary(uniqueKeysWithValues: originals.map { ($0.number, $0.pid) })
+        var selected = [[String: Any]](), seen = Set<UInt32>(), complete = true
+        for row in rows {
+            let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
+            let number = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value
+            // An unidentifiable surface cannot be asserted to be unrelated.
+            guard let pid, pid > 0, let number, number > 0 else { complete = false; continue }
+            guard owners.contains(pid) || byNumber[number] != nil else { continue }
+            guard (byNumber[number] == nil || byNumber[number] == pid), seen.insert(number).inserted else {
+                complete = false
+                continue
+            }
+            // Keep additional same-owner surfaces for the full reader's existing
+            // classification. Raw AppKit menu/backing surfaces are not themselves
+            // new work windows, nor may they be discarded before that proof.
+            selected.append(row)
+        }
+        return (selected, complete && Set(byNumber.keys).isSubset(of: seen))
+    }
+
+    /// Missing AppKit numbers share one public WindowServer request. A missing
+    /// or malformed batch still uses the original exact-number lookup, so a
+    /// closed window cannot make an unrelated new owner disappear from the census.
+    static func missingWindowRows(_ numbers: Set<UInt32>,
+                                  batch: ([UInt32]) -> [[String: Any]]? = {
+                                      NPReadWindowDescriptions($0, Int32($0.count)) as? [[String: Any]]
+                                  },
+                                  single: (UInt32) -> [[String: Any]]? = {
+                                      CGWindowListCopyWindowInfo(.optionIncludingWindow, $0) as? [[String: Any]]
+                                  }) -> [[String: Any]] {
+        guard !numbers.isEmpty else { return [] }
+        let ordered = numbers.sorted()
+        var resolved = [UInt32: [String: Any]]()
+        if let rows = batch(ordered) {
+            for row in rows {
+                guard let number = row[kCGWindowNumber as String] as? UInt32,
+                      numbers.contains(number), resolved[number] == nil else {
+                    resolved.removeAll()
+                    break
+                }
+                resolved[number] = row
+            }
+        }
+        return ordered.compactMap { number in
+            if let row = resolved[number] { return row }
+            guard let exact = single(number), exact.count == 1,
+                  exact[0][kCGWindowNumber as String] as? UInt32 == number else { return nil }
+            return exact[0]
+        }
+    }
+
     private func incarnation(_ pid: Int32) -> ProcessIdentity {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout.size(ofValue: info))
@@ -34,18 +89,27 @@ struct Reader {
         var windows: [CGWindowMetadata] = []
         var limited = false
         var backgroundCollectionComplete = false
+        var boundScopeComplete = false
+        var census: CatalogCensusFacts.Sample?
+        var unresolvedOwnerCollapse = false
         var audit = [UInt32: [String: Bool]]()
         var orderedAcrossSpaces = Set<UInt32>()
         var observedAcrossSpaces: Set<UInt32>?
         var observedOnscreen: Set<UInt32>?
         var observedOnscreenOrder: [UInt32]?
         var unhiddenOwners = Set<Int32>()
+        var acceptedOpeningApplications = [Int32: NSRunningApplication]()
     }
 
     func windowList(overview: Bool = false, backgroundInventory: SpaceInventory? = nil,
+                    ownerDeadline: Double? = nil, traceOwnerBoundary: String? = nil, openingList: List? = nil,
+                    diagnostic: ((String) -> Void)? = nil,
                     presentation: ((EmptyDesktopPresentationInventory?, [[String: Any]]) -> Void)? = nil) throws -> List {
         let fixture = request.fixtureWindows.map(Set.init), anchors = Set(request.anchors.map(\.number))
         let requested = fixture.map { $0.union(anchors) }
+        // Opening and closing share these seven timing keys, keeping the existing
+        // bounded trace while distinguishing native calls from owner classification.
+        diagnostic?("window-list/public-records")
         let descriptions: CFArray?
         if let requested {
             guard !requested.isEmpty else { return List() }
@@ -58,6 +122,10 @@ struct Reader {
             presentation(!overview && fixture == nil ? EmptyDesktopPresentationInventory(rows: list) : nil, list)
         }
         var result = List()
+        if overview {
+            result.census = .init()
+            result.census?.publicRows = list.count
+        }
         let requestedAudit = Array((request.sidebarAuditWindows ?? []).prefix(2))
         func auditRows(_ name: String, in rows: [[String: Any]]) {
             for w in requestedAudit {
@@ -67,32 +135,33 @@ struct Reader {
         }
         if overview {
             auditRows("publicCG", in: list)
-            // IsOnscreen is an optional CG dictionary key. The separate complete
-            // onscreen enumeration supplies negative visibility evidence and its
-            // documented front-to-back order. The all-window inventory above
-            // includes hidden members but does not establish their stacking.
-            if let onscreen = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] {
-                let numbers = onscreen.compactMap { $0[kCGWindowNumber as String] as? NSNumber }
-                if numbers.count == onscreen.count, let order = Self.windowNumberOrder(numbers) {
-                    result.observedOnscreenOrder = order
-                    result.observedOnscreen = Set(order)
-                }
+            // IsOnscreen is an optional CG dictionary key. A separate complete
+            // onscreen enumeration supplies negative visibility evidence without
+            // treating a missing key as false.
+            // The independent complete list supplies numbers only. Do not ask
+            // WindowServer to construct every visible window's description just
+            // to discard all fields except its ID. Opening/closing full records,
+            // AX roles, process births and Space membership remain separate.
+            diagnostic?("window-list/onscreen-numbers")
+            if let order = Self.onscreenNumberOrder() {
+                result.observedOnscreenOrder = order
+                result.observedOnscreen = Set(order)
             }
             // The WindowServer enumeration and AppKit's ordered window numbers are
             // independent during a stage transition. Resolve a missing number against
             // its own CG record; never infer its owner or Space from another window.
-            let known = Set(list.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value })
+            var known = Set(list.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value })
+            diagnostic?("window-list/ordered-numbers")
             result.observedAcrossSpaces = Self.windowNumberSet(NSWindow.windowNumbers(options: [.allApplications, .allSpaces]))
             result.orderedAcrossSpaces = result.observedAcrossSpaces ?? []
-            for id in result.orderedAcrossSpaces.subtracting(known) {
-                if let exact = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
-                   exact.count == 1, exact[0][kCGWindowNumber as String] as? UInt32 == id {
-                    list.append(exact[0])
-                }
+            diagnostic?("window-list/missing-records")
+            for row in Self.missingWindowRows(result.orderedAcrossSpaces.subtracting(known)) {
+                list.append(row)
+                if let number = row[kCGWindowNumber as String] as? UInt32 { known.insert(number) }
             }
+            diagnostic?("window-list/background-members")
             if let backgroundInventory {
-                let publicRows=Set(list.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value })
-                let background=Self.backgroundRows(in:backgroundInventory,known:publicRows)
+                let background=Self.backgroundRows(in:backgroundInventory,known:known)
                 auditRows("addedBySpaceLookup", in: background.rows)
                 list.append(contentsOf:background.rows)
                 result.backgroundCollectionComplete=background.complete
@@ -114,33 +183,33 @@ struct Reader {
                 result.audit[w.number] = flags
             }
         }
-        var seen = Set<UInt32>(), allowed = [Int32: Bool](), processes = [Int32: ProcessIdentity]()
-        for row in list {
-            guard let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid > 0,
-                  let number = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value, number != 0,
-                  (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
-                  overview || (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true,
-                  (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0 > 0 else { continue }
-            if let fixture {
-                guard pid == request.parentPID, fixture.contains(number) || anchors.contains(number) else { continue }
-            } else if pid == request.parentPID {
-                guard anchors.contains(number) else { continue }
-            } else {
-                if allowed[pid] == nil {
-                    let app = NSRunningApplication(processIdentifier: pid)
-                    if overview, app?.isHidden == false { result.unhiddenOwners.insert(pid) }
-                    let id = app?.bundleIdentifier?.lowercased() ?? ""
-                    allowed[pid] = app?.activationPolicy == .regular && !id.isEmpty && !id.hasPrefix("com.holdsnow.nearpane")
-                        && (!overview || !id.hasPrefix("org.nearpane."))
-                        && !["com.apple.dock","com.apple.windowmanager","com.apple.loginwindow"].contains(id)
-                }
-                guard allowed[pid] == true else { continue }
-            }
+        diagnostic?("window-list/scoped-filter")
+        if let bound = request.boundWindows {
+            // Keep the real public/Space-number census above. Only the original
+            // owners are classified or queried below. The final two-boundary
+            // identity proof still rejects any additional work window or attachment.
+            let selected = Self.boundWindowRows(list, originals: bound)
+            list = selected.rows
+            result.boundScopeComplete = selected.complete
+        }
+        diagnostic?("window-list/owners")
+        var seen = Set<UInt32>(), owners = [Int32: OwnerClassification](), processes = [Int32: ProcessIdentity]()
+        var applications: ApplicationCensus<NSRunningApplication>?
+        func applicationCensus() -> ApplicationCensus<NSRunningApplication> {
+            if let applications { return applications }
+            let census = ApplicationCensus(applications: { NSWorkspace.shared.runningApplications })
+            applications = census
+            return census
+        }
+        var missingOwners = [MissingOwnerRead]()
+        var missingRows = [(Int32, UInt32, [String: Any])]()
+        result.census?.expandedRows = list.count
+        func appendWindow(_ pid: Int32, _ number: UInt32, _ row: [String: Any]) throws {
             guard seen.insert(number).inserted, let fields = row[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: fields) else { throw GeometryError.invalidGeometry }
             let frame = Rect(rect.minX, rect.minY, rect.width, rect.height)
-            guard frame.isValid, !overview || min(frame.width, frame.height) > 1 else { continue }
-            guard result.windows.count < (overview ? 4096 : windowLimit) else { result.limited = true; break }
+            guard frame.isValid, !overview || min(frame.width, frame.height) > 1 else { return }
+            guard result.windows.count < (overview ? 4096 : windowLimit) else { result.limited = true; return }
             let process = processes[pid] ?? incarnation(pid); processes[pid] = process
             let reportedOnscreen: Bool?
             if let value = row[kCGWindowIsOnscreen as String], CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID() {
@@ -151,6 +220,120 @@ struct Reader {
                 isOnscreen: reportedOnscreen,
                 frontToBackIndex: result.windows.count))
         }
+        func count(_ owner: OwnerClassification, pid: Int32) {
+            if owner.unhidden { result.unhiddenOwners.insert(pid) }
+            switch owner.kind {
+            case .accepted: result.census?.ownersAccepted += 1
+            case .unavailable: result.census?.ownersUnavailable += 1
+            case .nonregular: result.census?.ownersNotRegular += 1
+            case .missingBundle: result.census?.ownersMissingBundle += 1
+            case .excludedBundle: result.census?.ownersExcludedBundle += 1
+            }
+        }
+        for row in list {
+            guard let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid > 0,
+                  let number = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value, number != 0,
+                  (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+                  overview || (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true,
+                  (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0 > 0 else { continue }
+            result.census?.eligibleSurfaceRows += 1
+            if let fixture {
+                guard pid == request.parentPID, fixture.contains(number) || anchors.contains(number) else { continue }
+            } else if pid == request.parentPID {
+                guard anchors.contains(number) else {
+                    result.census?.parentExcludedRows += 1
+                    continue
+                }
+            } else {
+                if owners[pid] == nil {
+                    let opening = overview ? OwnerProcessRead.read(pid) : nil
+                    let app: NSRunningApplication?
+                    if let opening {
+                        if request.boundWindows != nil {
+                            app = ApplicationCensus<NSRunningApplication>.boundApplication(for: opening,
+                                direct: { NSRunningApplication(processIdentifier: $0) }, roster: applicationCensus)
+                        } else {
+                            app = applicationCensus().application(for: opening, direct: { NSRunningApplication(processIdentifier: $0) })
+                        }
+                    } else { app = NSRunningApplication(processIdentifier: pid) }
+                    let owner = OwnerClassification(app, overview: overview)
+                    owners[pid] = owner
+                    if overview, openingList == nil, owner.kind == .accepted, let app {
+                        result.acceptedOpeningApplications[pid] = app
+                    }
+                    if let opening {
+                        processes[pid] = opening.identity
+                        if app == nil { missingOwners.append(.init(pid: pid, firstWindow: number, opening: opening)) }
+                        result.census?.ownersChecked += 1
+                        count(owner, pid: pid)
+                    }
+                }
+                guard owners[pid]?.kind == .accepted else {
+                    if overview, owners[pid]?.kind == .unavailable { missingRows.append((pid, number, row)) }
+                    result.census?.ownerRejectedRows += 1
+                    continue
+                }
+            }
+            try appendWindow(pid, number, row)
+            if result.limited { break }
+        }
+        if overview, !missingOwners.isEmpty {
+            let collapse = !result.limited && result.windows.isEmpty &&
+                owners.values.allSatisfy { $0.kind == .unavailable || $0.kind == .nonregular }
+            let missingByOwner = Dictionary(grouping: missingRows, by: { $0.0 }).mapValues { $0.map { $0.1 } }
+            let originalPID = Self.singleClosingOwner(missingOwners, rows: missingByOwner, opening: openingList, partial: result)
+            let retained = originalPID.flatMap { openingList?.acceptedOpeningApplications[$0] }
+            let missingOriginal = retained != nil
+            let eligible = collapse || missingOriginal
+            var recovered = false
+            // The original application's independent AppKit/kernel repair must
+            // not wait for an unrelated unavailable process to become readable.
+            // Whole-owner collapse retains its original all-or-nothing path.
+            let repairIndices = missingOriginal ? missingOwners.indices.filter { missingOwners[$0].pid == originalPID } : Array(missingOwners.indices)
+            var repair = repairIndices.map { missingOwners[$0] }
+            let checked = eligible ? ownerDeadline.flatMap {
+                Self.resolveMissingOwners(&repair, deadline: $0, original: missingOriginal ? retained : nil)
+            } : nil
+            for (index, observed) in zip(repairIndices, repair) { missingOwners[index] = observed }
+            if let checked, !missingOriginal || originalPID.map({ checked[$0]?.kind == .accepted }) == true {
+                for (pid, owner) in checked {
+                    result.census?.ownersUnavailable -= 1
+                    count(owner, pid: pid)
+                }
+                if missingOriginal {
+                    // Rebuild in the closing CG order. Appending the recovered
+                    // owner's rows after its peers would change the stacking order.
+                    var accepted = Dictionary(uniqueKeysWithValues: result.windows.map { ($0.windowID, $0.process.pid) })
+                    let recoveredRows = missingRows.filter { checked[$0.0]?.kind == .accepted }
+                    for (pid, number, _) in recoveredRows { accepted[number] = pid }
+                    result.census?.ownerRejectedRows -= recoveredRows.count
+                    result.windows.removeAll(keepingCapacity: true)
+                    seen.removeAll(keepingCapacity: true)
+                    for row in list {
+                        guard let pid = row[kCGWindowOwnerPID as String] as? Int32,
+                              let number = row[kCGWindowNumber as String] as? UInt32, accepted[number] == pid else { continue }
+                        try appendWindow(pid, number, row)
+                        if result.limited { break }
+                    }
+                } else {
+                    for (pid, number, row) in missingRows where checked[pid]?.kind == .accepted {
+                        result.census?.ownerRejectedRows -= 1
+                        try appendWindow(pid, number, row)
+                        if result.limited { break }
+                    }
+                }
+                recovered = true
+            }
+            result.unresolvedOwnerCollapse = collapse && !recovered
+            if let traceOwnerBoundary {
+                traceMissingOwners(missingOwners, boundary: traceOwnerBoundary, retried: eligible,
+                                   resolved: recovered && repair.count == missingOwners.count)
+            }
+        }
+        // Optional-chain mutation holds exclusive access to result; finish its
+        // independent window count read before opening that mutable access.
+        let acceptedWindowCount = result.windows.count
+        result.census?.acceptedWindows = acceptedWindowCount
         return result
     }
 
@@ -209,6 +392,20 @@ struct Reader {
         let active = Set(numbers)
         guard numbers.count == raw.count, active.count == raw.count, !active.contains(0) else { return nil }
         return numbers
+    }
+
+    nonisolated static func onscreenNumberOrder(
+        read: (UnsafeMutablePointer<UInt32>, Int32) -> Int32 = NPReadOnscreenWindowNumbers
+    ) -> [UInt32]? {
+        var buffer = [UInt32](repeating: 0, count: 16_384)
+        let count = buffer.withUnsafeMutableBufferPointer { read($0.baseAddress!, Int32($0.count)) }
+        guard count >= 0, Int(count) <= buffer.count else { return nil }
+        let values = buffer.prefix(Int(count)), numbers = Set(values)
+        // A partial, duplicated or malformed list is unavailable, never absence.
+        guard numbers.count == values.count, !numbers.contains(0) else { return nil }
+        // Keep WindowServer's original front-to-back order for consumers that
+        // need depth as well as set membership. Never perform a second read.
+        return Array(values)
     }
 
     func sample() throws -> DesktopSnapshot {
@@ -384,6 +581,27 @@ struct Reader {
 }
 
 @main enum DesktopReader {
+    @MainActor static func validate(_ request: DesktopReadRequest, overview: Bool) throws {
+        guard request.version == 1, request.revision > 0, request.parentPID == getppid(),
+              request.anchors.count <= 16, (request.fixtureWindows?.count ?? 0) <= 32,
+              (request.presentationToolWindows?.count ?? 0) <= 2,
+              Set(request.presentationToolWindows ?? []).count == (request.presentationToolWindows?.count ?? 0),
+              request.presentationToolWindows?.allSatisfy({ $0 > 0 }) != false else { throw DesktopActionError.unsupported }
+        if let bound = request.boundWindows {
+            guard overview, request.fixtureWindows == nil, request.anchors.isEmpty, !request.experimentalSpaces,
+                  request.sidebarAuditWindows == nil, request.presentationToolWindows == nil,
+                  DesktopReadRequest.validBoundWindows(bound) else { throw DesktopActionError.unsupported }
+        }
+        if let targets = request.sidebarAuditWindows {
+            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+            guard overview, (1...2).contains(targets.count), Set(targets).count == targets.count,
+                  proc_pidpath(getppid(), &path, UInt32(path.count)) > 0,
+                  URL(fileURLWithPath: String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
+                    .resolvingSymlinksInPath().path == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+            else { throw DesktopActionError.unsupported }
+        }
+    }
+
     @MainActor static func main() {
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments == ["--self-check"] { print("Nearpane desktop reader 1"); return }
@@ -405,6 +623,13 @@ struct Reader {
                 return
             }
             #else
+            if arguments == ["--window-overview-service"] {
+                NSApplication.shared.setActivationPolicy(.prohibited)
+                let service = OverviewReaderService()
+                service.start()
+                withExtendedLifetime(service) { NSApplication.shared.run() }
+                return
+            }
             if arguments.count == 2, arguments[0] == "--admission", arguments[1].utf8.count < 16384,
                let bytes = Data(base64Encoded: arguments[1]) {
                 let request = try JSONDecoder().decode(AdmissionReadRequest.self, from: bytes)
@@ -426,18 +651,7 @@ struct Reader {
             } else { exit(2) }
             guard bytes.count <= 8192 else { exit(2) }
             let request = try JSONDecoder().decode(DesktopReadRequest.self, from: bytes)
-            guard request.version == 1, request.revision > 0, request.parentPID == getppid(),
-                  request.anchors.count <= 16, (request.fixtureWindows?.count ?? 0) <= 32,
-                  (request.presentationToolWindows?.count ?? 0) <= 2,
-                  Set(request.presentationToolWindows ?? []).count == (request.presentationToolWindows?.count ?? 0),
-                  request.presentationToolWindows?.allSatisfy({ $0 > 0 }) != false else { exit(2) }
-            if let targets = request.sidebarAuditWindows {
-                var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
-                guard arguments.first == "--window-overview", (1...2).contains(targets.count),
-                      Set(targets).count == targets.count, proc_pidpath(getppid(), &path, UInt32(path.count)) > 0,
-                      URL(fileURLWithPath: String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
-                        .resolvingSymlinksInPath().path == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost" else { exit(2) }
-            }
+            try validate(request, overview: arguments.first == "--window-overview")
             NSApplication.shared.setActivationPolicy(.prohibited)
             #if NEARPANE_ISOLATED_GUI_LAB
             var ordinary: [String: [String]]?

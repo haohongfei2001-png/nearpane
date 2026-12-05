@@ -1,6 +1,32 @@
 import Foundation
 import NearpaneCore
 
+/// Closing a row/column changes only the viewport. All existing items, controls
+/// and cell metrics remain at the board's natural two-column geometry.
+struct TrayBoardViewport {
+    let naturalSize: CGSize
+    let padding, columnGap, rowGap: CGFloat
+    let cell: CGSize
+    let overflows: Bool
+    let visibleRows, visibleColumns: Int
+
+    init(size: CGSize, naturalRows: Int, horizontal: Bool, settings: DisplaySettings) {
+        let rows = min(2, max(1, naturalRows))
+        let natural = CGSize(width: horizontal ? max(216, size.width) : max(1, size.width),
+                             height: horizontal ? max(1, size.height) : (rows > 1 ? 144 : WorkbenchVisualPolicy.emptyTrayHeight))
+        naturalSize = natural
+        padding = settings.points(.trayPadding, in: natural.width)
+        columnGap = settings.points(.columnGap, in: natural.width)
+        rowGap = settings.points(.rowGap, in: natural.height)
+        // The shipped V2.3 warehouse has two natural columns of 63-point
+        // thumbnail cells. Pressure changes its clip, never these tile sizes.
+        cell = CGSize(width: max(1, (natural.width - 2 * padding - columnGap) / 2), height: 63)
+        overflows = horizontal ? natural.width > size.width + 0.5 : natural.height > size.height + 0.5
+        visibleRows = min(rows, max(1, Int((size.height - 2 * padding + rowGap) / (cell.height + rowGap))))
+        visibleColumns = min(2, max(1, Int((size.width - 2 * padding + columnGap) / (cell.width + columnGap))))
+    }
+}
+
 /// The V2.3 warehouse owns layout; image fitting never crops or stretches a shot.
 public enum TrayLayout {
     static func warehouseCellWidth(viewport: CGFloat, padding: CGFloat, gap: CGFloat, displayScale: CGFloat) -> CGFloat {

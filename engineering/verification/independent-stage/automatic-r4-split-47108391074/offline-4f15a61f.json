@@ -1,0 +1,174 @@
+{
+  "schema": 1,
+  "source": "4f15a61f9185e44abfb6b55739264f832af73715",
+  "tree": "974e445e54d0a980258ea63045925e744cf2c870",
+  "workingTreeClean": true,
+  "architecture": "arm64",
+  "macOSBuild": "26A428",
+  "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)",
+  "clang": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "finishedAtUTC": "2026-12-03T13:45:59+00:00",
+  "kind": "offline compilation, repository regressions and stubbed AX/CG dispatch replay",
+  "GUI": false,
+  "externalInputs": 0,
+  "CIJobs": 0,
+  "sources": {
+    "scripts/acceptance/independent-stage/fixture.m": "4aae6fcd3375051b621e17f23dfb17fc4ab7bac63bad071580ed32b74b3d805e",
+    "scripts/acceptance/independent-stage/split-view-helper.swift": "ecc30e93c430caeb91679a3edc512560be578f97c3f09318d6e980bf930c2442",
+    "scripts/acceptance/native-spaces/split-picker-geometry.swift": "827cea813b3aeb59c600de1d0c7fdd8aa9a449055927af89cc55cb81f2c709e0",
+    "scripts/acceptance/native-spaces/split-picker.swift": "80a6589dce18d171cb26addcba5f592f78114c0db6c891a63f17cfa6d593d0dc",
+    "Sources/NearpaneUI/IndependentStageAcceptance.swift": "46dc09995e547074d5de757424d878add5caa9ad040ddf650c3f07e0a9209a2d"
+  },
+  "compilation": {
+    "reader": {
+      "argv": [
+        "xcrun",
+        "clang",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-c",
+        "Sources/CReadOnlySpaces/ReadOnlySpaces.c",
+        "-ISources/CReadOnlySpaces/include",
+        "-o",
+        "/private/tmp/nearpane-life-integrated-4f15a61f/reader.o"
+      ],
+      "exit": 0,
+      "output": "",
+      "binarySHA256": "cd98f33ed401d16d757b7ff90b72aa96af7ea08566658679aae7ce2ea65cbb1a"
+    },
+    "fixture": {
+      "argv": [
+        "xcrun",
+        "clang",
+        "-fobjc-arc",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-IEngine/nearpane-window-engine/include",
+        "-IEngine/nearpane-window-engine/src/spaces",
+        "scripts/acceptance/independent-stage/fixture.m",
+        "-framework",
+        "AppKit",
+        "-framework",
+        "Foundation",
+        "-framework",
+        "CoreGraphics",
+        "-framework",
+        "ApplicationServices",
+        "-framework",
+        "Security",
+        "-framework",
+        "QuartzCore",
+        "-framework",
+        "CoreFoundation",
+        "-framework",
+        "Carbon",
+        "-framework",
+        "ImageIO",
+        "-framework",
+        "ScreenCaptureKit",
+        "-framework",
+        "ColorSync",
+        "-lc++",
+        "-o",
+        "/private/tmp/nearpane-life-integrated-4f15a61f/Fixture"
+      ],
+      "exit": 0,
+      "output": "",
+      "binarySHA256": "b5b27ceed00f6a1236ade6d40115303ca258c1bf033b40fe441fe628b582d910"
+    },
+    "helper": {
+      "argv": [
+        "xcrun",
+        "swiftc",
+        "-warnings-as-errors",
+        "-parse-as-library",
+        "-D",
+        "SECONDARY_FOCUS_OBSERVER",
+        "-import-objc-header",
+        "/private/tmp/nearpane-life-integrated-4f15a61f/split-acceptance.h",
+        "-Xcc",
+        "-ISources/CReadOnlySpaces/include",
+        "-Xcc",
+        "-Iscripts/acceptance/independent-stage",
+        "Sources/NearpaneUI/WallpaperRevealMonitor.swift",
+        "scripts/acceptance/independent-stage/wallpaper-input-probe.swift",
+        "Sources/NearpaneUI/NativeSplitMembership.swift",
+        "/private/tmp/nearpane-life-integrated-4f15a61f/SplitViewHelper.swift",
+        "scripts/acceptance/independent-stage/system-space-tiles.swift",
+        "scripts/acceptance/native-spaces/split-picker-geometry.swift",
+        "scripts/acceptance/native-spaces/split-picker.swift",
+        "scripts/acceptance/observe-secondary-space-controls.swift",
+        "/private/tmp/nearpane-life-integrated-4f15a61f/reader.o",
+        "-framework",
+        "ColorSync",
+        "-o",
+        "/private/tmp/nearpane-life-integrated-4f15a61f/SplitViewHelper"
+      ],
+      "exit": 0,
+      "output": "",
+      "binarySHA256": "d69bb773ad781ad6bb72645d1b9f69b0fd2147125431e594da99b85f6505a461"
+    }
+  },
+  "repositoryTests": {
+    "test_split_view": {
+      "passed": 7,
+      "exit": 0,
+      "tests": [
+        "test_private_tmp_alias_live_kernel_executable_and_signing_identity_without_a_gui",
+        "test_read_only_startup_convergence_and_immediate_specific_identity_errors",
+        "test_a_physical_pair_does_not_confirm_absent_reversed_equalized_or_stale_installed_cards",
+        "test_actual_unequal_geometry_and_window_order",
+        "test_missing_too_wide_or_overlapping_divider_has_no_independent_system_pass",
+        "test_native_picker_v5_measured_frames_and_rejected_occlusion_without_gui",
+        "test_two_ordinary_side_by_side_single_fullscreen_and_half_completed_picker_are_ineligible"
+      ]
+    },
+    "test_native_split_series": {
+      "passed": 8,
+      "exit": 0,
+      "tests": [
+        "test_archived_pair_does_not_prove_three_originals_returned",
+        "test_cohort_replays_the_controller_fixtures_and_the_actual_loan_receipts",
+        "test_first_failed_return_preserves_later_cohorts_as_not_run",
+        "test_first_real_home_return_replays_without_changing_any_observation",
+        "test_mission_control_visit_uses_the_original_pair_directory_and_helper",
+        "test_no_hosted_context_never_builds_or_starts_fixtures",
+        "test_pair_requires_both_raw_actions_and_each_of_the_three_original_home_reads",
+        "test_reused_process_or_loan_refused_before_pairing"
+      ]
+    }
+  },
+  "cancelBranchReplay": {
+    "method": "Compile the originalDivider AX ancestor/action-list block and original cancel selection block directly from the checked-out source with in-process AX/CG substitutes. Only the single HID/foreground atIssue predicate is supplied as a boolean in this replay. It includes no real input backend. The real linked tools were not executed.",
+    "includedSourceLines": [
+      "scripts/acceptance/independent-stage/split-view-helper.swift:458-478",
+      "scripts/acceptance/independent-stage/split-view-helper.swift:768-782"
+    ],
+    "stubSourceSHA256": "58930530363519ca657b902ec7743a4806bf66f8a75bc8cc9457791f5d86e5f0",
+    "cases": [
+      "same original AXCancel | action queries [135, 135] | AXCancel",
+      "two enumerated original dividers without AXCancel | action queries [135, 135] | EscapeDown,EscapeUp",
+      "child hit resolves to original divider | action queries [135, 135] | AXCancel",
+      "backing document reached before divider | action queries [] | no input",
+      "ancestor is backing document | action queries [] | no input",
+      "changed second hit to document | action queries [135] | no input",
+      "first action query unavailable | action queries [135] | no input",
+      "second action query unavailable | action queries [135, 135] | no input",
+      "cancel disappeared | action queries [135, 135] | no input",
+      "cancel appeared | action queries [135, 135] | no input",
+      "replaced cancel element | action queries [135, 135] | no input",
+      "scope changed before AXCancel | action queries [135, 135] | no input",
+      "scope changed before Escape | action queries [135, 135] | no input",
+      "foreign AX owner | action queries [] | no input",
+      "sheet instead of original window | action queries [] | no input"
+    ],
+    "pieces": {
+      "458-478": "3616445835034ce41bfa587f9357caee5e442b1ce6da18d492715c55c26a01b8",
+      "768-782": "5a3fdd144699c6bc340d566545576b332e930b1917f44d0950cf21a167324e90"
+    }
+  },
+  "scope": "Original-divider fallback only after the linked tile and an unissued native-half pair. Both fresh reads must bind the original fixture PID/window number and enumerate the divider actions successfully. The pair/marker-based legacy route remains a distinct pre-existing path. Equal AXCancel elements select AXCancel; disagreement or failed reads withhold input; two absent actions can issue one Escape down/up only after the shared atIssue check. The unavailable-thumbnail route now rejects the backing document before authorizing Escape. Actual macOS picker response and window return are unmeasured by this offline check."
+}

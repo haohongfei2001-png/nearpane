@@ -104,9 +104,15 @@ public final class TrayModule: HostModule {
         browsingWarehouse = !captureSessionActive && browsing
     }
 
+
+    public var sidebarHasContent: Bool { !rows.isEmpty || !files.isEmpty }
+    private var captureInProgress = false
+    public var sidebarInUse: Bool {
+        active && (connecting || expanded || browsingWarehouse || captureInProgress || fileImports > 0 || !swallowing.isEmpty)
+    }
     public var savedFilesDirectory: URL? { fileStore?.root }
 
-    func importFiles(_ urls: [URL]) async {
+    package func importFiles(_ urls: [URL]) async {
         guard active, let fileStore else { return }
         let generation = fileGeneration
         fileImports += 1
@@ -494,7 +500,9 @@ public final class TrayModule: HostModule {
                 cancelArrival(); arrival = evidence
             }
             value.exposureChanged = { [weak self] hidden in
-                guard let self, self.epoch == entry else { return }; self.exposureChanged?(hidden)
+                guard let self, self.epoch == entry else { return }
+                captureInProgress = hidden
+                self.exposureChanged?(hidden)
             }
             value.captureSessionChanged = { [weak self] selection, sessionActive in
                 guard let self, epoch == entry else { return }
@@ -593,6 +601,7 @@ public final class TrayModule: HostModule {
         captureSelection = nil; captureSessionActive = false
         captureEntry = false; mayAttach = false; connected = false; connecting = false; generalIssue = nil; captureIssue = nil
         backgroundAttachmentIssue = nil
+        captureInProgress = false
     }
     // A permission loss during mouse-down must survive a fast disconnect/reopen.
     // Serialize with explicit reauthorization and disable in the user's action order.

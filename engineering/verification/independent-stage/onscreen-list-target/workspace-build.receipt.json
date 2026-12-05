@@ -1,0 +1,35 @@
+{
+  "commands": [
+    [
+      "xcrun",
+      "clang",
+      "-c",
+      "Sources/CReadOnlySpaces/ReadOnlySpaces.c",
+      "-I",
+      "Sources/CReadOnlySpaces/include",
+      "-o",
+      "/tmp/nearpane-pr16-perf-reader.o"
+    ],
+    [
+      "xcrun",
+      "swiftc",
+      "-parse-as-library",
+      "-D",
+      "SECONDARY_FOCUS_OBSERVER",
+      "-import-objc-header",
+      "Sources/CReadOnlySpaces/include/ReadOnlySpaces.h",
+      "scripts/acceptance/independent-stage/ci-workspace.swift",
+      "scripts/acceptance/observe-secondary-space-controls.swift",
+      "/tmp/nearpane-pr16-perf-reader.o",
+      "-framework",
+      "ColorSync",
+      "-o",
+      "/tmp/nearpane-pr16-ci-workspace"
+    ]
+  ],
+  "exitCodes": [
+    0,
+    0
+  ],
+  "sourceSHA256": "cf1a9e44c169857c07cb53fd360d9728c5fad1874481a2ed0b271d29d2057fbc"
+}

@@ -1,0 +1,72 @@
+{
+  "engineScenario": "mixedSelectionBaseline",
+  "fixtures": [
+    {
+      "birth": 1796075032147728,
+      "directory": "/Users/runner/work/_temp/rapid-selection/runtime/FixtureA",
+      "executable": "/Users/runner/work/_temp/rapid-selection/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+      "pid": 19884,
+      "windows": [
+        {
+          "frame": [
+            120,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": false,
+          "index": 0,
+          "key": false,
+          "miniaturized": false,
+          "number": 52,
+          "text": "Fixture 0 / ready",
+          "visible": true
+        },
+        {
+          "frame": [
+            400,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": false,
+          "index": 1,
+          "key": false,
+          "miniaturized": false,
+          "number": 54,
+          "text": "Fixture 1 / ready",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "birth": 1796075033218974,
+      "directory": "/Users/runner/work/_temp/rapid-selection/runtime/FixtureB",
+      "executable": "/Users/runner/work/_temp/rapid-selection/runtime/kit/FixtureB.app/Contents/MacOS/FixtureB",
+      "pid": 19889,
+      "windows": [
+        {
+          "frame": [
+            680,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": false,
+          "index": 0,
+          "key": false,
+          "miniaturized": false,
+          "number": 55,
+          "text": "Fixture 0 / ready",
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "iterations": 1,
+  "nonce": "d3779e7a-ef46-40f6-b9e3-f058c9c89cbc",
+  "output": "/Users/runner/work/_temp/rapid-selection/runtime",
+  "r4Controller": "/Users/runner/work/_temp/rapid-selection/runtime/kit/Controller.app/Contents/MacOS/Controller",
+  "schema": 1,
+  "systemHelper": "/Users/runner/work/_temp/rapid-selection/runtime/kit/SplitViewHelper"
+}

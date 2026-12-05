@@ -1,0 +1,94 @@
+{
+  "appTreeSHA256": "8d0fb35c2ae81544b212c192cf8cad78ea80b3a8e9dc6c134aa91be5e67d0656",
+  "archiveSHA256": "aa08825f0da52a4dc188d0a29ae8fe318d3584264da3601648821f654209309c",
+  "artifactID": 15594005507,
+  "build": 108,
+  "checks": {
+    "DeveloperIDStapleGatekeeperAndInstalledSource": "PASS",
+    "GatekeeperEnabledOnRunner": "PASS",
+    "authenticatedFixedAssetBytes": "PASS",
+    "firstNormalExitAndWriterRelease": "PASS",
+    "installedABIAndOriginalProfileAfterExit": "PASS",
+    "noPriorProductState": "PASS",
+    "normalFirstLaunchAndBundledMusicInstallation": "PASS",
+    "restartNormalExitAndWriterRelease": "PASS",
+    "restartProfileAndModulePersistence": "PASS",
+    "sameOriginalSignedR4Package": "PASS",
+    "usableWindowServerSession": "PASS"
+  },
+  "decision": "HOLD",
+  "driverRevision": "cc601e5215c9702d147f446843fe071fa98d7b2b",
+  "installedHostCDHash": "41d9e87791d3b50584c05e3891bb169c68d6f213",
+  "installer": {
+    "assetID": 821715984,
+    "byteCount": 35495972,
+    "draft": true,
+    "name": "Nearpane-0.1.0-108-arm64.dmg",
+    "releaseID": 466132350,
+    "serverDigest": "sha256:57df04e5b8c4929959f985a8835ccff8a1fa06b1b9d0d495219d28e404a8cb41",
+    "sha256": "57df04e5b8c4929959f985a8835ccff8a1fa06b1b9d0d495219d28e404a8cb41",
+    "tag": "nearpane-engineering-r4-install-0.1.0-108-90e5166c3446"
+  },
+  "kernelWaitStatuses": [
+    0,
+    0
+  ],
+  "normalExitPIDs": [
+    1859,
+    1888
+  ],
+  "originals": {
+    "commands.log": "515573353f7c01b8f2b5144c6cdf45121f2ee7810e1b9fc720a00da8bde8d64e",
+    "first-launch-before.json": "4048d4354bb86c9eb1f9ccaf978bca0699975500f8299ee19356e9575b61241f",
+    "first-launch-bound-observation.json": "fc981f812d7f614d1b987f8f630e0ac886bf0d5f6e78393bd8ec5661e5792732",
+    "first-launch-identity.json": "70cb7f3018e07f5fe79766d4de94794651588b8abd8a9c440d0155c06d255993",
+    "first-launch-observation.json": "3e07021daf02af02edeebae3f4fbc573978bb3b245db604a7bdead8e5776902a",
+    "first-launch-open-request.json": "d51b6ff8e13f26cf1cb1ca180f5c538987a2cc470eaefb57e13d951fd60c3e50",
+    "first-launch-open.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "first-launch-open.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "first-launch-profile.json": "4aefd31c994458c605fa3482dc012104ee79e494fdb7f3618b907538ae7cbfca",
+    "first-launch-runtime-copy.json": "3edff506a19416ef8c8a3581d1c54186cc3a2f6af72bf608358685f71ab334b6",
+    "first-launch-runtime-identity.json": "d797ae5086832be4493ba4cdb503a58109d5cfc696cf318a249cc78d88e778cf",
+    "first-normal-exit-after.json": "ce7df1cd5664955f42f745636bf2fb43ef19953234d4bedac4bf43e10508b9a2",
+    "first-normal-exit-kernel.json": "fb4923583dac7973da8f9c6ce3f6b5456aa75b418cce483c93483e7119afd195",
+    "first-normal-exit.json": "6c64aea53ae8ab1181afa66fed42ab70b326d75834dbb38a2b2d8bc3c3633441",
+    "fresh-product-processes.json": "755d442cf44919879856407fe199e916c770d206e3f6b050d6eb286b7af73782",
+    "fresh-runner.json": "9fa1fe8e973ad7d28d65fbfc3628e9012a5d475cc00a63da5757b49d37090785",
+    "installation-smoke.json": "ef82d70e4a2a0533ab5116b0373f328e92c5f1bf042b056e0ff37b03dd33c55f",
+    "restart-before.json": "ce7df1cd5664955f42f745636bf2fb43ef19953234d4bedac4bf43e10508b9a2",
+    "restart-bound-observation.json": "3134b650152af1d41165576a3cf7a369c224d1ab556e050b9141f8d4c06a2cb3",
+    "restart-identity.json": "f457a2c72650bdb2440bc5e9768470a324910dd6623148c562d09115994c5c44",
+    "restart-normal-exit-after.json": "2286a9e9878b224cc1012a83bcab46894ed9af2af0a209c6504f31901bb2b1bc",
+    "restart-normal-exit-kernel.json": "3b43b19649f57571ee10ccaa211ced7f2970f39a01a5499a6c2babc4198ad15f",
+    "restart-normal-exit.json": "d08d1196f666e8bde6fa9aa8e6794e828d04cd4a49af9e988512dc84890c590b",
+    "restart-observation.json": "cf21999fcaa679106f672918ebcee39169854dde8943df09dbe5bae9ec478f2f",
+    "restart-open-request.json": "33f8a94e1d39ce2976aa5512febc352a79dddaace9d3bdf1310a719157ecd31b",
+    "restart-open.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "restart-open.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "restart-profile.json": "4aefd31c994458c605fa3482dc012104ee79e494fdb7f3618b907538ae7cbfca",
+    "restart-runtime-copy.json": "e3017f212ebc495186ee56a4e3c5633e4cf5e5aebfff0817790bd3cca28f60f8",
+    "restart-runtime-identity.json": "1b3c897e3d7760dc7e9ee56bf2266d8dc5373bbb118126aadfc91f4c435816b8"
+  },
+  "packageReceiptSHA256": "3032a9117f54be8432d70ad0aaa1a9070ee7c49be9799a02d70efd7ba46f0ad4",
+  "privateInstallAssets": [
+    {
+      "digest": "sha256:57df04e5b8c4929959f985a8835ccff8a1fa06b1b9d0d495219d28e404a8cb41",
+      "id": 821715984,
+      "name": "Nearpane-0.1.0-108-arm64.dmg",
+      "size": 35495972
+    },
+    {
+      "digest": "sha256:53dffd6595a05e0d92f32f3727a0b27a1c40bbca4b8821bcf3d63681015e92c1",
+      "id": 821715985,
+      "name": "Nearpane-0.1.0-108-spaces.zip",
+      "size": 1039836
+    }
+  ],
+  "sameProfileAndConfigurationAcrossRestart": true,
+  "scope": "fresh_macos_install_first_launch_normal_exit_restart_and_data_paths_only",
+  "sourceRevision": "90e5166c344625d0afe19972a2f578e208b3c422",
+  "status": "PASS_CLEAN_INSTALL_START_RESTART",
+  "systemVersion": "Version 26.7.2 (Build 25G332)",
+  "version": "0.1.0",
+  "workflow": 46861139576
+}

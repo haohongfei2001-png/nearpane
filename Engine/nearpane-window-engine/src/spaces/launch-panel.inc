@@ -21,12 +21,13 @@
     uint32_t window, originalFocus;
     pid_t foreground;
     uint64_t foregroundBirth;
-    AXUIElementRef originalDesktopFocus;
+    AXUIElementRef originalReceiver;
     BOOL prepared, opened, closed, closeIssued;
+    uint32_t verifiedFrontmostGapWindow;
 }
 @end
 @implementation NPSpacesLaunchToken
-- (void)dealloc { if(originalDesktopFocus)CFRelease(originalDesktopFocus); }
+- (void)dealloc { if(originalReceiver)CFRelease(originalReceiver); }
 @end
 
 static int launchTrace(NPSpacesLaunchToken *t,unsigned op,int result,const char *phase,uint64_t callID) {
@@ -184,12 +185,76 @@ static BOOL finderDesktopFocus(NSRunningApplication *front,AXUIElementRef app,AX
     if(role)CFRelease(role);if(parent)CFRelease(parent);if(containing)CFRelease(containing);if(rawWindows)CFRelease(rawWindows);
     return accepted;
 }
-static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,AXUIElementRef *desktop,
-                                 NPSpacesLaunchToken *expected,int32_t *readError) {
-    if(desktop)*desktop=NULL;
+// Only a retained ordinary receiver can qualify this read-only gap. System-wide
+// AX and WindowServer must identify the original foreground and visible window
+// independently while its own AXFrontmost request is unavailable.
+static BOOL retainedFrontmostGap(NPSpacesLaunchToken *t, AXUIElementRef app, pid_t owner,
+                                 uint64_t generation, AXError originalError) {
+    pid_t appPID=0, receiverPID=0;
+    AXUIElementRef system=NULL;
+    CFTypeRef sysApp=NULL, focused=NULL, minimized=NULL, role=NULL;
+    AXError appError=kAXErrorFailure, focusError=kAXErrorFailure, numberError=kAXErrorFailure;
+    CGWindowID number=0;
+    if(getenv("NP_SPACES_LAUNCH_TRACE")) {
+        fprintf(stderr,"{\"event\":\"spacesLaunchFrontmostReadReturned\",\"axError\":%d,\"owner\":%d,\"birth\":%llu,\"window\":%u}\n",
+            originalError,owner,(unsigned long long)generation,t->originalFocus);
+        fflush(stderr);
+    }
+    BOOL sameOwner=t && t->prepared && t->opened && !t->closed && t->foreground==owner &&
+        t->foregroundBirth==generation && t->originalFocus>0 && t->originalReceiver &&
+        NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==owner && birth(owner)==generation;
+    BOOL sameReceiver=NO, visible=NO;
+    if (sameOwner && originalError==kAXErrorCannotComplete && (system=AXUIElementCreateSystemWide()) &&
+        AXUIElementSetMessagingTimeout(system,.04f)==kAXErrorSuccess) {
+        appError=AXUIElementCopyAttributeValue(system,kAXFocusedApplicationAttribute,&sysApp);
+        if(appError==kAXErrorSuccess && sysApp && CFGetTypeID(sysApp)==AXUIElementGetTypeID() &&
+           AXUIElementGetPid((AXUIElementRef)sysApp,&appPID)==kAXErrorSuccess && appPID==owner && CFEqual(sysApp,app) &&
+           AXUIElementSetMessagingTimeout((AXUIElementRef)sysApp,.04f)==kAXErrorSuccess) {
+            focusError=AXUIElementCopyAttributeValue((AXUIElementRef)sysApp,kAXFocusedWindowAttribute,&focused);
+            sameReceiver=focusError==kAXErrorSuccess && focused && CFGetTypeID(focused)==AXUIElementGetTypeID() &&
+                CFEqual(focused,t->originalReceiver) && AXUIElementGetPid((AXUIElementRef)focused,&receiverPID)==kAXErrorSuccess &&
+                receiverPID==owner;
+        }
+        if(sameReceiver) {
+            AXNumber getNumber=(AXNumber)dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow");
+            numberError=getNumber?getNumber((AXUIElementRef)focused,&number):kAXErrorNotImplemented;
+            if(numberError==kAXErrorSuccess && number==t->originalFocus &&
+               AXUIElementSetMessagingTimeout((AXUIElementRef)focused,.04f)==kAXErrorSuccess &&
+               AXUIElementCopyAttributeValue((AXUIElementRef)focused,kAXMinimizedAttribute,&minimized)==kAXErrorSuccess &&
+               minimized && CFEqual(minimized,kCFBooleanFalse) &&
+               AXUIElementCopyAttributeValue((AXUIElementRef)focused,kAXRoleAttribute,&role)==kAXErrorSuccess &&
+               role && CFEqual(role,CFSTR("AXWindow"))) {
+                NSArray *rows=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow,number));
+                NSDictionary *row=rows.count==1?rows.firstObject:nil;
+                CGRect frame=CGRectZero;
+                NSDictionary *bounds=row[(__bridge NSString *)kCGWindowBounds];
+                visible=[bounds isKindOfClass:NSDictionary.class] &&
+                    CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)bounds,&frame) && !CGRectIsEmpty(frame) &&
+                    [row[(__bridge NSString *)kCGWindowAlpha] doubleValue]>0 &&
+                    [row[(__bridge NSString *)kCGWindowNumber] isEqual:@(number)] &&
+                    [row[(__bridge NSString *)kCGWindowOwnerPID] isEqual:@(owner)] &&
+                    [row[(__bridge NSString *)kCGWindowLayer] isEqual:@0] &&
+                    [row[(__bridge NSString *)kCGWindowIsOnscreen] isEqual:@YES];
+            }
+        }
+    }
+    BOOL finalOwner=sameOwner && NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==owner &&
+        birth(owner)==generation && focusSession();
+    if(getenv("NP_SPACES_LAUNCH_TRACE")) {
+        fprintf(stderr,"{\"event\":\"spacesLaunchFrontmostGap\",\"axError\":%d,\"originalPID\":%d,\"originalBirth\":%llu,\"originalWindow\":%u,\"observedPID\":%d,\"observedBirth\":%llu,\"ownerAtStart\":%d,\"systemAppError\":%d,\"focusError\":%d,\"numberError\":%d,\"receiverPID\":%d,\"focusNumber\":%u,\"retainedReceiverMatched\":%d,\"visibleOrdinary\":%d,\"ownerAtEnd\":%d}\n",
+            originalError,t->foreground,(unsigned long long)t->foregroundBirth,t->originalFocus,owner,(unsigned long long)generation,
+            sameOwner,appError,focusError,numberError,receiverPID,number,sameReceiver,visible,finalOwner);
+    }
+    if(role)CFRelease(role);if(minimized)CFRelease(minimized);if(focused)CFRelease(focused);
+    if(sysApp)CFRelease(sysApp);if(system)CFRelease(system);
+    return visible && finalOwner;
+}
+static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,AXUIElementRef *receiver,
+                                 NPSpacesLaunchToken *expected,int32_t *readError,BOOL retainWindow,NPOriginalOwnerReturn *postUnhide) {
+    if(receiver)*receiver=NULL;
     if(readError)*readError=0;
-    AXUIElementRef retainedDesktop=NULL;
-    BOOL unavailableRole=NO;
+    AXUIElementRef retainedReceiver=NULL;
+    BOOL unavailableRole=NO,retainedFinderFrontmostMissing=NO;
     if(!focusSession())return NO;
     NSRunningApplication *front=NSWorkspace.sharedWorkspace.frontmostApplication;
     pid_t owner=front.processIdentifier; uint64_t generation=birth(owner); CGWindowID n=0;
@@ -208,7 +273,28 @@ static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,A
         pid_t axOwner=0;AXError error=kAXErrorFailure;const char *phase="application-timeout";
         BOOL valid=app && (error=AXUIElementSetMessagingTimeout(app,.08f))==kAXErrorSuccess;
         if(valid){phase="application-frontmost";error=AXUIElementCopyAttributeValue(app,kAXFrontmostAttribute,&active);
-            valid=error==kAXErrorSuccess && active && CFEqual(active,kCFBooleanTrue);}
+            valid=error==kAXErrorSuccess && active && CFEqual(active,kCFBooleanTrue);
+            if(!valid && !active && error==kAXErrorCannotComplete && postUnhide && readError) {
+                NSArray *prior=postUnhide->returnFocus;
+                // AXFrontmost is still missing. Read the original receiver and its
+                // complete desktop structure to decide whether one reread is safe.
+                postUnhide->finderFrontmostGapAttempted=YES;
+                pid_t rootPID=0;
+                AXError rootRead=AXUIElementGetPid(app,&rootPID);
+                if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+                    "{\"event\":\"spacesPostUnhideFinderFrontmostError\",\"ticket\":%llu,\"targetWindow\":%u,\"finderPID\":%d,\"finderBirth\":%llu,\"axError\":%d,\"axAppPID\":%d,\"axAppPIDError\":%d,\"uptime\":%.9f}\n",
+                    (unsigned long long)postUnhide->ticket,postUnhide->request.window,owner,(unsigned long long)generation,
+                    error,rootPID,rootRead,NSProcessInfo.processInfo.systemUptime);
+                retainedFinderFrontmostMissing=prior.count==4 && [prior[2] unsignedIntValue]==0 &&
+                    owner==[prior[0] intValue] && generation==[prior[1] unsignedLongLongValue] &&
+                    front.active && rootRead==kAXErrorSuccess && rootPID==owner;
+                valid=retainedFinderFrontmostMissing;
+            }
+            if(!valid && !active && error==kAXErrorCannotComplete && expected && readError &&
+               retainedFrontmostGap(expected,app,owner,generation,error)) {
+                *readError=error;
+                expected->verifiedFrontmostGapWindow=expected->originalFocus;
+            }}
         if(valid) {
             phase="focused-window";error=AXUIElementCopyAttributeValue(app,kAXFocusedWindowAttribute,&focused);
             if(error==kAXErrorNoValue && !focused) {
@@ -225,19 +311,21 @@ static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,A
                     valid=error==kAXErrorSuccess && axOwner==owner;}
                 if(valid){phase="focused-window-number";error=number?number((AXUIElementRef)focused,&n):kAXErrorNotImplemented;
                     valid=error==kAXErrorSuccess && n>0;
+                    if(valid && retainWindow)retainedReceiver=(AXUIElementRef)CFRetain(focused);
                     if(!valid){
                         BOOL missingRole=NO;
                         phase="focused-desktop-structure";
-                        valid=finderDesktopFocus(front,app,(AXUIElementRef)focused,error,n,&missingRole);
+                        valid=(!retainedFinderFrontmostMissing || (error==kAXErrorIllegalArgument && n==0)) &&
+                            finderDesktopFocus(front,app,(AXUIElementRef)focused,error,n,&missingRole);
                         if(!valid && missingRole && readError && expected && expected->prepared &&
-                           expected->originalDesktopFocus && expected->originalFocus==0 &&
+                           expected->originalReceiver && expected->originalFocus==0 &&
                            expected->foreground==owner && expected->foregroundBirth==generation &&
-                           CFEqual(expected->originalDesktopFocus,focused)) {
+                           CFEqual(expected->originalReceiver,focused)) {
                             // Continue through the original final foreground/session
                             // checks, but report no positive focus observation.
                             unavailableRole=YES;valid=YES;
                         }
-                        if(valid){retainedDesktop=(AXUIElementRef)CFRetain(focused);n=0;}
+                        if(valid){retainedReceiver=(AXUIElementRef)CFRetain(focused);n=0;}
                     }}
             }
         }
@@ -245,25 +333,36 @@ static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,A
         if(!valid)return focusFailure(phase,error,axOwner==owner);
     }
     if(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=owner || birth(owner)!=generation || !focusSession()) {
-        if(retainedDesktop)CFRelease(retainedDesktop);return focusFailure("foreground-changed",kAXErrorSuccess,NO);
+        if(retainedReceiver)CFRelease(retainedReceiver);return focusFailure("foreground-changed",kAXErrorSuccess,NO);
+    }
+    if(retainedFinderFrontmostMissing) {
+        BOOL same=retainedReceiver && n==0 && CFEqual(retainedReceiver,(__bridge CFTypeRef)postUnhide->returnFocus[3]);
+        if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+            "{\"event\":\"spacesPostUnhideFinderFrontmostGap\",\"ticket\":%llu,\"targetWindow\":%u,\"targetPID\":%d,\"targetBirth\":%llu,\"finderPID\":%d,\"finderBirth\":%llu,\"axError\":%d,\"retainedReceiverMatched\":%d}\n",
+            (unsigned long long)postUnhide->ticket,postUnhide->request.window,postUnhide->request.pid,
+            (unsigned long long)postUnhide->request.birth,owner,(unsigned long long)generation,kAXErrorCannotComplete,same);
+        if(retainedReceiver && !same)postUnhide->otherReceiverObserved=YES;
+        if(retainedReceiver)CFRelease(retainedReceiver);
+        if(same)*readError=kAXErrorCannotComplete;
+        return NO;
     }
     if(unavailableRole) {
-        if(retainedDesktop)CFRelease(retainedDesktop);
+        if(retainedReceiver)CFRelease(retainedReceiver);
         *readError=kAXErrorCannotComplete;
         return focusFailure("retained-desktop-role-unavailable",kAXErrorCannotComplete,YES);
     }
-    if(desktop)*desktop=retainedDesktop;else if(retainedDesktop)CFRelease(retainedDesktop);
+    if(receiver)*receiver=retainedReceiver;else if(retainedReceiver)CFRelease(retainedReceiver);
     *pid=owner;*started=generation;*window=n;return YES;
 }
 static BOOL readFocus(pid_t *pid,uint64_t *started,uint32_t *window,AXUIElementRef *desktop) {
-    return readFocusObservation(pid,started,window,desktop,NULL,NULL);
+    return readFocusObservation(pid,started,window,desktop,NULL,NULL,NO,nil);
 }
 static BOOL originalFocusRead(NPSpacesLaunchToken *t,int32_t *readError) {
     if(readError)*readError=0;
     pid_t pid=0;uint64_t started=0;uint32_t number=0;AXUIElementRef desktop=NULL;
-    BOOL same=t->prepared && readFocusObservation(&pid,&started,&number,&desktop,readError?t:NULL,readError) && pid==t->foreground &&
+    BOOL same=t->prepared && readFocusObservation(&pid,&started,&number,&desktop,readError?t:NULL,readError,YES,nil) && pid==t->foreground &&
         started==t->foregroundBirth && number==t->originalFocus &&
-        ((!t->originalDesktopFocus && !desktop) || (t->originalDesktopFocus && desktop && CFEqual(t->originalDesktopFocus,desktop)));
+        ((!t->originalReceiver && !desktop) || (t->originalReceiver && desktop && CFEqual(t->originalReceiver,desktop)));
     if(desktop)CFRelease(desktop);return same;
 }
 static BOOL originalFocus(NPSpacesLaunchToken *t) { return originalFocusRead(t,NULL); }
@@ -281,7 +380,7 @@ static int panelCall(NPSpacesLaunchToken *t,unsigned op,NPSpacesMainCall *call,v
     BOOL (^allowed)(void)=^BOOL{ return !atomic_load(&call->expired) && guard && guard(authorization); };
     if (!NSApp || !NSThread.isMainThread || atomic_load(&call->expired))return launchTrace(t,op,0,"entry",call->traceID);
     if(op==0 && !t->prepared) {
-        if(!noRegisteredProbe() || !readFocus(&t->foreground,&t->foregroundBirth,&t->originalFocus,&t->originalDesktopFocus))return launchTrace(t,op,0,"prepare-focus",call->traceID);
+        if(!noRegisteredProbe() || !readFocusObservation(&t->foreground,&t->foregroundBirth,&t->originalFocus,&t->originalReceiver,NULL,NULL,YES,nil))return launchTrace(t,op,0,"prepare-focus",call->traceID);
         t->prepared=YES;
     }
     if(op==1) {
@@ -325,9 +424,11 @@ static int panelCall(NPSpacesLaunchToken *t,unsigned op,NPSpacesMainCall *call,v
     int32_t focusReadError=0;
     call->read=(NPStageCanary){.number=t->window,.pid=getpid(),.birth=birth(getpid()),
         .opened=t->opened,.registered=truePanel(t),.absent=absent};
+    t->verifiedFrontmostGapWindow=0;
     call->read.focus_same=op==2?originalFocusRead(t,&focusReadError):originalFocus(t);
     call->read.close_issued=t->closeIssued;
     call->read.focus_read_error=focusReadError;
+    call->read.frontmost_gap_window=t->verifiedFrontmostGapWindow;
     return launchTrace(t,op,1,"complete",call->traceID);
 }
 int32_t np_stage_launch_call(void *handle,uint32_t op,void *ctx,NPStageGuard guard,NPStageFree release,NPStageCanary *out) {

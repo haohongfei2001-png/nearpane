@@ -1,0 +1,278 @@
+{
+  "head": "a12afb6d02a388ebc379d8ff13017a0e9e9d850c",
+  "run": 46238672933,
+  "qualificationGranted": false,
+  "source": {
+    "checks": {
+      "bindingAttributes": {
+        "exit": 0,
+        "log": "binding-attributes.log",
+        "status": "PASS",
+        "stderr": "binding-attributes.stderr.log"
+      },
+      "bindingAttributesBuild": {
+        "exit": 0,
+        "log": "binding-attributes-build.log",
+        "status": "PASS",
+        "stderr": "binding-attributes-build.stderr.log"
+      },
+      "departureIdentity": {
+        "exit": 0,
+        "log": "departure-identity.log",
+        "status": "PASS",
+        "stderr": "departure-identity.stderr.log"
+      },
+      "departureIdentityBuild": {
+        "exit": 0,
+        "log": "departure-identity-build.log",
+        "status": "PASS",
+        "stderr": "departure-identity-build.stderr.log"
+      },
+      "evidence": {
+        "exit": 0,
+        "log": "evidence.log",
+        "status": "PASS",
+        "stderr": "evidence.stderr.log"
+      },
+      "nativeDiagnostic": {
+        "exit": 0,
+        "log": "native-diagnostic.log",
+        "status": "PASS",
+        "stderr": "native-diagnostic.stderr.log"
+      },
+      "r4FileIdentity": {
+        "exit": 0,
+        "log": "r4-file-identity.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity.stderr.log"
+      },
+      "r4FileIdentityBuild": {
+        "exit": 0,
+        "log": "r4-file-identity-build.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity-build.stderr.log"
+      },
+      "readOnlyContext": {
+        "exit": 0,
+        "log": "read-only-context.log",
+        "status": "PASS",
+        "stderr": "read-only-context.stderr.log"
+      },
+      "rust": {
+        "exit": 0,
+        "log": "rust.log",
+        "passed": 188,
+        "status": "PASS",
+        "stderr": "rust.stderr.log"
+      },
+      "spacesWorkerBuild": {
+        "exit": 0,
+        "log": "build-spaces-worker.log",
+        "status": "PASS",
+        "stderr": "build-spaces-worker.stderr.log"
+      },
+      "spacesWorkerProtocol": {
+        "exit": 0,
+        "log": "spaces-worker-protocol.log",
+        "status": "PASS",
+        "stderr": "spaces-worker-protocol.stderr.log"
+      },
+      "swift": {
+        "exit": 0,
+        "log": "swift.log",
+        "passed": 317,
+        "skipped": 1,
+        "status": "PASS",
+        "stderr": "swift.stderr.log"
+      }
+    },
+    "foreignWindowDispatch": "NOT_RUN",
+    "productR4": "NOT_RUN",
+    "schema": 1,
+    "status": "PASS",
+    "windowServer": "READ_ONLY_CONTEXT"
+  },
+  "candidate": {
+    "schema": 1,
+    "revision": "a12afb6d02a388ebc379d8ff13017a0e9e9d850c",
+    "sourceChecks": "PASS",
+    "fullBuild": "PASS",
+    "bundleSignature": "PASS",
+    "qualificationGranted": false
+  },
+  "lanes": {
+    "fast": {
+      "job": 141270308788,
+      "artifact": 15301700334,
+      "verifiedArchiveSHA256": "a3f7cf4e25453dbb781931fb7fb858ab81e86992b9477cd95d1808483e42ad7f",
+      "status": "FAIL",
+      "reason": "R4SwitchReadbackFailed",
+      "actualR4Inputs": 1,
+      "physicalConfirmationCount": 0,
+      "originalSwitchLatencyMS": null,
+      "cleanup": true,
+      "stageWindowShutdown": {
+        "end": 960.0146925416667,
+        "milliseconds": 2.1284583333454066,
+        "released": true,
+        "start": 960.0125640833334
+      },
+      "workerTerminal": [
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 26527,
+          "parentPID": 26362,
+          "birth": 1795937929550192,
+          "parentBirth": 1795937925862035,
+          "lifecycleNonce": "af8e7ca2-68ee-4509-ab61-3a323a72ca74",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        }
+      ],
+      "failedWorkerRequests": [],
+      "dockCounts": {
+        "created": 27,
+        "completed": 27,
+        "consumed": 27,
+        "expired": 0
+      },
+      "dockTimings": {
+        "requestToReadStartMS": {
+          "count": 27,
+          "median": 0.325667,
+          "max": 7.186417
+        },
+        "nativeReadMS": {
+          "count": 27,
+          "median": 1.030417,
+          "max": 29.278167
+        },
+        "readEndToCompletionMS": {
+          "count": 27,
+          "median": 12.77525,
+          "max": 315.009042
+        },
+        "readEndToConsumptionMS": {
+          "count": 27,
+          "median": 13.089917,
+          "max": 315.21825
+        },
+        "readStartToConsumptionMS": {
+          "count": 27,
+          "median": 16.881667,
+          "max": 325.79925
+        }
+      },
+      "nativeEnqueueFlagTrue": 27,
+      "sameGenerationCount": 27,
+      "currentConsumptionCount": 27
+    },
+    "full": {
+      "job": 141270309099,
+      "artifact": 15301083006,
+      "verifiedArchiveSHA256": "118d42f0c592628433b5bdac69ba40e4e736237d2c02cb1db5ce3e3689150870",
+      "status": "FAIL",
+      "reason": "R4SwitchReadbackFailed",
+      "actualR4Inputs": 2,
+      "physicalConfirmationCount": 1,
+      "originalSwitchLatencyMS": {
+        "max": 1737.4180833332957,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 1737.4180833332957,
+        "p95": 1737.4180833332957,
+        "samples": 1
+      },
+      "cleanup": true,
+      "stageWindowShutdown": {
+        "end": 964.5683805000001,
+        "milliseconds": 226.00650000003952,
+        "released": true,
+        "start": 964.3423740000001
+      },
+      "workerTerminal": [
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 35567,
+          "parentPID": 35536,
+          "birth": 1795938479180264,
+          "parentBirth": 1795938473314411,
+          "lifecycleNonce": "c016c79b-b156-4783-9a64-4efbaa91a024",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        },
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 35547,
+          "parentPID": 35536,
+          "birth": 1795938474985070,
+          "parentBirth": 1795938473314411,
+          "lifecycleNonce": "0d75dd43-0c18-4a9e-b9a8-f10994da35d9",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        }
+      ],
+      "failedWorkerRequests": [],
+      "dockCounts": {
+        "created": 37,
+        "completed": 37,
+        "consumed": 37,
+        "expired": 0
+      },
+      "dockTimings": {
+        "requestToReadStartMS": {
+          "count": 37,
+          "median": 0.283833,
+          "max": 2.543708
+        },
+        "nativeReadMS": {
+          "count": 37,
+          "median": 0.902417,
+          "max": 8.646208
+        },
+        "readEndToCompletionMS": {
+          "count": 37,
+          "median": 0.312708,
+          "max": 52.933375
+        },
+        "readEndToConsumptionMS": {
+          "count": 37,
+          "median": 0.579542,
+          "max": 53.090917
+        },
+        "readStartToConsumptionMS": {
+          "count": 37,
+          "median": 1.865583,
+          "max": 53.789208
+        }
+      },
+      "nativeEnqueueFlagTrue": 37,
+      "sameGenerationCount": 37,
+      "currentConsumptionCount": 37
+    }
+  },
+  "interpretation": {
+    "dock": "All 64 periodic polls in this run enqueue native work before delivery and are consumed in the current generation with no expiry. This is bounded observed coverage, not a long-main-callback stability proof or controlled speed comparison.",
+    "fast": "First closing roster cannot match extra FixtureA window79 in the exact AX window list; candidateCount is zero. Later 20-to19 census churn does not establish that79 departed. Focus changes from no reported focus to exact52 before rejection, so this is not a zero-window-write run.",
+    "full": "Second input fails in closing rebinding roster construction or equality before any second physical pass. Later automatic activation keeps53 focused and55 hidden; it is not second-input success.",
+    "release": "Original product cleanup/released and external double original-home/frame confirmations pass. Final empty visibility ledgers do not retain historical WAL phase evidence.",
+    "followup": "Subsequent same-fact tracing changes are not part of this tested revision. No retry or guard relaxation is validated by this run."
+  }
+}

@@ -111,6 +111,13 @@ struct PreviewWindowBinding: Equatable {
         gallery = DesktopWindowGallery(permitsWindow: permitsGalleryWindow, audit: feed?.windowAudit?.previewTrace,
             pictureAppearance: { feed?.pictureAppearance(of: $0) }, lifetime: { feed?.lifetime(of: $0) })
         feed?.stageGallery = gallery
+        if feed != nil {
+            NativeSidebarNavigation.shared.beginStageCaptureSuspension = { [weak self] in
+                guard let self else { return .init(drain: { false }, resume: {}) }
+                endPicking()
+                return gallery.suspendStageCaptures()
+            }
+        }
     }
     private(set) var choosing = false
     private(set) var notice = ""
@@ -177,7 +184,7 @@ struct PreviewWindowBinding: Equatable {
 
     /// The native picker and the later capture callback share this revocable operation.
     func beginSelection() -> UUID? {
-        guard !visibleDisplays.isEmpty else { return nil }
+        guard !visibleDisplays.isEmpty, StagePreviewCaptureGate.shared.permitsCapture else { return nil }
         clear()
         let id = UUID()
         operation = id
@@ -238,10 +245,13 @@ struct PreviewWindowBinding: Equatable {
         guard operation == op else { return }
         notice = "正在读取所选窗口…"
         do {
+            let gate = StagePreviewCaptureGate.shared
+            guard let ticket = gate.begin() else { return }
+            defer { gate.finish(ticket) }
             // ScreenCaptureKit exposes its public ID index as SCWindow objects. Inspect
             // only their numbers until the unique selected record has been found.
             let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-            guard operation == op else { return }
+            guard operation == op, gate.current(ticket) else { return }
             let matches = content.windows.filter { $0.windowID == id.number }
             guard matches.count == 1, let chosen = matches.first, chosen.isOnScreen, chosen.windowLayer == 0,
                   chosen.owningApplication?.processID == id.pid, chosen.owningApplication?.bundleIdentifier == bundle,
@@ -314,15 +324,18 @@ struct PreviewWindowBinding: Equatable {
         config.ignoreShadowsSingleWindow = true; config.includeChildWindows = false
         config.showsCursor = false; config.capturesAudio = false
         do {
+            let gate = StagePreviewCaptureGate.shared
+            guard let ticket = gate.begin() else { return }
+            defer { gate.finish(ticket) }
             pickerCaptureRequests &+= 1
             pickerInFlight += 1
             defer { pickerInFlight -= 1 }
             let shot = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-            guard operation == op else { return }
+            guard operation == op, gate.current(ticket) else { return }
             let stillSameWindow = await proof.verify()
-            guard operation == op else { return }
+            guard operation == op, gate.current(ticket) else { return }
             let granted = stillSameWindow ? await consent() : false
-            guard operation == op else { return }
+            guard operation == op, gate.current(ticket) else { return }
             guard granted, let current = host.bus.desktop,
                   let held = WindowPreviewStill(pixels: shot, revision: current.revision, allowed: { [weak self, weak host] in
                       guard let self, let host, self.operation == op else { return false }
