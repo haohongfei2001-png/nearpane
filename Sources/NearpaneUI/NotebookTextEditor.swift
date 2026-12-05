@@ -40,7 +40,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSScrollView()
+        let scroll = PaperScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
@@ -115,6 +115,18 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
         editor.delegate = nil
         (editor as? TextView)?.contextMenuOwner = nil
+    }
+
+    /// Empty paper is an editing target across the whole viewport. Updating only
+    /// the native minimum size leaves text, marked text and selection untouched.
+    @MainActor final class PaperScrollView: NSScrollView {
+        override func layout() {
+            super.layout()
+            guard let editor = documentView as? NSTextView, contentSize.height > 0,
+                  editor.minSize.height != contentSize.height else { return }
+            editor.minSize = NSSize(width: 0, height: contentSize.height)
+            editor.sizeToFit()
+        }
     }
 
     /// Keep AppKit's standard selection/editing menu and add only the actions

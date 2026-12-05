@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NearpaneCore
 
 private typealias TaskBoardState<Value> = State<Value>
 

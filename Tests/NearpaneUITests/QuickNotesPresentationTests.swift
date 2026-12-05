@@ -42,6 +42,15 @@ import Testing
         let textView = try #require(editor(in: hosting))
         #expect(textView.isEditable && textView.isSelectable)
         #expect(notebook.record(note)?.body == "")
+        hosting.layoutSubtreeIfNeeded()
+        let scroll = try #require(textView.enclosingScrollView)
+        scroll.layoutSubtreeIfNeeded()
+        #expect(textView.minSize.height == scroll.contentSize.height)
+        let paper = scroll.contentView
+        let lowPoint = NSPoint(x: paper.bounds.midX,
+            y: paper.isFlipped ? paper.bounds.maxY - 12 : paper.bounds.minY + 12)
+        let hit = paper.hitTest(paper.convert(lowPoint, to: paper.superview))
+        #expect(hit === textView)
 
         window.makeFirstResponder(textView)
         textView.insertText("第一段中文内容。\n第二段继续写。", replacementRange: NSRange(location: 0, length: 0))
