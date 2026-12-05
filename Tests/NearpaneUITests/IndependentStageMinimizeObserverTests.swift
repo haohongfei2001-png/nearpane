@@ -1,3 +1,4 @@
+import ApplicationServices
 import Testing
 @testable import NearpaneUI
 
@@ -13,6 +14,22 @@ struct IndependentStageMinimizeObserverTests {
         let seen: Set<UInt32> = change == "duplicate" ? [102] : []
         #expect(IndependentStageMinimizeObserver.acceptsCreatedWindow(created, registered: [window, sibling],
             existing: old, seen: seen) == (change == "new"))
+    }
+
+    @MainActor @Test(arguments: ["current", "detachedBeforeRead", "detachedDuringRead", "notFullScreen"])
+    func environmentHandoffNeedsARealFullScreenReadFromTheStillRetainedOriginal(_ change: String) {
+        let original = AXUIElementCreateApplication(window.pid)
+        let transition = NativeSplitMenuHandoff(key: window, source: original, selection: nil)
+        var retained = change != "detachedBeforeRead", reads = 0
+        let result = IndependentStageMinimizeObserver.readFullScreenTransition(current: { retained }) {
+            reads += 1
+            if change == "detachedDuringRead" { retained = false }
+            return change == "notFullScreen" ? nil : transition
+        }
+        let expectedReads = change == "detachedBeforeRead" ? 0 : 1
+        let matchedOriginal = result.map { $0.key == window && CFEqual($0.source, original) && $0.selection == nil } ?? false
+        #expect(reads == expectedReads)
+        #expect(matchedOriginal == (change == "current"))
     }
 
     @Test func preexistingMinimizedWindowsNeverBecomeARequest() {

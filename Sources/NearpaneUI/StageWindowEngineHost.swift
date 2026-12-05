@@ -397,8 +397,8 @@ import NearpaneOrdinaryWindowRuntime
                 unreadableLedger = false
             } catch { engine = nil; unreadableLedger = true }
         } else { engine = nil; unreadableLedger = false }
-        minimizeObserver.nativeSplitMenuOpened = { [weak self] handoff in self?.nativeSplitHandoff(handoff) }
-        minimizeObserver.nativeFullScreenEntered = { [weak self] handoff in self?.nativeSplitHandoff(handoff) }
+        minimizeObserver.nativeSplitMenuOpened = { [weak self] handoff in _ = self?.nativeSplitHandoff(handoff) }
+        minimizeObserver.nativeFullScreenEntered = { [weak self] handoff in _ = self?.nativeSplitHandoff(handoff) }
         minimizeObserver.windowCreated = { [weak self] notice in self?.createdWindowObserved(notice) }
         minimizeObserver.focusedOriginalChanged = { [weak self] key, original in
             self?.witness?.observeArrivalFocus(key, original: original)
@@ -577,7 +577,13 @@ import NearpaneOrdinaryWindowRuntime
         // original takeover path, independently of cached build attestation.
         guard let snapshot, snapshot.native?.stageManagerEnabled == false, snapshot.native?.catalogComplete == true,
               witness.map({ $0.homeCatalog(snapshot) != nil }) != false else {
-            if !needsReassessment || granted != nil || consentRequest != nil || engine?.session?.isFrozen == false { systemTakesOver() }
+            if !needsReassessment || granted != nil || consentRequest != nil || engine?.session?.isFrozen == false {
+                // The environment publisher can win the race with AXResized.
+                // Read the retained active originals before freeze detaches that
+                // observer; a Space change or a missing catalog is not evidence
+                // that macOS changed their frames during native full screen.
+                if !handoffObservedFullScreenBeforeEnvironmentTakeover() { systemTakesOver() }
+            }
             return
         }
         let now = ProcessInfo.processInfo.systemUptime
@@ -1074,7 +1080,29 @@ import NearpaneOrdinaryWindowRuntime
         engine.invalidate(source: source, file: file, line: line)
     }
 
-    private func nativeSplitHandoff(_ menu: NativeSplitMenuHandoff) {
+    private func handoffObservedFullScreenBeforeEnvironmentTakeover() -> Bool {
+        guard !releasing, !terminationOwnsLane, !wallpaperPaused,
+              let engine, engine.canObserve, let session = engine.session,
+              session.owner.backend == .spaces, !session.isFrozen,
+              let feed, let witness, let granted, granted.scope == witness.scope,
+              granted.evidence == session.owner.evidence,
+              let active = feed.groups.activeGroup(in: witness.scope),
+              let group = feed.groups.groups(in: witness.scope).first(where: { $0.id == active }),
+              group.verifiedActive == true, group.needsReorganization != true else { return false }
+        for member in group.members {
+            guard let window = member.windowHint, let lifetime = granted.lifetimes[window],
+                  feed.groups.isBound(member, to: lifetime) else { continue }
+            let key = DesktopWindowKey(pid: window.pid, birth: window.birth, number: window.number)
+            guard let handoff = minimizeObserver.fullScreenTransition(for: key) else { continue }
+            // This rechecks the original group, owner and exact retained receiver,
+            // then uses the same marker and release as the AX notification path.
+            if nativeSplitHandoff(handoff) { return true }
+        }
+        return false
+    }
+
+    @discardableResult
+    private func nativeSplitHandoff(_ menu: NativeSplitMenuHandoff) -> Bool {
         guard !releasing, !terminationOwnsLane, !wallpaperPaused, let engine, engine.canObserve,
               let session = engine.session, session.owner.backend == .spaces, !session.isFrozen,
               let feed, let witness, let granted, granted.scope == witness.scope,
@@ -1082,14 +1110,14 @@ import NearpaneOrdinaryWindowRuntime
               heldGroups.contains(where: { $0.owner == session.owner && $0.scope == witness.scope }),
               let active = feed.groups.activeGroup(in: witness.scope),
               let group = feed.groups.groups(in: witness.scope).first(where: { $0.id == active }),
-              group.verifiedActive == true, group.needsReorganization != true else { return }
+              group.verifiedActive == true, group.needsReorganization != true else { return false }
         let original = NativeSpaceWindow(pid: menu.key.pid, birth: menu.key.birth, number: menu.key.number)
         guard let lifetime = granted.lifetimes[original],
               let member = group.members.first(where: { $0.windowHint == original }),
-              feed.groups.isBound(member, to: lifetime), witness.matchesRetainedReceiver(original, menu.source) else { return }
+              feed.groups.isBound(member, to: lifetime), witness.matchesRetainedReceiver(original, menu.source) else { return false }
         let home: UInt64
         if menu.selection != nil {
-            guard let observedHome = menu.originalHome(in: witness.scope), menu.stillFocusedInMenu() else { return }
+            guard let observedHome = menu.originalHome(in: witness.scope), menu.stillFocusedInMenu() else { return false }
             home = observedHome
         } else {
             // The original AX receiver has already positively reported native
@@ -1097,7 +1125,7 @@ import NearpaneOrdinaryWindowRuntime
             // WindowServer publishes a complete new Space, so keep the home
             // retained by this same worker/lifetime for the eventual resume.
             guard let retained = witness.retainedMemberIdentity(original, owner: session.owner),
-                  retained.lifetime == lifetime else { return }
+                  retained.lifetime == lifetime else { return false }
             home = retained.home
             witness.prepareNativeFullScreenReturn(retained, owner: session.owner) { [weak self, weak session, weak witness] in
                 guard let self, let session, let witness else { return false }
@@ -1109,6 +1137,7 @@ import NearpaneOrdinaryWindowRuntime
             "scope": witness.scope.display.uuidString, "owner": session.owner.generation.uuidString,
             "menuOpened": menu.selection != nil])
         systemTakesOver(source: menu.selection != nil ? "original-native-window-menu" : "original-native-fullscreen-transition")
+        return true
     }
 
     private func splitMenuAllowsResume(_ scope: StageGroupScope) -> Bool {

@@ -158,6 +158,21 @@ struct IndependentStageMinimizeOrder {
         return .init(key: key, registration: registration, element: element)
     }
 
+    /// A directory can observe a native transition before AXResized arrives.
+    /// Use only the original registered receiver, while it is still retained.
+    func fullScreenTransition(for key: DesktopWindowKey) -> NativeSplitMenuHandoff? {
+        guard let original = original(key) else { return nil }
+        return Self.readFullScreenTransition(current: { self.retains(original) }) {
+            NativeSplitMenuHandoff.fullScreenTransition(key, source: original.element)
+        }
+    }
+
+    static func readFullScreenTransition(current: () -> Bool,
+                                        read: () -> NativeSplitMenuHandoff?) -> NativeSplitMenuHandoff? {
+        guard current(), let transition = read(), current() else { return nil }
+        return transition
+    }
+
     func retains(_ original: Original) -> Bool {
         registrations[original.key.pid] === original.registration &&
             desired[original.key.pid]?.contains(original.key) == true &&
