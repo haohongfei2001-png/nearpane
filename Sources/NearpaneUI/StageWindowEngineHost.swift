@@ -1589,6 +1589,8 @@ import NearpaneOrdinaryWindowRuntime
 
     func chooseOwnedMember(_ stamp: OwnedMemberSelection, in feed: CurrentDesktopWindows, selectionToken: UUID,
                            current: @escaping @MainActor () -> Bool,
+                           inputChanged: @escaping @MainActor () -> Bool = { false },
+                           renewInput: @escaping @MainActor () -> Bool = { false },
                            successor: @escaping @MainActor () -> UUID? = { nil },
                            initialObservationCompleted: @escaping @MainActor () -> Void = {}) async throws {
         var completed = false
@@ -1601,6 +1603,8 @@ import NearpaneOrdinaryWindowRuntime
         else { throw StageSwitchError.interrupted }
         try await chooseHeld(held, member: nil, ownedSelection: stamp, in: feed, selectionToken: selectionToken,
             current: { current() && self.ownedMemberSelectionIsCurrent(stamp, in: feed) },
+            inputChanged: { inputChanged() && self.ownedMemberSelectionIsCurrent(stamp, in: feed) },
+            renewInput: { self.ownedMemberSelectionIsCurrent(stamp, in: feed) && renewInput() },
             successor: { self.ownedMemberSelectionIsCurrent(stamp, in: feed) ? successor() : nil },
             initialObservationCompleted: initialObservationCompleted)
         completed = true
@@ -1626,6 +1630,8 @@ import NearpaneOrdinaryWindowRuntime
 
     func groupChoice(_ group: UUID, member: NativeSidebarMember, selection: StageSidebarSelection, in feed: CurrentDesktopWindows,
                      snapshot raw: DesktopSnapshot, current: @escaping @MainActor () -> Bool,
+                     inputChanged: @escaping @MainActor () -> Bool = { false },
+                     renewInput: @escaping @MainActor () -> Bool = { false },
                      successor: @escaping @MainActor () -> UUID? = { nil }) async throws -> Bool {
         if idleNoticeWait != nil { systemTakesOver(source: "new-selection-during-original-notice") }
         if let old = withdrawnActivity, old.request != NativeSidebarNavigation.shared.lastAcceptedUserRequest {
@@ -1918,14 +1924,19 @@ import NearpaneOrdinaryWindowRuntime
             phase = "activate"
             witness?.preparePictures(leavingFor:group)
             defer { witness?.endPicturePreparation() }
-            let activatedSession = engine.session
+            let activatedSession = engine.session, activatedWitness = witness
+            func inputContextIsCurrent() -> Bool {
+                self.engine === engine && engine.session === activatedSession && self.witness === activatedWitness &&
+                    !releasing && !terminationOwnsLane && !wallpaperPaused &&
+                    feed.groupLifetime(of: member.key) == window.lifetime && environmentCurrent()
+            }
             if let activatedSession {
                 witness?.prepareOwnedSelectionDirectory(raw, owner: activatedSession.owner, current: permitted)
             }
             let navigation = NativeSidebarNavigation.shared
             let request = navigation.generation
             try await engine.activate(group, member: selection == .member ? saved.id : nil, in: scope, consent: true,
-                onRetiredMemberFocus: { previous in
+                preparation: nil, onRetiredMemberFocus: { previous in
                     guard let next = successor(), self.revision == token, self.engine === engine, let session = activatedSession,
                           engine.session === session, session.qualifiedHiddenState == .stageSpace else { return }
                     self.retiredFocusSuccessor = .init(token: next, revision: token, session: ObjectIdentifier(session),
@@ -1938,7 +1949,10 @@ import NearpaneOrdinaryWindowRuntime
                         scope: scope, group: previous, request: request, input: NativeSelectionPermit.inputCounters())
                     self.traceLifecycle("original-selection-activity-withdrawn", fields: ["previousGroup": previous.uuidString,
                         "request": request.uuidString, "owner": activatedSession.owner.generation.uuidString])
-                }, current: permitted, newerChoice: { environmentCurrent() && successor() != nil })
+                }, current: permitted,
+                inputChanged: { inputContextIsCurrent() && inputChanged() },
+                renewInput: { inputContextIsCurrent() && renewInput() && permitted() },
+                newerChoice: { environmentCurrent() && successor() != nil })
             projectHeld(feed.groups,in:scope)
             await armArrivals(in: feed, revision: token)
             resumeScopes.remove(scope)
@@ -2928,6 +2942,8 @@ import NearpaneOrdinaryWindowRuntime
     func chooseHeld(_ held: HeldGroup, member stamp: StageGroupDeparture.Stamp?, ownedSelection: OwnedMemberSelection? = nil,
                     in feed: CurrentDesktopWindows, selectionToken: UUID,
                     current: @escaping @MainActor () -> Bool,
+                    inputChanged: @escaping @MainActor () -> Bool = { false },
+                    renewInput: @escaping @MainActor () -> Bool = { false },
                     successor: @escaping @MainActor () -> UUID? = { nil },
                     initialObservationCompleted: @escaping @MainActor () -> Void = {}) async throws {
         guard !wallpaperPaused else { throw StageSwitchError.busy }
@@ -3007,12 +3023,19 @@ import NearpaneOrdinaryWindowRuntime
             guard continuing, engine.coordinator.confirmsYieldedHeldMember(group: held.id, member: choice.member, window: choice.window,
                 lifetime: choice.lifetime, owner: held.owner, observed: observed) else { throw StageSwitchError.interrupted }
         }
+        func inputContextIsCurrent() -> Bool {
+            self.revision == token && self.engine === engine && engine.session === session &&
+                self.witness === witness && self.granted == granted &&
+                !self.releasing && !self.terminationOwnsLane && !self.wallpaperPaused
+        }
         do {
             witness.preparePictures(leavingFor:held.id)
             defer { witness.endPicturePreparation() }
             try await engine.activate(held.id,member:choice.member,in:held.scope,consent:true,
                                       preparation: stillParked ? preparation : nil,
                                       resumingFrom: stillParked ? nil : observed, current:current,
+                                      inputChanged: { inputContextIsCurrent() && inputChanged() },
+                                      renewInput: { inputContextIsCurrent() && renewInput() && current() },
                                       newerChoice: { self.revision == token && successor() != nil })
             projectHeld(feed.groups,in:held.scope)
             await armArrivals(in: feed, revision: token)

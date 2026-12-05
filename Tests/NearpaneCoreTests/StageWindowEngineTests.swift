@@ -68,6 +68,7 @@ import Testing
     var afterPrepare: ((StageWindowCommand) -> Void)?
     var beforeWrite: ((StageWindowCommand) -> Void)?
     var beforeOrdinaryWrite: ((StageWindowCommand) throws -> Void)?
+    var afterOrdinaryWrite: ((StageWindowCommand) throws -> Void)?
     var onPrimitiveHealth: ((StageWindowCommand) -> Void)?
     var beforeHealth: (() -> Void)?
     var duringHealth: (@MainActor () async throws -> Void)?
@@ -211,6 +212,7 @@ import Testing
             if !stacking.isEmpty { stacking.removeAll { $0 == c.before.window }; stacking.insert(c.before.window, at: 0) }
         default: throw StageSwitchError.ownership
         }
+        try afterOrdinaryWrite?(c)
     }
     func readBystanders(of c: StageWindowCommand, measured: SurfaceRect, owner: StageEngineOwner) async throws -> StageWindowSample {
         guard windows[c.before.window]?.frame == measured else { throw StageSwitchError.ownership }
@@ -1986,6 +1988,213 @@ import Testing
         fixture.beforeRead = nil
         fixture.beforeHealth = nil
         if outcome == "unchanged" || outcome == "supersededDuringHealth" { try await controller.release() }
+    }
+
+    @Test(arguments: ["focusTail", "focusPost", "repeatBeforeHide", "renewalRace", "duringHide", "finalHealth", "thirdChoice", "thirdChoiceDuringRenewal"])
+    func selectionInputAfterFocusKeepsOwnerAndFinishesOnlyRetirement(_ boundary: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        fixture.automaticLayoutArea = fixture.displayArea
+        fixture.metadataEnabled = true; fixture.activeChannel = true
+        let controller = try await spacesController(profile, store, fixture)
+        for index in [0, 1, 0] { try await activate(groups[index], controller, fixture) }
+        let session = try #require(controller.session), owner = session.owner
+        let selected = groups[1].members[0].windowHint, outgoing = groups[0].members[0].windowHint
+        let writes = fixture.effects.count, ordinary = fixture.ordinaryCommands.count
+        var input = 0, permit = 0, renewals = 0, injected = false, repeated = false, queued = false
+        var inputReads = [UInt64](), sealedBeforeRetirement = false
+        var sequenceAtRenewal: UInt64?, renewedWithoutRepeatingReads = false
+        fixture.afterOrdinaryWrite = { command in
+            guard command.action == .focus, command.before.window == selected, !injected,
+                  boundary == "focusTail" || boundary == "repeatBeforeHide" || boundary == "renewalRace" ||
+                    boundary == "thirdChoice" || boundary == "thirdChoiceDuringRenewal" else { return }
+            injected = true; input += 1
+            // The actual original has received focus; its final HID check refuses.
+            throw StageSwitchError.interrupted
+        }
+        fixture.beforeRead = {
+            if input != permit { inputReads.append(fixture.sequence + 1) }
+            if boundary == "focusPost", !injected, fixture.focus == selected,
+               fixture.ordinaryCommands.count > ordinary,
+               fixture.metadataActive.first?.purpose == .focusConfirmation {
+                injected = true; input += 1
+            }
+        }
+        fixture.afterPrepare = { command in
+            guard boundary == "repeatBeforeHide", command.action == .hide, command.before.window == outgoing,
+                  renewals == 1, !repeated else { return }
+            repeated = true; input += 1
+        }
+        fixture.afterVisibilityWrite = {
+            guard boundary == "duringHide", !injected,
+                  fixture.effects.count > writes, fixture.effects.last?.0 == 3 else { return }
+            injected = true; input += 1
+        }
+        fixture.beforeHealth = {
+            if boundary == "finalHealth", !injected,
+               fixture.effects.count > writes + 1, fixture.effects.last?.0 == 3 {
+                injected = true; input += 1
+            }
+            if boundary == "thirdChoice", injected, !queued, inputReads.count >= 2 { queued = true }
+        }
+        fixture.beforeWrite = { command in
+            guard command.action == .hide, command.before.window == outgoing,
+                  boundary != "duringHide", boundary != "finalHealth" else { return }
+            let pending = (try? readJournal(profile))?.pending
+            let focusSealed = pending?.entries.contains {
+                $0.action == .focus && $0.before.window == selected && $0.after != nil
+            } == true
+            sealedBeforeRetirement = focusSealed && inputReads.count >= 2 && input == permit
+            #expect(sealedBeforeRetirement)
+            let targetNotCommitted = store.activeGroup(in: fixture.scope) != groups[1].id
+            #expect(targetNotCommitted)
+        }
+        func choose() async throws {
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id, in: fixture.scope,
+                consent: true, preparation: nil, current: { input == permit && !queued },
+                inputChanged: { input != permit && !queued },
+                renewInput: {
+                    guard !queued else { return false }
+                    renewals += 1; permit = input
+                    if boundary == "renewalRace" {
+                        if let sequenceAtRenewal { renewedWithoutRepeatingReads = fixture.sequence == sequenceAtRenewal }
+                        else { sequenceAtRenewal = fixture.sequence; input += 1 }
+                    }
+                    if boundary == "thirdChoiceDuringRenewal" { queued = true; return false }
+                    return true
+                },
+                newerChoice: { queued })
+        }
+        let superseded = boundary == "thirdChoice" || boundary == "thirdChoiceDuringRenewal"
+        if superseded {
+            await #expect(throws: StageSwitchError.superseded) { try await choose() }
+        } else { try await choose() }
+        let newVisibility = fixture.effects.dropFirst(writes).map(\.0)
+        let newFocus = fixture.ordinaryCommands.dropFirst(ordinary).filter { $0.action == .focus && $0.before.window == selected }.count
+        let otherOrdinaryWrites = fixture.ordinaryCommands.dropFirst(ordinary).filter { $0.action != .focus }.count
+        let journal = try readJournal(profile)
+        let retainedSameOwner = controller.session === session && session.owner == owner && !session.isFrozen && fixture.closes == 0
+        let metadataEnded = fixture.metadataActive.isEmpty
+        #expect(injected && retainedSameOwner && metadataEnded && journal.pending == nil)
+        let distinctInputReads = Set(inputReads).count
+        #expect(newFocus == 1 && otherOrdinaryWrites == 0)
+        #expect(inputReads.count >= 2 && distinctInputReads == inputReads.count)
+        #expect(fixture.focus == selected)
+        if superseded {
+            let expectedRenewals = boundary == "thirdChoice" ? 0 : 1
+            #expect(newVisibility == [4] && renewals == expectedRenewals && store.activeGroup(in: fixture.scope) == nil)
+            #expect(!controller.coordinator.requiresRecovery)
+            queued = false; permit = input
+            fixture.beforeRead = nil; fixture.beforeHealth = nil; fixture.beforeWrite = nil
+            try await activate(groups[0], controller, fixture)
+            #expect(store.activeGroup(in: fixture.scope) == groups[0].id && fixture.focus == outgoing)
+        } else {
+            #expect(newVisibility == [4, 3] && store.activeGroup(in: fixture.scope) == groups[1].id)
+            #expect(fixture.windows[selected]?.visibility == .visible && fixture.windows[outgoing]?.visibility == .stageSpace)
+            if boundary == "repeatBeforeHide" { #expect(repeated && renewals == 2 && sealedBeforeRetirement) }
+            if boundary == "renewalRace" { #expect(renewedWithoutRepeatingReads && renewals == 2 && sealedBeforeRetirement) }
+            if boundary == "focusTail" || boundary == "focusPost" { #expect(renewals == 1 && sealedBeforeRetirement) }
+            if boundary == "duringHide" || boundary == "finalHealth" { #expect(renewals == 0) }
+        }
+        fixture.afterOrdinaryWrite = nil; fixture.beforeRead = nil; fixture.afterPrepare = nil
+        fixture.afterVisibilityWrite = nil; fixture.beforeHealth = nil; fixture.beforeWrite = nil
+        try await controller.release()
+        let originalsVisible = fixture.windows.values.allSatisfy { $0.visibility == .visible && $0.hiddenSpaceID == nil }
+        #expect(originalsVisible && fixture.closes == 1)
+    }
+
+    @Test(arguments: ["focusChanged", "frameChanged", "identityChanged", "nativeRejected", "healthFailed", "workerTerminal", "originalIntentLost", "focusDuringFinalHealth"])
+    func selectionInputCannotCertifyAChangedOriginalOrUnknownNativeWrite(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        fixture.automaticLayoutArea = fixture.displayArea
+        fixture.metadataEnabled = true; fixture.activeChannel = true
+        let controller = try await spacesController(profile, store, fixture)
+        for index in [0, 1, 0] { try await activate(groups[index], controller, fixture) }
+        let session = try #require(controller.session), owner = session.owner
+        let selected = groups[1].members[0].windowHint, outgoing = groups[0].members[0].windowHint
+        let writes = fixture.effects.count, ordinary = fixture.ordinaryCommands.count
+        var input = false, injected = false, renewals = 0, inputHealthReads = 0
+        let outsider = try #require(fixture.windows.keys.first { $0.number == 3 })
+        fixture.afterOrdinaryWrite = { command in
+            guard change != "nativeRejected", change != "focusDuringFinalHealth", !injected, command.action == .focus, command.before.window == selected else { return }
+            injected = true; input = true
+            switch change {
+            case "focusChanged": fixture.focus = outgoing
+            case "frameChanged": fixture.windows[outgoing]?.frame.x += 7
+            case "identityChanged":
+                let state = try #require(fixture.windows[outgoing])
+                fixture.windows[outgoing] = .init(window: state.window, lifetime: UUID(), frame: state.frame, visibility: state.visibility)
+            case "workerTerminal": fixture.channelEnded = true
+            default: break
+            }
+            throw StageSwitchError.interrupted
+        }
+        fixture.beforeHealth = {
+            if change == "healthFailed", input { fixture.workerHealthy = false }
+            if change == "focusDuringFinalHealth", input {
+                inputHealthReads += 1
+                if inputHealthReads == 2 { fixture.focus = outsider }
+            }
+        }
+        fixture.visibilityTerminalReply = { op, command, reply in
+            guard change == "nativeRejected" || change == "focusDuringFinalHealth",
+                  op == 3, command.before.window == outgoing else { return reply }
+            injected = true; input = true
+            if change == "focusDuringFinalHealth" { return reply }
+            // The original really moved but the same ticket is not positively
+            // complete. Typing cannot erase or replay this pending native write.
+            return .init(status: 2, flags: 0, intent: command.intent, nativeID: 60)
+        }
+        await #expect(throws: (any Error).self) {
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id, in: fixture.scope,
+                consent: true, preparation: nil, current: { !input },
+                inputChanged: { input && change != "originalIntentLost" },
+                renewInput: { renewals += 1; input = false; return true })
+        }
+        let journal = try readJournal(profile), newVisibility = fixture.effects.dropFirst(writes).map(\.0)
+        let targetCommitted = store.activeGroup(in: fixture.scope) == groups[1].id
+        let noRecoveryWrites = fixture.effects.dropFirst(writes).allSatisfy { $0.0 != 5 }
+        let focusCommands = fixture.ordinaryCommands.dropFirst(ordinary).filter { $0.action == .focus }.count
+        #expect(injected && renewals == 0 && !targetCommitted && noRecoveryWrites && focusCommands == 1)
+        #expect(journal.owner == owner && journal.pending != nil && controller.coordinator.requiresRecovery)
+        let completedHide = change == "nativeRejected" || change == "focusDuringFinalHealth"
+        #expect(newVisibility == (completedHide ? [4, 3] : [4]))
+        if change == "focusChanged" { #expect(journal.pending?.yieldedFocus == outgoing) }
+        if change == "focusDuringFinalHealth" {
+            #expect(inputHealthReads == 2 && fixture.focus == outsider && journal.pending?.yieldedFocus == outsider)
+        }
+        if change == "nativeRejected" {
+            #expect(journal.pending?.entries.last?.after == nil && fixture.windows[outgoing]?.visibility == .stageSpace)
+        }
+    }
+
+    @Test func offeringInputContinuationDoesNotAddReadsOrWritesToAnUninterruptedSelection() async throws {
+        var measurements = [(reads: UInt64, health: Int, visibility: [UInt32], ordinary: [StageWindowAction])]()
+        for offer in [false, true] {
+            let (profile, store, _, fixture, groups) = try setup(2)
+            defer { try? FileManager.default.removeItem(at: profile) }
+            fixture.automaticLayoutArea = fixture.displayArea
+            fixture.metadataEnabled = true; fixture.activeChannel = true
+            let controller = try await spacesController(profile, store, fixture)
+            for index in [0, 1, 0] { try await activate(groups[index], controller, fixture) }
+            let reads = fixture.sequence, health = fixture.healthCalls, writes = fixture.effects.count, ordinary = fixture.ordinaryEffects.count
+            var consultedInput = 0, renewedInput = 0
+            if offer {
+                try await controller.activate(groups[1].id, member: groups[1].members[0].id, in: fixture.scope,
+                    consent: true, preparation: nil, current: { true },
+                    inputChanged: { consultedInput += 1; return false },
+                    renewInput: { renewedInput += 1; return true })
+            } else { try await activate(groups[1], controller, fixture) }
+            measurements.append((fixture.sequence - reads, fixture.healthCalls - health,
+                fixture.effects.dropFirst(writes).map(\.0), Array(fixture.ordinaryEffects.dropFirst(ordinary))))
+            #expect(consultedInput == 0 && renewedInput == 0 && store.activeGroup(in: fixture.scope) == groups[1].id)
+            try await controller.release()
+        }
+        #expect(measurements[0].reads == measurements[1].reads)
+        #expect(measurements[0].health == measurements[1].health)
+        #expect(measurements[0].visibility == measurements[1].visibility)
+        #expect(measurements[0].ordinary == measurements[1].ordinary)
     }
 
     @Test func supersededSpacesMemberFocusCanHandItsActiveFlagChangeToTheExactNextClick() async throws {

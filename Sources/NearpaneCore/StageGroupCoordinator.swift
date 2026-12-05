@@ -832,6 +832,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                   resumingFrom: StageWindowSample? = nil,
                   onRetiredMemberFocus: (@MainActor (StageGroupDirectory.Group) -> Void)? = nil,
                   current: @escaping @MainActor () -> Bool = { true },
+                  inputChanged: @escaping @MainActor () -> Bool = { false },
+                  renewInput: @MainActor () -> Bool = { false },
                   newerChoice: @MainActor () -> Bool = { false }) async throws {
         var entryStep = "entry", reachedBackend = false
         defer {
@@ -1018,6 +1020,20 @@ public enum StageSwitchError: LocalizedError, Equatable {
             }
         }
         var last = first
+        var inputRetirementOnly = false
+        var unsubmittedInputCommand: StageWindowCommand?
+        func inputSettlementAvailable() -> Bool {
+            ownsScope && mechanism == .stageSpace && automaticLayout == nil && target.needsAutomaticLayout != true &&
+                epoch == token && !Task.isCancelled && session.engineOwner == owner &&
+                session.qualifiedHiddenState == mechanism && ledger.owner == owner &&
+                (session as? StageEngineSession)?.hasActiveSpacesChannel == true &&
+                (session as? StageEngineSession)?.minimizationPending() == false
+        }
+        func requireReadOnlySelection() throws {
+            guard inputSettlementAvailable() else { throw StageSwitchError.interrupted }
+            if newerChoice() { throw StageSwitchError.superseded }
+            guard current() || inputChanged() else { throw StageSwitchError.interrupted }
+        }
         // Local to this activation: its entry health has passed above. If an
         // ordinary visibility writer omits the intermediate full-slot census,
         // finish that census before committing or handing off its proven prefix.
@@ -1092,7 +1108,12 @@ public enum StageSwitchError: LocalizedError, Equatable {
             }
         }
         func verifySelection(reusing confirmations: SelectionConfirmations? = nil,
+                             completingAfterInput: Bool = false,
                              finalRead: (@MainActor (StageWindowSample?) -> StageFinalMinimizationRead?)? = nil) async throws {
+            func requireCompletionIntent() throws {
+                if completingAfterInput { try requireReadOnlySelection() }
+                else { try requireCurrentIntent() }
+            }
             let sealedJournal = bytes, sealedDirectory = store.directory
             let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
             var confirmation = 0, evaluatedCount = 0, evaluated = [String]()
@@ -1160,7 +1181,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
             var completedWithPostWritePair = false
             var retainedMinimizationHandoff: StageFinalMinimizationRead?
             for index in 0..<3 {
-                try requireCurrentIntent()
+                try requireCompletionIntent()
                 let next: StageWindowSample
                 if let confirmations, index < 2 {
                     // Both samples were independently read after this exact
@@ -1186,7 +1207,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     next = try await read(within: confirmations?.metadata)
                     if confirmations != nil, index == 2 { _ = finalRead?(next) }
                 }
-                try requireCurrentIntent()
+                try requireCompletionIntent()
                 if finalRead != nil, confirmations != nil, index == 2 {
                     // The caller still holds the exact HIDE scope. A complete
                     // minimize sample must reach its read-only proof before we
@@ -1278,9 +1299,22 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         "owned": ledger.owned.count])
                     throw StageSwitchError.superseded
                 }
-                try requireCurrentIntent()
+                try requireCompletionIntent()
                 guard session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
                       directory.hasSameWindowGroups(as: store.directory, in: scope) else { throw StageSwitchError.interrupted }
+            }
+            if completingAfterInput {
+                // Input can legitimately change during the final health await.
+                // Re-observe the actual group afterwards; do not lend an old HID
+                // permit or its earlier samples to the read-only commit.
+                let confirmed = last
+                let final = try await read()
+                try requireReadOnlySelection()
+                try requireFocus(final, preferred.windowHint)
+                guard final.windows == confirmed.windows, final.foreignFocusScope == nil,
+                      expectedStack.map({ final.frontToBack.filter(targets.contains) == $0 }) != false
+                else { throw StageSwitchError.interrupted }
+                last = final
             }
             if completedWithPostWritePair, let confirmations {
                 // Health is the only remaining suspension after the confirmed
@@ -1451,8 +1485,9 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 "completedInterruptedHide": completing != nil, "layoutRebased": observed.workArea != first.workArea])
             throw StageSelectionYieldedToMinimization(intent: minimized)
         }
-        func commitSelection() throws {
-            try requireCurrentIntent()
+        func commitSelection(completingAfterInput: Bool = false) throws {
+            if completingAfterInput { try requireReadOnlySelection() }
+            else { try requireCurrentIntent() }
             for member in activeMembers {
                 guard let state = last.windows[member.windowHint], state.visibility == .visible,
                       let actual = StageGroupWindow.relativeFrame(state.frame, in: last.workArea) else {
@@ -1496,6 +1531,9 @@ public enum StageSwitchError: LocalizedError, Equatable {
         }
         @MainActor func perform(_ action: StageWindowAction, id: NativeSpaceWindow,
                      check: (StageWindowState, StageWindowSample) -> Bool) async throws {
+            // Once the user is using the selected group, only positively proved
+            // outgoing retirement may continue. Never replay focus or placement.
+            guard !inputRetirementOnly || action == .hide else { throw StageSwitchError.interrupted }
             try requireCurrentIntent()
             let primitive = UUID(), primitiveInput = WindowSelectionInput.counters()
             guard let before = last.windows[id], let member = members.first(where: { $0.windowHint == id }),
@@ -1574,6 +1612,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         try await session.dispatch(command)
                     }
                 }
+                catch let proof as InputInterruptedBeforeStageWrite {
+                    guard proof.owner == owner, proof.command == command else { throw StageSwitchError.ownership }
+                    unsubmittedInputCommand = command
+                    throw StageSwitchError.interrupted
+                }
                 catch let proof as SupersededBeforeStageWrite {
                     func canWithdraw() -> Bool {
                         guard session is StageEngineSession, proof.owner == owner, proof.command == command,
@@ -1637,9 +1680,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 var firstAfter: StageWindowState?
                 var firstPost: StageWindowSample?
                 func requireSettlingIntent() throws {
-                    // An already-sent primitive must settle before yielding to a
-                    // newer card. Other lost input and cancellation still stop it.
-                    guard epoch == token, !Task.isCancelled, current() || newerChoice() else { throw StageSwitchError.interrupted }
+                    // Settle a real receipt before handling either a newer card
+                    // or input in the selected window. Neither admits another write.
+                    guard epoch == token, !Task.isCancelled,
+                          current() || newerChoice() || (inputSettlementAvailable() && inputChanged())
+                    else { throw StageSwitchError.interrupted }
                 }
                 func finishesPhysicalSelection(_ sample: StageWindowSample) -> Bool {
                     let hidden = Set(ledger.owned.filter { $0.scope == scope }.map { $0.hidden.window }).union([id])
@@ -1888,6 +1933,126 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 try await engine.withMetadataReadScope(purpose: action == .hide ? .hide : .show) { try await performObserved(within: $0) }
             } else { try await performObserved(within: nil) }
         }
+        func finishAfterSelectionInput() async throws {
+            guard inputSettlementAvailable(), inputChanged(), !newerChoice() else { throw StageSwitchError.interrupted }
+            while true {
+                guard inputSettlementAvailable(), !journalCommitUnconfirmed, (ledger.releases ?? []).isEmpty,
+                      let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                      !pending.verifiedDirectoryCommit, pending.target == group, pending.preferred == preferred.windowHint,
+                      pending.yieldedFocus == nil, pending.focusAtCancellation == nil, pending.focusAtSurfaceInterruption == nil,
+                      !pending.entries.isEmpty, pending.entries.allSatisfy({ entry in
+                          guard entry.intent != nil, entry.undoIntent == nil, entry.undoBefore == nil,
+                                entry.measuredReturnIntent == nil, entry.guardianPending == nil else { return false }
+                          switch entry.action { case .hide, .show, .focus: return true; case .place: return false }
+                      }) else { throw StageSwitchError.recoveryRequired }
+
+                guard let sealedJournal = bytes else { throw StageSwitchError.recoveryRequired }
+                var expected = Dictionary(uniqueKeysWithValues: pending.before.map { ($0.window, $0) })
+                var unfinishedFocus: Int?, unsubmitted: Int?
+                for (index, entry) in pending.entries.enumerated() {
+                    if let after = entry.after { expected[entry.before.window] = after; continue }
+                    guard index == pending.entries.count - 1 else { throw StageSwitchError.recoveryRequired }
+                    if entry.action == .focus, entry.before.window == preferred.windowHint {
+                        unfinishedFocus = index
+                    } else if let command = unsubmittedInputCommand,
+                              command.intent == entry.intent, command.action == entry.action,
+                              command.before == entry.before, command.group == entry.group, command.member == entry.member,
+                              command.scope == scope, command.generation == first.generation, command.nativeID == first.nativeID {
+                        // Only the original session's positive before-writer receipt
+                        // can withdraw an unsealed Space command. Unknown or failed
+                        // native tickets retain their recovery obligation.
+                        unsubmitted = index
+                    } else { throw StageSwitchError.recoveryRequired }
+                }
+                func targetIsUsable(_ sample: StageWindowSample) -> Bool {
+                    sample.focus == preferred.windowHint && sample.foreignFocusScope == nil &&
+                        expectedStack.map({ sample.frontToBack.filter(targets.contains) == $0 }) != false &&
+                        activeMembers.allSatisfy { member in
+                            guard let state = sample.windows[member.windowHint], state.visibility == .visible,
+                                  state.hiddenSpaceID == nil else { return false }
+                            return targetLayouts[member.id].map { matches(state.frame, absolute($0, work: first.workArea)) } ?? true
+                        }
+                }
+                for _ in 0..<2 {
+                    let observed = try await read()
+                    guard inputSettlementAvailable(), current() || inputChanged() || newerChoice(),
+                          bytes == sealedJournal, ledger.pending?.intent == pending.intent else { throw StageSwitchError.recoveryRequired }
+                    try requireFocus(observed, preferred.windowHint)
+                    guard observed.windows == expected, targetIsUsable(observed) else { throw StageSwitchError.recoveryRequired }
+                    last = observed
+                }
+                // HEALTH must prove that a native command left no pending target,
+                // failed slot or other unresolved worker obligation.
+                try await session.checkHealth()
+                guard inputSettlementAvailable(), current() || inputChanged() || newerChoice(),
+                      bytes == sealedJournal, ledger.pending?.intent == pending.intent else { throw StageSwitchError.recoveryRequired }
+                try verifyJournal()
+                try store.verifyPersistedDirectory()
+                if let unfinishedFocus {
+                    // The ordinary writer may have focused successfully before
+                    // noticing the new key. Seal only these two actual whole reads.
+                    try update { $0.pending?.entries[unfinishedFocus].after = last.windows[preferred.windowHint] }
+                } else if let unsubmitted {
+                    guard unsubmitted == pending.entries.count - 1 else { throw StageSwitchError.recoveryRequired }
+                    try update { _ = $0.pending?.entries.popLast() }
+                }
+                unsubmittedInputCommand = nil
+                inputRetirementOnly = true
+                StageEngineLifecycleTrace.record("selection-input-prefix-confirmed", [
+                    "intent": intent.uuidString, "group": group.uuidString, "sequence": last.sequence,
+                    "owned": ledger.owned.count, "focus": preferred.windowHint.number])
+                if newerChoice() { throw StageSwitchError.superseded }
+                try requireReadOnlySelection()
+
+                let remaining = members.filter { !targets.contains($0.windowHint) && last.windows[$0.windowHint]?.visibility == .visible }
+                if remaining.isEmpty {
+                    try await verifySelection(completingAfterInput: true)
+                    try commitSelection(completingAfterInput: true)
+                    return
+                }
+                // Continuous typing suspends this same job without repeated AX,
+                // inventory or HEALTH polling. A real newer choice takes the
+                // existing superseded-prefix route at the next wake.
+                var input = WindowSelectionInput.counters()
+                while true {
+                    try requireReadOnlySelection()
+                    try await Task.sleep(nanoseconds: 80_000_000)
+                    try requireReadOnlySelection()
+                    let next = WindowSelectionInput.counters()
+                    if next == input {
+                        if renewInput(), current() { break }
+                        // A key may arrive during renewal itself. Keep the same
+                        // sealed prefix waiting; that race is not an owner failure.
+                        try requireReadOnlySelection()
+                        guard inputChanged() else { throw StageSwitchError.interrupted }
+                    }
+                    input = WindowSelectionInput.counters()
+                }
+                do {
+                    for member in remaining {
+                        guard let observed = last.windows[member.windowHint], observed.visibility == .visible,
+                              !ledger.owned.contains(where: { $0.scope == scope && $0.hidden.window == member.windowHint }),
+                              let layout = StageGroupWindow.relativeFrame(observed.frame, in: first.workArea)
+                        else { throw StageSwitchError.interrupted }
+                        verifiedLayouts[member.id] = layout
+                        // A new metadata scope and the unchanged original preflight
+                        // authorize each remaining write under the renewed input.
+                        try await perform(.hide, id: member.windowHint) { value, _ in
+                            value.visibility == .stageSpace && (value.hiddenSpaceID ?? 0) > 0 && value.hiddenSpaceID != first.nativeID
+                        }
+                        if selectionCommitted { return }
+                    }
+                    try await verifySelection(completingAfterInput: true)
+                    try commitSelection(completingAfterInput: true)
+                    return
+                } catch {
+                    guard (error as? StageSwitchError) == .interrupted,
+                          inputSettlementAvailable(), inputChanged(), !newerChoice() else { throw error }
+                    // If another key revoked a genuinely new write permit, prove
+                    // the now-real prefix again before waiting; never replay it.
+                }
+            }
+        }
         do {
             // A desktop with only the outgoing group must keep a real work window visible. Reveal
             // verified incoming members first, while the outgoing group can still receive the keyboard.
@@ -1946,7 +2111,12 @@ public enum StageSwitchError: LocalizedError, Equatable {
             try await verifySelection()
             try commitSelection()
         } catch {
-            if error is StageSelectionYieldedToMinimization { throw error }
+            var failure = error
+            if (error as? StageSwitchError) == .interrupted, inputSettlementAvailable(), inputChanged() {
+                do { try await finishAfterSelectionInput(); return }
+                catch { failure = error }
+            }
+            if failure is StageSelectionYieldedToMinimization { throw failure }
             guard !journalCommitUnconfirmed else { throw StageSwitchError.recoveryRequired }
             if !minimizationTransitionAttempted, let engine = session as? StageEngineSession, owner?.backend == .spaces,
                let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
@@ -1958,7 +2128,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 try await yieldToObservedMinimization(minimized, baseline: last)
             }
             if ledger.pending?.entries.isEmpty == true { try update { $0.pending = nil } }
-            else if (error as? StageSwitchError) == .superseded, let pending = ledger.pending {
+            else if (failure as? StageSwitchError) == .superseded, let pending = ledger.pending {
                 // Keep the same executor and its sealed leases. Only retire a fully observed prefix.
                 guard pending.intent == intent, !pending.verifiedDirectoryCommit,
                       pending.entries.allSatisfy({ $0.after != nil && $0.guardianPending != true && $0.undoIntent == nil }),
@@ -1976,7 +2146,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                           session.qualifiedHiddenState == mechanism else { throw StageSwitchError.recoveryRequired }
                 }
                 try retireObservedPrefix(pending)
-            } else if (error as? StageSwitchError) == .interrupted, Task.isCancelled,
+            } else if (failure as? StageSwitchError) == .interrupted, Task.isCancelled,
                       epoch == token, current(), let owner, owner.backend == .spaces,
                       session.engineOwner == owner, let pending = ledger.pending,
                       pending.intent == intent, pending.owner == owner, !pending.verifiedDirectoryCommit,
@@ -1998,7 +2168,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 // A revoked generation or a may-have-issued entry cannot be rolled back by inference.
                 _ = try? await compensate(session, token: token, current: current)
             }
-            throw error
+            throw failure
         }
     }
 

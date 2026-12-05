@@ -352,6 +352,16 @@ struct SupersededBeforeStageWrite: Error {
     }
 }
 
+/// The same selection lost its original input before entering this writer.
+/// Unlike a superseding card, it may continue only after actual prefix settlement.
+struct InputInterruptedBeforeStageWrite: Error {
+    let owner: StageEngineOwner
+    let command: StageWindowCommand
+    fileprivate init(owner: StageEngineOwner, command: StageWindowCommand) {
+        self.owner = owner; self.command = command
+    }
+}
+
 /// The original ordinary writer stopped before entering its first AX primitive.
 /// This is not a supersession permit: only the live session may combine it with
 /// an exact queued successor and the coordinator's existing physical settlement.
@@ -451,6 +461,7 @@ package struct PreparedStageActivation {
     private var visibleRegistrations = [NativeSpaceWindow: VisibleRegistration]()
     var intentIsCurrent: @MainActor () -> Bool = { false }
     fileprivate var newerSelectionWaiting: @MainActor () -> Bool = { false }
+    fileprivate var selectionInputChanged: @MainActor () -> Bool = { false }
     var canAttemptRelease: Bool { !closed && witness.permits(owner, restoring: true) }
     public var qualifiedHiddenState: StageWindowState.Visibility? {
         guard !closed, !frozen, witness.permits(owner, restoring: false) else { return nil }
@@ -908,7 +919,15 @@ package struct PreparedStageActivation {
                       minimizationIsCurrent(retirement.intent), mayManage(sibling.state),
                       !newerSelectionWaiting() else { return false }
             }
-            let ownsIntent = intentIsCurrent() || (settling && newerSelectionWaiting())
+            // An already-submitted ordinary visibility command retains its real
+            // terminal/readback obligation when the user begins using the target.
+            // This grants no next write and never applies to minimize or recovery.
+            let currentIntent = intentIsCurrent()
+            let inputSettlement = settling && !currentIntent && owner.backend == .spaces && !recovering && !c.restoring &&
+                c.minimizationOrigin == nil && c.minimizationSibling == nil && !minimizationPending() &&
+                ((c.action == .hide && c.before.visibility == .visible) ||
+                 (c.action == .show && c.before.visibility == .stageSpace)) && selectionInputChanged()
+            let ownsIntent = currentIntent || (settling && newerSelectionWaiting()) || inputSettlement
             return !closed && (settling || focusInputCurrent()) && mayManage(c.before) &&
             (settling || c.restoring || !minimizationPending() ||
                 (c.action == .hide && c.before.visibility == .minimized)) &&
@@ -918,6 +937,10 @@ package struct PreparedStageActivation {
         // Once handed off, even a superseding click must settle the actual command.
         func requireUnsentIntent() throws {
             if eligible() { return }
+            if !c.restoring, !Task.isCancelled, !recovering, owner.backend == .spaces,
+               selectionInputChanged(), !newerSelectionWaiting(), eligible(settling: true) {
+                throw InputInterruptedBeforeStageWrite(owner: owner, command: c)
+            }
             guard !c.restoring, !Task.isCancelled, newerSelectionWaiting(), eligible(settling: true)
             else { throw StageSwitchError.interrupted }
             throw SupersededBeforeStageWrite(owner: owner, command: c)
@@ -1472,17 +1495,30 @@ package struct PreparedStageActivation {
                          onRetiredMemberFocus: (@MainActor (StageGroupDirectory.Group) -> Void)? = nil,
                          onActivityWithdrawal: (@MainActor (UUID) -> Void)? = nil,
                          current: @escaping @MainActor () -> Bool,
+                         inputChanged: @escaping @MainActor () -> Bool = { false },
+                         renewInput: @escaping @MainActor () -> Bool = { false },
                          newerChoice: @escaping @MainActor () -> Bool = { false }) async throws {
         guard !busy, !releaseRequested else { throw StageSwitchError.busy }
         guard let session, session.qualifiedHiddenState != nil, current() else { throw StageSwitchError.unavailable }
         let token = revision; busy = true; session.intentIsCurrent = current
         session.newerSelectionWaiting = { self.revision == token && !Task.isCancelled && newerChoice() }
-        defer { busy = false; session.intentIsCurrent = { false }; session.newerSelectionWaiting = { false } }
+        session.selectionInputChanged = {
+            self.revision == token && !Task.isCancelled && !newerChoice() && inputChanged()
+        }
+        defer {
+            busy = false; session.intentIsCurrent = { false }
+            session.newerSelectionWaiting = { false }; session.selectionInputChanged = { false }
+        }
         do {
             try await coordinator.activate(group, member: member, in: scope, consent: consent, session: session,
                                           preparation: preparation, resumingFrom: resumingFrom,
-                                          onRetiredMemberFocus: onRetiredMemberFocus, current: { token == self.revision && current() }, newerChoice: session.newerSelectionWaiting)
-            guard token == revision, current() else { throw StageSwitchError.interrupted }
+                                          onRetiredMemberFocus: onRetiredMemberFocus, current: { token == self.revision && current() },
+                                          inputChanged: session.selectionInputChanged, renewInput: {
+                                              token == self.revision && !Task.isCancelled && !newerChoice() && renewInput()
+                                          }, newerChoice: session.newerSelectionWaiting)
+            // Completion has no remaining window write. Input immediately after
+            // the final actual group proof must not turn success into a release.
+            guard token == revision, current() || session.selectionInputChanged() else { throw StageSwitchError.interrupted }
         } catch {
             if session.qualifiedHiddenState == nil || coordinator.requiresRecovery {
                 if let notify = onActivityWithdrawal, error as? StageSwitchError == .unavailable,

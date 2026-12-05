@@ -407,7 +407,7 @@ struct DesktopSurface: View {
         let description = pictures.isEmpty ? "暂无历史画面" : "历史画面 " + String(pictures.count) + "/" + String(held.count)
         func restore(_ member: StageGroupDeparture.Stamp?) {
             guard canNavigate else { return }
-            let input = NativeSelectionPermit.inputCounters()
+            var input = NativeSelectionPermit.inputCounters()
             let epoch = navigation.ownershipEpoch
             let returned = feed.stageEngine.selectionForReturn(held, member: member, in: feed)
             let feedback = selectionFeedback.begin(group: held.id)
@@ -420,6 +420,11 @@ struct DesktopSurface: View {
                     initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) }) { return }
                 try await feed.stageEngine.chooseHeld(held, member: member, in:feed, selectionToken: token, current:{
                     canNavigate && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
+                }, inputChanged: {
+                    canNavigate && navigation.isCurrent(token) && input != NativeSelectionPermit.inputCounters()
+                }, renewInput: {
+                    guard canNavigate, navigation.isCurrent(token) else { return false }
+                    input = NativeSelectionPermit.inputCounters(); return true
                 }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
                     initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) })
             }
@@ -514,7 +519,8 @@ struct DesktopSurface: View {
             // The current card can outlive its ordinary appearance while the
             // preceding switch seals its final confirmations. Queue the exact
             // original member; the held route supplies all fresh authority.
-            let input = NativeSelectionPermit.inputCounters(), epoch = navigation.ownershipEpoch
+            var input = NativeSelectionPermit.inputCounters()
+            let epoch = navigation.ownershipEpoch
             IndependentStageTrace.record("owned-member-selection-queued", ["window": member.key.number,
                 "group": captured.group.uuidString, "member": captured.member.uuidString, "hostRevision": captured.revision])
             let feedback = selectionFeedback.begin(group: captured.group)
@@ -528,6 +534,11 @@ struct DesktopSurface: View {
                 guard let owned else { throw StageSwitchError.interrupted }
                 try await feed.stageEngine.chooseOwnedMember(owned, in: feed, selectionToken: token, current: {
                     canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
+                }, inputChanged: {
+                    canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() != input
+                }, renewInput: {
+                    guard canNavigate, navigation.isCurrent(token) else { return false }
+                    input = NativeSelectionPermit.inputCounters(); return true
                 }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
                     initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) })
             }
@@ -547,7 +558,7 @@ struct DesktopSurface: View {
             selectWindow(target,snapshot:snapshot,lifetime:lifetime,member:member,group:group)
             return
         }
-        let input = NativeSelectionPermit.inputCounters()
+        var input = NativeSelectionPermit.inputCounters()
         let epoch = navigation.ownershipEpoch
         let feedback = selectionFeedback.begin(group: group)
         navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
@@ -561,7 +572,7 @@ struct DesktopSurface: View {
             if intent == .member, let refreshed = feed.stageEngine.takeRetiredFocusGroup(for: token, original: requested,
                 member: member, appearance: lifetime, in: feed) { intended = refreshed } else { intended = requested }
             var prepared = false
-            @MainActor func rejection() -> String? {
+            @MainActor func rejection(ignoringInput: Bool = false) -> String? {
                 guard canNavigate else { return "navigationUnavailable" }
                 guard navigation.isCurrent(token) else { return "superseded" }
                 if prepared {
@@ -569,7 +580,7 @@ struct DesktopSurface: View {
                 } else if !feed.stillIntendsGroup(member, group: intended, appearance: lifetime) {
                     return "originalGroupIntentChanged"
                 }
-                guard NativeSelectionPermit.inputCounters() == input else { return "newHardwareInput" }
+                guard ignoringInput || NativeSelectionPermit.inputCounters() == input else { return "newHardwareInput" }
                 return nil
             }
             let valid: @MainActor () -> Bool = { rejection() == nil }
@@ -609,7 +620,11 @@ struct DesktopSurface: View {
             prepared = true
             IndependentStageTrace.record("group-job-fresh", ["window": member.key.number, "revision": fresh.revision])
             let handled = try await feed.stageEngine.groupChoice(group,member:member,selection:intent,in:feed,snapshot:fresh,current:valid,
-                successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil })
+                inputChanged: { rejection(ignoringInput: true) == nil && NativeSelectionPermit.inputCounters() != input },
+                renewInput: {
+                    guard rejection(ignoringInput: true) == nil else { return false }
+                    input = NativeSelectionPermit.inputCounters(); return true
+                }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil })
             IndependentStageTrace.record("group-job-result", ["window": member.key.number, "handled": handled])
             guard handled else { throw StageSwitchError.unavailable }
         }
