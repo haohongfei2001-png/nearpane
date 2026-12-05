@@ -9,14 +9,15 @@ import Testing
     private let target = NativeSpaceWindow(pid: 614, birth: 3400, number: 80)
 
     private func window(number: UInt32 = 80, pid: Int32 = 614, birth: UInt64? = 3400,
-                        display: String? = nil, rank: Int = 0,
+                        display: String? = nil, rank: Int = 0, ordinaryHome: String? = "4",
                         membership: WindowMembership = .known(recordIDs: ["4"]),
                         visible: Bool = true, frame: SurfaceRect = .init(x: 20, y: 20, width: 300, height: 200)) -> WindowObservation {
         .init(id: "\(pid)/\(birth ?? 0)/\(number)", displayID: display ?? fixture.display, bounds: frame,
             membership: membership, confidence: .unknown,
             metadata: .init(number: number, pid: pid, launchMicroseconds: birth, element: nil,
                 globalFrame: frame, frontToBack: rank, minimized: nil, fullScreen: nil,
-                isOnscreen: visible, onActiveDesktop: true, overviewSpaceID: "4", overviewOrdinaryRole: nil))
+                isOnscreen: visible, onActiveDesktop: ordinaryHome == nil ? nil : true,
+                overviewSpaceID: ordinaryHome, overviewOrdinaryRole: nil))
     }
 
     @Test(arguments: ["none", "stableWatch", "created", "startingWatch", "changedSource"])
@@ -31,10 +32,11 @@ import Testing
 
     @Test func aPrivateRequestCoversKnownSameOwnerRowsWithoutAdmittingTheBystander() throws {
         let sibling = NativeSpaceWindow(pid: 614, birth: 3400, number: 81)
-        let temporary = window(number: 146606, pid: 702, birth: 1794786957628325, rank: 2, membership: .unknown,
+        let temporary = window(number: 146606, pid: 702, birth: 1794786957628325, rank: 2, ordinaryHome: nil, membership: .unknown,
                                frame: .init(x: 516, y: 339, width: 66, height: 20))
         let first = fixture.snapshot([window(), window(number: 81, rank: 1), temporary])
         let last = fixture.snapshot([window(), window(number: 81, rank: 1)])
+        try #require(first.isStructurallyValid && last.isStructurallyValid)
         let opening = StageWindowEngineWitness.boundDirectoryWindows(after: first, retained: [target], required: [target])
         let closing = StageWindowEngineWitness.boundDirectoryWindows(after: last, retained: [target], required: [target])
         #expect(opening == [target, sibling] && closing == opening)
