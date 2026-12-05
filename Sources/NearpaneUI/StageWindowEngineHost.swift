@@ -1316,6 +1316,17 @@ import NearpaneOrdinaryWindowRuntime
                           let stable = feed.groupWindow(member, in: second), stable.lifetime == grouped.lifetime,
                           let confirmed = try measure(grouped.identity, home), confirmed.focus == grouped.identity,
                           confirmed.onscreen, !confirmed.minimized, confirmed.frame == physical.frame else { continue }
+                    guard current() else { return }
+                    // The original split has positively ended before this
+                    // ordinary selection. Consume its home-only admission now:
+                    // resuming another focused group can legitimately HIDE the
+                    // old menu source. A new native handoff creates a new hold
+                    // and still revokes this task through the current checks.
+                    if let ended = self.nativeSplitMenus.removeValue(forKey: scope) {
+                        self.traceLifecycle("native-split-resume-admitted", fields: [
+                            "original": Self.traceKey(ended.menu.key), "focused": Self.traceKey(member.key),
+                            "scope": scope.display.uuidString])
+                    }
                     do {
                         _ = try await self.groupChoice(group.id, member: member, selection: .member, in: feed,
                             snapshot: second, current: current,
