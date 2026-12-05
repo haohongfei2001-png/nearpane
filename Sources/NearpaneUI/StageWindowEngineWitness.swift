@@ -2658,6 +2658,7 @@ import NearpaneOrdinaryWindowRuntime
             "sharedOpeningDirectory": sharedOpening != nil,
             "inheritedOpeningDirectory": sharedOpening != nil && boundary?.inheritedMetadata != nil,
             "preparedInitialDirectory": preparedOpening != nil,
+            "boundDirectory": boundClosing != nil,
             "bindingMS": (bindingsReady - directoryReady) * 1000,
             "physicalWindowsMS": (physicalReady - bindingsReady) * 1000,
             "closingDirectoryMS": (ProcessInfo.processInfo.systemUptime - physicalReady) * 1000])
