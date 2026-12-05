@@ -8,7 +8,7 @@ public enum PublicReleasePreset {
 
     // The release tooling reads the same reviewed literals when freezing a candidate.
     static let currentVersion = "0.0.5"
-    static let currentBuild = 122
+    static let currentBuild = 123
     public static let r4Build = 121
     public static let r4Version = "0.1.0"
 

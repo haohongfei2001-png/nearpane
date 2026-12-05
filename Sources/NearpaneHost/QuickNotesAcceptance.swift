@@ -68,6 +68,13 @@ import NearpaneUI
                 "A fresh Host process reproduced notebook identity, day order, block identity, original placement, body, task state and completion time.")
         }
 
+        func activateForReadback() throws {
+            try check("explicit-notebook-activation", modules.quickNotesActivate(),
+                "Opening the notebook commits recovery deferred while the module was inactive.")
+            try check("activated-recovery-committed", state().readable && !state().hasUnsavedChanges,
+                "Explicit activation completes the recovered journal snapshot without leaving dirty state.")
+        }
+
         switch mode {
         case "ui":
             _ = host // The app lifecycle starts the Host before this native acceptance hook.
@@ -149,6 +156,7 @@ import NearpaneUI
             return
 
         case "readback":
+            try activateForReadback()
             try compareExpected()
             try check("normal-restart", state().readable && !state().hasUnsavedChanges,
                 "The notebook opens after the production termination path.")
@@ -205,6 +213,7 @@ import NearpaneUI
             try await Task.sleep(for: .seconds(3_600))
 
         case "crash-readback":
+            try activateForReadback()
             try compareExpected()
             try check("sigkill-recovery", state().readable && !state().hasUnsavedChanges,
                 "The next process replayed the journal and compacted a new primary snapshot.")
