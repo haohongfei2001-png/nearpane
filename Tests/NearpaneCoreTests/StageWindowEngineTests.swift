@@ -1037,7 +1037,8 @@ import Testing
     }
 
     private func idleMinimizationRevalidation(_ group: StageGroupDirectory.Group, store: StageGroupStore,
-        fixture: EngineFixture, session: StageEngineSession) async throws -> StageMinimizationRevalidation {
+        fixture: EngineFixture, session: StageEngineSession,
+        observedSingleton: Bool = false) async throws -> StageMinimizationRevalidation {
         var layouts = [UUID: SurfaceRect]()
         for member in store.groups(in: fixture.scope).flatMap(\.members) {
             let state = try #require(fixture.windows[member.windowHint])
@@ -1049,11 +1050,17 @@ import Testing
         let baseline = try await session.read(fixture.scope)
         let state = try #require(baseline.windows[member.windowHint])
         #expect(state.visibility == .visible && baseline.focus == state.window)
-        let intent = StageWindowMinimization(event: UUID(), window: state.window, lifetime: state.lifetime)
+        let intent = observedSingleton ?
+            StageWindowMinimization(event: UUID(), window: state.window, lifetime: state.lifetime, idleSibling: nil) :
+            StageWindowMinimization(event: UUID(), window: state.window, lifetime: state.lifetime)
         session.minimizationPending = { true }
         session.minimizationIsCurrent = { $0 == intent }
         session.confirmedMinimization = { intent }
         fixture.windows[state.window]?.visibility = .minimized; fixture.focus = nil
+        if observedSingleton {
+            let originalOwner = StageFocuslessApplication(pid: state.window.pid, birth: state.window.birth)
+            fixture.focuslessApplication = originalOwner; fixture.nativeFocusEndpoint = .noFocusedWindow(originalOwner)
+        }
         return .init(intent: intent, baseline: baseline)
     }
 
@@ -4330,6 +4337,52 @@ import Testing
         #expect(fixture.windows == originals && !controller.holdsWindowDispatch)
     }
 
+    @Test(arguments: ["replacement", "other-focus", "unproven-focusless", "different-owner", "contracted-area", "health"])
+    func anObservedIdleSingletonStillRequiresTheOriginalFocuslessOwnerAndCompletePhysicalProof(_ boundary: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let members = Set(groups.flatMap { $0.members.map(\.windowHint) })
+        fixture.windows = fixture.windows.filter { members.contains($0.key) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        fixture.stacking = fixture.windows.keys.sorted { $0.number < $1.number }
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        let transition = try await idleMinimizationRevalidation(groups[0], store: store, fixture: fixture,
+            session: session, observedSingleton: true)
+        let target = transition.intent.window
+        let other = try #require(fixture.windows.keys.first { $0 != target })
+        let journalURL = profile.appendingPathComponent("stage-visibility-v1.json")
+        let before = try Data(contentsOf: journalURL), effects = fixture.effects.count
+        fixture.beforeMinimizationRead = {
+            guard fixture.minimizationReads.count == 1 else { return }
+            switch boundary {
+            case "replacement":
+                let original = try #require(fixture.windows[target])
+                fixture.windows[target] = .init(window: target, lifetime: UUID(), frame: original.frame,
+                    visibility: original.visibility, hiddenSpaceID: original.hiddenSpaceID)
+            case "other-focus": fixture.focus = other
+            case "unproven-focusless": fixture.focuslessApplication = nil
+            case "different-owner": fixture.focuslessApplication = .init(pid: target.pid + 1, birth: target.birth)
+            case "contracted-area": fixture.minimizationArea = .init(width: fixture.displayArea.width - 1, height: fixture.displayArea.height)
+            default: break
+            }
+        }
+        var healthRead = false
+        fixture.beforeHealth = {
+            if boundary == "health" {
+                healthRead = true; fixture.workerHealthy = false
+                #expect(fixture.minimizationReads.count == 2)
+            }
+        }
+        await #expect(throws: StageSwitchError.self) {
+            try await controller.retireMinimized(target, in: fixture.scope, revalidation: transition, current: { true })
+        }
+        #expect(fixture.effects.count == effects && fixture.minimizationCommits == 0)
+        #expect(try Data(contentsOf: journalURL) == before)
+        #expect(healthRead == (boundary == "health"))
+    }
+
     @Test(arguments: ["complete", "context", "scope", "bystander", "area-flap", "health", "commit"])
     func originalMinimizeRetirementRevalidatesTheReversedUsableArea(_ boundary: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
@@ -4852,17 +4905,24 @@ import Testing
         }
     }
 
-    @Test(arguments: ["returned", "heldPeer", "noReceipt", "differentReceiver", "scopeMissing"])
-    func soleOriginalOwnerRequiresItsOwnScopeAndTwoMatchingPostHideReads(_ caseName: String) async throws {
+    @Test(arguments: ["returned", "heldPeer", "noReceipt", "differentReceiver", "scopeMissing"], [false, true])
+    func soleOriginalOwnerRequiresItsOwnScopeAndTwoMatchingPostHideReads(_ caseName: String,
+        observedSingleton: Bool) async throws {
         let (profile, store, _, fixture, groups) = try setup(3)
         defer { try? FileManager.default.removeItem(at: profile) }
+        if observedSingleton {
+            let members = Set(groups.flatMap { $0.members.map(\.windowHint) })
+            fixture.windows = fixture.windows.filter { members.contains($0.key) }
+        }
         let controller = try await spacesController(profile, store, fixture)
         let selectedNumber: UInt32 = caseName == "heldPeer" ? 1 : 3
         let selected = try #require(groups.first { $0.members[0].windowHint.number == selectedNumber })
         try await activate(selected, controller, fixture)
         let session = try #require(controller.session)
         let target = selected.members[0].windowHint, before = try #require(fixture.windows[target])
-        let notice = StageWindowMinimization(event: UUID(), window: target, lifetime: before.lifetime)
+        let transition = observedSingleton ? try await idleMinimizationRevalidation(selected, store: store,
+            fixture: fixture, session: session, observedSingleton: true) : nil
+        let notice = transition?.intent ?? StageWindowMinimization(event: UUID(), window: target, lifetime: before.lifetime)
         let source = StageFocuslessApplication(pid: target.pid, birth: target.birth)
         let finder = StageNativeFocusEndpoint.finderDesktop(pid: 77, birth: 770)
         fixture.metadataEnabled = true
@@ -4889,22 +4949,26 @@ import Testing
         }
         let count = fixture.writeIntents.count
         if caseName == "returned" || caseName == "heldPeer" {
-            try await controller.retireMinimized(target, in: fixture.scope, originalNotice: notice, current: { true })
-            #expect(fixture.minimizationReads.count == 2 && fixture.minimizationCommits == 1)
+            try await controller.retireMinimized(target, in: fixture.scope, revalidation: transition,
+                originalNotice: notice, current: { true })
+            #expect(fixture.minimizationReads.count == (observedSingleton ? 4 : 2))
+            #expect(fixture.minimizationCommits == (observedSingleton ? 2 : 1))
             #expect(fixture.windows[target]?.visibility == .stageSpace && fixture.writeIntents.count == count + 1)
             #expect(try readJournal(profile).pending == nil)
         } else if caseName == "scopeMissing" {
             await #expect(throws: StageSwitchError.minimizationFocusHandoffRequired) {
-                try await controller.retireMinimized(target, in: fixture.scope, originalNotice: notice, current: { true })
+                try await controller.retireMinimized(target, in: fixture.scope, revalidation: transition,
+                    originalNotice: notice, current: { true })
             }
             #expect(try readJournal(profile).pending == nil)
             #expect(fixture.writeIntents.count == count)
         } else {
             await #expect(throws: StageSwitchError.incomplete) {
-                try await controller.retireMinimized(target, in: fixture.scope, originalNotice: notice, current: { true })
+                try await controller.retireMinimized(target, in: fixture.scope, revalidation: transition,
+                    originalNotice: notice, current: { true })
             }
             #expect(try readJournal(profile).pending != nil)
-            #expect(fixture.minimizationCommits == 0)
+            #expect(fixture.minimizationCommits == (observedSingleton ? 1 : 0))
         }
     }
 

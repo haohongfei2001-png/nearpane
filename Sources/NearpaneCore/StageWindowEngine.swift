@@ -164,7 +164,7 @@ public struct StageWindowReturn: Equatable, Sendable {
 /// must prove the complete external change twice before retiring the original.
 public struct StageWindowMinimization: Equatable, Sendable {
     public enum Source: String, Sendable {
-        case axNotice, physicalTransition, idleSibling
+        case axNotice, physicalTransition, idleObservation
         public var usesIdleBaseline: Bool { self != .physicalTransition }
     }
     public let event: UUID, window: NativeSpaceWindow, lifetime: UUID
@@ -174,9 +174,11 @@ public struct StageWindowMinimization: Equatable, Sendable {
         self.event = event; self.window = window; self.lifetime = lifetime; self.source = source
         expectedSibling = nil
     }
-    public init(event: UUID, window: NativeSpaceWindow, lifetime: UUID, idleSibling: NativeSpaceWindow) {
+    /// A directly observed idle transition either hands focus to the original
+    /// sibling or leaves the original owner's sole visible window focusless.
+    public init(event: UUID, window: NativeSpaceWindow, lifetime: UUID, idleSibling: NativeSpaceWindow?) {
         self.event = event; self.window = window; self.lifetime = lifetime
-        source = .idleSibling; expectedSibling = idleSibling
+        source = .idleObservation; expectedSibling = idleSibling
     }
 }
 
@@ -1533,8 +1535,8 @@ package struct PreparedStageActivation {
         return selectRecord(records, environment, unavailable)
     }
     public var canObserve: Bool { !busy && !releaseRequested && session?.qualifiedHiddenState != nil }
-    /// Read the retained original only to yield an existing owner to native full
-    /// screen. An already changed desktop cannot grant ordinary writes here.
+    /// Read the retained original to classify native full screen or minimization.
+    /// An already changed desktop cannot grant ordinary writes here.
     package var canObserveNativeFullScreenHandoff: Bool {
         !busy && !releaseRequested && session?.hasActiveSpacesChannel == true
     }

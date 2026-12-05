@@ -344,14 +344,6 @@ import NearpaneOrdinaryWindowRuntime
             self.navigation = navigation; self.input = input; self.topology = topology
         }
     }
-    private struct IdleSingletonNoticeWait {
-        let id = UUID()
-        let key: DesktopWindowKey, lifetime: UUID, owner: StageEngineOwner, revision: UInt64
-        let navigation: UUID, input: [UInt32], deadline: TimeInterval
-        let original: IndependentStageMinimizeObserver.Original, baseline: StageWindowSample
-        let previous: DesktopDisplayTopology, observed: DesktopDisplayTopology
-    }
-    private var idleNoticeWait: IdleSingletonNoticeWait?
     private var finalMinimizationRead: FinalMinimizationReadContext?
     private var minimizations = [DesktopWindowKey: PendingMinimization]()
     private var minimizationWaiters = [UUID: CheckedContinuation<Void, Never>]()
@@ -447,12 +439,29 @@ import NearpaneOrdinaryWindowRuntime
             coldReturnTask == nil && !coldReturnPending && !resumeEnqueued
     }
 
+    /// Classifying an already held original is read-only. Use the same live
+    /// owner/channel boundary as native full screen, not a new dispatch permit.
+    private func canClassifyIdleMinimization(_ engine: StageWindowEngineController, session: StageEngineSession,
+        granted: Consent, witness: StageWindowEngineWitness) -> Bool {
+        !Task.isCancelled && engine.canObserveNativeFullScreenHandoff &&
+            hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness, allowingRefresh: true) &&
+            witness.canYieldIdleReadToMinimization(owner: session.owner) &&
+            !StageManagerPreference.ownsWindowDispatch && AXIsProcessTrusted() && WindowContentPreview.sessionAvailable()
+    }
+
+    private func minimizationOwnsIdleRead(_ session: StageEngineSession) -> Bool {
+        guard engine?.session === session, session.hasActiveSpacesChannel, minimizations.count == 1,
+              let pending = minimizations.values.first, pending.owner == session.owner,
+              pending.intent.source == .axNotice || pending.confirmed || pending.probePassed else { return false }
+        return minimizationIsCurrent(pending.intent, owner: session.owner, requireConfirmation: false)
+    }
+
     var isVerifyingIdleGroup: Bool { idleVerificationCurrent?() == true }
 
     func retainsIdleOwnerDuringIncompleteCatalog(_ snapshot: DesktopSnapshot) -> Bool {
         let verifying = isVerifyingIdleGroup
         guard snapshot.native?.catalogComplete == false,
-              idleNoticeWait == nil, NativeSidebarNavigation.shared.idleGeneration != nil,
+              NativeSidebarNavigation.shared.idleGeneration != nil,
               let engine, let session = engine.session, let witness, let granted,
               !session.backendFailed,
               hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness,
@@ -473,7 +482,7 @@ import NearpaneOrdinaryWindowRuntime
     func minimizationObserverReadContext(for failed: DesktopSnapshot,
         navigation: NativeSidebarNavigation) -> CurrentDesktopWindows.IdleObserverReadContext? {
         guard failed.native?.catalogComplete == false,
-              let idle = navigation.idleGeneration, idleNoticeWait == nil,
+              let idle = navigation.idleGeneration,
               let engine, let session = engine.session, let witness, let granted,
               minimizations.count == 1, let pending = minimizations.values.first,
               pending.confirmed, pending.retirementCommand == nil, pending.finalRead == nil,
@@ -486,7 +495,7 @@ import NearpaneOrdinaryWindowRuntime
         }
         func current() -> Bool {
             !Task.isCancelled && sameOwner() && navigation.idleGeneration == idle &&
-                navigation.ownershipEpoch == navigationEpoch && self.idleNoticeWait == nil &&
+                navigation.ownershipEpoch == navigationEpoch &&
                 self.minimizeTask != nil && self.heldRefresh == nil && self.minimizations.count == 1 &&
                 !session.isFrozen && !session.backendFailed && session.hasActiveSpacesChannel &&
                 !engine.coordinator.requiresRecovery && engine.coordinator.retainedOwner == owner &&
@@ -515,7 +524,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func idleObserverReadContext(navigation: NativeSidebarNavigation) -> CurrentDesktopWindows.IdleObserverReadContext? {
-        guard idleNoticeWait == nil, let idle = navigation.idleGeneration, let engine, let session = engine.session,
+        guard let idle = navigation.idleGeneration, let engine, let session = engine.session,
               let witness, let granted, session.owner.backend == .spaces else { return nil }
         let token = revision, navigationEpoch = navigation.ownershipEpoch, owner = session.owner
         func sameOwner() -> Bool {
@@ -523,7 +532,7 @@ import NearpaneOrdinaryWindowRuntime
         }
         func current() -> Bool {
             !Task.isCancelled && navigation.idleGeneration == idle && navigation.ownershipEpoch == navigationEpoch &&
-                sameOwner() && self.idleNoticeWait == nil && self.granted == granted &&
+                sameOwner() && self.granted == granted &&
                 self.hasIdleOwner(engine, session: session, granted: granted, witness: witness)
         }
         // Capture alone grants nothing; the feed checks the full current closure
@@ -592,15 +601,6 @@ import NearpaneOrdinaryWindowRuntime
                 current.nativeUUID != nil, current.ordinaryUUID != witness.scope.nativeSpace {
                 systemTakesOver()
             } else { verifyWallpaperReturn() }
-            return
-        }
-        if let wait = idleNoticeWait {
-            guard let snapshot, idleNoticeIsCurrent(wait), let witness,
-                  witness.matchesIdleNoticeEnvironment(snapshot, topology: wait.observed) ||
-                    witness.matchesIdleNoticeEnvironment(snapshot, topology: wait.previous) else {
-                systemTakesOver(source: "idle-singleton-notice-environment-changed")
-                return
-            }
             return
         }
         if let snapshot, minimizations.count == 1, let pending = minimizations.values.first,
@@ -774,11 +774,7 @@ import NearpaneOrdinaryWindowRuntime
                     "readable": current != nil, "previousReadable": self.watchedTopology != nil,
                     "previousTopology": Self.traceTopology(self.watchedTopology),
                     "currentTopology": Self.traceTopology(current)])
-                if let wait = self.idleNoticeWait {
-                    if current != wait.observed || !self.idleNoticeIsCurrent(wait) {
-                        self.systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue)
-                    }
-                } else if !unchanged && !self.holdsMinimizationTopology(current) && !self.holdsFinalMinimizationReadTopology(current)
+                if !unchanged && !self.holdsMinimizationTopology(current) && !self.holdsFinalMinimizationReadTopology(current)
                     && !self.observeIdleMinimization(at: current) {
                     self.systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue)
                 }
@@ -1707,7 +1703,7 @@ import NearpaneOrdinaryWindowRuntime
                 self.witness === witness && engine.canObserve && session.hasActiveSpacesChannel &&
                 !self.releasing && !self.recoveryRequested && !self.terminationOwnsLane && !self.wallpaperPaused &&
                 self.heldRefresh == nil && self.minimizeTask == nil && self.pendingMinimized.isEmpty &&
-                self.idleNoticeWait == nil && self.finalMinimizationRead == nil &&
+                self.finalMinimizationRead == nil &&
                 self.ownedMemberSelectionIsCurrent(stamp, in: feed) &&
                 feed.stillIntendsGroup(member, group: group, appearance: appearance) &&
                 witness.visibleMemberFocusBaseline(stamp.identity, owner: stamp.owner)?.sample.sequence == original.sample.sequence &&
@@ -1781,7 +1777,6 @@ import NearpaneOrdinaryWindowRuntime
                      inputChanged: @escaping @MainActor () -> Bool = { false },
                      renewInput: @escaping @MainActor () -> Bool = { false },
                      successor: @escaping @MainActor () -> UUID? = { nil }) async throws -> Bool {
-        if idleNoticeWait != nil { systemTakesOver(source: "new-selection-during-original-notice") }
         if let old = withdrawnActivity, old.request != NativeSidebarNavigation.shared.lastAcceptedUserRequest {
             if old.sawNativeSpaceChange { resumeScopes.remove(old.scope) }
             withdrawnActivity = nil
@@ -2191,11 +2186,13 @@ import NearpaneOrdinaryWindowRuntime
     /// Finish the already submitted health request before yielding an old idle
     /// lane. The next foreground choice still needs its own complete witness.
     static func checkIdleHealth(in navigation: NativeSidebarNavigation, generation: UUID, epoch: UUID,
+        current: @MainActor () -> Bool = { true },
         check: @MainActor () async throws -> Void) async throws -> Bool {
         // HEALTH failure still invalidates the original backend in its caller.
         // A successful reply cannot keep an old idle lane across a new choice.
+        guard current() else { return false }
         try await check()
-        return !Task.isCancelled && navigation.idleGeneration == generation && navigation.ownershipEpoch == epoch
+        return !Task.isCancelled && navigation.idleGeneration == generation && navigation.ownershipEpoch == epoch && current()
     }
 
     /// A directory miss during a healthy idle read is not an original-window
@@ -2252,7 +2249,7 @@ import NearpaneOrdinaryWindowRuntime
         // refreshHeld already drains pending minimizations before reaching here.
         let hasCreation = witness?.hasObservedArrival == true
         if !hasCreation, let snapshot = feed.managementSnapshot, retainsIdleOwnerDuringIncompleteCatalog(snapshot) { return }
-        guard idleNoticeWait == nil, minimizeTask == nil, pendingMinimized.isEmpty, let witness, heldRefresh == nil, let engine, engine.canObserve, let session = engine.session,
+        guard minimizeTask == nil, pendingMinimized.isEmpty, let witness, heldRefresh == nil, let engine, engine.canObserve, let session = engine.session,
               engine.coordinator.retainedOwner == session.owner,
               hasCreation || ProcessInfo.processInfo.systemUptime - lastVerifiedAt > 0.75 else { return }
         let navigation = NativeSidebarNavigation.shared
@@ -2264,6 +2261,12 @@ import NearpaneOrdinaryWindowRuntime
             defer { idleVerificationCurrent = nil; heldRefresh = nil }
             let originalGrant = self.granted
             var healthConfirmed = false, idleReadSuperseded = false
+            @MainActor func nativeTransitionOwnsRead() -> Bool {
+                !Task.isCancelled && token == self.revision && navigation.ownershipEpoch == navigationEpoch &&
+                    navigation.generation == idle && self.feed === feed && self.engine === engine && engine.session === session &&
+                    self.witness === witness && originalGrant != nil && self.granted == originalGrant &&
+                    self.minimizationOwnsIdleRead(session)
+            }
             @MainActor func consumeArrival() async throws -> Bool {
                 let recorded = try await witness.consumeArrival(in: feed.groups, owner: session.owner) { [weak self] in
                     self?.canObserveArrivals(session, revision: token) == true
@@ -2284,7 +2287,8 @@ import NearpaneOrdinaryWindowRuntime
                 guard navigation.idleGeneration == idle, navigation.ownershipEpoch == navigationEpoch else { return }
                 var beganOrdinaryRead = false
                 do {
-                    guard try await Self.checkIdleHealth(in: navigation, generation: idle, epoch: navigationEpoch, check: {
+                    guard try await Self.checkIdleHealth(in: navigation, generation: idle, epoch: navigationEpoch,
+                        current: { !nativeTransitionOwnsRead() }, check: {
                         try await session.checkHealth()
                         healthConfirmed = true
                     }) else { return }
@@ -2300,7 +2304,7 @@ import NearpaneOrdinaryWindowRuntime
                             navigation.idleGeneration == idle && navigation.ownershipEpoch == navigationEpoch &&
                             self.engine === engine && engine.session === session && session.owner == owner &&
                             self.witness === witness && self.granted == granted && !session.backendFailed &&
-                            self.idleNoticeWait == nil && self.heldRefresh != nil &&
+                            self.heldRefresh != nil &&
                             self.hasRetainedIdleOwner(engine, session: session, granted: granted,
                                 witness: witness, allowingRefresh: true)
                     }
@@ -2323,6 +2327,11 @@ import NearpaneOrdinaryWindowRuntime
                 } catch {
                     let failure = error
                     idleVerificationCurrent = nil
+                    if healthConfirmed, (failure as? StageSwitchError) == .interrupted, nativeTransitionOwnsRead() {
+                        // The real original's transition revoked this read's
+                        // publication. Its own two full proofs still precede retirement.
+                        return
+                    }
                     let interruptedRead = (failure as? StageSwitchError) == .interrupted ||
                         failure is StageWindowEngineWitness.IdleCatalogUnavailable
                     if healthConfirmed, idleReadSuperseded, interruptedRead, !Task.isCancelled,
@@ -2357,10 +2366,9 @@ import NearpaneOrdinaryWindowRuntime
                 await armArrivals(in: feed, revision: token)
             } catch {
                 guard !Task.isCancelled, token == revision else { return }
-                if healthConfirmed, self.engine?.session === session, session.qualifiedHiddenState == .stageSpace,
-                   minimizations.values.contains(where: {
-                    self.minimizationIsCurrent($0.intent, owner: session.owner, requireConfirmation: false)
-                }) { feed.changed(); return }
+                if healthConfirmed, (error as? StageSwitchError) == .interrupted, nativeTransitionOwnsRead() {
+                    feed.changed(); return
+                }
                 freeze()
                 ordinaryContextObserved()
             }
@@ -2427,7 +2435,6 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private func clearMinimizations() {
-        idleNoticeWait = nil
         let finalRead = finalMinimizationRead
         finalMinimizationRead = nil
         finalRead?.observation?.finish()
@@ -2570,86 +2577,65 @@ import NearpaneOrdinaryWindowRuntime
         guard let current, let previous = watchedTopology, current != previous,
               let idle = navigation.idleGeneration, !Task.isCancelled, minimizations.isEmpty,
               finalMinimizationRead == nil, let engine, let session = engine.session, let witness, let granted,
-              session.owner.backend == .spaces, session.qualifiedHiddenState == .stageSpace,
-              hasIdleOwner(engine, session: session, granted: granted, witness: witness),
-              !StageManagerPreference.ownsWindowDispatch,
-              StageWindowEngineWitness.permitsMinimizationTopology(from: previous.displays,
+              canClassifyIdleMinimization(engine, session: session, granted: granted, witness: witness) else { return false }
+        let token = revision, epoch = navigation.ownershipEpoch
+        step = "original-topology"
+        guard StageWindowEngineWitness.permitsMinimizationTopology(from: previous.displays,
                 separateSpaces: previous.separateSpaces, to: current.displays,
                 currentSeparateSpaces: current.separateSpaces) else { return false }
-        step = "original-pair"
+        step = "original-group"
         guard let store = feed?.groups, let groupID = store.activeGroup(in: witness.scope),
               let group = store.groups(in: witness.scope).first(where: { $0.id == groupID }),
               group.verifiedActive == true, group.needsReorganization != true,
               let selected = group.members.first(where: { $0.id == group.selectedMember }) else { return false }
         let window = selected.windowHint
-        if group.members.count == 1 {
-            step = "original-singleton"
-            let key = DesktopWindowKey(pid: window.pid, birth: window.birth, number: window.number)
-            guard let lifetime = granted.lifetimes[window], store.isBound(selected, to: lifetime),
-                  let original = minimizeObserver.original(key) else { return false }
-            step = "singleton-visible-baseline"
-            guard let baseline = witness.visibleMinimizationBaseline(window: window, lifetime: lifetime, owner: session.owner, requiresIdle: true),
-                  baseline.windows.values.filter({ $0.visibility == .visible }).map(\.window) == [window] else { return false }
-            let wait = IdleSingletonNoticeWait(key: key, lifetime: lifetime, owner: session.owner, revision: revision,
-                navigation: idle, input: NativeSelectionPermit.inputCounters(), deadline: ProcessInfo.processInfo.systemUptime + 0.25,
-                original: original, baseline: baseline, previous: previous, observed: current)
-            step = "singleton-minimized-owner-focusless"
-            guard minimizeObserver.readsFocuslessMinimization(original, deadline: wait.deadline) else { return false }
-            step = "singleton-closing-context"
-            guard idleNoticeIsCurrent(wait), (try? DesktopDisplayTopology()) == current else { return false }
-            idleNoticeWait = wait
-            Task { @MainActor [weak self] in
-                let remaining = wait.deadline - ProcessInfo.processInfo.systemUptime
-                if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
-                guard let self, idleNoticeWait?.id == wait.id else { return }
-                systemTakesOver(source: "idle-singleton-original-notice-expired")
-            }
-            traceLifecycle("minimize-idle-singleton-awaits-notice", fields: ["key": Self.traceKey(key),
-                "baselineSequence": baseline.sequence, "deadline": wait.deadline])
-            return true
-        }
-        guard group.members.count == 2, let other = group.members.first(where: { $0.id != selected.id }) else { return false }
-        let sibling = other.windowHint
-        func key(_ window: NativeSpaceWindow) -> DesktopWindowKey {
-            .init(pid: window.pid, birth: window.birth, number: window.number)
-        }
-        guard sibling.pid == window.pid, sibling.birth == window.birth, sibling != window,
-              let lifetime = granted.lifetimes[window], store.isBound(selected, to: lifetime),
-              let otherLifetime = granted.lifetimes[sibling], store.isBound(other, to: otherLifetime),
-              let original = minimizeObserver.original(key(window)),
-              let receiver = minimizeObserver.original(key(sibling)) else { return false }
+        let key = DesktopWindowKey(pid: window.pid, birth: window.birth, number: window.number)
+        guard let lifetime = granted.lifetimes[window], store.isBound(selected, to: lifetime),
+              let original = minimizeObserver.original(key) else { return false }
         step = "visible-baseline"
-        let intent = StageWindowMinimization(event: UUID(), window: window, lifetime: lifetime, idleSibling: sibling)
-        guard let baseline = witness.minimizationBaseline(for: intent, owner: session.owner),
-              baseline.windows[sibling]?.visibility == .visible, baseline.windows[sibling]?.lifetime == otherLifetime else { return false }
-        step = "physical-handoff"
+        // Only the pure idle lane checked above can lend its last completed
+        // visible sample. This is not permission to retire or write a window.
+        guard let baseline = witness.visibleMinimizationBaseline(window: window, lifetime: lifetime,
+            owner: session.owner, requiresIdle: false) else { return false }
         let input = NativeSelectionPermit.inputCounters()
         let deadline = ProcessInfo.processInfo.systemUptime + 0.25
-        guard minimizeObserver.readsNaturalHandoff(from: original, to: receiver, deadline: deadline),
-              navigation.idleGeneration == idle, NativeSelectionPermit.inputCounters() == input,
+        let sibling: NativeSpaceWindow?
+        if group.members.count == 1 {
+            guard baseline.windows.values.filter({ $0.visibility == .visible }).map(\.window) == [window] else { return false }
+            step = "singleton-minimized-owner-focusless"
+            guard minimizeObserver.readsFocuslessMinimization(original, deadline: deadline) else { return false }
+            sibling = nil
+        } else {
+            guard group.members.count == 2, let other = group.members.first(where: { $0.id != selected.id }) else { return false }
+            let otherWindow = other.windowHint
+            let otherKey = DesktopWindowKey(pid: otherWindow.pid, birth: otherWindow.birth, number: otherWindow.number)
+            guard otherWindow.pid == window.pid, otherWindow.birth == window.birth, otherWindow != window,
+                  let otherLifetime = granted.lifetimes[otherWindow], store.isBound(other, to: otherLifetime),
+                  let receiver = minimizeObserver.original(otherKey),
+                  baseline.windows[otherWindow]?.visibility == .visible,
+                  baseline.windows[otherWindow]?.lifetime == otherLifetime else { return false }
+            step = "physical-handoff"
+            guard minimizeObserver.readsNaturalHandoff(from: original, to: receiver, deadline: deadline) else { return false }
+            sibling = otherWindow
+        }
+        step = "closing-context"
+        guard revision == token, navigation.ownershipEpoch == epoch, navigation.idleGeneration == idle,
+              self.engine === engine, engine.session === session, self.witness === witness, self.granted == granted,
+              watchedTopology == previous, NativeSelectionPermit.inputCounters() == input,
               let closing = try? DesktopDisplayTopology(), closing == current,
-              ProcessInfo.processInfo.systemUptime < deadline else { return false }
-        let target = key(window)
-        minimizations[target] = .init(intent: intent, owner: session.owner, revision: revision,
+              ProcessInfo.processInfo.systemUptime < deadline,
+              canClassifyIdleMinimization(engine, session: session, granted: granted, witness: witness),
+              witness.visibleMinimizationBaseline(window: window, lifetime: lifetime,
+                owner: session.owner, requiresIdle: false)?.sequence == baseline.sequence else { return false }
+        // Both forms have two actual reads of their retained receivers. A later
+        // AX notice supplies no additional authority and cannot reset this input.
+        let intent = StageWindowMinimization(event: UUID(), window: window, lifetime: lifetime, idleSibling: sibling)
+        minimizations[key] = .init(intent: intent, owner: session.owner, revision: revision,
             navigation: navigation.generation, input: input, original: original, topology: previous,
             baseline: baseline, idleTopology: current, confirmed: true)
-        pendingMinimized.append(target)
+        pendingMinimized.append(key)
         queued = true
         minimizationsChanged(); drainMinimized()
-        return true
-    }
-
-    private func idleNoticeIsCurrent(_ wait: IdleSingletonNoticeWait) -> Bool {
-        guard ProcessInfo.processInfo.systemUptime < wait.deadline,
-              wait.revision == revision, watchedTopology == wait.previous, !Task.isCancelled,
-              NativeSidebarNavigation.shared.idleGeneration == wait.navigation,
-              NativeSelectionPermit.inputCounters() == wait.input, minimizations.isEmpty, finalMinimizationRead == nil,
-              let engine, let session = engine.session, session.owner == wait.owner,
-              let witness, let granted, hasIdleOwner(engine, session: session, granted: granted, witness: witness),
-              !StageManagerPreference.ownsWindowDispatch, minimizeObserver.retains(wait.original),
-              let window = wait.baseline.focus, granted.lifetimes[window] == wait.lifetime,
-              witness.visibleMinimizationBaseline(window: window, lifetime: wait.lifetime, owner: wait.owner,
-                requiresIdle: true)?.sequence == wait.baseline.sequence else { return false }
         return true
     }
 
@@ -2842,27 +2828,9 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private func minimizationNotice(_ key: DesktopWindowKey, event: UUID, confirmed: Bool?) {
-        // The real AX notification can now arrive after the exact pair was read.
+        // The real AX notification can arrive after the exact originals were read.
         // Its callback must not replace the earlier input snapshot or saved baseline.
-        if let wait = idleNoticeWait {
-            guard confirmed == nil, key == wait.key, idleNoticeIsCurrent(wait),
-                  (try? DesktopDisplayTopology()) == wait.observed, let window = wait.baseline.focus else {
-                systemTakesOver(source: "idle-singleton-original-notice-mismatch")
-                return
-            }
-            // Only the real original AX callback supplies this event UUID.
-            idleNoticeWait = nil
-            let intent = StageWindowMinimization(event: event, window: window, lifetime: wait.lifetime)
-            minimizations[key] = .init(intent: intent, owner: wait.owner, revision: wait.revision,
-                navigation: wait.navigation, input: wait.input, original: wait.original, topology: wait.previous,
-                baseline: wait.baseline, idleTopology: wait.observed)
-            pendingMinimized.append(key)
-            traceLifecycle("minimize-notice-pending", fields: ["key": Self.traceKey(key), "event": event.uuidString,
-                "visibleBaselineSequence": wait.baseline.sequence, "heldSingletonTopology": true])
-            minimizationsChanged()
-            return
-        }
-        if let pending = minimizations[key], pending.intent.source == .idleSibling, pending.idleTopology != nil { return }
+        if let pending = minimizations[key], pending.intent.source == .idleObservation, pending.idleTopology != nil { return }
         if let confirmed {
             if let pending = minimizations[key], pending.intent.source == .physicalTransition {
                 guard !pending.confirmed, let cue = pending.noticeCue,
@@ -2881,10 +2849,6 @@ import NearpaneOrdinaryWindowRuntime
                 pending.confirmed = true; minimizations[key] = pending
                 traceLifecycle("minimize-notice-confirmed", fields: ["key": Self.traceKey(key), "event": event.uuidString])
             } else {
-                if pending.idleTopology != nil {
-                    systemTakesOver(source: "idle-singleton-original-notice-rejected")
-                    return
-                }
                 minimizations.removeValue(forKey: key); pendingMinimized.removeAll { $0 == key }
                 traceLifecycle("minimize-notice-rejected", fields: ["key": Self.traceKey(key), "event": event.uuidString])
             }
@@ -3076,7 +3040,7 @@ import NearpaneOrdinaryWindowRuntime
                 session.owner == retained.owner && ObjectIdentifier(session) == retained.session &&
                 self.witness === witness && ObjectIdentifier(witness) == retained.witness &&
                 self.granted == granted && granted == retained.granted && !session.backendFailed &&
-                self.idleNoticeWait == nil && self.hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness)
+                self.hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness)
         }
         guard sameOwnerAndIntent(), witness.retainsEnvironmentDuringIncompleteCatalog(retained.snapshot, owner: session.owner)
         else { throw StageSwitchError.interrupted }
@@ -3099,7 +3063,6 @@ import NearpaneOrdinaryWindowRuntime
                     successor: @escaping @MainActor () -> UUID? = { nil },
                     initialObservationCompleted: @escaping @MainActor () -> Void = {}) async throws {
         guard !wallpaperPaused else { throw StageSwitchError.busy }
-        if idleNoticeWait != nil { systemTakesOver(source: "new-held-selection-during-original-notice") }
         let continuing = heldSuccessor?.token == selectionToken && heldSuccessor?.card == held
         heldSuccessor = nil
         await heldRefresh?.value

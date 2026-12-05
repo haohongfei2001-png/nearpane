@@ -757,10 +757,16 @@ public enum StageSwitchError: LocalizedError, Equatable {
               matchesActiveSet(active, groups: groups, sample: baseline),
               !journalCommitUnconfirmed, ledger.pending == nil, (ledger.releases ?? []).isEmpty,
               let journal = bytes else { throw StageSwitchError.recoveryRequired }
-        if intent.source == .idleSibling {
-            guard let sibling = intent.expectedSibling, sibling != window, sibling.pid == window.pid, sibling.birth == window.birth,
-                  active.members.count == 2, active.members.contains(where: { $0.windowHint == sibling }),
-                  baseline.windows[sibling]?.visibility == .visible else { throw StageSwitchError.ownership }
+        if intent.source == .idleObservation {
+            if let sibling = intent.expectedSibling {
+                guard sibling != window, sibling.pid == window.pid, sibling.birth == window.birth,
+                      active.members.count == 2, active.members.contains(where: { $0.windowHint == sibling }),
+                      baseline.windows[sibling]?.visibility == .visible else { throw StageSwitchError.ownership }
+            } else {
+                guard active.members.count == 1,
+                      baseline.windows.values.filter({ $0.visibility == .visible }).map(\.window) == [window]
+                else { throw StageSwitchError.ownership }
+            }
         }
         func authorityCurrent() -> Bool {
             current() && !Task.isCancelled && epoch == token && !journalCommitUnconfirmed && bytes == journal &&
@@ -784,8 +790,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
         var observed: StageWindowSample?
         for _ in 0..<2 {
             let sample = try await engine.readMinimizationTransition(scope, intent: intent, baseline: baseline, within: metadata)
-            if intent.source == .idleSibling, sample.focus != intent.expectedSibling {
-                throw StageSwitchError.ownership
+            if intent.source == .idleObservation {
+                guard sample.focus == intent.expectedSibling else { throw StageSwitchError.ownership }
+                if intent.expectedSibling == nil {
+                    guard sample.hasMinimizedFocuslessOwner(window) else { throw StageSwitchError.ownership }
+                }
             }
             guard authorityCurrent(), sample.sequence > (observed?.sequence ?? baseline.sequence),
                   sample.windows == expected, sample.focus != window, sample.foreignFocusScope == nil,

@@ -705,7 +705,19 @@ import NearpaneOrdinaryWindowRuntime
     func minimizationBaseline(for intent: StageWindowMinimization, owner: StageEngineOwner) -> StageWindowSample? {
         guard intent.source.usesIdleBaseline else { return nil }
         return visibleMinimizationBaseline(window: intent.window, lifetime: intent.lifetime, owner: owner,
-                                          requiresIdle: intent.source == .idleSibling)
+                                          requiresIdle: intent.source == .idleObservation)
+    }
+
+    /// This only permits classifying a retained original during an idle read.
+    /// A writer, departure, other metadata purpose or native handoff cannot
+    /// lend its old sample to that classification.
+    func canYieldIdleReadToMinimization(owner: StageEngineOwner) -> Bool {
+        owner.backend == .spaces && owner.generation == generation && self.owner == .spaces &&
+            pendingDeparture == nil && selectionContinuation == nil && releaseInput == nil &&
+            minimizationProof == nil && nativeFullScreenReturn == nil && activeDirectoryReads <= 1 &&
+            metadataScopes.count <= 1 && metadataScopes.allSatisfy { metadata, heldOwner in
+                heldOwner == owner && metadata.purpose == .witness && feed?.hasMetadataReadReservation(metadata) == true
+            }
     }
 
     func visibleMinimizationBaseline(window: NativeSpaceWindow, lifetime: UUID, owner: StageEngineOwner,
@@ -1167,15 +1179,6 @@ import NearpaneOrdinaryWindowRuntime
         }
         return Self.permitsMinimizationTopology(from: acceptedDisplays, separateSpaces: acceptedSeparateSpaces,
             to: current, currentSeparateSpaces: separateSpaces)
-    }
-
-    /// Holds the existing writer while its original pending transition is being
-    /// proven. This does not grant a normal read, adopt a topology, or issue writes.
-    func matchesIdleNoticeEnvironment(_ snapshot: DesktopSnapshot, topology: DesktopDisplayTopology) -> Bool {
-        snapshot.displays == topology.displays && snapshot.separateSpaces == topology.separateSpaces &&
-            snapshot.topologyFingerprint == topology.fingerprint && snapshot.scopes == enrolledTopology &&
-            Self.homeCatalog(snapshot, display: display, space: scope.nativeSpace, session: session,
-                             topology: topology.fingerprint) != nil
     }
 
     func holdsMinimizationEnvironment(_ snapshot: DesktopSnapshot, intent: StageWindowMinimization,

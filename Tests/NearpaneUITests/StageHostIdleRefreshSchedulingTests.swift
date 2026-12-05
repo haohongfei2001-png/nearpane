@@ -4,15 +4,16 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct StageHostIdleRefreshSchedulingTests {
-    @Test(arguments: [false, true], ["selection", "expiredDockObservation"])
+    @Test(arguments: [false, true], ["selection", "expiredDockObservation", "nativeMinimization"])
     func anIdleBoundaryChangeStopsBeforeArrivalButNeverHidesHealthFailure(_ healthFails: Bool, _ interruption: String) async throws {
         let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
         let idle = try #require(navigation.idleGeneration), epoch = navigation.ownershipEpoch
         var finishHealth: CheckedContinuation<Void, Never>?
-        var idleReads = 0, foregroundReads = 0, caught: StageSwitchError?
+        var idleReads = 0, foregroundReads = 0, caught: StageSwitchError?, nativeOwnsRead = false
         let refresh = Task {
             do {
-                guard try await StageWindowEngineHost.checkIdleHealth(in: navigation, generation: idle, epoch: epoch, check: {
+                guard try await StageWindowEngineHost.checkIdleHealth(in: navigation, generation: idle, epoch: epoch,
+                    current: { !nativeOwnsRead }, check: {
                     await withCheckedContinuation { finishHealth = $0 }
                     if healthFails { throw StageSwitchError.unavailable }
                 }) else { return }
@@ -29,9 +30,15 @@ import Testing
                 foregroundReads += 1
             }
             #expect(navigation.generation != idle && navigation.ownershipEpoch == epoch)
-        } else {
+        } else if interruption == "expiredDockObservation" {
             navigation.setDispatchAvailable(false)
             #expect(navigation.ownershipEpoch != epoch && navigation.idleGeneration == nil)
+        } else {
+            // The original native transition owns the next read without a new
+            // sidebar choice or lost session. An already issued HEALTH still
+            // finishes and must report its actual failure.
+            nativeOwnsRead = true
+            #expect(navigation.idleGeneration == idle && navigation.ownershipEpoch == epoch)
         }
         finishHealth?.resume()
         await refresh.value
@@ -39,6 +46,15 @@ import Testing
         #expect(idleReads == 0)
         #expect(foregroundReads == (!healthFails && interruption == "selection" ? 1 : 0))
         #expect(caught == (healthFails ? .unavailable : nil))
+    }
+
+    @Test func anOriginalMinimizationCanReplaceAnUnstartedIdleHealthRead() async throws {
+        let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
+        let idle = try #require(navigation.idleGeneration)
+        var issued = false
+        let continued = try await StageWindowEngineHost.checkIdleHealth(in: navigation, generation: idle,
+            epoch: navigation.ownershipEpoch, current: { false }, check: { issued = true })
+        #expect(!continued && !issued)
     }
 
     @Test(arguments: [false, true], ["current", "input", "owner", "environment"])
@@ -83,8 +99,9 @@ import Testing
         }
     }
 
-    @Test(arguments: ["success", "interrupted", "incomplete", "ownership", "unavailable", "missingDirectory"])
-    func aNewSelectionDuringTheIdleAwaitIsObservedEvenWhenTheReadThrows(_ outcome: String) async throws {
+    @Test(arguments: ["success", "interrupted", "incomplete", "ownership", "unavailable", "missingDirectory"], [false, true])
+    func aNewSelectionOrOriginalMinimizationDuringTheIdleAwaitNeverHidesReadFailures(_ outcome: String,
+        nativeMinimization: Bool) async throws {
         let fixture = StageHostGroupProjectionTests()
         let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
         let sample = StageWindowSample(scope: scope, generation: UUID(), sequence: 70,
@@ -92,14 +109,14 @@ import Testing
         let navigation = NativeSidebarNavigation()
         let idle = try #require(navigation.idleGeneration)
         var finishRead: CheckedContinuation<Void, Never>?
-        var superseded = false, currentCalls = 0, reads = 0, directories = 0
+        var superseded = false, currentCalls = 0, reads = 0, directories = 0, nativeOwnsRead = false
         var caught: StageSwitchError?, events = [String]()
         let originalRead = Task {
             do {
                 let result = try await StageWindowEngineHost.readIdleGroup(scope: scope, current: {
                     currentCalls += 1
-                    if navigation.idleGeneration != idle { superseded = true }
-                    return navigation.idleGeneration == idle
+                    if navigation.idleGeneration != idle || nativeOwnsRead { superseded = true }
+                    return navigation.idleGeneration == idle && !nativeOwnsRead
                 }, retains: { _ in true }, readDirectory: {
                     directories += 1
                     await withCheckedContinuation { finishRead = $0 }
@@ -123,9 +140,14 @@ import Testing
             events.append("idle read completed")
         }
         while finishRead == nil { await Task.yield() }
-        navigation.submit(stage: true) { token in
-            try await StageWindowEngineHost.waitForIdleRefresh(originalRead) { navigation.isCurrent(token) }
-            events.append("new selection requires fresh proof")
+        if nativeMinimization {
+            nativeOwnsRead = true
+            #expect(navigation.idleGeneration == idle)
+        } else {
+            navigation.submit(stage: true) { token in
+                try await StageWindowEngineHost.waitForIdleRefresh(originalRead) { navigation.isCurrent(token) }
+                events.append("new selection requires fresh proof")
+            }
         }
         finishRead?.resume()
         await originalRead.value
@@ -138,7 +160,8 @@ import Testing
         }
         #expect(caught == expected && superseded && currentCalls >= 2)
         #expect(reads == 1 && directories == (outcome == "missingDirectory" ? 1 : 0))
-        #expect(events == ["idle read completed", "new selection requires fresh proof"])
+        #expect(events == (nativeMinimization ? ["idle read completed"] :
+            ["idle read completed", "new selection requires fresh proof"]))
     }
 
     @Test(arguments: ["complete", "recovered", "directoryStillMissing", "witnessStillMissing"])
