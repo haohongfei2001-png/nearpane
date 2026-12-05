@@ -40,10 +40,12 @@ import SwiftUI
     private let journalFile: URL
     private let migrateOnLoad: Bool
     private var pendingLegacyBackup: Data?
+    private var pendingLegacyVersion = 1
     private var hasUnpersistedBlocks = false
     private var recoverableContents: Contents?
     private var blockLocations: [UUID: (day: Int, block: Int)] = [:]
     private var undatedBlockLocations: [UUID: Int] = [:]
+    private var taskLocations: [UUID: Int] = [:]
     private var blockRecords: [UUID: Record] = [:]
     private(set) var contents = Contents()
     private(set) var issue: String?
@@ -66,12 +68,13 @@ import SwiftUI
             decoder.userInfo[.notebookLegacyBackup] = try? Data(contentsOf: legacyFile)
             contents = try decoder.decode(Contents.self, from: data)
             try contents.validate()
-            replayJournalIfNeeded()
             if contents.migratedFromLegacy {
                 pendingLegacyBackup = data
+                pendingLegacyVersion = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["schemaVersion"] as? Int ?? 1
                 hasUnsavedChanges = migrateOnLoad
-                if migrateOnLoad { _ = retrySave() }
             }
+            replayJournalIfNeeded()
+            if migrateOnLoad, pendingLegacyBackup != nil { _ = retrySave() }
         } catch let error as NotebookStorageError {
             readable = false
             issue = error.errorDescription
@@ -124,6 +127,7 @@ import SwiftUI
         var locations: [UUID: (day: Int, block: Int)] = [:]
         var undatedLocations: [UUID: Int] = [:]
         var records: [UUID: Record] = [:]
+        var tasks: [UUID: Int] = [:]
         for (dayIndex, day) in contents.days.enumerated() {
             for (blockIndex, block) in day.blocks.enumerated() {
                 locations[block.id] = (dayIndex, blockIndex)
@@ -134,6 +138,11 @@ import SwiftUI
             undatedLocations[block.id] = index
             records[block.id] = block
         }
+        for (index, block) in contents.taskRecords.enumerated() {
+            tasks[block.id] = index
+            records[block.id] = block
+        }
+        taskLocations = tasks
         blockLocations = locations
         undatedBlockLocations = undatedLocations
         blockRecords = records
@@ -209,6 +218,10 @@ import SwiftUI
                   contents.undatedBlocks[index].id == id {
             contents.undatedBlocks[index].body = body
             contents.undatedBlocks[index].updatedAt = updatedAt
+        } else if let index = taskLocations[id], contents.taskRecords.indices.contains(index),
+                  contents.taskRecords[index].id == id {
+            contents.taskRecords[index].body = body
+            contents.taskRecords[index].updatedAt = updatedAt
         } else {
             return false
         }
@@ -245,12 +258,14 @@ import SwiftUI
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
             if let original = pendingLegacyBackup {
+                let versionedBackup = file.deletingLastPathComponent()
+                    .appendingPathComponent("sidebar-notebook.v\(pendingLegacyVersion)-backup.json")
                 let destination: URL
-                if FileManager.default.fileExists(atPath: legacyFile.path),
-                   (try Data(contentsOf: legacyFile)) != original {
+                if FileManager.default.fileExists(atPath: versionedBackup.path),
+                   (try Data(contentsOf: versionedBackup)) != original {
                     destination = file.deletingLastPathComponent()
-                        .appendingPathComponent("sidebar-notebook.v1-backup-" + UUID().uuidString + ".json")
-                } else { destination = legacyFile }
+                        .appendingPathComponent("sidebar-notebook.v\(pendingLegacyVersion)-backup-" + UUID().uuidString + ".json")
+                } else { destination = versionedBackup }
                 if !FileManager.default.fileExists(atPath: destination.path) {
                     try original.write(to: destination, options: .withoutOverwriting)
                     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
@@ -358,7 +373,7 @@ import SwiftUI
             contents = replayed
             rebuildBlockIndex()
             hasUnsavedChanges = true
-            _ = retrySave()
+            if migrateOnLoad { _ = retrySave() }
         } catch {
             issue = "增量写入记录无法合并：" + error.localizedDescription
             hasUnsavedChanges = true

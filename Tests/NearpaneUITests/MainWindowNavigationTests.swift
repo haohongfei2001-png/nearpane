@@ -67,7 +67,7 @@ import NearpaneCore
         navigation.showModule(BuiltinCatalog.memo)
         #expect(navigation.moduleID == BuiltinCatalog.memo)
         navigation.showLibrary()
-        #expect(navigation.page == .memoArchive && navigation.moduleID == nil)
+        #expect(navigation.page == .tasksArchive && navigation.moduleID == nil)
         #expect(navigation.notebookFilter == "unfinished")
         navigation.showNotebookLibrary("vocabulary")
         #expect(navigation.section == .library)
@@ -76,17 +76,17 @@ import NearpaneCore
         #expect(navigation.page == .wordArchive)
     }
 
-    @Test func noteAndTaskFiltersShareOneRepositoryRoute() {
+    @Test func noteAndTaskContentHaveIndependentRepositoryRoutes() {
         let navigation = SettingsNavigation()
         for (alias, filter) in [("all", "all"), ("notes", "notes"), ("tasks", "unfinished"),
                                 ("pending", "unfinished"), ("unfinished", "unfinished"), ("completed", "completed")] {
             navigation.showNotebookLibrary(alias)
-            #expect(navigation.page == .memoArchive)
+            #expect(navigation.page == (["all", "notes"].contains(alias) ? .memoArchive : .tasksArchive))
             #expect(navigation.notebookFilter == filter)
             #expect(navigation.selectedNotebookRecordID == nil)
         }
         navigation.showModule(BuiltinCatalog.tasks)
-        #expect(navigation.moduleID == BuiltinCatalog.memo)
+        #expect(navigation.moduleID == BuiltinCatalog.tasks)
     }
 
     @Test func sidebarRecordDeepLinkSurvivesSectionSwitchesWithoutASecondWindowRoute() {

@@ -270,7 +270,7 @@ private struct ToolPresentation: Equatable {
             enabledModuleIDs: enabled, pinnedCount: host.registry.pinnedModules.count,
             expandedSample: host.registry.expandedID != nil,
             voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount,
-            trayFeedbackHeight: domains.trayFeedbackHeight, lyricsHeight: domains.lyricsHeight,
+            trayFeedbackHeight: domains.trayFeedbackHeight, fileRows: domains.fileRows, fileFeedbackHeight: domains.fileFeedbackHeight, lyricsHeight: domains.lyricsHeight,
             notesHeight: showsNotebook ? domains.notebook.sidebarHeight(width: noteWidth) : 44,
             notesMinimumHeight: showsNotebook ? domains.notebook.sidebarMinimumHeight : 80,
             voiceMinimumHeight: domains.voiceMinimumHeight)

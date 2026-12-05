@@ -22,14 +22,14 @@ enum MainWindowSection: String, CaseIterable, Identifiable {
 }
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case modules, module, voice, tray, lyrics, windowManagement, windowRules, desktop
-    case voiceArchive, screenshotArchive, memoArchive, tasksArchive, wordArchive
+    case modules, module, voice, tray, files, lyrics, windowManagement, windowRules, desktop
+    case voiceArchive, screenshotArchive, fileArchive, memoArchive, tasksArchive, wordArchive
     case general, dimensions, displays, permissions, data, app, diagnostics
     var id: Self { self }
     var section: MainWindowSection {
         switch self {
-        case .modules, .module, .voice, .tray, .lyrics, .windowManagement, .windowRules, .desktop: .modules
-        case .voiceArchive, .screenshotArchive, .memoArchive, .tasksArchive, .wordArchive: .library
+        case .modules, .module, .voice, .tray, .files, .lyrics, .windowManagement, .windowRules, .desktop: .modules
+        case .voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive: .library
         default: .settings
         }
     }
@@ -39,11 +39,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .module: "模块详情"
         case .voice: "语音"
         case .tray: "截图"
+        case .files, .fileArchive: "文件"
         case .lyrics: "歌词"
         case .windowManagement, .windowRules, .desktop: "空间调度"
         case .voiceArchive: "语音"
         case .screenshotArchive: "截图"
-        case .memoArchive, .tasksArchive: "随手记"
+        case .memoArchive: "记事本"
+        case .tasksArchive: "待办"
         case .wordArchive: "单词本"
         case .general: "通用"
         case .dimensions: "外观与布局"
@@ -63,7 +65,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .lyrics: "music.note"
         case .windowManagement, .desktop: "rectangle.on.rectangle"
         case .windowRules: "list.bullet"
-        case .memoArchive, .tasksArchive: "note.text"
+        case .memoArchive: "note.text"
+        case .tasksArchive: "checklist"
+        case .files, .fileArchive: "doc.on.doc"
         case .wordArchive: "character.book.closed"
         case .general: "gearshape"
         case .dimensions: "slider.horizontal.3"
@@ -101,6 +105,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch page {
         case .voice: BuiltinCatalog.voice
         case .tray: BuiltinCatalog.screenshots
+        case .files: BuiltinCatalog.files
         case .lyrics: BuiltinCatalog.lyrics
         case .windowManagement, .windowRules, .desktop: BuiltinCatalog.desktop
         case .module: genericModuleID
@@ -121,6 +126,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     public func showDisplays() { page = .displays }
     public func showVoiceArchive() { page = .voiceArchive }
     public func showScreenshotArchive() { page = .screenshotArchive }
+    public func showFileArchive() { page = .fileArchive }
     public func showGeneral() { page = .general }
     public func showPermissions() { page = .permissions }
     public func showData() { page = .data }
@@ -144,16 +150,17 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
         // An exact record must stay reachable even if its kind/completion has changed.
         if selectedNotebookRecordID != nil { notebookFilter = "all" }
-        page = .memoArchive
+        page = ["tasks", "pending", "unfinished", "completed"].contains(kind) ? .tasksArchive : .memoArchive
     }
     public func showNotebookRecord(_ id: UUID) { showNotebookLibrary(recordID: id) }
     public func showModule(_ id: String) {
         switch id {
         case BuiltinCatalog.voice: page = .voice
         case BuiltinCatalog.screenshots: page = .tray
+        case BuiltinCatalog.files: page = .files
         case BuiltinCatalog.lyrics: showLyrics()
         case BuiltinCatalog.desktop: page = .windowManagement
-        default: genericModuleID = id == BuiltinCatalog.tasks ? BuiltinCatalog.memo : id; page = .module
+        default: genericModuleID = id; page = .module
         }
     }
     public func showModule(id: String) { showModule(id) }
@@ -168,7 +175,8 @@ enum ModulePresentation {
     static func title(_ manifest: ModuleManifest) -> String {
         switch manifest.id {
         case BuiltinCatalog.voice: "语音"
-        case BuiltinCatalog.screenshots: "截图"
+        case BuiltinCatalog.screenshots: "截图板"
+        case BuiltinCatalog.files: "文件板"
         case BuiltinCatalog.lyrics: "歌词"
         case BuiltinCatalog.desktop: "空间调度"
         default: manifest.name

@@ -99,7 +99,7 @@ public enum LayoutComposer {
     public static func compose(width: Double, height: Double, pinnedCount: Int, expanded: Bool,
                                settings: DisplaySettings = .init(), content: PanelContent = .full,
                                voiceEnabled: Bool = true, trayEnabled: Bool = true, referenceHeight: Double? = nil,
-                               voiceCompact: Bool = false, trayRows: Int = 1, trayFeedbackHeight: Double = 0,
+                               voiceCompact: Bool = false, trayRows: Int = 1, trayFeedbackHeight: Double = 0, fileRows: Int = 1, fileFeedbackHeight: Double = 0,
                                lyricsHeight: Double = 0, notesHeight: Double = 128,
                                notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                                toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
@@ -113,6 +113,7 @@ public enum LayoutComposer {
         let available = horizontal ? w : h
         let feedbackHeight = trayFeedbackHeight.isFinite ? max(0, trayFeedbackHeight) : 0
         let trayHeight = (trayRows > 1 ? 144 : WorkbenchVisualPolicy.emptyTrayHeight) + feedbackHeight
+        let fileHeight = (fileRows > 1 ? 144.0 : WorkbenchVisualPolicy.emptyTrayHeight) + max(0, fileFeedbackHeight.isFinite ? fileFeedbackHeight : 0)
         let hasTools = [.full, .compact, .toolsOnly, .voiceOnly, .trayOnly].contains(content)
         let hasAuxiliaryTools = content == .full || content == .toolsOnly
         let hasWindows = (content == .full || content == .spacesOnly) && spaceCount > 0
@@ -144,6 +145,8 @@ public enum LayoutComposer {
                     : 144
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
                 length = horizontal ? 216 : trayHeight
+            case BuiltinCatalog.files where hasAuxiliaryTools: length = horizontal ? 216 : fileHeight
+            case BuiltinCatalog.tasks where hasAuxiliaryTools: length = horizontal ? 224 : 160
             case BuiltinCatalog.lyrics where hasAuxiliaryTools:
                 if lyricsHeight.isFinite && lyricsHeight > 0 {
                     length = horizontal ? 224 : min(192, lyricsHeight)
@@ -175,6 +178,7 @@ public enum LayoutComposer {
             // widths are exhausted, instead of stowing otherwise usable tools.
             reduce(BuiltinCatalog.voice, to: WorkbenchVisualPolicy.horizontalPausedVoiceWidth)
             reduce(BuiltinCatalog.memo, to: 160)
+            reduce(BuiltinCatalog.tasks, to: 160)
         }
         if hasWindows && total() > available {
             // Yield reading space within the actual boards. The minimum retains
@@ -184,6 +188,8 @@ public enum LayoutComposer {
             // content at its original scale inside the scrollable viewport.
             reduce(BuiltinCatalog.voice, to: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : voiceMinimum)
             reduce(BuiltinCatalog.memo, to: horizontal ? 160 : notesMinimum)
+            reduce(BuiltinCatalog.tasks, to: horizontal ? 160 : 88)
+            reduce(BuiltinCatalog.files, to: horizontal ? 160 : min(fileHeight, 76))
             reduce(BuiltinCatalog.screenshots, to: horizontal ? 160 : min(trayHeight, 76 + feedbackHeight))
             if !horizontal { reduce(BuiltinCatalog.lyrics, to: 160) }
             let tools = lengths.filter { $0.key != BuiltinCatalog.desktop }.values.reduce(0, +)
@@ -199,8 +205,9 @@ public enum LayoutComposer {
             // The warehouse's latest end must end before its historical rows.
             // Giving it the horizontal bar's full thickness exposes expired
             // images below a compact entry row without any user scrolling.
-            let cardHeight = horizontal && id == BuiltinCatalog.screenshots
-                ? min(h, trayHeight) : h
+            let compactHeight = id == BuiltinCatalog.screenshots ? trayHeight : fileHeight
+            let cardHeight = horizontal && [BuiltinCatalog.screenshots, BuiltinCatalog.files].contains(id)
+                ? min(h, compactHeight) : h
             frames[id] = horizontal
                 ? .init(x: position, y: selectedEdge == .bottom ? h - cardHeight : 0,
                         width: length, height: cardHeight)

@@ -155,7 +155,7 @@ public struct SettingsView: View {
                                 .padding(.horizontal, 10)
                         }
                     case .library:
-                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .memoArchive, .wordArchive])
+                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive])
                     case .settings:
                         navigationGroup(pages: [.general, .dimensions, .displays, .permissions, .data, .app, .diagnostics])
                     }
@@ -298,15 +298,15 @@ public struct SettingsView: View {
         SettingsPage.allCases.filter { page in
             if host.isPublicRelease {
                 switch page {
-                case .voice, .voiceArchive, .tasksArchive, .wordArchive, .windowManagement, .windowRules, .desktop, .diagnostics:
+                case .voice, .voiceArchive, .wordArchive, .windowManagement, .windowRules, .desktop, .diagnostics:
                     return false
                 default: break
                 }
             }
             switch page {
-            case .voice, .tray, .voiceArchive, .screenshotArchive: return hasDomains
+            case .voice, .tray, .files, .voiceArchive, .screenshotArchive, .fileArchive: return hasDomains
             case .memoArchive, .wordArchive: return domains != nil
-            case .tasksArchive: return false
+            case .tasksArchive: return domains != nil
             case .lyrics:
                 #if canImport(NearpaneLyricsModule)
                 return domains?.lyrics != nil
@@ -383,6 +383,14 @@ public struct SettingsView: View {
             #else
             EmptyView()
             #endif
+        case .fileArchive:
+            #if canImport(NearpaneTray)
+            if let domains { FileArchiveView(module: domains.fileTray).padding(.horizontal, 28).padding(.bottom, 12) }
+            #else
+            EmptyView()
+            #endif
+        case .files:
+            fileSettings
         case .general: MainWindowGeneralSettings(host: host, boundary: domains?.boundary, menuVisibilityChanged: menuVisibilityChanged)
         case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches, open: { navigation.showModule($0) })
         case .module: genericModule
@@ -397,7 +405,7 @@ public struct SettingsView: View {
             #endif
         case .memoArchive, .tasksArchive, .wordArchive:
             if let notebook = domains?.notebook {
-                NotebookLibraryView(notebook: notebook, kind: navigation.page == .wordArchive ? .vocabulary : .notes, navigation: navigation)
+                NotebookLibraryView(notebook: notebook, kind: navigation.page == .wordArchive ? .vocabulary : (navigation.page == .tasksArchive ? .tasks : .notes), navigation: navigation)
                     .id(navigation.page)
             }
         case .permissions: permissions
@@ -437,20 +445,6 @@ public struct SettingsView: View {
                             Text("不自动收起").tag(Optional<Double>.none)
                         }
                         Text("从每张截图收录时独立计时；修改后立即按原收录时间重算。到期不删除，向下滚动仍可附加或拖拽。")
-                            .font(.callout).foregroundStyle(.secondary)
-                        Picker("文件在托盘中的显示时间", selection: Binding(get: { tray.fileDisplaySeconds }, set: { tray.setFileDisplaySeconds($0) })) {
-                            ForEach([60.0, 300, 600, 1800], id: \.self) { seconds in
-                                Text("\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
-                            }
-                            if let saved = tray.fileDisplaySeconds, ![60.0, 300, 600, 1800].contains(saved) {
-                                Text("\(saved.formatted()) 秒（已保存）").tag(Optional(saved))
-                            }
-                            Text("不自动收起").tag(Optional<Double>.none)
-                        }
-                        if let directory = tray.savedFilesDirectory {
-                            Button("打开暂存文件夹") { NSWorkspace.shared.open(directory) }
-                        }
-                        Text("文件默认暂存显示十分钟，适合跨应用交接；到期仅收起托盘入口，不删除原文件或暂存副本。")
                             .font(.callout).foregroundStyle(.secondary)
                         if tray.collectionEnabled {
                             Button("停止收录系统截图") { tray.stopCollecting() }
@@ -539,6 +533,26 @@ public struct SettingsView: View {
         }
     }
 
+    @ViewBuilder private var fileSettings: some View {
+        #if canImport(NearpaneTray)
+        if let files = domains?.fileTray {
+            Form {
+                Picker("文件在板中的显示时间", selection: Binding(get: { files.fileDisplaySeconds }, set: { files.setFileDisplaySeconds($0) })) {
+                    ForEach([60.0, 300, 600, 1800], id: \.self) { seconds in
+                        Text("\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
+                    }
+                    if let saved = files.fileDisplaySeconds, ![60.0, 300, 600, 1800].contains(saved) {
+                        Text("\(saved.formatted()) 秒（已保存）").tag(Optional(saved))
+                    }
+                    Text("不自动收起").tag(Optional<Double>.none)
+                }
+                Button("在仓库中查看文件", action: navigation.showFileArchive)
+                Button("打开暂存文件夹") { NSWorkspace.shared.open(files.savedFilesDirectory) }
+            }.padding(.horizontal, 28).padding(.bottom, 24)
+        }
+        #endif
+    }
+
     @ViewBuilder private var genericModule: some View {
         if let id = navigation.moduleID,
            let manifest = host.registry.manifests.first(where: { $0.id == id }) {
@@ -576,6 +590,7 @@ public struct SettingsView: View {
         switch library {
         case .voice: navigation.showVoiceArchive()
         case .screenshots: navigation.showScreenshotArchive()
+        case .files: navigation.showFileArchive()
         case .notes: navigation.showNotebookLibrary()
         case .tasks: navigation.showNotebookLibrary("tasks")
         case .vocabulary: navigation.showNotebookLibrary("vocabulary")

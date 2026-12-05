@@ -60,7 +60,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         editor.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         editor.autoresizingMask = [.width]
         editor.setAccessibilityIdentifier(identifier)
-        editor.setAccessibilityLabel(identifier == "notebook-editor" ? "记录正文" : "随手记录正文")
+        editor.setAccessibilityLabel(identifier.hasPrefix("task-board") ? "待办正文" : "记事本正文")
         editor.string = text
         context.coordinator.applyTypographyIfNeeded(to: editor)
         editor.delegate = context.coordinator

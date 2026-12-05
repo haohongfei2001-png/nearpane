@@ -55,14 +55,14 @@ import Testing
 
         let day = try #require(notebook.days.last)
         #expect(day.dateKey == currentKey(Date()))
-        #expect(day.blocks.map(\.id) == [first, task, second])
-        #expect(day.blocks.map(\.kind) == [.note, .task, .note])
+        #expect(day.blocks.map(\.id) == [first, second])
+        #expect(day.blocks.map(\.kind) == [.note, .note])
         #expect(notebook.setCompleted(task, completed: true))
-        #expect(notebook.days.last?.blocks.map(\.id) == [first, task, second])
+        #expect(notebook.days.last?.blocks.map(\.id) == [first, second])
         #expect(notebook.record(first)?.createdAt == firstTime)
 
         let reopened = SidebarNotebook(directory: root)
-        #expect(reopened.days.last?.blocks.map(\.id) == [first, task, second])
+        #expect(reopened.days.last?.blocks.map(\.id) == [first, second])
         #expect(reopened.record(task)?.isCompleted == true)
         #expect(reopened.record(task)?.completedAt != nil)
         #expect(reopened.record(first)?.body == "今天先记下第一段。\n第二行仍属于同一段正文。")
@@ -158,7 +158,7 @@ import Testing
 
         let migrated = SidebarNotebook(directory: root)
         #expect(migrated.readable && !migrated.hasUnsavedChanges)
-        #expect(migrated.contents.undatedBlocks.map(\.body) == ["旧便签的完整正文\n第二行", "未完成任务", "已完成任务"])
+        #expect(migrated.contents.undatedBlocks.map(\.body) == ["旧便签的完整正文\n第二行"])
         #expect(migrated.contents.undatedBlocks.allSatisfy { $0.dateOrigin == .unknownLegacyDate && $0.localDayKey == nil })
         #expect(migrated.record(openID)?.isCompleted == false)
         #expect(migrated.record(doneID)?.isCompleted == true)
@@ -170,7 +170,7 @@ import Testing
         let primary = root.appendingPathComponent("sidebar-notebook.json")
         let converted = try Data(contentsOf: primary)
         let object = try #require(JSONSerialization.jsonObject(with: converted) as? [String: Any])
-        #expect(object["schemaVersion"] as? Int == 3)
+        #expect(object["schemaVersion"] as? Int == 4)
         let reopened = SidebarNotebook(directory: root)
         #expect(reopened.contents.undatedBlocks.map(\.id) == migrated.contents.undatedBlocks.map(\.id))
         #expect(reopened.contents.calculation == migrated.contents.calculation)
@@ -231,18 +231,18 @@ import Testing
 
         let migrated = SidebarNotebook(directory: root)
         #expect(migrated.readable)
-        #expect(migrated.contents.undatedBlocks.map(\.id) == [uncertainTaskID, uncertainNoteID])
+        #expect(migrated.contents.undatedBlocks.map(\.id) == [uncertainNoteID])
         let dated = try #require(migrated.days.first)
-        #expect(dated.blocks.map(\.id) == [firstID, modernTaskID, secondID])
+        #expect(dated.blocks.map(\.id) == [firstID, secondID])
         #expect(dated.blocks.allSatisfy { $0.dateOrigin == .inferredFromTimestamp })
         #expect(migrated.record(uncertainTaskID)?.isCompleted == true)
         #expect(migrated.contents.calculation == "保留计算草稿")
         let preserved = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
-            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.v1-backup-") }
+            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.v2-backup") }
         #expect(preserved.contains { (try? Data(contentsOf: $0)) == bytes })
         let reopened = SidebarNotebook(directory: root)
         #expect(reopened.contents.records.count == 5)
-        #expect(reopened.days.first?.blocks.map(\.id) == [firstID, modernTaskID, secondID])
+        #expect(reopened.days.first?.blocks.map(\.id) == [firstID, secondID])
     }
 
     @Test func dateAndTimezoneAreCapturedAndNeverRecomputedOnDecode() throws {
@@ -387,4 +387,41 @@ import Testing
         #expect(reopened.issue?.contains("更新版本") == true)
         #expect(try Data(contentsOf: primary) == future)
     }
+    @Test func schemaThreeTasksMoveOnceWithIdentityMetadataAndOriginalBytesPreserved() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-v3-split-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let instant = Date(timeIntervalSince1970: 1_770_000_000)
+        let key = currentKey(instant)
+        let note = SidebarNotebook.Record(body: "原有正文", createdAt: instant,
+            localDayKey: key, timeZoneIdentifier: TimeZone.current.identifier)
+        let task = SidebarNotebook.Record(body: "原有待办", kind: .task, createdAt: instant,
+            isCompleted: true, completedAt: instant.addingTimeInterval(60),
+            localDayKey: key, timeZoneIdentifier: TimeZone.current.identifier)
+        let identity = UUID()
+        let day = SidebarNotebook.Day(dateKey: key, timeZoneIdentifier: TimeZone.current.identifier,
+            firstEntryAt: instant, blocks: [note, task])
+        let dayObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode([day]))
+        let legacy: [String: Any] = ["schemaVersion": 3, "notebookID": identity.uuidString,
+            "days": dayObject, "undatedBlocks": [], "calculation": "2+3", "words": []]
+        let bytes = try JSONSerialization.data(withJSONObject: legacy, options: [.sortedKeys])
+        let file = root.appendingPathComponent("sidebar-notebook.json")
+        try bytes.write(to: file)
+        let preview = SidebarNotebook(directory: root, migrateOnLoad: false)
+        #expect(preview.readable)
+        #expect(try Data(contentsOf: file) == bytes)
+        #expect(preview.notebookRecords.map(\.id) == [note.id])
+        #expect(preview.taskRecords == [task])
+        #expect(preview.activate())
+        #expect(try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.v3-backup.json")) == bytes)
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.contents.notebookID == identity)
+        #expect(reopened.notebookRecords == [note])
+        #expect(reopened.taskRecords == [task])
+        #expect(reopened.contents.calculation == "2+3")
+        #expect(reopened.updateRecord(task.id, body: "任务正文单独更新"))
+        #expect(SidebarNotebook(directory: root).record(task.id)?.body == "任务正文单独更新")
+        #expect(reopened.notebookRecords == [note])
+    }
+
 }

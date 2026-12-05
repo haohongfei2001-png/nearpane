@@ -61,7 +61,8 @@ import Testing
         let nextParagraph = try #require(notebook.appendTextBlock())
         #expect(notebook.updateRecord(nextParagraph, body: "待办之后继续写，不创建新笔记。"))
         let originalOrder = try #require(notebook.days.last?.blocks.map(\.id))
-        #expect(originalOrder == [note, task, nextParagraph])
+        #expect(originalOrder == [note, nextParagraph])
+        #expect(notebook.taskRecords.map(\.id) == [task])
         #expect(notebook.setCompleted(task, completed: true))
         #expect(notebook.days.last?.blocks.map(\.id) == originalOrder)
         #expect(Set(notebook.search("继续写").map { $0.block.id }) == Set([note, nextParagraph]))
@@ -93,8 +94,9 @@ import Testing
         // verify the actual navigation actions through the same live document model.
         #expect(window.isVisible && hosting.frame.width == 900)
         #expect(notebook.days.last?.dateKey == currentKey(Date()))
-        #expect(notebook.search("全文搜索").map { $0.block.id } == [task])
-        #expect(notebook.days.last?.blocks.map(\.id) == [first, task, tail])
+        #expect(notebook.search("全文搜索").isEmpty)
+        #expect(notebook.taskRecords.map(\.id) == [task])
+        #expect(notebook.days.last?.blocks.map(\.id) == [first, tail])
     }
 
     @Test func sideBoardUsesInternalScrollingInsteadOfShrinkingTextOrCreatingPreviewCards() throws {
@@ -110,7 +112,7 @@ import Testing
         #expect(expanded >= initial && expanded <= 280)
         for index in 0..<30 { _ = notebook.appendTaskBlock(body: "连续时间轴事项 \(index)") }
         #expect(notebook.sidebarHeight(width: 240) == 280)
-        #expect(notebook.days.last?.blocks.count == 31)
+        #expect(notebook.days.last?.blocks.count == 1)
     }
 
     @Test func calculationAndVocabularyRemainInTheSameDurableNotebookEnvelope() throws {
@@ -126,7 +128,7 @@ import Testing
         #expect(reopened.contents.words.first?.source == "idea")
         let data = try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.json"))
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(object["schemaVersion"] as? Int == 3)
+        #expect(object["schemaVersion"] as? Int == 4)
         #expect(object["notebookID"] as? String != nil)
         #expect(object["records"] == nil)
         #expect(object["activeRecordID"] == nil)
