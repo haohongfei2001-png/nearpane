@@ -51,7 +51,19 @@ html = """<!doctype html><meta charset=utf-8><pre id=result>NOT_RUN</pre><script
   const wrongSize=await preview(2040,1088);
   const wrongContent=await preview(2048,1088,true);
   const sameSize=await preview(3584,1904);
+  const portrait=make(1344,2304);
+  function portraitPreview(w,h,wrong=false) {
+    const c=make(w,h,wrong);
+    if (!wrong) c.getContext('2d').drawImage(portrait,0,0,w,h);
+    Object.defineProperties(c,{naturalWidth:{value:w},naturalHeight:{value:h},currentSrc:{value:'fixture-preview'}});
+    return c;
+  }
   const checks={
+    actualPortraitFloor:await observe(portrait,portraitPreview(1194,2048),true)===true,
+    actualPortraitRound:await observe(portrait,portraitPreview(1195,2048),true)===true,
+    portraitWrongMinor:await observe(portrait,portraitPreview(1193,2048),true)===false,
+    portraitWrongLong:await observe(portrait,portraitPreview(1194,2047),true)===false,
+    portraitWrongContent:await observe(portrait,portraitPreview(1194,2048,true),true)===false,
     scaled:await observe(original,correct,true)===true,
     wrongDimensions:await observe(original,wrongSize,true)===false,
     wrongImage:await observe(original,wrongContent,true)===false,
