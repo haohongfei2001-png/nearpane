@@ -11,6 +11,52 @@ import Testing
         override var undoManager: UndoManager? { history }
     }
 
+    @Test func standardEditingKeyEquivalentsReachTheNativeFirstResponder() throws {
+        let application = NSApplication.shared
+        let previousMenu = application.mainMenu
+        let previousWindow = application.keyWindow
+        let menu = NativeEditingMenu.install(on: application)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 280, height: 180),
+            styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer {
+            window.close()
+            application.mainMenu = previousMenu
+            previousWindow?.makeKey()
+        }
+        let original = "原生连续正文"
+        var stored = original
+        let coordinator = NotebookTextEditor(text: Binding(get: { stored }, set: { stored = $0 }),
+            identifier: "native-edit-shortcuts").makeCoordinator()
+        let editor = NSTextView(frame: window.contentView!.bounds)
+        editor.isRichText = false
+        editor.allowsUndo = true
+        editor.string = original
+        editor.delegate = coordinator
+        window.contentView = editor
+        window.makeKeyAndOrderFront(nil)
+        try #require(window.makeFirstResponder(editor))
+        try #require(application.keyWindow === window)
+        let undo = try #require(editor.undoManager)
+        undo.groupsByEvent = false
+        undo.beginUndoGrouping()
+        editor.insertText("继续", replacementRange: NSRange(location: (original as NSString).length, length: 0))
+        undo.endUndoGrouping()
+        #expect(undo.canUndo)
+
+        func key(_ character: String, code: UInt16, flags: NSEvent.ModifierFlags = .command) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
+                timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: code))
+        }
+        #expect(menu.performKeyEquivalent(with: try key("a", code: 0)))
+        #expect(editor.selectedRange() == NSRange(location: 0, length: (editor.string as NSString).length))
+        #expect(menu.performKeyEquivalent(with: try key("z", code: 6)))
+        #expect(editor.string == original && stored == original)
+        #expect(menu.performKeyEquivalent(with: try key("Z", code: 6, flags: [.command, .shift])))
+        #expect(editor.string == original + "继续" && stored == original + "继续")
+    }
+
     @Test func typographyPreservesTextSelectionAndUndoAndDefersDuringComposition() throws {
         _ = NSApplication.shared
         let original = "先记下一个想法。\n下一行继续。"
