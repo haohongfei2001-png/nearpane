@@ -483,7 +483,7 @@ import NearpaneOrdinaryWindowRuntime
         navigation: NativeSidebarNavigation) -> CurrentDesktopWindows.IdleObserverReadContext? {
         guard failed.native?.catalogComplete == false,
               let idle = navigation.idleGeneration,
-              let engine, let session = engine.session, let witness, let granted,
+              let engine, let session = engine.session, let witness, let granted, let feed,
               minimizations.count == 1, let pending = minimizations.values.first,
               pending.confirmed, pending.retirementCommand == nil, pending.finalRead == nil,
               let metadata = witness.minimizationMetadataWaitingForObserver(pending.intent, owner: session.owner)
@@ -491,7 +491,12 @@ import NearpaneOrdinaryWindowRuntime
         let token = revision, navigationEpoch = navigation.ownershipEpoch, owner = session.owner
         func sameOwner() -> Bool {
             self.revision == token && self.engine === engine && engine.session === session &&
-                session.owner == owner && self.witness === witness && self.granted == granted
+                session.owner == owner && self.witness === witness && self.granted == granted && self.feed === feed
+        }
+        func superseded() -> Bool {
+            sameOwner() && !session.isFrozen && !session.backendFailed && session.hasActiveSpacesChannel &&
+                !engine.coordinator.requiresRecovery && engine.coordinator.retainedOwner == owner &&
+                !feed.hasMetadataReadReservation(metadata)
         }
         func current() -> Bool {
             !Task.isCancelled && sameOwner() && navigation.idleGeneration == idle &&
@@ -511,7 +516,7 @@ import NearpaneOrdinaryWindowRuntime
                 owner: owner, minimization: pending.intent)
         }
         guard eligible(failed) else { return nil }
-        return .init(current: current, sameOwner: sameOwner, eligible: eligible, accepts: { first, fresh in
+        return .init(current: current, sameOwner: sameOwner, superseded: superseded, eligible: eligible, accepts: { first, fresh in
             eligible(first) && fresh.sessionID == first.sessionID && fresh.displays == first.displays &&
                 fresh.scopes == first.scopes && fresh.separateSpaces == first.separateSpaces &&
                 fresh.topologyFingerprint == first.topologyFingerprint &&
@@ -528,16 +533,23 @@ import NearpaneOrdinaryWindowRuntime
               let witness, let granted, session.owner.backend == .spaces else { return nil }
         let token = revision, navigationEpoch = navigation.ownershipEpoch, owner = session.owner
         func sameOwner() -> Bool {
-            self.revision == token && self.engine?.session === session && session.owner == owner && self.witness === witness
+            self.revision == token && self.engine === engine && engine.session === session &&
+                session.owner == owner && self.witness === witness
+        }
+        func healthyOwner() -> Bool {
+            sameOwner() && self.granted == granted && !session.isFrozen && !session.backendFailed &&
+                session.hasActiveSpacesChannel && !engine.coordinator.requiresRecovery && engine.coordinator.retainedOwner == owner
         }
         func current() -> Bool {
             !Task.isCancelled && navigation.idleGeneration == idle && navigation.ownershipEpoch == navigationEpoch &&
                 sameOwner() && self.granted == granted &&
-                self.hasIdleOwner(engine, session: session, granted: granted, witness: witness)
+                engine.canObserve && self.hasRetainedIdleOwner(engine, session: session, granted: granted,
+                    witness: witness, allowingRefresh: true)
         }
         // Capture alone grants nothing; the feed checks the full current closure
         // before its first native await, without repeating these live checks here.
-        return witness.idleObserverReadContext(owner: owner, current: current, sameOwner: sameOwner, settled: { sample in
+        return witness.idleObserverReadContext(owner: owner, current: current, sameOwner: sameOwner,
+            successor: { self.minimizationOwnsIdleRead(session) }, healthyOwner: healthyOwner, settled: { sample in
             engine.coordinator.observesActiveGroup(sample, owner: owner, mayManage: session.mayManage)
         }, revoke: { [weak self, weak session] in
             guard let self, session != nil, sameOwner() else { return false }

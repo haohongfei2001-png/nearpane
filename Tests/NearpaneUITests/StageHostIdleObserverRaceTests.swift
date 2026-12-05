@@ -31,11 +31,12 @@ import Testing
     private var pending = [UInt64: Pending]()
     private var tasks = [Task<DesktopSnapshot?, Never>]()
     private var closed = false
-    var owner = UUID(), current = true, accept = true
+    var owner = UUID(), current = true, accept = true, superseded = false
     var contextBudget = 0, contexts = 0, revocations = 0
     var eligible = [UInt64](), accepted = [UInt64]()
     var joined = Set<UInt64>(), publishing = Set<UInt64>(), finishedPublishing = Set<UInt64>()
     var published = [UInt64](), nilPublications = 0
+    var environments = [DesktopSnapshot]()
     var requests = [UInt64: DesktopReadRequest]()
     var holds = [UInt64: IdleObserverHold]()
     var metadataWaits = [String]()
@@ -116,6 +117,9 @@ import Testing
             if let revision { self?.finishedPublishing.insert(revision) }
             self?.signal()
         }
+        feed.didObserveEnvironmentOnly = { [weak self] snapshot in
+            self?.environments.append(snapshot); self?.signal()
+        }
         feed.observeManagement(true)
         let seed = try await nextRequest(after: 0)
         let good = sample(seed)
@@ -133,6 +137,8 @@ import Testing
                 self?.owner == capturedOwner && self?.current == true
             }, sameOwner: { [weak self] in
                 self?.owner == capturedOwner
+            }, superseded: { [weak self] in
+                self?.owner == capturedOwner && self?.superseded == true
             }, eligible: { [weak self] sample in
                 guard let self else { return false }
                 eligible.append(sample.revision); signal()
@@ -278,6 +284,102 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func aSameOwnerSuccessorConsumesTheStagedReadWithoutRevokingItsWindows(_ minimization: Bool) async throws {
+        let race = IdleObserverRace(), scope = StageMetadataReadScope(purpose: .witness)
+        defer { race.feed.endMetadataReadScope(scope); race.close() }
+        try await race.start()
+        let displayed = race.feed.snapshot, management = race.feed.managementSnapshot
+        let lifetime = race.feed.lifetime(of: race.key(17))
+        let (first, hold, _) = try await race.stageAndHold(minimization: minimization)
+        let acquisition = Task { try await race.feed.acquireMetadataReadScope(scope, current: { true }) }
+        defer { acquisition.cancel() }
+        try await race.until { race.metadataWaits.contains("drain") }
+        #expect(race.feed.hasMetadataReadReservation(scope) && !race.feed.hasMetadataReadScope(scope))
+        // The injected owner reports a positively reserved successor, rather
+        // than treating an unqualified current=false as a harmless interruption.
+        race.current = false; race.superseded = true
+        hold.open()
+        try await acquisition.value
+        #expect(race.revocations == 0 && race.accepted.isEmpty && race.environments.isEmpty)
+        #expect(!race.published.contains(first.revision) && race.feed.snapshot == displayed)
+        #expect(race.feed.managementSnapshot == management && race.feed.lifetime(of: race.key(17)) == lifetime)
+        #expect(race.requests.keys.filter { $0 > first.revision }.isEmpty)
+
+        // The successor must perform its own native read. The staged incomplete
+        // observer result is neither its opening proof nor a reason to return windows.
+        let freshRead = Task { await race.feed.readAfterAction(within: scope) }
+        defer { freshRead.cancel() }
+        let fresh = try await race.nextRequest(after: first.revision)
+        let good = race.sample(fresh)
+        race.deliver(fresh, good)
+        #expect(await freshRead.value == good)
+        #expect(race.feed.managementSnapshot == good && race.revocations == 0)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["ordinary", "stage-manager", "identity"], [false, true])
+    func aSupersededFollowupDeliversFreshNativeFactsWithoutPublishingOrLendingItsWindows(_ change: String,
+                                                                                       _ minimization: Bool) async throws {
+        let race = IdleObserverRace(), scope = StageMetadataReadScope(purpose: .witness)
+        defer { race.feed.endMetadataReadScope(scope); race.close() }
+        try await race.start()
+        let displayed = race.feed.snapshot, management = race.feed.managementSnapshot
+        let directory = race.feed.groups.directory, lifetime = race.feed.lifetime(of: race.key(17))
+        let (first, hold, _) = try await race.stageAndHold(minimization: minimization)
+        hold.open()
+        let second = try await race.nextRequest(after: first.revision)
+        let waiter = race.directRead()
+        try await race.until { race.joined.contains(second.revision) }
+        let acquisition = Task { try await race.feed.acquireMetadataReadScope(scope, current: { true }) }
+        defer { acquisition.cancel() }
+        try await race.until { race.metadataWaits.contains("drain") }
+        race.current = false; race.superseded = true
+        var fresh = race.sample(second)
+        if change == "stage-manager" {
+            fresh = race.fixture.snapshot(fresh.windows, stage: true, request: second, accessibility: .partial)
+        } else if change == "identity" {
+            fresh.windows[0].metadata = .init(number: 17, pid: 615, launchMicroseconds: 3401,
+                element: nil, globalFrame: race.fixture.rect, frontToBack: 0, minimized: false,
+                fullScreen: false, isOnscreen: true, onActiveDesktop: true, overviewSpaceID: "4")
+        }
+        #expect(fresh.isStructurallyValid)
+        race.deliver(second, fresh)
+        #expect(await waiter.value == nil)
+        try await acquisition.value
+        #expect(race.environments == [fresh]) // Includes the actual negative facts, unmodified.
+        #expect(race.revocations == 0 && race.accepted.isEmpty)
+        #expect(!race.published.contains(first.revision) && !race.published.contains(second.revision))
+        #expect(race.feed.snapshot == displayed && race.feed.managementSnapshot == management)
+        #expect(race.feed.managementSnapshot?.revision != race.feed.revision)
+        #expect(race.feed.groups.directory == directory && race.feed.lifetime(of: race.key(17)) == lifetime)
+        #expect(race.feed.lifetime(of: .init(pid: 615, birth: 3401, number: 17)) == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anAfterActionWaiterCannotReuseAnEnvironmentOnlyResultEvenWhenItsClocksAreFresh() async throws {
+        let race = IdleObserverRace()
+        defer { race.close() }
+        try await race.start()
+        let (first, hold, _) = try await race.stageAndHold()
+        hold.open()
+        let second = try await race.nextRequest(after: first.revision)
+        var afterActionBegan = false
+        race.feed.didBeginAfterActionRead = { [weak race] _, _ in afterActionBegan = true; race?.signal() }
+        let afterAction = Task { await race.feed.readAfterAction() }
+        defer { afterAction.cancel() }
+        try await race.until { afterActionBegan }
+        race.current = false; race.superseded = true
+        // Both clocks begin after the joining action, making this eligible for
+        // ordinary prior-read reuse except for its actual environment-only receipt.
+        race.deliver(second, race.sample(second))
+        let replacement = try await race.nextRequest(after: second.revision)
+        let good = race.sample(replacement)
+        race.deliver(replacement, good)
+        #expect(await afterAction.value == good)
+        #expect(replacement.revision > second.revision && race.revocations == 0)
+        #expect(!race.published.contains(second.revision))
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
     func aSelectionStartingDuringTheIdleFollowupRequiresItsOwnFreshReadWithoutOldOwnerRevocation(_ freshAvailable: Bool) async throws {
         let race = IdleObserverRace(), scope = StageMetadataReadScope(purpose: .hide)
         defer { race.feed.endMetadataReadScope(scope); race.close() }
@@ -325,7 +427,7 @@ import Testing
         #expect(!race.feed.hasMetadataReadScope(scope))
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["incomplete", "missing", "rejected", "current", "owner-incomplete", "owner-missing"], [false, true])
+    @Test(.timeLimit(.minutes(1)), arguments: ["incomplete", "missing", "rejected", "current", "owner-incomplete", "owner-missing", "successor-incomplete", "successor-missing"], [false, true])
     func aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_ failure: String, _ minimization: Bool) async throws {
         let race = IdleObserverRace()
         defer { race.close() }
@@ -338,8 +440,9 @@ import Testing
         if failure == "current" { race.current = false }
         let ownerChanged = failure.hasPrefix("owner-")
         if ownerChanged { race.owner = UUID() }
-        let missing = failure == "missing" || failure == "owner-missing"
-        let incomplete = failure == "incomplete" || failure == "owner-incomplete"
+        if failure.hasPrefix("successor-") { race.current = false; race.superseded = true }
+        let missing = failure.hasSuffix("missing")
+        let incomplete = failure.hasSuffix("incomplete")
         let result = missing ? nil : race.sample(second, complete: !incomplete)
         race.deliver(second, result)
         try await race.until {
@@ -347,6 +450,7 @@ import Testing
         }
         #expect(race.feed.managementSnapshot?.revision != old)
         #expect(race.feed.managementSnapshot?.native?.catalogComplete != true)
+        #expect(race.environments.isEmpty)
         #expect(race.eligible == [first.revision] && !race.published.contains(first.revision))
         if ownerChanged {
             #expect(race.revocations == 0 && race.nilPublications == 0 && !race.published.contains(second.revision))
@@ -401,14 +505,15 @@ import Testing
         }
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["wall", "native"])
-    func aLaterRevisionMustAlsoHaveBegunAfterTheSecondReadBoundary(_ clock: String) async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: ["wall", "native"], [false, true])
+    func aLaterRevisionMustAlsoHaveBegunAfterTheSecondReadBoundary(_ clock: String, _ superseded: Bool) async throws {
         let race = IdleObserverRace()
         defer { race.close() }
         try await race.start()
         let (first, hold, bad) = try await race.stageAndHold()
         hold.open()
         let second = try await race.nextRequest(after: first.revision)
+        if superseded { race.current = false; race.superseded = true }
         var staleStart = race.sample(second)
         if clock == "wall" { staleStart.sampledFrom = bad.sampledFrom }
         else {
@@ -422,6 +527,7 @@ import Testing
         race.deliver(second, staleStart)
         try await race.until { race.finishedPublishing.contains(first.revision) }
         #expect(race.feed.managementSnapshot == nil && race.revocations == 1 && race.accepted.isEmpty)
+        #expect(race.environments.isEmpty)
         #expect(!race.published.contains(first.revision) && !race.published.contains(second.revision))
     }
 

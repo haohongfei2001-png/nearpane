@@ -1522,6 +1522,8 @@ import NearpaneOrdinaryWindowRuntime
 
     func idleObserverReadContext(owner: StageEngineOwner, current: @escaping @MainActor () -> Bool,
                                  sameOwner: @escaping @MainActor () -> Bool,
+                                 successor: @escaping @MainActor () -> Bool,
+                                 healthyOwner: @escaping @MainActor () -> Bool,
                                  settled: @escaping @MainActor (StageWindowSample) -> Bool,
                                  revoke: @escaping @MainActor () -> Bool) -> CurrentDesktopWindows.IdleObserverReadContext? {
         guard self.owner == .spaces, owner.backend == .spaces, let sample = lastSample, let original = lastSnapshot,
@@ -1547,7 +1549,15 @@ import NearpaneOrdinaryWindowRuntime
                     authorized: Set(self.authorizedLifetimes.keys), expected: sample.windows,
                     clock: { (.now, ProcessInfo.processInfo.systemUptime) }) != nil
         }
-        return .init(current: sameContext, sameOwner: sameOwner, eligible: candidate, accepts: { failed, fresh in
+        func superseded() -> Bool {
+            guard healthyOwner(), self.owner == .spaces, owner.generation == self.generation else { return false }
+            // A completed newer whole proof or a genuinely reserved new read
+            // consumes the old observer's slot without relinquishing windows.
+            return successor() || self.sequence > sample.sequence || self.metadataScopes.contains { metadata, heldOwner in
+                heldOwner == owner && self.feed?.hasMetadataReadReservation(metadata) == true
+            }
+        }
+        return .init(current: sameContext, sameOwner: sameOwner, superseded: superseded, eligible: candidate, accepts: { failed, fresh in
             candidate(failed) && Self.idleOpeningDirectoryMatches(failed, fresh, display: self.display, scope: self.scope,
                 session: self.session, topology: self.topology, nativeID: native, retained: Set(originalBindings.keys),
                 authorized: Set(self.authorizedLifetimes.keys), expected: sample.windows,

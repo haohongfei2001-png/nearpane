@@ -760,6 +760,9 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let producerID: UUID
         /// Travels with this exact task result even after its action has ended.
         let stagedFor: UUID?
+        /// A superseded idle read may report native facts, but cannot lend its
+        /// window roster to a joining caller or commit management evidence.
+        var environmentOnly = false
     }
     fileprivate struct ReadIdentity: Equatable, Sendable {
         let epoch: UUID, revision: UInt64
@@ -1073,6 +1076,9 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     struct IdleObserverReadContext {
         let current: @MainActor () -> Bool
         let sameOwner: @MainActor () -> Bool
+        /// Positive same-owner work consumed this read's opportunity. This is
+        /// separate from failing an environment or original-window check.
+        let superseded: @MainActor () -> Bool
         let eligible: @MainActor (DesktopSnapshot) -> Bool
         let accepts: @MainActor (DesktopSnapshot, DesktopSnapshot) -> Bool
         /// Returns false if the original owner has already been replaced.
@@ -1089,7 +1095,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             self.idleGeneration = idleGeneration; self.context = context
         }
     }
-    private enum IdleObserverResolution { case publish(ReadOutcome?), discard }
+    private enum IdleObserverResolution { case publish(ReadOutcome?), environment(DesktopSnapshot), discard }
     @MainActor final class InitialDirectoryStaging {
         fileprivate enum Purpose: Equatable { case initial, heldPreparation, coordinatedOpening, coldOpening }
         fileprivate let id = UUID()
@@ -1158,6 +1164,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// Tests advance only the deferred display freshness boundary, not a native read.
     @ObservationIgnored var foregroundPublicationClock: (@MainActor () -> (Date, TimeInterval))?
     @ObservationIgnored var didFinishPublishingRead: ((UInt64?) -> Void)?
+    @ObservationIgnored var didObserveEnvironmentOnly: ((DesktopSnapshot) -> Void)?
     @ObservationIgnored var didJoinPendingRead: ((UInt64) -> Void)?
     @ObservationIgnored var beforeFreshAfterActionRead: (@MainActor () async -> Void)?
     @ObservationIgnored var didWaitForMetadataRead: ((String) -> Void)?
@@ -1359,12 +1366,14 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             (attempt.first?.id == request.id || attempt.second?.id == request.id)
     }
 
-    private func abandonIdleObserver(_ attempt: IdleObserverReadAttempt, request: (id: UUID, revision: UInt64)) {
+    private func abandonIdleObserver(_ attempt: IdleObserverReadAttempt, request: (id: UUID, revision: UInt64),
+                                     rejectedProof: Bool = false) {
         // A foreground selection can begin while this admitted observer is
         // finishing its native read. Losing that captured idle turn invalidates
         // its publication, not the newer selection's unchanged engine owner.
         // Bad/nil native reads still take the original environment failure path
         // below; a current idle context losing authority still revokes here.
+        if !rejectedProof && attempt.context.superseded() { changed(); return }
         if navigation.ownershipEpoch == attempt.navigationEpoch,
            navigation.idleGeneration == attempt.idleGeneration,
            idleObserverOwnsLatest(attempt, request: request), attempt.context.revoke(),
@@ -1407,11 +1416,21 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             guard attempt.context.sameOwner() else { changed(); return .discard }
             return .publish(next)
         }
-        guard idleObserverIsCurrent(attempt), next.snapshot.revision == second.revision,
+        guard next.snapshot.revision == second.revision,
               next.snapshot.sampledFrom > boundaryDate,
               next.snapshot.native.map({ $0.beganUptime > boundaryUptime }) == true,
+              next.snapshot.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else {
+            abandonIdleObserver(attempt, request: second, rejectedProof: true); return .discard
+        }
+        if attempt.context.sameOwner(), next.environmentOnly || attempt.context.superseded() {
+            // The successor owns window proof and display publication. A fresh
+            // native result still reaches the existing environment handler so
+            // a real Space, Stage Manager or permission loss is not discarded.
+            return .environment(next.snapshot)
+        }
+        guard idleObserverIsCurrent(attempt),
               attempt.context.accepts(outcome.snapshot, next.snapshot), idleObserverIsCurrent(attempt) else {
-            abandonIdleObserver(attempt, request: second); return .discard
+            abandonIdleObserver(attempt, request: second, rejectedProof: true); return .discard
         }
         IndependentStageTrace.record("idle-observer-directory-confirmed", ["firstRevision": first.revision,
             "revision": second.revision, "observer": attempt.observer.uuidString])
@@ -1571,6 +1590,11 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 guard publication.mayPublish(navigation) else { changed(); continue }
                 switch await resolveIdleObserver(outcome, attempt: publication.minimizationAttempt ?? idleAttempt, publication: publication) {
                 case .discard: continue
+                case .environment(let native):
+                    guard !Task.isCancelled, expected == epoch, publication.mayPublish(navigation) else { continue }
+                    stageEngine.observeEnvironment(native)
+                    didObserveEnvironmentOnly?(native)
+                    changed(); continue
                 case .publish(let resolved): outcome = resolved
                 }
                 guard !Task.isCancelled, expected == epoch else { continue }
@@ -1759,8 +1783,10 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             hadPrior = true
             priorIdentity = .init(epoch: expected, revision: prior.revision, producer: prior.id)
             let began = ProcessInfo.processInfo.systemUptime
-            let result = (await prior.task.value)?.snapshot
-            if acceptsObserverResult(prior.publication, result) { priorResult = result }
+            let result = await prior.task.value
+            if result?.environmentOnly != true, acceptsObserverResult(prior.publication, result?.snapshot) {
+                priorResult = result?.snapshot
+            }
             priorMS = (ProcessInfo.processInfo.systemUptime - began) * 1000
             if pending?.id == prior.id { pending = nil; metadataChanged() }
         }
@@ -1894,7 +1920,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             didJoinPendingRead?(pending.revision)
             let result = await pending.task.value
             return expected == epoch && metadata.map(hasMetadataReadScope) != false &&
-                acceptsObserverResult(pending.publication, result?.snapshot) ? result : nil
+                result?.environmentOnly != true && acceptsObserverResult(pending.publication, result?.snapshot) ? result : nil
         }
         nativeRequestRevision &+= 1
         discardForegroundDisplay()
@@ -1937,6 +1963,20 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             var incompleteCatalogFacts: [String: Any]?
             var managementResult: DesktopSnapshot?
             var managementStaged = false
+            @MainActor func supersededIdleRead() -> Bool {
+                idleAttempt?.continuing == true && idleAttempt?.second?.id == token &&
+                    idleAttempt?.context.sameOwner() == true && idleAttempt?.context.superseded() == true
+            }
+            @MainActor func environmentOnly(_ snapshot: DesktopSnapshot) -> ReadOutcome? {
+                guard snapshot.native?.catalogComplete == true, supersededIdleRead(),
+                      let self, !Task.isCancelled, self.epoch == expected, self.revision == request.revision,
+                      self.managementPendingReadID == token, self.sessionAvailable(),
+                      self.acceptsObserverResult(publication, snapshot),
+                      snapshot.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else { return nil }
+                managementStaged = true
+                step = "idle-observer-environment-only"; completed = true
+                return .init(snapshot: snapshot, producerID: token, stagedFor: nil, environmentOnly: true)
+            }
             defer {
                 // Only the current producer can update management evidence.
                 // Waiters and delayed UI publishers cannot replay an older result.
@@ -2049,6 +2089,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 }
                 return nil
             }
+            if let native = environmentOnly(result) { return native }
             // Only an already validated, genuinely later sample may be staged.
             // Return the unmodified failure to the original helper before any
             // lifetime, group, history or environment publication can consume it.
@@ -2148,6 +2189,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 guard !Task.isCancelled, expected == self.epoch, self.sessionAvailable(), self.panelRequested,
                       self.acceptsObserverResult(publication, result),
                       result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else { return nil }
+                if let native = environmentOnly(result) { return native }
                 self.sidebarWindows = history
             } else { audit?.event("panel-observation-disabled") }
             step = "lifetimes"
@@ -2171,7 +2213,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                self.groups.loadIssue == nil {
                 @MainActor func currentDirectory() -> Bool {
                     !Task.isCancelled && expected == self.epoch && self.sessionAvailable() &&
-                        self.acceptsObserverResult(publication, result) &&
+                        self.acceptsObserverResult(publication, result) && !supersededIdleRead() &&
                         (self.panelRequested || (self.stageOwnershipObserved && NativeSidebarNavigation.shared.dispatchAvailable))
                         && result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime)
                 }
@@ -2180,6 +2222,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 await self.stageEngine.updateGroupProjection(result, current: currentDirectory)
                 projectionMS = (ProcessInfo.processInfo.systemUptime - projectionStarted) * 1000
                 step = "group-projection-validation"
+                if let native = environmentOnly(result) { return native }
                 guard currentDirectory() else { return nil }
                 let stage = self.stageEngine.snapshotForGroups(result)
                 let candidates = stage.displays.flatMap { self.stageWindows(in: stage, on: $0) }
