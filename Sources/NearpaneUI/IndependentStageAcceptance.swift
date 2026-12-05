@@ -1727,16 +1727,28 @@ import Security
                     try await Task.sleep(for: .milliseconds(80))
                 }
                 let companions = targets.filter { $0.key != first.key }
-                let yielded = entered ? await waitForState(companions, visible: [], focus: nil, seconds: 5, allAtHome: true) : nil
+                // A positively observed native cycle can change AppKit's ordinary
+                // geometry. Require stable actual frames and both home maps here;
+                // an old pre-full-screen size is not the native handoff contract.
+                let yielded = entered ? await waitForState(companions, visible: [], focus: nil, seconds: 5,
+                    allAtHome: true, preservingFrames: false, requiringStableFrames: true, additionalProof: {
+                        let native = ownerFlag(first, "fullScreen") && currentDesktop()?.kind == 4
+                        return (native, ["originalNativeFullScreenStillActive": native])
+                    }) : nil
                 // Always unwind the owned window even when the sidebar observation failed.
                 if ownerFlag(first, "fullScreen") { _ = await ownerCommand(first, action: "fullscreen", nonce: config.nonce) }
                 var resumeTimeout: [String: Any]?
-                let returned = await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 10) { resumeTimeout = $0 }
+                var returned = await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 10,
+                    nativeFullScreenLayout: entered) { resumeTimeout = $0 }
+                if entered, let resumed = returned {
+                    if let actual = targetsAtReadback(targets, observations: resumed.observations) { targets = actual }
+                    else { returned = nil }
+                }
                 enteredFullScreen = entered
                 fullScreenReturnedAt = returned?.observations.last?["received"] as? Double
                 report["nativeFullScreen"] = entered && yielded != nil && returned != nil ? "PASS" : "FAIL"
                 var evidence: [String: Any] = ["realFullScreenSpace": entered, "inactiveWindowsReturnedToOriginalDesktop": yielded != nil,
-                    "entryObservations": yielded ?? [],
+                    "entryObservations": yielded ?? [], "stableNativeReturnLayoutRequired": entered,
                     "focusedGroupAutomaticallyResumed": returned != nil, "focusedWindow": returned?.window ?? 0,
                     "resumeObservations": returned?.observations ?? []]
                 if let resumeTimeout { evidence["resumeTimeout"] = resumeTimeout }
@@ -3191,7 +3203,8 @@ import Security
     }
 
     private static func waitForFocusedGroup(_ targets: [Target], in feed: CurrentDesktopWindows, scope: StageGroupScope,
-                                           seconds: Double, onTimeout: (([String: Any]) -> Void)? = nil) async
+                                           seconds: Double, nativeFullScreenLayout: Bool = false,
+                                           onTimeout: (([String: Any]) -> Void)? = nil) async
         -> (window: UInt32, observations: [[String: Any]])? {
         let until = ContinuousClock.now.advanced(by: .milliseconds(Int64(seconds * 1000)))
         let enrolled = Set(targets.map(\.key))
@@ -3248,8 +3261,28 @@ import Security
                                                      "consecutive": consecutive, "read": row]
                 }
             }
-            guard let readings = await waitForState(targets, visible: Set(members.map(\.number)), focus: target,
-                                                    seconds: 0.4, diagnostic: diagnostic) else { return nil }
+            var expected = targets
+            var committedProof: (() -> (confirmed: Bool, evidence: [String: Any]))?
+            if nativeFullScreenLayout {
+                let navigation = NativeSidebarNavigation.shared
+                let generation = navigation.generation, epoch = navigation.ownershipEpoch
+                guard navigation.finishedActivity(for: generation), navigation.issue == nil,
+                      group.members.first(where: { $0.id == group.selectedMember })?.windowHint == target.key,
+                      let actual = await captureCurrentLayout(targets, minimizedReturn: nil),
+                      let display = feed.snapshot?.displays.first(where: { $0.id == scope.display.uuidString }),
+                      let committed = targetsForCommittedLayout(actual, group: group, scope: scope,
+                          display: display, visible: Set(members.map(\.number))) else { return nil }
+                expected = committed
+                committedProof = {
+                    let same = navigation.ownershipEpoch == epoch && navigation.generation == generation &&
+                        navigation.finishedActivity(for: generation) && navigation.issue == nil &&
+                        feed.groups.groups(in: scope).first(where: { $0.id == group.id }) == group
+                    return (same, ["sameNativeReturnSelectionAndCommittedGroup": same])
+                }
+            }
+            guard let readings = await waitForState(expected, visible: Set(members.map(\.number)), focus: target,
+                seconds: 0.4, requiringStableFrames: nativeFullScreenLayout,
+                additionalProof: committedProof, diagnostic: diagnostic) else { return nil }
             return (target.window.number, readings)
         }
 

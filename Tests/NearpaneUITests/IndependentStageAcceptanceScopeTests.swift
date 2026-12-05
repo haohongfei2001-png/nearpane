@@ -244,4 +244,46 @@ struct IndependentStageAcceptanceScopeTests {
         #expect(IndependentStageAcceptance.targetsForCommittedLayout(before, group: group,
             scope: first, display: display, visible: [52, 54]) == nil)
     }
+
+    @MainActor @Test func fullScreenReturnUsesMeasuredPeerFramesAndTheResumedCommittedGroupLayout() throws {
+        let base = target(), work = SurfaceRect(x: 0, y: 31, width: 1024, height: 679)
+        let source = IndependentStageAcceptance.Target(fixture: base.fixture, window: base.window,
+            frame: .init(x: 0, y: 31, width: 778, height: 678), home: base.home)
+        let peerWindow = IndependentStageAcceptance.Configuration.Window(index: 1, number: 54)
+        let peer = IndependentStageAcceptance.Target(fixture: base.fixture, window: peerWindow,
+            frame: source.frame, home: source.home)
+        let originals = [source, peer]
+        let actual = [CGRect(x: 120, y: 386, width: 250, height: 202), CGRect(x: 400, y: 386, width: 250, height: 202)]
+        let executable = URL(fileURLWithPath: base.fixture.executable).resolvingSymlinksInPath()
+        let reads = originals.enumerated().map { index, target in
+            IndependentStageAcceptance.WindowPhysicalRead(birth: target.fixture.birth, executable: executable,
+                expectedExecutable: executable, observed: (pid: target.fixture.pid, frame: actual[index], visible: index == 0),
+                membership: [index == 0 ? target.home : 99], reverseMembership: [target.window.number])
+        }
+        let measured = try #require(IndependentStageAcceptance.currentLayoutTargets(originals, first: reads, second: reads))
+        let layout = SurfaceRect(x: actual[0].minX, y: actual[0].minY, width: actual[0].width, height: actual[0].height)
+        let member = StageGroupDirectory.Member(id: UUID(), windowHint: source.key,
+            layout: StageGroupWindow.relativeFrame(layout, in: work))
+        let group = StageGroupDirectory.Group(id: UUID(), members: [member], selectedMember: member.id,
+            nativeSpace: first.nativeSpace, verifiedActive: true)
+        let display = DisplayObservation(id: first.display.uuidString, frame: .init(width: 1024, height: 768),
+            rotationDegrees: 0, backingScale: 1, usable: work)
+        let expected = try #require(IndependentStageAcceptance.targetsForCommittedLayout(measured, group: group,
+            scope: first, display: display, visible: [source.window.number]))
+        let frames = expected.map(\.frame), keys = expected.map(\.key), homes = expected.map(\.home)
+        let originalKeys = originals.map(\.key), originalHomes = originals.map(\.home)
+        #expect(frames == actual)
+        #expect(keys == originalKeys && homes == originalHomes)
+        #expect(expected[0].frame != source.frame && expected[1].frame != peer.frame)
+        var stale = group
+        stale.members[0].layout = .init(x: 0, y: 0, width: 778 / work.width, height: 678 / work.height)
+        let old = try #require(IndependentStageAcceptance.targetsForCommittedLayout(measured, group: stale,
+            scope: first, display: display, visible: [source.window.number]))
+        // Current physical geometry cannot overwrite a contradictory committed
+        // active layout: the subsequent exact waitForState must reject this.
+        #expect(old[0].frame != actual[0])
+        stale.verifiedActive = false
+        #expect(IndependentStageAcceptance.targetsForCommittedLayout(measured, group: stale,
+            scope: first, display: display, visible: [source.window.number]) == nil)
+    }
 }
