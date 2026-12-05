@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 from contextlib import nullcontext
 from pathlib import Path
 import sqlite3
@@ -7,7 +8,7 @@ import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import uuid
 
 import r4_install_upgrade as upgrade
@@ -179,6 +180,148 @@ class UpgradeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "current predecessor"):
                 upgrade.verify_published_predecessor(prior, broken)
 
+    def test_zip_candidate_requires_original_archive_and_tree_without_mounting_dmg(self):
+        app = self.root / "Nearpane.app"
+        app.mkdir()
+        worker = "a" * 64
+        verified = dict(spacesWorkerSHA256=worker)
+        archives = {}
+        for suffix in ("dmg", "zip"):
+            path = self.root / f"Nearpane-0.1.0-121-arm64.{suffix}"
+            path.write_bytes(suffix.encode())
+            archives[path.name] = dict(sha256=upgrade.artifact_hash(path), byteCount=path.stat().st_size)
+        upgrade.dump(self.root / "package-verification.json", dict(app=verified, artifacts=archives))
+        release = SimpleNamespace(VERSION="0.1.0", BUILD=121, qualification_subject=Mock(),
+                                  verify_app=Mock(return_value=verified), inspect_installer=Mock())
+        appcast = SimpleNamespace(verify_host_archive=Mock())
+        zipped = self.root / "Nearpane-0.1.0-121-arm64.zip"
+        with patch.object(upgrade, "signed_app", return_value={"signed": True}), \
+             patch.object(upgrade, "public_module_seals", return_value={upgrade.SPACES:dict(worker=worker)}), \
+             patch.object(upgrade.importlib, "import_module", return_value=appcast), \
+             patch.object(upgrade, "mounted", side_effect=AssertionError("ZIP must not mount a DMG")), \
+             patch.object(upgrade, "cmd", side_effect=AssertionError("No DMG commands in ZIP verification")):
+            subject = upgrade.candidate(self.root, release, installer="zip")
+            self.assertEqual(subject["zipSHA256"], archives[zipped.name]["sha256"])
+            appcast.verify_host_archive.assert_called_once_with(zipped, app)
+            release.qualification_subject.assert_called_once_with(self.root)
+            release.inspect_installer.assert_not_called()
+            appcast.verify_host_archive.side_effect = ValueError("App tree differs")
+            with self.assertRaisesRegex(ValueError, "App tree differs"):
+                upgrade.candidate(self.root, release, installer="zip")
+            zipped.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Wrong final ZIP"):
+                upgrade.candidate(self.root, release, installer="zip")
+
+    def test_zip_predecessor_requires_sealed_public_feed_signatures_and_same_app(self):
+        with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET":"spaces-r4"}):
+            appcast = upgrade.importlib.import_module("prepare-update-appcast")
+        archive = self.root / "Nearpane-0.0.3-118-arm64.zip"
+        archive.write_bytes(b"original ZIP")
+        prior = dict(version="0.0.3", build=118, source="a"*40, catalogSHA256="b"*64, publicKey="public-key")
+        pin = dict(version=prior["version"], build=prior["build"], sourceRevision=prior["source"], catalogSHA256=prior["catalogSHA256"])
+        web = "https://github.com/haohongfei2001-png/nearpane"
+        url = web + "/releases/download/nearpane-v0.0.3/" + archive.name
+        website = dict(schemaVersion=1, product="Nearpane", status="READY_FOR_PUBLIC_READBACK", architecture="arm64",
+                       version=prior["version"], build=prior["build"], sourceCommit=prior["source"],
+                       releaseURL=web + "/releases/tag/nearpane-v0.0.3",
+                       download=dict(url=url.removesuffix(".zip") + ".dmg", sha256="c"*64, bytes=100))
+        signature = "A"*86 + "=="
+        body = (f'<rss version="2.0" xmlns:sparkle="{appcast.SPARKLE_NS}"><channel><item>'
+                '<sparkle:version>118</sparkle:version><sparkle:shortVersionString>0.0.3</sparkle:shortVersionString>'
+                f'<enclosure url="{url}" length="{archive.stat().st_size}" sparkle:edSignature="{signature}"/>'
+                '</item></channel></rss>').encode()
+        feed = body + f'<!-- sparkle-signatures:\nedSignature: {signature}\nlength: {len(body)}\n-->\n'.encode()
+        originals = {"website/release.json":json.dumps(website).encode(), "website/updates/nearpane/appcast.xml":feed}
+        inventory = dict(sources=[dict(source=kind, path=path, revision="d"*40, sha256=upgrade.digest(originals[path]),
+                                      version=prior["version"], build=prior["build"])
+                                 for kind, path in (("publicWebsite", "website/release.json"),
+                                                    ("publicFeed", "website/updates/nearpane/appcast.xml"))])
+        inventory_path = self.root / "Nearpane.app/Contents/Resources/Release/R4ReleaseInventory.json"
+        inventory_path.parent.mkdir(parents=True)
+        inventory_path.write_text(json.dumps(inventory))
+        release = SimpleNamespace(BUILD=121, read_predecessor=Mock(return_value=(b"catalog", pin)),
+                                  info=Mock(return_value={"NearpaneR4Predecessor":pin}), release_versions=appcast.release.release_versions)
+        system = self.root / "system"
+        def read_or_verify(*args, **kwargs):
+            if args[0] == "git":
+                self.assertEqual(args[:4], ("git", "-C", upgrade.ROOT, "show"))
+                return originals[args[-1].split(":", 1)[1]]
+            self.assertEqual(args[:4], (system, "--verify-ed25519", prior["publicKey"], signature))
+            return b""
+        with patch.object(upgrade, "signed_app", return_value=prior), \
+             patch.object(upgrade, "cmd", side_effect=read_or_verify) as verify, \
+             patch.object(appcast, "verify_host_archive") as tree, \
+             patch.object(upgrade, "mounted", side_effect=AssertionError("ZIP must not mount a DMG")):
+            observed, source = upgrade.predecessor_zip(archive, self.root, release, system)
+            self.assertEqual(observed, prior)
+            self.assertEqual(source, dict(url=url, sha256=upgrade.artifact_hash(archive), byteCount=archive.stat().st_size,
+                                          feedSHA256=upgrade.digest(feed)))
+            self.assertEqual(len([c for c in verify.call_args_list if c.args[0] == system]), 2)
+            tree.assert_called_once_with(archive, upgrade.APP)
+            with patch.object(release, "read_predecessor", return_value=(b"changed", dict(pin, catalogSHA256="e"*64))), \
+                 self.assertRaisesRegex(ValueError, "Unsealed"):
+                upgrade.predecessor_zip(archive, self.root, release, system)
+            originals["website/updates/nearpane/appcast.xml"] = feed + b" "
+            with self.assertRaisesRegex(ValueError, "Changed sealed"):
+                upgrade.predecessor_zip(archive, self.root, release, system)
+            originals["website/updates/nearpane/appcast.xml"] = feed
+            def reject_signature(*args, **kwargs):
+                if args[0] != "git":
+                    raise ValueError("Signature rejected")
+                return read_or_verify(*args, **kwargs)
+            with patch.object(upgrade, "cmd", side_effect=reject_signature), self.assertRaisesRegex(ValueError, "Signature rejected"):
+                upgrade.predecessor_zip(archive, self.root, release, system)
+            tree.side_effect = ValueError("App tree differs")
+            with self.assertRaisesRegex(ValueError, "App tree differs"):
+                upgrade.predecessor_zip(archive, self.root, release, system)
+            archive.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Wrong original public ZIP"):
+                upgrade.predecessor_zip(archive, self.root, release, system)
+
+    def test_zip_session_keeps_recorded_input_and_refuses_dmg_phase(self):
+        package = self.root / "package"
+        package.mkdir()
+        evidence = self.root / "observations"
+        evidence.mkdir(mode=0o700)
+        subject = {"zipSHA256":"a"*64}
+        base = dict(installer="zip", candidate=subject, kind="clean", uid=os.getuid())
+        upgrade.dump(evidence / "before.json", base)
+        session = SimpleNamespace()
+        command = ["r4_install_upgrade.py", "install-zip", "--candidate", str(package), "--evidence", str(evidence)]
+        with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET":"spaces-r4"}), \
+             patch.object(upgrade.sys, "argv", command), \
+             patch.object(upgrade, "candidate_release_module", return_value="packager"), \
+             patch.object(upgrade, "candidate", return_value=subject) as checked, \
+             patch.object(upgrade, "Session", return_value=session), patch.object(upgrade, "install_package") as install:
+            upgrade.main()
+            checked.assert_called_once_with(package, "packager", installer="zip")
+            install.assert_called_once_with(session, evidence, package, base, "packager")
+            install.reset_mock()
+            command[1] = "install-dmg"
+            with self.assertRaisesRegex(ValueError, "different installation source"):
+                upgrade.main()
+            install.assert_not_called()
+
+    def test_zip_extraction_verifies_before_readback_and_never_mounts(self):
+        archive, app = self.root / "candidate.zip", self.root / "Nearpane.app"
+        checked = SimpleNamespace(verify_host_archive=Mock())
+        def extract(*args, **kwargs):
+            self.assertEqual(args[:4], ("/usr/bin/ditto", "-x", "-k", archive))
+            (Path(args[4]) / "Nearpane.app").mkdir()
+        with patch.object(upgrade.importlib, "import_module", return_value=checked), \
+             patch.object(upgrade, "cmd", side_effect=extract) as copied, \
+             patch.object(upgrade, "mounted", side_effect=AssertionError("ZIP must not mount a DMG")):
+            with upgrade.installer_contents(archive, app, "zip") as readback:
+                self.assertTrue(readback.is_dir())
+                checked.verify_host_archive.assert_called_once_with(archive, app)
+            self.assertFalse(readback.parent.exists())
+            copied.reset_mock()
+            checked.verify_host_archive.side_effect = ValueError("Unsafe or different App archive")
+            with self.assertRaisesRegex(ValueError, "Unsafe or different"):
+                with upgrade.installer_contents(archive, app, "zip"):
+                    self.fail("Unverified ZIP must not yield an App")
+            copied.assert_not_called()
+
     def test_same_volume_exchange_keeps_the_original_inode_and_never_replays(self):
         # Sandbox copy/publish primitives only. No standard installation,
         # real DMG, signature, daily profile or GUI is involved.
@@ -234,7 +377,7 @@ class UpgradeTests(unittest.TestCase):
                    "app":{"executableSHA256":ident["host"],"bundleTreeSHA256":ident["tree"],"hostCDHash":ident["cdhash"],
                           "spacesWorkerSHA256":subject["workerSHA256"]},
                    "artifacts":{"Nearpane-0.1.0-106-arm64.dmg":{"sha256":subject["dmgSHA256"]},
-                                "Nearpane-0.1.0-106-arm64.zip":{"sha256":"d"*64}}}
+                                "Nearpane-0.1.0-106-arm64.zip":{"sha256":"d"*64,"byteCount":128}}}
         def cycle(pid, signed):
             common = {"pid":pid,"birthSeconds":100,"birthMicros":pid}
             return {"live":dict(common, bundlePath=str(upgrade.APP), bundleID=upgrade.HOST,
@@ -248,6 +391,19 @@ class UpgradeTests(unittest.TestCase):
                "candidate":subject,"before":snap,"after":snap,"restart":snap,"prior":prior,"installation":delivery,
                "cycles":[cycle(100,ident),cycle(110,ident)]}
         upgrade.verify_run(run,package,sparkle=False)
+        zip_subject = dict(subject, zipSHA256="d"*64)
+        archive = dict(name="Nearpane-0.1.0-106-arm64.zip", sha256="d"*64, byteCount=128)
+        zip_delivery = dict(delivery, source="finalSignedZIP", candidate=zip_subject, archive=archive)
+        zip_run = dict(run, installer="zip", candidate=zip_subject, installation=zip_delivery)
+        upgrade.verify_run(zip_run, package, sparkle=False)
+        for change in (dict(source="finalStapledDMG"), dict(source="unknown"), dict(archive=None),
+                       dict(archive=dict(archive, sha256="e"*64)), dict(archive=dict(archive, byteCount=127))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                upgrade.verify_run(dict(zip_run, installation=dict(zip_delivery, **change)), package, sparkle=False)
+        with self.assertRaises(ValueError):
+            upgrade.verify_run(dict(zip_run, installer="dmg"), package, sparkle=False)
+        with self.assertRaisesRegex(ValueError, "signed ZIP"):
+            upgrade.verify_run(dict(zip_run, candidate=subject, installation=dict(zip_delivery, candidate=subject)), package, sparkle=False)
         with self.assertRaises(ValueError):
             upgrade.verify_run(run,package,sparkle=True)
         baseline = cycle(90,prior)

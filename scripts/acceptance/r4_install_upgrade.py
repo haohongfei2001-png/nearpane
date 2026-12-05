@@ -41,6 +41,7 @@ PUBLIC_105_IDENTITY = (
 )
 PUBLIC_101 = "abd5668f918bfed8739ddf7bfd3831e53c36a609"
 HEX = r"[a-f0-9]{64}"
+INSTALLER_SOURCES = {"dmg": "finalStapledDMG", "zip": "finalSignedZIP"}
 
 
 def require(ok, message):
@@ -339,7 +340,8 @@ def compare_installed_modules(state, subject):
         require(subject["modules"].get(mid) == installed, "Installed module tree does not match the original distribution archive")
 
 
-def candidate(output, release):
+def candidate(output, release, *, installer="dmg"):
+    require(installer in INSTALLER_SOURCES, "Unknown installation source")
     release.qualification_subject(output)
     app = output / "Nearpane.app"
     package = document(output / "package-verification.json")
@@ -349,12 +351,20 @@ def candidate(output, release):
     dmg = regular(output / name)
     credit = package["artifacts"][name]
     require(artifact_hash(dmg) == credit["sha256"] and dmg.stat().st_size == credit["byteCount"], "Wrong final DMG")
-    cmd("xcrun", "stapler", "validate", dmg)
-    cmd("/usr/sbin/spctl", "--assess", "--type", "open", "--context", "context:primary-signature", dmg)
-    release.inspect_installer(dmg, app)
+    archive = {}
+    if installer == "dmg":
+        cmd("xcrun", "stapler", "validate", dmg)
+        cmd("/usr/sbin/spctl", "--assess", "--type", "open", "--context", "context:primary-signature", dmg)
+        release.inspect_installer(dmg, app)
+    else:
+        zipped = regular(output / f"Nearpane-{release.VERSION}-{release.BUILD}-arm64.zip")
+        seal = package["artifacts"][zipped.name]
+        require(artifact_hash(zipped) == seal["sha256"] and zipped.stat().st_size == seal["byteCount"], "Wrong final ZIP")
+        importlib.import_module("prepare-update-appcast").verify_host_archive(zipped, app)
+        archive["zipSHA256"] = seal["sha256"]
     modules = public_module_seals(output, release)
     require(modules[SPACES]["worker"] == package["app"]["spacesWorkerSHA256"], "Signed worker differs from Host pin")
-    return dict(identity=identity, dmgSHA256=credit["sha256"], workerSHA256=package["app"]["spacesWorkerSHA256"], modules=modules)
+    return dict(identity=identity, dmgSHA256=credit["sha256"], workerSHA256=package["app"]["spacesWorkerSHA256"], modules=modules, **archive)
 
 
 def predecessor(dmg, output, release):
@@ -383,6 +393,50 @@ def predecessor(dmg, output, release):
         _, pin = release.read_predecessor(APP)
         require(pin == release.info(output / "Nearpane.app")["NearpaneR4Predecessor"], "Unsealed module migration source")
     return prior
+
+
+def predecessor_zip(archive, output, release, system):
+    """Use the sealed, already published feed, even after the successor is public."""
+    prior = signed_app(APP, release)
+    _, pin = release.read_predecessor(APP)
+    require(prior["build"] < release.BUILD and pin == release.info(output / "Nearpane.app")["NearpaneR4Predecessor"],
+            "Unsealed module migration source")
+    inventory = document(output / "Nearpane.app/Contents/Resources/Release/R4ReleaseInventory.json")
+    originals = {}
+    for kind, path in (("publicWebsite", "website/release.json"), ("publicFeed", "website/updates/nearpane/appcast.xml")):
+        rows = [r for r in inventory["sources"] if r["source"] == kind
+                and (r["version"], r["build"]) == (prior["version"], prior["build"])]
+        require(len(rows) == 1 and rows[0]["path"] == path, "Missing sealed public predecessor source")
+        raw = cmd("git", "-C", ROOT, "show", rows[0]["revision"] + ":" + path)
+        require(digest(raw) == rows[0]["sha256"], "Changed sealed public predecessor source")
+        originals[kind] = raw
+    manifest = json.loads(originals["publicWebsite"])
+    download = manifest["download"]
+    release.release_versions.checked_website_download(manifest, (prior["version"], prior["build"]), prior["source"],
+                                                      dict(sha256=download["sha256"], byteCount=download["bytes"]))
+    appcast = importlib.import_module("prepare-update-appcast")
+    name = f"Nearpane-{prior['version']}-{prior['build']}-arm64.zip"
+    url = f"https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v{prior['version']}/{name}"
+    with tempfile.TemporaryDirectory() as temp:
+        feed = Path(temp) / "appcast.xml"
+        feed.write_bytes(originals["publicFeed"])
+        items = [item for item in appcast.parse_feed(feed).findall("item")
+                 if (item.findtext(appcast.NS + "shortVersionString"), item.findtext(appcast.NS + "version"))
+                 == (prior["version"], str(prior["build"]))]
+        require(len(items) == 1 and len(items[0].findall("enclosure")) == 1, "Missing original public ZIP enclosure")
+        enclosure = items[0].find("enclosure")
+        signature = enclosure.get(appcast.NS + "edSignature", "")
+        require(archive.name == name and enclosure.get("url") == url
+                and enclosure.get("length") == str(archive.stat().st_size)
+                and re.fullmatch(r"[A-Za-z0-9+/]{86}==", signature), "Wrong original public ZIP")
+        feed_signature, body = signed_feed_parts(originals["publicFeed"])
+        signed = Path(temp) / "signed-content"
+        signed.write_bytes(body)
+        cmd(system, "--verify-ed25519", prior["publicKey"], feed_signature, signed)
+        cmd(system, "--verify-ed25519", prior["publicKey"], signature, archive)
+    appcast.verify_host_archive(archive, APP)
+    return prior, dict(url=url, sha256=artifact_hash(archive), byteCount=archive.stat().st_size,
+                       feedSHA256=digest(originals["publicFeed"]))
 
 
 def run_json(*args):
@@ -639,7 +693,20 @@ def cycle_modules(session, args, release, subject, before):
             "pressDelete": {k: remove[k] for k in ("identifier","axError","issued","actionUptime")}}
 
 
-def install_dmg(session, output, package, base, release):
+@contextmanager
+def installer_contents(archive, app, installer):
+    if installer == "dmg":
+        with mounted(archive) as readback:
+            yield readback
+    else:
+        require(installer == "zip", "Unknown installation source")
+        importlib.import_module("prepare-update-appcast").verify_host_archive(archive, app)
+        with tempfile.TemporaryDirectory(prefix="nearpane-install-zip-") as folder:
+            cmd("/usr/bin/ditto", "-x", "-k", archive, folder, timeout=180)
+            yield Path(folder).resolve() / "Nearpane.app"
+
+
+def install_package(session, output, package, base, release):
     from importlib import import_module
     publisher = import_module("publish-candidate")
     clean = base["kind"] == "clean"
@@ -647,7 +714,14 @@ def install_dmg(session, output, package, base, release):
             "Direct install requires a fresh clean/upgrade run")
     require(APP.parent.resolve(strict=True) == APP.parent and not session.state()["hosts"], "Host or installation path changed")
     identity = base["candidate"]["identity"]
-    dmg = regular(package / f"Nearpane-{identity['version']}-{identity['build']}-arm64.dmg")
+    installer = base.get("installer", "dmg")
+    require(installer in INSTALLER_SOURCES, "Unknown installation source")
+    archive = regular(package / f"Nearpane-{identity['version']}-{identity['build']}-arm64.{installer}")
+    source = INSTALLER_SOURCES[installer]
+    artifact = {}
+    if installer == "zip":
+        artifact["archive"] = dict(name=archive.name, sha256=artifact_hash(archive), byteCount=archive.stat().st_size)
+        require(artifact["archive"]["sha256"] == base["candidate"]["zipSHA256"], "Installation ZIP changed")
     directory_fd = os.open(APP.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(directory_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -659,8 +733,8 @@ def install_dmg(session, output, package, base, release):
         original = None if clean else inode(APP)
         stage = Path(tempfile.mkdtemp(prefix=".nearpane-r4-install.", dir=APP.parent))
         staged = stage / "Nearpane.app"
-        with mounted(dmg) as readback:
-            require(signed_app(readback, release) == identity, "Mounted installer differs")
+        with installer_contents(archive, package / "Nearpane.app", installer) as readback:
+            require(signed_app(readback, release) == identity, "Installer App differs")
             cmd("/usr/bin/ditto", "--rsrc", "--extattr", "--acl", readback, staged, timeout=180)
         require(signed_app(staged, release) == identity, "Destination stage differs from final installer")
         incoming = inode(staged)
@@ -670,8 +744,8 @@ def install_dmg(session, output, package, base, release):
             publisher.require_stopped(APP, staged)
             require(not session.state()["hosts"] and (not os.path.lexists(APP) if clean else inode(APP) == original)
                     and inode(staged) == incoming, "Destination changed just before installation")
-            intent = {"source": "finalStapledDMG", "oldDirectory": original, "newDirectory": incoming,
-                      "candidate": base["candidate"], "stage": str(stage), "run": base["run"]}
+            intent = {"source": source, "oldDirectory": original, "newDirectory": incoming,
+                      "candidate": base["candidate"], "stage": str(stage), "run": base["run"], **artifact}
             dump(output / "install-intent.json", intent)
             publisher.rename(staged, APP, 4 if clean else 2)  # Darwin RENAME_EXCL or RENAME_SWAP.
             os.fsync(directory_fd)
@@ -681,9 +755,14 @@ def install_dmg(session, output, package, base, release):
             stage.rmdir()  # Only the newly created empty directory.
         else:
             require(signed_app(staged, release) == base["prior"], "Preserved predecessor changed")
-        dump(output / "install-dmg.json", dict(intent, installedExactTree=True, originalRetained=not clean))
+        dump(output / f"install-{installer}.json", dict(intent, installedExactTree=True, originalRetained=not clean))
     finally:
         os.close(directory_fd)
+
+
+def install_dmg(session, output, package, base, release):
+    require(base.get("installer", "dmg") == "dmg", "Original session selected a different installation source")
+    install_package(session, output, package, base, release)
 
 
 def compare_target(subject, package):
@@ -696,6 +775,20 @@ def compare_target(subject, package):
             and subject["workerSHA256"] == app["spacesWorkerSHA256"], "Installation observation belongs to another R4 candidate")
     dmg = f"Nearpane-{package['version']}-{package['build']}-arm64.dmg"
     require(subject["dmgSHA256"] == package["artifacts"][dmg]["sha256"], "Wrong installation image")
+    if "zipSHA256" in subject:
+        archive = f"Nearpane-{package['version']}-{package['build']}-arm64.zip"
+        require(subject["zipSHA256"] == package["artifacts"][archive]["sha256"], "Wrong installation ZIP")
+
+
+def verify_installation_source(delivery, subject, package, installer):
+    require(installer in INSTALLER_SOURCES and delivery["source"] == INSTALLER_SOURCES[installer],
+            "Different installation source")
+    if installer == "zip":
+        name = f"Nearpane-{package['version']}-{package['build']}-arm64.zip"
+        seal = package["artifacts"][name]
+        require(subject.get("zipSHA256") == seal["sha256"]
+                and delivery.get("archive") == dict(name=name, sha256=seal["sha256"], byteCount=seal["byteCount"]),
+                "Missing exact signed ZIP installation source")
 
 
 def verify_run(run, package, *, sparkle):
@@ -721,7 +814,9 @@ def verify_run(run, package, *, sparkle):
             and prior["host"] != expected["host"] and prior["team"] == TEAM and prior["id"] == HOST, "Invalid predecessor")
     if not sparkle:
         delivery = run["installation"]
-        require(delivery["source"] == "finalStapledDMG" and delivery["candidate"] == run["candidate"]
+        installer = run.get("installer", "dmg")
+        verify_installation_source(delivery, run["candidate"], package, installer)
+        require(delivery["candidate"] == run["candidate"]
                 and delivery["run"] == run["run"] and delivery["oldDirectory"] != delivery["newDirectory"]
                 and delivery["installedExactTree"] is True and delivery["originalRetained"] is True,
                 "Missing original same-volume installation and predecessor retention")
@@ -856,11 +951,14 @@ def failure_observation(phase, error):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("begin", "install-dmg", "installed", "sparkle-ready", "modules"))
+    parser.add_argument("phase", choices=("begin", "install-dmg", "install-zip", "installed", "sparkle-ready", "modules"))
     parser.add_argument("--kind", choices=("clean", "upgrade", "sparkle-public", "sparkle-engineering"))
     parser.add_argument("--candidate", required=True, type=Path, help="Final R4 packaging output")
     parser.add_argument("--evidence", required=True, type=Path, help="Fresh private directory for begin; the same path for later steps")
-    parser.add_argument("--prior-dmg", type=Path, help="Original public DMG for upgrade or sparkle-public")
+    parser.add_argument("--installer", choices=("dmg", "zip"), help="Candidate input at begin; defaults to DMG, or ZIP with --prior-zip")
+    prior = parser.add_mutually_exclusive_group()
+    prior.add_argument("--prior-dmg", type=Path, help="Original public DMG for upgrade or sparkle-public")
+    prior.add_argument("--prior-zip", type=Path, help="Original public ZIP for the sealed current predecessor")
     parser.add_argument("--candidate-source", type=Path, default=ROOT, help="Clean original R4 product checkout")
     parser.add_argument("--engineering-plan", type=Path, help="Original private R4 Sparkle measurement plan at begin")
     parser.add_argument("--engineering-host-sha256", help="Reviewed lower-build engineering executable, only for the separate Sparkle lane")
@@ -881,17 +979,21 @@ def main():
         require(args.kind is not None, "Select the actual install or upgrade baseline")
         output.mkdir(mode=0o700)
     else:
-        require(args.kind is None and args.prior_dmg is None and args.engineering_host_sha256 is None and args.engineering_plan is None, "Continue the original recorded session")
+        require(args.kind is None and args.prior_dmg is None and args.prior_zip is None and args.installer is None
+                and args.engineering_host_sha256 is None and args.engineering_plan is None, "Continue the original recorded session")
     require(directory(output).stat().st_mode & 0o077 == 0, "Evidence must be owner-only")
     stamp = str(time.time_ns())
     with (output / ".observer.lock").open("a") as lock, tempfile.TemporaryDirectory(prefix="nearpane-r4-install-tools-") as temp:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         try:
-            subject = candidate(args.candidate, release)
+            base = None if args.phase == "begin" else document(regular(output / "before.json"))
+            installer = (args.installer or ("zip" if args.prior_zip else "dmg")) if base is None else base.get("installer", "dmg")
+            require(installer != "zip" or args.prior_dmg is None, "ZIP installation requires the original public ZIP baseline")
+            subject = candidate(args.candidate, release, installer=installer)
             session = Session(Path(temp))
             if args.phase == "begin":
                 base = {"schema":1, "kind":args.kind, "candidate": subject, "canonicalInstallation": str(APP),
-                        "run": str(uuid.uuid4()), "uid": os.getuid(), "prior": None, "before": None}
+                        "run": str(uuid.uuid4()), "uid": os.getuid(), "prior": None, "before": None, "installer": installer}
                 require(not session.state()["hosts"], "Begin with the predecessor normally exited")
                 if args.kind == "clean":
                     require(not os.path.lexists(APP) and not os.path.lexists(session.root) and
@@ -906,17 +1008,21 @@ def main():
                         require(base["prior"]["host"] == args.engineering_host_sha256 and base["prior"]["feed"] != FEED,
                                 "Expected explicitly reviewed independent engineering feed Host")
                     else:
-                        require(args.prior_dmg is not None, "The original public DMG is required")
-                        base["prior"] = predecessor(regular(args.prior_dmg.absolute()), args.candidate, release)
+                        require(args.prior_dmg is not None or args.prior_zip is not None, "The original public DMG or ZIP is required")
+                        if args.prior_zip is not None:
+                            base["prior"], base["priorZIP"] = predecessor_zip(regular(args.prior_zip.absolute()), args.candidate,
+                                                                            release, session.tools / "system")
+                        else:
+                            base["prior"] = predecessor(regular(args.prior_dmg.absolute()), args.candidate, release)
                         release.signing.check_continuity(APP, args.candidate / "Nearpane.app")
                     base["before"] = session.snapshot(catalog_for(APP), release, base["run"])
                 dump(output / "before.json", base)
             else:
-                base = document(regular(output / "before.json"))
                 require(base["candidate"] == subject and base["uid"] == os.getuid(), "Candidate or account changed between phases")
                 kind = base["kind"]
-                if args.phase == "install-dmg":
-                    install_dmg(session, output, args.candidate, base, release)
+                if args.phase in ("install-dmg", "install-zip"):
+                    require(args.phase == "install-" + installer, "Original session selected a different installation source")
+                    install_package(session, output, args.candidate, base, release)
                 elif args.phase == "sparkle-ready":
                     require(kind.startswith("sparkle-") and args.window and not (output / "sparkle-ready.json").exists(),
                             "Recorded Sparkle session and its real ready window required")
@@ -936,11 +1042,12 @@ def main():
                 elif args.phase == "installed":
                     require(not (output / "installed.json").exists(), "Installation already observed")
                     sparkle = document(regular(output / "sparkle-ready.json")) if kind.startswith("sparkle-") else None
-                    install = None if sparkle else document(regular(output / "install-dmg.json"))
+                    install = None if sparkle else document(regular(output / f"install-{installer}.json"))
                     if install is not None:
                         require(install["run"] == base["run"] and install["candidate"] == subject and
                                 install["installedExactTree"] is True and inode(APP) == install["newDirectory"],
                                 "Wrong installed copy or source session")
+                        verify_installation_source(install, subject, document(args.candidate / "package-verification.json"), installer)
                     expected = subject["identity"]
                     require(signed_app(APP, release) == expected, "Canonical installation differs from the exact R4 candidate")
                     cat = catalog_for(APP)
