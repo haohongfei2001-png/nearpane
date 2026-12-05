@@ -72,7 +72,9 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
         scroll.horizontalScrollElasticity = .none
-        scroll.verticalScrollElasticity = .automatic
+        // A compact tray ends at its content; native wheel and momentum remain
+        // continuous without pulling empty space beyond the camera or history.
+        scroll.verticalScrollElasticity = .none
         scroll.contentView = CaptureAwareClipView()
         scroll.contentView.drawsBackground = false
         scroll.contentView.postsBoundsChangedNotifications = true
