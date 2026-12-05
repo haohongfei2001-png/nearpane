@@ -219,7 +219,7 @@ import Security
                 "sourceRevision": cohort.grant.request.sourceRevision, "hostCDHash": cohort.grant.request.hostCDHash,
                 "workerSHA256": cohort.grant.request.workerSHA256]
         }
-        var events = [[String: Any]](), selectionNavigation = [[String: Any]]()
+        var events = [[String: Any]](), selectionNavigation = [[String: Any]](), selectionRejections = [[String: Any]]()
         var capturesSelectionNavigation = false
         func record(_ phase: String, _ fields: [String: Any] = [:]) {
             var row = fields; row["phase"] = phase; row["uptime"] = ProcessInfo.processInfo.systemUptime
@@ -227,7 +227,10 @@ import Security
         }
         func save() {
             report["events"] = events
-            if capturesSelectionNavigation { report["selectionNavigation"] = selectionNavigation }
+            if capturesSelectionNavigation {
+                report["selectionNavigation"] = selectionNavigation
+                report["selectionRejections"] = selectionRejections
+            }
             if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
                 try? data.write(to: output.appendingPathComponent("product-result.json"), options: .atomic)
             }
@@ -375,7 +378,14 @@ import Security
             capturesSelectionNavigation = true
             report["selectionNavigationSource"] = "existingLifecycleEventsInMemory"
             report["selectionNavigationOverflow"] = false
+            report["selectionRejectionsSource"] = "existingFailureEventsInMemory"
+            report["selectionRejectionsOverflow"] = false
             IndependentStageTrace.acceptanceNavigation = { event in
+                if event["rejection"] as? Bool == true {
+                    guard selectionRejections.count < 16 else { report["selectionRejectionsOverflow"] = true; return }
+                    selectionRejections.append(event)
+                    return
+                }
                 guard selectionNavigation.count < 4096 else { report["selectionNavigationOverflow"] = true; return }
                 selectionNavigation.append(event)
             }

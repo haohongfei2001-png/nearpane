@@ -333,7 +333,7 @@ import NearpaneOrdinaryWindowRuntime
     private func traceLifecycle(_ phase: String, source: String = #function,
                                 file: StaticString = #fileID, line: UInt = #line,
                                 fields: @autoclosure () -> [String: Any] = [:]) {
-        guard Self.lifecycleTracing else { return }
+        guard Self.lifecycleTracing || (phase == "host-freeze" && IndependentStageTrace.acceptanceNavigation != nil) else { return }
         var facts = fields()
         if let notice = facts.removeValue(forKey: "event") { facts["noticeID"] = notice }
         facts["source"] = ["function": source, "file": String(describing: file), "line": line]
@@ -1656,6 +1656,10 @@ import NearpaneOrdinaryWindowRuntime
             throw StageSwitchError.superseded
         } catch {
             SpacesWorkerLifecycle.trace("group-choice-activation-error", ["error": String(describing: error)])
+            if IndependentStageTrace.acceptanceNavigation != nil {
+                IndependentStageTrace.record("group-choice-activation-error", ["step": phase, "reason": error.localizedDescription,
+                    "errorType": String(reflecting: type(of: error))])
+            }
             if engine.coordinator.requiresRecovery || engine.session?.qualifiedHiddenState == nil {
                 recoveryRequested = true
                 ordinaryContextObserved()

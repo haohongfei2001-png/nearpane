@@ -36,6 +36,27 @@ def source():
 
 
 class SelectionTimingTests(unittest.TestCase):
+    def test_only_a_failed_selection_reports_its_bounded_first_observed_rejection(self):
+        product, trace = source()
+        product.update(selectionRejectionsSource="existingFailureEventsInMemory", selectionRejectionsOverflow=False,
+                       selectionRejections=[dict(phase="witness-read-rejected", rejection=True, uptime=100.21,
+                                                selectionAtObservation="job-1", step="physical-read", guardReason="permission"),
+                                            dict(phase="navigation-job-failed", rejection=True, uptime=100.53,
+                                                 job="job-1", reason="interrupted", errorType="StageSwitchError")])
+        successful = summarize(product, trace)["samples"][0]
+        self.assertNotIn("firstRejectionObserved", successful)
+        trace[2]["successful"] = False
+        failed = summarize(product, trace)["samples"][0]
+        self.assertEqual(failed["firstRejectionObserved"]["guardReason"], "permission")
+        self.assertEqual(failed["navigationFailure"]["reason"], "interrupted")
+        self.assertFalse(failed["metrics"]["transactionWorkFinished"]["successful"])
+        for change in (dict(selectionAtObservation="other"), dict(uptime=99.9), dict(uptime=100.7)):
+            changed = copy.deepcopy(product)
+            changed["selectionRejections"][0].update(change)
+            self.assertEqual(summarize(changed, trace)["samples"][0]["firstRejectionObserved"]["phase"], "navigation-job-failed")
+        product["selectionRejectionsOverflow"] = True
+        self.assertTrue(summarize(product, trace)["samples"][0]["rejectionsTruncated"])
+
     def test_automatic_group_usability_waits_for_commit_and_two_stable_layout_reads(self):
         product, trace = source()
         product["automaticLayoutReadbackRequired"] = True

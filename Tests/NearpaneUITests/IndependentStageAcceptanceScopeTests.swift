@@ -7,6 +7,21 @@ struct IndependentStageAcceptanceScopeTests {
     private let first = StageGroupScope(display: UUID(), nativeSpace: UUID())
     private let second = StageGroupScope(display: UUID(), nativeSpace: UUID())
 
+    @MainActor @Test func productionFailureReceiptKeepsOnlyBoundedKnownScalars() throws {
+        let fields: [String: Any] = ["step": "physical-read", "window": UInt32(52), "reason": String(repeating: "x", count: 300),
+            "windowTitle": "private title", "rosterSnapshot": ["windows": ["private title"]],
+            "guardRejection": ["reason": "permission", "ordinary": ["reason": "availability", "availability": ["reason": "current"]]],
+            "source": ["function": "beginHeldRefresh(feed:)", "line": UInt(1900), "file": "/private/source.swift"]]
+        let row = try #require(IndependentStageTrace.acceptanceRejection("witness-read-rejected", fields: fields))
+        #expect(row["rejection"] as? Bool == true && row["step"] as? String == "physical-read")
+        #expect(row["guardReason"] as? String == "permission" && row["ordinaryAvailabilityReason"] as? String == "current")
+        #expect((row["reason"] as? String)?.count == 256)
+        #expect(row["windowTitle"] == nil && row["rosterSnapshot"] == nil && row["source"] == nil)
+        #expect(row.values.allSatisfy { $0 is String || $0 is Bool || $0 is NSNumber })
+        #expect(IndependentStageTrace.acceptanceRejection("witness-read-completed", fields: fields) == nil)
+        #expect(IndependentStageTrace.acceptanceRejection("arbitrary-failure", fields: fields) == nil)
+    }
+
     private func row(_ scope: StageGroupScope, home: UInt64, type: Int = 0) -> [String: Any] {
         let current: [String: Any] = ["id64": home, "type": type, "uuid": scope.nativeSpace.uuidString]
         return ["Display Identifier": scope.display.uuidString, "Current Space": current,

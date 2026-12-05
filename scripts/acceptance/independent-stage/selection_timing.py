@@ -123,6 +123,20 @@ def summarize(product, navigation_rows, frame_evidence=None):
         jobs = [row for row in navigation if row.get("job") == token]
         admitted, dequeued, finished, activity = [one(jobs, phase) for phase in
             ("navigation-selection-accepted", "navigation-dequeue", "navigation-job-finished", "navigation-user-activity-end")]
+        if (finished and finished.get("successful") is False and number(finished.get("uptime"))
+                and product.get("selectionRejectionsSource") == "existingFailureEventsInMemory"):
+            rejected = product.get("selectionRejections", [])
+            observed = [r for r in rejected[:16] if isinstance(r, dict) and r.get("rejection") is True
+                        and number(r.get("uptime")) and start <= r["uptime"] <= finished["uptime"]
+                        and ((r.get("phase") == "navigation-job-failed" and r.get("job") == token)
+                             or (r.get("phase") in ("witness-read-rejected", "host-freeze", "group-choice-activation-error")
+                                 and r.get("selectionAtObservation") == token))] if isinstance(rejected, list) else []
+            if observed:
+                sample["firstRejectionObserved"] = min(observed, key=lambda r: r["uptime"])
+                terminal = [r for r in observed if r.get("phase") == "navigation-job-failed"]
+                if len(terminal) == 1:
+                    sample["navigationFailure"] = terminal[0]
+            sample["rejectionsTruncated"] = product.get("selectionRejectionsOverflow") is True
         if admitted and frame_evidence is not None:
             # Bound each row by the next real input and completion of this job.
             cutoffs = [start + 1]

@@ -552,7 +552,8 @@ struct CrossSpaceFocusContinuity {
                 }
                 catch where job.epoch == ownershipEpoch && (!job.selection || job.token == generation) {
                     result = .failure(error)
-                    IndependentStageTrace.record("navigation-job-failed", ["reason": error.localizedDescription])
+                    IndependentStageTrace.record("navigation-job-failed", ["reason": error.localizedDescription,
+                        "errorType": String(reflecting: type(of: error)), "job": job.token.uuidString, "epoch": job.epoch.uuidString])
                     issue = error.localizedDescription
                 }
                 catch {
