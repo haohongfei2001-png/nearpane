@@ -21,17 +21,15 @@ import Testing
         reads += 1
         if holdNext { holdNext = false; await withCheckedContinuation { held = $0 } }
         if failNext { failNext = false; throw ReaderFailure.unavailable }
-        var result = fixture.snapshot(fullRows, request: request, accessibility: .available)
+        let complete = request.boundWindows == nil ? replyScopeChange != "unexpectedPartial" : replyScopeChange == "full"
+        var result = fixture.snapshot(fullRows, complete: complete, request: request, accessibility: .available)
         if let originals = request.boundWindows {
             result.windows = scopedRows ?? fullRows
-            result.native?.catalogComplete = false
             result.native?.boundWindows = originals
             result.native?.boundWindowReadComplete = true
             if replyScopeChange == "identity" { result.native?.boundWindows = [.init(pid: 614, birth: 3401, number: 8)] }
             if replyScopeChange == "incomplete" { result.native?.boundWindowReadComplete = false }
-            if replyScopeChange == "full" { result.native?.catalogComplete = true }
         } else if replyScopeChange == "unexpectedPartial" {
-            result.native?.catalogComplete = false
             result.native?.boundWindows = [.init(pid: 614, birth: 3400, number: 8)]
             result.native?.boundWindowReadComplete = true
         }
