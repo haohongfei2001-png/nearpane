@@ -17,13 +17,13 @@ struct LayoutTests {
     @Test func reorderedToolsKeepTheirOwnHeightsWithoutAReservedBlankSection() {
         let order = [BuiltinCatalog.memo, BuiltinCatalog.voice, BuiltinCatalog.screenshots]
         for paused in [false, true] {
-            for rows in 1...2 {
+            for rows in 0...2 {
                 let layout = LayoutComposer.compose(width: 240, height: 900, pinnedCount: 0, expanded: false,
                     voiceCompact: paused, trayRows: rows, toolOrder: order)
                 #expect(layout.additionalTools[BuiltinCatalog.memo] == .init(width: 240, height: 128))
                 #expect(layout.voice.y == 136 && layout.voice.height == 144)
                 #expect(layout.screenshots.y == layout.voice.y + layout.voice.height + 8)
-                #expect(layout.screenshots.height == (rows == 1 ? 52 : 144))
+                #expect(layout.screenshots.height == (rows == 0 ? 52 : (rows == 1 ? 76 : 144)))
                 #expect(layout.windowArea.y == layout.screenshots.y + layout.screenshots.height + 12)
                 #expect(layout.windowArea.y + layout.windowArea.height == layout.contentHeight)
             }

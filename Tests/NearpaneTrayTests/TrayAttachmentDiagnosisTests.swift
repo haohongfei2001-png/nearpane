@@ -153,10 +153,12 @@ struct TrayAttachmentDiagnosisTests {
             try await waitUntil { fixture.input.probe.calls == 1 && finished }
             await finishing.value
             let diagnosis = try #require(fixture.tray.attachmentDiagnosisTask)
-            #expect(fixture.tray.issue?.contains("前台打开") == true)
+            #expect(fixture.tray.issue?.contains("原位") == true)
             #expect(await fixture.transport.appends == 0)
             let retained = try #require(try await fixture.store.asset(id: fixture.imageID))
-            #expect(retained.visibilityReason == .traySelection && retained.activeOperationID == nil)
+            #expect(retained.visibility == .visible && retained.activeOperationID == nil)
+            #expect(fixture.tray.visibleIDs.contains(fixture.imageID))
+            #expect(retained.image.importedAt == row.image.importedAt)
             fixture.input.probe.complete(.javaScriptDisabled)
             await diagnosis.value
             #expect(fixture.tray.issue?.contains("Chrome") == true)
@@ -220,12 +222,13 @@ struct TrayAttachmentDiagnosisTests {
             let next = try #require(fixture.tray.beginPress(nextRow))
             #expect(oldDiagnosis.isCancelled)
             await fixture.tray.finishPress(next)
-            let feedback = try #require(fixture.tray.boardFeedback)
+            let feedback = try #require(fixture.tray.attachmentFeedback)
             #expect(feedback.contains("已附加到草稿"))
+            #expect(fixture.tray.boardFeedback == nil && fixture.tray.feedbackHeight == 0)
             #expect(await fixture.transport.appends == 1)
             fixture.input.probe.complete(.javaScriptDisabled)
             await oldDiagnosis.value
-            #expect(fixture.tray.boardFeedback == feedback)
+            #expect(fixture.tray.attachmentFeedback == feedback && fixture.tray.boardFeedback == nil)
             #expect(fixture.input.probe.calls == 1, "Successful attachment must not run its captured diagnostic")
         }
     }

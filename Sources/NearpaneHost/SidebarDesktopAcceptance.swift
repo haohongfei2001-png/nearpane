@@ -128,7 +128,7 @@ import SaytileKit
         let daily = Array(full.prefix(3))
         struct Scene {
             let name: String, count: Int, dark: Bool, edge: SurfaceEdge, modules: [String], lyrics: String
-            var inlineTasks = false
+            var independentTasks = false
             var documentLayout = "natural"
             var documentCount: Int? = nil
             var groupMemberCounts: [Int]? = nil
@@ -140,18 +140,18 @@ import SaytileKit
             Scene(name: "02-daily-three-spaces-dark", count: 3, dark: true, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "03-lightweight-tools", count: 0, dark: false, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "04-full-one-space", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing"),
-            Scene(name: "04a-full-one-space-inline-tasks", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing", inlineTasks: true),
+            Scene(name: "04a-full-one-space-independent-tasks", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing", independentTasks: true),
             Scene(name: "05-full-three-spaces", count: 3, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "06-full-five-spaces", count: 5, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "07-full-eight-spaces", count: 8, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "08-full-dark", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing"),
-            Scene(name: "08a-full-dark-inline-tasks", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing", inlineTasks: true),
+            Scene(name: "08a-full-dark-independent-tasks", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing", independentTasks: true),
             Scene(name: "09-horizontal-tools", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "09a-horizontal-paused-voice", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
-            Scene(name: "09b-horizontal-inline-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", inlineTasks: true),
+            Scene(name: "09b-horizontal-independent-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true),
             Scene(name: "10-horizontal-full", count: 3, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "11-horizontal-full-dark", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing"),
-            Scene(name: "11a-horizontal-full-dark-inline-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", inlineTasks: true),
+            Scene(name: "11a-horizontal-full-dark-independent-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true),
             Scene(name: "12-lyrics-paused", count: 0, dark: false, edge: .right, modules: daily, lyrics: "paused"),
             Scene(name: "13-lyrics-no-lyrics", count: 0, dark: false, edge: .right, modules: daily, lyrics: "noLyrics"),
             Scene(name: "14-lyrics-no-song", count: 0, dark: false, edge: .right, modules: daily, lyrics: "exited"),
@@ -215,22 +215,21 @@ import SaytileKit
             }
         }
         do {
-            var inlineTasks = false
+            var independentTasks = false
             for scene in scenes {
                 currentScene = scene.name
-                // The new notebook has no disclosure or separate task list.
-                // Render real inline checklist content in the isolated profile;
-                // QuickNotesAcceptance independently operates its native controls.
-                if scene.inlineTasks != inlineTasks {
-                    guard native.seedNotes(includingTasks: scene.inlineTasks) else {
-                        throw Failure("The isolated inline checklist fixture could not be saved.")
+                // The notebook and tasks are separate boards. Seed the task
+                // domain only for the scenes that enable its own board.
+                if scene.independentTasks != independentTasks {
+                    guard native.seedNotes(includingTasks: scene.independentTasks) else {
+                        throw Failure("The isolated task board fixture could not be saved.")
                     }
-                    inlineTasks = scene.inlineTasks
+                    independentTasks = scene.independentTasks
                 }
-                let notes = modules.quickNotesVerificationState.records
-                guard notes.contains(where: { $0.kind == "note" && !$0.body.isEmpty }),
-                      notes.contains(where: { $0.kind == "task" }) == scene.inlineTasks else {
-                    throw Failure("The visual fixture did not contain its declared continuous notebook content.")
+                let records = modules.quickNotesVerificationState.records
+                guard records.contains(where: { $0.kind == "note" && !$0.body.isEmpty }),
+                      records.contains(where: { $0.kind == "task" }) == scene.independentTasks else {
+                    throw Failure("The visual fixture did not contain its declared separate notebook and task content.")
                 }
                 NSApp.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
                 var settings: [String: Any] = ["edge": scene.edge.rawValue, "dark": scene.dark,
@@ -240,11 +239,15 @@ import SaytileKit
                 let commandUptime = ProcessInfo.processInfo.systemUptime
                 try JSONSerialization.data(withJSONObject: settings, options: .sortedKeys)
                     .write(to: cohortDirectory.appendingPathComponent("command.json"), options: .atomic)
-                let enabled = Set(scene.modules + (scene.count > 0 ? [BuiltinCatalog.desktop] : []))
+                let enabled = Set(scene.modules + (scene.independentTasks ? [BuiltinCatalog.tasks] : [])
+                    + (scene.count > 0 ? [BuiltinCatalog.desktop] : []))
                 for preference in host.registry.preferences where preference.enabled != enabled.contains(preference.id) {
                     host.handle(.setEnabled(preference.id, enabled.contains(preference.id)))
                 }
-                for module in full + [BuiltinCatalog.desktop] { _ = host.moveModule(module, before: nil) }
+                guard host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.tasks && $0.enabled }) == scene.independentTasks else {
+                    throw Failure("The independent task board did not follow the requested scene state.")
+                }
+                for module in full + [BuiltinCatalog.tasks, BuiltinCatalog.desktop] { _ = host.moveModule(module, before: nil) }
                 await modules.voice.waitForTransition()
                 let activeVoice = scene.name != "09a-horizontal-paused-voice"
                 guard await modules.setDesktopVisualVoice(active: activeVoice) else {
@@ -283,11 +286,11 @@ import SaytileKit
                 result["appearance"] = panel.effectiveAppearance.name.rawValue
                 result["voiceCaptureSimulated"] = true
                 result["voiceFixtureState"] = activeVoice ? "speaking" : "paused"
-                result["notesInlineTasks"] = scene.inlineTasks
+                result["independentTaskBoard"] = scene.independentTasks
                 result["trayVisibleIDs"] = modules.tray.visibleIDs.map(\.uuidString)
                 result["trayRows"] = modules.tray.rowCount
                 result["screenshotDisplaySeconds"] = modules.tray.screenshotDisplaySeconds.map { $0 as Any } ?? NSNull()
-                result["notesFixtureSetup"] = "Continuous prose/checklist data in the isolated profile; actual native editing and task controls verified separately in Quick Notes"
+                result["notesFixtureSetup"] = "Continuous prose and independent task data in the isolated profile; actual native editing and task controls verified separately in Quick Notes"
                 result["panelFrame"] = ["x": Double(panel.frame.minX), "y": Double(panel.frame.minY),
                                         "width": Double(panel.frame.width), "height": Double(panel.frame.height)]
                 result["gallery"] = native.metrics

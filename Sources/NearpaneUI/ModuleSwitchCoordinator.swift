@@ -29,8 +29,8 @@ final class ModuleSwitchCoordinator {
             issues[id] = "请先下载模块；安装完成后即可启用。"
             return
         }
-        if id == BuiltinCatalog.memo, !enabled, modules?.prepareNotebookShutdown() == false {
-            issues[id] = "随手记仍有未保存内容，请先重试保存。"
+        if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id), !enabled, modules?.prepareNotebookShutdown() == false {
+            issues[id] = "书写内容尚未保存，请先重试保存。"
             return
         }
         let stage = modules?.windowPreviews.currentDesktop?.stageEngine

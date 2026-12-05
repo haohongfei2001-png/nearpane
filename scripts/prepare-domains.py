@@ -290,7 +290,8 @@ def routed_adapter_bindings(cache, pin):
     dest = cache / ("adapters-" + key(pin) + "-" + digest)
     adaptations = routing["files"]
     require(set(adaptations) == {"ChatGPTWebPageProgram.swift", "LegacyWebObservationProgram.swift",
-                                 "ArchivedObservationCompatibility.swift"}, "Unexpected Riftlet resource adaptation")
+                                 "ArchivedObservationCompatibility.swift", "ChromeAppleEventsExecutor.swift",
+                                 "BrowserSigningIdentity.swift"}, "Unexpected Riftlet resource adaptation")
     addition = ROOT / "Dependencies" / routing["addedSource"]
     require(routing["addedSource"] == "riftlet-module-resources.swift" and addition.is_file()
             and hashlib.sha256(addition.read_bytes()).hexdigest() == routing["addedSHA256"],

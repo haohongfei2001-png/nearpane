@@ -645,6 +645,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var selectionService: SelectionTranslation?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        NativeEditingMenu.install(on: NSApplication.shared)
         #if canImport(RiftletCore) && canImport(SaytileKit)
         if CandidateProfile.selected, !PublicReleasePreset.isActive, !IndependentStagePolicy.workspaceRequested, acceptanceSession == nil,
            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
@@ -1142,9 +1143,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             if page == "permissions" {
                 settingsNavigation.showPermissions()
+            } else if id == BuiltinCatalog.files, page == "library" {
+                settingsNavigation.showFileArchive()
             } else if (id == BuiltinCatalog.memo || id == BuiltinCatalog.tasks),
                       page == "library" || page?.hasPrefix("record:") == true {
-                settingsNavigation.showNotebookLibrary(page == "library" ? "all" : (page ?? "all"))
+                settingsNavigation.showNotebookLibrary(page == "library" ? (id == BuiltinCatalog.tasks ? "tasks" : "all") : (page ?? "all"))
             } else if page == "library" {
                 switch id {
                 case BuiltinCatalog.voice: settingsNavigation.showVoiceArchive()

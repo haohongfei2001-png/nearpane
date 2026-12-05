@@ -1,5 +1,5 @@
---- InteractiveScreenshotController.swift
-+++ InteractiveScreenshotController.swift
+--- a/InteractiveScreenshotController.swift
++++ b/InteractiveScreenshotController.swift
 @@ -13 +13,5 @@
 -    public static var selectionWindowLevel: NSWindow.Level { .statusBar }
 +    // Selection must receive real input above every eligible app popup (101).
@@ -7,12 +7,20 @@
 +    public static var selectionWindowLevel: NSWindow.Level {
 +        NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
 +    }
-@@ -57,0 +62 @@
+@@ -45,0 +50 @@
++    private let pointerLocation: @MainActor () -> CGPoint
+@@ -57,0 +63 @@
 +    private var windowHighlightTask: Task<Void, Never>?
-@@ -72 +77 @@
+@@ -72 +78 @@
 -                  capturer: InteractiveScreenshotSystemCapture(), displays: Self.currentDisplays,
 +                  capturer: InteractiveScreenshotFilteredCapture(pixelPolicy: .referenceDisplay), displays: Self.currentDisplays,
-@@ -118 +123,23 @@
+@@ -80 +86 @@
+-         isEnabled: Bool = true) {
++         isEnabled: Bool = true, pointerLocation: @escaping @MainActor () -> CGPoint = { NSEvent.mouseLocation }) {
+@@ -84 +90 @@
+-        self.isEnabled = isEnabled
++        self.isEnabled = isEnabled; self.pointerLocation = pointerLocation
+@@ -118 +124,15 @@
 -        if presentsPanels { rebuildPanels() }
 +        if presentsPanels {
 +            rebuildPanels()
@@ -25,23 +33,17 @@
 +                    guard let self, self.session.isActive, self.session.id == sessionID else { return }
 +                    guard self.session.mode == .window, !self.interactionSuspended,
 +                          !self.isCapturing, self.gesture == nil else { continue }
-+                    let point = NSEvent.mouseLocation
-+                    // The real in-place cancel control owns this pointer area.
-+                    // Do not highlight an underlying window through that board.
-+                    if NSApp.windows.contains(where: {
-+                        $0.isVisible && $0.alphaValue > 0 &&
-+                        $0.level == Self.controlsWindowLevel && $0.frame.contains(point)
-+                    }) { self.setHighlight(nil); continue }
-+                    self.refreshWindowCache(force: true)
-+                    self.pointerMoved(point)
++                    self.refreshSelectionTarget()
 +                }
 +            }
 +        }
-@@ -174,0 +202 @@
+@@ -151,0 +172 @@
++        refreshSelectionTarget()
+@@ -174,0 +196 @@
 +        windowHighlightTask?.cancel(); windowHighlightTask = nil
-@@ -300,0 +329 @@
+@@ -300,0 +323 @@
 +        var selectedWindow = selected.window
-@@ -308,2 +337,5 @@
+@@ -308,2 +331,5 @@
 -                  current == original else { setHighlight(nil); return }
 -            rect = original.rect
 +                  current.id == original.id, current.ownerPID == original.ownerPID else { setHighlight(nil); return }
@@ -49,12 +51,28 @@
 +            // current bounds, never substitute the first window of its app.
 +            selectedWindow = current
 +            rect = current.rect
-@@ -321 +353 @@
+@@ -321 +347 @@
 -            window: selected.window, topology: currentDisplays))
 +            window: selectedWindow, topology: currentDisplays))
-@@ -352,0 +385 @@
+@@ -327 +353,3 @@
+-        setHighlight(nil)
++        // A backend that excludes this process keeps selection feedback and
++        // its cancel control visible while obtaining the original pixels.
++        if !capturer.excludesHostWindows { setHighlight(nil) }
+@@ -352,0 +381 @@
 +                defer { file.pendingOutput?.discardUnlessAcknowledged() }
-@@ -367,2 +400,6 @@
+@@ -355 +384,9 @@
+-                try self.validateTarget(request.target)
++                // A completed PNG remains valid if its window closes after
++                // exposure. Only an observed reuse by another process makes
++                // this native window-ID capture ambiguous; absence alone does
++                // not invalidate the selected image or require another shot.
++                if let selected = request.target.window,
++                   let current = self.windows().first(where: { $0.id == selected.id }),
++                   current.ownerPID != selected.ownerPID {
++                    throw InteractiveScreenshotError.selectedWindowUnavailable
++                }
+@@ -367,2 +404,6 @@
 -                self.onCapture?(result)
 -                if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
 +                guard let onCapture = self.onCapture else { return }
@@ -63,19 +81,42 @@
 +                // provisional file; cancellation afterward retains this result.
 +                try file.pendingOutput?.acknowledge()
 +                onCapture(result)
-@@ -376 +412,0 @@
+@@ -376 +416,0 @@
 -                if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
-@@ -390 +426 @@
+@@ -390 +430 @@
 -            guard windows().contains(selected) else {
 +            guard windows().contains(where: { $0.id == selected.id && $0.ownerPID == selected.ownerPID }) else {
-@@ -400 +436,2 @@
+@@ -397 +437,4 @@
+-        guard presentsPanels else { return [] }
++        // ScreenCaptureKit excludes the host application, and its window path
++        // captures only the selected window. Withdrawing our own overlays here
++        // causes visible flashing and compositor waits without changing pixels.
++        guard presentsPanels, !capturer.excludesHostWindows else { return [] }
+@@ -400 +443,2 @@
 -        if request.mode != .window {
-+        let hideHost = request.mode != .window && !capturer.excludesHostWindows
++        let hideHost = request.mode != .window
 +        if hideHost {
-@@ -410 +447 @@
+@@ -410 +454 @@
 -        if request.mode != .window { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
 +        if hideHost { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
-@@ -459,14 +496,2 @@
+@@ -443,0 +488,16 @@
++        refreshSelectionTarget()
++    }
++
++    private func refreshSelectionTarget() {
++        guard session.isActive, !interactionSuspended, !isCapturing, gesture == nil else { return }
++        let point = pointerLocation()
++        // The existing cancel/mode board owns its pointer area, so never
++        // highlight a target underneath it. A stationary pointer elsewhere
++        // immediately gets the next mode's selection after either success or
++        // failure; the user need not move it to restore the capture feedback.
++        if (NSApp?.windows ?? []).contains(where: {
++            $0.isVisible && $0.alphaValue > 0 &&
++            $0.level == Self.controlsWindowLevel && $0.frame.contains(point)
++        }) { setHighlight(nil); return }
++        refreshWindowCache(force: true)
++        pointerMoved(point)
+@@ -459,14 +519,2 @@
 -        let ownPID = ProcessInfo.processInfo.processIdentifier
 -        return info.compactMap { value in
 -            guard let id = (value[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
@@ -92,13 +133,13 @@
 -        }
 +        return InteractiveScreenshotWindowDiscovery.windows(from: info, primaryScreenTop: top,
 +            excludingPID: ProcessInfo.processInfo.processIdentifier)
-@@ -486 +510,0 @@
+@@ -486 +533,0 @@
 -        level = InteractiveScreenshotController.selectionWindowLevel
-@@ -488,0 +513,3 @@
+@@ -488,0 +536,3 @@
 +        // AppKit resets a newly floating NSPanel to the floating level (3).
 +        // Assign the intended selection level after enabling that behavior.
 +        level = InteractiveScreenshotController.selectionWindowLevel
-@@ -536,0 +564,6 @@
+@@ -536,0 +587,6 @@
 +        if mode == .fullScreen {
 +            // WindowServer mouse-down hit testing skips fully transparent
 +            // pixels. Keep a neutral 8-bit-visible input surface inside the

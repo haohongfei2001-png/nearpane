@@ -31,6 +31,8 @@ TEAM = "ZB9D4T66QB"
 LYRICS = "com.holdsnow.nearpane.lyrictile"
 RIFTLET = "com.holdsnow.nearpane.riftlet"
 NOTEBOOK = "com.holdsnow.nearpane.memo"
+FILES = "com.holdsnow.nearpane.files"
+TASKS = "com.holdsnow.nearpane.tasks"
 SCRIPTS = Path(__file__).resolve().parent
 RELEASE_IDENTITY = plistlib.loads((SCRIPTS.parents[1] / "Resources/Info.plist").read_bytes())
 VERSION = RELEASE_IDENTITY["CFBundleShortVersionString"]
@@ -83,9 +85,9 @@ def validate_app_identity(info, source):
 
 
 def validate_fresh_module_choices(modules):
-    # The signed downloadable catalogue still has only the music and screenshot
-    # packages. The third capability is built into the Host, not an installation.
-    expected = {LYRICS, RIFTLET, NOTEBOOK}
+    # Only music and screenshots are downloadable packages. Notebook, files and
+    # tasks are independent embedded modules; files and tasks start disabled.
+    expected = {LYRICS, RIFTLET, NOTEBOOK, FILES, TASKS}
     require(len(modules) == len(expected) and {entry["id"] for entry in modules} == expected,
             "Unexpected first-run module choices")
     require({entry["id"] for entry in modules if entry["enabled"]} == {LYRICS, NOTEBOOK},

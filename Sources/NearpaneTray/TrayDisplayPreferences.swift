@@ -5,10 +5,10 @@ import RiftletCore
 struct TrayDisplayPreferences: Codable, Equatable {
     var version = 1
     var screenshotSeconds: TimeInterval? = 120
-    var fileSeconds: TimeInterval? = 600
+    var fileSeconds: TimeInterval? = nil
     static let filename = "tray-display-settings.json"
 
-    init(screenshotSeconds: TimeInterval? = 120, fileSeconds: TimeInterval? = 600) {
+    init(screenshotSeconds: TimeInterval? = 120, fileSeconds: TimeInterval? = nil) {
         self.screenshotSeconds = screenshotSeconds; self.fileSeconds = fileSeconds
     }
     private enum CodingKeys: String, CodingKey { case version, screenshotSeconds, fileSeconds }

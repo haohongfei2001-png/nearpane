@@ -17,6 +17,7 @@ public final class EmbeddedModules {
     #if canImport(NearpaneVoice)
     public let voice: VoiceModule
     public let tray: TrayModule
+    public let fileTray: FileTrayModule
     let voicePasteboard: NSPasteboard
     #if DEBUG
     private let desktopVisualVoice: VoiceDesktopVerification?
@@ -72,12 +73,26 @@ public final class EmbeddedModules {
         #if canImport(NearpaneTray)
         tray.rowCount
         #else
-        1
+        0
         #endif
     }
     var trayFeedbackHeight: Double {
         #if canImport(NearpaneTray)
         tray.feedbackHeight
+        #else
+        0
+        #endif
+    }
+    var fileRows: Int {
+        #if canImport(NearpaneTray)
+        fileTray.rowCount
+        #else
+        0
+        #endif
+    }
+    var fileFeedbackHeight: Double {
+        #if canImport(NearpaneTray)
+        fileTray.feedbackHeight
         #else
         0
         #endif
@@ -117,6 +132,7 @@ public final class EmbeddedModules {
             return "随手记还有未保存的内容。请在仓库中重试保存后，再继续安装。"
         }
         #if canImport(NearpaneVoice)
+        if fileTray.isBusy { return "请等待文件收录完成，再继续安装。" }
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }
         if voice.updateRequiresVoiceToFinish { return "请先暂停收音，并等待语音处理或播放结束，再继续安装。" }
         #endif
@@ -151,6 +167,9 @@ public final class EmbeddedModules {
         workRect = candidate && installation == nil ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
         #if canImport(NearpaneVoice)
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
+        fileTray = FileTrayModule(existingRoot: testSession == nil
+            ? support.deletingLastPathComponent().appendingPathComponent("Riftlet/files", isDirectory: true)
+            : support.appendingPathComponent("Tray Files", isDirectory: true))
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
                          productAttachments: candidate && testSession == nil,
                          moduleResources: installation?.resources(for: BuiltinCatalog.screenshots))
@@ -177,10 +196,12 @@ public final class EmbeddedModules {
 
     public var factories: [String: @MainActor () -> any HostModule] {
         var result: [String: @MainActor () -> any HostModule] = [
-            BuiltinCatalog.memo: { NotebookModule() }
+            BuiltinCatalog.memo: { NotebookModule() },
+            BuiltinCatalog.tasks: { NotebookModule() }
         ]
         #if canImport(NearpaneVoice)
         result[BuiltinCatalog.screenshots] = { [tray] in tray }
+        result[BuiltinCatalog.files] = { [fileTray] in fileTray }
         result[BuiltinCatalog.voice] = { [voice] in voice }
         #endif
         #if canImport(NearpaneLyricsModule)
@@ -257,6 +278,7 @@ public final class EmbeddedModules {
         #if canImport(NearpaneVoice)
         await voice.waitForTransition()
         await tray.finishStopping()
+        await fileTray.finishStopping()
         #endif
     }
 }

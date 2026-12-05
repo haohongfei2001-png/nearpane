@@ -1,0 +1,203 @@
+import AppKit
+import NearpaneCore
+import Observation
+import SwiftUI
+import UniformTypeIdentifiers
+
+private typealias FileBoardState<Value> = State<Value>
+
+/// Independent product lifecycle over the existing saved file directory.
+/// Starting this board never starts screenshot capture or browser observation.
+@MainActor @Observable
+public final class FileTrayModule: HostModule {
+    @ObservationIgnored private let store: any TrayFileStorage
+    @ObservationIgnored private var expiry: Task<Void, Never>?
+    @ObservationIgnored private var pending: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private var generation: UInt64 = 0
+    @ObservationIgnored private var readRevision: UInt64 = 0
+    private(set) var files: [SavedTrayFile] = []
+    private(set) var archivedFiles: [SavedTrayFile] = []
+    public private(set) var active = false
+    private(set) var imports = 0
+    private(set) var issue: String?
+    public private(set) var fileDisplaySeconds: TimeInterval?
+    public let savedFilesDirectory: URL
+    public var visibleIDs: [UUID] { files.map(\.id) }
+    public var rowCount: Int { files.isEmpty ? 0 : (files.count > 2 ? 2 : 1) }
+    public var feedbackHeight: Double { 0 }
+    public var isBusy: Bool { imports > 0 }
+
+    public convenience init(existingRoot: URL) { self.init(store: TrayFileStore(root: existingRoot)) }
+    init(store: any TrayFileStorage) {
+        self.store = store
+        savedFilesDirectory = store.root
+        fileDisplaySeconds = nil
+        let preferencesRoot = store.root.deletingLastPathComponent()
+        // A new file board has no automatic expiry. Explicit settings from the
+        // former combined tray retain their original duration, including nil.
+        if FileManager.default.fileExists(atPath: preferencesRoot.appendingPathComponent(TrayDisplayPreferences.filename).path) {
+            do { fileDisplaySeconds = try TrayDisplayPreferences.load(in: preferencesRoot).fileSeconds }
+            catch { issue = "文件显示时间暂时无法读取，原设置已保留。" }
+        }
+    }
+    public func start() throws {
+        guard !active else { return }
+        active = true
+        publishVisibleFiles()
+        Task { await refresh() }
+    }
+    public func stop() { active = false; generation &+= 1; expiry?.cancel(); expiry = nil; files = [] }
+    public func suspend() { stop() }
+    public func resume() throws { try start() }
+    public func perform(_ action: ModuleAction) throws {}
+    public func snapshot() throws -> ModuleProjection { .init(message: "File board") }
+    public func finishStopping() async {
+        if imports > 0 { await withCheckedContinuation { pending.append($0) } }
+    }
+    public func setFileDisplaySeconds(_ seconds: TimeInterval?) {
+        do {
+            let parent = savedFilesDirectory.deletingLastPathComponent()
+            var preferences = try TrayDisplayPreferences.load(in: parent)
+            preferences.fileSeconds = seconds
+            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+            try preferences.save(in: parent)
+            fileDisplaySeconds = seconds
+            Task { await refresh() }
+        } catch { issue = "文件显示时间未能保存，原设置已保留。" }
+    }
+    func refresh() async {
+        let token = generation
+        readRevision &+= 1
+        let request = readRevision
+        do {
+            let values = try await store.recent(now: .now)
+            guard request == readRevision else { return }
+            archivedFiles = values
+            guard active, generation == token else { return }
+            publishVisibleFiles()
+        } catch {
+            if request == readRevision { issue = "暂时无法读取文件，原件已保留。" }
+        }
+    }
+    private func publishVisibleFiles() {
+        let now = Date()
+        files = archivedFiles.filter { file in
+            fileDisplaySeconds.map { file.savedAt.addingTimeInterval($0) > now } ?? true
+        }
+        expiry?.cancel()
+        if let duration = fileDisplaySeconds, let oldest = files.last {
+            let seconds = max(0.02, min(60, oldest.savedAt.addingTimeInterval(duration).timeIntervalSince(now)))
+            expiry = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+                await self?.refresh()
+            }
+        }
+    }
+    func importFiles(_ urls: [URL]) async {
+        guard active else { return }
+        issue = nil
+        imports += 1
+        defer { finishImport() }
+        await save(urls)
+    }
+    @discardableResult func importDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
+        guard active else { return false }
+        let providers = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !providers.isEmpty else { return false }
+        issue = nil
+        imports += 1
+        Task {
+            defer { finishImport() }
+            var urls: [URL] = []
+            for provider in providers {
+                let url: URL? = await withCheckedContinuation { continuation in
+                    provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
+                        continuation.resume(returning: data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) })
+                    }
+                }
+                if let url, url.isFileURL { urls.append(url) }
+                else { issue = "未能读取拖入的文件，请重新拖入。" }
+            }
+            await save(urls)
+        }
+        return true
+    }
+    private func save(_ urls: [URL]) async {
+        for url in urls {
+            do { _ = try await store.save(url) }
+            catch { issue = "文件未保存：" + error.localizedDescription }
+        }
+        await refresh()
+    }
+    private func finishImport() {
+        imports -= 1
+        if imports == 0 { let waiters = pending; pending = []; waiters.forEach { $0.resume() } }
+    }
+}
+
+public struct FileTraySurface: View {
+    let module: FileTrayModule
+    let settings: DisplaySettings
+    @FileBoardState private var targeted = false
+    public init(_ module: FileTrayModule, settings: DisplaySettings = .init()) {
+        self.module = module; self.settings = settings
+    }
+    public var body: some View {
+        GeometryReader { geometry in
+            let padding = settings.points(.trayPadding, in: geometry.size.width)
+            let gap = settings.points(.columnGap, in: geometry.size.width)
+            ScrollView(.vertical) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: 6) {
+                    ForEach(module.files) { file in
+                        VStack(spacing: 3) {
+                            Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
+                                .resizable().scaledToFit().frame(width: 28, height: 28)
+                            Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
+                        }
+                        .frame(maxWidth: .infinity).frame(height: 63)
+                        .contentShape(Rectangle())
+                        .onDrag { NSItemProvider(object: file.url as NSURL) }
+                        .help(file.url.lastPathComponent)
+                        .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
+                    }
+                }.padding(padding)
+            }
+            .scrollIndicators(.hidden)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .overlay {
+                if targeted {
+                    RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.4), lineWidth: 1.5)
+                        .padding(1).allowsHitTesting(false)
+                }
+            }
+            .onDrop(of: [.fileURL], isTargeted: $targeted) { module.importDroppedFiles($0) }
+            .help(module.issue ?? "")
+            .accessibilityElement(children: .contain).accessibilityLabel("文件板，可拖入文件")
+            .accessibilityIdentifier("file-board-content")
+        }
+    }
+}
+
+public struct FileArchiveView: View {
+    let module: FileTrayModule
+    @FileBoardState private var query = ""
+    public init(module: FileTrayModule) { self.module = module }
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("搜索文件", text: $query).textFieldStyle(.roundedBorder)
+            List(module.archivedFiles.filter { query.isEmpty || $0.url.lastPathComponent.localizedCaseInsensitiveContains(query) }) { file in
+                HStack {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
+                        .resizable().scaledToFit().frame(width: 24, height: 24)
+                    Text(file.url.lastPathComponent).lineLimit(1)
+                    Spacer()
+                    Button("显示原件") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
+                }
+                .onDrag { NSItemProvider(object: file.url as NSURL) }
+            }
+            if let issue = module.issue { Text(issue).font(.caption).foregroundStyle(.secondary) }
+        }.padding().task { await module.refresh() }
+    }
+}

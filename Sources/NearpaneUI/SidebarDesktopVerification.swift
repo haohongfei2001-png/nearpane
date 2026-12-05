@@ -324,10 +324,10 @@ import NearpaneCore
             // disposable desktop fixture, never a normal profile.
             contents.days.removeAll()
             contents.undatedBlocks.removeAll()
+            contents.taskRecords.removeAll()
             contents.appendForSidebar(.init(body: "让工作留一点呼吸的空间。", createdAt: now, updatedAt: now), at: now)
             if includingTasks {
                 contents.appendForSidebar(.init(body: "整理今天的观察", kind: .task, createdAt: now, updatedAt: now), at: now)
-                contents.appendForSidebar(.init(body: "继续在这里记录。", createdAt: now, updatedAt: now), at: now)
             }
         }
     }
@@ -391,7 +391,8 @@ import NearpaneCore
             content: spaceCount > 0 ? .full : .toolsOnly,
             voice: enabled.contains(BuiltinCatalog.voice), tray: enabled.contains(BuiltinCatalog.screenshots), floating: false,
             toolOrder: host.registry.preferences.filter(\.enabled).map(\.id), voiceCompact: modules.voiceCompact,
-            trayRows: modules.trayRowCount, trayFeedbackHeight: modules.trayFeedbackHeight, lyricsHeight: modules.lyricsHeight,
+            trayRows: modules.trayRowCount, trayFeedbackHeight: modules.trayFeedbackHeight,
+            fileRows: modules.fileRows, fileFeedbackHeight: modules.fileFeedbackHeight, lyricsHeight: modules.lyricsHeight,
             notesHeight: modules.notebook.sidebarHeight(width: notesWidth),
             notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight, pinnedCount: host.registry.pinnedModules.count,
             expanded: host.registry.expandedID != nil, spaceCount: spaceCount,

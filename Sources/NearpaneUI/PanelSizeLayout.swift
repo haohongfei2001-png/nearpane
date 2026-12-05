@@ -11,7 +11,7 @@ struct PanelSizeLayout {
     init?(settings: DisplaySettings, screen: ScreenGeometry, edge: SurfaceEdge,
           content: PanelContent, voice: Bool, tray: Bool, floating: Bool,
           toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots], voiceCompact: Bool = false,
-          trayRows: Int = 1, trayFeedbackHeight: Double = 0, lyricsHeight: Double = 0, notesHeight: Double = 128,
+          trayRows: Int = 0, trayFeedbackHeight: Double = 0, fileRows: Int = 0, fileFeedbackHeight: Double = 0, lyricsHeight: Double = 0, notesHeight: Double = 128,
           notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
           pinnedCount: Int = 0, expanded: Bool = false, spaceCount: Int = 1,
           displayAspectRatio: Double? = nil) {
@@ -22,7 +22,7 @@ struct PanelSizeLayout {
         let horizontal = selectedEdge.isHorizontal
         let layout = LayoutComposer.compose(width: full.width, height: full.height, pinnedCount: pinnedCount,
             expanded: expanded, settings: settings, content: content, voiceEnabled: voice, trayEnabled: tray,
-            referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight,
+            referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows, fileFeedbackHeight: fileFeedbackHeight,
             lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
             edge: selectedEdge, spaceCount: spaceCount,
             displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
@@ -33,7 +33,7 @@ struct PanelSizeLayout {
             heightFraction: maximum > 0 ? extent / maximum : 1, floating: floating) else { return nil }
         frame = rect
         form = settings.sizeForm(width: rect.width, height: rect.height, content: content, voice: voice, tray: tray,
-            referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight,
+            referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows, fileFeedbackHeight: fileFeedbackHeight,
             lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight,
             toolOrder: toolOrder, pinnedCount: pinnedCount,
             edge: selectedEdge, spaceCount: spaceCount,

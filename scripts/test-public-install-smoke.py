@@ -62,13 +62,20 @@ class InstallationCandidateAdmission(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 smoke.validate_app_identity(dict(self.info, **{key: value}), self.args.expected_source)
 
-    def test_stable_notebook_is_embedded_and_enabled_on_fresh_install(self):
+    def test_independent_embedded_modules_have_the_correct_fresh_install_defaults(self):
         modules = [{"id": smoke.LYRICS, "enabled": True},
                    {"id": smoke.RIFTLET, "enabled": False},
-                   {"id": smoke.NOTEBOOK, "enabled": True}]
+                   {"id": smoke.NOTEBOOK, "enabled": True},
+                   {"id": smoke.FILES, "enabled": False},
+                   {"id": smoke.TASKS, "enabled": False}]
         smoke.validate_fresh_module_choices(modules)
         for bad in (modules[:2], modules + [dict(modules[2])],
-                    modules[:2] + [{"id": smoke.NOTEBOOK, "enabled": False}],
+                    [dict(entry, enabled=False) if entry["id"] == smoke.NOTEBOOK else entry
+                     for entry in modules],
+                    [dict(entry, enabled=True) if entry["id"] == smoke.FILES else entry
+                     for entry in modules],
+                    [dict(entry, enabled=True) if entry["id"] == smoke.TASKS else entry
+                     for entry in modules],
                     modules + [{"id": "experimental.spaces", "enabled": True}]):
             with self.assertRaises(ValueError):
                 smoke.validate_fresh_module_choices(bad)

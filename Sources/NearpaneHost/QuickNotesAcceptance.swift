@@ -68,6 +68,13 @@ import NearpaneUI
                 "A fresh Host process reproduced notebook identity, day order, block identity, original placement, body, task state and completion time.")
         }
 
+        func activateForReadback() throws {
+            try check("explicit-notebook-activation", modules.quickNotesActivate(),
+                "Opening the notebook commits recovery deferred while the module was inactive.")
+            try check("activated-recovery-committed", state().readable && !state().hasUnsavedChanges,
+                "Explicit activation completes the recovered journal snapshot without leaving dirty state.")
+        }
+
         switch mode {
         case "ui":
             _ = host // The app lifecycle starts the Host before this native acceptance hook.
@@ -91,46 +98,49 @@ import NearpaneUI
             try check("native-marked-text-commit", committed && state().records.first(where: { $0.id == firstID })?.body == firstText + "中",
                 "Committing the native marked range stores only the final Chinese text.", evidence: "NSTextInputClient")
 
-            let addTask = try await UnifiedWorkbenchAcceptance.press("notebook-add-task", in: main, diagnostics: output)
-            try check("task-insertion-control", addTask, "The production checklist action inserts a task block into today's timeline.", evidence: "native-accessibility-press")
+            navigation.showNotebookLibrary("tasks")
+            try await Task.sleep(for: .milliseconds(150))
+            let addTask = try await UnifiedWorkbenchAcceptance.press("tasks-add", in: main, diagnostics: output)
+            try check("task-insertion-control", addTask, "The independent task repository creates a task without changing notebook paragraphs.", evidence: "native-accessibility-press")
             guard addTask, let taskID = state().records.last(where: { $0.kind == "task" })?.id else {
                 throw Failure("The task action did not insert a task block.")
             }
 
             let taskText = "Nearpane 原生待办验收"
             let typedTask = try await UnifiedWorkbenchAcceptance.replaceText(taskText,
-                identifier: "notebook-task-editor-" + taskID.uuidString, in: main, diagnostics: output)
+                identifier: "task-board-editor-" + taskID.uuidString, in: main, diagnostics: output)
             try check("native-task-text-input", typedTask && state().records.first(where: { $0.id == taskID })?.body == taskText,
                 "Task text was entered through its production NSTextView.", evidence: "AppKit-NSTextView-input")
             guard typedTask else { throw Failure("Native task input failed.") }
 
-            let toggled = try await UnifiedWorkbenchAcceptance.press("notebook-toggle-" + taskID.uuidString,
+            let toggled = try await UnifiedWorkbenchAcceptance.press("task-board-toggle-" + taskID.uuidString,
                 in: main, diagnostics: output)
             try check("task-completion-in-place", toggled && state().records.first(where: { $0.id == taskID })?.isCompleted == true,
                 "Completion state changes without moving or deleting the task.", evidence: "native-accessibility-press")
             guard toggled else { throw Failure("Task completion control was not operable.") }
 
-            let tailID = try require(state().records.last(where: { $0.kind == "note" })?.id,
-                "The writable paragraph after the task was not created.")
-            let tailText = "待办之后继续书写，仍然属于同一本记事本。"
+            navigation.showNotebookLibrary()
+            try await Task.sleep(for: .milliseconds(150))
+            let tailID = firstID
+            let tailText = firstText + "中\n处理独立待办后继续书写。"
             let typedTail = try await UnifiedWorkbenchAcceptance.replaceText(tailText,
                 identifier: "notebook-editor-" + tailID.uuidString, in: main, diagnostics: output)
             try check("continue-after-task", typedTail && state().records.first(where: { $0.id == tailID })?.body == tailText,
-                "Writing continues after an inline task without creating a separate note.", evidence: "AppKit-NSTextView-input")
+                "Writing resumes in the same notebook paragraph after using the independent task repository.", evidence: "AppKit-NSTextView-input")
             guard typedTail else { throw Failure("Could not continue writing after the task.") }
 
             let today = try await UnifiedWorkbenchAcceptance.press("notebook-jump-today", in: main, diagnostics: output)
             try check("return-to-today", today, "The main reader can return to the current date.", evidence: "native-accessibility-press")
 
-            let timelineTail = Array(state().records.suffix(3))
-            try check("single-day-sequence",
-                timelineTail.map(\.id) == [firstID, taskID, tailID] && timelineTail[1].isCompleted &&
-                state().dayKeys.last == state().records.last?.localDayKey,
-                "Paragraph, checklist item and following paragraph remain in their original sequence.")
-            try check("full-text-search",
+            let notes = state().records.filter { $0.kind == "note" }
+            let tasks = state().records.filter { $0.kind == "task" }
+            try check("separate-notebook-and-task-domains",
+                notes.map(\.id) == [firstID] && tasks.map(\.id) == [taskID] && tasks.first?.isCompleted == true,
+                "Task insertion and completion preserve the notebook paragraph and its original identity.")
+            try check("notebook-search-excludes-tasks",
                 modules.quickNotesSearch("原生输入").contains(firstID) &&
-                modules.quickNotesSearch("原生待办").contains(taskID),
-                "Full-text search includes both prose and checklist content.")
+                !modules.quickNotesSearch("原生待办").contains(taskID),
+                "The notebook repository searches prose; tasks have their own repository search.")
             try check("journal-durable", !state().hasUnsavedChanges && state().readable,
                 "Text input is durably appended to the write-ahead journal before the editor reports success.")
             try persistExpected()
@@ -146,6 +156,7 @@ import NearpaneUI
             return
 
         case "readback":
+            try activateForReadback()
             try compareExpected()
             try check("normal-restart", state().readable && !state().hasUnsavedChanges,
                 "The notebook opens after the production termination path.")
@@ -163,18 +174,22 @@ import NearpaneUI
             let typed = try await UnifiedWorkbenchAcceptance.replaceText(firstText, identifier: "notebook-editor-" + firstID.uuidString, in: main, diagnostics: output)
             try check("crash-write-paragraph", typed && state().records.first(where: { $0.id == firstID })?.body == firstText,
                 "Actual AppKit input is synchronised before the crash.", evidence: "AppKit-NSTextView-input")
-            let added = try await UnifiedWorkbenchAcceptance.press("notebook-add-task", in: main, diagnostics: output)
-            try check("crash-add-task", added, "The native inline checklist control created the task.", evidence: "native-accessibility-press")
+            navigation.showNotebookLibrary("tasks")
+            try await Task.sleep(for: .milliseconds(150))
+            let added = try await UnifiedWorkbenchAcceptance.press("tasks-add", in: main, diagnostics: output)
+            try check("crash-add-task", added, "The independent task repository created the task.", evidence: "native-accessibility-press")
             let taskID = try require(state().records.last(where: { $0.kind == "task" })?.id, "Crash fixture task unavailable.")
             let taskText = "SIGKILL 后仍保留的待办"
-            let taskTyped = try await UnifiedWorkbenchAcceptance.replaceText(taskText, identifier: "notebook-task-editor-" + taskID.uuidString, in: main, diagnostics: output)
+            let taskTyped = try await UnifiedWorkbenchAcceptance.replaceText(taskText, identifier: "task-board-editor-" + taskID.uuidString, in: main, diagnostics: output)
             try check("crash-task-input", taskTyped && state().records.first(where: { $0.id == taskID })?.body == taskText,
                 "Actual task text was persisted.", evidence: "AppKit-NSTextView-input")
-            let completed = try await UnifiedWorkbenchAcceptance.press("notebook-toggle-" + taskID.uuidString, in: main, diagnostics: output)
+            let completed = try await UnifiedWorkbenchAcceptance.press("task-board-toggle-" + taskID.uuidString, in: main, diagnostics: output)
             try check("crash-write-task", completed && state().records.first(where: { $0.id == taskID })?.isCompleted == true,
                 "The native completion action saves the task in its original position.", evidence: "native-accessibility-press")
-            let tailID = try require(state().records.last(where: { $0.kind == "note" })?.id, "Crash fixture trailing paragraph unavailable.")
-            let tailText = "SIGKILL 前最后输入的文字，必须由增量日志恢复。"
+            navigation.showNotebookLibrary()
+            try await Task.sleep(for: .milliseconds(150))
+            let tailID = firstID
+            let tailText = firstText + "\nSIGKILL 前最后输入的文字，必须由增量日志恢复。"
             let tailTyped = try await UnifiedWorkbenchAcceptance.replaceText(tailText, identifier: "notebook-editor-" + tailID.uuidString, in: main, diagnostics: output)
             try check("crash-write-tail", tailTyped && state().records.first(where: { $0.id == tailID })?.body == tailText,
                 "The final native edit is synchronised before the crash marker is written.", evidence: "AppKit-NSTextView-input")
@@ -198,6 +213,7 @@ import NearpaneUI
             try await Task.sleep(for: .seconds(3_600))
 
         case "crash-readback":
+            try activateForReadback()
             try compareExpected()
             try check("sigkill-recovery", state().readable && !state().hasUnsavedChanges,
                 "The next process replayed the journal and compacted a new primary snapshot.")
@@ -221,9 +237,9 @@ import NearpaneUI
             let primary = notebookDirectory.appendingPathComponent("sidebar-notebook.json")
             let bytes = try Data(contentsOf: primary)
             let object = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
-            try check("schema-three-primary", object?["schemaVersion"] as? Int == 3 &&
+            try check("schema-four-primary", object?["schemaVersion"] as? Int == 4 &&
                 object?["records"] == nil && object?["notebookID"] != nil,
-                "The migrated primary uses the unified timeline schema, not the old records array.")
+                "The migrated primary preserves notebook dates and the separate task collection.")
             writeReceipt("PASS")
             receiptWritten = true
         default:

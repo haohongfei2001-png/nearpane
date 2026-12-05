@@ -53,6 +53,8 @@ extension SidebarNotebook {
         /// Immutable local calendar placement captured at write time.
         var localDayKey: String?
         var timeZoneIdentifier: String?
+        /// A date boundary can fall inside a sentence. It must not insert text.
+        var joinsPrevious = false
 
         var isEmpty: Bool { body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         var preview: String { body.split(whereSeparator: \.isNewline).first.map(String.init) ?? "" }
@@ -60,7 +62,8 @@ extension SidebarNotebook {
         init(id: UUID = UUID(), body: String, kind: RecordKind = .note,
              createdAt: Date = Date(), updatedAt: Date? = nil, isCompleted: Bool = false,
              completedAt: Date? = nil, dateOrigin: DateOrigin = .captured,
-             localDayKey: String? = nil, timeZoneIdentifier: String? = nil) {
+             localDayKey: String? = nil, timeZoneIdentifier: String? = nil,
+             joinsPrevious: Bool = false) {
             self.id = id
             self.body = body
             self.kind = kind
@@ -71,11 +74,12 @@ extension SidebarNotebook {
             self.dateOrigin = dateOrigin
             self.localDayKey = localDayKey
             self.timeZoneIdentifier = timeZoneIdentifier
+            self.joinsPrevious = joinsPrevious
         }
 
         private enum CodingKeys: String, CodingKey {
             case id, body, kind, createdAt, updatedAt, isCompleted, completedAt
-            case dateOrigin, localDayKey, timeZoneIdentifier
+            case dateOrigin, localDayKey, timeZoneIdentifier, joinsPrevious
         }
 
         init(from decoder: Decoder) throws {
@@ -90,6 +94,7 @@ extension SidebarNotebook {
             dateOrigin = try c.decodeIfPresent(DateOrigin.self, forKey: .dateOrigin) ?? .captured
             localDayKey = try c.decodeIfPresent(String.self, forKey: .localDayKey)
             timeZoneIdentifier = try c.decodeIfPresent(String.self, forKey: .timeZoneIdentifier)
+            joinsPrevious = try c.decodeIfPresent(Bool.self, forKey: .joinsPrevious) ?? body.isEmpty
         }
 
         func encode(to encoder: Encoder) throws {
@@ -104,6 +109,7 @@ extension SidebarNotebook {
             try c.encode(dateOrigin, forKey: .dateOrigin)
             try c.encodeIfPresent(localDayKey, forKey: .localDayKey)
             try c.encodeIfPresent(timeZoneIdentifier, forKey: .timeZoneIdentifier)
+            try c.encode(joinsPrevious, forKey: .joinsPrevious)
         }
     }
 
@@ -115,19 +121,21 @@ extension SidebarNotebook {
         var blocks: [Record]
     }
 
-    /// Schema 3 stores one notebook identity, date sections and ordered content blocks.
+    /// Schema 4 separates task ownership from the continuous notebook. Both domains
+    /// share the same durable journal and atomic snapshot, without copying records.
     /// The flattened records API below exists only as a source-compatibility adapter
     /// for older internal callers and acceptance fixtures; it is not persisted.
     struct Contents: Codable, Equatable {
         var notebookID = UUID()
         var days: [Day] = []
         var undatedBlocks: [Record] = []
+        var taskRecords: [Record] = []
         var calculation = ""
         var words: [Word] = []
         var migratedFromLegacy = false
 
         var records: [Record] {
-            get { undatedBlocks + days.flatMap(\.blocks) }
+            get { undatedBlocks + days.flatMap(\.blocks) + taskRecords }
             set { replaceBlocks(newValue) }
         }
 
@@ -168,21 +176,22 @@ extension SidebarNotebook {
         }
 
         private enum CodingKeys: String, CodingKey {
-            case schemaVersion, notebookID, days, undatedBlocks, calculation, words
+            case schemaVersion, notebookID, days, undatedBlocks, taskRecords, calculation, words
             case records, activeRecordID, memo, tasks
         }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let version = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
-            guard (1...3).contains(version) else { throw NotebookStorageError.unsupportedVersion(version) }
+            guard (1...4).contains(version) else { throw NotebookStorageError.unsupportedVersion(version) }
             calculation = try c.decode(String.self, forKey: .calculation)
             words = try c.decode([Word].self, forKey: .words)
 
-            if version == 3 {
+            if version >= 3 {
                 notebookID = try c.decode(UUID.self, forKey: .notebookID)
                 days = try c.decode([Day].self, forKey: .days)
                 undatedBlocks = try c.decode([Record].self, forKey: .undatedBlocks)
+                if version == 4 { taskRecords = try c.decode([Record].self, forKey: .taskRecords) }
             } else if version == 1 {
                 // V1 stored one memo and an ordered task array without per-item timestamps.
                 // File modification time is not promoted into a fabricated historical date.
@@ -237,15 +246,26 @@ extension SidebarNotebook {
                 }
                 migratedFromLegacy = true
             }
+            if version < 4 {
+                taskRecords = undatedBlocks.filter { $0.kind == .task } + taskRecords
+                undatedBlocks.removeAll { $0.kind == .task }
+                for index in days.indices {
+                    taskRecords += days[index].blocks.filter { $0.kind == .task }
+                    days[index].blocks.removeAll { $0.kind == .task }
+                }
+                days.removeAll { $0.blocks.isEmpty }
+                migratedFromLegacy = true
+            }
             try validate()
         }
 
         func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encode(3, forKey: .schemaVersion)
+            try c.encode(4, forKey: .schemaVersion)
             try c.encode(notebookID, forKey: .notebookID)
             try c.encode(days, forKey: .days)
             try c.encode(undatedBlocks, forKey: .undatedBlocks)
+            try c.encode(taskRecords, forKey: .taskRecords)
             try c.encode(calculation, forKey: .calculation)
             try c.encode(words, forKey: .words)
         }
@@ -274,6 +294,7 @@ extension SidebarNotebook {
             let key = value.localDayKey ?? Self.dayKey(for: instant, timeZone: zone)
             value.localDayKey = key
             value.timeZoneIdentifier = zone.identifier
+            if value.kind == .task { taskRecords.append(value); return }
             if let index = days.firstIndex(where: { $0.dateKey == key && $0.timeZoneIdentifier == zone.identifier }) {
                 days[index].blocks.append(value)
                 if instant < days[index].firstEntryAt { days[index].firstEntryAt = instant }
@@ -287,8 +308,12 @@ extension SidebarNotebook {
         private mutating func replaceBlocks(_ values: [Record]) {
             days = []
             undatedBlocks = []
+            taskRecords = []
             for value in values {
-                if value.dateOrigin == .unknownLegacyDate {
+                if value.kind == .task {
+                    if value.dateOrigin == .unknownLegacyDate { taskRecords.append(value) }
+                    else { append(value, at: value.createdAt, origin: value.dateOrigin) }
+                } else if value.dateOrigin == .unknownLegacyDate {
                     undatedBlocks.append(value)
                 } else {
                     append(value, at: value.createdAt, origin: value.dateOrigin)
@@ -321,6 +346,12 @@ extension SidebarNotebook {
                 undatedBlocks[index].updatedAt = updatedAt
                 return true
             }
+            if let index = taskRecords.firstIndex(where: { $0.id == id }) {
+                guard updatedAt > taskRecords[index].updatedAt else { return false }
+                taskRecords[index].body = body
+                taskRecords[index].updatedAt = updatedAt
+                return true
+            }
             return false
         }
 
@@ -338,7 +369,7 @@ extension SidebarNotebook {
                       day.dateKey.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil &&
                       TimeZone(identifier: day.timeZoneIdentifier) != nil &&
                       day.firstEntryAt.timeIntervalSinceReferenceDate.isFinite &&
-                      !day.blocks.isEmpty && day.blocks.allSatisfy({ $0.dateOrigin != .unknownLegacyDate })
+                      !day.blocks.isEmpty && day.blocks.allSatisfy({ $0.kind == .note && $0.dateOrigin != .unknownLegacyDate })
                   }),
                   Set(days.map { $0.dateKey + "@" + $0.timeZoneIdentifier }).count == days.count,
                   days.map(\.firstEntryAt) == days.map(\.firstEntryAt).sorted(),
@@ -349,7 +380,8 @@ extension SidebarNotebook {
                           TimeZone(identifier: $0.timeZoneIdentifier ?? day.timeZoneIdentifier) != nil
                       })
                   }),
-                  undatedBlocks.allSatisfy({ $0.dateOrigin == .unknownLegacyDate && $0.localDayKey == nil }),
+                  undatedBlocks.allSatisfy({ $0.kind == .note && $0.dateOrigin == .unknownLegacyDate && $0.localDayKey == nil }),
+                  taskRecords.allSatisfy({ $0.kind == .task }),
                   all.allSatisfy({ item in
                       item.createdAt.timeIntervalSinceReferenceDate.isFinite &&
                       item.updatedAt.timeIntervalSinceReferenceDate.isFinite &&
@@ -364,7 +396,9 @@ extension SidebarNotebook {
     var records: [Record] { contents.records }
     var activeRecordID: UUID? { contents.activeRecordID }
     var activeRecord: Record? { activeRecordID.flatMap(record) }
-    var unfinishedTasks: [Record] { contents.records.filter { $0.kind == .task && !$0.isCompleted } }
+    var taskRecords: [Record] { contents.taskRecords }
+    var notebookRecords: [Record] { contents.undatedBlocks + contents.days.flatMap(\.blocks) }
+    var unfinishedTasks: [Record] { contents.taskRecords.filter { $0.kind == .task && !$0.isCompleted } }
 
     func record(_ id: UUID) -> Record? { cachedRecord(id) }
 
@@ -449,12 +483,14 @@ extension SidebarNotebook {
     @discardableResult func convertRecord(_ id: UUID, to kind: RecordKind, activate: Bool = true) -> Bool {
         guard record(id) != nil else { return false }
         return edit { data in
-            guard let location = data.locationForSidebar(id) else { return }
-            data.mutateForSidebar(location) { item in
+            data.records = data.records.map { original in
+                guard original.id == id else { return original }
+                var item = original
                 item.kind = kind
                 item.isCompleted = false
                 item.completedAt = nil
                 item.updatedAt = Date()
+                return item
             }
         }
     }
@@ -482,17 +518,24 @@ extension SidebarNotebook {
     func search(_ query: String) -> [(day: Day?, block: Record)] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return [] }
-        var result: [(Day?, Record)] = undatedSearchResults(term)
+        let projection = continuousProjection
+        var matching = Set<UUID>(), start = projection.text.startIndex
+        while start < projection.text.endIndex,
+              let hit = projection.text.range(of: term, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                  range: start..<projection.text.endIndex, locale: .current) {
+            let span = NSRange(hit, in: projection.text)
+            for section in projection.sections where NSIntersectionRange(section.bodyRange, span).length > 0 {
+                matching.insert(section.id)
+            }
+            start = hit.upperBound
+        }
+        var result: [(Day?, Record)] = contents.undatedBlocks.filter { matching.contains($0.id) }.map { (nil, $0) }
         for day in contents.days {
-            for block in day.blocks where block.body.localizedStandardContains(term) {
+            for block in day.blocks where matching.contains(block.id) {
                 result.append((day, block))
             }
         }
         return result
-    }
-
-    private func undatedSearchResults(_ term: String) -> [(Day?, Record)] {
-        contents.undatedBlocks.filter { $0.body.localizedStandardContains(term) }.map { (nil, $0) }
     }
 }
 
@@ -508,6 +551,11 @@ extension SidebarNotebook.Contents {
         var stored = item
         stored.localDayKey = key
         stored.timeZoneIdentifier = zone.identifier
+        if stored.kind == .task {
+            copy.taskRecords.append(copyDateOrigin(stored))
+            self = copy
+            return
+        }
         if let index = copy.days.firstIndex(where: { $0.dateKey == key && $0.timeZoneIdentifier == zone.identifier }) {
             copy.days[index].blocks.append(copyDateOrigin(stored))
             if now < copy.days[index].firstEntryAt { copy.days[index].firstEntryAt = now }
@@ -534,13 +582,16 @@ extension SidebarNotebook.Contents {
             if let block = days[day].blocks.firstIndex(where: { $0.id == id }) { return (day, block) }
         }
         if let block = undatedBlocks.firstIndex(where: { $0.id == id }) { return (-1, block) }
+        if let block = taskRecords.firstIndex(where: { $0.id == id }) { return (-2, block) }
         return nil
     }
     mutating func updateForSidebar(_ location: (day: Int, block: Int), body: String) {
         mutateForSidebar(location) { item in item.body = body; item.updatedAt = Date() }
     }
     mutating func mutateForSidebar(_ location: (day: Int, block: Int), _ body: (inout SidebarNotebook.Record) -> Void) {
-        if location.day < 0 {
+        if location.day == -2 {
+            taskRecords[location.block].withMutation(body)
+        } else if location.day == -1 {
             undatedBlocks[location.block].withMutation(body)
         } else {
             days[location.day].blocks[location.block].withMutation(body)
@@ -548,7 +599,9 @@ extension SidebarNotebook.Contents {
     }
     mutating func removeForSidebar(_ id: UUID) {
         if let location = locationForSidebar(id) {
-            if location.day < 0 {
+            if location.day == -2 {
+                taskRecords.remove(at: location.block)
+            } else if location.day == -1 {
                 undatedBlocks.remove(at: location.block)
             } else {
                 days[location.day].blocks.remove(at: location.block)
