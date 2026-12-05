@@ -150,41 +150,71 @@ struct StageGroupDeparture: Equatable {
     static func read(group: StageGroupDirectory.Group, first: StageWindowSample, second: StageWindowSample,
                      opening: DesktopSnapshot, closing: DesktopSnapshot, appearances: [DesktopWindowKey: UUID],
                      authorized: [NativeSpaceWindow: UUID]) -> Self? {
-        guard !group.members.isEmpty, group.nativeSpace == second.scope.nativeSpace, group.needsReorganization != true,
-              first.scope == second.scope, first.generation == second.generation, first.sequence < second.sequence,
-              let native = second.nativeID, native > 0, first.nativeID == native, first.workArea == second.workArea,
+        guard first.scope == second.scope, first.generation == second.generation, first.sequence < second.sequence,
+              first.nativeID == second.nativeID, first.workArea == second.workArea else { return nil }
+        return capture(group: group, sample: second, previous: first, opening: opening, closing: closing,
+                       appearances: appearances, authorized: authorized)
+    }
+
+    /// The completed witness already brackets each original AX receiver with two
+    /// real directories. This display-only proof also requires both directory
+    /// frames to equal that physical state; it creates no second window sample.
+    static func read(group: StageGroupDirectory.Group, observed: StageWindowSample,
+                     opening: DesktopSnapshot, closing: DesktopSnapshot, appearances: [DesktopWindowKey: UUID],
+                     authorized: [NativeSpaceWindow: UUID]) -> Self? {
+        capture(group: group, sample: observed, previous: nil, opening: opening, closing: closing,
+                appearances: appearances, authorized: authorized)
+    }
+
+    private static func capture(group: StageGroupDirectory.Group, sample: StageWindowSample, previous: StageWindowSample?,
+                                opening: DesktopSnapshot, closing: DesktopSnapshot,
+                                appearances: [DesktopWindowKey: UUID], authorized: [NativeSpaceWindow: UUID]) -> Self? {
+        guard !group.members.isEmpty, group.nativeSpace == sample.scope.nativeSpace, group.needsReorganization != true,
+              let native = sample.nativeID, native > 0,
               opening.sessionID == closing.sessionID, opening.revision < closing.revision,
-              opening.topologyFingerprint == closing.topologyFingerprint else { return nil }
-        func rank(_ key: DesktopWindowKey, in inventory: DesktopSnapshot) -> Int? {
+              opening.topologyFingerprint == closing.topologyFingerprint,
+              opening.displays == closing.displays, opening.separateSpaces == closing.separateSpaces else { return nil }
+        func rank(_ key: DesktopWindowKey, state: StageWindowState, in inventory: DesktopSnapshot) -> Int? {
             let rows = inventory.windows.filter { $0.metadata?.number == key.number }
-            guard rows.count == 1, let row = rows.first, UUID(uuidString: row.displayID) == second.scope.display,
+            guard rows.count == 1, let row = rows.first, UUID(uuidString: row.displayID) == sample.scope.display,
                   DesktopWindowKey(row) == key, row.membership == .known(recordIDs:[String(native)]),
                   row.metadata?.isOnscreen == true, let z = row.metadata?.frontToBack, z >= 0 else { return nil }
+            if previous == nil {
+                guard row.metadata?.globalFrame == state.frame, row.metadata?.minimized != true,
+                      row.metadata?.fullScreen != true else { return nil }
+            }
             return z
         }
         var ordered = [Member]()
+        var openingOrder = [(id: UUID, rank: Int)]()
         for m in group.members {
             let id = m.windowHint, key = DesktopWindowKey(pid:id.pid,birth:id.birth,number:id.number)
-            guard let state = second.windows[id], state.window == id, first.windows[id] == state,
+            guard let state = sample.windows[id], state.window == id,
+                  previous.map({ $0.windows[id] == state }) != false,
                   state.hiddenSpaceID == nil, authorized[id] == state.lifetime else { return nil }
             if state.visibility == .minimized {
                 for inventory in [opening, closing] {
                     let rows = inventory.windows.filter { $0.metadata?.number == key.number }
                     guard rows.count == 1, let row = rows.first, DesktopWindowKey(row) == key,
                           row.metadata?.minimized == true, row.metadata?.isOnscreen == false,
-                          UUID(uuidString: row.displayID) == second.scope.display,
+                          UUID(uuidString: row.displayID) == sample.scope.display,
                           row.membership == .known(recordIDs:[String(native)]) else { return nil }
                 }
                 continue
             }
             guard state.visibility == .visible,
-                  let appearance = appearances[key], let layout = StageGroupWindow.relativeFrame(state.frame, in: second.workArea),
-                  let z = rank(key, in: closing), z == rank(key, in: opening) else { return nil }
+                  let appearance = appearances[key], let layout = StageGroupWindow.relativeFrame(state.frame, in: sample.workArea),
+                  let z = rank(key, state: state, in: closing), let earlier = rank(key, state: state, in: opening),
+                  previous == nil || z == earlier else { return nil }
+            openingOrder.append((m.id, earlier))
             ordered.append(.init(id:m.id,before:state,appearance:appearance,layout:layout,rank:z))
         }
-        guard !ordered.isEmpty, Set(ordered.map(\.rank)).count == ordered.count else { return nil }
-        let result = Self(id:UUID(),group:group.id,generation:second.generation,session:closing.sessionID,
-            scope:second.scope,nativeID:native,topology:closing.topologyFingerprint,area:second.workArea,
+        guard !ordered.isEmpty, Set(ordered.map(\.rank)).count == ordered.count,
+              Set(openingOrder.map(\.rank)).count == ordered.count,
+              openingOrder.sorted(by: { $0.rank > $1.rank }).map(\.id) == ordered.sorted(by: { $0.rank > $1.rank }).map(\.id)
+        else { return nil }
+        let result = Self(id:UUID(),group:group.id,generation:sample.generation,session:closing.sessionID,
+            scope:sample.scope,nativeID:native,topology:closing.topologyFingerprint,area:sample.workArea,
             members:ordered.sorted { $0.rank > $1.rank })
         return result.matches(opening) && result.matches(closing) ? result : nil
     }

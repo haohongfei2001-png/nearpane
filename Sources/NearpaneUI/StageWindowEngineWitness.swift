@@ -36,6 +36,10 @@ import NearpaneOrdinaryWindowRuntime
     private var hostAccess: StageHostAccess?
     private var lastSnapshot: DesktopSnapshot?, lastStates = [NativeSpaceWindow:StageWindowState]()
     private var lastSample: StageWindowSample?
+    // Presentation evidence from the latest complete D1-AX-D2 observation.
+    // It carries no write authority and is discarded at the next read or write.
+    private var departureObservation: (sequence: UInt64, opening: DesktopSnapshot,
+        bindings: [NativeSpaceWindow: Binding], input: [UInt32], writeRevision: UInt64)?
     // A completed ordinary focus readback is not a new whole-group sample.
     // Keep it separate, and stop using it after any later group observation.
     private var visibleMemberFocus: (sequence: UInt64, window: NativeSpaceWindow)?
@@ -168,6 +172,22 @@ import NearpaneOrdinaryWindowRuntime
     private var postOrdinaryCurrent: (@MainActor () -> Bool)?
     private var activeDirectoryReads = 0
     private var directoryWriteRevision: UInt64 = 0
+    private final class SelectionContinuation {
+        let token: UUID, owner: StageEngineOwner, baseline: StageWindowSample, snapshot: DesktopSnapshot
+        let bindings: [NativeSpaceWindow: Binding], leases: Set<NativeSpaceWindow>, input: [UInt32], inventory: NSArray
+        let arrivalEpoch: UInt64
+        var states: [NativeSpaceWindow: StageWindowState], focus: NativeSpaceWindow?, writeRevision: UInt64
+        var pending: StageWindowCommand?, written = false
+        init(token: UUID, owner: StageEngineOwner, baseline: StageWindowSample, snapshot: DesktopSnapshot,
+             bindings: [NativeSpaceWindow: Binding], leases: Set<NativeSpaceWindow>, inventory: NSArray,
+             arrivalEpoch: UInt64, writeRevision: UInt64) {
+            self.token = token; self.owner = owner; self.baseline = baseline; self.snapshot = snapshot
+            self.bindings = bindings; self.leases = leases; self.inventory = inventory; self.arrivalEpoch = arrivalEpoch
+            self.writeRevision = writeRevision; states = baseline.windows; focus = baseline.focus
+            input = NativeSelectionPermit.inputCounters()
+        }
+    }
+    private var selectionContinuation: SelectionContinuation?
 
     private func discardDirectoryBoundary() {
         closingDirectory = nil; postWriteScope = nil; postOrdinaryCurrent = nil
@@ -175,8 +195,134 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func willWrite(_ command: StageWindowCommand) {
+        departureObservation = nil
         directoryWriteRevision &+= 1
+        if let continuation = selectionContinuation {
+            if continuation.pending == command, !continuation.written {
+                continuation.written = true; continuation.writeRevision = directoryWriteRevision
+            } else { selectionContinuation = nil }
+        }
         initialDirectory = nil; discardDirectoryBoundary()
+    }
+
+    func beginSelectionContinuation(_ token: UUID, baseline: StageWindowSample, owner: StageEngineOwner) -> Bool {
+        guard selectionContinuation == nil, feed?.hasCurrentR4Selection == true, activeDirectoryReads == 0,
+              metadataScopes.isEmpty, releaseInput == nil, minimizationProof == nil, nativeFullScreenReturn == nil,
+              !hasPendingBoundArrival, owner.backend == .spaces, self.owner == .spaces, owner.generation == generation,
+              let sample = lastSample, sample.sequence == baseline.sequence, sample.windows == baseline.windows,
+              sample.focus == baseline.focus, sample.scope == baseline.scope, sample.generation == baseline.generation,
+              sample.nativeID == baseline.nativeID, sample.workArea == baseline.workArea,
+              sample.frontToBack == baseline.frontToBack, baseline.foreignFocusScope == nil,
+              sequence == sample.sequence, lastStates == sample.windows,
+              Set(bindings.keys) == Set(sample.windows.keys), let snapshot = lastSnapshot,
+              snapshot.scopes == enrolledTopology, snapshot.displays == acceptedDisplays,
+              snapshot.separateSpaces == acceptedSeparateSpaces,
+              snapshot.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime),
+              let inventory = NPReadInventory() as? [[String: Any]],
+              Self.continuationInventoryMatches(inventory, scopes: snapshot.scopes),
+              let physical = try? DesktopDisplayTopology(), physical.displays == acceptedDisplays,
+              physical.separateSpaces == acceptedSeparateSpaces, permits(owner, restoring: false),
+              prepareContinuationPictures(baseline, closing: snapshot) else { return false }
+        selectionContinuation = .init(token: token, owner: owner, baseline: baseline, snapshot: snapshot,
+            bindings: bindings, leases: Set(leases.keys), inventory: inventory as NSArray,
+            arrivalEpoch: arrivalEpoch, writeRevision: directoryWriteRevision)
+        discardDirectoryBoundary()
+        return true
+    }
+
+    func endSelectionContinuation(_ token: UUID) {
+        if selectionContinuation?.token == token { selectionContinuation = nil }
+    }
+
+    static func continuationInventoryMatches(_ rows: [[String: Any]], scopes: [ManagedDisplayScope]) -> Bool {
+        guard rows.count == scopes.count else { return false }
+        var seen = Set<UUID>()
+        for row in rows {
+            guard let display = (row["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)),
+                  seen.insert(display).inserted,
+                  let expected = scopes.first(where: { UUID(uuidString: $0.displayID) == display }),
+                  let current = row["Current Space"] as? [String: Any], let currentID = current["id64"] as? UInt64,
+                  let spaces = row["Spaces"] as? [[String: Any]], spaces.count == expected.records.count else { return false }
+            for (value, record) in zip(spaces, expected.records) {
+                guard let id = value["id64"] as? UInt64, id > 0, String(id) == record.id,
+                      let type = value["type"] as? Int64, (id == currentID) == record.isCurrent else { return false }
+                let uuid = (value["uuid"] as? String).flatMap(UUID.init(uuidString:))
+                if id == currentID {
+                    if let declared = current["type"], (declared as? NSNumber)?.int64Value != type { return false }
+                    if let declared = current["uuid"], (declared as? String).flatMap(UUID.init(uuidString:)) != uuid { return false }
+                }
+                guard (type == 0 ? uuid : nil) == record.ordinaryUUID,
+                      (type == 4 ? uuid : nil) == record.fullscreenUUID,
+                      record.observedNativeType.map({ $0 == type }) != false else { return false }
+            }
+        }
+        return true
+    }
+
+    private func continuationIsCurrent(_ value: SelectionContinuation, settling: Bool, readEnvironment: Bool = true) -> Bool {
+        guard selectionContinuation === value, !Task.isCancelled, activeDirectoryReads == 0,
+              releaseInput == nil, minimizationProof == nil, nativeFullScreenReturn == nil, !hasPendingBoundArrival,
+              arrivalEpoch == value.arrivalEpoch, value.owner.generation == generation, self.owner == .spaces,
+              bindings == value.bindings, Set(leases.keys) == value.leases,
+              sequence == value.baseline.sequence, lastStates == value.baseline.windows,
+              lastSnapshot == value.snapshot, directoryWriteRevision == value.writeRevision,
+              settling || (feed?.hasCurrentR4Selection == true && value.input == NativeSelectionPermit.inputCounters()) else { return false }
+        guard readEnvironment else { return true }
+        guard let physical = try? DesktopDisplayTopology(), physical.displays == acceptedDisplays,
+              physical.separateSpaces == acceptedSeparateSpaces,
+              let inventory = NPReadInventory() as? NSArray, inventory == value.inventory,
+              permits(value.owner, restoring: false) else { return false }
+        return true
+    }
+
+    func observeSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
+        expected: StageWindowState, focus: NativeSpaceWindow?, settling: Bool) async throws -> StageWindowPhysicalObservation {
+        guard let value = selectionContinuation, value.token == token, value.owner == owner,
+              continuationIsCurrent(value, settling: settling), command.scope == scope, command.generation == generation,
+              command.nativeID == value.baseline.nativeID, !command.restoring,
+              value.states[command.before.window] == command.before, mayManage(command.before),
+              let binding = value.bindings[command.before.window], let home,
+              expected.window == command.before.window, expected.lifetime == command.before.lifetime,
+              settling ? (value.pending == command && value.written) : (value.pending == nil && expected == command.before),
+              focus == (settling && command.action == .focus ? command.before.window : value.focus)
+        else { throw StageSwitchError.interrupted }
+        let actual = try await binding.monitor.observationAsync(home: home)
+        guard continuationIsCurrent(value, settling: settling), actual.id.pid == expected.window.pid,
+              actual.id.launch == expected.window.birth, actual.id.number == expected.window.number,
+              Self.continuationFrameMatches(actual.frame, expected: expected.frame, command: command, settling: settling),
+              actual.focus == focus, !actual.minimized,
+              actual.membership == (expected.hiddenSpaceID ?? command.nativeID),
+              actual.onscreen == (expected.visibility == .visible),
+              expected.visibility == .visible || expected.visibility == .stageSpace,
+              expected.visibility != .stageSpace || (expected.hiddenSpaceID != nil && focus != expected.window)
+        else { throw StageSwitchError.interrupted }
+        if settling {
+            value.states[expected.window] = .init(window: expected.window, lifetime: expected.lifetime, frame: actual.frame,
+                visibility: expected.visibility, hiddenSpaceID: expected.hiddenSpaceID)
+            value.focus = actual.focus
+            value.pending = nil; value.written = false
+        } else { value.pending = command }
+        return actual
+    }
+
+    static func continuationFrameMatches(_ actual: SurfaceRect, expected: SurfaceRect,
+        command: StageWindowCommand, settling: Bool) -> Bool {
+        guard settling, command.action == .hide || command.action == .show else { return actual == expected }
+        return abs(actual.x - expected.x) <= 1 && abs(actual.y - expected.y) <= 1 &&
+            abs(actual.width - expected.width) <= 1 && abs(actual.height - expected.height) <= 1
+    }
+
+    func focusSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
+        expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws {
+        guard let value = selectionContinuation, value.token == token, value.owner == owner,
+              value.pending == command, value.written, value.states[command.before.window] == command.before,
+              command.action == .focus, continuationIsCurrent(value, settling: false), value.focus == expectedFocus else {
+            throw StageSwitchError.interrupted
+        }
+        let (binding, focusScope) = try ordinaryReceiver(command, continuedState: command.before)
+        try binding.monitor.perform(command, scope: focusScope, expectedFocus: expectedFocus, current: {
+            valid() && self.continuationIsCurrent(value, settling: false, readEnvironment: false)
+        })
     }
 
     func armOrdinaryDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
@@ -363,6 +509,37 @@ import NearpaneOrdinaryWindowRuntime
 
     func preparePictures(leavingFor target: UUID) { pendingDeparture = (target, sequence) }
     func endPicturePreparation() { pendingDeparture = nil }
+
+    private func remember(_ captured: StageGroupDeparture, in snapshot: DesktopSnapshot, feed: CurrentDesktopWindows) {
+        departures[captured.group] = captured
+        _ = feed.stageGallery?.remember(captured, in: feed.stageEngine.snapshotForGroups(snapshot), current: { [weak self] member in
+            self?.retainsPictureIdentity(member, of: captured) == true
+        }, confirmsHidden: { [weak self] member in
+            self?.state(of: member.before.window)?.visibility == .stageSpace &&
+                self?.confirmsHistoricalMember(member, of: captured) == true
+        })
+    }
+
+    /// Save the outgoing layout before any primitive. Failure only declines the
+    /// continuation; the existing fully observed picture path remains available.
+    private func prepareContinuationPictures(_ sample: StageWindowSample, closing: DesktopSnapshot) -> Bool {
+        guard let plan = pendingDeparture, let feed, let gallery = feed.stageGallery else { return true }
+        guard let proof = departureObservation, proof.sequence == sample.sequence,
+              proof.bindings == bindings, proof.writeRevision == directoryWriteRevision,
+              proof.input == NativeSelectionPermit.inputCounters(), feed.hasCurrentR4Selection else { return false }
+        var pictures = [StageGroupDeparture]()
+        for group in feed.groups.groups(in: scope) where group.id != plan.target &&
+            group.members.contains(where: { sample.windows[$0.windowHint]?.visibility == .visible }) {
+            guard let captured = StageGroupDeparture.read(group: group, observed: sample, opening: proof.opening,
+                closing: closing, appearances: lastAppearances, authorized: authorizedLifetimes) else { return false }
+            pictures.append(captured)
+        }
+        guard proof.input == NativeSelectionPermit.inputCounters(), feed.hasCurrentR4Selection else { return false }
+        pendingDeparture = nil
+        for captured in pictures { remember(captured, in: closing, feed: feed) }
+        departures = departures.filter { gallery.retains($0.value) }
+        return true
+    }
 
     func retainsPictureIdentity(_ member: StageGroupDeparture.Member, of departure: StageGroupDeparture) -> Bool {
         generation == departure.generation && scope == departure.scope && departures[departure.group] == departure &&
@@ -637,7 +814,7 @@ import NearpaneOrdinaryWindowRuntime
             authorizedLifetimes[state.window] == state.lifetime && leases[state.window] != nil
     }
 
-    func beginRelease() { initialDirectory = nil; discardDirectoryBoundary(); releaseInput = NativeSelectionPermit.inputCounters() }
+    func beginRelease() { selectionContinuation = nil; initialDirectory = nil; discardDirectoryBoundary(); releaseInput = NativeSelectionPermit.inputCounters() }
 
     func endedOwnership(owner returnedOwner: StageEngineOwner?, session returnedSession: ObjectIdentifier?) {
         cancelMetadataReadScopes()
@@ -1868,6 +2045,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func cancelMetadataReadScopes() {
+        selectionContinuation = nil
         initialDirectory = nil
         discardDirectoryBoundary()
         for metadata in Array(metadataScopes.keys) { endMetadataReadScope(metadata) }
@@ -1934,6 +2112,7 @@ import NearpaneOrdinaryWindowRuntime
                       heldPreparationCurrent: (@MainActor () -> Bool)? = nil,
                       coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil,
                       transition: MinimizationReadProof? = nil) async throws -> StageWindowSample {
+        selectionContinuation = nil; departureObservation = nil
         // An attempt consumes the offer even if acquiring its read scope fails.
         let preparedDirectory = initialDirectory
         initialDirectory = nil
@@ -1975,6 +2154,7 @@ import NearpaneOrdinaryWindowRuntime
                               initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?,
                               allowingBoundDirectory: Bool, fallbackMS: Double) async throws -> StageWindowSample {
         let readStarted = ProcessInfo.processInfo.systemUptime
+        let presentationInput = NativeSelectionPermit.inputCounters()
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         let initialAttempt = sequence == 0 && bindings.isEmpty && claims.isEmpty && self.owner == nil
         activeDirectoryReads += 1
@@ -2659,17 +2839,14 @@ import NearpaneOrdinaryWindowRuntime
                     departures[group.id] = nil
                     guard let captured = StageGroupDeparture.read(group:group,first:previous,second:sample,
                         opening:opening,closing:last,appearances:stable,authorized:authorizedLifetimes) else { continue }
-                    departures[group.id] = captured
-                    _ = gallery.remember(captured, in:feed.stageEngine.snapshotForGroups(last), current: { [weak self] member in
-                        self?.retainsPictureIdentity(member, of: captured) == true
-                    }, confirmsHidden: { [weak self] member in
-                        self?.state(of: member.before.window)?.visibility == .stageSpace &&
-                            self?.confirmsHistoricalMember(member, of: captured) == true
-                    })
+                    remember(captured, in: last, feed: feed)
                 }
                 departures = departures.filter { gallery.retains($0.value) }
             }
             lastSnapshot = last; lastStates = states; lastSample = sample
+            if presentationInput == NativeSelectionPermit.inputCounters() {
+                departureObservation = (sample.sequence, first, bindings, presentationInput, directoryWriteRevision)
+            }
         }
         // The initial full read of an already enrolled foreground selection is
         // immediately followed by its first HIDE/SHOW preflight. Its closing can
@@ -3076,9 +3253,9 @@ import NearpaneOrdinaryWindowRuntime
         return confirmed
     }
 
-    private func ordinaryReceiver(_ c: StageWindowCommand) throws -> (Binding, OrdinaryFocusScope) {
+    private func ordinaryReceiver(_ c: StageWindowCommand, continuedState: StageWindowState? = nil) throws -> (Binding, OrdinaryFocusScope) {
         guard c.scope == scope, c.generation == generation, let b = bindings[c.before.window], !b.readOnly, b.lifetime == c.before.lifetime,
-              lastStates[c.before.window] == c.before, c.before.visibility == .visible, let home, let snapshot = lastSnapshot,
+              (continuedState ?? lastStates[c.before.window]) == c.before, c.before.visibility == .visible, let home, let snapshot = lastSnapshot,
               let order = snapshot.scopes.first(where: { $0.displayID == display })?.records,
               let physical = snapshot.displays.first(where: { $0.id == display }),
               let focusScope = OrdinaryFocusScope(display:display,topology:snapshot.topologyFingerprint,order:order,

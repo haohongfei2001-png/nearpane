@@ -74,6 +74,43 @@ import Testing
 }
 
 @MainActor struct StageHostDirectoryBoundaryTests {
+    @Test(arguments: ["same", "current", "home", "type", "currentType", "currentUUID", "order", "extra", "display"])
+    func aContinuationKeepsTheOriginalManagedDesktopTopology(_ change: String) {
+        let display = UUID(), home = UUID(), other = UUID()
+        let scopes = [ManagedDisplayScope(id: "scope", displayID: display.uuidString, records: [
+            .init(id: "4", isCurrent: true, ordinaryUUID: home),
+            .init(id: "5", isCurrent: false, ordinaryUUID: other)])]
+        var first: [String: Any] = ["id64": UInt64(4), "type": Int64(0), "uuid": home.uuidString]
+        var current = first
+        let second: [String: Any] = ["id64": UInt64(5), "type": Int64(0), "uuid": other.uuidString]
+        if change == "current" { current = second }
+        if change == "home" { first["uuid"] = UUID().uuidString }
+        if change == "type" { first["type"] = Int64(4) }
+        if change == "currentType" { current["type"] = Int64(4) }
+        if change == "currentUUID" { current["uuid"] = UUID().uuidString }
+        var spaces = [first, second]
+        if change == "order" { spaces.reverse() }
+        if change == "extra" { spaces.append(["id64": UInt64(6), "type": Int64(0)]) }
+        let rows: [[String: Any]] = [["Display Identifier": change == "display" ? UUID().uuidString : display.uuidString,
+                                     "Current Space": current, "Spaces": spaces]]
+        #expect(StageWindowEngineWitness.continuationInventoryMatches(rows, scopes: scopes) == (change == "same"))
+    }
+
+    @Test(arguments: [StageWindowAction.show, .hide, .focus], [false, true])
+    func onlyAVisibilityTerminalReadKeepsTheExistingFrameTolerance(_ action: StageWindowAction, _ settling: Bool) {
+        let before = StageWindowState(window: .init(pid: 614, birth: 3400, number: 8), lifetime: UUID(),
+            frame: .init(x: 10, y: 20, width: 300, height: 200), visibility: .visible)
+        let command = StageWindowCommand(intent: UUID(), group: UUID(), member: UUID(), generation: UUID(),
+            scope: .init(display: UUID(), nativeSpace: UUID()), nativeID: 4, action: action,
+            before: before, restoring: false, restoreFrame: before.frame)
+        var rounded = before.frame; rounded.x += 0.5
+        #expect(StageWindowEngineWitness.continuationFrameMatches(rounded, expected: before.frame,
+            command: command, settling: settling) == (settling && action != .focus))
+        rounded.x += 2
+        #expect(!StageWindowEngineWitness.continuationFrameMatches(rounded, expected: before.frame,
+            command: command, settling: settling))
+    }
+
     private func fallbackSample() -> StageWindowSample {
         .init(scope: .init(display: UUID(), nativeSpace: UUID()), generation: UUID(), sequence: 1,
             workArea: .init(x: 0, y: 0, width: 800, height: 600), windows: [:], focus: nil, nativeID: 4)

@@ -78,6 +78,44 @@ import Testing
         #expect(departure(lifetime:UUID()) == nil && departure(closing:snapshot(2,session:UUID())) == nil)
     }
 
+    @Test(arguments: ["stable", "relativeOrder", "optionalRoleFlags", "reordered", "frame", "birth", "lifetime", "home", "onscreen", "session", "appearance"])
+    func oneCompletePhysicalWitnessKeepsItsRealPresentationBracket(_ change: String) throws {
+        let roster = StageGroupDirectory.Group(id: groupID, members: [
+            .init(id: backMember, windowHint: back), .init(id: frontMember, windowHint: front)], nativeSpace: scope.nativeSpace)
+        var states = Dictionary(uniqueKeysWithValues: members.map { ($0.window, $0) })
+        var appearances = Dictionary(uniqueKeysWithValues: members.map {
+            (DesktopWindowKey(pid: $0.window.pid, birth: $0.window.birth, number: $0.window.number), $0.lifetime)
+        })
+        var authorized = [back: backLife, front: frontLife]
+        var opening = snapshot(1), closing = snapshot(2)
+        switch change {
+        case "relativeOrder": opening = snapshot(1, ranks: [8, 3])
+        case "optionalRoleFlags":
+            opening.windows[0].metadata?.minimized = nil; closing.windows[0].metadata?.fullScreen = nil
+        case "reordered": opening = snapshot(1, ranks: [0, 1])
+        case "frame": states[back]?.frame.x += 1
+        case "birth": opening = snapshot(1, birth: back.birth + 1)
+        case "lifetime": authorized[back] = UUID()
+        case "home": closing = snapshot(2, fullscreen: true)
+        case "onscreen": closing = snapshot(2, minimized: front)
+        case "session": closing = snapshot(2, session: UUID())
+        case "appearance": appearances.removeValue(forKey: .init(pid: back.pid, birth: back.birth, number: back.number))
+        default: break
+        }
+        let physical = StageWindowSample(scope: scope, generation: generation, sequence: 7,
+            workArea: area, windows: states, focus: front, nativeID: 4, frontToBack: [front, back])
+        let picture = StageGroupDeparture.read(group: roster, observed: physical, opening: opening, closing: closing,
+            appearances: appearances, authorized: authorized)
+        let valid = ["stable", "relativeOrder", "optionalRoleFlags"].contains(change)
+        #expect((picture != nil) == valid)
+        if valid {
+            let picture = try #require(picture)
+            #expect(picture.generation == physical.generation && picture.members.map(\.id) == [backMember, frontMember])
+            #expect(picture.members.allSatisfy { physical.windows[$0.before.window] == $0.before })
+            #expect(physical.sequence == 7)
+        }
+    }
+
     @Test func historicalPixelsConsumeVerifiedHiddenStateAndRejectReturnOrChangedOwnership() throws {
         let group = try #require(departure()), member = try #require(group.members.first)
         var hidden = member.before
