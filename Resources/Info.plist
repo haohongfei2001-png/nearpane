@@ -52,5 +52,7 @@
 	<string>在你开启语音板后，Nearpane 使用语音识别生成并修订文字。</string>
 	<key>NearpaneNativeAcceptanceSchema</key>
 	<integer>2</integer>
+	<key>NearpaneReleasePreset</key>
+	<string>0.0.4</string>
 </dict>
 </plist>
