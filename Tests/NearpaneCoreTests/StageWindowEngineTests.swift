@@ -2204,7 +2204,8 @@ import Testing
         }
         #expect(injected && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
         #expect(fixture.ordinaryEffects.first == .place(fixture.displayArea))
-        #expect(fixture.ordinaryCommands.dropFirst().allSatisfy(\.restoring))
+        let remainingCommandsRestore = fixture.ordinaryCommands.dropFirst().allSatisfy { $0.restoring }
+        #expect(remainingCommandsRestore)
         #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit != true)
         if change == "input" {
             #expect(postReads == 2 && (try? readJournal(profile))?.pending != nil)
