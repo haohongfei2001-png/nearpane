@@ -4,6 +4,64 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct StageHostIdleRefreshSchedulingTests {
+    @Test(arguments: ["success", "interrupted", "incomplete", "ownership", "unavailable", "missingDirectory"])
+    func aNewSelectionDuringTheIdleAwaitIsObservedEvenWhenTheReadThrows(_ outcome: String) async throws {
+        let fixture = StageHostGroupProjectionTests()
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        let sample = StageWindowSample(scope: scope, generation: UUID(), sequence: 70,
+            workArea: fixture.rect, windows: [:], focus: nil, nativeID: 4)
+        let navigation = NativeSidebarNavigation()
+        let idle = try #require(navigation.idleGeneration)
+        var finishRead: CheckedContinuation<Void, Never>?
+        var superseded = false, currentCalls = 0, reads = 0, directories = 0
+        var caught: StageSwitchError?, events = [String]()
+        let originalRead = Task {
+            do {
+                let result = try await StageWindowEngineHost.readIdleGroup(scope: scope, current: {
+                    currentCalls += 1
+                    if navigation.idleGeneration != idle { superseded = true }
+                    return navigation.idleGeneration == idle
+                }, retains: { _ in true }, readDirectory: {
+                    directories += 1
+                    await withCheckedContinuation { finishRead = $0 }
+                    return nil
+                }, read: {
+                    reads += 1
+                    if outcome == "missingDirectory" {
+                        throw StageWindowEngineWitness.IdleCatalogUnavailable(snapshot: fixture.snapshot([], complete: false))
+                    }
+                    await withCheckedContinuation { finishRead = $0 }
+                    switch outcome {
+                    case "interrupted": throw StageSwitchError.interrupted
+                    case "incomplete": throw StageSwitchError.incomplete
+                    case "ownership": throw StageSwitchError.ownership
+                    case "unavailable": throw StageSwitchError.unavailable
+                    default: return sample
+                    }
+                })
+                #expect(result == nil)
+            } catch { caught = error as? StageSwitchError }
+            events.append("idle read completed")
+        }
+        while finishRead == nil { await Task.yield() }
+        navigation.submit(stage: true) { _ in
+            await originalRead.value
+            events.append("new selection requires fresh proof")
+        }
+        finishRead?.resume()
+        await originalRead.value
+        while navigation.isDispatching { await Task.yield() }
+        let expected: StageSwitchError = switch outcome {
+        case "incomplete": .incomplete
+        case "ownership": .ownership
+        case "unavailable": .unavailable
+        default: .interrupted
+        }
+        #expect(caught == expected && superseded && currentCalls >= 2)
+        #expect(reads == 1 && directories == (outcome == "missingDirectory" ? 1 : 0))
+        #expect(events == ["idle read completed", "new selection requires fresh proof"])
+    }
+
     @Test(arguments: ["complete", "recovered", "directoryStillMissing", "witnessStillMissing"])
     func aHealthyIdleReadKeepsItsOwnerAcrossOnlyOneDirectoryRetry(_ outcome: String) async throws {
         let fixture = StageHostGroupProjectionTests()

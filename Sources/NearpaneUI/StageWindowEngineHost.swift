@@ -1729,13 +1729,18 @@ import NearpaneOrdinaryWindowRuntime
         read: @MainActor () async throws -> StageWindowSample) async throws -> StageWindowSample? {
         for attempt in 0..<2 {
             guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
-            do { return try await read() }
+            do {
+                let sample = try await read()
+                guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+                return sample
+            }
             catch let pending as StageWindowEngineWitness.IdleCatalogUnavailable {
                 guard !Task.isCancelled, current(), retains(pending.snapshot) else { throw pending }
                 guard attempt == 0 else { return nil }
                 let original = pending.snapshot
                 let began = Date(), uptime = ProcessInfo.processInfo.systemUptime
-                guard let next = await readDirectory(), !Task.isCancelled, current(),
+                let next = await readDirectory()
+                guard !Task.isCancelled, current(), let next,
                       next.sessionID == original.sessionID, next.revision > original.revision,
                       next.sampledFrom > began, next.native.map({ $0.beganUptime > uptime }) == true,
                       next.isStructurallyValid, next.topologyConsistent,
@@ -1751,6 +1756,12 @@ import NearpaneOrdinaryWindowRuntime
                       StageWindowEngineWitness.homeCatalog(next, display: display.id, space: scope.nativeSpace,
                           session: original.sessionID, topology: original.topologyFingerprint) != nil
                 else { throw StageSwitchError.interrupted }
+            } catch {
+                // A new selection can invalidate the idle witness during its
+                // await. Observe that transition even when the read throws;
+                // preserve the actual error for the owner's decision below.
+                _ = current()
+                throw error
             }
         }
         return nil
@@ -1774,6 +1785,7 @@ import NearpaneOrdinaryWindowRuntime
             defer { captures?.resume() }
             guard let self, let feed else { return }
             defer { idleVerificationCurrent = nil; heldRefresh = nil }
+            let originalGrant = self.granted
             var healthConfirmed = false, idleReadSuperseded = false
             @MainActor func consumeArrival() async throws -> Bool {
                 let recorded = try await witness.consumeArrival(in: feed.groups, owner: session.owner) { [weak self] in
@@ -1832,7 +1844,18 @@ import NearpaneOrdinaryWindowRuntime
                 } catch {
                     let failure = error
                     idleVerificationCurrent = nil
-                    if idleReadSuperseded, !session.isFrozen, !session.backendFailed { return }
+                    let interruptedRead = (failure as? StageSwitchError) == .interrupted ||
+                        failure is StageWindowEngineWitness.IdleCatalogUnavailable
+                    if healthConfirmed, idleReadSuperseded, interruptedRead, !Task.isCancelled,
+                       navigation.ownershipEpoch == navigationEpoch, navigation.generation != idle,
+                       token == revision, self.feed === feed, self.engine === engine, engine.session === session,
+                       self.witness === witness, let originalGrant, self.granted == originalGrant,
+                       !session.backendFailed,
+                       hasRetainedIdleOwner(engine, session: session, granted: originalGrant, witness: witness, verifying: true) {
+                        // The next foreground choice still performs its complete
+                        // warm witness. No idle sample or write authority survives.
+                        return
+                    }
                     if let closed = try? await witness.closedWindows(), !closed.isEmpty, token == revision, !Task.isCancelled {
                         systemTakesOver()
                         await releaseTask?.value
