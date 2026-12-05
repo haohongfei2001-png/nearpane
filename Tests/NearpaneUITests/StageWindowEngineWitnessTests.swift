@@ -5,6 +5,75 @@ import Foundation
 import Testing
 
 @MainActor struct StageWindowEngineWitnessTests {
+    @Test func aCommittedDepartureReleasesOnlyTheReturnedWitnessesExactAuthorization() async throws {
+        @MainActor final class Roster {
+            let fixture = StageHostGroupProjectionTests()
+            var numbers: [UInt32] = [8, 9]
+            lazy var feed = CurrentDesktopWindows(read: { [weak self] request in
+                guard let self else { throw StageSwitchError.unavailable }
+                return await self.read(request)
+            }, sessionAvailable: { true }, fingerprint: { nil })
+            func read(_ request: DesktopReadRequest) -> DesktopSnapshot {
+                fixture.snapshot(numbers.map { fixture.window($0) }, request: request, accessibility: .available)
+            }
+        }
+        let roster = Roster(), feed = roster.feed
+        feed.observeManagement(true)
+        defer { feed.observeManagement(false) }
+        let initial = try #require(await feed.readNow())
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: roster.fixture.display)),
+                                    nativeSpace: roster.fixture.space)
+        let survivor = NativeSpaceWindow(pid: 614, birth: 3400, number: 8)
+        let departed = NativeSpaceWindow(pid: 614, birth: 3400, number: 9)
+        let keys = [survivor, departed]
+        let authorized = try Dictionary(uniqueKeysWithValues: keys.map { window in
+            let key = DesktopWindowKey(pid: window.pid, birth: window.birth, number: window.number)
+            return (window, try #require(feed.groupLifetime(of: key)))
+        })
+        try feed.groups.observe(keys.map {
+            .init(display: scope.display, identity: $0, lifetime: authorized[$0]!, nativeSpace: scope.nativeSpace)
+        })
+        let returned = try #require(StageWindowEngineWitness(feed: feed, scope: scope, snapshot: initial,
+            authorized: authorized, initialSelectionCurrent: { true }, available: { true }, restoreAvailable: { true }))
+        let environment = StageEngineEnvironment(osBuild: "fixture", engineRevision: String(repeating: "a", count: 40),
+            hostCDHash: String(repeating: "b", count: 40), hardware: "fixture", topology: initial.topologyFingerprint,
+            windowClass: "ordinary-standard", sipEnabled: true)
+        let owner = StageEngineOwner(spacesCandidate: environment, generation: returned.generation, evidence: UUID())
+        let session = NSObject()
+        returned.endedOwnership(owner: owner, session: ObjectIdentifier(session))
+        #expect(returned.returnedMembersAreBound(in: feed))
+
+        // A directory disappearance alone must still block rebinding. Only the
+        // same positive departure that committed retirement may revoke its old
+        // authorization; no live AX owner is needed again after process exit.
+        roster.numbers = [8]
+        _ = try #require(await feed.readNow())
+        #expect(!returned.returnedMembersAreBound(in: feed))
+        let now = ProcessInfo.processInfo.systemUptime
+        let wrongLifetime = StageWindowDeparture(window: departed, lifetime: UUID(), reason: .processExit,
+            firstAbsent: now - 0.1, secondAbsent: now)
+        returned.discard(wrongLifetime)
+        #expect(!returned.returnedMembersAreBound(in: feed))
+        let proof = StageWindowDeparture(window: departed, lifetime: try #require(authorized[departed]), reason: .processExit,
+            firstAbsent: now - 0.1, secondAbsent: now)
+        #expect(try feed.groups.retire([proof], unowned: { _ in false }).isEmpty)
+        #expect(!returned.returnedMembersAreBound(in: feed))
+        let retired = try feed.groups.retire([proof], unowned: { _ in true })
+        #expect(retired == [departed])
+        for item in [proof] where retired.contains(item.window) { returned.discard(item) }
+        #expect(returned.returnedMembersAreBound(in: feed))
+
+        // Retiring one member must not make an unrelated survivor's loss or
+        // recycled appearance acceptable to the next owner.
+        roster.numbers = []
+        _ = try #require(await feed.readNow())
+        #expect(!returned.returnedMembersAreBound(in: feed))
+        returned.discard(proof)
+        roster.numbers = [8]
+        _ = try #require(await feed.readNow())
+        #expect(!returned.returnedMembersAreBound(in: feed))
+    }
+
     @Test func windowOwnerKeepsMetadataReaderAliveAfterSidebarHides() async {
         actor Counter {
             private(set) var reads = 0

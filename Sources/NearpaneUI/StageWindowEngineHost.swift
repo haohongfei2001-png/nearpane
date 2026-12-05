@@ -978,6 +978,10 @@ import NearpaneOrdinaryWindowRuntime
         }
         for item in departures where retired.contains(item.window) {
             witness?.discard(item)
+            // System handoff moves the original witness out of `witness`
+            // before process/closed-window retirement commits. Its read-only
+            // return guard must consume that same positive departure too.
+            for returned in returnedWitnesses.values { returned.discard(item) }
             productCohort?.retire(item.window)
         }
         return !retired.isEmpty

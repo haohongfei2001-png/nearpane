@@ -24,7 +24,9 @@ import NearpaneOrdinaryWindowRuntime
     private var initialSelectionCurrent: (@MainActor () -> Bool)?
     private var initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?
     private let availabilityRejection: @MainActor (Bool) -> [String: Any]?
-    private let authorizedLifetimes: [NativeSpaceWindow: UUID]
+    // Retirement can only remove an exact, positively departed lifetime. It
+    // never authorizes a replacement or adds a window to this owner.
+    private var authorizedLifetimes: [NativeSpaceWindow: UUID]
     private var leases: [NativeSpaceWindow: OrdinaryFileLease]
     private var bindings = [NativeSpaceWindow:Binding](), claims = [NativeSpaceWindow:VisibilityClaim]()
     private let session: UUID, display: String
@@ -742,10 +744,17 @@ import NearpaneOrdinaryWindowRuntime
     func hasVisibilityClaim(_ window: NativeSpaceWindow) -> Bool { claims[window] != nil }
     func discard(_ departure: StageWindowDeparture) {
         discardDirectoryBoundary()
-        guard claims[departure.window] == nil, bindings[departure.window]?.lifetime == departure.lifetime else { return }
+        guard claims[departure.window] == nil,
+              (bindings[departure.window]?.lifetime ?? authorizedLifetimes[departure.window]) == departure.lifetime else { return }
         feed?.stageGallery?.cancelPendingPicture(departure.window, lifetime: departure.lifetime)
         bindings.removeValue(forKey: departure.window)
         leases.removeValue(forKey: departure.window)
+        if authorizedLifetimes[departure.window] == departure.lifetime {
+            authorizedLifetimes.removeValue(forKey: departure.window)
+        }
+        returnedSample = nil
+        returnedSampleRevision = nil
+        returnedAppearances.removeAll()
     }
 
     func closedWindows() async throws -> [StageWindowDeparture] {
