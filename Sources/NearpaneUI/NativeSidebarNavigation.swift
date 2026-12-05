@@ -173,6 +173,9 @@ struct CrossSpaceFocusContinuity {
     // subsequently focus a window after a newer explicit choice.
     static let shared = NativeSidebarNavigation()
     typealias Work = @MainActor (UUID) async throws -> Void
+    /// A false result must precede every AX primitive. Once focus is attempted,
+    /// failure throws instead of falling through to a whole-group transaction.
+    typealias VisibleMemberFocus = @MainActor (UUID) throws -> Bool
     typealias Outcome = Result<Void, Error>
     typealias ReportOutcome = @MainActor (Outcome) -> Void
     typealias ActivityCompletion = @MainActor () -> Void
@@ -271,6 +274,7 @@ struct CrossSpaceFocusContinuity {
         let initialReadBoundary: R4InitialReadBoundary?
         let activity: SidebarUserActivity?
         let completion: JobCompletion?
+        let tryVisibleMemberFocus: VisibleMemberFocus?
         let run: Work
     }
     private struct ObservationJob {
@@ -466,6 +470,7 @@ struct CrossSpaceFocusContinuity {
     func submit(selection: Bool = true, stage: Bool = false, userActivity: Bool = true,
                 needsInitialObservation: Bool = false,
                 holdsObserverAdmissionUntilCompletion: Bool = false,
+                tryVisibleMemberFocus: VisibleMemberFocus? = nil,
                 prepare: (() -> Void)? = nil, outcome: ReportOutcome? = nil,
                 _ work: @escaping Work) -> UUID? {
         let completion = outcome.map { JobCompletion($0) }
@@ -506,7 +511,8 @@ struct CrossSpaceFocusContinuity {
                             holdsObserverAdmissionUntilCompletion: stage && needsInitialObservation && holdsObserverAdmissionUntilCompletion,
                             initialReadBoundary: initialReadBoundary,
                             activity: activity,
-                            completion: completion, run: work)
+                            completion: completion,
+                            tryVisibleMemberFocus: stage && selection ? tryVisibleMemberFocus : nil, run: work)
         pending.append(submitted)
         if !blocksObserverAdmission { finishObserverWaits(true) }
         guard !running else { return submitted.token }
@@ -546,7 +552,8 @@ struct CrossSpaceFocusContinuity {
                 var executionStep = "capture-admission"
                 do {
                     var captureDrain: Task<(confirmed: Bool, date: Date, uptime: TimeInterval), Never>?
-                    if job.stage, let beginStageCaptureSuspension {
+                    @MainActor func beginCaptureDrain() {
+                        guard job.stage, let beginStageCaptureSuspension else { return }
                         let suspension = beginStageCaptureSuspension()
                         captureSuspension = suspension
                         runningCaptureSuspension = suspension
@@ -568,14 +575,38 @@ struct CrossSpaceFocusContinuity {
                             return (drained && !Task.isCancelled, date, uptime)
                         }
                     }
+                    // Ordinary group jobs keep native teardown and Dock
+                    // confirmation concurrent. Only an exact visible focus
+                    // may complete while its existing preview streams continue.
+                    if job.tryVisibleMemberFocus == nil { beginCaptureDrain() }
                     if let confirmDispatch {
                         executionStep = "system-confirmation"
+                        let began = ProcessInfo.processInfo.systemUptime
                         let confirmed = await confirmDispatch()
                         IndependentStageTrace.record("navigation-system-confirmation", ["confirmed": confirmed,
+                            "job": job.token.uuidString,
+                            "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000,
                             "dispatchAvailable": dispatchAvailable, "sameEpoch": job.epoch == ownershipEpoch,
                             "currentSelection": !job.selection || isCurrent(job.token)])
                         guard confirmed, dispatchAvailable, job.epoch == ownershipEpoch,
                               !job.selection || isCurrent(job.token), job.stage || !stageOwnsWindowDispatch() else { continue }
+                    }
+                    if let focus = job.tryVisibleMemberFocus {
+                        executionStep = "visible-member-focus"
+                        guard !Task.isCancelled else { throw StageSwitchError.interrupted }
+                        IndependentStageTrace.record("navigation-selection-began", [
+                            "job": job.token.uuidString, "route": "visible-member-focus"])
+                        if try focus(job.token) {
+                            result = .success(())
+                            continue
+                        }
+                        // False means no AX write was attempted. Every fallback,
+                        // including another display's original-window return,
+                        // still waits for the same native capture drain below.
+                        guard !Task.isCancelled, dispatchAvailable, job.epoch == ownershipEpoch,
+                              isCurrent(job.token) else { throw StageSwitchError.interrupted }
+                        executionStep = "capture-admission"
+                        beginCaptureDrain()
                     }
                     var captureBoundary: (date: Date, uptime: TimeInterval)?
                     if let captureDrain {
@@ -598,6 +629,8 @@ struct CrossSpaceFocusContinuity {
                         activeObservationJob = active
                     }
                     executionStep = "selection"
+                    IndependentStageTrace.record("navigation-selection-began", [
+                        "job": job.token.uuidString, "route": "drained-selection"])
                     try await job.run(job.token)
                     result = .success(())
                 }

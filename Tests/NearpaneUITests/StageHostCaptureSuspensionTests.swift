@@ -49,9 +49,11 @@ import Testing
         }
     }
     @discardableResult
-    func submit(stage: Bool = true, userActivity: Bool = true) throws -> UUID {
+    func submit(stage: Bool = true, userActivity: Bool = true,
+                tryVisibleMemberFocus: NativeSidebarNavigation.VisibleMemberFocus? = nil) throws -> UUID {
         let token = navigation.submit(stage: stage, userActivity: userActivity,
             needsInitialObservation: stage, holdsObserverAdmissionUntilCompletion: stage,
+            tryVisibleMemberFocus: tryVisibleMemberFocus,
             outcome: { [weak self] in self?.outcomes.append($0); self?.signal() }) { [weak self] token in
                 guard let self else { throw CancellationError() }
                 runs.append(token)
@@ -69,6 +71,95 @@ import Testing
 }
 
 @MainActor @Suite(.serialized) struct StageHostCaptureSuspensionTests {
+    @Test(.timeLimit(.minutes(1)))
+    func confirmedVisibleMemberFocusKeepsCapturesAndEndsItsOriginalJob() async throws {
+        let race = CaptureNavigationRace(), confirmation = CaptureNavigationLatch()
+        defer { confirmation.open(); race.close() }
+        var confirming = false, focused = [UUID]()
+        race.navigation.stageOwnsWindowDispatch = { true }
+        race.navigation.confirmDispatch = {
+            confirming = true; race.signal()
+            await confirmation.wait()
+            return true
+        }
+        let token = try race.submit(tryVisibleMemberFocus: { token in
+            #expect(race.navigation.isCurrent(token) && race.navigation.blocksObserverAdmission)
+            #expect(race.acquired == 0 && race.drainEntered == 0)
+            focused.append(token)
+            return true
+        })
+        try await race.until { confirming }
+        #expect(focused.isEmpty && race.acquired == 0)
+        confirmation.open()
+        try await race.until { race.outcomes.count == 1 }
+        #expect(focused == [token] && race.runs.isEmpty)
+        #expect(race.acquired == 0 && race.drainEntered == 0 && race.resumed == 0)
+        #expect(!race.navigation.isDispatching && !race.navigation.blocksObserverAdmission && race.endedActivities == 1)
+        if case .failure = race.outcomes[0] { Issue.record("The exact visible member was focused") }
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func unavailableVisibleFocusMustDrainBeforeAnyGroupFallback(_ drainSucceeds: Bool) async throws {
+        let race = CaptureNavigationRace()
+        defer { race.close() }
+        race.drainResult = drainSucceeds
+        var confirmed = false, attempts = 0
+        race.navigation.confirmDispatch = { confirmed = true; return true }
+        let token = try race.submit(tryVisibleMemberFocus: { _ in
+            #expect(confirmed && race.acquired == 0)
+            attempts += 1
+            return false // No AX primitive was attempted.
+        })
+        try await race.until { race.drainEntered == 1 }
+        #expect(attempts == 1 && race.runs.isEmpty && race.active == 1)
+        race.drain.open(); race.work.open()
+        try await race.until { race.outcomes.count == 1 }
+        #expect(race.runs == (drainSucceeds ? [token] : []))
+        #expect(race.acquired == 1 && race.resumed == 1 && race.active == 0)
+        if case .success = race.outcomes[0] { #expect(drainSucceeds) }
+        else { #expect(!drainSucceeds) }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func attemptedVisibleFocusFailureNeverRunsACompensatingGroupSelection() async throws {
+        let race = CaptureNavigationRace()
+        defer { race.close() }
+        var writes = 0
+        try race.submit(tryVisibleMemberFocus: { _ in
+            writes += 1
+            throw StageSwitchError.incomplete
+        })
+        try await race.until { race.outcomes.count == 1 }
+        #expect(writes == 1 && race.runs.isEmpty && race.acquired == 0 && race.drainEntered == 0)
+        #expect(race.endedActivities == 1 && !race.navigation.isDispatching)
+        if case .success = race.outcomes[0] { Issue.record("Attempted focus failed its physical readback") }
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["rejected", "superseded", "revoked", "cancelled"])
+    func changedDispatchCannotStartTheVisibleFocusOrItsFallback(_ change: String) async throws {
+        let race = CaptureNavigationRace(), confirmation = CaptureNavigationLatch()
+        defer { confirmation.open(); race.close() }
+        var confirming = false, attempts = 0
+        race.navigation.confirmDispatch = {
+            confirming = true; race.signal()
+            await confirmation.wait()
+            if change == "cancelled" { withUnsafeCurrentTask { $0?.cancel() } }
+            return change != "rejected"
+        }
+        let original = try race.submit(tryVisibleMemberFocus: { _ in attempts += 1; return true })
+        try await race.until { confirming }
+        var replacement: UUID?
+        if change == "superseded" { replacement = try race.submit() }
+        if change == "revoked" { race.navigation.setDispatchAvailable(false) }
+        confirmation.open()
+        race.drain.open(); race.work.open()
+        try await race.until { race.outcomes.count == (replacement == nil ? 1 : 2) }
+        #expect(attempts == 0 && !race.runs.contains(original))
+        #expect(race.runs == (replacement.map { [$0] } ?? []))
+        #expect(race.acquired == (replacement == nil ? 0 : 1) && race.resumed == race.acquired)
+        if case .success = race.outcomes[0] { Issue.record("The original focus lost dispatch authority") }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func nativeCaptureDrainAndDockConfirmationOverlapBeforeWindowWork() async throws {
         let race = CaptureNavigationRace(), confirmation = CaptureNavigationLatch()

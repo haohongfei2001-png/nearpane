@@ -583,7 +583,28 @@ struct DesktopSurface: View {
         var input = NativeSelectionPermit.inputCounters()
         let epoch = navigation.ownershipEpoch
         let feedback = selectionFeedback.begin(group: group)
+        let tryVisibleMemberFocus: NativeSidebarNavigation.VisibleMemberFocus?
+        if intent == .member, requested.verifiedActive == true, requested.members.count > 1,
+           requested.needsReorganization != true, requested.needsAutomaticLayout != true {
+            tryVisibleMemberFocus = { token in
+                let valid: @MainActor () -> Bool = {
+                    stageSelectionRejection(in: feed) == nil && navigation.isCurrent(token) &&
+                        NativeSelectionPermit.inputCounters() == input &&
+                        feed.stillIntendsGroup(member, group: requested, appearance: lifetime)
+                }
+                guard valid() else { throw StageSwitchError.interrupted }
+                guard feed.stageEngine.routesGroupChoice else { throw StageSwitchError.unavailable }
+                let focused = try feed.stageEngine.focusVisibleMember(member, group: requested, appearance: lifetime,
+                                                                      in: feed, current: valid)
+                if focused {
+                    IndependentStageTrace.record("group-visible-member-focus-confirmed", [
+                        "job": token.uuidString, "window": member.key.number])
+                }
+                return focused
+            }
+        } else { tryVisibleMemberFocus = nil }
         navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
+                          tryVisibleMemberFocus: tryVisibleMemberFocus,
                           outcome: { _ in selectionFeedback.finish(feedback) }) { token in
             if let returned, try await feed.stageEngine.chooseReturnedSelection(returned, selection: intent, in: feed,
                 selectionToken: token, current: {
