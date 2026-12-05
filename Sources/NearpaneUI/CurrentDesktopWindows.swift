@@ -33,6 +33,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     @ObservationIgnored private(set) var managementSnapshot: DesktopSnapshot?
     @ObservationIgnored private var managementPendingReadID: UUID?
     @ObservationIgnored var makeIdleObserverReadContext: (@MainActor () -> IdleObserverReadContext?)?
+    @ObservationIgnored var makeMinimizationObserverReadContext: (@MainActor (DesktopSnapshot) -> IdleObserverReadContext?)?
     @ObservationIgnored var makeManagementCaptureSuspension: (@MainActor () -> NativeSidebarNavigation.StageCaptureSuspension)?
 
     func suspendCapturesForManagement() -> NativeSidebarNavigation.StageCaptureSuspension? {
@@ -767,6 +768,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
     @MainActor private final class ObserverReadReceipt {
         var identity: ReadIdentity
+        var minimizationAttempt: IdleObserverReadAttempt?
         init(epoch: UUID, revision: UInt64) { identity = .init(epoch: epoch, revision: revision, producer: nil) }
     }
     @MainActor private final class CreatorReadCompletion {
@@ -1139,6 +1141,11 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         metadataReservation?.scope == scope && metadataReservation?.epoch == epoch && metadataReservation?.ready == true
     }
 
+    func isMetadataReadScopeWaitingForObserver(_ scope: StageMetadataReadScope) -> Bool {
+        metadataReservation?.scope == scope && metadataReservation?.epoch == epoch &&
+            metadataReservation?.ready == false && admittedObserver != nil
+    }
+
     /// Close ordinary admission first. Every already-admitted producer and the
     /// exact observer publication turn finish normally before foreground reads.
     func acquireMetadataReadScope(_ scope: StageMetadataReadScope, current: @MainActor () -> Bool) async throws {
@@ -1497,7 +1504,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 }
                 defer { didFinishPublishingRead?(outcome?.snapshot.revision) }
                 if let beforePublishingRead { await beforePublishingRead(outcome?.snapshot.revision) }
-                switch await resolveIdleObserver(outcome, attempt: idleAttempt, publication: publication) {
+                switch await resolveIdleObserver(outcome, attempt: publication.minimizationAttempt ?? idleAttempt, publication: publication) {
                 case .discard: continue
                 case .publish(let resolved): outcome = resolved
                 }
@@ -1964,6 +1971,25 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 IndependentStageTrace.record(step, ["revision": result.revision,
                     "boundaryRevision": stage.boundaryRevision, "token": stage.token.id.uuidString])
                 return .init(snapshot: result, producerID: token, stagedFor: stage.token.id)
+            }
+            if stageIsOpen, self.initialStage == nil, idleAttempt?.continuing != true,
+               result.native?.catalogComplete == false,
+               let observer, self.admittedObserver == observer, let publication,
+               publication.minimizationAttempt == nil, let idle = self.navigation.idleGeneration,
+               let context = self.makeMinimizationObserverReadContext.map({ $0(result) }) ??
+                    self.stageEngine.minimizationObserverReadContext(for: result, navigation: self.navigation),
+               context.current(), context.eligible(result) {
+                // The original AX notice may arrive during this already-admitted
+                // native read. Keep its metadata reservation waiting for this
+                // observer's one fresh complete replacement, before any lifetime
+                // or management consumer sees the unrelated incomplete roster.
+                let attempt = IdleObserverReadAttempt(observer: observer, epoch: expected,
+                    navigationEpoch: self.navigation.ownershipEpoch, idleGeneration: idle, context: context)
+                attempt.first = (token, request.revision)
+                publication.minimizationAttempt = attempt
+                managementStaged = true
+                step = "minimization-observer-directory-staged"; completed = true
+                return .init(snapshot: result, producerID: token, stagedFor: attempt.id)
             }
             if stageIsOpen, self.initialStage == nil, let idleAttempt, !idleAttempt.continuing,
                idleAttempt.first?.id == token, idleAttempt.first?.revision == request.revision,

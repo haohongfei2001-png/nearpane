@@ -123,9 +123,9 @@ import Testing
         deliver(seed, good)
         try await until { finishedPublishing.contains(seed.revision) }
     }
-    func enableContext() {
+    func enableContext(minimization: Bool = false) {
         contextBudget = 1
-        feed.makeIdleObserverReadContext = { [weak self] in
+        let make: @MainActor () -> CurrentDesktopWindows.IdleObserverReadContext? = { [weak self] in
             guard let self, contextBudget > 0 else { return nil }
             contextBudget -= 1; contexts += 1
             let capturedOwner = owner
@@ -146,11 +146,15 @@ import Testing
                 revocations += 1; signal(); return true
             })
         }
+        if minimization { feed.makeMinimizationObserverReadContext = { _ in make() } }
+        else { feed.makeIdleObserverReadContext = make }
     }
-    func stageAndHold() async throws -> (DesktopReadRequest, IdleObserverHold, DesktopSnapshot) {
+    func stageAndHold(minimization: Bool = false) async throws -> (DesktopReadRequest, IdleObserverHold, DesktopSnapshot) {
         let boundary = feed.revision
-        enableContext(); feed.changed()
+        if !minimization { enableContext() }
+        feed.changed()
         let first = try await nextRequest(after: boundary)
+        if minimization { enableContext(minimization: true) }
         let hold = IdleObserverHold(); holds[first.revision] = hold
         let bad = sample(first, complete: false)
         #expect(bad.isStructurallyValid)
@@ -165,7 +169,8 @@ import Testing
     }
     func close() {
         closed = true
-        feed.makeIdleObserverReadContext = nil; feed.beforePublishingRead = nil
+        feed.makeIdleObserverReadContext = nil; feed.makeMinimizationObserverReadContext = nil
+        feed.beforePublishingRead = nil
         for task in tasks { task.cancel() }
         for hold in holds.values { hold.open() }
         navigation.setDispatchAvailable(false)
@@ -196,6 +201,49 @@ import Testing
         #expect(race.feed.snapshot == good && race.feed.managementSnapshot == good)
         #expect(race.eligible == [first.revision] && race.accepted == [second.revision] && race.revocations == 0)
         #expect(!race.published.contains(first.revision) && race.feed.lifetime(of: race.key(18)) == lifetime)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aNativeMinimizationArrivingDuringTheReadKeepsItsReservationUntilAFreshCompleteDirectory() async throws {
+        let race = IdleObserverRace(), scope = StageMetadataReadScope(purpose: .witness)
+        defer { race.feed.endMetadataReadScope(scope); race.close() }
+        try await race.start()
+        let displayed = race.feed.snapshot, management = race.feed.managementSnapshot
+        let directory = race.feed.groups.directory, lifetime = race.feed.lifetime(of: race.key(18))
+        let boundary = race.feed.revision
+        race.feed.changed()
+        let first = try await race.nextRequest(after: boundary)
+        // The original notice is confirmed after this observer's native read
+        // started, before its witness reservation drains that same producer.
+        race.enableContext(minimization: true)
+        var acquired = false
+        let acquisition = Task {
+            try await race.feed.acquireMetadataReadScope(scope, current: {
+                race.current && race.feed.managementSnapshot?.native?.catalogComplete == true
+            })
+            acquired = true; race.signal()
+        }
+        defer { acquisition.cancel() }
+        try await race.until { race.metadataWaits.contains("drain") }
+        let waiting = race.feed.isMetadataReadScopeWaitingForObserver(scope)
+        #expect(waiting && !acquired)
+        let hold = IdleObserverHold(); race.holds[first.revision] = hold
+        race.deliver(first, race.sample(first, complete: false))
+        try await race.until { race.publishing.contains(first.revision) }
+        #expect(race.contexts == 1 && race.feed.snapshot == displayed && race.feed.managementSnapshot == management)
+        #expect(race.feed.groups.directory == directory && race.feed.lifetime(of: race.key(18)) == lifetime)
+        #expect(!acquired && !race.feed.hasMetadataReadScope(scope))
+        hold.open()
+        let second = try await race.nextRequest(after: first.revision)
+        #expect(!acquired && second.revision > first.revision)
+        let good = race.sample(second)
+        race.deliver(second, good)
+        try await acquisition.value
+        #expect(acquired && race.feed.hasMetadataReadScope(scope))
+        let noLongerWaiting = !race.feed.isMetadataReadScopeWaitingForObserver(scope)
+        #expect(noLongerWaiting && race.feed.managementSnapshot == good)
+        #expect(race.eligible == [first.revision] && race.accepted == [second.revision] && race.revocations == 0)
+        #expect(!race.published.contains(first.revision) && race.published.contains(second.revision))
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -270,13 +318,13 @@ import Testing
         #expect(!race.feed.hasMetadataReadScope(scope))
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["incomplete", "missing", "rejected", "current", "owner-incomplete", "owner-missing"])
-    func aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_ failure: String) async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: ["incomplete", "missing", "rejected", "current", "owner-incomplete", "owner-missing"], [false, true])
+    func aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_ failure: String, _ minimization: Bool) async throws {
         let race = IdleObserverRace()
         defer { race.close() }
         try await race.start()
         let old = race.feed.managementSnapshot?.revision
-        let (first, hold, _) = try await race.stageAndHold()
+        let (first, hold, _) = try await race.stageAndHold(minimization: minimization)
         hold.open()
         let second = try await race.nextRequest(after: first.revision)
         if failure == "rejected" { race.accept = false }
