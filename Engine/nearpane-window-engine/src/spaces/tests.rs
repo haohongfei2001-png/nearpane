@@ -128,6 +128,8 @@ struct Fake {
     pending_cannot_complete_return_reads: Cell<u32>,
     return_binding_read_cost: Duration,
     return_binding_observations: Cell<u32>,
+    bound_reads: RefCell<Vec<Window>>,
+    bound_reads_before_move: Vec<Window>,
     binding_faults: RefCell<VecDeque<Why>>,
     cannot_complete_minimized_reads: Cell<u32>,
     cannot_complete_read_cost: Duration,
@@ -577,6 +579,7 @@ impl Platform for Fake {
             }
             if probe.changed_frame_on_see.is_some_and(|at| call >= at) { surface.rect[0] += 1.; }
         }
+        self.bound_reads.borrow_mut().push(w);
         Ok(surface)
     }
     fn see_minimized(&self, c: i32, w: Window, witness: &u64, target: u64, other: u64) -> Check<Seen> {
@@ -614,6 +617,7 @@ impl Platform for Fake {
         Delivery::Accepted
     }
     fn move_window(&mut self, _: i32, route: Route, w: Window, s: u64, mask: u32) -> Delivery {
+        self.bound_reads_before_move = self.bound_reads.borrow().clone();
         if let Some(probe) = &self.move_read_probe {
             probe.began.set(Some(self.now()));
             probe.window.set(w.number);
@@ -1230,13 +1234,19 @@ fn a_normal_write_can_complete_pending_health_on_all_originals_then_use_its_own_
         state.observe_health();
         assert!(state.pending_health && !state.failed);
         state.sys.departure_read_costs.clear();
-        state.sys.return_binding_observations.set(0);
+        state.sys.bound_reads.borrow_mut().clear();
+        let originals: Vec<_> = state.owned.keys().copied().flat_map(|window| [window, window]).collect();
         let writes = state.sys.moved.len();
         let target = if operation == SHOW { 1 } else { 3 };
         let result = state.run(&request(target, operation, 4), &guard);
         assert_eq!(result.status, PASS);
         assert!(!state.pending_health && !state.failed);
-        assert!(state.sys.return_binding_observations.get() > 4, "whole-owner pairs precede the target's unchanged move proofs");
+        let before_move = &state.sys.bound_reads_before_move;
+        assert!(before_move.starts_with(&originals),
+            "whole-owner pairs must precede the setter: operation {operation}, actual {before_move:?}, expected prefix {originals:?}");
+        let target_reads = &before_move[originals.len()..];
+        assert!(target_reads.len() >= 2 && target_reads.iter().all(|window| *window == state.sys.windows[&target].0),
+            "the target still requires its own original-window pair before the setter: {target_reads:?}");
         assert_eq!(state.sys.moved.len(), writes + 1);
         assert_eq!(state.sys.windows[&target].1 == 10, operation == SHOW);
     }
