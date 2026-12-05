@@ -43,6 +43,7 @@ REQUIRED_CHECKS = (
     "module_disable_delete_reinstall", "combined_modules", "four_edges_light_dark",
     "restart_and_data_preservation", "host_avoidance_disable_and_exit_restore",
     "no_unreleased_services_and_resource_health", "website_download_readback",
+    "continuous_notebook_input_and_recovery",
     "application_automatic_update",
 )
 FORBIDDEN_HELPERS = ("NearpaneSpacesEngine", "NearpaneSpaceAction", "NearpaneCornerGuardian",
@@ -588,6 +589,10 @@ def make_modules(app, output, seal, distribution, reuse_riftlet_from=None, reuse
 
 def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
+    require("NearpaneReleasePreset" not in RELEASE_IDENTITY,
+            "The development Info.plist must not activate the public preset")
+    for name in ("PRIVACY.md", "INSTALL.md"):
+        require((ROOT / "docs/release" / VERSION / name).is_file(), "Missing release document: " + name)
     require(source.name == "Nearpane.app" and source.is_dir() and not source.is_symlink(), "Expected a native Nearpane.app")
     require(not output.exists(), "Output already exists; preserve it and choose a new candidate directory")
     require(not (reuse_riftlet_from and reuse_modules_from), "Choose only one module reuse input")
@@ -657,6 +662,9 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         seal(app / relative, identifier)
     seal(app, HOST_ID, PUBLIC_ENTITLEMENTS)
     verification = verify_app(app, distribution=distribution)
+    # Re-run the Host's strict public-resource check only after the signed
+    # catalog and bundled music archive have been assembled into the final App.
+    cmd(app / "Contents/MacOS/NearpaneHost", "--verify-bundled-resources")
     require(source_state() == (revision, state), "Source changed while creating the candidate")
     archive = output / f"Nearpane-{VERSION}-{BUILD}-arm64.zip"
     archive_bundle(app, archive)

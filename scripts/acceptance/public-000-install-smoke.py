@@ -30,6 +30,7 @@ HOST = "com.holdsnow.nearpane.alpha"
 TEAM = "ZB9D4T66QB"
 LYRICS = "com.holdsnow.nearpane.lyrictile"
 RIFTLET = "com.holdsnow.nearpane.riftlet"
+NOTEBOOK = "com.holdsnow.nearpane.memo"
 SCRIPTS = Path(__file__).resolve().parent
 RELEASE_IDENTITY = plistlib.loads((SCRIPTS.parents[1] / "Resources/Info.plist").read_bytes())
 VERSION = RELEASE_IDENTITY["CFBundleShortVersionString"]
@@ -79,6 +80,16 @@ def validate_app_identity(info, source):
     require(info.get("NearpaneSourceRevision") == source and
             info.get("NearpaneSourceState") == "clean" and info.get("NearpaneReleasePreset") == VERSION,
             "App source/preset differs from the expected candidate")
+
+
+def validate_fresh_module_choices(modules):
+    # The signed downloadable catalogue still has only the music and screenshot
+    # packages. The third capability is built into the Host, not an installation.
+    expected = {LYRICS, RIFTLET, NOTEBOOK}
+    require(len(modules) == len(expected) and {entry["id"] for entry in modules} == expected,
+            "Unexpected first-run module choices")
+    require({entry["id"] for entry in modules if entry["enabled"]} == {LYRICS, NOTEBOOK},
+            "Incorrect initial enabled modules")
 
 
 class Smoke:
@@ -282,8 +293,7 @@ class Smoke:
         require((generation / "profile.version").read_bytes() == b"Nearpane P5.3\n", "Unexpected profile marker")
         config = self.read_json(generation / "Nearpane/host-configuration.json")
         modules = sorted(config["modules"], key=lambda value: value["id"])
-        require({entry["id"] for entry in modules} == {LYRICS, RIFTLET}, "Unexpected first-run module choices")
-        require({entry["id"] for entry in modules if entry["enabled"]} == {LYRICS}, "Incorrect initial enabled modules")
+        validate_fresh_module_choices(modules)
         installed = generation / "Nearpane/Modules/Installed"
         require({path.name for path in installed.iterdir()} == {LYRICS}, "Unexpected first-run installed modules")
         receipt = self.read_json(installed / LYRICS / "install-receipt.json")

@@ -48,7 +48,7 @@ public final class EmbeddedModules {
         0
         #endif
     }
-    lazy var notebook = SidebarNotebook(directory: supportDirectory)
+    lazy var notebook = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
     private weak var translation: SelectionTranslation?
     public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
         translation = service
@@ -108,7 +108,6 @@ public final class EmbeddedModules {
     /// A healthy notebook needs no extra work or confirmation. A failed automatic
     /// save must succeed before its in-memory draft can be released by the Host.
     @discardableResult public func prepareNotebookShutdown() -> Bool {
-        if installation != nil { return true }
         NotebookTextEditor.finishMarkedText()
         return !notebook.hasUnsavedChanges || notebook.retrySave()
     }
@@ -187,7 +186,7 @@ public final class EmbeddedModules {
         #if canImport(NearpaneLyricsModule)
         if let lyrics { result[BuiltinCatalog.lyrics] = { lyrics } }
         #endif
-        return installation == nil ? result : result.filter { PublicReleasePreset.moduleIDs.contains($0.key) }
+        return installation == nil ? result : result.filter { PublicReleasePreset.hostModuleIDs.contains($0.key) }
     }
 
     public func makeHost(store: any ConfigurationStore, provider: any DesktopObservationProvider = UnavailableDesktopProvider()) -> HostSession {

@@ -120,7 +120,18 @@ def main() -> int:
                 finally:
                     row["exited"] = child.poll() is not None
             expected_exit = -signal.SIGKILL if kill_when_ready is not None else 0
-            row["passed"] = row.get("exit") == expected_exit and "error" not in row
+            mode_receipt = repo / "build/native-acceptance" / identifier / "quick-notes" / mode / "native-quick-notes-receipt.json"
+            expected_status = "READY_FOR_SIGKILL" if kill_when_ready is not None else "PASS"
+            try:
+                proof = json.loads(mode_receipt.read_text())
+                row["nativeReceiptStatus"] = proof.get("status")
+                checks = proof.get("checks", [])
+                row["nativeReceiptPassed"] = (proof.get("status") == expected_status and
+                    proof.get("mode") == mode and bool(checks) and
+                    all(item.get("passed") is True for item in checks))
+            except (OSError, ValueError, TypeError):
+                row["nativeReceiptPassed"] = False
+            row["passed"] = row.get("exit") == expected_exit and "error" not in row and row["nativeReceiptPassed"]
             write_json(output / "runner-receipt.json", receipt)
             return row["passed"]
 
@@ -161,14 +172,15 @@ def main() -> int:
             first_bytes = note.read_bytes()
             backup = note.with_name("sidebar-notebook.v1-backup.json")
             payload = json.loads(first_bytes)
-            preserved = backup.read_bytes() == original_bytes and payload["words"] == old_payload["words"] and payload["calculation"] == old_payload["calculation"]
+            preserved = (backup.read_bytes() == original_bytes and payload.get("schemaVersion") == 3 and
+                         payload["words"] == old_payload["words"] and payload["calculation"] == old_payload["calculation"])
             receipt["checks"].append({"check": "legacy-backup-and-other-domains", "passed": preserved,
                                        "originalSHA256": hashlib.sha256(original_bytes).hexdigest(),
                                        "detail": "Exact legacy source backup plus unchanged calculation and vocabulary content."})
             reopened = launch("migration", legacy_id, "legacy-migration-restart")
             idempotent = reopened and note.read_bytes() == first_bytes
             receipt["checks"].append({"check": "migration-idempotent-relaunch", "passed": idempotent,
-                                       "detail": "A second independent Host process leaves the v2 file byte-identical."})
+                                       "detail": "A second independent Host process leaves the v3 file byte-identical."})
             passed = preserved and idempotent and passed
         else:
             passed = False

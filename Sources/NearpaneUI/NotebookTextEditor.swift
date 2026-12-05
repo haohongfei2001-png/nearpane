@@ -1,6 +1,13 @@
 import AppKit
 import SwiftUI
 
+#if DEBUG
+/// Actual event delivery, observed by the native acceptance runner only.
+@MainActor public protocol NotebookNativeMouseWitness: AnyObject {
+    var notebookMouseDownCount: Int { get }
+}
+#endif
+
 /// The sidebar and library use the same native plain-text editor. Updating a
 /// different view of a record never resets the active IME composition or caret.
 struct NotebookTextEditor: NSViewRepresentable {
@@ -109,6 +116,17 @@ struct NotebookTextEditor: NSViewRepresentable {
     @MainActor final class TextView: NSTextView {
         weak var contextMenuOwner: Coordinator?
 
+        #if DEBUG
+        private(set) var notebookMouseDownCount = 0
+
+        override func mouseDown(with event: NSEvent) {
+            if NativeVerificationAccessibility.isEnabled, event.window === window {
+                notebookMouseDownCount += 1
+            }
+            super.mouseDown(with: event)
+        }
+        #endif
+
         override func menu(for event: NSEvent) -> NSMenu? {
             let standard = super.menu(for: event)
             guard let owner = contextMenuOwner, !owner.parent.contextMenuActions.isEmpty else { return standard }
@@ -199,3 +217,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
     }
 }
+
+#if DEBUG
+extension NotebookTextEditor.TextView: NotebookNativeMouseWitness {}
+#endif
