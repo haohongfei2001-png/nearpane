@@ -351,7 +351,7 @@ impl<P: Platform> State<P> {
                 }
                 if self.owned.contains_key(&lease.window) || self.slots.contains_key(&lease.slot) {
                     let top = self.topology(c, lease.slot.home)?;
-                    let result = self.restore_member(c, lease, route, &top, a);
+                    let result = self.restore_member(c, lease, route, &top, a).map(|_| ());
                     trace_result("restore-member", &result, self.launch.as_ref());
                     result?;
                 }
