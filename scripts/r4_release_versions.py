@@ -5,7 +5,11 @@ from pathlib import Path
 import plistlib
 import re
 import subprocess
+import urllib.error
+import urllib.parse
 from xml.etree import ElementTree
+
+import r4_public_assets as public_assets
 
 REPOSITORY = "https://github.com/haohongfei2001-png/nearpane.git"
 SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
@@ -107,6 +111,75 @@ def checked_website_download(manifest, candidate, source, artifact):
             "The public website download must identify this exact measured Host, tag and DMG")
 
 
+def published_predecessor(root, manifest, feed_raw):
+    """A legacy READY label needs publication facts, not a rewritten GO claim."""
+    version, build, source = manifest["version"], manifest["build"], manifest["sourceCommit"]
+    download = manifest.get("download", {})
+    require(isinstance(download, dict) and type(download.get("bytes")) is int and download["bytes"] > 0
+            and isinstance(download.get("sha256"), str) and re.fullmatch(r"[a-f0-9]{64}", download["sha256"]),
+            "Invalid published predecessor download")
+    checked_website_download(manifest, (version, build), source,
+                             {"sha256": download["sha256"], "byteCount": download["bytes"]})
+    tag = "nearpane-v" + version
+    try:
+        release = public_assets.github("/releases/latest")
+    except urllib.error.HTTPError as error:
+        if error.code not in (403, 429):
+            raise
+        # A public endpoint may exhaust its anonymous quota. Keep credentials
+        # inside gh and apply exactly the same public identity checks below.
+        result = subprocess.run(["gh", "api", "--hostname", "github.com",
+                                 "repos/" + public_assets.REPO + "/releases/latest"],
+                                capture_output=True, timeout=75)
+        require(result.returncode == 0 and 0 < len(result.stdout) <= 2_000_000,
+                "Published predecessor metadata is unavailable")
+        release = json.loads(result.stdout)
+    require(isinstance(release, dict) and release.get("tag_name") == tag
+            and release.get("target_commitish") == source and release.get("draft") is False
+            and release.get("prerelease") is False and release.get("published_at")
+            and type(release.get("id")) is int and release["id"] > 0
+            and release.get("html_url") == manifest["releaseURL"], "Wrong published predecessor Release or source")
+    ref = "refs/tags/" + tag
+    lines = subprocess.check_output(["git", "-C", root, "ls-remote", "--tags", REPOSITORY, ref, ref + "^{}"],
+                                    timeout=90).decode().splitlines()
+    refs = dict((name, sha) for sha, name in (line.split("\t") for line in lines))
+    require(ref in refs and len(refs) == len(lines) and set(refs) <= {ref, ref + "^{}"}
+            and all(re.fullmatch(r"[a-f0-9]{40}", sha) for sha in refs.values())
+            and refs.get(ref + "^{}", refs[ref]) == source, "Published predecessor tag differs from its source")
+    items = [item for item in ElementTree.fromstring(feed_raw).findall("channel/item")
+             if (item.findtext(SPARKLE + "shortVersionString"), item.findtext(SPARKLE + "version")) == (version, str(build))]
+    require(len(items) == 1, "Published predecessor is missing or duplicated in the public appcast")
+    enclosure = items[0].find("enclosure")
+    prefix = f"Nearpane-{version}-{build}-arm64"
+    base = public_assets.WEB + "/releases/download/" + tag + "/"
+    require(enclosure is not None and enclosure.get("url") == base + prefix + ".zip"
+            and re.fullmatch(r"[1-9]\d*", enclosure.get("length", "")), "Wrong published predecessor appcast asset")
+    assets = release.get("assets")
+    require(isinstance(assets, list), "Missing published predecessor assets")
+    for name, size, digest in ((prefix + ".dmg", download["bytes"], download["sha256"]),
+                              (prefix + ".zip", int(enclosure.get("length")), None)):
+        matches = [asset for asset in assets if isinstance(asset, dict) and asset.get("name") == name]
+        require(len(matches) == 1, "Missing or duplicate published predecessor asset: " + name)
+        asset = matches[0]
+        require(asset.get("state") == "uploaded" and type(asset.get("id")) is int and asset["id"] > 0
+                and type(asset.get("size")) is int and asset["size"] == size
+                and asset.get("browser_download_url") == base + name
+                and isinstance(asset.get("digest"), str) and re.fullmatch(r"sha256:[a-f0-9]{64}", asset["digest"])
+                and (digest is None or asset["digest"] == "sha256:" + digest), "Changed published predecessor asset: " + name)
+    feed_url = "https://nearpane.com/updates/nearpane/appcast.xml"
+    with public_assets.open_public(feed_url) as response:
+        require(response.status == 200 and response.url == feed_url and response.read(len(feed_raw) + 1) == feed_raw,
+                "Published predecessor appcast differs from reviewed main")
+    # The API digest/size bind the reviewed manifest to this uploaded asset.
+    # Establish anonymous availability without downloading the predecessor on
+    # every inventory check; read_predecessor still verifies the signed/stapled donor.
+    with public_assets.open_public(download["url"]) as response:
+        final = urllib.parse.urlsplit(response.url)
+        require(response.status == 200 and final.scheme == "https" and final.hostname in public_assets.HOSTS
+                and response.headers.get("Content-Length") == str(download["bytes"]),
+                "Published predecessor asset is not publicly available at its declared size")
+
+
 def release_inventory(root, candidate, resolve=manifests, *, website_download=None):
     version, build = candidate
     pending = tracks(root)
@@ -128,8 +201,11 @@ def release_inventory(root, candidate, resolve=manifests, *, website_download=No
     path = "website/release.json"
     raw = read(heads[main], path)
     go = json.loads(raw)
+    legacy_ready = (website_download is None and go.get("status") == "READY_FOR_PUBLIC_READBACK"
+                    and supported_predecessor(go.get("version"), go.get("build")) and go["build"] < build)
     if website_download is None:
-        require(go.get("product") == "Nearpane" and go.get("status") == "GO", "Public Nearpane GO manifest is unavailable")
+        require(go.get("product") == "Nearpane" and (go.get("status") == "GO" or legacy_ready),
+                "Public Nearpane GO manifest is unavailable")
     else:
         checked_website_download(go, candidate, *website_download)
     require(re.fullmatch(r"[a-f0-9]{40}", go.get("sourceCommit", "")), "Published Nearpane lacks a source revision")
@@ -140,6 +216,8 @@ def release_inventory(root, candidate, resolve=manifests, *, website_download=No
     feed = ElementTree.fromstring(raw)
     items = feed.findall("channel/item")
     require(items, "The fixed public Nearpane appcast contains no releases")
+    if legacy_ready:
+        published_predecessor(root, go, raw)
     for item in items:
         raw_build = item.findtext(SPARKLE + "version", "")
         require(re.fullmatch(r"[1-9]\d*", raw_build), "Invalid Nearpane feed build")

@@ -7,9 +7,12 @@ import io
 import json
 import os
 from pathlib import Path
+import plistlib
+import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+import urllib.error
+from unittest.mock import Mock, patch
 
 import r4_public_assets as distribution
 with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
@@ -26,6 +29,88 @@ class Body(io.BytesIO):
 
 class R4Assets(unittest.TestCase):
     source = "7" * 40
+
+    def legacy(self):
+        tag, prefix = "nearpane-v0.0.3", "Nearpane-0.0.3-118-arm64"
+        base = distribution.WEB + "/releases/download/" + tag + "/"
+        website = dict(schemaVersion=1, product="Nearpane", status="READY_FOR_PUBLIC_READBACK", architecture="arm64",
+                       version="0.0.3", build=118, sourceCommit=self.source,
+                       releaseURL=distribution.WEB + "/releases/tag/" + tag,
+                       download=dict(url=base + prefix + ".dmg", bytes=512, sha256="2" * 64))
+        feed = ('<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item>'
+                '<sparkle:version>118</sparkle:version><sparkle:shortVersionString>0.0.3</sparkle:shortVersionString>'
+                f'<enclosure url="{base}{prefix}.zip" length="256"/></item></channel></rss>').encode()
+        meta = dict(tag_name=tag, target_commitish=self.source, id=18, draft=False, prerelease=False,
+                    published_at="2026-12-05T09:12:33Z", html_url=website["releaseURL"], assets=[
+                        dict(id=i + 10, name=prefix + suffix, state="uploaded", size=size,
+                             digest="sha256:" + digest, browser_download_url=base + prefix + suffix)
+                        for i, (suffix, size, digest) in enumerate(((".dmg", 512, "2" * 64), (".zip", 256, "3" * 64)))])
+        return website, feed, meta
+
+    def read_legacy(self, website, feed, meta, *, tag_source=None, public_feed=None, public_size="512", rate_limited=False):
+        tools = release.release_versions
+        def resolve(root, pending):
+            self.assertEqual(pending, [])
+            files = {"website/release.json": json.dumps(website).encode(), "website/updates/nearpane/appcast.xml": feed,
+                     "Resources/Info.plist": plistlib.dumps(dict(CFBundleIdentifier="com.holdsnow.nearpane.host",
+                         CFBundleExecutable="NearpaneHost", CFBundleVersion="118", CFBundleShortVersionString="0.0.3"))}
+            return {"refs/heads/main": "1" * 40}, lambda sha, path: files[path]
+        def fetch(url):
+            if url.endswith("appcast.xml"):
+                return Body(feed if public_feed is None else public_feed, url)
+            response = Body(b"", url)
+            response.headers = {"Content-Length": public_size}
+            response.read = Mock(side_effect=AssertionError("Do not redownload the full predecessor for each inventory"))
+            return response
+        limited = urllib.error.HTTPError(distribution.API + "/releases/latest", 403, "rate limit", {}, None)
+        ref = ((tag_source or self.source) + "\trefs/tags/nearpane-v0.0.3\n").encode()
+        fallback = subprocess.CompletedProcess([], 0, json.dumps(meta).encode(), b"")
+        with patch.object(tools, "tracks", return_value=[]), patch.object(distribution, "github", return_value=meta,
+                side_effect=limited if rate_limited else None), patch.object(distribution, "open_public", side_effect=fetch), \
+                patch.object(tools.subprocess, "check_output", return_value=ref), \
+                patch.object(tools.subprocess, "run", return_value=fallback) as gh:
+            result = tools.freeze_inventory(release.ROOT, ("0.1.0", 119), resolve)
+            if rate_limited:
+                self.assertEqual(gh.call_args.args[0], ["gh", "api", "--hostname", "github.com",
+                                                       "repos/" + distribution.REPO + "/releases/latest"])
+            else:
+                gh.assert_not_called()
+            return result
+
+    def test_ready_predecessor_uses_publication_and_still_requires_the_latest_signed_donor_pin(self):
+        website, feed, meta = self.legacy()
+        result = self.read_legacy(website, feed, meta)
+        tools = release.release_versions
+        tools.validate_inventory(result, ("0.1.0", 119), [])
+        pin = dict(version="0.0.3", build=118, sourceRevision=self.source)
+        tools.verify_predecessor(result, pin)
+        for wrong in (None, dict(pin, sourceRevision="8" * 40), dict(version="0.0.2", build=107)):
+            with self.subTest(pin=wrong), self.assertRaises(ValueError):
+                tools.verify_predecessor(result, wrong)
+        self.assertEqual(website["status"], "READY_FOR_PUBLIC_READBACK")
+
+    def test_ready_predecessor_rejects_unpublished_changed_assets_tags_and_public_feed(self):
+        website, feed, meta = self.legacy()
+        for mutate in (lambda m: m.update(draft=True), lambda m: m.update(prerelease=True),
+                       lambda m: m.update(tag_name="nearpane-v0.0.4"), lambda m: m.update(target_commitish="8" * 40),
+                       lambda m: m["assets"][0].update(digest="sha256:" + "9" * 64),
+                       lambda m: m["assets"][0].update(size=513), lambda m: m["assets"][0].update(state="new"),
+                       lambda m: m["assets"][1].update(browser_download_url="https://example.com/update.zip")):
+            changed = copy.deepcopy(meta)
+            mutate(changed)
+            with self.subTest(metadata=changed), self.assertRaises(ValueError):
+                self.read_legacy(website, feed, changed)
+        for options in (dict(tag_source="8" * 40), dict(public_feed=feed + b"changed"), dict(public_size="513")):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.read_legacy(website, feed, meta, **options)
+        with self.assertRaises(ValueError):
+            self.read_legacy(website, feed.replace(b"118-arm64.zip", b"117-arm64.zip"), meta)
+
+    def test_ready_predecessor_rate_limit_fallback_keeps_public_release_checks(self):
+        website, feed, meta = self.legacy()
+        self.read_legacy(website, feed, meta, rate_limited=True)
+        with self.assertRaises(ValueError):
+            self.read_legacy(website, feed, dict(meta, draft=True), rate_limited=True)
 
     def fixture(self, module=True):
         tag = release.MODULE_TAG if module else release.TAG
