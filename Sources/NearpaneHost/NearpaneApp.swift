@@ -177,6 +177,9 @@ struct NearpaneApp {
                     sourceID: "nearpane-resource-check-only",
                     functionSource: "function nearpaneResourceCheck(){return null;}"))
                 print("Packaged Saytile and Riftlet resources verified.")
+                // The native build-input mode ends after validating source-owned
+                // resources. Only the final signed App requires the module catalog.
+                if args == ["--verify-bundled-resources", "--native-build-input"] { return }
                 if args.count > 1 {
                     if args.count == 4, args[1] == "--native-zh-assets", ["status", "prepare"].contains(args[3]) {
                         let session = try NativeAcceptanceSession(id: args[2], prepare: false)
