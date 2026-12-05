@@ -20,6 +20,13 @@ struct IndependentStageAcceptanceScopeTests {
         #expect(row.values.allSatisfy { $0 is String || $0 is Bool || $0 is NSNumber })
         #expect(IndependentStageTrace.acceptanceRejection("witness-read-completed", fields: fields) == nil)
         #expect(IndependentStageTrace.acceptanceRejection("arbitrary-failure", fields: fields) == nil)
+        let preparation = try #require(IndependentStageTrace.acceptanceRejection("group-choice-activation-error", fields: [
+            "step": "current-intent", "reason": StageSwitchError.busy.localizedDescription,
+            "errorType": "NearpaneCore.StageSwitchError",
+            "guardRejection": ["reason": "environment", "availability": ["reason": "management/native-catalog"]]]))
+        #expect(preparation["step"] as? String == "current-intent")
+        #expect(preparation["guardReason"] as? String == "environment")
+        #expect(preparation["availabilityReason"] as? String == "management/native-catalog")
     }
 
     private func row(_ scope: StageGroupScope, home: UInt64, type: Int = 0) -> [String: Any] {

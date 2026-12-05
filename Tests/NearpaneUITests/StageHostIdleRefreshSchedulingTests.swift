@@ -4,6 +4,48 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct StageHostIdleRefreshSchedulingTests {
+    @Test(arguments: [false, true], ["current", "input", "owner", "environment"])
+    func visibleSelectionWaitsForTheOriginalIdleTaskBeforeReadingItsDirectory(idleThrows: Bool, change: String) async throws {
+        let originalInput = UUID(), originalOwner = UUID(), originalEnvironment = UUID()
+        var input = originalInput, owner = originalOwner, environment = originalEnvironment
+        var finishRead: CheckedContinuation<Void, Never>?
+        var events = [String](), handledInterruption = false, reads = 0
+        let idle = Task {
+            do {
+                await withCheckedContinuation { finishRead = $0 }
+                if idleThrows { throw StageSwitchError.interrupted }
+            } catch { handledInterruption = true }
+            if change == "input" { input = UUID() }
+            if change == "owner" { owner = UUID() }
+            if change == "environment" { environment = UUID() }
+            events.append("idle ended")
+        }
+        while finishRead == nil { await Task.yield() }
+        let selection = Task {
+            events.append("selection waiting")
+            try await StageWindowEngineHost.waitForIdleRefresh(idle) {
+                input == originalInput && owner == originalOwner && environment == originalEnvironment
+            }
+            // This is the existing foreground directory request. No cached
+            // result from the completed idle task is used by the new input.
+            reads += 1
+            events.append("fresh directory")
+        }
+        while events.isEmpty { await Task.yield() }
+        #expect(events == ["selection waiting"] && reads == 0)
+        finishRead?.resume()
+        var caught: StageSwitchError?
+        do { try await selection.value } catch { caught = error as? StageSwitchError }
+        #expect(handledInterruption == idleThrows)
+        if change == "current" {
+            #expect(caught == nil && reads == 1)
+            #expect(events == ["selection waiting", "idle ended", "fresh directory"])
+        } else {
+            #expect(caught == .interrupted && reads == 0)
+            #expect(events == ["selection waiting", "idle ended"])
+        }
+    }
+
     @Test(arguments: ["success", "interrupted", "incomplete", "ownership", "unavailable", "missingDirectory"])
     func aNewSelectionDuringTheIdleAwaitIsObservedEvenWhenTheReadThrows(_ outcome: String) async throws {
         let fixture = StageHostGroupProjectionTests()
@@ -44,8 +86,8 @@ import Testing
             events.append("idle read completed")
         }
         while finishRead == nil { await Task.yield() }
-        navigation.submit(stage: true) { _ in
-            await originalRead.value
+        navigation.submit(stage: true) { token in
+            try await StageWindowEngineHost.waitForIdleRefresh(originalRead) { navigation.isCurrent(token) }
             events.append("new selection requires fresh proof")
         }
         finishRead?.resume()

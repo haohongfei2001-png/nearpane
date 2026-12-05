@@ -760,9 +760,16 @@ import NearpaneOrdinaryWindowRuntime
     func prepareDisplaySelection(_ member: NativeSidebarMember, in feed: CurrentDesktopWindows,
                                  current: @escaping @MainActor () -> Bool) async throws -> DesktopSnapshot? {
         guard let location = member.location else { throw StageSwitchError.incomplete }
-        guard let existing = witness, existing.scope.display != location.display else { return nil }
-        await heldRefresh?.value
-        guard !Task.isCancelled, current(), self.feed === feed else { throw StageSwitchError.interrupted }
+        // The ordinary visible-member route reads its new directory after this
+        // call. Drain the original idle task on this display too: otherwise its
+        // late publication or scope teardown can replace that fresh evidence
+        // before groupChoice reaches its own (too late) idle wait.
+        let originalRevision = revision, controller = engine, originalSession = engine?.session, originalWitness = witness
+        try await Self.waitForIdleRefresh(heldRefresh) {
+            current() && self.feed === feed && self.revision == originalRevision &&
+                self.engine === controller && self.engine?.session === originalSession &&
+                self.witness === originalWitness && !self.releasing && !self.terminationOwnsLane
+        }
         guard let original = witness else { return nil }
         guard original.scope.display != location.display else { return nil }
         guard offersGroupSelection(on: member.source), let engine, let session = engine.session,
@@ -780,6 +787,13 @@ import NearpaneOrdinaryWindowRuntime
                 !self.blocksWindowDispatch && !self.recoveryRequested && !engine.coordinator.requiresRecovery &&
                 engine.coordinator.retainedOwner == nil
         }, read: { await feed.readAfterAction() })
+    }
+
+    /// Waiting grants no read or write authority. A safe idle interruption may
+    /// yield to this click; a changed intent or owner must start no fresh read.
+    static func waitForIdleRefresh(_ refresh: Task<Void, Never>?, current: @MainActor () -> Bool) async throws {
+        await refresh?.value
+        guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
     }
 
     /// This read proves the original click still names the same current home
@@ -1358,6 +1372,22 @@ import NearpaneOrdinaryWindowRuntime
         }
         var phase = "entry", completed = false
         var permittedRejection: [String: Any]?
+        func recordPreparationFailure(_ error: Error, reason: String? = nil) {
+            // Reuse the bounded acceptance sink. These are this failed attempt's
+            // already-read facts, not another availability or window read.
+            var facts: [String: Any] = ["step": phase, "reason": error.localizedDescription,
+                "errorType": String(reflecting: type(of: error))]
+            if let permittedRejection {
+                var guardFacts = permittedRejection
+                guardFacts["availability"] = guardFacts.removeValue(forKey: "environmentRejection")
+                facts["guardRejection"] = guardFacts
+            } else if let reason { facts["guardRejection"] = ["reason": reason] }
+            IndependentStageTrace.record("group-choice-activation-error", facts)
+        }
+        func preparationBusy(_ reason: String) -> StageSwitchError {
+            recordPreparationFailure(StageSwitchError.busy, reason: reason)
+            return .busy
+        }
         SpacesWorkerLifecycle.trace("group-choice-entry", ["candidate": candidateMode, "routes": routesGroupChoice,
             "wallpaperPaused": wallpaperPaused, "unreadableLedger": unreadableLedger, "releasing": releasing,
             "terminating": terminationOwnsLane, "hasController": engine != nil])
@@ -1369,7 +1399,7 @@ import NearpaneOrdinaryWindowRuntime
         heldSuccessor = nil
         retiredFocusSuccessor = nil
         guard !PublicReleasePreset.isR4 || officialModuleActive else { throw StageSwitchError.unavailable }
-        guard !wallpaperPaused else { throw StageSwitchError.busy }
+        guard !wallpaperPaused else { throw preparationBusy("wallpaper-state") }
         guard routesGroupChoice else { return false }
         let snapshot = snapshotForGroups(raw)
         await heldRefresh?.value
@@ -1400,7 +1430,7 @@ import NearpaneOrdinaryWindowRuntime
         let scope = StageGroupScope(display:window.display,nativeSpace:space)
         // Cross-display selection must finish prepareDisplaySelection's physical
         // return first. A single owner never controls both display homes at once.
-        if let witness, witness.scope.display != scope.display { throw StageSwitchError.busy }
+        if let witness, witness.scope.display != scope.display { throw preparationBusy("owned-display") }
         phase = "environment"
         guard let env = StageWindowEngineAttestation.installedEnvironment(snapshot) else {
             if engine.holdsWindowDispatch { await release(); throw StageSwitchError.unavailable }
@@ -1414,8 +1444,10 @@ import NearpaneOrdinaryWindowRuntime
         // Cold ownership is reconciled from its own worker before any new
         // boundary or Spaces writer can touch this profile's windows.
         if let boundary {
-            guard current(), !coldReturnPending, !engine.coordinator.requiresRecovery,
-                  await boundary.reserveForStage() else { throw StageSwitchError.busy }
+            guard current() else { throw preparationBusy("boundary-current-intent") }
+            guard !coldReturnPending else { throw preparationBusy("boundary-cold-return") }
+            guard !engine.coordinator.requiresRecovery else { throw preparationBusy("boundary-recovery") }
+            guard await boundary.reserveForStage() else { throw preparationBusy("boundary-reservation") }
         }
         defer {
             if !holdsDispatch && !coldReturnPending { boundary?.resumeAfterStage() }
@@ -1480,8 +1512,11 @@ import NearpaneOrdinaryWindowRuntime
             return true
         }
         phase = "current-intent"
-        guard permitted() else { throw StageSwitchError.busy }
-        let approval = try consent(for: scope, evidence: evidence, feed: feed)
+        guard permitted() else { throw preparationBusy("current-intent") }
+        phase = "consent"
+        let approval: Consent
+        do { approval = try consent(for: scope, evidence: evidence, feed: feed) }
+        catch { recordPreparationFailure(error, reason: "ordinary-window-exclusions"); throw error }
         phase = "participants"
         SpacesWorkerLifecycle.trace("group-choice-participants", ["groups": approval.groups.count,
             "lifetimes": approval.lifetimes.count, "selectedMemberIncluded": approval.groups[group]?.contains(saved.id) == true])
@@ -1600,15 +1635,17 @@ import NearpaneOrdinaryWindowRuntime
         }
         let available: Bool
         phase = "configure"
-        if let cohort = productCohort {
-            available = try await engine.configureSignedCohort(for: env, admission: cohort.grant, exclusive: permitted) { make($0, nil) }
-        } else if candidateMode {
-            available = try await engine.configureSpacesCandidate(for: env, exclusive: permitted) { make($0, nil) }
-        } else {
-            available = try await engine.configure(for:env,records:admissions,exclusive:permitted) { q in
-                q == selected ? make(env, q) : nil
+        do {
+            if let cohort = productCohort {
+                available = try await engine.configureSignedCohort(for: env, admission: cohort.grant, exclusive: permitted) { make($0, nil) }
+            } else if candidateMode {
+                available = try await engine.configureSpacesCandidate(for: env, exclusive: permitted) { make($0, nil) }
+            } else {
+                available = try await engine.configure(for:env,records:admissions,exclusive:permitted) { q in
+                    q == selected ? make(env, q) : nil
+                }
             }
-        }
+        } catch { recordPreparationFailure(error, reason: "controller-configure"); throw error }
         if engine.session != nil { feed.observeStageOwnership(true) }
         let currentAfterConfiguration = permitted()
         SpacesWorkerLifecycle.trace("group-choice-configured", ["available": available, "hasSession": engine.session != nil,
