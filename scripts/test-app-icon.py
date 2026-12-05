@@ -25,7 +25,7 @@ class AppIconTests(unittest.TestCase):
     def test_frozen_source_and_all_resolutions_roundtrip(self):
         self.assertEqual(icon.verify(self.app), self.report)
         self.assertEqual(self.report["representations"], 10)
-        self.assertEqual(self.report["revision"], "2026-11-15-v2")
+        self.assertEqual(self.report["revision"], "brand-20261205")
 
     def test_absent_bundle_icon_does_not_get_generic_fallback_pass(self):
         plist = self.app / "Contents/Info.plist"
