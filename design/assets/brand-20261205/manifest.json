@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "authority": "design/NEARPANE-BRAND-AUTHORITY.md",
+  "decision_date": "2026-12-05",
+  "status": "owner_selected_design_authority",
+  "source": "Owner-uploaded reference selected in the 2026-12-05 brand design conversation",
+  "artifacts": [
+    {
+      "path": "design/assets/brand-20261205/brand-reference-original.webp",
+      "role": "original_owner_selected_reference",
+      "sha256": "271942e90b1678ef69670fb4be5ed3b7e9f346b0629c53aaf9c9d97f63c45a27",
+      "git_blob_sha1": "18989fce1b9ff2af7095bc362c63d81e93951e88",
+      "bytes": 11604,
+      "width": 1536,
+      "height": 864
+    },
+    {
+      "path": "design/assets/brand-20261205/brand-reference-approved.png",
+      "role": "current_authoritative_centered_reference",
+      "sha256": "02d77630e2ee075e1e8ef2844c34d4bdc429c14d83632008dd554483e87e51bd",
+      "git_blob_sha1": "b0e37875ac85f4c008a201645d284712a352737b",
+      "bytes": 143019,
+      "width": 1536,
+      "height": 864
+    }
+  ],
+  "authorized_edit": {
+    "kind": "rigid_integer_pixel_translation",
+    "target": "complete two-color symbol inside the left white app-icon tile",
+    "translation_px": {
+      "x": 0,
+      "y": -12
+    },
+    "resampling": false,
+    "recoloring": false,
+    "redrawing": false,
+    "canvas_size_px": [
+      1536,
+      864
+    ],
+    "tile_face_y_approx": [
+      140,
+      690
+    ],
+    "symbol_bounds_before_inclusive": [
+      157,
+      274,
+      550,
+      580
+    ],
+    "symbol_bounds_after_inclusive": [
+      157,
+      262,
+      550,
+      568
+    ],
+    "top_bottom_face_padding_approx_px": [
+      122,
+      122
+    ],
+    "edge_measurement_uncertainty_px": 1,
+    "copy_region_xywh": [
+      140,
+      250,
+      430,
+      350
+    ],
+    "paste_origin_xy": [
+      140,
+      238
+    ],
+    "vacated_strip_xywh": [
+      140,
+      588,
+      430,
+      12
+    ],
+    "clean_tile_source_xywh": [
+      140,
+      600,
+      430,
+      12
+    ]
+  },
+  "verification": {
+    "translated_region_pixels_identical": true,
+    "outside_edit_region_pixels_identical": true,
+    "right_logo_and_wordmark_pixels_identical": true,
+    "vacated_strip_matches_original_tile": true
+  },
+  "implementation_status": "Design reference only; production app, website and menu-bar asset integration are not asserted by this record."
+}
