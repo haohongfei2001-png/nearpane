@@ -2200,7 +2200,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
             if continuationNeedsSettlement, let engine = session as? StageEngineSession {
                 let beforeSequence = last.sequence
                 let lastAction = ledger.pending?.entries.last?.action
-                try await engine.withMetadataReadScope(purpose: lastAction == .hide ? .hide : .witness) { metadata in
+                let purpose: StageMetadataReadScope.Purpose = lastAction == .hide ? .hide : .witness
+                try await engine.withMetadataReadScope(purpose: purpose) { (metadata: StageMetadataReadScope?) async throws -> Void in
                     guard let metadata, let opening = try await settleContinuation(within: metadata) else {
                         throw StageSwitchError.interrupted
                     }
@@ -2217,10 +2218,13 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     do {
                         let closing = try await read(within: metadata)
                         last = closing
-                        let finalRead: (@MainActor (StageWindowSample?) -> StageFinalMinimizationRead?)? = lastAction == .hide ? { sample in
-                            if sample == nil { finalMinimization = engine.armFinalMinimizationRead(closing, metadata) }
-                            return finalMinimization
-                        } : nil
+                        let finalRead: (@MainActor (StageWindowSample?) -> StageFinalMinimizationRead?)?
+                        if lastAction == .hide {
+                            finalRead = { (sample: StageWindowSample?) -> StageFinalMinimizationRead? in
+                                if sample == nil { finalMinimization = engine.armFinalMinimizationRead(closing, metadata) }
+                                return finalMinimization
+                            }
+                        } else { finalRead = nil }
                         try await verifySelection(reusing: .init(metadata: metadata, beforeSequence: beforeSequence,
                             first: opening, second: closing), finalRead: finalRead)
                     } catch {
@@ -2232,10 +2236,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
                            let visible = opening.windows[preferred.windowHint], visible.visibility == .visible,
                            visible.hiddenSpaceID == nil, opening.focus == preferred.windowHint {
                             minimizationTransitionAttempted = true
-                            let notified = engine.minimizationPending() ? await engine.confirmedMinimization() : nil
-                            let minimized = if let notified { notified }
-                                else if let finalMinimization { await finalMinimization.observe() }
-                                else { await engine.observeMinimizationTransition(visible) }
+                            let notified: StageWindowMinimization? = engine.minimizationPending() ? await engine.confirmedMinimization() : nil
+                            let minimized: StageWindowMinimization?
+                            if let notified { minimized = notified }
+                            else if let finalMinimization { minimized = await finalMinimization.observe() }
+                            else { minimized = await engine.observeMinimizationTransition(visible) }
                             if let minimized, engine.minimizationObservationIsCurrent(minimized) {
                                 try await yieldToObservedMinimization(minimized, baseline: opening, within: metadata)
                             }
