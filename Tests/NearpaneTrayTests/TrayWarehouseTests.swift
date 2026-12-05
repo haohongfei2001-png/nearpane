@@ -22,8 +22,20 @@ struct TrayWarehouseTests {
 
     private func serviceNativeScroll(for seconds: TimeInterval) {
         // NSScrollView animation and the coordinator's Timer need a live RunLoop;
-        // suspending the Swift task alone does not service them at their deadlines.
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
+        // a single nested run may return with common-mode timers still overdue.
+        // Give AppKit successive turns for the whole monotonic observation period.
+        let deadline = ProcessInfo.processInfo.systemUptime + seconds
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+    }
+
+    private func serviceNativeScroll(until condition: () -> Bool, timeout: TimeInterval = 1) -> Bool {
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        while !condition(), ProcessInfo.processInfo.systemUptime < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        return condition()
     }
 
     @Test func fractionalBoardWidthsKeepTwoNativeColumnsAndTheCameraVisible() throws {
@@ -351,17 +363,30 @@ struct TrayWarehouseTests {
         native.sample(native.latestOffset)
         #expect(tray.browsingWarehouse)
         try native.wheel(0, momentum: 3)
-        serviceNativeScroll(for: 0.3); native.update()
+        #expect(serviceNativeScroll(until: {
+            !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
+        }))
+        native.update()
         #expect(!tray.browsingWarehouse && tray.rowCount == 0 && tray.warehouseScrollAnchor == nil)
         #expect(native.scroll.contentView.bounds.height == 52 && native.visibleItems() == ["camera"])
         // Unphased mouse-wheel bursts use the same direction and the same end.
-        try native.wheel(3); native.update(); native.sample(native.latestOffset - 35)
+        // Let AppKit deliver the wheel movement; changing clip bounds here can
+        // race a native scroll animation that has not executed yet.
+        try native.wheel(35); native.update()
+        #expect(serviceNativeScroll(until: {
+            native.scroll.contentView.bounds.minY < native.latestOffset - 0.5
+        }))
         serviceNativeScroll(for: 0.3)
+        #expect(tray.browsingWarehouse && native.scroll.contentView.bounds.minY < native.latestOffset - 0.5)
+        try native.wheel(-Int32(ceil(native.latestOffset + 1)))
         #expect(tray.browsingWarehouse)
-        try native.wheel(-3); native.sample(native.latestOffset)
-        #expect(tray.browsingWarehouse)
-        serviceNativeScroll(for: 0.3); native.update()
+        #expect(serviceNativeScroll(until: {
+            !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
+        }))
+        native.update()
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
+        #expect(tray.rowCount == 0 && native.scroll.contentView.bounds.height == 52)
+        #expect(native.scroll.contentView.bounds.minY == native.latestOffset && native.visibleItems() == ["camera"])
     }
 
     @Test func oneHistoricalImageAndCameraShareOneNormalRowWithoutAPhantomPage() {
@@ -405,7 +430,10 @@ struct TrayWarehouseTests {
         #expect(native.collection.frame.height == 75 && native.scroll.contentView.bounds.minY == 0)
         try native.wheel(-80, touch: phased ? 1 : 0)
         if phased { try native.wheel(0, touch: 4) }
-        serviceNativeScroll(for: 0.3); native.update()
+        #expect(serviceNativeScroll(until: {
+            !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
+        }))
+        native.update()
         #expect(!tray.browsingWarehouse && tray.rowCount == 0 && native.scroll.contentView.bounds.height == 52)
         #expect(native.visibleItems() == ["camera"])
         #expect(tray.slots == [.shot(original.id), .camera] && tray.visibleIDs.isEmpty)
