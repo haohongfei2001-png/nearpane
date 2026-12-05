@@ -4,6 +4,37 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct StageHostIdleRefreshSchedulingTests {
+    @Test(arguments: [false, true])
+    func aNewSelectionDuringIdleHealthStopsBeforeArrivalButNeverHidesHealthFailure(_ healthFails: Bool) async throws {
+        let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
+        let idle = try #require(navigation.idleGeneration), epoch = navigation.ownershipEpoch
+        var finishHealth: CheckedContinuation<Void, Never>?
+        var idleReads = 0, foregroundReads = 0, caught: StageSwitchError?
+        let refresh = Task {
+            do {
+                guard try await StageWindowEngineHost.checkIdleHealth(in: navigation, generation: idle, epoch: epoch, check: {
+                    await withCheckedContinuation { finishHealth = $0 }
+                    if healthFails { throw StageSwitchError.unavailable }
+                }) else { return }
+                // Arrival admission and the ordinary physical read both belong
+                // after HEALTH's independently checked idle boundary.
+                idleReads += 1
+            } catch { caught = error as? StageSwitchError }
+        }
+        while finishHealth == nil { await Task.yield() }
+        navigation.submit(stage: true, userActivity: false) { token in
+            try await StageWindowEngineHost.waitForIdleRefresh(refresh) { navigation.isCurrent(token) }
+            if let caught { throw caught }
+            foregroundReads += 1
+        }
+        #expect(navigation.generation != idle && navigation.ownershipEpoch == epoch)
+        finishHealth?.resume()
+        await refresh.value
+        while navigation.isDispatching { await Task.yield() }
+        #expect(idleReads == 0 && foregroundReads == (healthFails ? 0 : 1))
+        #expect(caught == (healthFails ? .unavailable : nil))
+    }
+
     @Test(arguments: [false, true], ["current", "input", "owner", "environment"])
     func visibleSelectionWaitsForTheOriginalIdleTaskBeforeReadingItsDirectory(idleThrows: Bool, change: String) async throws {
         let originalInput = UUID(), originalOwner = UUID(), originalEnvironment = UUID()

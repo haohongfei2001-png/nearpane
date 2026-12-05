@@ -1951,6 +1951,16 @@ import NearpaneOrdinaryWindowRuntime
         NativeSidebarNavigation.shared.whenIdle { beginHeldRefresh(feed: feed) }
     }
 
+    /// Finish the already submitted health request before yielding an old idle
+    /// lane. The next foreground choice still needs its own complete witness.
+    static func checkIdleHealth(in navigation: NativeSidebarNavigation, generation: UUID, epoch: UUID,
+        check: @MainActor () async throws -> Void) async throws -> Bool {
+        // HEALTH failure still invalidates the original backend in its caller.
+        // A successful reply cannot keep an old idle lane across a new choice.
+        try await check()
+        return !Task.isCancelled && navigation.idleGeneration == generation && navigation.ownershipEpoch == epoch
+    }
+
     /// A directory miss during a healthy idle read is not an original-window
     /// failure. Refresh that directory once, then repeat the full witness only
     /// after complete native evidence returns. Repeated misses wait for the
@@ -2040,8 +2050,10 @@ import NearpaneOrdinaryWindowRuntime
                 guard navigation.idleGeneration == idle, navigation.ownershipEpoch == navigationEpoch else { return }
                 var beganOrdinaryRead = false
                 do {
-                    try await session.checkHealth()
-                    healthConfirmed = true
+                    guard try await Self.checkIdleHealth(in: navigation, generation: idle, epoch: navigationEpoch, check: {
+                        try await session.checkHealth()
+                        healthConfirmed = true
+                    }) else { return }
                     // A scoped read deliberately excludes unowned bystanders.
                     // It can succeed while a genuine new window is waiting, so
                     // consume the original AX event before that ordinary read.
