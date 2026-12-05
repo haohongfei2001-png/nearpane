@@ -54,7 +54,7 @@ struct OfficialModulesTests {
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
-    @Test(arguments: [101, 103, 105, 107, 113, 115, 116, 118])
+    @Test(arguments: [101, 103, 105, 107, 113, 115, 116, 118, 120])
     func upgradeKeepsThePublishedRiftletResourcesUsableOffline(previousBuild: Int) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -92,7 +92,7 @@ struct OfficialModulesTests {
         #expect(try Data(contentsOf: personal) == personalBytes)
     }
 
-    @Test(arguments: [101, 103, 105, 107, 113, 115, 116, 118])
+    @Test(arguments: [101, 103, 105, 107, 113, 115, 116, 118, 120])
     func failedCurrentPackageDownloadRetainsTheCompatiblePreviousInstallation(previousBuild: Int) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -114,7 +114,7 @@ struct OfficialModulesTests {
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
-    @Test(arguments: [101, 103, 105, 107, 113, 115, 116, 118], ["receipt", "version", "signature", "minimumHostBuild", "maximumHostBuild", "moduleID"])
+    @Test(arguments: [101, 103, 105, 107, 113, 115, 116, 118, 120], ["receipt", "version", "signature", "minimumHostBuild", "maximumHostBuild", "moduleID"])
     func legacyCompatibilityNeverAcceptsUnknownOrInvalidResources(previousBuild: Int, failure: String) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -145,7 +145,7 @@ struct OfficialModulesTests {
         #expect(FileManager.default.fileExists(atPath: fixture.payload(fixture.riftlet).path))
     }
 
-    @Test(arguments: [101, 103, 105, 107, 113, 115, 116, 118])
+    @Test(arguments: [101, 103, 105, 107, 113, 115, 116, 118, 120])
     func compatibleLegacyResourcesRespectDeletionAndExplicitReinstallUsesCurrentCatalog(previousBuild: Int) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -653,6 +653,7 @@ private struct ModuleInstallFixture: Sendable {
         case 115: "daa309f24649975132dfb73f047e83bca047549010cb8085c459b1d30b6cc0e4"
         case 116: "0d4072802a1a62f574b1a3cd194f1dc0caf286fb13cf0c8cb810ebf8b6f85f44"
         case 118: "aca00022c0b18541c9bd2e84691261bab70c081f08f6db61d91de782d0ec11b1"
+        case 120: "cddf5a25afa79e88db4a72a7267119aba05b450c3f5f51690b16f31b422ef67a"
         default: "2f4da6c07785fa8da0b0d15ae32eb18fb26fd291f88d4ca89ebe63f6c4c2ef11"
         }
     }
@@ -661,6 +662,7 @@ private struct ModuleInstallFixture: Sendable {
         case 101: "0.0.0"
         case 103, 105: "0.0.1"
         case 113, 115, 116, 118: "0.0.3"
+        case 120: "0.0.4"
         default: "0.0.2"
         }
     }
@@ -739,10 +741,10 @@ private struct ModuleInstallFixture: Sendable {
         return file
     }
 
-    /// Signature verification remains injected; this models on-disk 101/103/105
+    /// Signature verification remains injected; this models each published
     /// identity for upgrade routing, not a real signed release artifact.
     func markRiftletAsPublished(_ build: Int, sha: String? = nil, version: String? = nil) throws {
-        try #require([101, 103, 105, 107, 113, 115, 116, 118].contains(build))
+        try #require([101, 103, 105, 107, 113, 115, 116, 118, 120].contains(build))
         let sha = sha ?? Self.publishedSHA(build)
         let version = version ?? Self.publishedVersion(build)
         var saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: receipt(riftlet))) as? [String: Any])
