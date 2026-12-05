@@ -9,9 +9,9 @@ import shutil
 import struct
 
 ROOT = Path(__file__).resolve().parents[1]
-REVISION = "2026-11-15-v2"
+REVISION = "brand-20261205"
 ASSETS = ROOT / "design/assets" / REVISION
-MANIFEST = ASSETS / "manifest.json"
+MANIFEST = ASSETS / "production-manifest.json"
 ICON = ROOT / "Resources/Nearpane.icns"
 SIZES = {"icp4": 16, "ic11": 32, "icp5": 32, "ic12": 64, "ic07": 128,
          "ic13": 256, "ic08": 256, "ic14": 512, "ic09": 512, "ic10": 1024}
