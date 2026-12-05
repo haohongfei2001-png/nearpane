@@ -25,7 +25,7 @@ from host_crash import completed_profile, confirm_home_and_workers, full_product
 from mixed_measurement import measurement_home_layout, summarize_mixed
 from natural_sibling import ticket_proof, worker_focus_proof
 from last_visible_yellow import ticket_proof as last_visible_ticket
-from rapid_takeover import cursor_inspection_request, native_fullscreen_control, takeover_proof
+from rapid_takeover import cursor_inspection_request, native_fullscreen_control, native_write_proof, takeover_proof
 from profile_return import profile_return
 from package import package
 from selection_timing import number, read_navigation_trace, summarize as summarize_selection_timing
@@ -1303,6 +1303,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                              or product.get("foreignWindowReadback") is not True or product.get("cleanup") is not True)):
                         product = dict(product, originalStatus=product.get("status"), originalReason=product.get("reason"),
                                        status="UNKNOWN", reason="switchingMeasurementReceiptUnconfirmed")
+                if product_scenario == "rapidSelection":
+                    product["rapidSelectionNativeWrites"] = native_write_proof(
+                        product, engine.get("enrolledWindows", []), out / "product.stderr.log")
                 if product_scenario == "rapidSelection" and product.get("status") in (
                         "PRODUCT_R4_PASS", "MEASUREMENT_COMPLETE", "RAPID_SELECTION_COMPLETE"):
                     handoff = product.get("rapidSelection") or {}

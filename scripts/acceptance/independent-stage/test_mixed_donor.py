@@ -1,7 +1,10 @@
 import io
+import json
+from pathlib import Path
 import stat
+import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from zipfile import ZipFile, ZipInfo
 
 import mixed_donor as donor
@@ -89,6 +92,45 @@ class MixedDonorTests(unittest.TestCase):
         kinds = {"singleton": {"feedbackPresented": row, "targetGroupUsableObserved": {"available": 3}}}
         self.assertEqual(donor.frame_coverage({"productReceipt": {"mixedTiming": {"distributionBySelection": kinds}}}),
                          {"singleton": row})
+
+    def test_rapid_reuses_the_verified_release_and_retains_original_cleanup_gate(self):
+        harness = "c" * 40
+        env = dict(GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted", GITHUB_REPOSITORY=donor.REPO,
+                   GITHUB_REF_NAME=donor.BRANCH, GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_SHA=harness)
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            app = base / donor.APP
+            archive = base / "libengine.a"
+            archive.write_bytes(b"external-controller-only")
+            def build(_command, output, _name, _env):
+                (output / "build-controller-engine.log").write_text(str(archive) + "\n")
+                return {"status": "PASS"}
+            for defect in ("none", "fixtureExit", "systemFailure"):
+                out = base / defect
+                runtime = dict(R4ProductPath="RAPID_SELECTION_COMPLETE", engine="PASS",
+                               fixtureCleanup=[{"exit": 0}, {"exit": int(defect == "fixtureExit")}])
+                if defect == "systemFailure":
+                    runtime["nativeDesktopSwitch"] = "FAIL"
+                with (patch("sys.argv", ["mixed_donor.py", str(out), "4@" + self.sha, "--rapid-selection"]),
+                      patch.dict(donor.os.environ, env, clear=True), patch.object(donor.os, "umask"),
+                      patch.object(donor, "api", side_effect=[self.run, {"jobs": [self.job]}, {"artifacts": [self.artifact]}]),
+                      patch.object(donor, "command", return_value=harness),
+                      patch.object(donor, "engine_inputs", return_value={"verified": "original"}),
+                      patch.object(donor.subprocess, "run", return_value=Mock(returncode=0)),
+                      patch.object(donor, "extract_candidate", return_value=(app, {"originalBundle": {"hash": "original"}})),
+                      patch.object(donor, "bundle_identity", return_value={"hash": "original"}),
+                      patch.object(donor, "select_toolchain", return_value={"status": "AVAILABLE"}),
+                      patch.object(donor, "digest", return_value="archive-hash"),
+                      patch.object(donor, "execute", side_effect=build),
+                      patch.object(donor, "runtime_checks", return_value=runtime) as replay):
+                    self.assertEqual(donor.main(), int(defect != "none"))
+                    args, keywords = replay.call_args
+                    self.assertEqual(args[3:6], (app, 1, self.sha))
+                    self.assertEqual(args[1]["NEARPANE_R4_FEEDBACK_FRAMES"], "0")
+                    self.assertEqual(keywords, dict(host_sampling=False, product_scenario="rapidSelection", trace_policy="diagnostic"))
+                    receipt = json.loads((out / "donor.json").read_text())
+                    self.assertEqual(receipt["jobConclusion"], "failure")
+                    self.assertEqual(receipt["lane"], "product-lifecycle")
 
 
 if __name__ == "__main__":

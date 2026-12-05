@@ -5,6 +5,103 @@ import uuid
 from selection_timing import number
 
 
+def native_write_proof(product, enrolled, log):
+    """Classify existing native traces after the run; never delay an AX press.
+
+    A completed HIDE/SHOW proves that the old transaction already wrote. It
+    does not prove a later PLACE reached a setter. Only a measured AX setter
+    inside a still-running ordinary focus call establishes that narrower case.
+    Missing events cannot prove zero writes (PLACE has no per-setter trace).
+    """
+    result = {"nativeWriteBeforeInput": "NOT_PROVEN", "ordinaryWriterInFlightAfterWrite": "NOT_PROVEN",
+              "zeroWriteBeforeInput": "NOT_PROVEN", "evidence": [],
+              "limitation": "Prior transaction writes do not establish partial PLACE; missing trace is not zero-write proof."}
+    try:
+        burst = product["rapidSelection"]
+        originals, choices = burst["originalBindings"], burst["choices"]
+        stamps = {(r["pid"], r["birth"], r["number"]) for r in enrolled}
+        if (len(stamps) != 3 or len(originals) != 3 or not 1 <= len(choices) <= 3
+                or len({r["group"] for r in originals}) != 3
+                or {(r["pid"], r["birth"], r["window"]) for r in originals} != stamps):
+            return result
+        originals = {r["group"]: r for r in originals}
+        pressed = {}
+        for choice in choices:
+            original = originals[choice["group"]]
+            presses = [e for e in product["events"] if e.get("phase") == "R4AccessibilityButton"
+                       and e.get("selection") == choice.get("job")]
+            if (len(presses) == 1 and presses[0].get("route") == "externalAXPress"
+                    and presses[0].get("inputUptime") == choice.get("inputUptime")
+                    and presses[0].get("group") == choice["group"]
+                    and presses[0].get("window") == original["window"]
+                    and choice.get("epoch") == burst["epoch"] and number(choice.get("inputUptime"))):
+                pressed[choice["job"]] = choice
+        overlaps = []
+        for new in pressed.values():
+            old = pressed.get(new.get("precedingJob"))
+            if old is None:
+                continue
+            times = [old.get("dequeued"), new["inputUptime"], new.get("accepted"), old.get("finished")]
+            if all(number(t) for t in times) and times == sorted(times) and times[0] < times[1] < times[-1]:
+                overlaps.append((old, new))
+        entered = {}
+        with log.open() as source:
+            for line in source:
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(event, dict):
+                    continue
+                writes = []
+                if event.get("event") == "spacesHostLifecycle" and event.get("operation") in (3, 4):
+                    key = tuple(event.get(k) for k in ("operation", "intent", "epoch", "requestStartUptime"))
+                    if event.get("phase") == "worker-request-enter":
+                        entered[key] = event.get("uptime")
+                        continue
+                    start = entered.pop(key, None)
+                    required = (2 | 128 if event["operation"] == 3 else 1) | 4 | 8 | 32
+                    if (event.get("phase") == "worker-request-exit" and event.get("status") == 0
+                            and event.get("terminalReceipt") is True and event.get("step") == "complete"
+                            and event.get("cancelled") is False and type(event.get("flags")) is int
+                            and event["flags"] & required == required and number(start)
+                            and number(event.get("requestStartUptime")) and event["requestStartUptime"] <= start):
+                        writes.append((event["requestStartUptime"], event.get("uptime"), None,
+                                       {"source": "worker-request-exit", "operation": event["operation"],
+                                        "intent": event["intent"], "workerEpoch": event["epoch"]}))
+                elif (event.get("event") == "stageCurrentWindowFocus" and event.get("requiresRaise") is True
+                      and (event.get("pid"), event.get("birth"), event.get("window")) in stamps
+                      and number(event.get("began")) and number(event.get("uptime"))):
+                    for setter in event.get("setters", []):
+                        if (setter.get("executed") is True and setter.get("returned") is True and setter.get("axError") == 0
+                                and number(setter.get("began")) and number(setter.get("uptime"))
+                                and event["began"] <= setter["began"] <= setter["uptime"] <= event["uptime"]):
+                            writes.append((event["began"], setter["uptime"], event["uptime"],
+                                           {"source": "stageCurrentWindowFocus", "action": setter.get("action"),
+                                            "pid": event["pid"], "birth": event["birth"], "window": event["window"],
+                                            "writerEnded": event["uptime"], "writerCompleted": event.get("completed")}))
+                for began, written, writer_end, facts in writes:
+                    for old, new in overlaps:
+                        if not (number(written) and old["dequeued"] <= began <= written < new["inputUptime"]):
+                            continue
+                        partial = writer_end is not None and new["inputUptime"] < writer_end <= old["finished"]
+                        result["nativeWriteBeforeInput"] = "OBSERVED"
+                        if partial:
+                            result["ordinaryWriterInFlightAfterWrite"] = "OBSERVED"
+                        # Retain at most one example of each kind per real overlap.
+                        key = (old["job"], new["job"], facts["source"], partial)
+                        if any(row["key"] == key for row in result["evidence"]):
+                            continue
+                        result["evidence"].append(dict(facts, key=key, oldJob=old["job"], nextJob=new["job"],
+                            writeReturned=written, nextInput=new["inputUptime"], oldFinished=old["finished"],
+                            ordinaryWriterInFlight=partial))
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    for row in result["evidence"]:
+        row.pop("key")
+    return result
+
+
 def overlap_proof(product, enrolled):
     result = {"confirmed": False, "overlapMS": []}
     burst = product.get("rapidSelection") or {}

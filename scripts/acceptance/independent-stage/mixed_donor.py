@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure three mixedSelection cycles using a complete, pinned hosted Release."""
+"""Replay existing selection or native split scenarios on a complete, pinned hosted Release."""
 import argparse
 import json
 import os
@@ -14,6 +14,7 @@ import tempfile
 import zipfile
 
 from compare import bundle_identity, command
+from evaluate import SYSTEM_CHECKS
 from profile_return import digest
 from run import ROOT, atomic, execute, runtime_checks, select_toolchain
 
@@ -153,13 +154,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("donor")
-    parser.add_argument("--split-lane", choices=("native-split-host", "native-split-cancel"))
+    lane = parser.add_mutually_exclusive_group()
+    lane.add_argument("--split-lane", choices=("native-split-host", "native-split-cancel"))
+    lane.add_argument("--rapid-selection", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     out = args.output.resolve()
     out.mkdir(exist_ok=False)
     scenario = {"native-split-host": "nativeSplitHost", "native-split-cancel": "nativeSplitCancel"}.get(args.split_lane, "mixedSelection")
-    iterations = 1 if args.split_lane else 3
+    if args.rapid_selection:
+        scenario = "rapidSelection"
+    iterations = 1 if args.split_lane or args.rapid_selection else 3
     summary = {"schema": 1, "productScenario": scenario, "iterations": iterations, "qualificationGranted": False}
     try:
         require(os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
@@ -189,7 +194,7 @@ def main():
             receipt.update(details)
             atomic(out / "donor.json", receipt)
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-            mode = env.setdefault("NEARPANE_R4_FEEDBACK_FRAMES", "0" if args.split_lane else "1")
+            mode = env.setdefault("NEARPANE_R4_FEEDBACK_FRAMES", "0" if args.split_lane or args.rapid_selection else "1")
             require(mode in ("0", "1"), "invalid feedback observer mode")
             summary["externalFeedbackObserver"] = "requested" if mode == "1" else "disabledByRequest"
             summary["toolchain"] = select_toolchain(env)
@@ -200,7 +205,15 @@ def main():
             summary["externalControllerArchiveSHA256"] = digest(archive)
             summary["runtime"] = runtime_checks(out / "runtime", env, archive, app, iterations, revision,
                                                 host_sampling=False, product_scenario=scenario,
-                                                trace_policy="diagnostic" if args.split_lane else "production")
+                                                trace_policy="diagnostic" if args.split_lane or args.rapid_selection else "production")
+            if args.rapid_selection:
+                runtime = summary["runtime"]
+                children = runtime.get("fixtureCleanup", [])
+                return 0 if (runtime.get("R4ProductPath") == "RAPID_SELECTION_COMPLETE"
+                             and runtime.get("engine") == "PASS" and len(children) == 2
+                             and all(child.get("exit") == 0 for child in children)
+                             and not any(runtime.get(key) in ("FAIL", "UNKNOWN") for key in
+                                         ("status", "platformForeignMechanism", *SYSTEM_CHECKS))) else 1
             if args.split_lane:
                 required = "NATIVE_SPLIT_HOST_OBSERVED" if scenario == "nativeSplitHost" else "NATIVE_SPLIT_CANCEL_OBSERVED"
                 return 0 if summary["runtime"].get("R4ProductPath") == required else 1

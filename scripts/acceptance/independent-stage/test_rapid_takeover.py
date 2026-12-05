@@ -8,7 +8,91 @@ import unittest
 import uuid
 from pathlib import Path
 
-from rapid_takeover import overlap_proof, takeover_proof
+from rapid_takeover import native_write_proof, overlap_proof, takeover_proof
+
+
+class RapidNativeWriteTests(unittest.TestCase):
+    def setUp(self):
+        originals = [dict(pid=10+i, birth=100+i, window=20+i, group=f"group{i}") for i in range(3)]
+        choices = [dict(group=f"group{i}", job=f"job{i}", epoch=7, inputUptime=10+i,
+                        accepted=10+i+.01, dequeued=10+i+.1, finished=11+i+.1,
+                        precedingJob=f"job{i-1}" if i else None) for i in range(3)]
+        self.product = dict(actualR4Inputs=3, rapidSelection=dict(epoch=7, originalBindings=originals, choices=choices),
+                            events=[dict(phase="R4AccessibilityButton", route="externalAXPress", selection=c["job"],
+                                         inputUptime=c["inputUptime"], group=c["group"], window=o["window"])
+                                    for c, o in zip(choices, originals)])
+        self.enrolled = [dict(pid=o["pid"], birth=o["birth"], number=o["window"]) for o in originals]
+        request = dict(event="spacesHostLifecycle", operation=3, intent="native-intent", epoch=1,
+                       requestStartUptime=10.2)
+        self.rows = [dict(request, phase="worker-request-enter", uptime=10.21),
+                     dict(request, phase="worker-request-exit", uptime=10.3, status=0, flags=174,
+                          terminalReceipt=True, step="complete", cancelled=False)]
+
+    def observe(self, rows=None):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "product.stderr.log"
+            path.write_text("ignored non-JSON\n" + "\n".join(json.dumps(r) for r in (self.rows if rows is None else rows)))
+            return native_write_proof(self.product, self.enrolled, path)
+
+    def test_completed_bound_hide_or_show_proves_transaction_write_only(self):
+        for operation, flags in ((3, 174), (4, 45)):
+            for row in self.rows:
+                row["operation"] = operation
+            self.rows[1]["flags"] = flags
+            proof = self.observe()
+            self.assertEqual(proof["nativeWriteBeforeInput"], "OBSERVED")
+            self.assertEqual(proof["ordinaryWriterInFlightAfterWrite"], "NOT_PROVEN")
+            self.assertEqual(proof["zeroWriteBeforeInput"], "NOT_PROVEN")
+            self.assertEqual(proof["evidence"][0]["nextJob"], "job1")
+
+    def test_unpaired_failed_canary_restore_or_late_request_is_not_write_proof(self):
+        for defect in ("unpaired", "failed", "canary", "restore", "missingFlags", "cancelled", "late", "beforeJob"):
+            rows = copy.deepcopy(self.rows)
+            if defect == "unpaired": rows.pop(0)
+            elif defect == "failed": rows[1]["status"] = 1
+            elif defect in ("canary", "restore"):
+                for row in rows: row["operation"] = 8 if defect == "canary" else 5
+            elif defect == "missingFlags": rows[1]["flags"] = 2
+            elif defect == "cancelled": rows[1]["cancelled"] = True
+            elif defect == "late": rows[1]["uptime"] = 11.05
+            else:
+                for row in rows: row["requestStartUptime"] = 10
+            with self.subTest(defect=defect):
+                self.assertEqual(self.observe(rows)["nativeWriteBeforeInput"], "NOT_PROVEN")
+
+    def test_actual_input_and_original_binding_must_match_old_running_job(self):
+        for defect in ("otherPredecessor", "notOverlapping", "otherEpoch", "noActualPress", "otherBirth"):
+            product = copy.deepcopy(self.product)
+            if defect == "otherPredecessor": self.product["rapidSelection"]["choices"][1]["precedingJob"] = "other"
+            elif defect == "notOverlapping": self.product["rapidSelection"]["choices"][0]["finished"] = 10.9
+            elif defect == "otherEpoch": self.product["rapidSelection"]["choices"][1]["epoch"] = 9
+            elif defect == "noActualPress": self.product["events"][1]["route"] = "directEngine"
+            else: self.product["rapidSelection"]["originalBindings"][0]["birth"] += 1
+            with self.subTest(defect=defect):
+                self.assertEqual(self.observe()["nativeWriteBeforeInput"], "NOT_PROVEN")
+            self.product = product
+
+    def test_only_real_focus_setter_inside_still_running_writer_proves_that_case(self):
+        focus = dict(event="stageCurrentWindowFocus", pid=10, birth=100, window=20, requiresRaise=True,
+                     began=10.2, uptime=11.05, completed=False,
+                     setters=[dict(action="raise", executed=True, returned=True, axError=0, began=10.25, uptime=10.3)])
+        proof = self.observe([focus])
+        self.assertEqual(proof["ordinaryWriterInFlightAfterWrite"], "OBSERVED")
+        for defect in ("endedBeforeInput", "otherBirth", "coldFocus", "noSetter", "failedSetter"):
+            row = copy.deepcopy(focus)
+            if defect == "endedBeforeInput": row["uptime"] = 10.5
+            elif defect == "otherBirth": row["birth"] += 1
+            elif defect == "coldFocus": row["requiresRaise"] = False
+            elif defect == "noSetter": row["setters"] = []
+            else: row["setters"][0]["axError"] = -25204
+            with self.subTest(defect=defect):
+                observed = self.observe([row])
+                self.assertEqual(observed["ordinaryWriterInFlightAfterWrite"], "NOT_PROVEN")
+                self.assertEqual(observed["nativeWriteBeforeInput"], "OBSERVED" if defect == "endedBeforeInput" else "NOT_PROVEN")
+
+    def test_missing_trace_is_not_zero_write_and_duplicate_events_are_bounded(self):
+        self.assertEqual(self.observe([])["zeroWriteBeforeInput"], "NOT_PROVEN")
+        self.assertEqual(len(self.observe(self.rows * 30)["evidence"]), 1)
 
 
 class RapidTakeoverTests(unittest.TestCase):
