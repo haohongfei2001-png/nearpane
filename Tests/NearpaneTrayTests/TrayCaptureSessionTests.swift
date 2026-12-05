@@ -488,6 +488,29 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func closingTheSelectedWindowAfterExposureKeepsItsCompletedOriginal() async throws {
+        let original = InteractiveScreenshotWindow(id: 41, ownerPID: 2026,
+            rect: CGRect(x: 100, y: 200, width: 400, height: 240))
+        var windows = [original]
+        let f = try CaptureFixture(defaultMode: .window, windows: { windows })
+        try await f.open()
+        f.controller.pointerDown(at: CGPoint(x: 200, y: 300))
+        f.controller.pointerUp(at: CGPoint(x: 200, y: 300))
+        try await until { f.output.pending != nil }
+        #expect(f.output.requests.first?.target.window == original)
+        // The selected window closes after the backend has obtained its pixels.
+        // Its absence is not a wrong-target witness and must not lose the PNG.
+        windows = []
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 1 }
+        let row = try #require(f.module.rows.first)
+        #expect(row.image.pixelWidth == 40 && row.image.pixelHeight == 20)
+        #expect(FileManager.default.fileExists(atPath: try #require(f.output.latestFile).path))
+        #expect(f.controller.isActive && f.module.captureSelection == .window)
+        #expect(f.module.issue == nil)
+        await f.close()
+    }
+
     @Test func overlappingWindowsOfOneAppNeverSubstituteAChangedFrontWindow() async throws {
         let first = InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 100, y: 200, width: 400, height: 240))
         let second = InteractiveScreenshotWindow(id: 42, ownerPID: 2026, rect: CGRect(x: 250, y: 100, width: 400, height: 260))
