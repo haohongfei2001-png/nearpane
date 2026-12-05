@@ -32,6 +32,7 @@ final class TrayOwner {
     let pinTarget: () throws -> Task<TargetLease, Error>
     var pinAtEvent: ((TimeInterval) throws -> Task<TargetLease, Error>)?
     var webAdapter: WebAttachmentAdapter?
+    var resolvesAttachmentTargetsOnClick = false
     var attachmentFailureProbe: @MainActor () -> TrayAttachmentFailureProbe? = { nil }
     let checkPermission: (Bool, String?) async -> AutomationPermissionState
     var permissionSessionForClick: @MainActor () -> String? = {
@@ -103,6 +104,8 @@ final class TrayOwner {
         let adapter: any AttachmentAdapter
         let pin: () throws -> Task<TargetLease, Error>
         var liveWeb: WebAttachmentAdapter?
+        var liveProgram: WebPageProgram?
+        let focus = native.map { _ in ProductAttachmentFocus() }
         if let executor {
             let originalProgram = try ChatGPTWebPageProgram.load()
             let program = bound == nil && native != nil
@@ -113,12 +116,18 @@ final class TrayOwner {
             } else { productExecutor = executor }
             let web = WebAttachmentAdapter(mediaDirectory: root.appendingPathComponent("media"),
                 executor: productExecutor, program: program, mode: .ordinaryProduct,
-                profile: policy.observationProfile, productStore: library.store, productOrigins: policy.productOrigins)
+                profile: policy.observationProfile, polling: bound == nil ? .disabled : .acceptance,
+                productStore: library.store, productOrigins: policy.productOrigins)
             adapter = web
             if let bound { pin = { try bound.targetForClick(program: ChatGPTWebPageProgram.load()) } }
             else {
                 liveWeb = web
-                pin = { let target = try web.targetForClick(eventUptime: ProcessInfo.processInfo.systemUptime); return Task { target } }
+                liveProgram = program
+                pin = {
+                    guard let native, let process = focus?.processForClick() else { throw WebAdapterError.browserNotFrontmost }
+                    return try native.targetForUserClick(program: program, process: process,
+                        eventUptime: ProcessInfo.processInfo.systemUptime)
+                }
             }
         } else {
             adapter = UnavailableAdapter()
@@ -129,6 +138,7 @@ final class TrayOwner {
                          ownership: library.lock, magnetEnabled: ArrivalMotionPreferences(url: root.appendingPathComponent("arrival-motion-settings.json")).mode == .magnet, pin: pin,
                          permission: attachmentPermission(executorAvailable: executor != nil, mayPrompt: testSession == nil,
                             checker: NativeAutomationPermissionChecker(browsers: productAttachments ? AttachmentBrowser.allCases : [.chrome])),
+                         permissionAtInput: native != nil && bound == nil,
                          notify: notify, report: report)
         if let bound {
             owner.mayObserveTestClaim = { bound.hasClaim }
@@ -137,16 +147,17 @@ final class TrayOwner {
         if testSession != nil {
             owner.hasCapturePermission = { CGPreflightScreenCaptureAccess() }
         }
-        if let liveWeb {
+        if let liveWeb, let native, let liveProgram, let focus {
             owner.webAdapter = liveWeb
+            owner.resolvesAttachmentTargetsOnClick = true
             owner.pinAtEvent = { uptime in
-                let target = try liveWeb.targetForClick(eventUptime: uptime)
-                return Task { target }
+                guard let process = focus.processForClick() else { throw WebAdapterError.browserNotFrontmost }
+                return try native.targetForUserClick(program: liveProgram, process: process, eventUptime: uptime)
             }
+            owner.permissionSessionForClick = { focus.processForClick()?.session }
             owner.attachmentFailureProbe = {
-                guard let app = NSWorkspace.shared.frontmostApplication,
-                      let bundle = app.bundleIdentifier, let browser = AttachmentBrowser(rawValue: bundle),
-                      let process = ChromeProcessIdentity.read(pid: app.processIdentifier, applicationID: bundle) else { return nil }
+                guard let process = focus.processForClick(),
+                      let browser = AttachmentBrowser(rawValue: process.applicationID) else { return nil }
                 // The probe never selects a draft, requests permission, or
                 // dispatches input. A restarted process yields unavailable.
                 return .init(browser: browser, run: { await ChromeSetupConnectionProbe.check(process) })
@@ -188,6 +199,7 @@ final class TrayOwner {
          makeSystemCapture: @escaping @MainActor () -> any SystemCaptureProcess = { MacSystemCaptureProcess() },
          makeInteractiveCapture: @escaping @MainActor (URL) -> any TrayInteractiveCapture = { InteractiveScreenshotController(outputDirectory: $0) },
          pin: @escaping () throws -> Task<TargetLease, Error>, permission: @escaping (Bool, String?) async -> AutomationPermissionState,
+         permissionAtInput: Bool = false,
          notify: @escaping @MainActor () async -> Void, report: @escaping @MainActor (String) -> Void) {
         self.receiptPolicy = policy
         self.store = store; self.root = root; self.ownership = ownership; self.captureEntry = captureEntry
@@ -205,7 +217,12 @@ final class TrayOwner {
             onChange: { [ownership] in await notify(); withExtendedLifetime(ownership) {} },
             onAcceptedSelectionFinished: { id in await authority.finish(id) },
             validateAcceptedSelection: { token in
-                let authorized = await permission(false, token.target.sessionID) == .granted
+                // Ordinary Apple Events already enforce the actual receiver's
+                // system grant. Do not add repeated wildcard permission IPCs to
+                // each accepted-selection checkpoint.
+                let authorized: Bool
+                if permissionAtInput { authorized = true }
+                else { authorized = await permission(false, token.target.sessionID) == .granted }
                 return await MainActor.run {
                     authorized && authority.permits(token, epoch: token.hostEpoch, foregroundSession: nil,
                         hidden: false, terminating: false, now: ProcessInfo.processInfo.systemUptime)
@@ -281,7 +298,7 @@ final class TrayOwner {
         guard !cancelled, captureEntry, systemCapture == nil else { return }
         guard reviewCaptureWindow == nil || action == .system else { report("副屏验收仅允许已登记的系统截图目标。"); return }
         publishCaptureIssue(nil)
-        guard hasCapturePermission() else { publishCaptureIssue("本次验收需要已授权的屏幕捕获权限。"); return }
+        guard hasCapturePermission() else { publishCaptureIssue("请在系统设置「隐私与安全性 → 屏幕与系统音频录制」中允许 Nearpane 截图。"); return }
         let output = root.appendingPathComponent("captures", isDirectory: true)
         if action == .system {
             guard captureController?.isActive != true else { return }
