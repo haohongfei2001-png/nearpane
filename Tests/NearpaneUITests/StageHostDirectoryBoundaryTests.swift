@@ -74,6 +74,74 @@ import Testing
 }
 
 @MainActor struct StageHostDirectoryBoundaryTests {
+    private func fallbackSample() -> StageWindowSample {
+        .init(scope: .init(display: UUID(), nativeSpace: UUID()), generation: UUID(), sequence: 1,
+            workArea: .init(x: 0, y: 0, width: 800, height: 600), windows: [:], focus: nil, nativeID: 4)
+    }
+
+    @Test(arguments: [StageMetadataReadScope.Purpose.show, .focusConfirmation])
+    func aPrivateMissKeepsWriteConfirmationUntilTheFullReadFinishes(_ purpose: StageMetadataReadScope.Purpose) async throws {
+        let original = StageMetadataReadScope(purpose: purpose), sample = fallbackSample()
+        var confirmation: StageMetadataReadScope? = original
+        var reads = [Bool](), invalidations = 0, now: TimeInterval = 10
+        let result = try await StageWindowEngineWitness.readWithFullDirectoryFallback { bound, fallbackMS in
+            reads.append(bound)
+            #expect(confirmation == original)
+            if bound {
+                #expect(fallbackMS == 0)
+                now += 0.025
+                throw StageWindowEngineWitness.BoundDirectoryUnavailable()
+            }
+            // The full path is still a new read under the original reservation;
+            // its duration must also include the failed private attempt.
+            #expect(abs(fallbackMS - 25) < 0.0001)
+            await Task.yield()
+            #expect(confirmation == original)
+            return sample
+        } invalidating: {
+            invalidations += 1; confirmation = nil
+        } clock: { now }
+        #expect(reads == [true, false] && invalidations == 0 && confirmation == original)
+        #expect(result.sequence == sample.sequence && result.generation == sample.generation)
+    }
+
+    @Test(arguments: ["privateFailure", "fullFailure", "fullMiss"])
+    func aFailedLogicalReadInvalidatesItsConfirmationExactlyOnce(_ failure: String) async {
+        var confirmation: StageMetadataReadScope? = .init(purpose: .show)
+        var reads = [Bool](), invalidations = 0
+        await #expect(throws: (any Error).self) {
+            try await StageWindowEngineWitness.readWithFullDirectoryFallback { bound, _ in
+                reads.append(bound)
+                #expect(confirmation != nil)
+                if bound && failure != "privateFailure" || !bound && failure == "fullMiss" {
+                    throw StageWindowEngineWitness.BoundDirectoryUnavailable()
+                }
+                throw StageSwitchError.interrupted
+            } invalidating: {
+                invalidations += 1; confirmation = nil
+            }
+        }
+        #expect(reads == (failure == "privateFailure" ? [true] : [true, false]))
+        #expect(invalidations == 1 && confirmation == nil)
+    }
+
+    @Test
+    func cancellingAPrivateMissInvalidatesWithoutStartingAnotherRead() async {
+        var confirmation: StageMetadataReadScope? = .init(purpose: .focusConfirmation)
+        var reads = [Bool](), invalidations = 0
+        let task = Task {
+            try await StageWindowEngineWitness.readWithFullDirectoryFallback { bound, _ in
+                reads.append(bound)
+                withUnsafeCurrentTask { $0?.cancel() }
+                throw StageWindowEngineWitness.BoundDirectoryUnavailable()
+            } invalidating: {
+                invalidations += 1; confirmation = nil
+            }
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(reads == [true] && invalidations == 1 && confirmation == nil)
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func aPrivateBoundReadNeverPublishesOrRetiresOtherAppearances() async throws {
         let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: .witness)

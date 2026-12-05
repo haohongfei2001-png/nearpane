@@ -1883,7 +1883,28 @@ import NearpaneOrdinaryWindowRuntime
         return DesktopReadRequest.validBoundWindows(result) ? result : nil
     }
 
-    private struct BoundDirectoryUnavailable: Error {}
+    struct BoundDirectoryUnavailable: Error {}
+
+    /// A private-directory miss and its full retry are one logical observation.
+    /// Invalidate the write-confirmation context only if that observation fails;
+    /// the retry still obtains its own physical observations and both directories.
+    static func readWithFullDirectoryFallback(
+        _ read: @MainActor (_ allowingBoundDirectory: Bool, _ fallbackMS: Double) async throws -> StageWindowSample,
+        invalidating: @MainActor () -> Void,
+        clock: @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) async throws -> StageWindowSample {
+        let began = clock()
+        do {
+            do { return try await read(true, 0) }
+            catch is BoundDirectoryUnavailable {
+                try Task.checkCancellation()
+                return try await read(false, (clock() - began) * 1000)
+            }
+        } catch {
+            invalidating()
+            throw error
+        }
+    }
 
     private func read(_ requested: StageGroupScope, owner: StageEngineOwner,
                       candidate: (NativeSpaceWindow, Binding)?, measured: (NativeSpaceWindow, SurfaceRect)? = nil,
@@ -1911,19 +1932,13 @@ import NearpaneOrdinaryWindowRuntime
         } else { metadata = try await beginMetadataReadScope(owner: owner) }
         defer { if supplied == nil, let metadata { endMetadataReadScope(metadata) } }
         return try await withTaskCancellationHandler {
-            do {
+            try await Self.readWithFullDirectoryFallback { allowingBoundDirectory, fallbackMS in
                 return try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
                     within: metadata, heldPreparationCurrent: heldPreparationCurrent,
                     coordinatedOpening: coordinatedOpening, transition: transition,
-                    initialDirectory: preparedDirectory, allowingBoundDirectory: true)
-            } catch is BoundDirectoryUnavailable {
-                // One full ordinary read, under the original reservation. No
-                // binding, sequence, command or window write was committed by the partial attempt.
-                return try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
-                    within: metadata, heldPreparationCurrent: heldPreparationCurrent,
-                    coordinatedOpening: coordinatedOpening, transition: transition,
-                    initialDirectory: nil, allowingBoundDirectory: false)
-            }
+                    initialDirectory: allowingBoundDirectory ? preparedDirectory : nil,
+                    allowingBoundDirectory: allowingBoundDirectory, fallbackMS: fallbackMS)
+            } invalidating: { discardDirectoryBoundary() }
         } onCancel: { [weak self] in
             if let metadata { Task { @MainActor in self?.endMetadataReadScope(metadata) } }
         }
@@ -1936,7 +1951,7 @@ import NearpaneOrdinaryWindowRuntime
                               coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)?,
                               transition: MinimizationReadProof?,
                               initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?,
-                              allowingBoundDirectory: Bool) async throws -> StageWindowSample {
+                              allowingBoundDirectory: Bool, fallbackMS: Double) async throws -> StageWindowSample {
         let readStarted = ProcessInfo.processInfo.systemUptime
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         let initialAttempt = sequence == 0 && bindings.isEmpty && claims.isEmpty && self.owner == nil
@@ -2004,7 +2019,6 @@ import NearpaneOrdinaryWindowRuntime
              "physicalSessionPhaseIncludesQueueAndActorResume": true, "asynchronousPermitDurationsMayOverlap": true]
         }
         defer {
-            if !completed { discardDirectoryBoundary() }
             // This predicate belongs to one initial selection, not the lifetime
             // of the subsequently enrolled owner or any later selection.
             if initialAttempt { initialSelectionCurrent = nil }
@@ -2012,7 +2026,8 @@ import NearpaneOrdinaryWindowRuntime
                 var facts: [String: Any] = ["step": step,
                     "pid": reading?.pid ?? 0, "window": reading?.number ?? 0,
                     "bindings": bindings.count, "claims": claims.count, "sequence": sequence,
-                    "durationMS": (ProcessInfo.processInfo.systemUptime - readStarted) * 1000,
+                    "durationMS": (ProcessInfo.processInfo.systemUptime - readStarted) * 1000 + fallbackMS,
+                    "boundFallbackMS": fallbackMS,
                     "unchangedPermitTiming": unchangedPermitTiming()]
                 if let guardRejection { facts["guardRejection"] = guardRejection }
                 if let observationPhase { facts["observationPhase"] = observationPhase }
@@ -2651,7 +2666,8 @@ import NearpaneOrdinaryWindowRuntime
             "managed": states.values.filter(mayManage).count, "roster": keys.count,
             "focusPID": focus?.pid ?? 0, "focusWindow": focus?.number ?? 0,
             "focusLocal": focus.map { states[$0] != nil } ?? false, "foreignFocus": foreign != nil,
-            "durationMS": (ProcessInfo.processInfo.systemUptime - readStarted) * 1000,
+            "durationMS": (ProcessInfo.processInfo.systemUptime - readStarted) * 1000 + fallbackMS,
+            "boundFallbackMS": fallbackMS,
             "unchangedPermitTiming": unchangedPermitTiming(),
             "openingRosterMetrics": openingRosterMetrics ?? [:], "closingRosterMetrics": closingRosterMetrics ?? [:],
             "openingDirectoryMS": (directoryReady - readStarted) * 1000,
