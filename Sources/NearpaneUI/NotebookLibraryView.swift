@@ -36,6 +36,8 @@ struct NotebookLibraryView: View {
                 MainWindowEmptyState(symbol: "exclamationmark.doc",
                     title: "暂时无法打开记事本",
                     message: notebook.issue ?? "原有资料已保留，请稍后重试。")
+            } else if kind == .tasks {
+                tasks
             } else if kind == .vocabulary {
                 vocabulary
             } else {
@@ -78,15 +80,7 @@ struct NotebookLibraryView: View {
                 }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("notebook-jump-today")
-                Button {
-                    NotebookTextEditor.finishMarkedText()
-                    _ = notebook.appendTaskBlock()
-                    _ = notebook.appendTextBlock()
-                } label: { Image(systemName: "checklist") }
-                    .buttonStyle(.borderless)
-                    .help("在今天添加待办")
-                    .accessibilityLabel("添加待办")
-                    .accessibilityIdentifier("notebook-add-task")
+
             }
 
             if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -204,55 +198,47 @@ struct NotebookLibraryView: View {
         }
     }
 
-    @ViewBuilder private func blockEditor(_ block: SidebarNotebook.Record, width: Double) -> some View {
-        if block.kind == .task {
-            HStack(alignment: .top, spacing: 10) {
+    private func blockEditor(_ block: SidebarNotebook.Record, width: Double) -> some View {
+        NotebookTextEditor(
+            text: Binding(get: { notebook.record(block.id)?.body ?? "" },
+                          set: {
+                              if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0) }
+                              else { _ = notebook.updateRecord(block.id, body: $0) }
+                          }),
+            identifier: "notebook-editor-" + block.id.uuidString,
+            fontSize: 15, lineSpacing: 3, foreground: SidebarTextColor.primary)
+            .frame(height: max(38, min(420, SidebarNotebook.editorHeight(block.body, width: width))))
+    }
+
+    private var tasks: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("搜索待办", text: $query).textFieldStyle(.plain)
+                    .accessibilityIdentifier("tasks-search")
                 Button {
                     NotebookTextEditor.finishMarkedText()
-                    _ = notebook.setCompleted(block.id, completed: !block.isCompleted)
-                } label: {
-                    Image(systemName: block.isCompleted ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 17))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24, height: 28)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(block.isCompleted ? "取消完成" : "完成待办")
-                .accessibilityIdentifier("notebook-toggle-" + block.id.uuidString)
-
-                NotebookTextEditor(
-                    text: Binding(get: { notebook.record(block.id)?.body ?? "" },
-                                  set: { _ = notebook.updateRecord(block.id, body: $0) }),
-                    identifier: "notebook-task-editor-" + block.id.uuidString,
-                    fontSize: 14, foreground: SidebarTextColor.primary)
-                    .frame(height: max(30, min(100, SidebarNotebook.taskRowHeight(block.body, width: width - 40))))
-                    .opacity(block.isCompleted ? 0.5 : 1)
-                    .overlay(alignment: .topLeading) {
-                        if block.body.isEmpty {
-                            Text("接下来要做的事…").font(.system(size: 14))
-                                .foregroundStyle(.tertiary).padding(.top, 3)
-                                .allowsHitTesting(false)
+                    _ = notebook.appendTaskBlock()
+                } label: { Image(systemName: "plus") }
+                .buttonStyle(.borderless).accessibilityLabel("添加待办")
+                .accessibilityIdentifier("tasks-add")
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    ForEach(notebook.taskRecords.filter { query.isEmpty || $0.body.localizedStandardContains(query) }) { task in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
+                            TaskBoardRow(notebook: notebook, task: task, width: 700)
                         }
                     }
-            }
-        } else {
-            NotebookTextEditor(
-                text: Binding(get: { notebook.record(block.id)?.body ?? "" },
-                              set: {
-                                  if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0) }
-                                  else { _ = notebook.updateRecord(block.id, body: $0) }
-                              }),
-                identifier: "notebook-editor-" + block.id.uuidString,
-                fontSize: 15, lineSpacing: 3, foreground: SidebarTextColor.primary)
-                .frame(height: max(38, min(420, SidebarNotebook.editorHeight(block.body, width: width))))
-                .overlay(alignment: .topLeading) {
-                    if block.body.isEmpty {
-                        Text("继续写下去…").font(.system(size: 15))
-                            .foregroundStyle(.tertiary).padding(.top, 3)
-                            .allowsHitTesting(false)
-                    }
                 }
+                .frame(maxWidth: 760, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
+            }
+            if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
         }
+        .accessibilityIdentifier("tasks-library")
+        .onAppear { _ = notebook.activate() }
     }
 
     private var vocabulary: some View {

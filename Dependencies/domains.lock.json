@@ -336,18 +336,23 @@
             "patch": "riftlet-resources-ArchivedObservationCompatibility.patch",
             "patchSHA256": "e56a5a6f4519c30536b26c9c1ac3e0acbff805cabb3b97a94f10772d135de388",
             "compiledSHA256": "21c9a453f28ab416cbefdbc50aab7c51e8bf1f68755cbb8660016283523ed865"
+          },
+          "ChromeAppleEventsExecutor.swift": {
+            "patch": "riftlet-product-ChromeAppleEventsExecutor.patch",
+            "patchSHA256": "3506a473863ea617023843f4408e222039e9cb7ce6c3749cf7e70797331d91dc",
+            "compiledSHA256": "dba998e9fa200d58090bdf41a650730b1d9a02996d9e7331f90c61628725aab0"
           }
         },
-        "compiledSHA256": "73263335941522f47609e36fd6c75d2d2305fdb5e4388b01974aa7feda4c63d8"
+        "compiledSHA256": "c94d336f4b023f2ee7c87498217e97b7a5fac14d1a5b5a2355100b9042808429"
       },
       "filteredCapture": {
         "addedSource": "riftlet-filtered-capture.swift",
-        "addedSHA256": "b628ced385eb7cbb63df615bdfb0fa8411c748d60e95641a4b5d3dbc9f25b151",
+        "addedSHA256": "6f9c0cb7ed6c7239caaa2bc51bccc2a4b11097ae4fdc562a2cd466be7f6d5ccb",
         "files": {
           "InteractiveScreenshotController.swift": {
             "patch": "riftlet-filtered-InteractiveScreenshotController.patch",
-            "patchSHA256": "811af498134fa104e7f15be80ff7a8399eb19d0b7fd4d68f3f068bd1e74f1772",
-            "compiledSHA256": "80c60d7bcf42a7118e568b3563717820db878939ab9e047465056cd06d176995"
+            "patchSHA256": "8d2db577479f03d24827763fc160fa638cbd759bead521f648df7560848addcb",
+            "compiledSHA256": "487bffad9deeeb9d8fee506ad2583a1e8241ae228f16cdcd457ffa9870931275"
           },
           "InteractiveScreenshotSystemCapture.swift": {
             "patch": "riftlet-filtered-InteractiveScreenshotSystemCapture.patch",
@@ -355,11 +360,11 @@
             "compiledSHA256": "83ced5a5e1e4a002e8b9549a425dd02c5d1f9c941eb6dfe7a79351e5b9289e92"
           }
         },
-        "compiledSHA256": "965c2d71b44abad3c1dc097ee972c86ceb03004fd3d85a1c0799dd65175ff32c"
+        "compiledSHA256": "b7bef61472264c094f69fa984a5e713ce5449535a29ae5b0b04c163a4c7c2df4"
       },
       "warehouseCore": {
-        "patchSHA256": "408b4e24aeddbae93cbf2d553c819a618a8bd1e03225f4064fd1b13ce4ac637e",
-        "compiledSHA256": "6e6a674785c2f221514027f5f665288157273a5cfa23d2847cf60368cac14d0d"
+        "patchSHA256": "bb0e1b51c6d0daac74bfbdc8e2fef1b575974c7379af14dab55bc46fe26aecc3",
+        "compiledSHA256": "f93e3398fdd90435108ad1b0c404c1904e522a897eda7ead52763ea56cbae201"
       }
     }
   }

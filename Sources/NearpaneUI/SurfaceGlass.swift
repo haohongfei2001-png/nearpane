@@ -99,7 +99,7 @@ struct SurfaceCardGeometry {
         switch moduleID {
         case BuiltinCatalog.voice: 20
         case BuiltinCatalog.lyrics: 18
-        case BuiltinCatalog.memo: 14
+        case BuiltinCatalog.memo, BuiltinCatalog.tasks: 14
         case BuiltinCatalog.clock: 12
         default: 16
         }

@@ -270,7 +270,7 @@ private struct ToolPresentation: Equatable {
             enabledModuleIDs: enabled, pinnedCount: host.registry.pinnedModules.count,
             expandedSample: host.registry.expandedID != nil,
             voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount,
-            trayFeedbackHeight: domains.trayFeedbackHeight, lyricsHeight: domains.lyricsHeight,
+            trayFeedbackHeight: domains.trayFeedbackHeight, fileRows: domains.fileRows, fileFeedbackHeight: domains.fileFeedbackHeight, lyricsHeight: domains.lyricsHeight,
             notesHeight: showsNotebook ? domains.notebook.sidebarHeight(width: noteWidth) : 44,
             notesMinimumHeight: showsNotebook ? domains.notebook.sidebarMinimumHeight : 80,
             voiceMinimumHeight: domains.voiceMinimumHeight, usage: domains.sidebarUsage)
@@ -441,10 +441,12 @@ private struct FullscreenToolPanelView: View {
 
     private func openControl(_ tool: FullscreenToolKind) -> some View {
         let identity: (String, String) = switch tool {
-        case .capture: ("camera", "截图与文件板")
+        case .capture: ("camera", "截图板")
         case .lyrics: ("music.note", "音乐板")
         case .voice: ("waveform", "语音板")
-        case .notes: ("square.and.pencil", "随手记")
+        case .notes: ("square.and.pencil", "记事本")
+        case .tasks: ("checklist", "待办板")
+        case .files: ("doc.on.doc", "文件板")
         case .clock: ("clock", "时钟")
         case .workspace: ("rectangle.stack", "工具板")
         }

@@ -600,7 +600,7 @@ import NearpaneCore
         let paired = canDispatch ? feed?.pairedDisplays ?? [] : []
         let pickers = feed?.splitPickerDisplays ?? []
         let lyricsActive = (domains?.lyricsHeight ?? 0) > 0 && prefs.contains { $0.id == BuiltinCatalog.lyrics && $0.enabled }
-        let auxiliaryTools = prefs.contains { $0.enabled && ($0.id == BuiltinCatalog.memo || $0.id == BuiltinCatalog.clock) }
+        let auxiliaryTools = prefs.contains { $0.enabled && [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks, BuiltinCatalog.clock].contains($0.id) }
             || !host.registry.pinnedModules.isEmpty
         let ordinary = coordinator.resolve(
             screens: screens, preferred: host.configuration.preferredDisplayID,

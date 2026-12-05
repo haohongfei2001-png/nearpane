@@ -1,0 +1,71 @@
+--- a/ChromeAppleEventsExecutor.swift
++++ b/ChromeAppleEventsExecutor.swift
+@@ -162,2 +162,2 @@
+-        owner: PreClickPreparationOwner?) async throws -> PreparedDestination {
+-        guard process.isSignedBrowser(), foregroundMatches(process) else { throw WebAdapterError.invalidTarget }
++        owner: PreClickPreparationOwner?, selectedRoute: ChromeClickRoute? = nil) async throws -> PreparedDestination {
++        guard process.isSignedBrowser(), selectedRoute != nil || foregroundMatches(process) else { throw WebAdapterError.invalidTarget }
+@@ -167 +167,2 @@
+-        let bridge = ChromePIDEvents(pid: process.pid, trace: trace, requestID: requestID, clickDeadline: deadline)
++        let bridge = ChromePIDEvents(pid: process.pid, trace: trace, requestID: requestID,
++            clickDeadline: selectedRoute == nil ? deadline : nil)
+@@ -169 +170,8 @@
+-        if let qaOriginalTab {
++        if let selectedRoute {
++            let selected = try bridge.activeIdentity(check: "user_click_target")
++            guard selected.window == selectedRoute.window, selected.tab == selectedRoute.tab,
++                  try ChromeClickRoute.chatGPT(window: selected.window, tab: selected.tab,
++                    url: bridge.url(window: selected.window, tab: selected.tab)) == selectedRoute
++            else { throw WebAdapterError.nativeSelectionChanged }
++            route = selectedRoute
++        } else if let qaOriginalTab {
+@@ -187,3 +195,11 @@
+-        let reply = try bridge.enqueueWitness(deadline.guardExecution(of: binding), route: route, deadline: deadline)
+-        guard try reply.boundWithinClick(before: deadline.confirmation), foregroundMatches(process) else {
+-            throw WebAdapterError.nativeSelectionChanged
++        if selectedRoute != nil {
++            // The physical click already selected this exact native window/tab.
++            // A cold browser or a refreshed editor may prepare now; a missing
++            // hover-time lease is not a reason to reject the user's action.
++            guard try bridge.execute(binding, window: route.window, tab: route.tab) == "bound"
++            else { throw WebAdapterError.nativeSelectionChanged }
++        } else {
++            let reply = try bridge.enqueueWitness(deadline.guardExecution(of: binding), route: route, deadline: deadline)
++            guard try reply.boundWithinClick(before: deadline.confirmation), foregroundMatches(process) else {
++                throw WebAdapterError.nativeSelectionChanged
++            }
+@@ -231,0 +248,30 @@
++    }
++
++    /// Freeze the native destination at this user action, then prepare its
++    /// current editor asynchronously. Never selects another tab after a wait.
++    public func targetForUserClick(program: WebPageProgram, process: ChromeProcessIdentity,
++                                   eventUptime: TimeInterval) throws -> Task<TargetLease, Error> {
++        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
++        guard process.isCurrent(), process.isSignedBrowser(),
++              front == process.pid || front == ProcessInfo.processInfo.processIdentifier,
++              !stoppingForExit else { throw WebAdapterError.browserNotFrontmost }
++        let bridge = ChromePIDEvents(pid: process.pid, trace: trace, requestID: UUID().uuidString)
++        let selected = try bridge.activeIdentity(check: "user_click_freeze")
++        let route = try ChromeClickRoute.chatGPT(window: selected.window, tab: selected.tab,
++            url: bridge.url(window: selected.window, tab: selected.tab))
++        return Task { [self] in
++            try Task.checkCancellation()
++            // The click already selected this native destination. Preparing it
++            // does not need to move application focus or wait for activation.
++            let original = try await Self.prepareOne(process: process, program: program, relays: relays,
++                trace: trace, qaOriginalTab: qaOriginalTab, owner: preparationOwner, selectedRoute: route)
++            if Task.isCancelled || stoppingForExit {
++                release(original, program: program)
++                throw CancellationError()
++            }
++            let target = original.target
++            if let world = original.world { edgeWorlds.store(world, for: target.stableKey) }
++            relays.bind(original.relay, to: target)
++            routes.store(original.native, for: target.stableKey)
++            return target
++        }
+@@ -437 +483,2 @@
+-                                guard Self.foregroundMatches(identity) else { throw WebAdapterError.nativeSelectionChanged }
++                                // A bound click can finish while our sidebar owns focus.
++                                // The original native window/tab and page still must match.

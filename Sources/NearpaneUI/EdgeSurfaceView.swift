@@ -55,7 +55,7 @@ public struct EdgeSurfaceView: View {
                 expanded: host.registry.expandedID != nil, settings: settings, content: display?.content ?? .full,
                 voiceEnabled: enabled(BuiltinCatalog.voice), trayEnabled: enabled(BuiltinCatalog.screenshots),
                 referenceHeight: display?.referenceHeight, voiceCompact: modules?.voiceCompact ?? false,
-                trayRows: modules?.trayRowCount ?? 1, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
+                trayRows: modules?.trayRowCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
                 lyricsHeight: modules?.lyricsHeight ?? 0,
                 notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
                 toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
@@ -146,6 +146,18 @@ public struct EdgeSurfaceView: View {
                         Button("截图设置…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, nil) }
                     }
                     .place(in: layout.screenshots).id(BuiltinCatalog.screenshots)
+            }
+            #if canImport(NearpaneTray)
+            if let files = modules?.fileTray, let rect = layout.additionalTools[BuiltinCatalog.files] {
+                FileTraySurface(files, settings: settings)
+                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.files)
+                    .place(in: rect).id(BuiltinCatalog.files)
+            }
+            #endif
+            if let rect = layout.additionalTools[BuiltinCatalog.tasks], let notebook = modules?.notebook {
+                TaskBoardCard(notebook: notebook)
+                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.tasks)
+                    .place(in: rect).id(BuiltinCatalog.tasks)
             }
             #if canImport(NearpaneLyricsModule)
             if let lyrics = modules?.lyrics, let rect = layout.additionalTools[BuiltinCatalog.lyrics] {

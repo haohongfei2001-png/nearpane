@@ -43,6 +43,15 @@ import Testing
         #expect(textView.isEditable && textView.isSelectable)
         #expect(notebook.record(note)?.body == "")
         #expect(!notebook.isUsingBoard)
+        hosting.layoutSubtreeIfNeeded()
+        let scroll = try #require(textView.enclosingScrollView)
+        scroll.layoutSubtreeIfNeeded()
+        #expect(textView.minSize.height == scroll.contentSize.height)
+        let paper = scroll.contentView
+        let lowPoint = NSPoint(x: paper.bounds.midX,
+            y: paper.isFlipped ? paper.bounds.maxY - 12 : paper.bounds.minY + 12)
+        let hit = paper.hitTest(paper.convert(lowPoint, to: paper.superview))
+        #expect(hit === textView)
 
         window.makeFirstResponder(textView)
         #expect(!notebook.isUsingBoard)
@@ -65,10 +74,46 @@ import Testing
         let nextParagraph = try #require(notebook.appendTextBlock())
         #expect(notebook.updateRecord(nextParagraph, body: "待办之后继续写，不创建新笔记。"))
         let originalOrder = try #require(notebook.days.last?.blocks.map(\.id))
-        #expect(originalOrder == [note, task, nextParagraph])
+        #expect(originalOrder == [note, nextParagraph])
+        #expect(notebook.taskRecords.map(\.id) == [task])
         #expect(notebook.setCompleted(task, completed: true))
         #expect(notebook.days.last?.blocks.map(\.id) == originalOrder)
         #expect(Set(notebook.search("继续写").map { $0.block.id }) == Set([note, nextParagraph]))
+        let continuous = try #require(notebook.record(note)?.body) + "\n" +
+            (try #require(notebook.record(nextParagraph)?.body))
+        let refreshDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while textView.string != continuous && ContinuousClock.now < refreshDeadline {
+            hosting.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(textView.string == continuous)
+        func editors(in view: NSView) -> [NSTextView] {
+            (view as? NSTextView).map { [$0] } ?? view.subviews.flatMap { editors(in: $0) }
+        }
+        #expect(editors(in: hosting).count == 1)
+
+        // Select and copy across the former internal editor boundary using the
+        // actual NSTextView, without replacing the user's system pasteboard.
+        let boundary = ((try #require(notebook.record(note)?.body)) as NSString).length
+        let selection = NSRange(location: boundary - 2, length: 5)
+        textView.setSelectedRange(selection)
+        #expect(textView.selectedRange() == selection)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        // Use AppKit's public copy entry point and the types offered by the
+        // actual selection. The singular type overload is an override hook
+        // called by this method, not the entry point for initiating a copy.
+        #expect(textView.writeSelection(to: pasteboard, types: textView.writablePasteboardTypes))
+        #expect(pasteboard.string(forType: .string) == (continuous as NSString).substring(with: selection))
+        let replacement = "跨段🧪"
+        let merged = (continuous as NSString).replacingCharacters(in: selection, with: replacement)
+        let firstBodyAfterEdit = (continuous as NSString).substring(to: selection.location) + replacement
+        let secondBodyAfterEdit = (continuous as NSString).substring(from: NSMaxRange(selection))
+        textView.insertText(replacement, replacementRange: selection)
+        #expect(textView.string == merged && notebook.continuousText == merged)
+        #expect(notebook.notebookRecords.map(\.id) == originalOrder)
+        #expect(notebook.record(task)?.isCompleted == true)
+        #expect(SidebarNotebook(directory: root).continuousText == merged)
         #expect(window.isVisible)
         let module = NotebookModule { notebook.finishBoardUse() }
         module.suspend()
@@ -77,7 +122,64 @@ import Testing
         #expect(!notebook.isUsingBoard)
         try module.resume()
         #expect(!notebook.isUsingBoard)
-        #expect(notebook.record(note)?.body == "第一段中文内容。\n第二段继续写。中")
+        #expect(notebook.record(note)?.body == firstBodyAfterEdit)
+        #expect(notebook.record(nextParagraph)?.body == secondBodyAfterEdit)
+        #expect(notebook.continuousText == merged)
+    }
+
+    @Test func taskBoardEditingAndModuleStopsKeepUsageIndependentFromNotebook() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-board-usage-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let notebook = modules.notebook
+        let task = try #require(notebook.appendTaskBlock(body: "独立待办"))
+        let taskFactory = try #require(modules.factories[BuiltinCatalog.tasks])
+        let memoFactory = try #require(modules.factories[BuiltinCatalog.memo])
+        let taskModule = taskFactory(), memoModule = memoFactory()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 230),
+            styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let hosting = NSHostingView(rootView: TaskBoardCard(notebook: notebook).frame(width: 260, height: 230))
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        func editor(in view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView,
+               text.accessibilityIdentifier() == "task-board-editor-" + task.uuidString { return text }
+            return view.subviews.lazy.compactMap { editor(in: $0) }.first
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while editor(in: hosting) == nil && ContinuousClock.now < deadline {
+            hosting.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let textView = try #require(editor(in: hosting))
+        #expect(!notebook.isUsingTasksBoard && !notebook.isUsingBoard)
+        window.makeFirstResponder(textView)
+        #expect(!notebook.isUsingTasksBoard && !notebook.isUsingBoard)
+        textView.insertText("继续处理", replacementRange: NSRange(location: (textView.string as NSString).length, length: 0))
+        #expect(notebook.record(task)?.body == "独立待办继续处理")
+        #expect(notebook.isUsingTasksBoard && !notebook.isUsingBoard)
+        #expect(modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
+        #expect(!modules.sidebarUsage.activeTools.contains(BuiltinCatalog.memo))
+
+        notebook.markBoardInUse()
+        memoModule.suspend()
+        #expect(notebook.isUsingBoard && notebook.isUsingTasksBoard)
+        memoModule.stop()
+        #expect(!notebook.isUsingBoard && notebook.isUsingTasksBoard)
+        taskModule.suspend()
+        #expect(modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
+        taskModule.stop()
+        #expect(!notebook.isUsingTasksBoard)
+        #expect(!modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
+        try taskModule.resume()
+        #expect(!notebook.isUsingTasksBoard)
+        #expect(SidebarNotebook(directory: root).record(task)?.body == "独立待办继续处理")
     }
 
     @Test func mainReaderUsesTheSameTimelineWithSearchAndDateNavigation() async throws {
@@ -105,8 +207,9 @@ import Testing
         // verify the actual navigation actions through the same live document model.
         #expect(window.isVisible && hosting.frame.width == 900)
         #expect(notebook.days.last?.dateKey == currentKey(Date()))
-        #expect(notebook.search("全文搜索").map { $0.block.id } == [task])
-        #expect(notebook.days.last?.blocks.map(\.id) == [first, task, tail])
+        #expect(notebook.search("全文搜索").isEmpty)
+        #expect(notebook.taskRecords.map(\.id) == [task])
+        #expect(notebook.days.last?.blocks.map(\.id) == [first, tail])
     }
 
     @Test func sideBoardUsesInternalScrollingInsteadOfShrinkingTextOrCreatingPreviewCards() throws {
@@ -122,7 +225,7 @@ import Testing
         #expect(expanded >= initial && expanded <= 280)
         for index in 0..<30 { _ = notebook.appendTaskBlock(body: "连续时间轴事项 \(index)") }
         #expect(notebook.sidebarHeight(width: 240) == 280)
-        #expect(notebook.days.last?.blocks.count == 31)
+        #expect(notebook.days.last?.blocks.count == 1)
     }
 
     @Test func calculationAndVocabularyRemainInTheSameDurableNotebookEnvelope() throws {
@@ -138,7 +241,7 @@ import Testing
         #expect(reopened.contents.words.first?.source == "idea")
         let data = try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.json"))
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(object["schemaVersion"] as? Int == 3)
+        #expect(object["schemaVersion"] as? Int == 4)
         #expect(object["notebookID"] as? String != nil)
         #expect(object["records"] == nil)
         #expect(object["activeRecordID"] == nil)

@@ -17,6 +17,18 @@ struct SidebarUsageAllocationTests {
         #expect(usingBoards.priority(of: BuiltinCatalog.desktop) == 4)
     }
 
+    @Test func independentFileAndTaskActivityDoesNotActivateTheScreenshotOrNotebookBoards() {
+        let fileContent = SidebarUsageState(fileHasContent: true)
+        #expect(fileContent.priority(of: BuiltinCatalog.files) == 2)
+        #expect(fileContent.priority(of: BuiltinCatalog.screenshots) == 5)
+        #expect(SidebarUsageState(fileInUse: true).priority(of: BuiltinCatalog.files) == 3)
+        #expect(usingBoards.priority(of: BuiltinCatalog.files) == 5)
+        let editingTask = SidebarUsageState(activeTools: [BuiltinCatalog.tasks])
+        #expect(editingTask.priority(of: BuiltinCatalog.tasks) == 3)
+        #expect(editingTask.priority(of: BuiltinCatalog.memo) == 5)
+        #expect(editingTask.priority(of: BuiltinCatalog.files) == 5)
+    }
+
     @Test(arguments: SurfaceEdge.allCases)
     func workingVoiceKeepsNormalExtentAsSpacesGrowAndDisappear(edge: SurfaceEdge) {
         for count in [0, 1, 3, 8, 3, 0] {
@@ -54,7 +66,7 @@ struct SidebarUsageAllocationTests {
         #expect(tiny.contentHeight > 500) // accessible outer scroll, no shrinking controls
     }
 
-    @Test func idleVoiceYieldsBeforeSpacesButAnExplicitTodoExpansionKeepsItsMinimum() {
+    @Test func idleVoiceYieldsBeforeSpacesButAnActiveNotebookKeepsItsMinimum() {
         let usage = SidebarUsageState(trayHasContent: true, activeTools: [BuiltinCatalog.memo])
         let value = LayoutComposer.compose(width: 240, height: 650, pinnedCount: 0, expanded: false,
             trayRows: 2, notesHeight: 240, notesMinimumHeight: 144,

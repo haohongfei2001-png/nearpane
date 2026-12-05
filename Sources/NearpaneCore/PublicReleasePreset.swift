@@ -1,14 +1,14 @@
 import Foundation
 
 /// Signed product boundary. Downloadable modules and embedded Host modules are
-/// intentionally separate: the notebook ships inside Nearpane, never as a package.
+/// intentionally separate: notebook, file and task boards ship inside Nearpane.
 public enum PublicReleasePreset {
     public static let teamID = "ZB9D4T66QB"
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
 
     // The release tooling reads the same reviewed literals when freezing a candidate.
-    static let currentVersion = "0.0.4"
-    static let currentBuild = 120
+    static let currentVersion = "0.0.5"
+    static let currentBuild = 122
     public static let r4Build = 121
     public static let r4Version = "0.1.0"
 
@@ -39,7 +39,7 @@ public enum PublicReleasePreset {
         return ids
     }
     static func hostModuleIDs(for build: Int) -> Set<String> {
-        moduleIDs(for: build).union([BuiltinCatalog.memo])
+        moduleIDs(for: build).union([BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks])
     }
     /// Only independently downloaded modules belong in the signed module catalog.
     public static var moduleIDs: Set<String> { moduleIDs(for: build) }

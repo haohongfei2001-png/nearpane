@@ -21,12 +21,15 @@ import Testing
     func freshProfileStartsEmbeddedNotebookAndPreinstalledMusicOnly(_ workspaceRequested: Bool) async {
         let store = MemoryConfigurationStore()
         let music = PublicPresetModule(), tray = PublicPresetModule(), notebook = PublicPresetModule()
+        let files = PublicPresetModule(), tasks = PublicPresetModule()
         let unreleased = PublicPresetModule()
         var unreleasedFactories = 0
         let host = HostSession(store: store, includeSampleModules: false, coreFactories: [
             BuiltinCatalog.lyrics: { music },
             BuiltinCatalog.screenshots: { tray },
             BuiltinCatalog.memo: { notebook },
+            BuiltinCatalog.files: { files },
+            BuiltinCatalog.tasks: { tasks },
             BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
             BuiltinCatalog.desktop: { unreleasedFactories += 1; return unreleased }
         ], publicRelease: true, independentWorkspace: workspaceRequested,
@@ -34,7 +37,9 @@ import Testing
         await host.start()
         #expect(Set(host.registry.manifests.map(\.id)) == PublicReleasePreset.hostModuleIDs)
         #expect(PublicReleasePreset.moduleIDs == Set([BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]))
+        #expect(Set(host.registry.preferences.filter(\.enabled).map(\.id)) == PublicReleasePreset.initiallyEnabled)
         #expect(music.starts == 1 && tray.starts == 0 && notebook.starts == 1 && unreleasedFactories == 0)
+        #expect(files.starts == 0 && tasks.starts == 0)
         #expect(host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
         host.stop()
         await host.start()
@@ -42,6 +47,7 @@ import Testing
         #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == false)
         #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.memo }?.enabled == true)
         #expect(unreleasedFactories == 0)
+        #expect(files.starts == 0 && tasks.starts == 0)
         host.stop()
     }
 
@@ -49,24 +55,28 @@ import Testing
         let store = MemoryConfigurationStore()
         let music = PublicPresetModule(), tray = PublicPresetModule(), spaces = PublicPresetModule()
         let notebook = PublicPresetModule()
+        let files = PublicPresetModule(), tasks = PublicPresetModule()
         let unreleased = PublicPresetModule()
         var unreleasedFactories = 0
         let host = HostSession(store: store, includeSampleModules: false, coreFactories: [
             BuiltinCatalog.lyrics: { music }, BuiltinCatalog.screenshots: { tray }, BuiltinCatalog.desktop: { spaces },
             BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
-            BuiltinCatalog.memo: { notebook }
+            BuiltinCatalog.memo: { notebook }, BuiltinCatalog.files: { files }, BuiltinCatalog.tasks: { tasks }
         ], independentWorkspace: true)
         await host.start()
-        let approved: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots, BuiltinCatalog.desktop, BuiltinCatalog.memo]
+        let defaults: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots, BuiltinCatalog.desktop, BuiltinCatalog.memo]
+        let registered = defaults.union([BuiltinCatalog.files, BuiltinCatalog.tasks])
         #expect(!host.isPublicRelease)
-        #expect(Set(host.registry.manifests.map(\.id)) == approved)
-        #expect(Set(store.value.modules.filter(\.enabled).map(\.id)) == approved)
+        #expect(Set(host.registry.manifests.map(\.id)) == registered)
+        #expect(Set(store.value.modules.filter(\.enabled).map(\.id)) == defaults)
         #expect(music.starts == 1 && tray.starts == 1 && spaces.starts == 1 && notebook.starts == 1 && unreleasedFactories == 0)
+        #expect(files.starts == 0 && tasks.starts == 0)
         #expect(host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
         host.stop()
         await host.start()
         #expect(music.starts == 1 && tray.starts == 2 && spaces.starts == 2 && notebook.starts == 2 && unreleasedFactories == 0)
         #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == false)
+        #expect(files.starts == 0 && tasks.starts == 0)
         host.stop()
     }
 
@@ -99,19 +109,29 @@ import Testing
         host.stop()
     }
 
-    @Test func installedGateIsCheckedBeforeAnyRuntimeIsConstructed() async {
+    @Test(arguments: [false, true])
+    func installedGateIsCheckedBeforeDownloadableRuntimesAndNeverAppliedToEmbeddedBoards(_ independentWorkspace: Bool) async {
         var available = false
         var constructions = 0
         let music = PublicPresetModule(), notebook = PublicPresetModule()
+        let files = PublicPresetModule(), tasks = PublicPresetModule()
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
             coreFactories: [
                 BuiltinCatalog.lyrics: { constructions += 1; return music },
-                BuiltinCatalog.memo: { notebook }
-            ], publicRelease: true, moduleMayStart: { _ in available })
+                BuiltinCatalog.memo: { notebook }, BuiltinCatalog.files: { files }, BuiltinCatalog.tasks: { tasks }
+            ], publicRelease: !independentWorkspace, independentWorkspace: independentWorkspace,
+            moduleMayStart: { _ in available })
         await host.start()
         #expect(constructions == 0 && music.starts == 0 && notebook.starts == 1)
         #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == true)
         #expect(host.registry.states[BuiltinCatalog.lyrics] == .degraded)
+        #expect(files.starts == 0 && tasks.starts == 0)
+        #expect(host.handle(.setEnabled(BuiltinCatalog.files, true)) == .accepted)
+        #expect(host.handle(.setEnabled(BuiltinCatalog.tasks, true)) == .accepted)
+        #expect(files.starts == 1 && tasks.starts == 1 && notebook.starts == 1 && constructions == 0)
+        #expect(host.handle(.setEnabled(BuiltinCatalog.files, false)) == .accepted)
+        #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.tasks }?.enabled == true)
+        #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.memo }?.enabled == true)
         available = true
         #expect(host.handle(.setEnabled(BuiltinCatalog.lyrics, true)) == .accepted)
         #expect(constructions == 1 && music.starts == 1 && notebook.starts == 1)
@@ -158,10 +178,12 @@ import Testing
     @Test func downloadableAndEmbeddedModulesKeepTheirReleaseBoundaries() {
         let published: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
         let r4 = published.union([BuiltinCatalog.desktop])
+        let embedded: Set<String> = [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks]
         #expect(PublicReleasePreset.moduleIDs(for: 120) == published)
+        #expect(PublicReleasePreset.moduleIDs(for: PublicReleasePreset.currentBuild) == published)
         #expect(PublicReleasePreset.moduleIDs(for: PublicReleasePreset.r4Build) == r4)
-        #expect(PublicReleasePreset.hostModuleIDs(for: 120) == published.union([BuiltinCatalog.memo]))
-        #expect(PublicReleasePreset.hostModuleIDs(for: PublicReleasePreset.r4Build) == r4.union([BuiltinCatalog.memo]))
+        #expect(PublicReleasePreset.hostModuleIDs(for: PublicReleasePreset.currentBuild) == published.union(embedded))
+        #expect(PublicReleasePreset.hostModuleIDs(for: PublicReleasePreset.r4Build) == r4.union(embedded))
         #expect(PublicReleasePreset.initiallyEnabled == [BuiltinCatalog.lyrics, BuiltinCatalog.memo])
     }
 }

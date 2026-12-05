@@ -60,7 +60,6 @@
     entry.textContent="  ·  已附加"+copyKinds[k];
     entry.style.cssText="color:#857bd8;font-size:10px";
     target.append(entry);
-    b.style.opacity=".3";b.style.pointerEvents="none";
     notify(copyKinds[k]+"已加入演示草稿");
   }));
   $("#tray-action").addEventListener("click",()=>document.querySelector("#capture").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"}));

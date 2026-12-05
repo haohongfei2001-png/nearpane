@@ -429,7 +429,9 @@ final class InteractiveScreenshotFilteredCapture: InteractiveScreenshotCapturing
             for reader in job.readers { frames.append(try await reader.value); try job.cancellation.check() }
             try await job.drain.stopAndDrain()
             try job.cancellation.check()
-            guard CGPreflightScreenCaptureAccess() else { throw InteractiveScreenshotError.screenRecordingPermissionRequired }
+            // The framework already delivered the requested pixels. A later
+            // permission observation must not turn that completed capture into
+            // a false failure; cancellation still governs final admission.
             let token = job.cancellation
             let storage = Task.detached(priority: .userInitiated) {
                 try token.check()

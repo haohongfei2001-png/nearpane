@@ -7,8 +7,8 @@
     <key>CFBundleName</key><string>Nearpane</string>
     <key>CFBundleIconFile</key><string>Nearpane.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.0.4</string>
-    <key>CFBundleVersion</key><string>120</string>
+    <key>CFBundleShortVersionString</key><string>0.0.5</string>
+    <key>CFBundleVersion</key><string>122</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NearpaneNativeAcceptanceSchema</key><integer>2</integer>
     <key>NSMicrophoneUsageDescription</key><string>按下语音板的收音按钮后，Nearpane 使用麦克风将你的讲话转为文字。</string>

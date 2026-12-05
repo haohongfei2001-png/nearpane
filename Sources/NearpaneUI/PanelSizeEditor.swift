@@ -180,7 +180,7 @@ struct PanelSizeEditor: View {
 
     init(settings: DisplaySettings, screen: ScreenGeometry, edge: SurfaceEdge, primary: Bool, content: PanelContent,
          voice: Bool, tray: Bool, toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
-         voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, pinnedCount: Int = 0,
+         voiceCompact: Bool = false, trayRows: Int = 0, lyricsHeight: Double = 0, pinnedCount: Int = 0,
          apply: @escaping (PanelSizeDraft) -> Void) {
         self.settings = settings
         self.screen = screen

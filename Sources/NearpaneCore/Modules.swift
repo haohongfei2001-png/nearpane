@@ -31,21 +31,24 @@ public enum BuiltinCatalog {
     public static let voice = "com.holdsnow.nearpane.saytile"
     public static let screenshots = "com.holdsnow.nearpane.riftlet"
     public static let desktop = "com.holdsnow.nearpane.desktop"
-    /// The unified Notes module retains the original memo identity so saved placement stays meaningful.
+    public static let files = "com.holdsnow.nearpane.files"
+    /// Keep the existing notebook identity and every saved placement preference.
     public static let memo = "com.holdsnow.nearpane.memo"
-    /// Migration and old deep links only; no separate task runtime is registered.
+    /// Tasks have their own lifecycle, placement and content destination.
     public static let tasks = "com.holdsnow.nearpane.tasks"
     public static let lyrics = "com.holdsnow.nearpane.lyrictile"
     /// Non-Spaces content that can also participate in the primary tool surface.
-    public static let sidebarTools = [voice, screenshots, lyrics, memo, clock]
+    public static let sidebarTools = [voice, screenshots, files, lyrics, memo, tasks, clock]
     public static let notes = "com.holdsnow.nearpane.notes-sample"
     public static let clock = "com.holdsnow.nearpane.clock-sample"
     public static let calendar = "com.holdsnow.nearpane.calendar-sample"
     public static let manifests: [ModuleManifest] = [
         .init(id: voice, name: "Saytile", symbol: "mic", kind: .core, actions: [:]),
-        .init(id: screenshots, name: "Riftlet", symbol: "photo", kind: .core, actions: [:]),
+        .init(id: screenshots, name: "截图板", symbol: "photo", kind: .core, actions: [:]),
+        .init(id: files, name: "文件板", symbol: "doc.on.doc", actions: [:]),
         .init(id: lyrics, name: "LyricTile", symbol: "music.note", actions: [:]),
-        .init(id: memo, name: "随手记", symbol: "note.text", actions: [:]),
+        .init(id: memo, name: "记事本", symbol: "note.text", actions: [:]),
+        .init(id: tasks, name: "待办板", symbol: "checklist", actions: [:]),
         .init(id: clock, name: "时钟", symbol: "clock"),
         .init(id: desktop, name: "Spaces", symbol: "rectangle.on.rectangle", kind: .core, actions: [:]),
         .init(id: notes, name: "Notes sample", symbol: "note.text"),

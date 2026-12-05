@@ -1,15 +1,17 @@
 import Foundation
 
 public enum FullscreenToolKind: String, CaseIterable, Sendable {
-    case workspace, voice, capture, lyrics, notes, clock
+    case workspace, voice, capture, files, lyrics, notes, tasks, clock
 
     public var moduleID: String? {
         switch self {
         case .workspace: nil
         case .voice: BuiltinCatalog.voice
         case .capture: BuiltinCatalog.screenshots
+        case .files: BuiltinCatalog.files
         case .lyrics: BuiltinCatalog.lyrics
         case .notes: BuiltinCatalog.memo
+        case .tasks: BuiltinCatalog.tasks
         case .clock: BuiltinCatalog.clock
         }
     }
@@ -84,7 +86,8 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
 
     public init?(on screen: ScreenGeometry, settings: DisplaySettings, enabledModuleIDs: [String],
                  pinnedCount: Int = 0, expandedSample: Bool = false,
-                 voiceCompact: Bool = false, trayRows: Int = 1, trayFeedbackHeight: Double = 0, lyricsHeight: Double = 0, notesHeight: Double = 128,
+                 voiceCompact: Bool = false, trayRows: Int = 0, trayFeedbackHeight: Double = 0, fileRows: Int = 0, fileFeedbackHeight: Double = 0,
+                 lyricsHeight: Double = 0, notesHeight: Double = 128,
                  notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                  usage: SidebarUsageState = .init()) {
         guard screen.visibleFrame.geometry.isValid else { return nil }
@@ -104,7 +107,7 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                 pinnedCount: pinnedCount, expanded: expandedSample, settings: settings, content: .toolsOnly,
                 voiceEnabled: order.contains(BuiltinCatalog.voice), trayEnabled: order.contains(BuiltinCatalog.screenshots),
                 referenceHeight: screen.visibleFrame.height, voiceCompact: voiceCompact,
-                trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
+                trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows, fileFeedbackHeight: fileFeedbackHeight, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
                 notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: order,
                 edge: edge, spaceCount: 0, usage: usage)
         }

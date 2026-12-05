@@ -12,8 +12,9 @@ struct TrayBoardViewport {
 
     init(size: CGSize, naturalRows: Int, horizontal: Bool, settings: DisplaySettings) {
         let rows = min(2, max(1, naturalRows))
+        let naturalHeight: CGFloat = naturalRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight : (rows > 1 ? 144 : 76)
         let natural = CGSize(width: horizontal ? max(216, size.width) : max(1, size.width),
-                             height: horizontal ? max(1, size.height) : (rows > 1 ? 144 : WorkbenchVisualPolicy.emptyTrayHeight))
+                             height: horizontal ? max(1, size.height) : naturalHeight)
         naturalSize = natural
         padding = settings.points(.trayPadding, in: natural.width)
         columnGap = settings.points(.columnGap, in: natural.width)

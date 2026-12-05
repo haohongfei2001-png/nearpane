@@ -13,7 +13,6 @@ public struct TraySurface: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var displayScale
-    @ViewState private var receivingFiles = false
     @Namespace private var morph
     let settings: DisplaySettings
     public init(_ module: TrayModule, left: Bool) { self.init(module,left:left,settings:.init()) }
@@ -24,16 +23,16 @@ public struct TraySurface: View {
     public var body: some View {
         GeometryReader { outer in
             let message = module.boardFeedback
-            let feedbackHeight = CGFloat(module.feedbackHeight)
-            let viewport = CGSize(width: outer.size.width, height: max(0, outer.size.height - feedbackHeight))
+            let viewport = outer.size
             let board = TrayBoardViewport(size: viewport, naturalRows: module.rowCount,
                                           horizontal: horizontal, settings: settings)
             let pad = board.padding
             let slots = module.slots
             let width = TrayLayout.warehouseCellWidth(viewport: board.naturalSize.width, padding: pad,
                                                       gap: board.columnGap, displayScale: displayScale)
+            // Pressure changes the clip, never the normal thumbnail or cancel targets.
             let cell = CGSize(width: width, height: board.cell.height)
-            let entryHeight: CGFloat? = module.hasCompactLatestRow ? (width < 80 ? 57 : 40) : nil
+            let entryHeight: CGFloat? = module.latestSlots == [.camera] ? (width < 80 ? 57 : 40) : nil
             VStack(spacing: 0) {
                 TrayWarehouseScroll(module: module, slots: slots, viewport: viewport, cell: cell,
                                     columnGap: board.columnGap, rowGap: board.rowGap, padding: pad,
@@ -42,26 +41,21 @@ public struct TraySurface: View {
                     AnyView(slotView(slot, cell: itemSize, unit: board.naturalSize.width / 246))
                 }
                 .frame(width: viewport.width, height: viewport.height)
-                if let message {
-                    Text(message).font(.caption2).lineLimit(2, reservesSpace: true).help(message)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, pad).padding(.vertical, 6)
-                        .frame(width: outer.size.width, height: feedbackHeight, alignment: .topLeading)
-                        .accessibilityIdentifier("tray-action-feedback")
-                }
             }
             .contentShape(Rectangle())
             .background { TrayCaptureWindowLevel(active: module.captureSessionActive) }
             .onHover { inside in if inside { module.prepareAttachments() } }
-            .overlay {
-                if receivingFiles {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(.primary.opacity(contrast == .increased ? 0.75 : 0.38), lineWidth: 1.5)
-                        .padding(1).allowsHitTesting(false).accessibilityHidden(true)
+            .overlay(alignment: .topTrailing) {
+                if message != nil {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                        .padding(2).allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
-            .onDrop(of: [.fileURL], isTargeted: $receivingFiles) { module.importDroppedFiles($0) }
-            .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘，可拖入文件")
+            .help(message ?? "")
+            .accessibilityElement(children: .contain).accessibilityLabel("截图板")
+            .accessibilityHint(message ?? "")
             .accessibilityIdentifier("tray-content")
             .onExitCommand { module.collapseMenu() }
         }
@@ -493,10 +487,8 @@ struct ThumbnailHit: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             abort()
             downPoint = convert(event.locationInWindow, from: nil)
-            guard let row, let module, !module.localOnly, let window,
-                  module.pointer.begin(assetID: row.id, screenPoint: window.convertPoint(toScreen: event.locationInWindow),
-                    timestamp: event.timestamp, clickCount: event.clickCount, doubleClickInterval: NSEvent.doubleClickInterval,
-                    acceptsSelection: true) else { return }
+            guard let row, let module, !module.localOnly,
+                  module.pointer.begin(assetID: row.id) else { return }
             held = module.beginPress(row, eventUptime: event.timestamp)
             if held == nil { module.pointer.cancel() }
         }

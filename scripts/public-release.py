@@ -948,7 +948,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         "CFBundleShortVersionString": VERSION, "CFBundleVersion": str(BUILD), "LSMinimumSystemVersion": "26.0",
         "LSMultipleInstancesProhibited": True, "NearpaneReleasePreset": VERSION,
         "NearpaneSourceRevision": revision, "NearpaneSourceState": state,
-        "NSAppleEventsUsageDescription": "音乐板在你连接播放器时读取歌曲和播放状态，并执行你选择的播放控制。截图与文件板在你点击附加时访问浏览器草稿，不发送消息。"})
+        "NSAppleEventsUsageDescription": "音乐板在你连接播放器时读取歌曲和播放状态，并执行你选择的播放控制。截图板在你点击附加时访问浏览器草稿，不发送消息。"})
     # A development build must already contain the reviewed production channel;
     # packaging validates it instead of silently repairing a different feed/key.
     signing.gate.update_runtime.validate_configuration(metadata)

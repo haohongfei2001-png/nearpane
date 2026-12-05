@@ -71,12 +71,16 @@ public final class HostSession {
         // without claiming a public installation or changing its module trust.
         let allowedModules: Set<String>? = publicRelease ? PublicReleasePreset.hostModuleIDs :
             (independentWorkspace ? PublicReleasePreset.hostModuleIDs(for: PublicReleasePreset.r4Build) : nil)
+        // Keep the Workspace's existing four-module preset. Newly registered
+        // embedded boards remain opt-in, just as they do in the public product.
+        let workspaceDefaults = PublicReleasePreset.moduleIDs(for: PublicReleasePreset.r4Build).union([BuiltinCatalog.memo])
         let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics,
-            defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : allowedModules,
+            defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : (independentWorkspace ? workspaceDefaults : nil),
             mayStart: { id in
-                // The notebook is embedded in the Host, including its ordinary
-                // Workspace, and is not a downloadable signed module package.
-                ((publicRelease || independentWorkspace) && id == BuiltinCatalog.memo) || moduleMayStart(id)
+                // Embedded boards never pass through the downloadable-module
+                // installation/signature gate, including in the Workspace.
+                ((publicRelease || independentWorkspace) &&
+                    [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks].contains(id)) || moduleMayStart(id)
             })
         let permissions = MockPermissionBroker()
         self.diagnostics = diagnostics; self.bus = bus; self.registry = registry; self.permissions = permissions

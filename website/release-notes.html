@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="随手记正式加入 Nearpane：一本按日期连续书写的记事本，与音乐板、截图与文件板共享同一个桌面。"><title>Nearpane 0.0.4 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg?v=20261205" type="image/svg+xml" sizes="any"><link rel="icon" href="assets/favicon.png" type="image/png" sizes="64x64"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180"><meta name="application-name" content="Nearpane"><link rel="stylesheet" href="assets/styles.css">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="查看 Nearpane 当前正式版本、下载与实测兼容范围，以及 0.0.5 正在完善的独立模块与纯书写设计。"><title>Nearpane 0.0.4 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg?v=20261205" type="image/svg+xml" sizes="any"><link rel="icon" href="assets/favicon.png" type="image/png" sizes="64x64"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180"><meta name="application-name" content="Nearpane"><link rel="stylesheet" href="assets/styles.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nearpane">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="Nearpane 0.0.4 — Nearpane">
-<meta property="og:description" content="随手记正式加入 Nearpane：一本按日期连续书写的记事本，与音乐板、截图与文件板共享同一个桌面。">
+<meta property="og:description" content="查看 Nearpane 当前正式版本、下载与实测兼容范围，以及 0.0.5 正在完善的独立模块与纯书写设计。">
 <meta property="og:url" content="https://nearpane.com/release-notes.html">
 <meta property="og:image" content="https://nearpane.com/assets/brand/nearpane-social.png">
 <meta property="og:image:width" content="1200">
@@ -13,32 +13,37 @@
 <meta property="og:image:alt" content="Nearpane 蓝色图形、App 图标与字标">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Nearpane 0.0.4 — Nearpane">
-<meta name="twitter:description" content="随手记正式加入 Nearpane：一本按日期连续书写的记事本，与音乐板、截图与文件板共享同一个桌面。">
+<meta name="twitter:description" content="查看 Nearpane 当前正式版本、下载与实测兼容范围，以及 0.0.5 正在完善的独立模块与纯书写设计。">
 <meta name="twitter:image" content="https://nearpane.com/assets/brand/nearpane-social.png">
 <meta name="twitter:image:alt" content="Nearpane 蓝色图形、App 图标与字标">
 </head>
 <body class="document-page"><a class="skip" href="#main">跳转至主要内容</a>
 <header class="document-header"><div class="header-inner"><a class="wordmark" href="./" aria-label="Nearpane 首页"><img src="assets/brand/nearpane-logo.png" alt="" width="736" height="112"></a><nav class="document-nav" aria-label="网站导航"><a href="./#music">音乐板</a><a href="help.html">帮助</a><a href="release-notes.html">发行状态</a></nav></div></header>
-<main class="document-main" id="main"><p class="kicker">NEARPANE / 连续记事本</p><h1>Nearpane 0.0.4</h1><p class="document-lead">一本本子，一直写下去。随手记与熟悉的音乐板、截图与文件板一起留在屏幕一侧。</p><div class="document-body">
+<main class="document-main" id="main"><p class="kicker">NEARPANE / 连续记事本</p><h1>Nearpane 0.0.4</h1><p class="document-lead">当前正式下载为 0.0.4（120）。0.0.5 的截图体验、独立模块与纯书写界面正在完善。</p><div class="document-body">
 <div class="document-notice"><p><strong data-release-status>下载状态暂未载入</strong></p><p data-hold-only>若下载信息未显示，请稍后刷新页面；历史正式版本见本页下方。</p><p data-release-only hidden>当前下载版本的发布日期：<span data-release-date></span>。安装包、校验信息与实测兼容范围见下方。</p></div>
 <div class="release-download"><a class="button button-dark" href="https://github.com/haohongfei2001-png/nearpane" data-download-link><span data-download-label>查看开发进展</span><span aria-hidden="true">↗</span></a><a href="help.html">安装与首次使用帮助</a></div>
 <div class="release-integrity" data-release-only hidden><p><strong data-release-filename></strong> · <span data-release-bytes></span></p><p>SHA-256 <code data-release-sha256></code></p><p>构建号 <span data-release-build></span> · 源码 <code data-release-source></code></p><p><a href="https://github.com/haohongfei2001-png/nearpane" data-release-url>打开本产品的正式 GitHub Release ↗</a></p></div>
-<h2 id="included">三个工具，同一个 Nearpane</h2>
-<table><thead><tr><th>模块</th><th>首装状态</th><th>获取方式</th></tr></thead><tbody><tr><td>音乐板 LyricTile</td><td>预装、默认启用</td><td>随 Nearpane 安装</td></tr><tr><td>截图与文件板 Riftlet</td><td>未安装、未启用</td><td>在主窗口按需下载安装</td></tr><tr><td>随手记</td><td>内置、默认启用</td><td>无需另行下载</td></tr><tr><td>Spaces、Saytile 与其他模块</td><td>不交付</td><td>尚未开放下载</td></tr></tbody></table>
-<p>模块管理、仓库和设置继续使用同一个主窗口。新安装预装音乐板并启用内置随手记，截图与文件板按需下载；升级保留已有选择，主动删除的模块不会自动装回。</p>
-<h2>随手记：一本连续的记事本</h2>
-<p>打开侧栏直接写，日期自然分隔，同一天持续书写。正文与待办留在同一份时间轴，完成待办不会改变原有位置。主窗口仓库可以浏览、搜索整本记事本并定位日期；所有内容本地自动保存，不需要新建独立便签。</p>
-<p>本版完成原生输入、中文标记文本提交、待办、正常退出与重启、异常终止后增量恢复验收。新安装默认启用，升级保留原有模块选择；需要时在模块页启用。新的蓝色品牌图标同时应用于软件及官网。</p>
+<section data-design-preview aria-labelledby="next-design">
+<h2 id="next-design">0.0.5 设计更新 · 尚未发行</h2>
+<p>截图板只有一个连续截图序列，历史截图也在其中，相机始终位于最后。截图、浏览、点击附加和重复使用正在按这一设计完善。</p>
+<p>截图板、文件板、记事本与待办板各自独立启停、排序和呈现，并拥有各自的仓库入口。文件不进入截图托盘，待办不嵌入记事本正文。</p>
+<p>记事本侧栏只保留空白可写纸面或实际正文。真实日期继续保存，日期显示、全文搜索与历史阅读都在主窗口仓库；所有模块的内容搜索入口也只放在仓库。</p>
+<p>这些是正在落实的产品更新，不代表 0.0.5 已完成验收或开放下载。文件板与待办板的最终交付范围、Chrome 与 Edge 的实际支持范围将在正式发行时更新。</p>
+</section>
+<h2 id="included">0.0.4 已发行内容</h2>
+<table><thead><tr><th>模块</th><th>首装状态</th><th>获取方式</th></tr></thead><tbody><tr><td>音乐板 LyricTile</td><td>预装、默认启用</td><td>随 Nearpane 安装</td></tr><tr><td>截图板 Riftlet</td><td>未安装、未启用</td><td>在主窗口按需下载安装</td></tr><tr><td>记事本</td><td>内置、默认启用</td><td>无需另行下载</td></tr><tr><td>Spaces、Saytile 与其他模块</td><td>不交付</td><td>尚未开放下载</td></tr></tbody></table>
+<p>模块管理、仓库和设置使用同一个主窗口。升级保留已有选择，主动删除的模块不会自动装回。0.0.4 尚未采用上方所述的独立文件板、独立待办板及纯书写侧栏界面。</p>
+<h2>记事本与资料保留</h2>
+<p>0.0.4 引入连续记事本、原生文本输入、中文输入法、自动保存，以及正常退出、重启和异常恢复。记事本资料保存在本机；主窗口仓库支持全文搜索、日期定位和历史阅读。新的蓝色品牌图标同时应用于软件及官网。</p>
 <h2>全屏工具沿用熟悉的操作</h2>
 <p>改进窗口标题变化时的全屏识别与返回桌面后的侧栏恢复。全屏工具的布局、展开和收起方式保持原样。</p>
 <p>普通桌面继续使用完整侧栏。进入 macOS 原生全屏后，启用的全屏工具默认收成极窄的贴边工具栏；鼠标经过不会自动展开，也不为侧栏预留全屏应用的工作区。</p>
 <ul><li>点击入口，在原位展开原来的截图板或音乐板；点击收起，回到精简工具栏。</li><li>左右边缘采用窄竖条，上下边缘沿对应方向排列，保留熟悉的图标与阅读方向。</li><li>展开、收起及返回桌面沿用当前歌曲、暂停状态、截图会话和历史位置。</li><li>截图进行中，收起的工具栏仍提供取消入口；截图选择器中也可以按 Escape 退出。</li><li>新安装默认开启全屏工具；可在主窗口设置中单独关闭。升级保留已有选择，不会重新开启已经关闭的全屏工具。</li></ul>
 <p>全屏识别使用辅助功能权限，可以从主窗口的提示进入系统设置授权；这项只读观察不使用录屏权限，也不会启用 Spaces 调度。</p>
-<h2>截图按时间回到原位，文件直接拖入</h2>
-<ul><li>仓库始终保留原始截图时间顺序。未使用、未到期的截图临时靠近截图入口；使用或到期后回到原来的时间位置。</li><li>向下连续查看更早截图，向上回到最新端；改进历史滚动位置与托盘展开高度的衔接。</li><li>将一个或多个文件拖到截图与文件板，整块板提供接收提示，放下即可收录。</li><li>仓库保留“移到废纸篓”：主动清理 Nearpane 保存的截图原图，外部原文件不会随之删除。</li></ul>
-<p>触控板长时间连续滚动的手感仍待更多实际使用反馈。</p>
-<p>截图继续使用窗口、区域、全屏三种方式。点击入口立即开始默认方式，取消滑块覆盖当前模式并随切换移动；完成一张后可继续截图，取消时已完成的图片保留。</p>
-<p>截图默认显示两分钟，文件默认显示十分钟，两种期限可分别设置。到期只控制侧栏展示，原图、暂存文件和记录仍保留；沿托盘滚动即可查看历史。</p>
+<h2>0.0.4 的截图与资料保留</h2>
+<p>截图提供窗口、区域、全屏三种方式。点击入口开始默认方式，取消滑块随当前模式移动；完成一张后可继续截图，取消时已完成的图片保留。也可在选定文件夹收录系统截图。</p>
+<p>可见期限只控制侧栏展示，截图原图、暂存文件和记录仍保留。需要清理截图时，可在主窗口仓库明确选择“移到废纸篓”；外部原文件不会随之删除。</p>
+<p>连续序列、相机末位、文件板分离与连续使用体验的进一步修正列于上方 0.0.5 更新说明。触控板长时间连续滚动的手感仍待更多实际使用反馈。</p>
 <h2>点击附加，消息由你发送</h2>
 <p>在支持的浏览器中选中要使用的草稿，再直接点击截图缩略图。同一张图片可以再次主动使用；首次使用时，按提示允许所需的系统权限。</p>
 <p>兼容网页缩放预览的像素取整差异，并统一托盘和仓库的附加反馈，区分已提交输入、已确认附件和失败；提交输入不等于远端上传完成。显示“已提交附加，请在草稿中查看。”时，请到目标草稿查看附件和上传状态。Nearpane 不会替你发送消息。</p>
@@ -64,6 +69,6 @@
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg">下载 Nearpane 0.0.0（101）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0">查看原始发行记录与校验信息</a>。历史成品保持原字节。</p>
 <h2>官网画面说明</h2>
 <p>首页音乐板使用真实 Apple Music 播放下的原生开发画面，歌曲为 Josh Woodward 的 <i>Good To Go</i>，封面为原专辑 <i>The Simple Life</i>，歌词为本地导入。它展示实际原生界面的使用状态；拍摄使用了隔离的开发宿主，不能作为本版最终安装包的验收证明。<a href="credits.html#music">来源和许可</a>完整保留。</p>
-<p>首页已有的空间、语音及其他未来模块演示继续用于展示完整产品方向，均明确标注尚未公开。</p>
+<p>首页的纯书写记事本与截图序列为正在完善的 0.0.5 设计示意；空间、语音及其他未来模块演示也均明确标注适用范围，不作为当前安装包的验收画面。</p>
 </div></main>
 <footer class="document-footer"><span>© Nearpane · HOLDSNOW</span><nav class="footer-links" aria-label="帮助与法律信息"><a href="help.html">使用帮助</a><a href="release-notes.html">发行说明</a><a href="privacy.html">隐私</a><a href="credits.html">许可与致谢</a></nav><a href="./">返回首页 ↗</a></footer><script type="module" src="assets/release.js"></script></body></html>

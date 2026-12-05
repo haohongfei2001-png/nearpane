@@ -28,7 +28,7 @@ public struct WorkspaceDisplaySettings: View {
                 dismiss: @escaping (String) -> Void, initialMetric: DisplayMetric = .panelWidth,
                 stillCurrent: @escaping (ScreenGeometry) -> Bool = { _ in true },
                 previewExposure: SettingsPreviewExposure? = nil, voiceCompact: Bool = false,
-                trayRows: Int = 1, lyricsHeight: Double = 0, scope: DisplaySettingsScope = .global) {
+                trayRows: Int = 0, lyricsHeight: Double = 0, scope: DisplaySettingsScope = .global) {
         self.host = host; self.screens = screens; self.request = request; self.dismiss = dismiss
         self.stillCurrent = stillCurrent; self.scope = scope
     }

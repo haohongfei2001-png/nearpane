@@ -1,0 +1,134 @@
+import Foundation
+
+/// One native document backed by the notebook's existing dated storage blocks.
+/// UTF-16 ranges match NSTextView and preserve selection across every boundary.
+struct NotebookTextProjection {
+    struct Section {
+        let id: UUID
+        var bodyRange: NSRange
+    }
+    var text: String
+    var sections: [Section]
+
+    init(_ records: [SidebarNotebook.Record]) {
+        text = ""
+        sections = []
+        var offset = 0
+        for record in records {
+            if !sections.isEmpty && !record.joinsPrevious {
+                text += "\n"
+                offset += 1
+            }
+            let length = (record.body as NSString).length
+            sections.append(.init(id: record.id, bodyRange: NSRange(location: offset, length: length)))
+            text += record.body
+            offset += length
+        }
+    }
+
+    func replacingBody(at index: Int, with body: String, text: String) -> Self {
+        var next = self
+        let length = (body as NSString).length
+        let delta = length - sections[index].bodyRange.length
+        next.text = text
+        next.sections[index].bodyRange.length = length
+        for following in next.sections.indices where following > index {
+            next.sections[following].bodyRange.location += delta
+        }
+        return next
+    }
+
+    /// Find the smallest changed span without cutting a surrogate pair. This
+    /// also covers native undo, paste and committed Chinese input as one edit.
+    func difference(from next: String) -> (range: NSRange, replacement: String) {
+        let old = text as NSString, new = next as NSString
+        var prefix = 0, suffix = 0
+        while prefix < min(old.length, new.length), old.character(at: prefix) == new.character(at: prefix) {
+            prefix += 1
+        }
+        func splitsSurrogate(_ value: NSString, at index: Int) -> Bool {
+            guard index > 0, index < value.length else { return false }
+            return (0xD800...0xDBFF).contains(value.character(at: index - 1)) &&
+                (0xDC00...0xDFFF).contains(value.character(at: index))
+        }
+        if splitsSurrogate(old, at: prefix) || splitsSurrogate(new, at: prefix) { prefix -= 1 }
+        while suffix < min(old.length, new.length) - prefix,
+              old.character(at: old.length - suffix - 1) == new.character(at: new.length - suffix - 1) {
+            suffix += 1
+        }
+        if splitsSurrogate(old, at: old.length - suffix) || splitsSurrogate(new, at: new.length - suffix) {
+            suffix -= 1
+        }
+        return (NSRange(location: prefix, length: old.length - prefix - suffix),
+                new.substring(with: NSRange(location: prefix, length: new.length - prefix - suffix)))
+    }
+}
+
+extension SidebarNotebook {
+    var continuousProjection: NotebookTextProjection {
+        // Register document observation even when the projection is cached.
+        _ = contents.notebookID
+        if let cached = continuousProjectionCache { return cached }
+        let projection = NotebookTextProjection(notebookRecords)
+        continuousProjectionCache = projection
+        return projection
+    }
+
+    var continuousText: String { continuousProjection.text }
+
+    @discardableResult func updateContinuousText(_ text: String) -> Bool {
+        guard readable else { return false }
+        var projection = continuousProjection
+        guard text != projection.text else { return true }
+        if projection.sections.isEmpty {
+            guard ensureCurrentWritingBlock() != nil else { return false }
+            projection = continuousProjection
+        }
+        let change = projection.difference(from: text)
+        let old = projection.text as NSString
+
+        // Only newly appended writing gets today's date. Editing an earlier
+        // sentence retains that sentence's original identity and placement.
+        if change.range.length == 0, change.range.location == old.length,
+           let last = projection.sections.last, let previous = record(last.id),
+           previous.localDayKey != Self.localDayKey(for: Date()) ||
+                previous.timeZoneIdentifier != TimeZone.current.identifier {
+            guard let today = ensureCurrentWritingBlock(), let current = record(today) else { return false }
+            return journalUpdateRecord(today, body: current.body + change.replacement)
+        }
+
+        guard let first = projection.sections.lastIndex(where: { $0.bodyRange.location <= change.range.location }),
+              let last = projection.sections.indices.first(where: {
+                  $0 >= first && NSMaxRange(projection.sections[$0].bodyRange) >= NSMaxRange(change.range)
+              }) else { return false }
+        let firstRange = projection.sections[first].bodyRange
+        if first == last {
+            let id = projection.sections[first].id
+            guard let current = record(id) else { return false }
+            let localRange = NSRange(location: change.range.location - firstRange.location, length: change.range.length)
+            let body = (current.body as NSString).replacingCharacters(in: localRange, with: change.replacement)
+            let saved = journalUpdateRecord(id, body: body)
+            if record(id)?.body == body {
+                continuousProjectionCache = projection.replacingBody(at: first, with: body, text: text)
+            }
+            return saved
+        }
+
+        // A selection can cross dates and legacy paragraphs. Retain the IDs and
+        // dates of both surviving ends; only fully selected middle blocks vanish.
+        let prefix = old.substring(with: NSRange(location: firstRange.location,
+            length: change.range.location - firstRange.location))
+        let lastEnd = NSMaxRange(projection.sections[last].bodyRange)
+        let suffix = old.substring(with: NSRange(location: NSMaxRange(change.range),
+            length: lastEnd - NSMaxRange(change.range)))
+        var values = notebookRecords
+        let now = Date()
+        values[first].body = prefix + change.replacement
+        values[first].updatedAt = now
+        values[last].body = suffix
+        values[last].updatedAt = now
+        values[last].joinsPrevious = true
+        if last > first + 1 { values.removeSubrange((first + 1)..<last) }
+        return edit { $0.records = values + $0.taskRecords }
+    }
+}
