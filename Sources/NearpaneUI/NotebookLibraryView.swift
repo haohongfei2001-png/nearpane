@@ -237,6 +237,7 @@ struct NotebookLibraryView: View {
             }
             if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tasks-library")
         .onAppear { _ = notebook.activate() }
     }

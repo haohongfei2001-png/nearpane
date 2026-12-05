@@ -77,6 +77,23 @@ struct TrayWarehouseTests {
         let collection = NSCollectionView()
         let layout = NSCollectionViewFlowLayout()
         let window: NSWindow
+        private static let tracesNativeScroll = ProcessInfo.processInfo.environment["NEARPANE_NATIVE_SCROLL_TRACE"] == "1"
+
+        private static func trace(_ label: String, coordinator: TrayWarehouseScroll.Coordinator) {
+            guard tracesNativeScroll, let scroll = coordinator.scroll,
+                  let collection = scroll.documentView as? NSCollectionView else { return }
+            let fields = Dictionary(uniqueKeysWithValues: Mirror(reflecting: coordinator).children.compactMap { child in
+                child.label.map { ($0, child.value) }
+            })
+            let timer = fields["settleTimer"].flatMap { Mirror(reflecting: $0).children.first?.value as? Timer }
+            let bounds = scroll.contentView.bounds
+            let latest = max(0, collection.frame.height - bounds.height)
+            let legalY = min(latest, max(0, bounds.minY))
+            print("[native-scroll] t=\(ProcessInfo.processInfo.systemUptime) \(label) y=\(bounds.minY) legalY=\(legalY) latest=\(latest) viewport=\(bounds.height) document=\(collection.frame.height) unfolded=\(fields["unfolded"] ?? "unknown") returning=\(fields["returningToLatest"] ?? "unknown") wheel=\(fields["wheelActive"] ?? "unknown") timer=\(timer?.fireDate.timeIntervalSinceNow.description ?? "nil") valid=\(timer?.isValid.description ?? "nil")")
+        }
+
+        func trace(_ label: String) { Self.trace(label, coordinator: coordinator) }
+
         init(_ tray: TrayModule) {
             self.tray = tray
             scroll.drawsBackground = false; scroll.borderType = .noBorder
@@ -98,6 +115,7 @@ struct TrayWarehouseTests {
                     MainActor.assumeIsolated {
                         guard let coordinator, let scroll = coordinator.scroll else { return }
                         coordinator.userScrolled(in: scroll)
+                        Self.trace("bounds", coordinator: coordinator)
                     }
                 }
             coordinator.observers.append(observer)
@@ -107,10 +125,12 @@ struct TrayWarehouseTests {
             window.contentView?.addSubview(scroll)
         }
         func close() {
+            trace("close")
             TrayWarehouseScroll.dismantleNSView(scroll, coordinator: coordinator)
             window.close()
         }
         func update(height: CGFloat? = nil, captureActive: Bool? = nil) {
+            trace("update-before")
             let height = height ?? (tray.rowCount == 0 ? 52 : tray.rowCount == 1 ? 75 : 144)
             coordinator.update(TrayWarehouseScroll(module: tray, slots: tray.slots,
                 viewport: NSSize(width: 240, height: height), cell: NSSize(width: 111, height: 63),
@@ -120,6 +140,7 @@ struct TrayWarehouseTests {
                     AnyView(Text(String(describing: slot)).lineLimit(1).frame(width: size.width, height: size.height))
                 }, in: scroll)
             scroll.layoutSubtreeIfNeeded(); collection.layoutSubtreeIfNeeded()
+            trace("update-after")
         }
         func wheel(_ delta: Int32, touch: Int64 = 0, momentum: Int64 = 0) throws {
             let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
@@ -129,11 +150,15 @@ struct TrayWarehouseTests {
             cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
             let event = try #require(NSEvent(cgEvent: cg))
             #expect(event.hasPreciseScrollingDeltas)
+            trace("wheel-before delta=\(event.scrollingDeltaY) phase=\(event.phase.rawValue) momentum=\(event.momentumPhase.rawValue)")
             scroll.scrollWheel(with: event)
+            trace("wheel-after")
         }
         func sample(_ y: CGFloat) {
+            trace("sample-before requested=\(y)")
             scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
             coordinator.userScrolled(in: scroll)
+            trace("sample-after")
         }
         var latestOffset: CGFloat { max(0, collection.frame.height - scroll.contentView.bounds.height) }
         func relativeY(_ id: UUID) throws -> CGFloat {
@@ -403,13 +428,13 @@ struct TrayWarehouseTests {
             native.update(); serviceNativeScroll(for: 0.03)
         }
         if phased { try native.wheel(0, touch: 4) }
-        serviceNativeScroll(for: 0.3); native.update()
+        serviceNativeScroll(for: 0.3); native.trace("forward-settle"); native.update()
         #expect(tray.browsingWarehouse && tray.rowCount == 1 && native.scroll.contentView.bounds.height == 75)
         #expect(native.visibleItems() == [shot, "camera"])
         #expect(native.collection.frame.height == 75 && native.scroll.contentView.bounds.minY == 0)
         try native.wheel(-80, touch: phased ? 1 : 0)
         if phased { try native.wheel(0, touch: 4) }
-        serviceNativeScroll(for: 0.3); native.update()
+        serviceNativeScroll(for: 0.3); native.trace("reverse-settle"); native.update()
         #expect(!tray.browsingWarehouse && tray.rowCount == 0 && native.scroll.contentView.bounds.height == 52)
         #expect(native.visibleItems() == ["camera"])
         #expect(tray.slots == [.shot(original.id), .camera] && tray.visibleIDs.isEmpty)
@@ -568,6 +593,7 @@ struct TrayWarehouseTests {
         #expect(tray.warehouseScrollAnchor == saved)
         try second.wheel(-3); second.sample(second.latestOffset)
         serviceNativeScroll(for: 0.3)
+        second.trace("remount-return-settle")
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         second.close()
         let third = NativeWarehouse(tray)

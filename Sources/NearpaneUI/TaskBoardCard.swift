@@ -48,6 +48,7 @@ struct TaskBoardCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task-board")
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded { notebook.markTasksBoardInUse() })

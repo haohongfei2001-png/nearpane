@@ -1,0 +1,29 @@
+--- a/BrowserSigningIdentity.swift
++++ b/BrowserSigningIdentity.swift
+@@ -6,2 +6,3 @@
+-    /// Verify the running code and the kernel executable, including for browsers
+-    /// installed outside /Applications. Display names and numeric IDs are insufficient.
++    /// Verify the running process itself. Browser updates may replace or move
++    /// the on-disk app while the already signed process keeps running normally.
++    /// Kernel birth binds this live receiver; a current disk path is not identity.
+@@ -10 +10,0 @@
+-        let executable: String
+@@ -12,4 +12,2 @@
+-        case AttachmentBrowser.chrome.rawValue:
+-            team = "EQHXZ8M8AV"; executable = "Google Chrome"
+-        case AttachmentBrowser.edge.rawValue:
+-            team = "UBF8T346G9"; executable = "Microsoft Edge"
++        case AttachmentBrowser.chrome.rawValue: team = "EQHXZ8M8AV"
++        case AttachmentBrowser.edge.rawValue: team = "UBF8T346G9"
+@@ -19,10 +17 @@
+-              app.bundleIdentifier == applicationID, let bundle = app.bundleURL,
+-              let appExecutable = app.executableURL,
+-              let kernelPath = Self.kernelExecutablePath(pid),
+-              bundle.pathExtension == "app" else { return false }
+-        let expected = bundle.appendingPathComponent("Contents/MacOS").appendingPathComponent(executable)
+-            .resolvingSymlinksInPath().standardizedFileURL
+-        guard expected == appExecutable.resolvingSymlinksInPath().standardizedFileURL,
+-              expected.path == URL(fileURLWithPath: kernelPath).resolvingSymlinksInPath().standardizedFileURL.path else {
+-            return false
+-        }
++              !app.isTerminated, app.bundleIdentifier == applicationID else { return false }
