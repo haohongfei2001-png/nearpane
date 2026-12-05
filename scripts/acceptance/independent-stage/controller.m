@@ -1041,10 +1041,11 @@ int main(int argc,const char **argv) {
         if(argc==4&&!strcmp(argv[1],"--readback"))return runReadback(@(argv[2]),@(argv[3]));
         BOOL inspect=argc==3&&!strcmp(argv[1],"--inspect-context");
         BOOL platformOnly=argc==3&&!strcmp(argv[1],"--platform-only");
-        BOOL pressR4=argc==3&&!strcmp(argv[1],"--press-r4");
-        BOOL observeR4=argc==3&&!strcmp(argv[1],"--observe-r4-sidebar");
+        BOOL pressR4=argc==4&&!strcmp(argv[1],"--press-r4");
+        BOOL observeR4=argc==4&&!strcmp(argv[1],"--observe-r4-sidebar");
         if(argc!=2&&!inspect&&!platformOnly&&!pressR4&&!observeR4)return 2;
         NSString *configuration=@(argv[(inspect||platformOnly||pressR4||observeR4)?2:1]);
+        NSString *originalConfiguration=(pressR4||observeR4)?@(argv[3]):nil;
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
         [NSApp finishLaunching];
@@ -1058,7 +1059,7 @@ int main(int argc,const char **argv) {
             // proves NSApp.run started without occupying its AppKit callbacks.
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
                 int result=inspect?inspectContext(configuration):(platformOnly?runPlatformForeignProbe(configuration):
-                    ((pressR4||observeR4)?runR4Control(configuration,observeR4):runScenario(configuration)));
+                    ((pressR4||observeR4)?runR4Control(configuration,originalConfiguration,observeR4):runScenario(configuration)));
                 dispatch_async(dispatch_get_main_queue(), ^{ exit(result); });
             });
         });

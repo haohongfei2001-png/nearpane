@@ -789,7 +789,7 @@ static BOOL r4ObserveSidebar(AXUIElementRef panel,NSDictionary *host,NSSet *iden
         samePanel && NSProcessInfo.processInfo.systemUptime<deadline;
 }
 
-static int runR4Control(NSString *requestPath,BOOL observeOnly) {
+static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BOOL observeOnly) {
     @autoreleasepool {
         NSDictionary *request=r4ReadFile(requestPath,NULL),*host=request[@"host"];
         NSString *nonce=request[@"nonce"],*configuration=request[@"configuration"],*resultPath=request[@"result"];
@@ -802,15 +802,25 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
             if(!r4Integer(request[@"schema"],&schema) || schema!=1 || ![host isKindOfClass:NSDictionary.class] ||
                ![nonce isKindOfClass:NSString.class] || ![[NSUUID alloc] initWithUUIDString:nonce] ||
                ![configuration isKindOfClass:NSString.class] || ![resultPath isKindOfClass:NSString.class])break;
+            // The verified direct parent supplies its actual launch configuration
+            // independently of the mutable request. Restart retains a different
+            // filename in the same phase; neither request may choose another file.
+            R4FileIdentity configIdentity={0};
+            BOOL originalConfig=r4ReadFileIdentity(originalConfiguration.fileSystemRepresentation,&configIdentity);
             NSData *configBytes=nil;NSDictionary *config=r4ReadFile(configuration,&configBytes);
             NSString *output=r4Canonical(config[@"output"]),*requestReal=r4Canonical(requestPath),*configReal=r4Canonical(configuration);
             struct stat folder={0};
             if(!output || stat(output.fileSystemRepresentation,&folder)!=0 || !S_ISDIR(folder.st_mode) || folder.st_uid!=getuid() ||
                !r4Integer(config[@"schema"],&schema) || schema!=1 || ![config[@"nonce"] isEqual:nonce] ||
-               ![configReal isEqual:[output stringByAppendingPathComponent:@"config.json"]] ||
+               !originalConfig || !r4FileIdentityMatches(configuration.fileSystemRepresentation,originalConfiguration.fileSystemRepresentation,
+                                                        configIdentity.device,configIdentity.inode) ||
+               ![configReal.stringByDeletingLastPathComponent isEqual:output] ||
+               ([r4Canonical(host[@"executable"]) isEqual:@"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"] &&
+                ![configReal isEqual:[output stringByAppendingPathComponent:@"config.json"]]) ||
                ![requestReal.stringByDeletingLastPathComponent isEqual:output] ||
                ![r4Canonical(resultPath.stringByDeletingLastPathComponent) isEqual:output] ||
                ![resultPath.lastPathComponent hasSuffix:@".json"] || [resultPath.lastPathComponent isEqual:@"config.json"] ||
+               [resultPath.lastPathComponent isEqual:configReal.lastPathComponent] ||
                [resultPath.lastPathComponent isEqual:requestReal.lastPathComponent]){report[@"reason"]=@"configurationScopeMismatch";break;}
             NSString *destination=[output stringByAppendingPathComponent:resultPath.lastPathComponent];
             descriptor=open(destination.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
@@ -904,7 +914,9 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
                     report[@"scrollPreparation"]=scrolls;
                     if(scrolls.count>=16){report[@"reason"]=@"scrollDiscoveryBudgetExhausted";selected=nil;break;}
                     NSData *freshBytes=nil;r4ReadFile(configuration,&freshBytes);CGRect currentPanel=CGRectNull;
-                    if(![configBytes isEqual:freshBytes] || !r4HostSignature(host,output,nonce) ||
+                    if(![configBytes isEqual:freshBytes] ||
+                       !r4FileIdentityMatches(configuration.fileSystemRepresentation,originalConfiguration.fileSystemRepresentation,
+                                              configIdentity.device,configIdentity.inode) || !r4HostSignature(host,output,nonce) ||
                        !r4CGPanel(host,&currentPanel) || !r4SameFrame(frame,currentPanel) ||
                        !r4MapsToPanel(panel,host,reader,nil) || !r4OperatorStillCurrent(config,host) || !r4ScrollInputUnchanged(scrollState)) {
                         report[@"reason"]=@"scrollContextChanged";selected=nil;break;
@@ -949,7 +961,9 @@ static int runR4Control(NSString *requestPath,BOOL observeOnly) {
                     NSMutableDictionary *panelIdentity=[NSMutableDictionary dictionary];
                     report[@"prePressPanelIdentity"]=panelIdentity;
                     NSString *contextFailure=nil;
-                    if(!r4ContextCheck(context,@"configurationBytes",[configBytes isEqual:freshBytes]))contextFailure=@"configurationBytesChangedOrUnreadable";
+                    if(!r4ContextCheck(context,@"configurationBytes",[configBytes isEqual:freshBytes] &&
+                        r4FileIdentityMatches(configuration.fileSystemRepresentation,originalConfiguration.fileSystemRepresentation,
+                                              configIdentity.device,configIdentity.inode)))contextFailure=@"configurationBytesChangedOrUnreadable";
                     else if(!r4ContextCheck(context,@"parentSignatureAndIdentity",r4HostSignature(host,output,nonce)))contextFailure=@"parentSignatureOrIdentityUnconfirmed";
                     else if(!r4ContextCheck(context,@"onScreenCGPanel",r4CGPanel(host,&freshFrame)))contextFailure=@"onScreenCGPanelUnconfirmed";
                     else if(!r4ContextCheck(context,@"retainedAXPanelIdentity",r4MapsToPanel(panel,host,reader,panelIdentity)))contextFailure=@"retainedAXPanelIdentityUnconfirmed";

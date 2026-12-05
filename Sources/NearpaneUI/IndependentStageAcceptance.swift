@@ -3741,15 +3741,16 @@ import Security
         let stem = (sidebarObservation == nil ? "r4-press-" : "r4-sidebar-") + UUID().uuidString.lowercased()
         let requestURL = output.appendingPathComponent(stem + ".request.json")
         let resultURL = output.appendingPathComponent(stem + ".result.json")
+        let configurationPath = configuration.resolvingSymlinksInPath().path
         var request: [String: Any] = ["schema": 1, "nonce": config.nonce.uuidString.lowercased(),
-            "configuration": configuration.resolvingSymlinksInPath().path, "result": resultURL.path,
+            "configuration": configurationPath, "result": resultURL.path,
             "host": ["pid": getpid(), "birth": host.launch, "executable": host.executable.path,
                      "device": UInt64(truncatingIfNeeded: host.device), "inode": UInt64(host.inode), "number": number],
             "identifiers": ids.sorted()]
         if let buttonDeadline { request["buttonDeadlineUptime"] = buttonDeadline }
         if let sidebarObservation { request["sidebarObservation"] = sidebarObservation }
         let child = Process(); child.executableURL = binary
-        child.arguments = [sidebarObservation == nil ? "--press-r4" : "--observe-r4-sidebar", requestURL.path]
+        child.arguments = [sidebarObservation == nil ? "--press-r4" : "--observe-r4-sidebar", requestURL.path, configurationPath]
         let logURL = output.appendingPathComponent(stem + ".log"), errorURL = output.appendingPathComponent(stem + ".stderr.log")
         _ = FileManager.default.createFile(atPath: logURL.path, contents: Data())
         _ = FileManager.default.createFile(atPath: errorURL.path, contents: Data())
