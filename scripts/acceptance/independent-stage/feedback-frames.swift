@@ -337,11 +337,14 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             inventory("beforeShareableContent")
             let available = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly:true)
             inventory("afterShareableContent")
-            guard available.displays.count == 1, let display = available.displays.first,
+            // Bind the actual panel to one physical display. Other displays do
+            // not affect this fixed crop; a spanning or ambiguous panel does.
+            let panelDisplays = available.displays.filter { $0.frame.contains(bounds) }
+            guard panelDisplays.count == 1, let display = panelDisplays.first,
                   let targetWindow = available.windows.first(where: { $0.windowID == panel.number && $0.owningApplication?.processID == pid }),
                   display.frame.contains(bounds) else {
-                emit(["status":"UNAVAILABLE","reason":"singleDisplayPanelNotInCaptureInventory",
-                      "displayCount":available.displays.count]); return
+                emit(["status":"UNAVAILABLE","reason":"enrolledPanelDisplayNotInCaptureInventory",
+                      "displayCount":available.displays.count,"matchingDisplayCount":panelDisplays.count]); return
             }
             // Select one fixed crop before capture. The enrolled panel may still be
             // changing height or temporarily covered during the first AX input.
