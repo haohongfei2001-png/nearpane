@@ -194,9 +194,12 @@ package final class WindowMonitor {
     }
 
     @MainActor private func stagePair(expected: SurfaceRect?, deadline: TimeInterval?,
-                                      permit: (() throws -> Void)?) async throws -> AdmissionPair {
-        func checkRead() throws {
-            try checkStageWindowRead(deadline: deadline, permit: permit, now: { ProcessInfo.processInfo.systemUptime })
+                                      permit: (@MainActor () throws -> Void)?) async throws -> AdmissionPair {
+        @MainActor func checkRead() throws {
+            guard let deadline, let permit else { return }
+            try Task.checkCancellation()
+            try permit()
+            try require(ProcessInfo.processInfo.systemUptime < deadline, "本次调度布局已过期。")
         }
         let a = try await afterStageWindowWait(0.004, permit: checkRead) { try read() }
         let b = try await afterStageWindowWait(deadline != nil && permit != nil ? 0.004 : 0.095,
@@ -222,7 +225,7 @@ package final class WindowMonitor {
         return try retainPreparation(pair(expected: expectedFrame, stageDeadline: stageDeadline, stageReadPermit: stageReadPermit))
     }
 
-    @MainActor private func prepareStage(deadline: TimeInterval?, permit: (() throws -> Void)?) async throws -> AdmissionPair {
+    @MainActor private func prepareStage(deadline: TimeInterval?, permit: (@MainActor () throws -> Void)?) async throws -> AdmissionPair {
         try check()
         try start()
         let pair = try await stagePair(expected: expectedFrame, deadline: deadline, permit: permit)
@@ -333,8 +336,8 @@ package final class WindowMonitor {
         }
     }
 
-    private func validateStagePreparation(_ prepared: AdmissionPair, from: SurfaceRect,
-        deadline: TimeInterval, permit: () throws -> Void, focus: FrontFocus) throws {
+    @MainActor private func validateStagePreparation(_ prepared: AdmissionPair, from: SurfaceRect,
+        deadline: TimeInterval, permit: @MainActor () throws -> Void, focus: FrontFocus) throws {
         try check()
         guard hasObserver, waitingFor == nil, !changes.pending, baseline != nil, expectedFrame == from,
               let desktop, Self.matchesStagePreparation(prepared, id: id, observer: incarnation,
@@ -351,10 +354,10 @@ package final class WindowMonitor {
     /// MainActor. It rechecks the live permit before every next setter.
     @MainActor package func writeStage(from: SurfaceRect, to: SurfaceRect, expectedFocus: NativeSpaceWindow?,
         coordinatedReadback: Bool, deadline: TimeInterval, permit: @escaping () throws -> Void,
-        readPermit: @escaping () throws -> Void,
+        readPermit: @escaping @MainActor () throws -> Void,
         confirmedStep: (OrdinaryWindowStep) -> Void) async throws -> AdmissionPair {
         try Task.checkCancellation()
-        let readPermission: (() throws -> Void)? = coordinatedReadback ? readPermit : nil
+        let readPermission: (@MainActor () throws -> Void)? = coordinatedReadback ? readPermit : nil
         let reusePreparation = coordinatedReadback && expectedFocus != nil
         let preparedFocus: FrontFocus?
         if reusePreparation, let expectedFocus {
@@ -619,7 +622,7 @@ package final class WindowMonitor {
 
     @MainActor private func stageStep(from: SurfaceRect, to: SurfaceRect, focus: FrontFocus,
                                       final: SurfaceRect, deadline: TimeInterval, permit: @escaping () throws -> Void,
-                                      readPermit: @escaping () throws -> Void) async throws -> OrdinaryWindowStep {
+                                      readPermit: @escaping @MainActor () throws -> Void) async throws -> OrdinaryWindowStep {
         defer { waitingFor = nil }
         let event = try await afterStageWindowWait(0.006, permit: readPermit) {
             try submitStep(from: from, to: to, focus: focus, fence: nil, final: final,
