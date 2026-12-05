@@ -33,8 +33,9 @@ import Testing
         try feed.groups.observe(keys.map {
             .init(display: scope.display, identity: $0, lifetime: authorized[$0]!, nativeSpace: scope.nativeSpace)
         })
-        let returned = try #require(StageWindowEngineWitness(feed: feed, scope: scope, snapshot: initial,
-            authorized: authorized, initialSelectionCurrent: { true }, available: { true }, restoreAvailable: { true }))
+        let candidate = StageWindowEngineWitness(feed: feed, scope: scope, snapshot: initial,
+            authorized: authorized, initialSelectionCurrent: { true }, available: { true }, restoreAvailable: { true })
+        let returned = try #require(candidate)
         let environment = StageEngineEnvironment(osBuild: "fixture", engineRevision: String(repeating: "a", count: 40),
             hostCDHash: String(repeating: "b", count: 40), hardware: "fixture", topology: initial.topologyFingerprint,
             windowClass: "ordinary-standard", sipEnabled: true)
