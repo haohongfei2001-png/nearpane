@@ -1346,6 +1346,11 @@ package struct PreparedStageActivation {
         return selectRecord(records, environment, unavailable)
     }
     public var canObserve: Bool { !busy && !releaseRequested && session?.qualifiedHiddenState != nil }
+    /// Read the retained original only to yield an existing owner to native full
+    /// screen. An already changed desktop cannot grant ordinary writes here.
+    package var canObserveNativeFullScreenHandoff: Bool {
+        !busy && !releaseRequested && session?.hasActiveSpacesChannel == true
+    }
     /// Diagnostic storage only. Reading these facts does not evaluate a permit.
     package var observationSchedulingFacts: [String: Bool] {
         ["busy": busy, "releaseRequested": releaseRequested, "hasSession": session != nil]

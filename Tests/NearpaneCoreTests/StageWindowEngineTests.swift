@@ -539,6 +539,28 @@ import Testing
         #expect(counts[0].afterWrites == counts[1].afterWrites)
     }
 
+    @Test(arguments: ["ordinaryEnvironment", "workerTerminal", "frozen"])
+    func nativeFullScreenHandoffCanReadOriginalsAfterOrdinaryEnvironmentIsLost(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        fixture.activeChannel = true
+        let ordinaryBefore = controller.canObserve
+        fixture.health = false // The just-published directory cannot authorize ordinary operations.
+        if change == "workerTerminal" { fixture.channelEnded = true }
+        if change == "frozen" { session.freeze() }
+        let reads = fixture.sequence, health = fixture.healthCalls, windows = fixture.windows
+        let ordinaryAfter = controller.canObserve, handoff = controller.canObserveNativeFullScreenHandoff
+        #expect(ordinaryBefore && !ordinaryAfter)
+        #expect(handoff == (change == "ordinaryEnvironment"))
+        #expect(fixture.sequence == reads && fixture.healthCalls == health && fixture.windows == windows)
+        fixture.health = true
+        fixture.channelEnded = false
+        try await controller.release()
+    }
+
     @Test(arguments: ["legacyNil", "legacyZero", "confirmed"])
     func ordinaryHideReusesOnlyItsCompleteTerminalTargetProof(_ payload: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)

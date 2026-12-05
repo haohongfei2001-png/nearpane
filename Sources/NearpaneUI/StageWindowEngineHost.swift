@@ -1082,7 +1082,7 @@ import NearpaneOrdinaryWindowRuntime
 
     private func handoffObservedFullScreenBeforeEnvironmentTakeover() -> Bool {
         guard !releasing, !terminationOwnsLane, !wallpaperPaused,
-              let engine, engine.canObserve, let session = engine.session,
+              let engine, engine.canObserveNativeFullScreenHandoff, let session = engine.session,
               session.owner.backend == .spaces, !session.isFrozen,
               let feed, let witness, let granted, granted.scope == witness.scope,
               granted.evidence == session.owner.evidence,
@@ -1104,7 +1104,10 @@ import NearpaneOrdinaryWindowRuntime
 
     @discardableResult
     private func nativeSplitHandoff(_ menu: NativeSplitMenuHandoff) -> Bool {
-        guard !releasing, !terminationOwnsLane, !wallpaperPaused, let engine, engine.canObserve,
+        guard !releasing, !terminationOwnsLane, !wallpaperPaused, let engine,
+              // A menu is still ordinary; positive AXFullScreen may arrive only
+              // after the ordinary environment has already become unavailable.
+              (menu.selection != nil ? engine.canObserve : engine.canObserveNativeFullScreenHandoff),
               let session = engine.session, session.owner.backend == .spaces, !session.isFrozen,
               let feed, let witness, let granted, granted.scope == witness.scope,
               granted.evidence == session.owner.evidence,
