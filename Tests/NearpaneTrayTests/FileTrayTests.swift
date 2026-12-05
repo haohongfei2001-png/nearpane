@@ -87,6 +87,36 @@ struct FileTrayTests {
         #expect(FileTrayModule(existingRoot: root.appendingPathComponent("files")).fileDisplaySeconds == 300)
     }
 
+    @Test @MainActor func firstFileSettingsSaveWorksBeforeTheScreenshotModuleExists() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
+        #expect(files.fileDisplaySeconds == nil)
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+        files.setFileDisplaySeconds(60)
+        #expect(files.issue == nil)
+        #expect(try TrayDisplayPreferences.load(in: root).fileSeconds == 60)
+        #expect(try TrayDisplayPreferences.load(in: root).screenshotSeconds == 120)
+        #expect(FileTrayModule(existingRoot: root.appendingPathComponent("files")).fileDisplaySeconds == 60)
+    }
+
+    @Test @MainActor func invalidDroppedProviderRetainsItsActualFailure() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) { completion in
+            completion(nil, CocoaError(.fileReadUnknown))
+            return nil
+        }
+        try files.start()
+        #expect(files.importDroppedFiles([provider]))
+        await files.finishStopping()
+        #expect(files.issue == "未能读取拖入的文件，请重新拖入。")
+        #expect(files.visibleIDs.isEmpty && files.archivedFiles.isEmpty)
+        files.stop()
+    }
+
     @Test func storedFilesDoNotExpireAndSameNamedImportsKeepTheirOwnBytes() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
