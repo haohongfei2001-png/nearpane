@@ -47,6 +47,7 @@ struct TaskBoardCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task-board")
         .onAppear { _ = notebook.activate() }
     }
