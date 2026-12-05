@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f8f9fc">
-  <meta name="description" content="Nearpane 为 Mac 而造。音乐、截图和文件留在屏幕一侧；进入全屏，工具收为贴边窄条，点击原位展开。">
+  <meta name="description" content="Nearpane 为 Mac 而造。音乐、截图、文件与一本连续时间轴记事本，留在屏幕一侧；进入全屏，工具收为贴边窄条，点击原位展开。">
   <title>Nearpane — 整个桌面。一侧掌握。</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/styles.css">
@@ -19,6 +19,7 @@
         <a href="#music">音乐板</a>
         <a href="#spaces">桌面与窗口</a>
         <a href="#capture">截图与文件</a>
+        <a href="#notebook">随手记</a>
         <a href="#custom">你的组合</a>
       </nav>
       <a class="header-link" href="#download" data-download-link><span data-download-label>查看下载与更新</span> <span aria-hidden="true">↗</span></a>
@@ -29,7 +30,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="command">⌘</span> 为 Mac 而造的常驻桌面交互层</p>
         <h1>整个桌面。<br>一侧掌握<span class="fullstop">。</span></h1>
-        <p class="hero-description">音乐、截图和文件，留在屏幕一侧。<br>进入全屏，收成窄条；需要时，原位展开。</p>
+        <p class="hero-description">音乐、截图、文件和随手记，留在屏幕一侧。<br>进入全屏，收成窄条；需要时，原位展开。</p>
         <a class="button button-dark" href="#music">看看它如何工作 <span aria-hidden="true">↓</span></a><span class="hero-status"><span class="dot-small"></span> <span data-release-status>当前版本与下载状态见发行说明</span></span>
         <p class="hero-footnote"><span class="orange-rule"></span>窗口在变。<br>这一侧，一直在。</p>
       </div>
@@ -143,9 +144,31 @@
       </div>
     </section>
 
+    <section class="notebook-feature" id="notebook" aria-labelledby="notebook-heading">
+      <div class="notebook-inner">
+        <div class="notebook-copy">
+          <p class="kicker">04 / 随手记 · Continuous Notebook</p>
+          <h2 id="notebook-heading">一本本子。<br>一直写下去。</h2>
+          <p>不是一张张便签，也不需要不断新建记录。打开就能写，日期自然分隔，文字沿着时间向后延伸。</p>
+          <p>普通段落和待办留在同一条时间轴里。完成一件事，不会让它从原来的位置消失。</p>
+          <div class="micro-feature"><span class="orange-rule"></span>全文搜索 · 日期定位 · 历史始终保留</div>
+        </div>
+        <div class="notebook-paper" aria-label="连续时间轴记事本的内容示意">
+          <div class="notebook-day"><span>12月5日 · 星期六</span><i></i></div>
+          <p>今天开始重新思考 Nearpane 的记事本设计。它不应该是一组需要管理的便签，而是一本可以一直写下去的本子。</p>
+          <p>把想法、工作和临时想到的事情都留在这里。写完一段，接着写下一段。</p>
+          <div class="notebook-task"><span class="notebook-check is-done">✓</span><span>完成连续时间轴的数据结构</span></div>
+          <div class="notebook-task"><span class="notebook-check"></span><span>继续检查历史资料迁移</span></div>
+          <div class="notebook-day"><span>12月6日 · 星期日</span><i></i></div>
+          <p>新的一天，新的内容自然从这里开始。昨天写过的东西还在原来的位置。</p>
+          <p class="notebook-caret-line">继续写下去<span class="notebook-caret"></span></p>
+        </div>
+      </div>
+    </section>
+
     <section class="compose" id="custom">
       <div class="compose-inner">
-        <div class="compose-copy"><p class="kicker">04 / 你的组合</p><h2>只留下，<br>对你有用的。</h2><p>音乐板已预装。需要截图与文件板时，在同一个主窗口安装 Riftlet。升级保留你的模块选择、排序和资料。</p><div class="module-grid" aria-label="未来模块示例，均不包含在本版中"><span>✧&nbsp; 便签</span><span>◈&nbsp; AI 助手</span><span>▤&nbsp; 待办</span><span>▦&nbsp; 日历</span><span>◷&nbsp; 时钟</span><span>☀&nbsp; 天气</span></div><p class="module-roadmap-note">以上为未来产品方向，尚未开放下载。</p><a class="subtle-link" href="#last">查看下载与使用说明 <span>↗</span></a></div>
+        <div class="compose-copy"><p class="kicker">05 / 你的组合</p><h2>只留下，<br>对你有用的。</h2><p>音乐板已预装。需要截图与文件板时，在同一个主窗口安装 Riftlet。升级保留你的模块选择、排序和资料。</p><div class="module-grid" aria-label="未来模块示例，均不包含在本版中"><span>✧&nbsp; 便签</span><span>◈&nbsp; AI 助手</span><span>▤&nbsp; 待办</span><span>▦&nbsp; 日历</span><span>◷&nbsp; 时钟</span><span>☀&nbsp; 天气</span></div><p class="module-roadmap-note">以上为未来产品方向，尚未开放下载。</p><a class="subtle-link" href="#last">查看下载与使用说明 <span>↗</span></a></div>
         <div class="compose-visual"><div class="compose-ghost-left"><div class="compose-top">草稿 · 正在编辑 <span>•••</span></div><p>研究中的问题</p><span>先核对数据，再整理几个有意义的差异。</span><div class="compose-chart"><svg viewBox="0 0 340 130"><path d="M4 118 Q89 111 129 72 T336 15" fill="none" stroke="#a59ce6" stroke-width="2.5"/></svg></div></div><div class="compose-side"><div class="compose-voice-sample">先把比较的结果留下来。<span>●</span></div><div class="compose-mini-images"><i></i><i></i><i></i><i></i></div><div class="compose-small-rows"><i></i><i></i><i></i></div></div></div>
       </div>
     </section>
