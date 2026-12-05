@@ -1698,7 +1698,13 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     // Keep the two complete coordinator post-reads in one existing
                     // read-only scope, so a finished layout can use them for the
                     // final selection comparisons instead of reading them again.
-                    try await engine.withMetadataReadScope(purpose: .witness) { postScope in
+                    let recorded = bytes
+                    try await engine.withOrdinaryConfirmations(after: prepared, current: { [self] in
+                        busy && epoch == token && current() && !journalCommitUnconfirmed &&
+                            recorded != nil && bytes == recorded && ledger.pending?.intent == intent &&
+                            ledger.pending?.entries.last?.intent == primitive && ledger.pending?.entries.last?.after == nil &&
+                            directory.hasSameWindowGroups(as: store.directory, in: scope)
+                    }) { postScope in
                         for confirmation in 0..<2 { try await confirmPost(confirmation, within: postScope) }
                         try recordConfirmed(last.windows[id]!)
                         guard let postScope, engine.hasMetadataReadScope(postScope), let firstPost,
@@ -1711,7 +1717,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 }
                 if action == .focus, let prepared, let engine = session as? StageEngineSession {
                     let recorded = bytes
-                    try await engine.withFocusConfirmations(after: prepared, current: { [self] in
+                    try await engine.withOrdinaryConfirmations(after: prepared, current: { [self] in
                         busy && epoch == token && current() && !journalCommitUnconfirmed &&
                             recorded != nil && bytes == recorded && ledger.pending?.intent == intent &&
                             ledger.pending?.entries.last?.intent == primitive && ledger.pending?.entries.last?.after == nil &&

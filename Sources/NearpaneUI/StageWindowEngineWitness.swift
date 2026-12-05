@@ -120,27 +120,33 @@ import NearpaneOrdinaryWindowRuntime
     }
     private var closingDirectory: ClosingDirectory?
     private var postWriteScope: (metadata: StageMetadataReadScope, owner: StageEngineOwner)?
-    private var postFocusCurrent: (@MainActor () -> Bool)?
+    private var postOrdinaryCurrent: (@MainActor () -> Bool)?
     private var activeDirectoryReads = 0
 
     private func discardDirectoryBoundary() {
-        closingDirectory = nil; postWriteScope = nil; postFocusCurrent = nil
+        closingDirectory = nil; postWriteScope = nil; postOrdinaryCurrent = nil
         feed?.discardClosingDirectory()
     }
 
     func willWrite(_ command: StageWindowCommand) { initialDirectory = nil; discardDirectoryBoundary() }
 
-    func armFocusDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
-                                   within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) {
+    func armOrdinaryDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
+                                      within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) {
         discardDirectoryBoundary()
-        guard metadata.purpose == .focusConfirmation, hasMetadataReadScope(metadata, owner: owner),
+        let matchesPurpose: Bool
+        switch command.action {
+        case .focus: matchesPurpose = metadata.purpose == .focusConfirmation
+        case .place: matchesPurpose = metadata.purpose == .placementConfirmation
+        default: matchesPurpose = false
+        }
+        guard matchesPurpose, hasMetadataReadScope(metadata, owner: owner),
               owner.backend == .spaces, self.owner == .spaces, owner.generation == generation,
-              command.scope == scope, command.generation == generation, command.action == .focus,
+              command.scope == scope, command.generation == generation,
               !command.restoring, command.before.visibility == .visible, let home, command.nativeID == UInt64(home.record),
               bindings[command.before.window]?.lifetime == command.before.lifetime,
               lastStates[command.before.window] == command.before, current() else { return }
         postWriteScope = (metadata, owner)
-        postFocusCurrent = current
+        postOrdinaryCurrent = current
     }
 
     private func directoryReadState(owner: StageEngineOwner, within metadata: StageMetadataReadScope,
@@ -149,7 +155,8 @@ import NearpaneOrdinaryWindowRuntime
               minimizationProof == nil,
               !requiringPostWrite || (postWriteScope?.metadata == metadata && postWriteScope?.owner == owner),
               hasMetadataReadScope(metadata, owner: owner),
-              metadata.purpose == .hide || metadata.purpose == .show || (metadata.purpose == .focusConfirmation && postFocusCurrent?() == true),
+              metadata.purpose == .hide || metadata.purpose == .show ||
+                ((metadata.purpose == .focusConfirmation || metadata.purpose == .placementConfirmation) && postOrdinaryCurrent?() == true),
               let home, let snapshot = lastSnapshot, let sample = lastSample,
               sequence > 0, sample.sequence == sequence, sample.windows == lastStates,
               sample.scope == scope, sample.generation == generation, owner.generation == generation,
@@ -1523,7 +1530,7 @@ import NearpaneOrdinaryWindowRuntime
         if retained {
             // The old reservation is closed. Only its exact completed state,
             // not a read/write permit, survives for one adjacent primitive.
-            postWriteScope = nil; postFocusCurrent = nil
+            postWriteScope = nil; postOrdinaryCurrent = nil
         } else { discardDirectoryBoundary() }
     }
 

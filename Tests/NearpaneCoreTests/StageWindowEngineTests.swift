@@ -90,10 +90,10 @@ import Testing
     var attestsMetadataScope = true
     var metadataEvents = [(phase: String, scope: StageMetadataReadScope?)]()
     var afterMetadataBegin: (() -> Void)?, beforeMetadataEnd: ((StageMetadataReadScope) -> Void)?
-    var focusBoundary: (@MainActor (StageWindowCommand, StageMetadataReadScope, @escaping @MainActor () -> Bool) -> Void)?
-    func armFocusDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
-                                   within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) {
-        focusBoundary?(command, metadata, current)
+    var ordinaryBoundary: (@MainActor (StageWindowCommand, StageMetadataReadScope, @escaping @MainActor () -> Bool) -> Void)?
+    func armOrdinaryDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
+                                      within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) {
+        ordinaryBoundary?(command, metadata, current)
     }
     var coordinatedOpenings = 0
     var onCoordinatedOpening: (@MainActor (CoordinatedOpeningProbe) async throws -> Void)?
@@ -1699,7 +1699,7 @@ import Testing
         let target = groups[1].members[0].windowHint, bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
         var current = true, reads = 0
         var permitsBoundary: (@MainActor () -> Bool)?
-        fixture.focusBoundary = { [unowned fixture] command, scope, matches in
+        fixture.ordinaryBoundary = { [unowned fixture] command, scope, matches in
             #expect(scope.purpose == .focusConfirmation && fixture.metadataActive == [scope])
             #expect(command.action == .focus && command.before.window == target && fixture.ordinaryCommands.last == command)
             #expect(matches())
@@ -1724,7 +1724,7 @@ import Testing
         #expect(permitsBoundary != nil && reads == 2 && fixture.metadataActive.isEmpty)
         #expect(fixture.ordinaryCommands.filter { $0.action == .focus && $0.before.window == target }.count == 1)
         #expect(store.activeGroup(in: fixture.scope) != groups[1].id)
-        fixture.beforeRead = nil; fixture.focusBoundary = nil
+        fixture.beforeRead = nil; fixture.ordinaryBoundary = nil
     }
 
     @Test(arguments: ["unscoped", "scoped-fallback", "retained-minimize-context"])
@@ -2096,6 +2096,13 @@ import Testing
         if inset { actualFrame.height -= 1 }
         var sealedBeforePlacement = false, committedInPostScope = false, finalHealthReads = 0
         var postSequences = [UInt64](), postScopes = [StageMetadataReadScope?](), afterImages = [Bool]()
+        var permitsBoundary: (@MainActor () -> Bool)?
+        fixture.ordinaryBoundary = { [unowned fixture] command, scope, matches in
+            let matchesOriginalWrite = command.action == .place(fixture.displayArea) && command.before.window == target &&
+                fixture.ordinaryCommands.last == command && scope.purpose == .placementConfirmation && matches()
+            #expect(matchesOriginalWrite)
+            permitsBoundary = matches
+        }
         fixture.beforeRead = { [unowned fixture] in
             guard fixture.ordinaryEffects.count == 1 else { return }
             // Native PLACE may return an inward pixel adjustment. Both complete
@@ -2103,18 +2110,28 @@ import Testing
             if postSequences.isEmpty { fixture.windows[target]?.frame = actualFrame }
             postSequences.append(fixture.sequence + 1); postScopes.append(fixture.metadataActive.first)
             afterImages.append((try? readJournal(profile))?.pending?.entries.last?.after != nil)
+            if scoped {
+                let originalBoundaryIsCurrent = permitsBoundary?() == true
+                #expect(originalBoundaryIsCurrent)
+            }
         }
         fixture.beforeHealth = { [unowned fixture] in
             guard fixture.ordinaryEffects.count == 1 else { return }
             finalHealthReads = postSequences.count
             #expect((try? readJournal(profile))?.pending?.entries.last?.after?.frame == actualFrame)
             #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit == false)
+            // Sealing the actual after-image revokes the read-sharing offer;
+            // final health cannot carry it into another primitive or job.
+            if scoped {
+                let originalBoundaryWasConsumed = permitsBoundary?() == false
+                #expect(originalBoundaryWasConsumed)
+            }
         }
         fixture.beforeMetadataEnd = { scope in
             if scope.purpose == .hide {
                 sealedBeforePlacement = (try? readJournal(profile))?.pending?.entries.last?.after != nil &&
                     store.activeGroup(in: fixture.scope) == nil && fixture.ordinaryEffects.isEmpty
-            } else if scope.purpose == .witness, fixture.ordinaryEffects.count == 1 {
+            } else if scope.purpose == .placementConfirmation, fixture.ordinaryEffects.count == 1 {
                 committedInPostScope = (try? readJournal(profile))?.pending == nil &&
                     store.activeGroup(in: fixture.scope) == groups[0].id
             }
@@ -2128,13 +2145,13 @@ import Testing
         #expect(afterImages.dropFirst(2).allSatisfy { $0 })
         if scoped {
             let postScope = try #require(postScopes.first ?? nil)
-            #expect(postScope.purpose == .witness && postScopes.allSatisfy { $0 == postScope })
+            #expect(postScope.purpose == .placementConfirmation && postScopes.allSatisfy { $0 == postScope })
         } else { #expect(postScopes.allSatisfy { $0 == nil }) }
         let journal = try readJournal(profile)
         #expect(store.activeGroup(in: fixture.scope) == groups[0].id && journal.pending == nil)
         let saved = try #require(store.groups(in: fixture.scope).first { $0.id == groups[0].id })
         #expect(saved.members[0].layout == StageGroupWindow.relativeFrame(actualFrame, in: fixture.displayArea))
-        fixture.beforeRead = nil; fixture.beforeHealth = nil; fixture.beforeMetadataEnd = nil
+        fixture.beforeRead = nil; fixture.beforeHealth = nil; fixture.beforeMetadataEnd = nil; fixture.ordinaryBoundary = nil
         try await controller.release()
     }
 
@@ -2152,7 +2169,7 @@ import Testing
             guard fixture.ordinaryEffects.count == 1 else { return }
             postReads += 1
             guard postReads == 2 else { return }
-            #expect(fixture.metadataActive.first?.purpose == .witness)
+            #expect(fixture.metadataActive.first?.purpose == .placementConfirmation)
             #expect((try? readJournal(profile))?.pending?.entries.last?.after == nil)
             switch change {
             case "frame": fixture.windows[target]?.frame.height -= 2
@@ -2202,7 +2219,7 @@ import Testing
         fixture.beforeHealth = { [unowned fixture, unowned controller] in
             guard postReads == 2, !injected else { return }
             injected = true
-            #expect(fixture.metadataActive.first?.purpose == .witness)
+            #expect(fixture.metadataActive.first?.purpose == .placementConfirmation)
             #expect((try? readJournal(profile))?.pending?.entries.last?.after != nil)
             #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit == false)
             switch change {

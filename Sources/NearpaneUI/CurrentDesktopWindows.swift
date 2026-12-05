@@ -866,7 +866,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     private func directoryBoundaryIsCurrent(_ closing: ClosingDirectory, within metadata: StageMetadataReadScope) -> Bool {
-        (metadata.purpose == .hide || metadata.purpose == .show || metadata.purpose == .focusConfirmation) &&
+        (metadata.purpose == .hide || metadata.purpose == .show || metadata.purpose == .focusConfirmation ||
+            metadata.purpose == .placementConfirmation) &&
             hasMetadataReadScope(metadata) && directorySnapshotIsCurrent(closing)
     }
 

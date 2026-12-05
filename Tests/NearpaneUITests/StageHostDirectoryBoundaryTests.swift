@@ -60,7 +60,7 @@ import Testing
 }
 
 @MainActor struct StageHostDirectoryBoundaryTests {
-    @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.hide, .focusConfirmation])
+    @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.hide, .focusConfirmation, .placementConfirmation])
     func oneCompletedClosingDirectoryCanBoundTheNextFreshPhysicalPass(_ purpose: StageMetadataReadScope.Purpose) async throws {
         let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: purpose)
         defer { harness.finish(scope) }
@@ -76,9 +76,10 @@ import Testing
         #expect(harness.feed.managementSnapshot == nextClosing)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["age", "future", "producer", "pending", "failed-producer", "scope", "epoch", "session", "observation", "cancel", "writer"])
-    func aBoundaryCannotOutliveItsFreshProducerAndOriginalReservation(_ change: String) async throws {
-        let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: .show)
+    @Test(.timeLimit(.minutes(1)), arguments: ["age", "future", "producer", "pending", "failed-producer", "scope", "epoch", "session", "observation", "cancel", "writer"],
+          [StageMetadataReadScope.Purpose.show, .placementConfirmation])
+    func aBoundaryCannotOutliveItsFreshProducerAndOriginalReservation(_ change: String, _ purpose: StageMetadataReadScope.Purpose) async throws {
+        let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: purpose)
         defer { harness.finish(scope) }
         try await harness.start(scope)
         let sample = try await harness.sample(scope)
@@ -229,11 +230,12 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: ["age", "future", "newClick", "jobEnded", "navigationEpoch", "producer",
-        "failedProducer", "feedEpoch", "session", "observation", "writer", "witness", "restore", "focus", "interveningScope", "secondHandoff", "cancel"])
+        "failedProducer", "feedEpoch", "session", "observation", "writer", "witness", "restore", "focus", "placement", "interveningScope", "secondHandoff", "cancel"])
     func aHandoffCannotCrossAnotherActionObservationOrReservation(_ change: String) async throws {
         let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: .hide)
         let purpose: StageMetadataReadScope.Purpose = change == "witness" ? .witness :
-            (change == "restore" ? .restoreShow : (change == "focus" ? .focusConfirmation : .show))
+            (change == "restore" ? .restoreShow : (change == "focus" ? .focusConfirmation :
+                (change == "placement" ? .placementConfirmation : .show)))
         let next = StageMetadataReadScope(purpose: purpose)
         defer { harness.feed.endMetadataReadScope(next); harness.finish(first) }
         try await harness.start(first, selection: true)

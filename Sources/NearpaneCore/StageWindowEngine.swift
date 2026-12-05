@@ -19,7 +19,7 @@ import Foundation
 
 /// Correlates one metadata scheduling scope. It grants no window-write authority.
 public struct StageMetadataReadScope: Hashable, Sendable {
-    public enum Purpose: String, Sendable { case witness, hide, show, restoreShow, focusConfirmation }
+    public enum Purpose: String, Sendable { case witness, hide, show, restoreShow, focusConfirmation, placementConfirmation }
     package let id: UUID
     package let purpose: Purpose
     package init(purpose: Purpose = .witness) { id = UUID(); self.purpose = purpose }
@@ -48,8 +48,8 @@ public struct StageMetadataReadScope: Hashable, Sendable {
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope?
     func hasMetadataReadScope(_ scope: StageMetadataReadScope, owner: StageEngineOwner) -> Bool
     func endMetadataReadScope(_ scope: StageMetadataReadScope)
-    func armFocusDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
-                                   within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool)
+    func armOrdinaryDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
+                                      within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool)
     func cancelMetadataReadScopes()
     func readBystanders(of command: StageWindowCommand, measured: SurfaceRect, owner: StageEngineOwner) async throws -> StageWindowSample
     func ordinary(_ command: StageWindowCommand, valid: @escaping @MainActor () -> Bool) async throws
@@ -89,8 +89,8 @@ public extension StageEngineWindowWitness {
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope? { nil }
     func hasMetadataReadScope(_ scope: StageMetadataReadScope, owner: StageEngineOwner) -> Bool { false }
     func endMetadataReadScope(_ scope: StageMetadataReadScope) {}
-    func armFocusDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
-                                   within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) {}
+    func armOrdinaryDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
+                                      within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) {}
     func cancelMetadataReadScopes() {}
     func readBystanders(of command: StageWindowCommand, measured: SurfaceRect, owner: StageEngineOwner) async throws -> StageWindowSample {
         throw StageSwitchError.unavailable
@@ -554,17 +554,23 @@ package struct PreparedStageActivation {
         }
     }
 
-    /// The FOCUS writer has returned. The two post-write observations and any
-    /// final member-selection read share this read-only scope.
-    func withFocusConfirmations(after prepared: PreparedSpacesDispatch, current: @escaping @MainActor () -> Bool,
-                                _ observe: @MainActor (StageMetadataReadScope?) async throws -> Void) async throws {
+    /// The FOCUS or PLACE writer has returned. The two post-write observations
+    /// share only a completed directory boundary, never a physical window read.
+    func withOrdinaryConfirmations(after prepared: PreparedSpacesDispatch, current: @escaping @MainActor () -> Bool,
+                                   _ observe: @MainActor (StageMetadataReadScope?) async throws -> Void) async throws {
         let command = prepared.command
+        let purpose: StageMetadataReadScope.Purpose
+        switch command.action {
+        case .focus: purpose = .focusConfirmation
+        case .place: purpose = .placementConfirmation
+        default: throw StageSwitchError.ownership
+        }
         guard prepared.session == dispatchSession, prepared.owner == owner, owner.backend == .spaces,
-              command.generation == owner.generation, command.action == .focus, !command.restoring,
+              command.generation == owner.generation, !command.restoring,
               command.before.visibility == .visible else { throw StageSwitchError.ownership }
-        try await withMetadataReadScope(purpose: .focusConfirmation) { metadata in
+        try await withMetadataReadScope(purpose: purpose) { metadata in
             if let metadata {
-                witness.armFocusDirectoryBoundary(after: command, owner: owner, within: metadata) { [weak self] in
+                witness.armOrdinaryDirectoryBoundary(after: command, owner: owner, within: metadata) { [weak self] in
                     guard let self else { return false }
                     return !closed && !frozen && !recovering && !Task.isCancelled && !minimizationPending() &&
                         intentIsCurrent() && current() && mayManage(command.before)
