@@ -1,5 +1,5 @@
 import Foundation
-import NearpaneCore
+@testable import NearpaneCore
 import NearpaneOrdinaryWindowRuntime
 import Testing
 @testable import NearpaneUI
