@@ -657,6 +657,9 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         seal(app / relative, identifier)
     seal(app, HOST_ID, PUBLIC_ENTITLEMENTS)
     verification = verify_app(app, distribution=distribution)
+    # Re-run the Host's strict public-resource check only after the signed
+    # catalog and bundled music archive have been assembled into the final App.
+    cmd(app / "Contents/MacOS/NearpaneHost", "--verify-bundled-resources")
     require(source_state() == (revision, state), "Source changed while creating the candidate")
     archive = output / f"Nearpane-{VERSION}-{BUILD}-arm64.zip"
     archive_bundle(app, archive)

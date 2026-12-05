@@ -138,7 +138,7 @@ struct NearpaneApp {
                 FileHandle.standardError.write(Data("Resource check requires a packaged app.\n".utf8))
                 exit(1)
             }
-            if PublicReleasePreset.isActive {
+            if PublicReleasePreset.isActive && !(args.count == 2 && args[1] == "--native-build-input") {
                 guard args.count == 1 else { exit(2) }
                 do {
                     guard let catalogURL = Bundle.main.url(forResource: "OfficialModules", withExtension: "json"),
@@ -160,6 +160,8 @@ struct NearpaneApp {
                     exit(1)
                 }
             }
+            // The build script supplies --native-build-input for the un-packaged
+            // intermediate App. Final packaged public Apps take the strict path above.
             #if canImport(SaytileKit) && canImport(RiftletAdapters)
             do {
                 // Read and validate packaged files. No GUI, store, target, device or transport is created.
