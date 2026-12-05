@@ -10,7 +10,7 @@ struct OverviewWindowOrderTests {
         [kCGWindowNumber as String: NSNumber(value: number), kCGWindowOwnerPID as String: NSNumber(value: pid)]
     }
 
-    @Test func anUnrelatedTemporarySurfaceCannotInvalidateTheSameBoundOwnerCensus() {
+    @Test @MainActor func anUnrelatedTemporarySurfaceCannotInvalidateTheSameBoundOwnerCensus() {
         let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
         let stable = [row(86, pid: 41), row(156, pid: 41)]
         // The actual failing catalogue had an unrelated PID 702 / 66x20 surface
@@ -24,7 +24,7 @@ struct OverviewWindowOrderTests {
     }
 
     @Test(arguments: ["newSameOwner", "missingOriginal", "reusedNumber", "duplicate", "unknownOwner"])
-    func aChangedOwnerOrUnidentifiableSurfaceRequiresTheFullDirectory(_ change: String) {
+    @MainActor func aChangedOwnerOrUnidentifiableSurfaceRequiresTheFullDirectory(_ change: String) {
         let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
         var rows = [row(86, pid: 41), row(156, pid: 41)]
         switch change {

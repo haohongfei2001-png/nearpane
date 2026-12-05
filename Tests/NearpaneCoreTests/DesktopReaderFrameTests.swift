@@ -15,7 +15,11 @@ struct DesktopReaderFrameTests {
         #expect(decoded.native?.confirmsBoundWindows([]) == false)
         var failed = decoded; failed.native?.boundWindowReadComplete = false
         #expect(failed.isStructurallyValid && failed.native?.confirmsBoundWindows([original]) == false)
-        var contradicted = decoded; contradicted.native?.catalogComplete = true
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as? [String: Any])
+        var native = try #require(object["native"] as? [String: Any])
+        native["catalogComplete"] = true; object["native"] = native
+        var contradicted = try JSONDecoder().decode(DesktopSnapshot.self,
+            from: JSONSerialization.data(withJSONObject: object))
         #expect(!contradicted.isStructurallyValid)
         contradicted = decoded; contradicted.native?.boundWindows = nil
         #expect(!contradicted.isStructurallyValid)
