@@ -2908,12 +2908,12 @@ import Testing
         try await controller.release()
     }
 
-    @Test(arguments: ["frame", "focus", "input"])
+    @Test(arguments: ["frame", "focus", "input", "completedInput"])
     func aPlacementPairCannotCommitAfterTheOriginalWindowOrInputChanges(_ change: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         fixture.automaticLayoutArea = fixture.displayArea
-        fixture.metadataEnabled = true
+        fixture.metadataEnabled = true; fixture.activeChannel = change == "completedInput"
         let controller = try await spacesController(profile, store, fixture)
         let target = groups[0].members[0].windowHint
         let bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
@@ -2932,28 +2932,46 @@ import Testing
         }
         await #expect(throws: (any Error).self) {
             try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
-                consent: true, current: { current })
+                consent: true, current: { current },
+                inputChanged: { change == "completedInput" && !current })
         }
         #expect(postReads == 2 && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
         #expect(fixture.ordinaryEffects == [.place(fixture.displayArea)])
         #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit != true)
+        if change == "completedInput" { #expect((try? readJournal(profile))?.pending?.entries.last?.after == nil) }
         fixture.beforeRead = nil
     }
 
-    @Test(arguments: ["input", "superseded", "owner", "wal", "scope", "member"])
+    @Test(arguments: ["input", "superseded", "owner", "wal", "scope", "member", "completedInput",
+                      "completedInputInset", "completedInputThenFocus", "completedInputThenChoice", "completedInputThenFrame"])
     func aPlacementPairRechecksItsAuthorityAfterFinalHealth(_ change: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         fixture.automaticLayoutArea = fixture.displayArea
-        fixture.metadataEnabled = true
+        let offersInputCompletion = change.hasPrefix("completedInput")
+        let completes = change == "completedInput" || change == "completedInputInset"
+        fixture.metadataEnabled = true; fixture.activeChannel = offersInputCompletion
         let controller = try await spacesController(profile, store, fixture)
         let originalWindows = fixture.windows, originalFocus = fixture.focus, placementFrame = fixture.displayArea
         let original = try #require(originalWindows[groups[0].members[0].windowHint])
         let journalURL = profile.appendingPathComponent("stage-visibility-v1.json")
         var postReads = 0, injected = false, current = true, external: Data?
         var revokedScope: StageMetadataReadScope?, freshRecoveryReads = 0, inverseWasJournaled = false
+        var queued = false, renewals = 0, writesAtInput: Int?, completionHealthReads = 0
+        let otherWindow = try #require(fixture.windows.keys.first { $0.number == 3 })
         fixture.beforeRead = { [unowned fixture] in
-            if fixture.ordinaryEffects.count == 1 { postReads += 1 }
+            if fixture.ordinaryEffects.count == 1 {
+                if postReads == 0, change == "completedInputInset" { fixture.windows[original.window]?.frame.height -= 1 }
+                postReads += 1
+            }
+            if offersInputCompletion, injected {
+                #expect(fixture.metadataActive.isEmpty)
+                if postReads == 3 {
+                    if change == "completedInputThenFocus" { fixture.focus = otherWindow }
+                    if change == "completedInputThenChoice" { queued = true }
+                    if change == "completedInputThenFrame" { fixture.windows[original.window]?.frame.height -= 2 }
+                }
+            }
             if let revokedScope {
                 let usesRevokedScope = fixture.metadataActive.contains(revokedScope)
                 #expect(!usesRevokedScope)
@@ -2970,13 +2988,15 @@ import Testing
             #expect(validInverseWrite)
         }
         fixture.beforeHealth = { [unowned fixture, unowned controller] in
+            if offersInputCompletion, injected { completionHealthReads = postReads }
             guard postReads == 2, !injected else { return }
-            injected = true
+            injected = true; writesAtInput = fixture.effects.count
             #expect(fixture.metadataActive.first?.purpose == .placementConfirmation)
             #expect((try? readJournal(profile))?.pending?.entries.last?.after != nil)
             #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit == false)
             switch change {
-            case "input", "superseded": current = false
+            case "input", "superseded", "completedInput", "completedInputInset",
+                 "completedInputThenFocus", "completedInputThenChoice", "completedInputThenFrame": current = false
             case "owner": controller.invalidate()
             case "scope":
                 revokedScope = fixture.metadataActive.first
@@ -2989,11 +3009,30 @@ import Testing
                 }
             }
         }
-        await #expect(throws: (any Error).self) {
+        func select() async throws {
             try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
-                consent: true, current: { current }, newerChoice: { change == "superseded" && !current })
+                consent: true, current: { current }, inputChanged: { offersInputCompletion && !current },
+                renewInput: { renewals += 1; return false },
+                newerChoice: { queued || (change == "superseded" && !current) })
         }
-        #expect(injected && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
+        if completes { try await select() }
+        else { await #expect(throws: (any Error).self) { try await select() } }
+        let expectedActive: UUID? = completes ? groups[0].id : nil
+        #expect(injected && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == expectedActive)
+        if offersInputCompletion {
+            #expect(renewals == 0 && fixture.effects.count == writesAtInput && fixture.ordinaryCommands.count == 1)
+        }
+        if completes {
+            let pending = try readJournal(profile).pending
+            #expect(pending == nil && !controller.coordinator.requiresRecovery)
+            #expect(controller.session?.qualifiedHiddenState == .stageSpace)
+            #expect(completionHealthReads >= 4 && postReads > completionHealthReads)
+            let saved = try #require(store.groups(in: fixture.scope).first { $0.id == groups[0].id })
+            let actual = try #require(fixture.windows[original.window])
+            #expect(saved.needsAutomaticLayout != true)
+            #expect(saved.members[0].layout == StageGroupWindow.relativeFrame(actual.frame, in: fixture.displayArea))
+            #expect(actual.frame.height == fixture.displayArea.height - (change == "completedInputInset" ? 1 : 0))
+        }
         #expect(fixture.ordinaryEffects.first == .place(fixture.displayArea))
         let commands = fixture.ordinaryCommands
         let initialReadback = commands.first.flatMap { fixture.coordinatedReadbacks[$0.intent] }

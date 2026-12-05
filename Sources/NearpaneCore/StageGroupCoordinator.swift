@@ -1022,6 +1022,42 @@ public enum StageSwitchError: LocalizedError, Equatable {
         var last = first
         var inputRetirementOnly = false
         var unsubmittedInputCommand: StageWindowCommand?
+        var completedPlacementReadOnly: (journal: Data, directory: StageGroupDirectory)?
+        func canCompletePlacedSelection() -> Bool {
+            guard let owner, owner.backend == .spaces, mechanism == .stageSpace,
+                  epoch == token, !Task.isCancelled, session.engineOwner == owner,
+                  session.qualifiedHiddenState == mechanism, ledger.owner == owner,
+                  (ledger.activeScopes ?? []).contains(scope),
+                  (session as? StageEngineSession)?.hasActiveSpacesChannel == true,
+                  (session as? StageEngineSession)?.minimizationPending() == false,
+                  !journalCommitUnconfirmed, (ledger.releases ?? []).isEmpty,
+                  let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                  pending.scope == scope, pending.generation == first.generation, pending.target == group,
+                  pending.nativeID == first.nativeID, pending.workArea == first.workArea,
+                  pending.preferred == preferred.windowHint, !pending.verifiedDirectoryCommit,
+                  pending.yieldedFocus == nil, pending.focusAtCancellation == nil, pending.focusAtSurfaceInterruption == nil,
+                  pending.entries.contains(where: { if case .place = $0.action { return true }; return false }),
+                  pending.entries.allSatisfy({ $0.intent != nil && $0.after != nil && $0.undoIntent == nil &&
+                      $0.undoBefore == nil && $0.measuredReturnIntent == nil && $0.guardianPending == nil }),
+                  last.sequence > first.sequence, last.scope == scope, last.generation == first.generation,
+                  last.nativeID == first.nativeID, last.workArea == first.workArea,
+                  last.focus == preferred.windowHint, last.foreignFocusScope == nil,
+                  directory.hasSameWindowGroups(as: store.directory, in: scope),
+                  expectedStack.map({ last.frontToBack.filter(targets.contains) == $0 }) != false else { return false }
+            var expected = Dictionary(uniqueKeysWithValues: pending.before.map { ($0.window, $0) })
+            for entry in pending.entries { expected[entry.before.window] = entry.after }
+            let parked = ledger.owned.filter { $0.scope == scope }, outgoing = ids.subtracting(targets)
+            guard last.windows == expected, parked.count == outgoing.count,
+                  Set(parked.map { $0.hidden.window }) == outgoing,
+                  parked.allSatisfy({ last.windows[$0.hidden.window] == $0.hidden }) else { return false }
+            // All actual write-loop conditions are already satisfied. An earlier
+            // sealed PLACE never permits finishing a still-unwritten later member.
+            return activeMembers.allSatisfy { member in
+                guard let state = last.windows[member.windowHint], state.visibility == .visible,
+                      state.hiddenSpaceID == nil else { return false }
+                return targetLayouts[member.id].map { matches(state.frame, absolute($0, work: first.workArea)) } ?? true
+            }
+        }
         func inputSettlementAvailable() -> Bool {
             ownsScope && mechanism == .stageSpace && automaticLayout == nil && target.needsAutomaticLayout != true &&
                 epoch == token && !Task.isCancelled && session.engineOwner == owner &&
@@ -1030,7 +1066,12 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 (session as? StageEngineSession)?.minimizationPending() == false
         }
         func requireReadOnlySelection() throws {
-            guard inputSettlementAvailable() else { throw StageSwitchError.interrupted }
+            if let completion = completedPlacementReadOnly {
+                guard bytes == completion.journal, store.directory == completion.directory,
+                      canCompletePlacedSelection() else { throw StageSwitchError.interrupted }
+            } else {
+                guard inputSettlementAvailable() else { throw StageSwitchError.interrupted }
+            }
             if newerChoice() { throw StageSwitchError.superseded }
             guard current() || inputChanged() else { throw StageSwitchError.interrupted }
         }
@@ -2112,7 +2153,23 @@ public enum StageSwitchError: LocalizedError, Equatable {
             try commitSelection()
         } catch {
             var failure = error
-            if (error as? StageSwitchError) == .interrupted, inputSettlementAvailable(), inputChanged() {
+            if (error as? StageSwitchError) == .interrupted, inputChanged(), !newerChoice(),
+               canCompletePlacedSelection(), let sealedJournal = bytes {
+                // Every PLACE and every other write is already positively sealed.
+                // Only fresh final observation and commit may follow; never renew
+                // a writer, replay placement or enter the outgoing-retirement loop.
+                completedPlacementReadOnly = (sealedJournal, store.directory)
+                do {
+                    try verifyJournal()
+                    try store.verifyPersistedDirectory()
+                    requiresSelectionHealth = true
+                    try await verifySelection(completingAfterInput: true)
+                    try verifyJournal()
+                    try store.verifyPersistedDirectory()
+                    try commitSelection(completingAfterInput: true)
+                    return
+                } catch { failure = error }
+            } else if (error as? StageSwitchError) == .interrupted, inputSettlementAvailable(), inputChanged() {
                 do { try await finishAfterSelectionInput(); return }
                 catch { failure = error }
             }
