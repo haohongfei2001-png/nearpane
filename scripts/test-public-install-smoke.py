@@ -62,6 +62,17 @@ class InstallationCandidateAdmission(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 smoke.validate_app_identity(dict(self.info, **{key: value}), self.args.expected_source)
 
+    def test_stable_notebook_is_embedded_and_enabled_on_fresh_install(self):
+        modules = [{"id": smoke.LYRICS, "enabled": True},
+                   {"id": smoke.RIFTLET, "enabled": False},
+                   {"id": smoke.NOTEBOOK, "enabled": True}]
+        smoke.validate_fresh_module_choices(modules)
+        for bad in (modules[:2], modules + [dict(modules[2])],
+                    modules[:2] + [{"id": smoke.NOTEBOOK, "enabled": False}],
+                    modules + [{"id": "experimental.spaces", "enabled": True}]):
+            with self.assertRaises(ValueError):
+                smoke.validate_fresh_module_choices(bad)
+
     def test_native_copy_proof_receives_the_same_fixed_version_and_build(self):
         driver = smoke.Smoke.__new__(smoke.Smoke)
         driver.args, driver.session = self.args, Path("install-session")
