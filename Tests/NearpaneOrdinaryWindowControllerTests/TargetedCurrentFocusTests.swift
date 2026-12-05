@@ -124,8 +124,31 @@ struct TargetedCurrentFocusTests {
         #expect(surface(actual: .init(x: 1, width: 100, height: 80)) == .changed)
     }
 
+    @Test func aBoundForcedRaiseReadsAfterItsFreshGrantRatherThanBeforeIt() throws {
+        var events = [String]()
+        try validateFocusAfterActivation(scope: scope, requireRaise: true) { events.append("earlyRead") }
+        // These stand for the intervening read-only foreground/focus observations.
+        events.append("frontAndFocus")
+        try CurrentFocusScope.authorizeStep(input: { [0, 0, 0, 0, 0] },
+            permit: { events.append("grant") }, revalidate: { events.append("freshRead") })
+        events.append("raise")
+        #expect(events == ["frontAndFocus", "grant", "freshRead", "raise"])
+    }
+
+    @Test(arguments: ["ordinary", "ordinaryWithoutRaise", "boundWithoutRaise"])
+    func otherFocusRoutesStillRejectBeforeTheRaiseBoundary(_ route: String) {
+        var reachedRaise = false
+        #expect(throws: Refusal.self) {
+            try validateFocusAfterActivation(scope: route == "boundWithoutRaise" ? scope : nil,
+                                             requireRaise: route == "ordinary") { throw Refusal("original window changed") }
+            reachedRaise = true
+        }
+        #expect(!reachedRaise)
+    }
+
     @Test func theFreshStepGrantIsBoundToUninterruptedInputAndPostGrantSystemEvidence() throws {
         var input: [UInt32] = [0, 0, 0, 0, 0], events = [String]()
+        try validateFocusAfterActivation(scope: scope, requireRaise: true) { events.append("earlyRead") }
         try CurrentFocusScope.authorizeStep(input: { input }, permit: { events.append("intent") }, revalidate: { events.append("read") })
         #expect(events == ["intent", "read"])
         #expect(throws: Refusal.self) {
@@ -150,6 +173,7 @@ struct TargetedCurrentFocusTests {
         let frame = SurfaceRect(width: 100, height: 80)
         var granted = false, reads = 0, wrote = false
         #expect(throws: Refusal.self) {
+            try validateFocusAfterActivation(scope: scope, requireRaise: true) { reads += 1 }
             try CurrentFocusScope.authorizeStep(input: { [0, 0, 0, 0, 0] }, permit: { granted = true }, revalidate: {
                 reads += 1
                 let changed = granted ? change : "none"

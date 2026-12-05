@@ -3,6 +3,13 @@ import ApplicationServices
 import CReadOnlySpaces
 import NearpaneCore
 
+/// A bound forced raise always reaches permitWrite's complete post-grant read.
+/// Front/focus observations in between do not write or authorize the raise.
+func validateFocusAfterActivation(scope: OrdinaryFocusScope?, requireRaise: Bool,
+                                  validate: () throws -> Void) throws {
+    if scope == nil || !requireRaise { try validate() }
+}
+
 /// A direct, single user selection. No frame setters, keyboard shortcuts or Space actions.
 package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner: OrdinaryOwnerIdentity,
                         bundle: String, frame: SurfaceRect, display: String, deadline: TimeInterval, space: String? = nil,
@@ -202,7 +209,7 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
     // Activation can restore the app's previous key window. Select the requested
     // window after activation and never substitute a sibling.
     phase = "post-activation-validation"
-    try validate()
+    try validateFocusAfterActivation(scope: scope, requireRaise: requireRaise) { try validate() }
     try require(frontPID() == id.pid, "前台已变化，请重新选择。")
     // A Stage focus also repairs stacking. Keyboard focus, including focus
     // obtained by activating the app, does not replace the exact AX raise.
