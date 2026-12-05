@@ -120,4 +120,33 @@ struct IndependentStageAcceptanceScopeTests {
         #expect(IndependentStageAcceptance.targetsForCommittedLayout([target], group: group,
             scope: first, display: display, visible: [52, 54]) == nil)
     }
+
+    @MainActor @Test func detachedAutomaticMemberUsesItsCommittedFullFrameAndPreservesHiddenPeers() throws {
+        let base = target(), work = SurfaceRect(x: 0, y: 31, width: 1024, height: 679)
+        let frames = [CGRect(x: 0, y: 31, width: 389, height: 678),
+                      CGRect(x: 0, y: 31, width: 778, height: 678),
+                      CGRect(x: 389, y: 31, width: 389, height: 678)]
+        let windows = frames.indices.map { IndependentStageAcceptance.Configuration.Window(index: $0, number: UInt32(52 + $0)) }
+        let fixture = IndependentStageAcceptance.Configuration.Fixture(directory: base.fixture.directory,
+            executable: base.fixture.executable, cdhash: nil, pid: base.fixture.pid, birth: base.fixture.birth, windows: windows)
+        let before = frames.enumerated().map { index, frame in
+            IndependentStageAcceptance.Target(fixture: fixture, window: windows[index], frame: frame, home: base.home)
+        }
+        let actual = SurfaceRect(x: 0, y: 31, width: 778, height: 678)
+        let detached = StageGroupDirectory.Member(id: UUID(), windowHint: before[2].key,
+            layout: StageGroupWindow.relativeFrame(actual, in: work))
+        let group = StageGroupDirectory.Group(id: UUID(), members: [detached], selectedMember: detached.id,
+            nativeSpace: first.nativeSpace, needsReorganization: nil, verifiedActive: true, name: nil, needsAutomaticLayout: nil)
+        let display = DisplayObservation(id: first.display.uuidString, frame: .init(width: 1024, height: 768),
+            rotationDegrees: 0, backingScale: 1, usable: work)
+        let expected = try #require(IndependentStageAcceptance.targetsForCommittedLayout(before, group: group,
+            scope: first, display: display, visible: [54]))
+        let measuredFrames = expected.map(\.frame), measuredKeys = expected.map(\.key), originalKeys = before.map(\.key)
+        let measuredHomes = expected.map(\.home), originalHomes = before.map(\.home)
+        #expect(measuredFrames == [frames[0], frames[1], frames[1]])
+        #expect(measuredKeys == originalKeys && measuredHomes == originalHomes)
+        #expect(before[2].frame != expected[2].frame)
+        #expect(IndependentStageAcceptance.targetsForCommittedLayout(before, group: group,
+            scope: first, display: display, visible: [52, 54]) == nil)
+    }
 }

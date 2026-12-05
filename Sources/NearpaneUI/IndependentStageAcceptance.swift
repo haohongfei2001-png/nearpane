@@ -1578,11 +1578,34 @@ import Security
             }
             let detach = IndependentStageGroupEditing.enqueue(.detach(detached.id), held: heldCombined, in: feed, current: live)
             try await detach.value()
-            guard let split = await waitForState(targets, visible: [targets[2].window.number], focus: targets[2], seconds: 8) else {
-                throw Failure(reason: "groupSplitReadbackFailed")
-            }
             let singles = feed.groups.groups(in: scope)
             guard singles.count == 3, singles.allSatisfy({ $0.members.count == 1 }) else { throw Failure(reason: "splitDirectoryMismatch") }
+            let splitVisible: Set<UInt32> = [targets[2].window.number]
+            let splitGroup = singles.first { $0.members.first?.windowHint == targets[2].key && $0.selectedMember == detached.id }
+            let splitTargets: [Target]? = measuresCurrentLayout ? splitGroup.flatMap { group in
+                feed.snapshot?.displays.first(where: { $0.id == r4Display }).flatMap { display in
+                    targetsForCommittedLayout(targets, group: group, scope: scope, display: display, visible: splitVisible)
+                }
+            } : targets
+            // Detaching an automatic member creates a single-window workspace;
+            // its committed full frame replaces the former pair's half frame.
+            // Independently confirm the original windows, focus and stable real
+            // layout while this same edit and complete directory remain current.
+            let navigation = NativeSidebarNavigation.shared
+            guard let splitTargets,
+                  let split = await waitForState(splitTargets, visible: splitVisible, focus: targets[2], seconds: 8,
+                    requiringStableFrames: measuresCurrentLayout, additionalProof: {
+                        let same = !measuresCurrentLayout || (detach.job.map {
+                            navigation.generation == $0 && navigation.finishedActivity(for: $0)
+                        } == true && navigation.issue == nil && feed.groups.groups(in: scope) == singles)
+                        return (same, ["sameSplitEditAndCommittedGroups": same])
+                    }, diagnostic: { report["lastGroupSplitReadback"] = $0 }) else {
+                throw Failure(reason: "groupSplitReadbackFailed")
+            }
+            if measuresCurrentLayout {
+                guard let actual = targetsAtReadback(splitTargets, observations: split) else { throw Failure(reason: "groupSplitLayoutMissing") }
+                targets = actual
+            }
             for target in targets {
                 guard let group = singles.first(where: { $0.members.first?.windowHint == target.key }) else {
                     throw Failure(reason: "splitMemberIdentityLost")
