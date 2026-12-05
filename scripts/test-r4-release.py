@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import subprocess
@@ -451,8 +452,12 @@ class SuccessorTests(unittest.TestCase):
             core = root / "Sources/NearpaneCore"
             core.mkdir(parents=True)
             preset = (release.ROOT / "Sources/NearpaneCore/PublicReleasePreset.swift").read_text()
-            (core / "PublicReleasePreset.swift").write_text(preset.replace('currentVersion = "0.0.3"', 'currentVersion = "0.0.4"')
-                                                         .replace('currentBuild = 118', 'currentBuild = 120'))
+            preset, version_count = re.subn(r'static let currentVersion = "[^"]+"',
+                                            'static let currentVersion = "0.0.4"', preset)
+            preset, build_count = re.subn(r'static let currentBuild = [0-9]+',
+                                          'static let currentBuild = 120', preset)
+            self.assertEqual((version_count, build_count), (1, 1))
+            (core / "PublicReleasePreset.swift").write_text(preset)
             source = (release.ROOT / "Sources/NearpaneCore/OfficialModules.swift").read_text()
             catalog = core / "OfficialModules.swift"
             catalog.write_text(source)
