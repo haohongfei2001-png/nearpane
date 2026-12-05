@@ -79,6 +79,9 @@ import Security
     private struct Failure: Error { let reason: String }
 
     enum ProductScenario: String { case full, nativeSplitHost, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling, lastVisibleYellow, physicalGestures, sidebarPairGeometry, sidebarOverlapGeometry, sidebarPressureTop, sidebarPressureBottom, sidebarPressureLeft, sidebarPressureRight
+        var requiresCommittedLayoutReadback: Bool {
+            [.full, .switching, .rapidSelection, .mixedSelection].contains(self)
+        }
         var pressureEdge: SurfaceEdge? {
             switch self {
             case .sidebarPressureTop: .top
@@ -245,7 +248,9 @@ import Security
             report["reason"] = "invalidFixtureLayoutMeasurement"; save(); return 2
         }
         report["fixtureLayout"] = fixtureLayout
-        let measuresCurrentLayout = measurement && fixtureLayout == "automatic"
+        // Full and restarted lifecycle steps are sequential product operations,
+        // too. Visibility of the original small fixture is not a finished layout.
+        let measuresCurrentLayout = productScenario.requiresCommittedLayoutReadback && fixtureLayout == "automatic"
         if measuresCurrentLayout { report["automaticLayoutReadbackRequired"] = true }
         if fixtureLayout == "naturalSize" { report["automaticTilingValidation"] = "NOT_RUN" }
         // These snapshots bracket the timed input sequence and teardown. Only
@@ -965,22 +970,23 @@ import Security
                 }
                 // Observe automatic scheduling before sending any subsequent R4
                 // input. A later explicit card press cannot erase this failure.
-                let automatic = await waitForState(targets, visible: [created.window.number], focus: created, seconds: 8,
-                                                   diagnostic: { report["lastLifecycleArrivalReadback"] = $0 })
-                report["lifecycleAutomaticArrival"] = automatic == nil ? "FAIL" : "PASS"
-                record("lifecycleAutomaticArrival", ["window": created.window.number, "commandAcknowledged": createAcknowledged,
-                    "status": automatic == nil ? "FAIL" : "PASS", "observations": automatic ?? [], "laterR4InputsIssued": false])
+                var automatic = await waitForState(targets, visible: [created.window.number], focus: created, seconds: 8,
+                    preservingFrames: !measuresCurrentLayout, diagnostic: { report["lastLifecycleArrivalReadback"] = $0 })
+                report["lifecycleAutomaticArrival"] = "FAIL"
+                record("lifecycleArrivalVisibilityAndFocus", ["window": created.window.number, "commandAcknowledged": createAcknowledged,
+                    "confirmed": automatic != nil, "observations": automatic ?? [], "laterR4InputsIssued": false])
                 guard createAcknowledged, automatic != nil else {
                     report["newWindowLifecycle"] = "FAIL"
                     throw Failure(reason: "automaticArrivalNotConfirmedBeforeNextInput")
                 }
-                let createdGroupDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+                let createdGroupDeadline = ProcessInfo.processInfo.systemUptime + 3
                 var createdGroup: UUID?
-                while createdGroup == nil, ContinuousClock.now < createdGroupDeadline {
+                while createdGroup == nil, ProcessInfo.processInfo.systemUptime < createdGroupDeadline {
                     feed.changed()
                     createdGroup = feed.groups.groups(in: scope).first {
                         $0.members.count == 1 && $0.members.first?.windowHint == created.key &&
                         $0.verifiedActive == true && $0.selectedMember == $0.members.first?.id &&
+                        $0.needsAutomaticLayout != true && $0.needsReorganization != true &&
                         feed.groups.activeGroup(in: scope) == $0.id
                     }?.id
                     if createdGroup == nil { try await Task.sleep(for: .milliseconds(60)) }
@@ -989,6 +995,28 @@ import Security
                     report["coldHiddenPreview"] = "UNKNOWN"
                     throw Failure(reason: "coldCreatedGroupUnavailable")
                 }
+                if measuresCurrentLayout {
+                    guard let committed = feed.groups.groups(in: scope).first(where: { $0.id == createdGroup }),
+                          let display = feed.snapshot?.displays.first(where: { $0.id == r4Display }),
+                          let expected = targetsForCommittedLayout(targets, group: committed, scope: scope,
+                                                                   display: display, visible: [created.window.number]),
+                          let layout = await waitForState(expected, visible: [created.window.number], focus: created,
+                            seconds: max(0, createdGroupDeadline - ProcessInfo.processInfo.systemUptime), requiringStableFrames: true,
+                            additionalProof: {
+                                let same = feed.groups.activeGroup(in: scope) == createdGroup &&
+                                    feed.groups.groups(in: scope).first(where: { $0.id == createdGroup }) == committed
+                                return (same, ["sameCommittedGroup": same])
+                            }, diagnostic: { report["lastLifecycleArrivalReadback"] = $0 }),
+                          let actual = targetsAtReadback(expected, observations: layout),
+                          ProcessInfo.processInfo.systemUptime < createdGroupDeadline
+                    else { throw Failure(reason: "lifecycleArrivalLayoutUnconfirmed") }
+                    targets = actual
+                    automatic = layout
+                }
+                report["lifecycleAutomaticArrival"] = "PASS"
+                record("lifecycleAutomaticArrival", ["window": created.window.number, "commandAcknowledged": createAcknowledged,
+                    "status": "PASS", "observations": automatic ?? [], "laterR4InputsIssued": false,
+                    "requiresCommittedLayoutAndTwoStablePhysicalReads": measuresCurrentLayout])
                 record("lifecycleArrivalBoundBeforeNextInput", ["pid": created.fixture.pid, "birth": created.fixture.birth,
                     "window": created.window.number, "group": createdGroup.uuidString, "actualR4Inputs": actualInputs])
                 // This timestamp precedes the actual input, including external

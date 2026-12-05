@@ -112,7 +112,21 @@ struct IndependentStageAcceptanceScopeTests {
         #expect(IndependentStageAcceptance.currentLayoutTargets([target, target], first: [original, original], second: [original, original]) == nil)
     }
 
-    @MainActor @Test func automaticMeasurementRequiresTheExactCommittedGroupAndItsRealLayout() throws {
+    @MainActor @Test(arguments: ["product", "lifecycle", "restartLifecycle", "hostCrash", "hostRestart"])
+    func everyFullLifecyclePurposeRequiresCommittedLayoutBeforeItsNextStep(_ purpose: String) throws {
+        let scenario = try #require(IndependentStageAcceptance.productScenario(nil, purpose: purpose))
+        let requiresLayout = scenario.requiresCommittedLayoutReadback
+        #expect(requiresLayout)
+        let explicit = try #require(IndependentStageAcceptance.productScenario("full", purpose: purpose))
+        let explicitRequiresLayout = explicit.requiresCommittedLayoutReadback
+        #expect(explicitRequiresLayout)
+    }
+
+    @MainActor @Test(arguments: ["full", "switching", "mixedSelection", "rapidSelection"])
+    func automaticSelectionRequiresTheExactCommittedGroupAndItsRealLayout(_ name: String) throws {
+        let scenario = try #require(IndependentStageAcceptance.productScenario(name, purpose: "product"))
+        let requiresLayout = scenario.requiresCommittedLayoutReadback
+        #expect(requiresLayout)
         let target = target(), work = SurfaceRect(x: 0, y: 31, width: 1024, height: 679)
         let actual = SurfaceRect(x: 0, y: 31, width: 778, height: 678)
         let member = StageGroupDirectory.Member(id: UUID(), windowHint: target.key, layout: StageGroupWindow.relativeFrame(actual, in: work))
@@ -124,6 +138,7 @@ struct IndependentStageAcceptanceScopeTests {
             scope: first, display: display, visible: [52]))
         #expect(expected[0].frame == CGRect(x: 0, y: 31, width: 778, height: 678))
         #expect(expected[0].key == target.key && expected[0].home == target.home)
+        #expect(expected[0].frame != target.frame)
         for kind in 0..<4 {
             var changed = group
             switch kind {
