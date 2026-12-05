@@ -1569,14 +1569,16 @@ fn two_positive_move_views_never_enter_the_retry_timer() {
             ..Default::default()
         });
         let writes = state.sys.moved.len();
-        let result = state.run(&request(1, if hidden { HIDE } else { SHOW }, 3), &guard);
+        let mut command = request(1, if hidden { HIDE } else { SHOW }, 3);
+        if !hidden { command.frame.x = 12.0; } // SHOW must publish the measured frame, never this request hint.
+        let result = state.run(&command, &guard);
         let probe = state.sys.move_read_probe.as_ref().unwrap();
         assert_eq!(result.status, PASS);
         assert_eq!(probe.see_calls.get(), 4, "both views independently read the original before and after membership");
         assert_eq!(probe.desktop_calls.get(), if hidden { 8 } else { 11 });
         assert_eq!([result.frame.x, result.frame.y, result.frame.width, result.frame.height],
-            if hidden { [0.0, 0.0, 100.0, 100.0] } else { [0.0; 4] },
-            "only ordinary HIDE returns the last complete original-window view");
+            [0.0, 0.0, 100.0, 100.0],
+            "ordinary HIDE and SHOW return the last complete original-window view");
         assert_eq!(probe.poll_wait_costs.borrow().len(), 1, "positive evidence does not schedule a retry");
         assert_eq!(state.sys.moved.len(), writes + 1);
         assert_eq!(state.owned.is_empty(), !hidden);
@@ -1585,19 +1587,50 @@ fn two_positive_move_views_never_enter_the_retry_timer() {
 }
 
 #[test]
-fn an_incomplete_hide_view_pair_never_publishes_terminal_geometry() {
-    for geometry in [false, true] {
-        let (mut state, guard) = move_probe_fixture(true, MoveReadProbe {
-            fault_on_see: (!geometry).then_some((3, Why::Identity)),
-            changed_frame_on_see: geometry.then_some(3),
-            ..Default::default()
-        });
+fn an_incomplete_move_view_pair_never_publishes_terminal_geometry() {
+    for hidden in [false, true] {
+        for geometry in [false, true] {
+            let (mut state, guard) = move_probe_fixture(hidden, MoveReadProbe {
+                fault_on_see: (!geometry).then_some((3, Why::Identity)),
+                changed_frame_on_see: geometry.then_some(3),
+                ..Default::default()
+            });
+            let writes = state.sys.moved.len();
+            let result = state.run(&request(1, if hidden { HIDE } else { SHOW }, 3), &guard);
+            assert_eq!((result.status, result.detail), (UNKNOWN, Why::Identity as u32));
+            assert_eq!([result.frame.x, result.frame.y, result.frame.width, result.frame.height], [0.0; 4]);
+            assert_eq!(state.sys.moved.len(), writes + 1, "a failed proof never resends the move");
+            assert!(!state.owned.is_empty() && !state.slots.is_empty(), "the original remains recoverable");
+        }
+    }
+}
+
+#[test]
+fn shown_terminal_geometry_requires_successful_parking_cleanup() {
+    let (mut state, guard) = move_probe_fixture(false, MoveReadProbe {
+        changed_scope_on_desktop: Some(9), // First cleanup scope, after both complete target views.
+        ..Default::default()
+    });
+    let writes = state.sys.moved.len();
+    let result = state.run(&request(1, SHOW, 3), &guard);
+    assert_ne!(result.status, PASS);
+    assert_eq!(state.sys.move_read_probe.as_ref().unwrap().see_calls.get(), 4);
+    assert_eq!([result.frame.x, result.frame.y, result.frame.width, result.frame.height], [0.0; 4]);
+    assert_eq!(state.sys.moved.len(), writes + 1);
+    assert!(!state.slots.is_empty(), "a failed cleanup keeps its real outstanding Space obligation");
+}
+
+#[test]
+fn restored_or_already_returned_members_keep_their_independent_readback() {
+    for already_returned in [false, true] {
+        let (mut state, guard) = move_probe_fixture(false, MoveReadProbe::default());
         let writes = state.sys.moved.len();
-        let result = state.run(&request(1, HIDE, 3), &guard);
-        assert_eq!((result.status, result.detail), (UNKNOWN, Why::Identity as u32));
+        if already_returned { state.sys.windows.get_mut(&1).unwrap().1 = 10; }
+        let result = state.run(&request(1, if already_returned { SHOW } else { RESTORE }, 3), &guard);
+        assert_eq!(result.status, PASS);
         assert_eq!([result.frame.x, result.frame.y, result.frame.width, result.frame.height], [0.0; 4]);
-        assert_eq!(state.sys.moved.len(), writes + 1, "a failed proof never resends the move");
-        assert!(!state.owned.is_empty() && !state.slots.is_empty(), "the original remains recoverable");
+        assert_eq!(state.sys.moved.len(), writes + usize::from(!already_returned));
+        assert!(state.owned.is_empty() && state.slots.is_empty());
     }
 }
 
@@ -2054,7 +2087,10 @@ fn yellow_shown_receiver_recovers_the_original_document_only_after_visible_readb
     assert_eq!(state.run(&request(1, HIDE_MINIMIZED, 2), &guard).status, PASS);
     let adopted = state.owned[&original].witness;
     assert_ne!(adopted, document);
-    assert_eq!(state.run(&request(1, SHOW, 3), &guard).status, PASS);
+    let shown = state.run(&request(1, SHOW, 3), &guard);
+    assert_eq!(shown.status, PASS);
+    assert_eq!([shown.frame.x, shown.frame.y, shown.frame.width, shown.frame.height], [0.0; 4],
+        "a yellow-button witness must still re-enroll through its strict document READBACK");
     assert_eq!(state.visible[&original].witness, adopted);
     assert_eq!(state.run(&request(1, READBACK, 4), &guard).status, PASS);
     assert_eq!(state.visible[&original].witness, document);

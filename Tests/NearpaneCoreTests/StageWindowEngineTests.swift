@@ -575,7 +575,7 @@ import Testing
             if fixture.effects.count > writes, fixture.effects.last?.0 == 3 { finalPosts.append(fixture.sequence + 1) }
         }
         fixture.visibilityTerminalReply = { op, command, legacy in
-            guard payload != "legacyNil" else { return legacy }
+            guard op == 3, payload != "legacyNil" else { return legacy }
             return .init(status: 0, flags: op == 3 ? 2 | 4 | 8 | 32 | 128 : 1 | 4 | 8 | 32,
                 intent: command.intent, nativeID: op == 3 ? 60 : 22,
                 frame: payload == "legacyZero" ? SurfaceRect(width: 0, height: 0) : command.before.frame)
@@ -598,6 +598,122 @@ import Testing
         try await controller.release()
         let returnReads = fixture.readbackCommands.dropFirst(beforeReturn).filter(\.restoring).count
         #expect(returnReads == 1 && fixture.windows == originals)
+    }
+
+    @Test(arguments: ["legacyNil", "legacyZero", "confirmed", "readbackRounding"])
+    func ordinaryShowReusesOnlyItsCompleteTerminalTargetProof(_ payload: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        let originals = fixture.windows
+        try await activate(groups[0], controller, fixture)
+        let writes = fixture.effects.count, reads = fixture.writtenReadbackIntents.count, health = fixture.healthCalls
+        var finalPosts = [UInt64]()
+        fixture.beforeRead = {
+            if fixture.effects.count > writes, fixture.effects.last?.0 == 3 { finalPosts.append(fixture.sequence + 1) }
+        }
+        fixture.visibilityTerminalReply = { op, command, legacy in
+            guard op == 4, payload != "legacyNil" else { return legacy }
+            var frame = payload == "legacyZero" ? SurfaceRect(width: 0, height: 0) : command.before.frame
+            if payload == "readbackRounding" { frame.x += 0.5 }
+            return .init(status: 0, flags: 1 | 4 | 8 | 32, intent: command.intent, nativeID: 22, frame: frame)
+        }
+        try await activate(groups[1], controller, fixture)
+        let nativeWrites = fixture.effects.dropFirst(writes).map(\.0)
+        let readbacks = fixture.writtenReadbackIntents.count - reads
+        let finalPostCount = finalPosts.count, distinctPosts = Set(finalPosts).count
+        let healthDelta = fixture.healthCalls - health, journal = try readJournal(profile)
+        let reuses = payload == "confirmed" || payload == "readbackRounding"
+        #expect(nativeWrites == [4, 3] && readbacks == (reuses ? 1 : 2))
+        #expect(finalPostCount == 3 && distinctPosts == 3 && healthDelta == 2)
+        #expect(journal.pending == nil && fixture.metadataActive.isEmpty)
+        #expect(store.activeGroup(in: fixture.scope) == groups[1].id && fixture.focus == groups[1].members[0].windowHint)
+        fixture.beforeRead = nil
+        try await controller.release()
+        #expect(fixture.windows == originals)
+    }
+
+    private func shownTerminalPreflight() async throws -> (StageEngineSession, EngineFixture, StageWindowSample, StageWindowCommand) {
+        let (session, fixture, baseline, original) = try await focusPreflight()
+        fixture.metadataEnabled = true
+        let hidden = StageWindowCommand(intent: UUID(), group: original.group, member: original.member,
+            generation: original.generation, scope: original.scope, nativeID: original.nativeID,
+            action: .hide, before: original.before, restoring: false, restoreFrame: nil)
+        try await session.dispatch(hidden, coordinatedPreflight: baseline)
+        let before = try await session.read(fixture.scope)
+        let state = try #require(before.windows[original.before.window])
+        let shown = StageWindowCommand(intent: UUID(), group: original.group, member: original.member,
+            generation: original.generation, scope: original.scope, nativeID: original.nativeID,
+            action: .show, before: state, restoring: false, restoreFrame: original.before.frame)
+        return (session, fixture, before, shown)
+    }
+
+    @Test(arguments: ["frame", "nonfinite", "zeroSize", "flags", "hidden", "home", "intent", "postFrame", "postMembership", "postIdentity"])
+    func aPositiveShownTerminalProofNeverHidesAContradictionBehindReadback(_ change: String) async throws {
+        let (session, fixture, baseline, command) = try await shownTerminalPreflight()
+        let writes = fixture.effects.count, reads = fixture.writtenReadbackIntents.count
+        fixture.visibilityTerminalReply = { op, c, legacy in
+            guard op == 4 else { return legacy }
+            var frame = c.before.frame
+            if change == "frame" { frame.x += 2 }
+            if change == "nonfinite" { frame.x = Double.nan }
+            if change == "zeroSize" { frame.width = 0 }
+            if change == "postFrame" { fixture.windows[c.before.window]?.frame.x += 2 }
+            if change == "postMembership" { fixture.windows[c.before.window]?.hiddenSpaceID = 60 }
+            if change == "postIdentity", let actual = fixture.windows[c.before.window] {
+                fixture.windows[c.before.window] = .init(window: actual.window, lifetime: UUID(), frame: actual.frame,
+                    visibility: actual.visibility, hiddenSpaceID: actual.hiddenSpaceID)
+            }
+            let flags: UInt32 = 1 | 8 | 32 | (change == "flags" ? 0 : 4) | (change == "hidden" ? 2 : 0)
+            return .init(status: 0, flags: flags, intent: change == "intent" ? UUID() : c.intent,
+                nativeID: change == "home" ? 60 : 22, frame: frame)
+        }
+        await #expect(throws: StageSwitchError.incomplete) {
+            try await session.dispatch(command, coordinatedPreflight: baseline)
+        }
+        let nativeWrites = fixture.effects.dropFirst(writes).map(\.0)
+        let readbacks = fixture.writtenReadbackIntents.count - reads
+        let afterRead = fixture.sequence > baseline.sequence + 1
+        #expect(nativeWrites == [4] && readbacks == 0)
+        #expect(fixture.revokes > 0 && fixture.metadataActive.isEmpty)
+        #expect(afterRead == (change == "frame" || change.hasPrefix("post")))
+    }
+
+    @Test(arguments: ["uncoordinated", "noMetadata", "wrongPurpose", "staleIntent", "restoring"])
+    func shownTerminalProofRequiresALiveNormalCoordinatedContext(_ boundary: String) async throws {
+        let (session, fixture, baseline, original) = try await shownTerminalPreflight()
+        fixture.metadataEnabled = boundary != "noMetadata"
+        let command = StageWindowCommand(intent: original.intent, group: original.group, member: original.member,
+            generation: original.generation, scope: original.scope, nativeID: original.nativeID,
+            action: .show, before: original.before, restoring: boundary == "restoring", restoreFrame: original.restoreFrame)
+        let reads = fixture.writtenReadbackIntents.count, writes = fixture.effects.count
+        var current = true
+        session.intentIsCurrent = { current }
+        fixture.visibilityTerminalReply = { op, c, legacy in
+            guard op == 4 || op == 5 else { return legacy }
+            if boundary == "staleIntent" { current = false }
+            return .init(status: 0, flags: 1 | 4 | 8 | 32, intent: c.intent, nativeID: 22, frame: c.before.frame)
+        }
+        if boundary == "staleIntent" {
+            await #expect(throws: StageSwitchError.incomplete) {
+                try await session.dispatch(command, coordinatedPreflight: baseline)
+            }
+        } else if boundary == "uncoordinated" || boundary == "restoring" {
+            try await session.dispatch(command)
+        } else if boundary == "wrongPurpose" {
+            try await session.withMetadataReadScope(purpose: .witness) { metadata in
+                let prepared = try await session.prepareCoordinatedDispatch(command, after: baseline, within: metadata)
+                try await session.dispatch(command, prepared: prepared)
+            }
+        } else {
+            try await session.dispatch(command, coordinatedPreflight: baseline)
+        }
+        let newReadbacks = fixture.writtenReadbackIntents.dropFirst(reads)
+        let expectedReadbacks: [UUID] = boundary == "staleIntent" ? [] : [command.intent]
+        let nativeWrites = fixture.effects.dropFirst(writes).map(\.0)
+        #expect(Array(newReadbacks) == expectedReadbacks && nativeWrites == [boundary == "restoring" ? 5 : 4])
+        #expect(fixture.windows[command.before.window]?.visibility == .visible && fixture.metadataActive.isEmpty)
     }
 
     @Test(arguments: ["frame", "nonfinite", "zeroSize", "flags", "visible", "home", "intent", "postFrame", "postMembership", "postIdentity"])

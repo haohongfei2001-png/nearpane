@@ -1146,7 +1146,7 @@ impl<P: Platform> State<P> {
         route: Route,
         top: &[Desktop],
         a: &impl Authority,
-    ) -> Check<()> {
+    ) -> Check<Option<Seen>> {
         let sid = self.slots.get(&lease.slot).ok_or(fail(Why::Unowned))?.id;
         let Some(saved) = self.owned.get(&lease.window) else {
             if self
@@ -1158,7 +1158,7 @@ impl<P: Platform> State<P> {
                     .values()
                     .all(|other| other.lease.slot != lease.slot)
             {
-                return Ok(());
+                return Ok(None);
             }
             return Err(fail(Why::Unowned));
         };
@@ -1184,18 +1184,20 @@ impl<P: Platform> State<P> {
             }
             self.owned.remove(&lease.window);
             if let Some(s) = self.slots.get_mut(&lease.slot) { s.owner = lease; }
-            return Ok(());
+            return Ok(None);
         }
         // A failed callback may have completed. Reconcile twice without replaying the move.
-        if self
+        let confirmed = if self
             .view(c, lease, &saved.witness, sid, false)
             .is_ok()
         {
             self.scope(c, lease.slot.home, top, a)?;
             self.view(c, lease, &saved.witness, sid, false)?;
+            // Recovery of an already completed move still uses normal READBACK.
+            None
         } else {
-            self.moved(c, lease, sid, false, route, top, a)?;
-        }
+            Some(self.moved(c, lease, sid, false, route, top, a)?)
+        };
         if let Some(saved) = self.owned.remove(&lease.window) {
             if !self.sys.transparent_canary(&saved.witness) {
                 self.visible.insert(lease.window, Remembered { lease, witness: saved.witness, shown: None });
@@ -1204,12 +1206,13 @@ impl<P: Platform> State<P> {
         if let Some(s) = self.slots.get_mut(&lease.slot) {
             s.owner = lease;
         }
-        Ok(())
+        Ok(confirmed)
     }
-    fn show(&mut self, c: i32, lease: Lease, route: Route, a: &impl Authority) -> Check<()> {
+    fn show(&mut self, c: i32, lease: Lease, route: Route, a: &impl Authority) -> Check<Option<Seen>> {
         let top = self.topology(c, lease.slot.home)?;
-        self.restore_member(c, lease, route, &top, a)?;
-        self.cleanup(c, lease.slot, &top, a)
+        let confirmed = self.restore_member(c, lease, route, &top, a)?;
+        self.cleanup(c, lease.slot, &top, a)?;
+        Ok(confirmed)
     }
     fn read(&mut self, c: i32, lease: Lease, a: &impl Authority) -> Check<(Seen, bool)> {
         let mut timing = ReadTiming::new("read", lease.window, "opening-topology");
@@ -1288,7 +1291,7 @@ impl<P: Platform> State<P> {
         self.route = None;
         let hidden = self.hide(c, lease, expected, route, a);
         let restored = if self.owned.contains_key(&lease.window) {
-            self.show(c, lease, route, a)
+            self.show(c, lease, route, a).map(|_| ())
         } else if self.slots.contains_key(&lease.slot) {
             let top = self.topology(c, lease.slot.home)?;
             self.cleanup(c, lease.slot, &top, a)
@@ -1860,13 +1863,24 @@ impl<P: Platform> State<P> {
                                 original_frame: bound.original,
                                 original_parking: self.slots.get(&lease.slot)?.id,
                             }));
-                        self.show(c, lease, route, a)?;
+                        let confirmed = self.show(c, lease, route, a)?;
+                        let needs_document_readback = shown.is_some();
                         if let (Some(shown), Some(saved)) = (shown, self.visible.get_mut(&lease.window)) {
                             saved.shown = Some(shown);
                         }
                         // An interrupted yellow-button adoption can return to its
                         // original Dock state. That is clean release, not visible-window success.
                         if remains_minimized { return Err(unknown(Why::MinimizedOrAX)); }
+                        // The normal document's move already returned two full
+                        // views. Publish the last actual one only after the empty
+                        // parking Space has also completed its checked cleanup.
+                        // Yellow-document re-enrollment and recovery keep READBACK.
+                        if r.operation == SHOW && !needs_document_readback {
+                            if let Some(seen) = confirmed.filter(|seen| seen.visible) {
+                                out.frame = Rect { x: seen.rect[0], y: seen.rect[1],
+                                    width: seen.rect[2], height: seen.rect[3] };
+                            }
+                        }
                         detail = Why::ShowVerified;
                         out.flags = VISIBLE;
                     }

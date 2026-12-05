@@ -1123,22 +1123,25 @@ package struct PreparedStageActivation {
             let normalHide = owner.backend == .spaces && hiding && !c.restoring &&
                 c.before.visibility == .visible && c.before.hiddenSpaceID == nil && retirement == nil &&
                 c.minimizationOrigin == nil && c.minimizationSibling == nil
+            let normalShow = owner.backend == .spaces && !hiding && !c.restoring &&
+                c.before.visibility == .stageSpace && c.before.hiddenSpaceID.map({ $0 > 0 }) == true && retirement == nil &&
+                c.minimizationOrigin == nil && c.minimizationSibling == nil
             let terminalProof: StageEngineReply?
-            if normalHide, let frame = sent.frame, frame != SurfaceRect(width: 0, height: 0) {
-                // The same HIDE ticket already completed two original AX/CG and
-                // membership views. Reuse its last actual target observation;
-                // the new complete Host witness below remains independent.
-                guard sent.verifies(c.intent, mask | 128), sent.flags & 1 == 0,
-                      sent.nativeID > 0, sent.nativeID != pre.nativeID,
-                      [frame.x, frame.y, frame.width, frame.height].allSatisfy(\.isFinite),
-                      frame.width > 0, frame.height > 0, frame == c.before.frame
+            if normalHide || normalShow, let frame = sent.frame, frame != SurfaceRect(width: 0, height: 0) {
+                // The same ordinary visibility ticket already completed two
+                // original AX/CG and membership views. The new complete Host
+                // witness below still independently checks the actual result.
+                let membership = hiding ? sent.nativeID > 0 && sent.nativeID != pre.nativeID : sent.nativeID == pre.nativeID
+                guard sent.verifies(c.intent, mask | (hiding ? 128 : 0)), sent.flags & (hiding ? 1 : 2) == 0,
+                      membership, [frame.x, frame.y, frame.width, frame.height].allSatisfy(\.isFinite),
+                      frame.width > 0, frame.height > 0, !hiding || frame == c.before.frame
                 else { freeze(); throw StageSwitchError.incomplete }
                 terminalProof = sent
             } else { terminalProof = nil }
             let readback: StageEngineReply
             if let terminalProof, coordinatedPreflight != nil, !recovering, !minimizationPending(),
                intentIsCurrent(), !newerSelectionWaiting(), !Task.isCancelled,
-               metadata.map({ $0.purpose == .hide && hasMetadataReadScope($0) }) == true {
+               metadata.map({ $0.purpose == (hiding ? .hide : .show) && hasMetadataReadScope($0) }) == true {
                 readback = terminalProof
             } else {
                 // Legacy zero/no-frame replies and specialized return/minimize
@@ -1207,13 +1210,13 @@ package struct PreparedStageActivation {
             if !hiding, owner.backend == .spaces, !c.restoring,
                result.visibility == .visible, result.hiddenSpaceID == nil {
                 // SHOW has already re-enrolled the worker's original binding,
-                // passed its mandatory READBACK and a new complete Host witness.
+                // passed its target proof and a new complete Host witness.
                 // Reuse that registration on the next selection. The coordinator
                 // still verifies the whole group before sealing this step.
                 visibleRegistrations[c.before.window] = .init(c, state: result)
             }
             // This is the same full Host witness that just checked Rust's
-            // READBACK, not a cached receipt. The coordinator validates its
+            // target proof, not a cached receipt. The coordinator validates its
             // entire baseline; the final window state still needs two independent
             // Host observations before committing the selection.
             if (coordinatedPreflight != nil || retirement != nil), owner.backend == .spaces, !c.restoring {
