@@ -62,6 +62,8 @@ import Testing
 
     @Test func allFourBoardsHaveIndependentLibraryDestinationsAndGeometry() throws {
         let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        #expect(FullscreenToolKind(moduleID: BuiltinCatalog.files) == .files)
+        #expect(FullscreenToolKind(moduleID: BuiltinCatalog.tasks) == .tasks)
         let libraries = BuiltinCatalog.manifests.filter { ids.contains($0.id) }.compactMap { $0.capabilities.library }
         #expect(Set(libraries.map(\.rawValue)) == Set(["screenshots", "files", "notes", "tasks"]))
         for edge in SurfaceEdge.allCases {

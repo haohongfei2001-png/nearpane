@@ -1,15 +1,17 @@
 import Foundation
 
 public enum FullscreenToolKind: String, CaseIterable, Sendable {
-    case workspace, voice, capture, lyrics, notes, clock
+    case workspace, voice, capture, files, lyrics, notes, tasks, clock
 
     public var moduleID: String? {
         switch self {
         case .workspace: nil
         case .voice: BuiltinCatalog.voice
         case .capture: BuiltinCatalog.screenshots
+        case .files: BuiltinCatalog.files
         case .lyrics: BuiltinCatalog.lyrics
         case .notes: BuiltinCatalog.memo
+        case .tasks: BuiltinCatalog.tasks
         case .clock: BuiltinCatalog.clock
         }
     }

@@ -444,7 +444,9 @@ private struct FullscreenToolPanelView: View {
         case .capture: ("camera", "截图与文件板")
         case .lyrics: ("music.note", "音乐板")
         case .voice: ("waveform", "语音板")
-        case .notes: ("square.and.pencil", "随手记")
+        case .notes: ("square.and.pencil", "记事本")
+        case .tasks: ("checklist", "待办板")
+        case .files: ("doc.on.doc", "文件板")
         case .clock: ("clock", "时钟")
         case .workspace: ("rectangle.stack", "工具板")
         }
