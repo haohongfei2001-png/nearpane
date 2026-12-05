@@ -122,12 +122,55 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.witness, .restoreShow, .focusPreparation])
-    func witnessRecoveryAndFocusPreparationCannotPublishReusableClosings(_ purpose: StageMetadataReadScope.Purpose) async throws {
+    func idleWitnessRecoveryAndFocusPreparationCannotPublishReusableClosings(_ purpose: StageMetadataReadScope.Purpose) async throws {
         let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: purpose)
         defer { harness.finish(scope) }
         try await harness.start(scope)
         let sample = try await harness.sample(scope)
         #expect(harness.feed.retainClosingDirectory(sample, within: scope) == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.hide, .show, .focusPreparation,
+        .focusConfirmation, .placementConfirmation, .restoreShow, .witness])
+    func aForegroundInitialWitnessSuppliesOnlyTheFirstVisibilityOpening(_ purpose: StageMetadataReadScope.Purpose) async throws {
+        let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: .witness)
+        let next = StageMetadataReadScope(purpose: purpose)
+        defer { harness.feed.endMetadataReadScope(next); harness.finish(first) }
+        try await harness.start(first, selection: true)
+        let closing = try await harness.sample(first)
+        let token = try #require(harness.feed.retainClosingDirectory(closing, within: first))
+        #expect(harness.feed.endMetadataReadScope(first, handingOff: token))
+        try await harness.feed.acquireMetadataReadScope(next, current: { true })
+        let before = harness.reads
+        let opening = harness.feed.consumeClosingDirectory(token, within: next)
+        #expect((opening == closing) == (purpose == .hide || purpose == .show))
+        #expect(harness.reads == before)
+        #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
+        let freshClosing = try await harness.sample(next)
+        #expect(harness.reads == before + 1 && freshClosing.revision > closing.revision)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["newChoice", "producer", "writer", "sameScope"])
+    func anInitialWitnessOfferCannotSurviveAnotherChoiceProducerOrWrite(_ change: String) async throws {
+        let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: .witness)
+        let next = StageMetadataReadScope(purpose: .show)
+        defer { harness.feed.endMetadataReadScope(next); harness.finish(first) }
+        try await harness.start(first, selection: true)
+        let closing = try await harness.sample(first)
+        let token = try #require(harness.feed.retainClosingDirectory(closing, within: first))
+        if change == "sameScope" {
+            #expect(harness.feed.consumeClosingDirectory(token, within: first) == nil)
+            return
+        }
+        #expect(harness.feed.endMetadataReadScope(first, handingOff: token))
+        try await harness.feed.acquireMetadataReadScope(next, current: { true })
+        switch change {
+        case "newChoice": _ = try harness.select()
+        case "producer": _ = try await harness.sample(next)
+        case "writer": harness.feed.discardClosingDirectory()
+        default: Issue.record("Unexpected initial boundary mutation")
+        }
+        #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.hide, .show, .focusConfirmation],
@@ -280,12 +323,12 @@ import Testing
         #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["same", "input", "lifetime", "receiver", "readOnly", "claim", "lease", "sequence", "scope", "owner", "topology", "snapshot", "state", "home", "metadata"], ["sameScope", "nextVisibility", "nextFocus"])
+    @Test(.timeLimit(.minutes(1)), arguments: ["same", "input", "lifetime", "receiver", "readOnly", "claim", "lease", "sequence", "scope", "owner", "topology", "snapshot", "state", "home", "metadata"], ["sameScope", "nextVisibility", "nextFocus", "initialVisibility"])
     func onlyTheUnchangedWholeWitnessMayConsumeTheBoundary(_ change: String, _ handoff: String) async throws {
         let betweenPrimitives = handoff != "sameScope"
         final class Identity {}
         let receiver = Identity(), lease = Identity(), replacement = Identity()
-        let harness = DirectoryBoundaryFeed(), metadata = StageMetadataReadScope(purpose: .hide)
+        let harness = DirectoryBoundaryFeed(), metadata = StageMetadataReadScope(purpose: handoff == "initialVisibility" ? .witness : .hide)
         var successor: StageMetadataReadScope?
         defer { if let successor { harness.feed.endMetadataReadScope(successor) }; harness.finish(metadata) }
         try await harness.start(metadata, selection: betweenPrimitives)

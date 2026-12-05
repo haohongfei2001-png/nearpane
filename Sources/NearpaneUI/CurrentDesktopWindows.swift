@@ -852,6 +852,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let closing = directoryBoundary
         directoryBoundary = nil
         guard let closing, closing.token == token, closing.metadata == metadata,
+              metadata.purpose != .witness,
               !closing.awaitingNextScope, !closing.inherited || directorySelectionIsCurrent(closing),
               directoryBoundaryIsCurrent(closing, within: metadata) else { return nil }
         return closing.snapshot
@@ -866,7 +867,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     private func directoryBoundaryIsCurrent(_ closing: ClosingDirectory, within metadata: StageMetadataReadScope) -> Bool {
-        (metadata.purpose == .hide || metadata.purpose == .show || metadata.purpose == .focusPreparation || metadata.purpose == .focusConfirmation ||
+        ((metadata.purpose == .witness && directorySelectionIsCurrent(closing)) ||
+            metadata.purpose == .hide || metadata.purpose == .show || metadata.purpose == .focusPreparation || metadata.purpose == .focusConfirmation ||
             metadata.purpose == .placementConfirmation) &&
             hasMetadataReadScope(metadata) && directorySnapshotIsCurrent(closing)
     }
@@ -1101,6 +1103,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         // It is never held across a wait for another reservation or producer.
         if var closing = directoryBoundary, closing.awaitingNextScope, metadataReservation == nil,
            scope != closing.metadata, scope.purpose == .hide || scope.purpose == .show || scope.purpose == .focusPreparation,
+           closing.metadata.purpose != .witness || scope.purpose == .hide || scope.purpose == .show,
            directorySelectionIsCurrent(closing), directorySnapshotIsCurrent(closing) {
             closing.metadata = scope; closing.awaitingNextScope = false; closing.inherited = true
             directoryBoundary = closing

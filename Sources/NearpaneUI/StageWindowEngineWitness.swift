@@ -99,6 +99,7 @@ import NearpaneOrdinaryWindowRuntime
             expected.metadata = metadata
             guard metadata != state.metadata,
                   metadata.purpose == .hide || metadata.purpose == .show || metadata.purpose == .focusPreparation,
+                  state.metadata.purpose != .witness || metadata.purpose == .hide || metadata.purpose == .show,
                   current == expected else { consumed = true; return false }
             inheritedMetadata = metadata
             return true
@@ -162,6 +163,7 @@ import NearpaneOrdinaryWindowRuntime
               !requiringPostWrite || (postWriteScope?.metadata == metadata && postWriteScope?.owner == owner),
               hasMetadataReadScope(metadata, owner: owner),
               metadata.purpose == .hide || metadata.purpose == .show ||
+                (metadata.purpose == .witness && !requiringPostWrite) ||
                 (metadata.purpose == .focusPreparation && !requiringPostWrite) ||
                 ((metadata.purpose == .focusConfirmation || metadata.purpose == .placementConfirmation) && postOrdinaryCurrent?() == true),
               let home, let snapshot = lastSnapshot, let sample = lastSample,
@@ -1619,7 +1621,8 @@ import NearpaneOrdinaryWindowRuntime
         guard let feed, !Task.isCancelled, permits(owner, restoring: false) || permits(owner, restoring: true)
         else { throw StageSwitchError.interrupted }
         let handoff = closingDirectory.flatMap { boundary in
-            boundary.awaitingNextScope && (purpose == .hide || purpose == .show || purpose == .focusPreparation) ? boundary : nil
+            boundary.awaitingNextScope && (purpose == .hide || purpose == .show ||
+                (purpose == .focusPreparation && boundary.state.metadata.purpose != .witness)) ? boundary : nil
         }
         if handoff == nil { discardDirectoryBoundary() }
         let metadata = StageMetadataReadScope(purpose: purpose)
@@ -1649,7 +1652,8 @@ import NearpaneOrdinaryWindowRuntime
         guard let owner = metadataScopes[metadata] else { return }
         let boundary = closingDirectory
         let handingOff = boundary?.state.metadata == metadata &&
-            boundary?.prepareHandoff(matching: directoryReadState(owner: owner, within: metadata, activeReads: 0)) == true
+            boundary?.prepareHandoff(matching: directoryReadState(owner: owner, within: metadata, activeReads: 0,
+                requiringPostWrite: metadata.purpose != .witness)) == true
         let retained = feed?.endMetadataReadScope(metadata, handingOff: handingOff ? boundary?.token : nil) == true
         metadataScopes.removeValue(forKey: metadata)
         if retained {
@@ -2364,7 +2368,16 @@ import NearpaneOrdinaryWindowRuntime
             }
             lastSnapshot = last; lastStates = states; lastSample = sample
         }
-        if allowsBoundary, let metadata, let state = directoryReadState(owner: owner, within: metadata),
+        // The initial full read of an already enrolled foreground selection is
+        // immediately followed by its first HIDE/SHOW preflight. Its closing can
+        // supply that opening, too. The feed requires the same active selection;
+        // idle/initial-binding/special reads cannot publish this offer, and the preflight
+        // still reads every original physically and obtains a new closing.
+        let selectionClosing = !initialAttempt && candidate == nil && measured == nil && transition == nil &&
+            coordinatedOpening == nil && releaseInput == nil && metadata?.purpose == .witness &&
+            heldPreparationCurrent?() != false
+        if allowsBoundary || selectionClosing, let metadata,
+           let state = directoryReadState(owner: owner, within: metadata, requiringPostWrite: !selectionClosing),
            let token = feed.retainClosingDirectory(last, within: metadata) {
             closingDirectory = .init(token: token, state: state)
         }
