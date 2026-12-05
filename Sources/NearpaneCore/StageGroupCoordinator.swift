@@ -1232,8 +1232,10 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     }
                     throw StageSwitchError.workAreaObstructed
                 }
-                // A superseded member focus keeps its separate, fresh prefix-settlement reads.
-                if let confirmations, confirmations.metadata.purpose != .focusConfirmation,
+                // Only a visibility scope may retire its settled prefix for a
+                // newer card here. FOCUS and PLACE keep their separate, fresh
+                // prefix-settlement reads when the selection is superseded.
+                if let confirmations, confirmations.metadata.purpose == .hide || confirmations.metadata.purpose == .show,
                    let sealedJournal, let engine = session as? StageEngineSession,
                    !current(), newerChoice(), epoch == token, !Task.isCancelled, !engine.minimizationPending(),
                    engine.hasMetadataReadScope(confirmations.metadata),
@@ -1690,6 +1692,22 @@ public enum StageSwitchError: LocalizedError, Equatable {
                             group: owningGroup.id, member: member.id, nativeID: first.nativeID)) }
                         if action == .show { $0.owned.removeAll { $0.scope == scope && $0.hidden.window == id } }
                     }
+                }
+                if case .place = action, let prepared, let engine = session as? StageEngineSession {
+                    // The writer has returned with its own original-window proof.
+                    // Keep the two complete coordinator post-reads in one existing
+                    // read-only scope, so a finished layout can use them for the
+                    // final selection comparisons instead of reading them again.
+                    try await engine.withMetadataReadScope(purpose: .witness) { postScope in
+                        for confirmation in 0..<2 { try await confirmPost(confirmation, within: postScope) }
+                        try recordConfirmed(last.windows[id]!)
+                        guard let postScope, engine.hasMetadataReadScope(postScope), let firstPost,
+                              canFinishSelection(after: primitive, firstPost: firstPost) else { return }
+                        try await verifySelection(reusing: .init(metadata: postScope, beforeSequence: prepared.sample.sequence,
+                                                                 first: firstPost, second: last))
+                        try commitSelection()
+                    }
+                    return
                 }
                 if action == .focus, let prepared, let engine = session as? StageEngineSession {
                     let recorded = bytes

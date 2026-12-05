@@ -2082,27 +2082,139 @@ import Testing
         try await controller.release()
     }
 
-    @Test func aRequiredLayoutWriteKeepsTheFinalChecksAfterTheActualPlacement() async throws {
+    @Test(arguments: [false, true], [false, true])
+    func aRequiredLayoutWriteKeepsTheFinalChecksAfterTheActualPlacement(_ scoped: Bool, _ inset: Bool) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         // A pending first layout requires a real placement. A stale stored frame
         // must no longer override a window the user has already arranged onscreen.
         fixture.automaticLayoutArea = fixture.displayArea
-        fixture.metadataEnabled = true
+        fixture.metadataEnabled = scoped
         let controller = try await spacesController(profile, store, fixture)
-        var sealedBeforePlacement = false
+        let target = groups[0].members[0].windowHint
+        var actualFrame = fixture.displayArea
+        if inset { actualFrame.height -= 1 }
+        var sealedBeforePlacement = false, committedInPostScope = false, finalHealthReads = 0
+        var postSequences = [UInt64](), postScopes = [StageMetadataReadScope?](), afterImages = [Bool]()
+        fixture.beforeRead = { [unowned fixture] in
+            guard fixture.ordinaryEffects.count == 1 else { return }
+            // Native PLACE may return an inward pixel adjustment. Both complete
+            // post-write reads must independently observe the same actual frame.
+            if postSequences.isEmpty { fixture.windows[target]?.frame = actualFrame }
+            postSequences.append(fixture.sequence + 1); postScopes.append(fixture.metadataActive.first)
+            afterImages.append((try? readJournal(profile))?.pending?.entries.last?.after != nil)
+        }
+        fixture.beforeHealth = { [unowned fixture] in
+            guard fixture.ordinaryEffects.count == 1 else { return }
+            finalHealthReads = postSequences.count
+            #expect((try? readJournal(profile))?.pending?.entries.last?.after?.frame == actualFrame)
+            #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit == false)
+        }
         fixture.beforeMetadataEnd = { scope in
-            guard scope.purpose == .hide else { return }
-            sealedBeforePlacement = (try? readJournal(profile))?.pending?.entries.last?.after != nil &&
-                store.activeGroup(in: fixture.scope) == nil && fixture.ordinaryEffects.isEmpty
+            if scope.purpose == .hide {
+                sealedBeforePlacement = (try? readJournal(profile))?.pending?.entries.last?.after != nil &&
+                    store.activeGroup(in: fixture.scope) == nil && fixture.ordinaryEffects.isEmpty
+            } else if scope.purpose == .witness, fixture.ordinaryEffects.count == 1 {
+                committedInPostScope = (try? readJournal(profile))?.pending == nil &&
+                    store.activeGroup(in: fixture.scope) == groups[0].id
+            }
         }
         try await activate(groups[0], controller, fixture)
-        #expect(sealedBeforePlacement && fixture.metadataActive.isEmpty)
+        #expect(sealedBeforePlacement == scoped && committedInPostScope == scoped && fixture.metadataActive.isEmpty)
         #expect(fixture.ordinaryEffects == [.place(fixture.displayArea)])
+        #expect(postSequences.count == (scoped ? 2 : 5) && finalHealthReads == postSequences.count)
+        #expect(zip(postSequences, postSequences.dropFirst()).allSatisfy { $0.0 < $0.1 })
+        #expect(Array(afterImages.prefix(2)) == [false, false])
+        #expect(afterImages.dropFirst(2).allSatisfy { $0 })
+        if scoped {
+            let postScope = try #require(postScopes.first ?? nil)
+            #expect(postScope.purpose == .witness && postScopes.allSatisfy { $0 == postScope })
+        } else { #expect(postScopes.allSatisfy { $0 == nil }) }
         let journal = try readJournal(profile)
         #expect(store.activeGroup(in: fixture.scope) == groups[0].id && journal.pending == nil)
-        fixture.beforeMetadataEnd = nil
+        let saved = try #require(store.groups(in: fixture.scope).first { $0.id == groups[0].id })
+        #expect(saved.members[0].layout == StageGroupWindow.relativeFrame(actualFrame, in: fixture.displayArea))
+        fixture.beforeRead = nil; fixture.beforeHealth = nil; fixture.beforeMetadataEnd = nil
         try await controller.release()
+    }
+
+    @Test(arguments: ["frame", "focus", "input"])
+    func aPlacementPairCannotCommitAfterTheOriginalWindowOrInputChanges(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        fixture.automaticLayoutArea = fixture.displayArea
+        fixture.metadataEnabled = true
+        let controller = try await spacesController(profile, store, fixture)
+        let target = groups[0].members[0].windowHint
+        let bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
+        var postReads = 0, current = true
+        fixture.beforeRead = { [unowned fixture] in
+            guard fixture.ordinaryEffects.count == 1 else { return }
+            postReads += 1
+            guard postReads == 2 else { return }
+            #expect(fixture.metadataActive.first?.purpose == .witness)
+            #expect((try? readJournal(profile))?.pending?.entries.last?.after == nil)
+            switch change {
+            case "frame": fixture.windows[target]?.frame.height -= 2
+            case "focus": fixture.focus = bystander
+            default: current = false
+            }
+        }
+        await #expect(throws: (any Error).self) {
+            try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
+                consent: true, current: { current })
+        }
+        #expect(postReads == 2 && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
+        #expect(fixture.ordinaryEffects == [.place(fixture.displayArea)])
+        #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit != true)
+        fixture.beforeRead = nil
+    }
+
+    @Test(arguments: ["input", "superseded", "owner", "wal", "scope", "member"])
+    func aPlacementPairRechecksItsAuthorityAfterFinalHealth(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        fixture.automaticLayoutArea = fixture.displayArea
+        fixture.metadataEnabled = true
+        let controller = try await spacesController(profile, store, fixture)
+        let journalURL = profile.appendingPathComponent("stage-visibility-v1.json")
+        var postReads = 0, injected = false, current = true, external: Data?
+        fixture.beforeRead = { [unowned fixture] in if fixture.ordinaryEffects.count == 1 { postReads += 1 } }
+        fixture.beforeHealth = { [unowned fixture, unowned controller] in
+            guard postReads == 2, !injected else { return }
+            injected = true
+            #expect(fixture.metadataActive.first?.purpose == .witness)
+            #expect((try? readJournal(profile))?.pending?.entries.last?.after != nil)
+            #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit == false)
+            switch change {
+            case "input", "superseded": current = false
+            case "owner": controller.invalidate()
+            case "scope": fixture.cancelMetadataReadScopes()
+            case "member": fixture.canManage = false
+            default:
+                if var bytes = try? Data(contentsOf: journalURL) {
+                    bytes.append(0x20); external = bytes
+                    try? bytes.write(to: journalURL, options: .atomic)
+                }
+            }
+        }
+        await #expect(throws: (any Error).self) {
+            try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
+                consent: true, current: { current }, newerChoice: { change == "superseded" && !current })
+        }
+        #expect(injected && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
+        #expect(fixture.ordinaryEffects.first == .place(fixture.displayArea))
+        #expect(fixture.ordinaryCommands.dropFirst().allSatisfy(\.restoring))
+        #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit != true)
+        if change == "input" {
+            #expect(postReads == 2 && (try? readJournal(profile))?.pending != nil)
+        } else if change == "superseded" {
+            // The pair cannot take the visibility-only retirement shortcut.
+            // The original successor path still requires two fresh reads.
+            #expect(postReads == 4 && (try? readJournal(profile))?.pending == nil)
+        }
+        if let external { #expect(try Data(contentsOf: journalURL) == external) }
+        fixture.beforeRead = nil; fixture.beforeHealth = nil
     }
 
     @Test(arguments: ["health", "preflight", "cancelDuringAcquire", "freeze"])
