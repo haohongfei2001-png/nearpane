@@ -46,7 +46,8 @@ elif (( $# > 1 )); then
     prepare_only=1
   fi
 fi
-scratch="$build_root/app-native"
+# Reuse an existing SwiftPM build in place; Clang's module cache is path-bound.
+scratch="${NEARPANE_APP_SWIFTPM_SCRATCH:-$build_root/app-native}"
 if [ "${NEARPANE_FOUNDATION_ONLY:-0}" = 1 ]; then scratch="$build_root/foundation-app-native"; fi
 # Package.swift reads domains.lock.json, an input SwiftPM's manifest cache does
 # not track. Re-evaluate both manifests while retaining compiled object caches.
