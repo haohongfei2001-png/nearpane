@@ -14,6 +14,19 @@ import Testing
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
+    @Test func openingTheBoardWithoutTypingDoesNotPersistAnEmptyPlaceholder() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let id = try #require(notebook.ensureCurrentWritingBlock())
+        #expect(notebook.record(id)?.body == "")
+        #expect(!notebook.hasUnsavedChanges)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("sidebar-notebook.json").path))
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.days.isEmpty)
+        #expect(reopened.records.isEmpty)
+    }
+
     @Test func oneDayIsAnOrderedStreamOfParagraphsAndTasks() throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -92,10 +105,10 @@ import Testing
         let notebook = SidebarNotebook(directory: root)
         let id = try #require(notebook.ensureCurrentWritingBlock())
         let primary = root.appendingPathComponent("sidebar-notebook.json")
-        let before = try Data(contentsOf: primary)
         let journal = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
 
         #expect(notebook.updateRecord(id, body: "输入中的第一版"))
+        let before = try Data(contentsOf: primary)
         #expect(notebook.updateRecord(id, body: "输入中的最终版本，必须在进程退出后恢复。"))
         #expect(try Data(contentsOf: primary) == before)
         #expect(FileManager.default.fileExists(atPath: journal.path))

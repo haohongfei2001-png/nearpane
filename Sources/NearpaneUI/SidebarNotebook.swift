@@ -40,6 +40,7 @@ import SwiftUI
     private let journalFile: URL
     private let migrateOnLoad: Bool
     private var pendingLegacyBackup: Data?
+    private var hasUnpersistedBlocks = false
     private var recoverableContents: Contents?
     private var blockLocations: [UUID: (day: Int, block: Int)] = [:]
     private var undatedBlockLocations: [UUID: Int] = [:]
@@ -104,14 +105,10 @@ import SwiftUI
         let item = Record(body: "", createdAt: now, updatedAt: now)
         contents.appendForSidebar(item, at: now)
         rebuildBlockIndex()
-        if pendingLegacyBackup == nil {
-            hasUnsavedChanges = true
-            _ = retrySave()
-        } else {
-            // A disabled/unopened legacy notebook must not be migrated merely
-            // because a hidden sidebar calculated its geometry.
-            hasUnsavedChanges = false
-        }
+        // An empty placeholder is editor state, not user content. Do not write
+        // it or migrate a legacy file merely because the panel calculated layout.
+        hasUnpersistedBlocks = true
+        hasUnsavedChanges = false
         return item.id
     }
 
@@ -198,11 +195,6 @@ import SwiftUI
     /// full document is compacted on structural changes, startup replay, or size limit.
     @discardableResult func journalUpdateRecord(_ id: UUID, body: String) -> Bool {
         guard readable else { return false }
-        // A deferred legacy migration or an in-memory placeholder must become
-        // a durable V3 snapshot before a journal entry can reference its ID.
-        if pendingLegacyBackup != nil || hasUnsavedChanges {
-            guard retrySave() else { return false }
-        }
         guard var current = blockRecords[id] else { return false }
         guard current.body != body else { return !hasUnsavedChanges || retrySave() }
         let updatedAt = Date()
@@ -224,6 +216,14 @@ import SwiftUI
         current.body = body
         current.updatedAt = updatedAt
         blockRecords[id] = current
+
+        // If the edited block is still an in-memory placeholder or the legacy
+        // schema has not been committed, write a complete snapshot only after
+        // updating memory. A failed save must never discard the latest text.
+        if pendingLegacyBackup != nil || hasUnsavedChanges || hasUnpersistedBlocks {
+            hasUnsavedChanges = true
+            return retrySave()
+        }
         do {
             try appendJournalEntry(.init(blockID: id, body: body, updatedAt: updatedAt))
             hasUnsavedChanges = false // the write-ahead journal has been synchronised
@@ -261,6 +261,7 @@ import SwiftUI
             }
             let data = try JSONEncoder().encode(contents)
             try writeDocument(data, to: file)
+            hasUnpersistedBlocks = false
             try? FileManager.default.removeItem(at: journalFile)
             hasUnsavedChanges = false
             contents.migratedFromLegacy = false
