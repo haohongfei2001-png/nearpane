@@ -79,9 +79,11 @@ import Testing
             onscreen: expected.visibility == .visible, minimized: expected.visibility == .minimized, focus: self.focus)
     }
     func focusSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
-        expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws {
+        expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) throws {
         guard continuationToken == token, continuationSequence == sequence else { throw StageSwitchError.interrupted }
-        try await ordinary(command, coordinatedReadback: false, expectedFocus: expectedFocus, valid: valid)
+        // This fixture's writer is synchronous. An async overload lookup here
+        // would select the protocol's unsupported expected-focus fallback.
+        try ordinary(command, coordinatedReadback: false, expectedFocus: expectedFocus, valid: valid)
     }
     func ownsActiveChannel(_ owner: StageEngineOwner) -> Bool { activeChannel && !channelEnded }
     var systemClose = false, systemReturnConfirmed = true
