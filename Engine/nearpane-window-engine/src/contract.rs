@@ -52,6 +52,8 @@ pub const PROBE_CLEAN_FLAGS: u32 = PROBE_RESTORED | PROBE_CLOSED | PROBE_SPACE_D
 pub const TRIAL_CLASSIC: u32 = 1 << 16;
 pub const CORNER_BOTTOM_SITES_ONLY: u32 = 1 << 17;
 pub const CORNER_RETURN_MEASURED: u32 = 1 << 18;
+/// Only RELEASE_SPACES after the Host positively observes the signed system overview.
+pub const SPACES_OVERVIEW_RETURN: u32 = 1 << 19;
 #[repr(C)]
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Rect {
@@ -158,6 +160,7 @@ impl Request {
         if self.operation == HIDE_MINIMIZED && self.backend != SPACES { return false; }
         if self.flags != 0
             && !(self.backend == SPACES && self.operation == TRIAL && self.flags == TRIAL_CLASSIC)
+            && !(self.backend == SPACES && self.operation == RELEASE_SPACES && self.flags == SPACES_OVERVIEW_RETURN)
             && !(self.backend == CORNER && self.operation == CORNER_RETIREMENT_SURFACE && self.flags == CORNER_BOTTOM_SITES_ONLY)
             && !(self.backend == CORNER && self.operation == RESTORE && self.flags == CORNER_RETURN_MEASURED)
         {
@@ -178,7 +181,7 @@ impl Request {
         if matches!(self.operation, LAUNCH | CLEAN_LAUNCH | CORNER_PARK_ACCESS | RELEASE_SPACES) {
             let backend = if self.operation == CORNER_PARK_ACCESS { CORNER } else { SPACES };
             return self.backend == backend
-                && self.flags == 0
+                && (self.flags == 0 || (self.operation == RELEASE_SPACES && self.flags == SPACES_OVERVIEW_RETURN))
                 && self.pid == 0
                 && self.window == 0
                 && self.birth == 0

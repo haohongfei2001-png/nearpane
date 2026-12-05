@@ -49,9 +49,10 @@ actor SpacesEngineWorker {
         try await submit(.init(backend: UInt32(NP_SPACES), operation: UInt32(NP_LAUNCH), intent: UUID()),
                          timeoutMilliseconds: 9_000, expectedEpoch: expectedEpoch)
     }
-    func releaseSpaces(expectedEpoch: UInt64? = nil) async throws -> NativeStageEngineReceipt {
-        try await submit(.init(backend: UInt32(NP_SPACES), operation: UInt32(NP_RELEASE_SPACES), intent: UUID()),
-                         timeoutMilliseconds: 9_000, expectedEpoch: expectedEpoch)
+    func releaseSpaces(expectedEpoch: UInt64? = nil, systemOverviewReturn: Bool = false) async throws -> NativeStageEngineReceipt {
+        var request = NativeStageEngineRequest(backend: UInt32(NP_SPACES), operation: UInt32(NP_RELEASE_SPACES), intent: UUID())
+        request.systemOverviewReturn = systemOverviewReturn
+        return try await submit(request, timeoutMilliseconds: 9_000, expectedEpoch: expectedEpoch)
     }
     func submit(_ input: NativeStageEngineRequest, timeoutMilliseconds: UInt32 = 1000,
                 expectedEpoch: UInt64? = nil, minimizationSibling: MinimizationSibling? = nil, originalInput: [UInt32]? = nil, originalHeld: NativeStageEngineRequest? = nil) async throws -> NativeStageEngineReceipt {

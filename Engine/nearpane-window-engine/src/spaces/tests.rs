@@ -144,6 +144,10 @@ struct Fake {
     mini_focus_receiver: Option<u32>,
     document_read_error: Option<Why>,
     restored_ax_frame: Option<[f64; 4]>,
+    overview_cg_frame: Option<[f64; 4]>,
+    overview_ax_after_move: Option<Check<[f64; 4]>>,
+    overview_ax_change_at: u32,
+    overview_ax_reads: Cell<u32>,
     extra_reverse_entry: Option<(u64, u32)>,
     sibling_reads: RefCell<VecDeque<Option<SiblingFocus>>>,
     sibling_attempts: Cell<u32>,
@@ -387,6 +391,10 @@ impl Platform for Fake {
         }
     }
     fn restored_document_frame(&self, _w: &u64) -> Check<[f64; 4]> {
+        self.overview_ax_reads.set(self.overview_ax_reads.get() + 1);
+        if self.moved_reads().is_some() && self.overview_ax_reads.get() >= self.overview_ax_change_at {
+            if let Some(result) = self.overview_ax_after_move { return result; }
+        }
         Ok(self.restored_ax_frame.unwrap_or([0., 0., 100., 100.]))
     }
     fn restored_document_candidate(&self, witness: &u64) -> Option<u64> {
@@ -534,7 +542,9 @@ impl Platform for Fake {
             Ok(Seen {
                 visible: animated || (!t.3 && w.number != 77 && if self.managed_roster.is_empty() { t.1 == 10 }
                     else { self.managed_roster.iter().any(|d| d.id == t.1 && d.current == 1) }),
-                rect: if animated { [439., 530., 512., 203.] } else { [0., 0., 100., 100.] },
+                rect: if animated { [439., 530., 512., 203.] }
+                    else if t.1 == 10 { self.overview_cg_frame.unwrap_or([0., 0., 100., 100.]) }
+                    else { [0., 0., 100., 100.] },
             })
         } else {
             Err(unknown(Why::Identity))
@@ -1937,6 +1947,91 @@ fn same_app_siblings_and_a_foreign_app_share_a_hidden_group_without_moving_the_b
     assert!(s.owned.is_empty() && s.slots.is_empty());
     assert!(s.sys.windows.values().all(|w| w.1 == 10));
     assert!(s.sys.moved.iter().all(|(route, _, _, _)| *route == Route::Bridge));
+}
+
+#[test]
+fn overview_release_uses_two_real_views_and_the_original_logical_ax_layout() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+    state.sys.overview_cg_frame = Some([18., 79., 48., 42.]);
+    state.sys.move_read_probe = Some(MoveReadProbe::default());
+    let writes = state.sys.moved.len();
+    let mut release = launch_request(RELEASE_SPACES);
+    release.flags = SPACES_OVERVIEW_RETURN;
+    assert!(release.valid());
+    let result = state.run(&release, &guard);
+    assert_eq!((result.status, result.owned), (PASS, 0));
+    assert!(state.owned.is_empty() && state.slots.is_empty());
+    assert_eq!(state.sys.windows[&1].1, 10);
+    assert_eq!(state.sys.moved.len(), writes + 1, "only the original return is written");
+    assert!(state.sys.move_read_probe.as_ref().unwrap().see_calls.get() >= 4,
+        "each of the two full views reads the real original twice");
+    assert!(state.sys.overview_ax_reads.get() >= 4,
+        "pre-move and both post-move logical frames are actually read");
+}
+
+#[test]
+fn ordinary_show_and_release_do_not_accept_overview_geometry() {
+    for operation in [SHOW, RELEASE_SPACES] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        let original = state.sys.windows[&1].0;
+        state.sys.overview_cg_frame = Some([18., 79., 48., 42.]);
+        let writes = state.sys.moved.len();
+        let input = if operation == SHOW { request(1, SHOW, 3) } else { launch_request(operation) };
+        let result = state.run(&input, &guard);
+        assert_eq!((result.status, result.detail), (UNKNOWN, Why::Identity as u32));
+        assert_eq!(state.sys.overview_ax_reads.get(), 0, "ordinary paths do not add the overview probe");
+        assert_eq!(state.sys.moved.len(), writes + 1);
+        assert_eq!(state.owned[&original].pending_target.get(), Some(10));
+    }
+}
+
+#[test]
+fn overview_release_keeps_real_identity_layout_and_membership_failures_unresolved() {
+    for fault in ["logical-before", "logical-after", "logical-second-post", "ax-unavailable", "receiver", "membership"] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        let original = state.sys.windows[&1].0;
+        state.sys.overview_cg_frame = Some([18., 79., 48., 42.]);
+        state.sys.move_read_probe = Some(MoveReadProbe::default());
+        match fault {
+            "logical-before" => state.sys.restored_ax_frame = Some([1., 0., 100., 100.]),
+            "logical-after" => state.sys.overview_ax_after_move = Some(Ok([1., 0., 100., 100.])),
+            "logical-second-post" => {
+                state.sys.overview_ax_after_move = Some(Ok([1., 0., 100., 100.]));
+                state.sys.overview_ax_change_at = 4;
+            }
+            "ax-unavailable" => state.sys.overview_ax_after_move = Some(Err(unknown(Why::AXCannotComplete))),
+            "receiver" => state.sys.windows.get_mut(&1).unwrap().2 += 1,
+            "membership" => state.sys.move_read_probe.as_mut().unwrap().missing_reverse = true,
+            _ => unreachable!(),
+        }
+        let writes = state.sys.moved.len();
+        let mut release = launch_request(RELEASE_SPACES);
+        release.flags = SPACES_OVERVIEW_RETURN;
+        let result = state.run(&release, &guard);
+        assert_ne!(result.status, PASS, "{fault}");
+        assert!(state.owned.contains_key(&original) && !state.slots.is_empty(), "{fault}");
+        let issued = matches!(fault, "logical-after" | "logical-second-post" | "ax-unavailable" | "membership");
+        assert_eq!(state.sys.moved.len(), writes + usize::from(issued), "{fault}");
+        assert_eq!(state.owned[&original].pending_target.get(), issued.then_some(10), "{fault}");
+    }
+}
+
+#[test]
+fn overview_context_is_valid_only_on_the_spaces_release_operation() {
+    for backend in [CORNER, SPACES] {
+        for operation in PROBE..=HIDE_MINIMIZED {
+            let mut input = launch_request(operation);
+            input.backend = backend;
+            input.flags = SPACES_OVERVIEW_RETURN;
+            assert_eq!(input.valid(), backend == SPACES && operation == RELEASE_SPACES);
+        }
+    }
 }
 
 #[test]

@@ -150,14 +150,16 @@ import NearpaneCore
 
     func revoke() { engine.revoke() }
 
-    func close() async -> Bool {
+    func close() async -> Bool { await close(systemOverviewReturn: false) }
+
+    func close(systemOverviewReturn: Bool) async -> Bool {
         // Cleanup must outlive cancellation of the UI action. The worker restores only
         // its retained original leases and refuses to destroy a Space with occupants.
         let engine = engine
         return await Task.detached {
             do {
                 let current = try engine.currentEpoch()
-                let result = try await engine.releaseSpaces(expectedEpoch: current)
+                let result = try await engine.releaseSpaces(expectedEpoch: current, systemOverviewReturn: systemOverviewReturn)
                 guard result.status == NP_PASS, result.owned == 0, result.flags & UInt32(NP_OWNED) == 0 else { return false }
                 return await engine.close()
             } catch {

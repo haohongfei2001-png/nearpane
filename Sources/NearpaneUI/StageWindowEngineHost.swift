@@ -1198,9 +1198,10 @@ import NearpaneOrdinaryWindowRuntime
     /// The Dock publisher can precede the directory and the original resize
     /// notification. Preserve a positively observed native transition before
     /// generic takeover removes that original's AX observer.
-    func systemEnvironmentTakesOver(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
+    func systemEnvironmentTakesOver(source: String = #function, file: StaticString = #fileID, line: UInt = #line,
+                                    confirmOverviewReturn: (@MainActor () async -> Bool)? = nil) {
         if !handoffObservedFullScreenBeforeEnvironmentTakeover() {
-            systemTakesOver(source: source, file: file, line: line)
+            systemTakesOver(source: source, file: file, line: line, confirmOverviewReturn: confirmOverviewReturn)
         }
     }
 
@@ -1210,7 +1211,8 @@ import NearpaneOrdinaryWindowRuntime
         Set(nativeSplitMenus.keys.filter { !splitMenuAllowsResume($0) }.map { $0.display.uuidString })
     }
 
-    func systemTakesOver(nativeSpaceChanged: Bool = false, source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
+    func systemTakesOver(nativeSpaceChanged: Bool = false, source: String = #function, file: StaticString = #fileID, line: UInt = #line,
+                         confirmOverviewReturn: (@MainActor () async -> Bool)? = nil) {
         traceLifecycle("host-system-takeover", source: source, file: file, line: line)
         wallpaperState = .ordinary
         wallpaperReturnedWithoutFocus = false
@@ -1228,7 +1230,9 @@ import NearpaneOrdinaryWindowRuntime
             }
         }
         freeze(source: source, file: file, line: line)
-        if engine?.session?.owner.backend == .spaces { _ = beginRelease(source: source, file: file, line: line) }
+        if engine?.session?.owner.backend == .spaces {
+            _ = beginRelease(source: source, file: file, line: line, confirmOverviewReturn: confirmOverviewReturn)
+        }
     }
 
     /// Expiring a Dock observation withdraws new dispatch, not ownership of the
@@ -1343,7 +1347,8 @@ import NearpaneOrdinaryWindowRuntime
         feed?.observeStageOwnership(waitingForResume)
     }
 
-    private func beginRelease(source: String = #function, file: StaticString = #fileID, line: UInt = #line) -> Task<Void,Never>? {
+    private func beginRelease(source: String = #function, file: StaticString = #fileID, line: UInt = #line,
+                              confirmOverviewReturn: (@MainActor () async -> Bool)? = nil) -> Task<Void,Never>? {
         retainedIdleCatalog = nil
         traceLifecycle("host-release-requested", source: source, file: file, line: line)
         if let releaseTask { return releaseTask }
@@ -1367,7 +1372,16 @@ import NearpaneOrdinaryWindowRuntime
                 completeUserActivity?()
             }
             do {
-                if engine.session?.owner.backend == .spaces { try await engine.handoffToSystem() }
+                if engine.session?.owner.backend == .spaces {
+                    try await engine.handoffToSystem(confirmOverviewReturn: { [weak self] in
+                        guard let self, let previousSession, let returning, let confirmOverviewReturn,
+                              !self.terminationOwnsLane, self.engine === engine, engine.session === previousSession,
+                              self.witness === returning else { return false }
+                        let exposed = await confirmOverviewReturn()
+                        return exposed && !self.terminationOwnsLane && self.engine === engine &&
+                            engine.session === previousSession && self.witness === returning
+                    })
+                }
                 else { try await engine.release() }
                 if engine.session == nil, let returning {
                     returning.endedOwnership(owner: previousSession?.owner,

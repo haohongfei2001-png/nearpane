@@ -317,9 +317,11 @@ package struct StageMinimizationClassificationPending: Error {
     func revoke()
     func health(_ owner: StageEngineOwner, intent: UUID) async throws -> StageEngineReply
     func close() async -> Bool
+    func close(systemOverviewReturn: Bool) async -> Bool
 }
 
 package extension StageEngineTransport {
+    func close(systemOverviewReturn: Bool) async -> Bool { await close() }
     func ownsActiveChannel(_ owner: StageEngineOwner) -> Bool { false }
     func observesSingleMinimizedOwner(_ window: NativeSpaceWindow, home: UInt64) -> Bool { false }
     func observesEnrolledMinimizedOwner(_ source: StageWindowState, home: UInt64, held: StageWindowCommand.HeldOwnerPeer?) -> Bool {
@@ -1296,13 +1298,13 @@ package struct PreparedStageActivation {
     /// System surfaces may change the active desktop before the Host receives their
     /// notification. Return each engine-owned window to its retained home without
     /// switching the user's desktop, then independently verify that home twice.
-    func returnToSystem(_ requirements: [StageWindowReturn]) async throws {
+    func returnToSystem(_ requirements: [StageWindowReturn], systemOverviewReturn: Bool = false) async throws {
         guard owner.backend == .spaces else { throw StageSwitchError.unavailable }
         StageEngineLifecycleTrace.record("system-return-started", ["generation": owner.generation.uuidString,
             "requirements": requirements.count, "closed": closed])
         freeze()
         if !closed {
-            let returned = await transport.close()
+            let returned = await transport.close(systemOverviewReturn: systemOverviewReturn)
             StageEngineLifecycleTrace.record("system-return-worker-closed", [
                 "generation": owner.generation.uuidString, "confirmed": returned])
             guard returned else { throw StageSwitchError.recoveryRequired }
@@ -1412,6 +1414,12 @@ package struct PreparedStageActivation {
     }
 
     public func handoffToSystem() async throws {
+        try await handoffToSystem(confirmOverviewReturn: { false })
+    }
+
+    /// The system observer confirms presentation changes after prior writes settle.
+    /// Ordinary release never supplies this context.
+    package func handoffToSystem(confirmOverviewReturn: @MainActor () async -> Bool) async throws {
         guard !releaseRequested else { throw StageSwitchError.busy }
         releaseRequested = true
         defer { releaseRequested = false }
@@ -1429,7 +1437,9 @@ package struct PreparedStageActivation {
         }
         guard previous.owner.backend == .spaces else { try await releaseCurrent(); return }
         let requirements = try coordinator.systemReturnRequirements(for: previous.owner)
-        try await previous.returnToSystem(requirements)
+        let overview = await confirmOverviewReturn()
+        guard session === previous else { throw StageSwitchError.ownership }
+        try await previous.returnToSystem(requirements, systemOverviewReturn: overview)
         try coordinator.confirmSystemReturn(requirements, owner: previous.owner)
         session = nil
         lastFailure = nil

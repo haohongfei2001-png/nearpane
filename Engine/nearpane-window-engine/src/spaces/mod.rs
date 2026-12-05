@@ -711,6 +711,7 @@ impl<P: Platform> State<P> {
         route: Route,
         top: &[Desktop],
         a: &impl Authority,
+        overview_return: bool,
     ) -> Check<Seen> {
         let bound = self.owned.get(&lease.window).ok_or(fail(Why::Unowned))?;
         if bound.lease != lease {
@@ -718,6 +719,15 @@ impl<P: Platform> State<P> {
         }
         self.occupants(c, lease.slot, sid)?;
         let original = self.view(c, lease, &bound.witness, sid, !hidden)?;
+        // Only OP13 may interpret a signed system overview presentation. The
+        // retained original AX receiver must still expose its unchanged logical
+        // layout; a CG thumbnail is never adopted as the window's new layout.
+        let overview_frame = if overview_return {
+            if hidden { return Err(fail(Why::Identity)); }
+            let frame = self.sys.restored_document_frame(&bound.witness)?;
+            if frame != bound.original { return Err(unknown(Why::Identity)); }
+            Some(frame)
+        } else { None };
         if hidden && original.rect != bound.original {
             trace_geometry("before-hide", lease, Seen { rect: bound.original, ..original }, original);
             return Err(unknown(Why::Identity));
@@ -832,8 +842,16 @@ impl<P: Platform> State<P> {
                 return Err(Fault(TIMEOUT, Why::Uncertain));
             }
             timing.begin_full_view();
-            match self.view(c, lease, &bound.witness, sid, hidden) {
-                Ok(seen) if seen.rect == original.rect => {
+            let observation = self.view(c, lease, &bound.witness, sid, hidden).and_then(|seen| {
+                if let Some(expected) = overview_frame {
+                    if self.sys.restored_document_frame(&bound.witness)? != expected {
+                        return Err(unknown(Why::Identity));
+                    }
+                }
+                Ok(seen)
+            });
+            match observation {
+                Ok(seen) if overview_frame.is_some() || seen.rect == original.rect => {
                     timing.positive_full_view();
                     // Both complete views, including the second, must return
                     // before the original move's total budget expires. Scope
@@ -927,7 +945,7 @@ impl<P: Platform> State<P> {
             },
         );
         self.visible.remove(&lease.window);
-        self.moved(c, lease, sid, true, route, &top, a)
+        self.moved(c, lease, sid, true, route, &top, a, false)
     }
     fn hide_minimized(&mut self, c: i32, request: &Request, lease: Lease, route: Route,
                       a: &impl Authority, sibling: Option<&MinimizedSibling>) -> Check<Option<MinimizedHandoffEndpoint>> {
@@ -1146,6 +1164,7 @@ impl<P: Platform> State<P> {
         route: Route,
         top: &[Desktop],
         a: &impl Authority,
+        overview_return: bool,
     ) -> Check<Option<Seen>> {
         let sid = self.slots.get(&lease.slot).ok_or(fail(Why::Unowned))?.id;
         let Some(saved) = self.owned.get(&lease.window) else {
@@ -1187,16 +1206,24 @@ impl<P: Platform> State<P> {
             return Ok(None);
         }
         // A failed callback may have completed. Reconcile twice without replaying the move.
+        // The overview variant also retains the original logical AX layout for
+        // these two reads; it cannot clear an uncertain move by geometry alone.
+        if overview_return && self.sys.restored_document_frame(&saved.witness)? != saved.original {
+            return Err(unknown(Why::Identity));
+        }
         let confirmed = if self
             .view(c, lease, &saved.witness, sid, false)
             .is_ok()
         {
             self.scope(c, lease.slot.home, top, a)?;
             self.view(c, lease, &saved.witness, sid, false)?;
+            if overview_return && self.sys.restored_document_frame(&saved.witness)? != saved.original {
+                return Err(unknown(Why::Identity));
+            }
             // Recovery of an already completed move still uses normal READBACK.
             None
         } else {
-            Some(self.moved(c, lease, sid, false, route, top, a)?)
+            Some(self.moved(c, lease, sid, false, route, top, a, overview_return)?)
         };
         if let Some(saved) = self.owned.remove(&lease.window) {
             if !self.sys.transparent_canary(&saved.witness) {
@@ -1208,9 +1235,9 @@ impl<P: Platform> State<P> {
         }
         Ok(confirmed)
     }
-    fn show(&mut self, c: i32, lease: Lease, route: Route, a: &impl Authority) -> Check<Option<Seen>> {
+    fn show(&mut self, c: i32, lease: Lease, route: Route, a: &impl Authority, overview_return: bool) -> Check<Option<Seen>> {
         let top = self.topology(c, lease.slot.home)?;
-        let confirmed = self.restore_member(c, lease, route, &top, a)?;
+        let confirmed = self.restore_member(c, lease, route, &top, a, overview_return)?;
         self.cleanup(c, lease.slot, &top, a)?;
         Ok(confirmed)
     }
@@ -1291,7 +1318,7 @@ impl<P: Platform> State<P> {
         self.route = None;
         let hidden = self.hide(c, lease, expected, route, a);
         let restored = if self.owned.contains_key(&lease.window) {
-            self.show(c, lease, route, a).map(|_| ())
+            self.show(c, lease, route, a, false).map(|_| ())
         } else if self.slots.contains_key(&lease.slot) {
             let top = self.topology(c, lease.slot.home)?;
             self.cleanup(c, lease.slot, &top, a)
@@ -1666,7 +1693,7 @@ impl<P: Platform> State<P> {
     /// Shutdown is driven by retained leases, so closed windows or a changed UI
     /// roster cannot strand the remaining windows. Each surviving window is still
     /// checked against its process birth, AX reference and hidden Space membership.
-    fn release_all(&mut self, c: i32, a: &impl Authority) -> Check<()> {
+    fn release_all(&mut self, c: i32, a: &impl Authority, overview_return: bool) -> Check<()> {
         a.active()?;
         if self.launch.as_ref().is_some_and(|p| !p.cleaned) {
             let route = a.approved_route().ok_or(Fault(UNSUPPORTED, Why::Disabled))?;
@@ -1687,7 +1714,7 @@ impl<P: Platform> State<P> {
         let leases: Vec<_> = self.owned.values().map(|b| b.lease).collect();
         let mut error = None;
         for lease in leases {
-            if let Err(e) = self.show(c, lease, route, a) {
+            if let Err(e) = self.show(c, lease, route, a, overview_return) {
                 trace_fault("release-member", lease, self.slots.get(&lease.slot).map_or(0, |s| s.id), e);
                 error = Some(e);
             }
@@ -1720,7 +1747,7 @@ impl<P: Platform> State<P> {
             self.reap_departed();
             if r.operation == RELEASE_SPACES {
                 if !r.valid() { return Err(fail(Why::Identity)); }
-                self.release_all(c, a)?;
+                self.release_all(c, a, r.flags == SPACES_OVERVIEW_RETURN)?;
                 out.status = PASS;
                 out.flags = MEMBERSHIP_VALID;
                 detail = Why::Cleanup;
@@ -1863,7 +1890,7 @@ impl<P: Platform> State<P> {
                                 original_frame: bound.original,
                                 original_parking: self.slots.get(&lease.slot)?.id,
                             }));
-                        let confirmed = self.show(c, lease, route, a)?;
+                        let confirmed = self.show(c, lease, route, a, false)?;
                         let needs_document_readback = shown.is_some();
                         if let (Some(shown), Some(saved)) = (shown, self.visible.get_mut(&lease.window)) {
                             saved.shown = Some(shown);

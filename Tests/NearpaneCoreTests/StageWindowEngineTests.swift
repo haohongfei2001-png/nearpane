@@ -56,6 +56,7 @@ import Testing
     var activeChannel = false, channelEnded = false
     func ownsActiveChannel(_ owner: StageEngineOwner) -> Bool { activeChannel && !channelEnded }
     var systemClose = false, systemReturnConfirmed = true
+    var systemOverviewReturns = [Bool](), systemReturnReads = 0
     var obstructWhenRetired = false
     var beforeRead: (() -> Void)?
     var duringRead: (@MainActor () async throws -> Void)?
@@ -346,7 +347,12 @@ import Testing
     }
     func revoke() { revokes += 1 }
     func confirmsSystemReturn(_ returned: StageWindowReturn) async -> Bool {
-        systemReturnConfirmed && returned.scope == scope && returned.nativeID == 22 && windows[returned.original.window] == returned.original
+        systemReturnReads += 1
+        return systemReturnConfirmed && returned.scope == scope && returned.nativeID == 22 && windows[returned.original.window] == returned.original
+    }
+    func close(systemOverviewReturn: Bool) async -> Bool {
+        systemOverviewReturns.append(systemOverviewReturn)
+        return await close()
     }
     func close() async -> Bool {
         if systemClose {
@@ -3554,6 +3560,39 @@ import Testing
         try await controller.handoffToSystem()
         #expect(fixture.windows == originals && fixture.nextReadFails)
         #expect(!controller.holdsWindowDispatch)
+    }
+
+    @Test(arguments: ["ordinary", "unconfirmed", "overview", "failed-return"])
+    func systemOverviewContextOnlyChangesTheOriginalReleaseAndStillRequiresPhysicalReturn(_ boundary: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        try await activate(groups[0], controller, fixture)
+        let originalSession = try #require(controller.session)
+        let requirements = try controller.coordinator.systemReturnRequirements(for: originalSession.owner)
+        fixture.systemClose = true
+        fixture.systemReturnConfirmed = boundary != "failed-return"
+        var confirmationReads = 0
+        if boundary == "ordinary" { try await controller.handoffToSystem() }
+        else {
+            do {
+                try await controller.handoffToSystem(confirmOverviewReturn: {
+                    confirmationReads += 1
+                    #expect(controller.session === originalSession && originalSession.isFrozen)
+                    return boundary != "unconfirmed"
+                })
+                #expect(boundary != "failed-return")
+            } catch { #expect(boundary == "failed-return") }
+        }
+        #expect(confirmationReads == (boundary == "ordinary" ? 0 : 1))
+        #expect(fixture.systemOverviewReturns == [boundary == "overview" || boundary == "failed-return"])
+        if boundary == "failed-return" {
+            #expect(controller.session === originalSession && controller.holdsWindowDispatch)
+            #expect(fixture.systemReturnReads == 1)
+        } else {
+            #expect(controller.session == nil && !controller.holdsWindowDispatch)
+            #expect(fixture.systemReturnReads == 2 * requirements.count)
+        }
     }
 
     @Test(arguments: ["unavailable", "newer-choice", "cancelled", "incomplete"]) func reportsActivityOnlyBeforeTheOriginalSelectionWithdrawsIt(_ scenario: String) async throws {

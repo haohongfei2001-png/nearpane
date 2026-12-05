@@ -238,6 +238,29 @@ import NearpaneCore
         return windowDispatchEligible && generation == sampleGeneration
     }
 
+    /// Occlusion may precede the Dock notification. This abnormal-only read
+    /// resolves the current signed overview without publishing a new state.
+    func confirmOverviewReturn() async -> Bool {
+        guard !stopped, !withdrawingForTermination, !suspended, !systemManagesWindows,
+              stageDisposition == .system, let missionControlReader else { return false }
+        let value = await missionControlReader.read()
+        guard !stopped, !withdrawingForTermination, !suspended, !systemManagesWindows,
+              stageDisposition == .system else { return false }
+        return Self.confirmsOverviewReturn(value, latest: missionControl, latestInterval: missionControlReadInterval,
+            now: ProcessInfo.processInfo.systemUptime)
+    }
+
+    static func confirmsOverviewReturn(_ value: MissionControlVisibilityReader.Reading,
+                                      latest: MissionControlVisibility, latestInterval: (start: TimeInterval, end: TimeInterval)?,
+                                      now: TimeInterval) -> Bool {
+        guard value.visibility == .exposed,
+              missionControlReadIsFresh(start: value.startUptime, end: value.endUptime, now: now) else { return false }
+        // Unknown→exposed delivery changes the observation generation. Only a
+        // later real contrary read, not that publication itself, invalidates this
+        // independent positive read. Occlusion without an interval is not proof.
+        return latest == .exposed || (latestInterval.map { $0.end <= value.endUptime } ?? true)
+    }
+
     static func missionControlReadIsFresh(start: TimeInterval, end: TimeInterval, now: TimeInterval) -> Bool {
         start.isFinite && end.isFinite && now.isFinite && start <= end && end <= now && now - start <= 0.75
     }
@@ -422,7 +445,10 @@ import NearpaneCore
         if dispositionChanged {
             switch disposition {
             case .wallpaper: stage?.setWallpaperHeld(true)
-            case .system: stage?.systemEnvironmentTakesOver()
+            case .system:
+                stage?.systemEnvironmentTakesOver(confirmOverviewReturn: { [weak self] in
+                    await self?.confirmOverviewReturn() ?? false
+                })
             case .awaitingObservation: stage?.pauseIdleReadForSystemObservation()
             case .ordinary: break
             }

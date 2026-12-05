@@ -39,7 +39,8 @@ enum { NP_OK = 0, NP_INVALID = 1, NP_INCOMPATIBLE = 2, NP_CLOSED = 3, NP_BUSY = 
        NP_PENDING = 5, NP_NO_TICKET = 6, NP_INTERNAL = 7 };
 enum { NP_HOST = 0, NP_ISOLATED_FIXTURE = 1, NP_SPACES_CANDIDATE = 2 };
 enum { NP_TRIAL_CLASSIC = 1u << 16, NP_CORNER_BOTTOM_SITES_ONLY = 1u << 17,
-       NP_CORNER_RETURN_MEASURED = 1u << 18 };
+       NP_CORNER_RETURN_MEASURED = 1u << 18,
+       NP_SPACES_OVERVIEW_RETURN = 1u << 19 };
 typedef struct { double x, y, width, height; } NPRect;
 typedef struct { int32_t pid; uint32_t reserved; uint64_t birth; } NPProcess;
 typedef struct {
