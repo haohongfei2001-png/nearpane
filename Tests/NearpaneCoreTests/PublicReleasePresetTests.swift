@@ -2,23 +2,28 @@ import Testing
 @testable import NearpaneCore
 
 @MainActor struct PublicReleasePresetTests {
-    @Test func freshProfileStartsOnlyPreinstalledMusicAndPersistsItsChoice() async {
+    @Test func freshProfileStartsEmbeddedNotebookAndPreinstalledMusicOnly() async {
         let store = MemoryConfigurationStore()
-        let music = PublicPresetModule(), tray = PublicPresetModule(), unreleased = PublicPresetModule()
+        let music = PublicPresetModule(), tray = PublicPresetModule(), notebook = PublicPresetModule()
+        let unreleased = PublicPresetModule()
         var unreleasedFactories = 0
         let host = HostSession(store: store, includeSampleModules: false, coreFactories: [
-            BuiltinCatalog.lyrics: { music }, BuiltinCatalog.screenshots: { tray },
+            BuiltinCatalog.lyrics: { music },
+            BuiltinCatalog.screenshots: { tray },
+            BuiltinCatalog.memo: { notebook },
             BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
             BuiltinCatalog.desktop: { unreleasedFactories += 1; return unreleased }
         ], publicRelease: true)
         await host.start()
-        #expect(Set(host.registry.manifests.map(\.id)) == [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots])
-        #expect(music.starts == 1 && tray.starts == 0 && unreleasedFactories == 0)
+        #expect(Set(host.registry.manifests.map(\.id)) == PublicReleasePreset.hostModuleIDs)
+        #expect(PublicReleasePreset.moduleIDs == Set([BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]))
+        #expect(music.starts == 1 && tray.starts == 0 && notebook.starts == 1 && unreleasedFactories == 0)
         #expect(host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
         host.stop()
         await host.start()
-        #expect(music.starts == 1)
+        #expect(music.starts == 1 && notebook.starts == 2)
         #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == false)
+        #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.memo }?.enabled == true)
         #expect(unreleasedFactories == 0)
         host.stop()
     }
@@ -26,17 +31,19 @@ import Testing
     @Test func installedGateIsCheckedBeforeAnyRuntimeIsConstructed() async {
         var available = false
         var constructions = 0
-        let music = PublicPresetModule()
+        let music = PublicPresetModule(), notebook = PublicPresetModule()
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
-            coreFactories: [BuiltinCatalog.lyrics: { constructions += 1; return music }],
-            publicRelease: true, moduleMayStart: { _ in available })
+            coreFactories: [
+                BuiltinCatalog.lyrics: { constructions += 1; return music },
+                BuiltinCatalog.memo: { notebook }
+            ], publicRelease: true, moduleMayStart: { _ in available })
         await host.start()
-        #expect(constructions == 0 && music.starts == 0)
+        #expect(constructions == 0 && music.starts == 0 && notebook.starts == 1)
         #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == true)
         #expect(host.registry.states[BuiltinCatalog.lyrics] == .degraded)
         available = true
         #expect(host.handle(.setEnabled(BuiltinCatalog.lyrics, true)) == .accepted)
-        #expect(constructions == 1 && music.starts == 1)
+        #expect(constructions == 1 && music.starts == 1 && notebook.starts == 1)
         host.stop()
     }
 
@@ -47,11 +54,15 @@ import Testing
         configuration.modules = [hidden, .init(id: BuiltinCatalog.lyrics, enabled: false), future,
                                  .init(id: BuiltinCatalog.screenshots, enabled: true)]
         let store = MemoryConfigurationStore(configuration)
-        let music = PublicPresetModule(), tray = PublicPresetModule()
+        let music = PublicPresetModule(), tray = PublicPresetModule(), notebook = PublicPresetModule()
         let host = HostSession(store: store, includeSampleModules: false,
-            coreFactories: [BuiltinCatalog.lyrics: { music }, BuiltinCatalog.screenshots: { tray }], publicRelease: true)
+            coreFactories: [
+                BuiltinCatalog.lyrics: { music },
+                BuiltinCatalog.screenshots: { tray },
+                BuiltinCatalog.memo: { notebook }
+            ], publicRelease: true)
         await host.start()
-        #expect(music.starts == 0 && tray.starts == 1)
+        #expect(music.starts == 0 && tray.starts == 1 && notebook.starts == 0)
         #expect(host.registry.states[BuiltinCatalog.voice] == nil)
         #expect(host.handle(.setEnabled(BuiltinCatalog.screenshots, false)) == .accepted)
         #expect(store.value.modules[0] == hidden && store.value.modules[2] == future)
@@ -59,14 +70,15 @@ import Testing
         host.stop()
     }
 
-    @Test func olderProfileWithoutMusicDoesNotAcquireAnEnabledModuleOnUpgrade() async {
+    @Test func olderProfileWithoutMusicOrNotebookDoesNotAcquireThemOnUpgrade() async {
         var configuration = HostConfiguration()
         configuration.modules = [.init(id: BuiltinCatalog.screenshots, enabled: false)]
-        let music = PublicPresetModule()
+        let music = PublicPresetModule(), notebook = PublicPresetModule()
         let host = HostSession(store: MemoryConfigurationStore(configuration), includeSampleModules: false,
-            coreFactories: [BuiltinCatalog.lyrics: { music }], publicRelease: true)
+            coreFactories: [BuiltinCatalog.lyrics: { music }, BuiltinCatalog.memo: { notebook }],
+            publicRelease: true)
         await host.start()
-        #expect(music.starts == 0)
+        #expect(music.starts == 0 && notebook.starts == 0)
         #expect(host.registry.preferences.allSatisfy { !$0.enabled })
         host.stop()
     }

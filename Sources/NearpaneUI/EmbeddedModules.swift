@@ -187,7 +187,7 @@ public final class EmbeddedModules {
         #if canImport(NearpaneLyricsModule)
         if let lyrics { result[BuiltinCatalog.lyrics] = { lyrics } }
         #endif
-        return installation == nil ? result : result.filter { PublicReleasePreset.moduleIDs.contains($0.key) }
+        return installation == nil ? result : result.filter { PublicReleasePreset.hostModuleIDs.contains($0.key) }
     }
 
     public func makeHost(store: any ConfigurationStore, provider: any DesktopObservationProvider = UnavailableDesktopProvider()) -> HostSession {

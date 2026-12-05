@@ -79,7 +79,7 @@ public final class HostSession {
             diagnostics?.record(.permissionChanged, moduleID: key.moduleID)
         }
         for manifest in includeSampleModules ? BuiltinCatalog.manifests : BuiltinCatalog.productManifests {
-            guard !publicRelease || PublicReleasePreset.moduleIDs.contains(manifest.id) else { continue }
+            guard !publicRelease || PublicReleasePreset.hostModuleIDs.contains(manifest.id) else { continue }
             // The optional lyrics module is never represented by synthetic content.
             guard manifest.id != BuiltinCatalog.lyrics || coreFactories[manifest.id] != nil else { continue }
             // Static catalog registration failures are programmer errors caught by the catalog tests.
