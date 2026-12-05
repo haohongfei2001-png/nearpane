@@ -47,42 +47,75 @@ struct MissionControlReaderSchedulingTests {
         }
     }
 
-    @Test(arguments: ["confirmed", "replaced-image", "signature", "census-empty", "census-conflict", "uncertain-census",
-                      "registry-empty", "registry-replaced", "closing-duplicate", "closing-root", "closing-root-error",
-                      "closing-image", "opening-deadline", "closing-deadline"])
-    func doubleEmptyRegistrationRequiresNewUniqueRegistrationAndTheOriginalLiveSignedDock(_ scenario: String) {
+    @Test(arguments: ["confirmed", "registry-empty", "closing-empty", "replaced-image", "image-unavailable", "signature",
+                      "registry-replaced", "registry-duplicate", "closing-duplicate", "closing-root", "closing-root-error",
+                      "closing-pid", "closing-image", "opening-deadline", "closing-deadline"])
+    func doubleEmptyRegistrationStillRequiresTheOriginalLiveSignedDockAndCurrentChildren(_ scenario: String) {
         let path = URL(fileURLWithPath: "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock")
         let original = OrdinaryProcessImage(pid: 88, launch: 900, executable: path, device: 5, inode: 2)
         let replacement = OrdinaryProcessImage(pid: 88, launch: 1000, executable: path, device: 5, inode: 2)
-        var clock = 0.0, openingReads = 0, closingReads = 0
+        var clock = 0.0, openingReads = 0, closingReads = 0, childReads = 0
         var probe = MissionControlVisibilityReader.RegistrationGap(prior: original, pollBegan: clock)
-        probe.checkOpening(now: { clock }, readImage: { _ in scenario == "replaced-image" ? replacement : original },
-            signature: { _ in scenario == "signature" ? errSecCSUnsigned : errSecSuccess }, census: {
-                if scenario == "census-empty" { return [] }
-                if scenario == "census-conflict" { return [88, 99] }
-                if scenario == "uncertain-census" { return nil }
+        probe.checkOpening(now: { clock }, readImage: { _ in
+                if scenario == "image-unavailable" { throw StageSwitchError.ownership }
+                return scenario == "replaced-image" ? replacement : original
+            }, signature: { _ in
                 if scenario == "opening-deadline" { clock = 0.300 }
-                return [88]
+                return scenario == "signature" ? errSecCSUnsigned : errSecSuccess
             }, registered: {
                 openingReads += 1
                 if scenario == "registry-empty" { return [] }
+                if scenario == "registry-duplicate" { return [88, 88] }
                 return scenario == "registry-replaced" ? [99] : [88]
             })
-        let passedOpening = scenario == "confirmed" || scenario.hasPrefix("closing-")
+        let passedOpening = scenario == "confirmed" || scenario == "registry-empty" || scenario.hasPrefix("closing-")
+        let reachesRegistration = !["replaced-image", "image-unavailable", "signature", "opening-deadline"].contains(scenario)
         #expect(probe.openingConfirmed == passedOpening)
-        #expect(openingReads == (passedOpening || scenario.hasPrefix("registry-") ? 1 : 0))
-        if passedOpening {
-            probe.checkClosing(now: { clock }, rootError: scenario == "closing-root-error" ? AXError.cannotComplete.rawValue : 0,
-                rootPID: original.pid, sameRoot: scenario != "closing-root", registered: {
+        #expect(openingReads == (reachesRegistration ? 1 : 0))
+        let observation = probe.observeChildren({
+            childReads += 1
+            return (MissionControlVisibility.classify([.dockList]), "freshAXChildren")
+        }, closing: { proof in
+            proof.checkClosing(now: { clock }, rootError: scenario == "closing-root-error" ? AXError.cannotComplete.rawValue : 0,
+                rootPID: scenario == "closing-pid" ? 99 : original.pid, sameRoot: scenario != "closing-root", registered: {
                     closingReads += 1
+                    if scenario == "registry-empty" || scenario == "closing-empty" { return [] }
                     return scenario == "closing-duplicate" ? [88, 99] : [88]
                 }, readImage: { _ in
                     if scenario == "closing-deadline" { clock = 0.301 }
                     return scenario == "closing-image" ? replacement : original
                 })
+        })
+        let confirmed = ["confirmed", "registry-empty", "closing-empty"].contains(scenario)
+        #expect((probe.stage == "complete") == confirmed)
+        #expect(observation.visibility == (confirmed ? .ordinary : .unknown))
+        #expect(childReads == (passedOpening ? 1 : 0))
+        #expect(closingReads == (passedOpening && !scenario.hasPrefix("closing-root") && scenario != "closing-pid" ? 1 : 0))
+    }
+
+    @Test(arguments: ["ordinary", "mc", "appexpose", "unreadable"])
+    func absentRegistrationNeverSubstitutesForTheCurrentAXTree(_ tree: String) throws {
+        let path = URL(fileURLWithPath: "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock")
+        let original = OrdinaryProcessImage(pid: 88, launch: 900, executable: path, device: 5, inode: 2)
+        var probe = MissionControlVisibilityReader.RegistrationGap(prior: original, pollBegan: 0)
+        probe.checkOpening(now: { 0 }, readImage: { _ in original }, signature: { _ in errSecSuccess }, registered: { [] })
+        var childReads = 0, closingReads = 0
+        var children: [MissionControlVisibility.Child] = [.dockList]
+        if tree == "mc" || tree == "appexpose" {
+            let child = try #require(MissionControlVisibility.overviewChild(identifier: tree))
+            children.append(child)
         }
-        #expect((probe.stage == "complete") == (scenario == "confirmed"))
-        #expect(closingReads == (passedOpening && !scenario.hasPrefix("closing-root") ? 1 : 0))
+        let observation = probe.observeChildren({
+            childReads += 1
+            return (tree == "unreadable" ? .unknown : MissionControlVisibility.classify(children), "freshAXChildren")
+        }, closing: { proof in
+            closingReads += 1
+            proof.checkClosing(now: { 0 }, rootError: 0, rootPID: original.pid, sameRoot: true,
+                registered: { [] }, readImage: { _ in original })
+        })
+        let expected: MissionControlVisibility = tree == "ordinary" ? .ordinary : (tree == "unreadable" ? .unknown : .exposed)
+        #expect(childReads == 1 && observation.visibility == expected)
+        #expect(closingReads == (tree == "unreadable" ? 0 : 1))
     }
 
     @Test(.timeLimit(.minutes(1))) @MainActor

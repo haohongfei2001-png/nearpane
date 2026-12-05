@@ -136,7 +136,7 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
                 var check = RegistrationGap(prior: prior, pollBegan: pollBegan)
                 check.checkOpening(now: { ProcessInfo.processInfo.systemUptime },
                     readImage: OrdinaryProcessImage.read, signature: Self.appleDockSignature,
-                    census: { Self.workspaceDockRegistrations(original: prior.pid, before: pollClock + .milliseconds(300)) }, registered: registered)
+                    registered: registered)
                 imageAttempted = check.openingImageRead
                 sameLiveImage = check.sameOpeningImage
                 if check.openingConfirmed {
@@ -171,6 +171,22 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
         guard AXUIElementSetMessagingTimeout(root, 0.12) == .success, Self.owned(root, by: pid) else { return (.unknown, "dockAXRootUnconfirmed") }
         verifiedRoot = root
         let began = originalRoot == nil ? ContinuousClock.now : pollClock
+        if let originalRoot, var check = gap {
+            let observation = check.observeChildren({ sampleChildren(root, image: image, began: began) }, closing: { proof in
+                var closingOwner: pid_t = 0
+                let error = AXUIElementGetPid(originalRoot, &closingOwner)
+                proof.checkClosing(now: { ProcessInfo.processInfo.systemUptime }, rootError: error.rawValue, rootPID: closingOwner,
+                    sameRoot: CFEqual(originalRoot, root), registered: registered, readImage: OrdinaryProcessImage.read)
+            })
+            gap = check
+            return observation
+        }
+        return sampleChildren(root, image: image, began: began)
+    }
+
+    private func sampleChildren(_ root: AXUIElement, image: OrdinaryProcessImage, began: ContinuousClock.Instant)
+        -> (visibility: MissionControlVisibility, evidence: String) {
+        let pid = image.pid
         let attribute = kAXChildrenAttribute as CFString
         var count = 0
         var raw: CFArray?
@@ -215,14 +231,6 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
         guard AXUIElementGetAttributeValueCount(root, attribute, &endCount) == .success, endCount == count,
               AXUIElementCopyAttributeValues(root, attribute, 0, count, &endChildren) == .success,
               let raw, let endChildren, CFEqual(raw, endChildren), ContinuousClock.now - began < .milliseconds(300), (try? OrdinaryProcessImage.read(pid)) == image else { return (.unknown, "dockTreeGenerationOrDeadlineChanged") }
-        if let originalRoot, var check = gap {
-            var closingOwner: pid_t = 0
-            let error = AXUIElementGetPid(originalRoot, &closingOwner)
-            check.checkClosing(now: { ProcessInfo.processInfo.systemUptime }, rootError: error.rawValue, rootPID: closingOwner,
-                sameRoot: CFEqual(originalRoot, root), registered: registered, readImage: OrdinaryProcessImage.read)
-            gap = check
-            guard check.stage == "complete" else { return (.unknown, check.stage) }
-        }
         switch MissionControlVisibility.classify(states) {
         // Keep the ordinary receipt tag compatible with existing admission
         // consumers; both overview identifiers have been excluded above.
@@ -254,24 +262,6 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
         sameReceiver && first.isEmpty && second.isEmpty
     }
 
-    /// The whole Workspace catalogue must name the same single Dock with the
-    /// pinned executable. Unknown rows must at least prove a different executable.
-    private static func workspaceDockRegistrations(original: pid_t, before deadline: ContinuousClock.Instant) -> [pid_t]? {
-        var found = [pid_t]()
-        for app in NSWorkspace.shared.runningApplications {
-            guard ContinuousClock.now < deadline else { return nil }
-            let pid = app.processIdentifier, bundle = app.bundleIdentifier
-            let path = app.executableURL?.resolvingSymlinksInPath().path
-            if pid == original || bundle == identifier || path == executable {
-                guard pid > 1, bundle == identifier, path == executable, !app.isTerminated else { return nil }
-                found.append(pid)
-            } else if path == nil {
-                guard let actual = windowExecutablePath(pid)?.resolvingSymlinksInPath().path, actual != executable else { return nil }
-            }
-        }
-        return found
-    }
-
     struct RegistrationGap: Sendable {
         let prior: OrdinaryProcessImage
         let pollBegan: TimeInterval
@@ -281,10 +271,10 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
         var sameOpeningImage: Bool? { before.map { $0 == prior } }
         private var before, after: OrdinaryProcessImage?
         private var signatureStatus: OSStatus?
-        private var censusPIDs, reopenedPIDs, closingPIDs: [pid_t]?
+        private var openingPIDs, closingPIDs: [pid_t]?
         private var rootStatus: Int32?, rootPID: pid_t?, rootSame: Bool?
         private var openingEnd: TimeInterval?, closingEnd: TimeInterval?
-        var openingConfirmed: Bool { stage == "originalDockRegistrationReopened" }
+        var openingConfirmed: Bool { stage == "originalDockIdentityConfirmed" }
 
         init(prior: OrdinaryProcessImage, pollBegan: TimeInterval) {
             self.prior = prior; self.pollBegan = pollBegan
@@ -294,7 +284,7 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
             return true
         }
         mutating func checkOpening(now: () -> TimeInterval, readImage: (pid_t) throws -> OrdinaryProcessImage,
-                                   signature: (pid_t) -> OSStatus, census: () -> [pid_t]?, registered: () -> [pid_t]) {
+                                   signature: (pid_t) -> OSStatus, registered: () -> [pid_t]) {
             defer { openingEnd = now() }
             guard inTime(now()), prior.pid > 1, prior.executable.path == MissionControlVisibilityReader.executable else { return }
             openingImageRead = true
@@ -304,13 +294,24 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
             stage = "originalDockAppleSignatureUnconfirmed"
             signatureStatus = signature(prior.pid)
             guard signatureStatus == errSecSuccess, inTime(now()) else { return }
-            stage = "originalDockWorkspaceRegistrationUnconfirmed"
-            censusPIDs = census()
-            guard censusPIDs == [prior.pid], inTime(now()) else { return }
-            stage = "originalDockRegistrationStillUnavailable"
-            reopenedPIDs = registered()
-            guard reopenedPIDs == [prior.pid], inTime(now()) else { return }
-            stage = "originalDockRegistrationReopened"
+            // Missing AppKit registration does not replace a positively matched
+            // original kernel image, Apple signature and retained AX receiver.
+            // A positive conflicting registration still rejects this original.
+            stage = "originalDockRegistrationConflict"
+            openingPIDs = registered()
+            guard let openingPIDs, MissionControlVisibilityReader.mayRecheck(openingPIDs, original: prior.pid),
+                  inTime(now()) else { return }
+            stage = "originalDockIdentityConfirmed"
+        }
+        mutating func observeChildren(_ read: () -> (visibility: MissionControlVisibility, evidence: String),
+                                      closing: (inout Self) -> Void) -> (visibility: MissionControlVisibility, evidence: String) {
+            guard openingConfirmed else { return (.unknown, stage) }
+            // Always obtain the current AX tree. Identity continuity alone
+            // cannot declare ordinary: Mission Control/App Exposé still win.
+            let observation = read()
+            guard observation.visibility != .unknown else { return observation }
+            closing(&self)
+            return stage == "complete" ? observation : (.unknown, stage)
         }
         mutating func checkClosing(now: () -> TimeInterval, rootError: Int32, rootPID: pid_t, sameRoot: Bool,
                                    registered: () -> [pid_t], readImage: (pid_t) throws -> OrdinaryProcessImage) {
@@ -319,9 +320,10 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
             guard openingConfirmed, inTime(now()) else { return }
             stage = "originalDockClosingReceiverUnconfirmed"
             guard rootError == AXError.success.rawValue, rootPID == prior.pid, sameRoot else { return }
-            stage = "originalDockClosingRegistrationUnconfirmed"
+            stage = "originalDockClosingRegistrationConflict"
             closingPIDs = registered()
-            guard closingPIDs == [prior.pid], inTime(now()) else { return }
+            guard let closingPIDs, MissionControlVisibilityReader.mayRecheck(closingPIDs, original: prior.pid),
+                  inTime(now()) else { return }
             stage = "originalDockClosingImageUnconfirmed"
             do { after = try readImage(prior.pid) }
             catch { imageError = error.localizedDescription; return }
@@ -338,7 +340,7 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
                 "originalExecutable": prior.executable.path, "originalDevice": prior.device, "openingImageRead": openingImageRead,
                 "openingImage": before.map(Self.imageFacts) as Any? ?? NSNull(), "closingImage": after.map(Self.imageFacts) as Any? ?? NSNull(),
                 "processImageError": imageError as Any? ?? NSNull(), "appleDockSignatureOSStatus": signatureStatus as Any? ?? NSNull(),
-                "workspacePIDs": censusPIDs as Any? ?? NSNull(), "reopenedPIDs": reopenedPIDs as Any? ?? NSNull(),
+                "openingPIDs": openingPIDs as Any? ?? NSNull(),
                 "closingPIDs": closingPIDs as Any? ?? NSNull(), "closingAXError": rootStatus as Any? ?? NSNull(),
                 "closingAXPID": rootPID as Any? ?? NSNull(), "closingAXRootMatched": rootSame as Any? ?? NSNull()])
         }
