@@ -1715,15 +1715,22 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     return
                 }
                 if action == .focus, let prepared, let engine = session as? StageEngineSession {
-                    let recorded = bytes
+                    var recorded = bytes
+                    var recordedAfter: StageWindowState?
                     try await engine.withOrdinaryConfirmations(after: prepared, current: { [self] in
                         busy && epoch == token && current() && !journalCommitUnconfirmed &&
                             recorded != nil && bytes == recorded && ledger.pending?.intent == intent &&
-                            ledger.pending?.entries.last?.intent == primitive && ledger.pending?.entries.last?.after == nil &&
+                            ledger.pending?.entries.last?.intent == primitive && ledger.pending?.entries.last?.after == recordedAfter &&
                             directory.hasSameWindowGroups(as: store.directory, in: scope)
                     }) { postScope in
                         for confirmation in 0..<2 { try await confirmPost(confirmation, within: postScope) }
-                        try recordConfirmed(last.windows[id]!)
+                        let confirmed = last.windows[id]!
+                        try recordConfirmed(confirmed)
+                        // Sealing this exact two-read result does not invalidate its
+                        // closing directory. It may bound the next HIDE's fresh
+                        // physical pass; another WAL change or finished choice does.
+                        recordedAfter = confirmed
+                        recorded = bytes
                         // A member click on the already visible group can finish in its one FOCUS
                         // scope. Both independent whole-roster post-reads must pass every final
                         // selection comparison before the existing health and authority checks.

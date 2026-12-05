@@ -1211,6 +1211,25 @@ import Testing
         var pendingOpening: (probe: CoordinatedOpeningProbe, intents: Set<UUID>)?
         var probes = [CoordinatedOpeningProbe]()
         var observedIntents = Set<UUID>(), sawFocusAndHide = false
+        var focusBoundary: (command: StageWindowCommand, current: @MainActor () -> Bool)?
+        var sealedFocusBoundaries = 0
+        fixture.ordinaryBoundary = { command, metadata, current in
+            guard command.action == .focus else { return }
+            let live = current()
+            #expect(metadata.purpose == .focusConfirmation && live)
+            focusBoundary = (command, current)
+        }
+        fixture.beforeMetadataEnd = { [unowned fixture] metadata in
+            guard metadata.purpose == .focusConfirmation else { return }
+            let entry = (try? readJournal(profile))?.pending?.entries.last
+            let live = focusBoundary?.current() == true
+            let command = focusBoundary?.command
+            let postReads = fixture.metadataEvents.filter { $0.scope == metadata && $0.phase == "read" }.count
+            let matchesAfter = command.map { entry?.after == fixture.windows[$0.before.window] } == true
+            #expect(live && postReads == 2 && matchesAfter)
+            #expect(entry?.intent == command?.intent && entry?.action == .focus)
+            sealedFocusBoundaries += 1
+        }
         fixture.onCoordinatedOpening = { [unowned fixture] probe in
             let journal = try readJournal(profile), pending = try #require(journal.pending)
             #expect(probe.current() && fixture.metadataActive.contains(probe.metadata))
@@ -1230,6 +1249,10 @@ import Testing
         }
         fixture.beforeWrite = { [unowned fixture] command in
             guard command.action == .hide || command.action == .show else { return }
+            // The completed FOCUS may lend a directory only until this next
+            // primitive appends its own durable intent, never past its write.
+            let priorFocusInvalid = focusBoundary?.current() != true
+            #expect(priorFocusInvalid)
             guard let opening = pendingOpening else { Issue.record("Visibility write lost its opening observation"); return }
             #expect(!opening.probe.current() && fixture.metadataActive.contains(opening.probe.metadata))
             #expect(opening.probe.metadata.purpose == (command.action == .hide ? .hide : .show))
@@ -1246,6 +1269,7 @@ import Testing
         defer {
             fixture.onCoordinatedOpening = nil; fixture.beforeWrite = nil
             fixture.afterVisibilityWrite = nil
+            fixture.ordinaryBoundary = nil; fixture.beforeMetadataEnd = nil
         }
         try await activate(groups[1], controller, fixture)
         #expect(sawFocusAndHide && fixture.coordinatedOpenings == 2)
@@ -1255,6 +1279,8 @@ import Testing
         #expect(fixture.effects.map(\.0) == [3, 3, 4, 3] && fixture.coordinatedOpenings == 4)
         #expect(fixture.writeIntents == observedIntents && probes.allSatisfy { !$0.current() })
         #expect(try readJournal(profile).pending == nil)
+        let finishedFocusInvalid = focusBoundary?.current() == false
+        #expect(sealedFocusBoundaries == 2 && finishedFocusInvalid)
         fixture.beforeWrite = nil; fixture.onCoordinatedOpening = nil
         let count = fixture.coordinatedOpenings
         try await controller.release()
