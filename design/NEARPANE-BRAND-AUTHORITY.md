@@ -38,6 +38,17 @@
 
 图像本身是视觉依据；未在图中明确给出的字体名称、精确色号或矢量参数，不应被猜测后写成所有者已批准的规格。
 
-## 交付与采用状态
+## 生产资源接入（2026-12-05 后续授权）
 
-本次交付为品牌权威图、原始参考及其规则入库。这是一张设计参考图，不是原生应用运行截图。现有 App、官网和菜单栏资产是否已经采用新设计，应由后续对应的实际集成与发行记录证明。彩色品牌母图不改变侧栏无 Logo、中性主体等既定产品规则。
+所有者随后明确要求统一实际产品的 Logo、应用图标与状态栏图标。当前接入采用同一权威图，保留其颜色、形状和字标：
+
+- App：[`Resources/Nearpane.icns`](../Resources/Nearpane.icns) 包含 10 个 1×／2× 表示，16–1024 px；主应用、Debug／Release 和同一打包管线的助手使用这一资源。图形直接裁自权威像素，白色容器与透明外沿用于原生图标画布，未重新生成核心图形。
+- 菜单栏：[`NearpaneMenuBarIcon`](../Sources/NearpaneUI/NearpaneMenuBarIcon.swift) 由同一双部件轮廓提取单色模板，保留 S 形衔接。18 pt 画布中图形宽 16 pt；白缝做 1 pt 的小尺寸光学校正。系统控制模板着色，名称与无障碍描述继续为 Nearpane。
+- 官网：全部页面页眉、首页底部、favicon、Apple touch icon 与分享图片统一使用这一方案；完整 Logo 保留原图字标，不用系统字体重新拼写。
+- 设置／关于等读取应用身份图标的表面随应用打包资源统一；已有功能模块的操作图标仍表达各自功能，不冒充新的品牌标志。
+
+可复现导出入口为 [`generate-brand-assets.sh`](../scripts/generate-brand-assets.sh)，资源完整性见 [production-manifest.json](assets/brand-20261205/production-manifest.json)。[App 母版](assets/brand-20261205/production/nearpane-app-icon.svg) 内嵌批准的栅格图形，不宣称已经完成纯矢量重绘；[完整 Logo](assets/brand-20261205/production/nearpane-logo.png) 同样来自原图裁切。
+
+菜单栏 1×／2× AppKit 离屏渲染和 ICNS 原生解包已通过；实际预览、检查范围及机器收据见 [原生图标检查记录](assets/brand-20261205/native-review/README.md)。
+
+设计图不是原生运行截图。源码中的新资源用于后续构建；某个已发行安装包是否采用新图标，仍以该包的 `NearpaneVisualAssetRevision` 和实际发行记录为准。彩色品牌母图不改变侧栏无 Logo、中性主体等既定产品规则。
