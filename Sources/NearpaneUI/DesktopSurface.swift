@@ -934,7 +934,11 @@ struct DesktopSurface: View {
                                 guard let displayID = UUID(uuidString: screen.id), let source else { return false }
                                 return feed?.groups.activeGroup(in: .init(display: displayID, nativeSpace: source.uuid)) == value.id
                             } ?? false,
-                            pending: group.map { selectionFeedback.isPending($0.id) } ?? false))
+                            // An owned member may outlive its visible group projection.
+                            // Resolve only its pending feedback through the original group.
+                            pending: selectionFeedback.pending != nil &&
+                                (group ?? member.flatMap { feed?.selectionGroup($0, in: snapshot) })
+                                    .map { selectionFeedback.isPending($0.id) } == true))
                     .modifier(SidebarWindowDragAndDrop(member: rowNavigationAvailable ? member : nil, lifetime: lifetime,
                         width: width, feed: feed,
                         select: { chooseCurrent() },
