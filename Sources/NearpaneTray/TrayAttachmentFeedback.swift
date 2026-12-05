@@ -1,6 +1,27 @@
 import Foundation
 import RiftletCore
 
+/// User-facing acknowledgement of a completed browser input, distinct from a
+/// confirmed new attachment or remote upload. This projection never changes
+/// the persisted receipt, authorizes a retry, or consumes an original image.
+enum ProductAttachmentPresentation {
+    static let submitted = "已提交附加，请在草稿中查看。"
+
+    static func inputSubmitted(record: AssetRecord, operation: TransferOperation?,
+                               receipt: TransferReceipt?) -> Bool {
+        guard let operation, let receipt,
+              operation.phase == .unknown, record.status == .unknown,
+              record.activeOperationID == operation.id, operation.assetID == record.id,
+              receipt.operationID == operation.id, receipt.assetID == record.id,
+              receipt.attempt == operation.attempt, receipt.target == operation.target,
+              receipt.assetSHA256 == record.image.sha256,
+              receipt.outcome == .inputTriggered, receipt.belongsToOriginalDraft,
+              !receipt.hasError, !receipt.safeToRetry, !receipt.positiveReady,
+              receipt.originalCardFailureInvocationID == nil else { return false }
+        return true
+    }
+}
+
 extension TrayOwner {
     /// Read the last explicitly selected screenshot, including a row swallowed at START.
     /// The persisted UI cursor only selects a receipt to display. It never feeds transfer.select.
@@ -17,6 +38,10 @@ extension TrayOwner {
         }
         if state == .checkDraft { return prefix + "结果未知，可查看草稿后再点截图附加。" }
         if state == .handedOff { return prefix + "已交给草稿，请在草稿中查看。" }
+        if state == .needsReview,
+           ProductAttachmentPresentation.inputSubmitted(record: asset, operation: op, receipt: receipt) {
+            return prefix + ProductAttachmentPresentation.submitted
+        }
         switch op.phase {
         case .succeeded:
             guard let receipt, asset.status == .used,
