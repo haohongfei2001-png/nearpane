@@ -36,12 +36,23 @@ enum PairPlacementGeometry {
             return next != previous
         }
     }
+
+    /// A confirmed R4 resize can be one point inward before its following move.
+    /// Move that actual size; a position-only AX write cannot restore the
+    /// requested dimensions, and must not add another resize to this route.
+    static func nextStep(from planned: SurfaceRect, to next: SurfaceRect, confirmed: SurfaceRect,
+                         allowInwardSize: Bool) -> SurfaceRect? {
+        if confirmed == planned { return next }
+        guard allowInwardSize, planned.width == next.width, planned.height == next.height,
+              OrdinaryGeometryReadback.matchesInwardSize(confirmed, requested: planned) else { return nil }
+        return .init(x: next.x, y: next.y, width: confirmed.width, height: confirmed.height)
+    }
 }
 
 enum OrdinaryGeometryReadback {
     case pending, confirmed, unexpected
 
-    /// AppKit can inset the final size by one logical point at a screen edge.
+    /// AppKit can inset the requested size by one logical point at a screen edge.
     /// Reuse the coordinator's one-point geometry bound, but never admit a
     /// moved origin or enlargement into the sidebar / another window's slot.
     static func matchesInwardSize(_ actual: SurfaceRect, requested: SurfaceRect) -> Bool {

@@ -190,6 +190,49 @@ struct ExplicitPairPlacementTests {
                                                notifications: 1, allowInwardSize: true) == .pending)
     }
 
+    @Test(arguments: [SurfaceRect(x: 0, y: 31, width: 389, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 388, height: 679),
+                      SurfaceRect(x: 0, y: 31, width: 388, height: 678)])
+    func rightHalfR4ResizeThenMoveKeepsTheConfirmedInwardSize(_ actual: SurfaceRect) throws {
+        let before = SurfaceRect(x: 0, y: 31, width: 778, height: 678)
+        let target = SurfaceRect(x: 389, y: 31, width: 389, height: 679)
+        let route = PairPlacementGeometry.steps(from: before, to: target)
+        #expect(route == [.init(x: 0, y: 31, width: 389, height: 679), target])
+        let resize = try #require(PairPlacementGeometry.nextStep(from: before, to: route[0],
+            confirmed: before, allowInwardSize: true))
+        #expect(OrdinaryGeometryReadback.assess(from: before, to: resize, ax: actual, cg: actual,
+                                               notifications: 1, allowInwardSize: true) == .confirmed)
+        let move = try #require(PairPlacementGeometry.nextStep(from: resize, to: target,
+            confirmed: actual, allowInwardSize: true))
+        #expect(move == .init(x: target.x, y: target.y, width: actual.width, height: actual.height))
+        #expect(OrdinaryGeometryReadback.assess(from: actual, to: move, ax: move, cg: move,
+                                               notifications: 1) == .confirmed)
+        #expect(OrdinaryGeometryReadback.matchesInwardSize(move, requested: target))
+        #expect(PairPlacementGeometry.nextStep(from: resize, to: target,
+            confirmed: actual, allowInwardSize: false) == nil)
+    }
+
+    @Test(arguments: [SurfaceRect(x: 1, y: 31, width: 389, height: 678),
+                      SurfaceRect(x: 0, y: 32, width: 389, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 390, height: 679),
+                      SurfaceRect(x: 0, y: 31, width: 389, height: 680),
+                      SurfaceRect(x: 0, y: 31, width: 387, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 389, height: 677)])
+    func followingMoveCannotCarryAnUnconfirmedResize(_ actual: SurfaceRect) {
+        let resized = SurfaceRect(x: 0, y: 31, width: 389, height: 679)
+        let target = SurfaceRect(x: 389, y: 31, width: 389, height: 679)
+        #expect(PairPlacementGeometry.nextStep(from: resized, to: target,
+            confirmed: actual, allowInwardSize: true) == nil)
+    }
+
+    @Test func aFollowingResizeCannotReuseAnInwardSizeFromAnotherStep() {
+        let resized = SurfaceRect(x: 0, y: 31, width: 389, height: 679)
+        let actual = SurfaceRect(x: 0, y: 31, width: 389, height: 678)
+        let anotherSize = SurfaceRect(x: 0, y: 31, width: 500, height: 679)
+        #expect(PairPlacementGeometry.nextStep(from: resized, to: anotherSize,
+            confirmed: actual, allowInwardSize: true) == nil)
+    }
+
     @Test(arguments: [SurfaceRect(x: 1, y: 31, width: 778, height: 678),
                       SurfaceRect(x: 0, y: 32, width: 778, height: 678),
                       SurfaceRect(x: 0, y: 31, width: 779, height: 679),

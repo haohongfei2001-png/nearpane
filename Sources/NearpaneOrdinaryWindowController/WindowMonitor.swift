@@ -335,16 +335,25 @@ package final class WindowMonitor {
         if acknowledgedMotion, let witness = displayWitness {
             for step in route { _ = try boundaryDisplayID(step, witness: witness) }
         }
-        var prior = from
+        let stagePlacement = placement == nil && stageDeadline != nil && stagePermit != nil
+        var prior = from, plannedPrior = from
         do {
-            for next in route where next != prior {
+            for planned in route {
+                guard let next = PairPlacementGeometry.nextStep(from: plannedPrior, to: planned,
+                    confirmed: prior, allowInwardSize: stagePlacement)
+                else { throw Refusal("写入期间出现其他窗口几何。") }
+                if next == prior {
+                    plannedPrior = planned
+                    continue
+                }
                 try focus.check()
                 let result = try step(from: prior, to: next, focus: focus, fence: fence, final: to,
                                       stageDeadline: stageDeadline, stagePermit: stagePermit)
                 confirmedStep(result)
                 prior = result.cg
+                plannedPrior = planned
             }
-            // Only the final R4 resize may have an inward one-point readback.
+            // The R4 resize may have an inward one-point readback before a move.
             // These two observations must exactly match that actual geometry.
             let confirmed = try pair(expected: prior, stageDeadline: stageDeadline, stageReadPermit: readPermit)
             try checkDesktop(confirmed.second.display)
@@ -427,9 +436,10 @@ package final class WindowMonitor {
             drainWindowEvents(0.025)
             try check()
             if let s = try? read(), let ax = s.axFrame, let cg = s.cgFrame {
-                let finalStageResize = !moving && to == final && stageDeadline != nil && stagePermit != nil
+                let requestedStageResize = fence == nil && !moving &&
+                    to.width == final.width && to.height == final.height && stageDeadline != nil && stagePermit != nil
                 switch OrdinaryGeometryReadback.assess(from: from, to: to, ax: ax, cg: cg,
-                    notifications: notificationCount, allowInwardSize: finalStageResize) {
+                    notifications: notificationCount, allowInwardSize: requestedStageResize) {
                 case .pending: break
                 case .unexpected:
                     if fence != nil {
