@@ -81,7 +81,7 @@ import RiftletCore
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("queue.sqlite").path))
     }
 
-    @Test func failedClickStaysInContinuousWarehouseAndRemainsSelectableBeyondTwenty() async throws {
+    @Test func failedClickRetainsOriginalVisibilityAndRepeatedHistoryWorksBeyondTwenty() async throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -100,10 +100,11 @@ import RiftletCore
             let row = try #require(tray.rows.first(where: { $0.id == image.id }))
             let press = try #require(tray.beginPress(row))
             await tray.finishPress(press)
-            #expect(tray.issue?.contains("前台打开") == true)
-            #expect(!tray.visibleIDs.contains(image.id))
-            #expect(try await store.asset(id: image.id)?.visibilityReason == .traySelection)
-            #expect(try await store.asset(id: image.id)?.activeOperationID == nil)
+            #expect(tray.issue?.contains("未能附加") == true)
+            #expect(tray.visibleIDs.contains(image.id))
+            let failed = try #require(try await store.asset(id: image.id))
+            #expect(failed.visibility == .visible && failed.visibilityReason == row.visibilityReason)
+            #expect(failed.image == row.image && failed.activeOperationID == nil)
             selected.append(image.id)
         }
         #expect(tray.warehouseRows.count == 22)
@@ -115,14 +116,14 @@ import RiftletCore
         #expect(!tray.visibleIDs.contains(retained.id))
         let oldest = try #require(try await store.asset(id: selected[0]))
         let session = try #require(tray.archiveSession)
-        #expect(await tray.archiveRestoration(oldest, session: session) == "恢复到托盘")
-        #expect(await tray.restoreArchiveImage(oldest, session: session, confirmedRecovery: false))
-        #expect(tray.visibleIDs == [oldest.id])
+        #expect(oldest.visibility == .visible && oldest.image == retained.image)
+        #expect(await tray.archiveRestoration(oldest, session: session) == nil)
+        #expect(tray.visibleIDs == Array(selected.suffix(3)))
         tray.stop(); await tray.finishStopping()
         #expect(!tray.active && !tray.connected && !tray.collectionEnabled)
         #expect(try await store.assets(includeUsed: true).count == 22)
         try tray.start(); await tray.connect()
-        #expect(tray.visibleIDs == [oldest.id] && tray.warehouseRows.count == 22)
+        #expect(tray.visibleIDs == Array(selected.suffix(3)) && tray.warehouseRows.count == 22)
         tray.stop(); await tray.finishStopping()
     }
 

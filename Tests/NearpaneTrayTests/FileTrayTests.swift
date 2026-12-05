@@ -71,7 +71,10 @@ struct FileTrayTests {
         let files = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
         await files.refresh()
         #expect(!files.active && files.visibleIDs.isEmpty)
-        #expect(files.archivedFiles == [old])
+        #expect(files.archivedFiles.count == 1)
+        let reopened = try #require(files.archivedFiles.first)
+        #expect(reopened.id == old.id && reopened.savedAt == old.savedAt)
+        #expect(reopened.url.resolvingSymlinksInPath() == old.url.resolvingSymlinksInPath())
         #expect(try Data(contentsOf: files.archivedFiles[0].url) == Data("existing file bytes".utf8))
     }
 

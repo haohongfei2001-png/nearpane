@@ -88,9 +88,10 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         context.coordinator.scroll = scroll
         let coordinator = context.coordinator
         let token = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification,
-            object: scroll.contentView, queue: .main) { [weak coordinator, weak scroll] _ in
+            object: scroll.contentView, queue: .main) { [weak coordinator] _ in
                 MainActor.assumeIsolated {
-                    if let scroll { coordinator?.userScrolled(in: scroll) }
+                    guard let coordinator, let scroll = coordinator.scroll else { return }
+                    coordinator.userScrolled(in: scroll)
                 }
             }
         coordinator.observers.append(token)
@@ -198,7 +199,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 module?.warehouseScrollAnchor = nil
                 module?.recordScrollOffset(0, browsing: false)
                 apply(value, in: scroll, anchor: nil, force: true)
-            } else { userScrolled(in: scroll) }
+            }
         }
         private func distanceFromLatest(in scroll: CaptureAwareScrollView) -> CGFloat {
             guard let geometry else { return 0 }
@@ -234,7 +235,8 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 next.module.recordScrollOffset(1, browsing: true)
             }
             // A real live origin wins over a delayed height-only SwiftUI update.
-            if unfolded, slots == next.slots, let geometry, !enteringCapture, !changedModule {
+            if unfolded, slots == next.slots, let geometry, !enteringCapture, !leavingCapture, !changedModule,
+               geometry.offset(for: anchor).map({ abs($0 - scroll.contentView.bounds.minY) > 0.001 }) ?? true {
                 anchor = geometry.anchor(at: max(0, scroll.contentView.bounds.minY))
             }
             module = next.module
@@ -301,6 +303,9 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             // clip origin, native momentum, or the collection's item identities.
             for index in collection.indexPathsForVisibleItems() where index.item < slots.count {
                 (collection.item(at: index) as? WarehouseItem)?.configure(builder(slots[index.item], next.size(at: index.item)))
+            }
+            if value.captureActive {
+                (scroll.contentView as? CaptureAwareClipView)?.captureOffset = scroll.contentView.bounds.minY
             }
         }
 
