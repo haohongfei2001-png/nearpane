@@ -606,8 +606,7 @@ An unsupported scrollbar leaves the run incomplete.
 After all four sessions return, run `signed_sidebar_pressure.py --candidate CANDIDATE
 --session LEFT --session RIGHT --session TOP --session BOTTOM --output FRESH` with the
 R4 preset. Its `public-pressure-edges.json` contains the installed public observations.
-The full release gate also consumes the separately indexed original workspace pressure
-records, module-management preset, note end, paused voice, and gesture observations.
+The full release gate also consumes the separately indexed signed full-product selection original (the same packet used for exact-focus qualification), module-management preset, visible/held geometry and physical gestures; unpublished voice and Notes remain covered by their engineering tests.
 
 
 The separate `--product-scenario nativeSplitCancel` uses new disposable fixtures with their own nonce and the same `nativeSplitHost` executable and configuration entry. Its external helper declines the single pair request before posting any input. The Host then calls its existing original-picker cancellation route. Both fixtures reject ordinary fullscreen toggles in this arm. The evaluator requires an issued cancellation bound to the original tile, two source returns, the enrolled three windows and worker return, both fixture exits, the original desktop inventory, and zero Host exit requests for a fullscreen toggle. The Host’s original pair scenario reports the explicit `independentFixtureRequestedCancel` refusal and exits 1. The independent receipt can report `nativeSplitCancel=PASS` and `NATIVE_SPLIT_CANCEL_OBSERVED` only after the actual cancellation and cleanup. Pair qualification remains separate.

@@ -266,7 +266,7 @@ def archive(session,folder,report,release):
 
 
 def assemble(candidate, sessions, output, candidate_source=None):
-    """Export four verified public arms. Workspace observations have separate producers."""
+    """Export four verified public arms alongside the other signed product evidence."""
     import importlib
     from signed_selection import copy_original
     from r4_sidebar_evidence import pressure_projections
@@ -315,7 +315,8 @@ def assemble(candidate, sessions, output, candidate_source=None):
     write(output/"public-pressure-edges.json",{"edges":edges})
     evidence["public-pressure-edges.json"]=release.sha(output/"public-pressure-edges.json")
     write(output/"public-pressure-index.json",{"evidence":[dict(path=k,sha256=v) for k,v in sorted(evidence.items())],
-          "publicPressure":"public-pressure-edges.json","workspaceModules":"SEPARATE_EVIDENCE_REQUIRED"})
+          "publicPressure":"public-pressure-edges.json",
+          "separateEvidence":["release-preset","twoAndThreeGroups","visibleHeldDisjoint","nativeThreeFingerGesture"]})
 
 
 if __name__=="__main__":

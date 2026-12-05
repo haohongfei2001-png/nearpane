@@ -2,10 +2,13 @@ import copy
 import gzip
 import json
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import Mock, patch
+from uuid import uuid4
 import zipfile
 
-from r4_sidebar_evidence import edge_pressure, external_pressure, group_layout, group_return, group_selection, notebook
+from r4_sidebar_evidence import edge_pressure, external_pressure, group_layout, group_return, group_selection, notebook, verify_sidebar_groups
 
 EVIDENCE = Path(__file__).resolve().parent.parent / "engineering/verification/independent-stage"
 
@@ -55,6 +58,69 @@ class SidebarReceipts(unittest.TestCase):
         next(r for r in receipt["checks"] if r["check"] == "open-tasks-durable")["passed"] = False
         with self.assertRaises(ValueError):
             notebook(receipt)
+
+    def test_public_pressure_gate_keeps_signed_originals_without_workspace_modules(self):
+        # Isolate the composition gate; the existing tests exercise each physical
+        # verifier. No archived run is changed or promoted to a passing product.
+        nonce, generation = str(uuid4()), str(uuid4())
+        worker = dict(hostPID=101, hostBirth=200)
+        run = dict(worker=worker, nonce=nonce)
+        packet = dict(edges={edge:dict(run) for edge in ("left", "right", "top", "bottom")}, preset={})
+        product = dict(hostPID=101, hostBirth=200, nonce=nonce, purpose="product", productScenario="full",
+                       status="PRODUCT_R4_PASS", cleanup=True, groupMergeSplit="PASS", groupCounts=[3,2,3], events=[])
+        facts = {key:{"raw":"pressure.json"} for key in ("fourEdges", "zeroThreeEightZero", "fileOnlyTrayAndOverflow")}
+        facts.update(twoAndThreeGroups={"raw":"selection.json"}, visibleHeldDisjoint={"raw":"disjoint.json"})
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            originals = {"pressure.json":packet, "selection.json":dict(run, product="product.json"),
+                         "product.json":product, "disjoint.json":{}}
+            for name, row in originals.items():
+                (root/name).write_text(json.dumps(row))
+            paths, package, installed = set(originals), {}, Mock()
+            with patch("r4_lifecycle_gate.verify_worker_archive", return_value={"owner":{"generation":generation}}) as archive, \
+                    patch("r4_sidebar_controls_evidence.verify_controls", return_value={"tray":{"files":[{"id":str(uuid4())}]}}) as controls, \
+                    patch("r4_sidebar_evidence.pressure_projections") as projections, \
+                    patch("r4_sidebar_evidence.external_pressure") as pressure, \
+                    patch("r4_sidebar_evidence.group_selection") as selection, \
+                    patch("r4_sidebar_evidence.verify_disjoint") as disjoint:
+                def check(index=paths):
+                    verify_sidebar_groups("r4_sidebar_pressure_and_native_gestures", {"observations":facts}, root,
+                                          index, package, installed)
+                check()
+                self.assertEqual(archive.call_count, 5)
+                self.assertTrue(all(call.args == (worker, paths, root, package, installed) and
+                                    call.kwargs == dict(nonce=nonce, phase="product") for call in archive.call_args_list))
+                self.assertEqual([call.args[0] for call in controls.call_args_list], ["release-files"]*4+["release-preset"])
+                self.assertEqual({call.args[1] for call in projections.call_args_list}, set(packet["edges"]))
+                self.assertEqual({call.args[1] for call in pressure.call_args_list}, set(packet["edges"]))
+                selection.assert_called_once_with(product)
+                disjoint.assert_called_once_with({}, root, paths, package, installed)
+
+                # Counts and internally asserted PASS do not replace original
+                # AX presses, independently confirmed windows or merge/split.
+                selection.side_effect = group_selection
+                with self.assertRaisesRegex(ValueError, "original group edit sequence"):
+                    check()
+                selection.side_effect = None
+                for field, value in (("hostPID",102), ("hostBirth",201), ("nonce",str(uuid4()))):
+                    (root/"product.json").write_text(json.dumps(dict(product, **{field:value})))
+                    with self.subTest(field=field), self.assertRaisesRegex(ValueError, "another Host or session"):
+                        check()
+                (root/"product.json").write_text(json.dumps(product))
+                with self.assertRaisesRegex(ValueError, "unindexed observation"):
+                    check(paths-{"product.json"})
+                fewer = dict(packet, edges={k:v for k,v in packet["edges"].items() if k != "bottom"})
+                (root/"pressure.json").write_text(json.dumps(fewer))
+                with self.assertRaisesRegex(ValueError, "four actual edges"):
+                    check()
+                (root/"pressure.json").write_text(json.dumps(packet))
+                for name, validator in (("signed worker return",archive), ("signed public controls",controls),
+                                        ("original projection",projections), ("actual overflow",pressure),
+                                        ("visible and held originals",disjoint)):
+                    validator.side_effect = ValueError(name)
+                    with self.subTest(validator=name), self.assertRaisesRegex(ValueError, name):
+                        check()
+                    validator.side_effect = None
 
     def test_real_window_order_is_required_at_overlapping_point(self):
         group = "13424dbf-e95b-49a7-8362-8600cbe66c4c"

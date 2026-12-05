@@ -142,6 +142,9 @@ class SuccessorTests(unittest.TestCase):
         self.assertEqual({name for name, _ in release.R4_HOST_HELPERS}, {"NearpaneSpaceAction", "NearpaneCornerGuardian"})
         self.assertNotEqual(release.MODULE_TAG, release.PUBLISHED_MODULES_101["moduleTag"])
         self.assertFalse(release.requires_published_riftlet())
+        self.assertEqual(set(release.R4_QUALIFICATION["r4_sidebar_pressure_and_native_gestures"]),
+                         {"fourEdges", "twoAndThreeGroups", "visibleHeldDisjoint", "zeroThreeEightZero",
+                          "fileOnlyTrayAndOverflow", "nativeThreeFingerGesture"})
 
     def test_trackpad_gate_binds_round_trips_to_the_signed_candidate(self):
         import copy

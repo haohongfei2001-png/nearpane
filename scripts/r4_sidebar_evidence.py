@@ -589,7 +589,7 @@ def verify_sidebar_groups(name, data, root, paths, package, verify_installed_wor
         def controls(kind, packet):
             return verify_controls(kind, packet, root, paths, package, verify_installed_worker)
 
-        shared = ("fourEdges", "twoAndThreeGroups", "zeroThreeEightZero", "fileOnlyTrayAndOverflow")
+        shared = ("fourEdges", "zeroThreeEightZero", "fileOnlyTrayAndOverflow")
         require(len({facts[k]["raw"] for k in shared}) == 1, "disconnected pressure cases")
         packet = observation("fourEdges")
         edges = packet["edges"]
@@ -601,10 +601,12 @@ def verify_sidebar_groups(name, data, root, paths, package, verify_installed_wor
             pressure_projections(run, edge, lambda path: indexed(root, paths, path), worker, nonce)
             external_pressure(run, edge, lambda path: bound_sample(indexed(root, paths, path), worker, nonce, "sidebarControlRead"),
                               file_ids)
-            edge_pressure(controls("workspace-pressure", run["workspace"]), edge)
         controls("release-preset", packet["preset"])
-        controls("workspace-copy", observation("voiceSession"))
+        # Reuse the full signed product selection original already required by
+        # exact-focus qualification, including its real merge/split and readbacks.
+        run = observation("twoAndThreeGroups")
+        worker, nonce = session(run)
+        group_selection(signed_raw(run["product"], worker, nonce))
         verify_disjoint(observation("visibleHeldDisjoint"), root, paths, package, verify_installed_worker)
-        controls("workspace-note", observation("notesEnd"))
     else:
         raise ValueError("Unexpected R4 sidebar scenario")

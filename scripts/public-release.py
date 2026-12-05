@@ -84,7 +84,7 @@ R4_QUALIFICATION = {
     "r4_same_profile_crash_recovery_and_lifecycle": ("originalHostExited", "originalWorkerReturned", "sameLedgerRestart",
         "arrivalBeforeNextClick", "newWindowClosed", "fixtureExited", "walLeasesGuardian", "createdSpaceCleanup"),
     "r4_sidebar_pressure_and_native_gestures": ("fourEdges", "twoAndThreeGroups", "visibleHeldDisjoint", "zeroThreeEightZero",
-        "voiceSession", "fileOnlyTrayAndOverflow", "notesEnd", "nativeThreeFingerGesture"),
+        "fileOnlyTrayAndOverflow", "nativeThreeFingerGesture"),
     "r4_module_install_delete_and_101_upgrade": ("signed101Baseline", "sameProfile", "moduleOrderAndEnablement",
         "deletedStaysDeleted", "realDownloadAndDelete", "appAndWorkerHashes", "signedSparkleUpgrade"),
 }
