@@ -16,7 +16,9 @@ final class ProductAttachmentFocus {
         activation = notifications.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
             object: nil, queue: .main) { [weak self] notification in
             let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            Task { @MainActor in self?.remember(app) }
+            // The observer is explicitly on the main queue. Remember this
+            // activation before the next mouse event can focus our sidebar.
+            MainActor.assumeIsolated { self?.remember(app) }
         }
     }
 
