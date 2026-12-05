@@ -170,6 +170,10 @@ final class TrayOwner {
         // external attachment starts here. Files already in the Trash remain
         // retired because their original media path is absent.
         try await owner.importer.reconcileInterruptedMoves()
+        // A terminated process can leave a locally prepared click with no
+        // dispatch intent. Release that local state before admitting new clicks;
+        // dispatched and unknown inputs are never replayed during recovery.
+        if recoverImports { try await owner.store.recoverUndispatchedPreparations() }
         // An explicit connection owns the original lock: finish already-journaled local imports
         // before projecting the queue. Never reinterpret an interrupted external transfer as a new click.
         if recoverImports {

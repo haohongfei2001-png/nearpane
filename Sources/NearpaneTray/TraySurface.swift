@@ -487,10 +487,8 @@ struct ThumbnailHit: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             abort()
             downPoint = convert(event.locationInWindow, from: nil)
-            guard let row, let module, !module.localOnly, let window,
-                  module.pointer.begin(assetID: row.id, screenPoint: window.convertPoint(toScreen: event.locationInWindow),
-                    timestamp: event.timestamp, clickCount: event.clickCount, doubleClickInterval: NSEvent.doubleClickInterval,
-                    acceptsSelection: true) else { return }
+            guard let row, let module, !module.localOnly,
+                  module.pointer.begin(assetID: row.id) else { return }
             held = module.beginPress(row, eventUptime: event.timestamp)
             if held == nil { module.pointer.cancel() }
         }

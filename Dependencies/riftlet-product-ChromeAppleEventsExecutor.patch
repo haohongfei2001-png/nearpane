@@ -1,8 +1,10 @@
 --- a/ChromeAppleEventsExecutor.swift
 +++ b/ChromeAppleEventsExecutor.swift
-@@ -162 +162 @@
+@@ -162,2 +162,2 @@
 -        owner: PreClickPreparationOwner?) async throws -> PreparedDestination {
+-        guard process.isSignedBrowser(), foregroundMatches(process) else { throw WebAdapterError.invalidTarget }
 +        owner: PreClickPreparationOwner?, selectedRoute: ChromeClickRoute? = nil) async throws -> PreparedDestination {
++        guard process.isSignedBrowser(), selectedRoute != nil || foregroundMatches(process) else { throw WebAdapterError.invalidTarget }
 @@ -167 +167,2 @@
 -        let bridge = ChromePIDEvents(pid: process.pid, trace: trace, requestID: requestID, clickDeadline: deadline)
 +        let bridge = ChromePIDEvents(pid: process.pid, trace: trace, requestID: requestID,
@@ -25,14 +27,14 @@
 +            // The physical click already selected this exact native window/tab.
 +            // A cold browser or a refreshed editor may prepare now; a missing
 +            // hover-time lease is not a reason to reject the user's action.
-+            guard try bridge.execute(binding, window: route.window, tab: route.tab) == "bound",
-+                  foregroundMatches(process) else { throw WebAdapterError.nativeSelectionChanged }
++            guard try bridge.execute(binding, window: route.window, tab: route.tab) == "bound"
++            else { throw WebAdapterError.nativeSelectionChanged }
 +        } else {
 +            let reply = try bridge.enqueueWitness(deadline.guardExecution(of: binding), route: route, deadline: deadline)
 +            guard try reply.boundWithinClick(before: deadline.confirmation), foregroundMatches(process) else {
 +                throw WebAdapterError.nativeSelectionChanged
 +            }
-@@ -231,0 +248,42 @@
+@@ -231,0 +248,30 @@
 +    }
 +
 +    /// Freeze the native destination at this user action, then prepare its
@@ -49,20 +51,8 @@
 +            url: bridge.url(window: selected.window, tab: selected.tab))
 +        return Task { [self] in
 +            try Task.checkCancellation()
-+            if NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier {
-+                guard NSRunningApplication(processIdentifier: process.pid)?.activate(options: [.activateIgnoringOtherApps]) == true
-+                else { throw WebAdapterError.browserNotFrontmost }
-+                // AppKit activation is asynchronous. This wait restores only
-+                // focus taken by this host; an unrelated app is never displaced.
-+                for _ in 0..<20 {
-+                    if Self.foregroundMatches(process) { break }
-+                    try await Task.sleep(nanoseconds: 10_000_000)
-+                    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-+                    guard front == process.pid || front == ProcessInfo.processInfo.processIdentifier else {
-+                        throw WebAdapterError.nativeSelectionChanged
-+                    }
-+                }
-+            }
++            // The click already selected this native destination. Preparing it
++            // does not need to move application focus or wait for activation.
 +            let original = try await Self.prepareOne(process: process, program: program, relays: relays,
 +                trace: trace, qaOriginalTab: qaOriginalTab, owner: preparationOwner, selectedRoute: route)
 +            if Task.isCancelled || stoppingForExit {
@@ -75,3 +65,7 @@
 +            routes.store(original.native, for: target.stableKey)
 +            return target
 +        }
+@@ -437 +483,2 @@
+-                                guard Self.foregroundMatches(identity) else { throw WebAdapterError.nativeSelectionChanged }
++                                // A bound click can finish while our sidebar owns focus.
++                                // The original native window/tab and page still must match.

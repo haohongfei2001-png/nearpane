@@ -27,7 +27,9 @@ enum ProductPreviewProgram {
               replace("    globalThis.addEventListener('blur', retireWrites);",
                       "    // Native selection, navigation and visibility still retire changed targets."),
               replace("document.visibilityState === 'visible' && document.hasFocus() && visible(binding.editor)",
-                      "document.visibilityState === 'visible' && visible(binding.editor)") else { return original }
+                      "document.visibilityState === 'visible' && visible(binding.editor)"),
+              replace("      if (pending.size >= 3) { forget(); fail('CLICK_PIN_LIMIT'); }",
+                      "      // Actual user clicks are not limited by the former hover-preparation pool.") else { return original }
 
         // A file field or attachment opener may be mounted/replaced after the
         // click. The native tab and editor own the action, not an old DOM node.

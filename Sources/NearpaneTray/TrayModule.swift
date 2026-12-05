@@ -45,7 +45,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var observe: Task<Void, Never>?
     @ObservationIgnored private var pressTask: Task<TargetLease, Error>?
     @ObservationIgnored private var resolvingPresses: [UUID: Task<TargetLease, Error>] = [:]
-    @ObservationIgnored var pointer = PointerSelectionGate()
+    @ObservationIgnored var pointer = TrayPointerSelection()
     @ObservationIgnored private var fileStore: (any TrayFileStorage)?
     @ObservationIgnored private var fileGeneration: UInt64 = 0
     @ObservationIgnored private var fileReadRevision: UInt64 = 0
@@ -1207,7 +1207,10 @@ public final class TrayModule: HostModule {
         var ticket: TraySelection?
         var resolvedDestination = false
         defer { if let ticket { Task { await owner.store.endTraySelection(ticket) } } }
-        let recovery = press.fromHistory ? nil : reattachmentIntents.removeValue(forKey: press.id)
+        let stagedRecovery = reattachmentIntents.removeValue(forKey: press.id)
+        // A new ordinary click always chooses its current destination. An old
+        // archive recovery marker cannot force it back into the prior draft.
+        let recovery = press.fromHistory || owner.resolvesAttachmentTargetsOnClick ? nil : stagedRecovery
         do {
             try await owner.performWork {
                 // Resolving the destination is read-only. A cold or unavailable
@@ -1216,11 +1219,20 @@ public final class TrayModule: HostModule {
                 resolvedDestination = true
                 try Task.checkCancellation()
                 if productAttachments {
-                    ticket = try await owner.store.beginTraySelection(assetID: press.id, expectedRevision: press.revision,
-                                                                     fromHistory: press.fromHistory, entireWarehouse: true)
+                    // A failure recovery or expiry can update presentation while
+                    // this click resolves its target. The selected original is
+                    // unchanged; use its current row, not a stale visual revision.
+                    let current = owner.resolvesAttachmentTargetsOnClick
+                        ? try await owner.store.asset(id: press.id) : nil
+                    let fromHistory = current.map { $0.visibility == .swallowed || $0.visibility == .archived }
+                        ?? press.fromHistory
+                    ticket = try await owner.store.beginTraySelection(assetID: press.id,
+                        expectedRevision: current?.visibilityRevision ?? press.revision,
+                        fromHistory: fromHistory, entireWarehouse: true)
                     await refresh()
                 }
-                let selection = try await owner.authority.accept(id: click, assetID: press.id, visibilityRevision: press.revision,
+                let selection = try await owner.authority.accept(id: click, assetID: press.id,
+                    visibilityRevision: ticket?.originalRevision ?? press.revision,
                     target: press.target, isCurrent: { self.active && !self.hidden && self.interaction == press.epoch &&
                         (ticket != nil || self.acceptedRows[press.id] == press.revision) && self.mayAttach })
                 if productAttachments {

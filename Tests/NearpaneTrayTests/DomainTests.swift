@@ -1167,8 +1167,19 @@ extension TrayDomainTests {
         try tray.start(); await tray.connect()
         #expect(await tray.refreshAttachmentAccess())
         #expect(tray.automationPermissionStatus.contains("暂不可核实") && tray.mayAttach)
+        func finishInput() async throws {
+            // finishPress admits a current click before the independent input
+            // returns. Inspect a finished call, including its published row.
+            let deadline = ContinuousClock.now + .seconds(2)
+            while await tray.updateRequiresTrayToFinish(), ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            try #require(await !tray.updateRequiresTrayToFinish())
+            await tray.refresh()
+        }
         let press = try #require(tray.beginPress(first))
         await tray.finishPress(press)
+        try await finishInput()
         let afterFirst = try #require(try await store.asset(id: image.id))
         let previous = try #require(afterFirst.activeOperationID)
         if outcome == .definitiveFailure {
@@ -1180,6 +1191,7 @@ extension TrayDomainTests {
         let nextRow = try #require(tray.warehouseRows.first { $0.id == image.id })
         let next = try #require(tray.beginPress(nextRow))
         await tray.finishPress(next)
+        try await finishInput()
         let afterNext = try #require(try await store.asset(id: image.id))
         #expect(await transport.appends == 2)
         #expect(afterNext.activeOperationID != previous)
