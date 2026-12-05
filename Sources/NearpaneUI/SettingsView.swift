@@ -486,9 +486,6 @@ public struct SettingsView: View {
                                     Task { await tray.authorizeAttachments() }
                                 }
                             }
-                            if tray.productAttachments && tray.savedAttachmentConsent {
-                                Button("关闭草稿附加") { Task { await tray.disableAttachments() } }
-                            }
                             if let notice = tray.attachmentAccessNotice { Text(notice).foregroundStyle(.secondary) }
                             if let feedback = tray.attachmentFeedback { Text(feedback).font(.callout) }
                             Text("打开目标草稿后点击图片即可附加，所需系统权限会在使用时引导；不会自动发送消息。当前点击附加支持 Chrome、Microsoft Edge 中的 ChatGPT，也可直接拖拽原图到其他应用。")

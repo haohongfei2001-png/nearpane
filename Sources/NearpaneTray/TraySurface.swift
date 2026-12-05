@@ -22,8 +22,7 @@ public struct TraySurface: View {
     public var body: some View {
         GeometryReader { outer in
             let message = module.boardFeedback
-            let feedbackHeight = CGFloat(module.feedbackHeight)
-            let viewport = CGSize(width: outer.size.width, height: max(0, outer.size.height - feedbackHeight))
+            let viewport = outer.size
             let pad = settings.points(.trayPadding, in: outer.size.width)
             let gap = settings.points(.columnGap, in: outer.size.width)
             let rowGap = settings.points(.rowGap, in: viewport.height)
@@ -42,18 +41,21 @@ public struct TraySurface: View {
                     AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
                 }
                 .frame(width: viewport.width, height: viewport.height)
-                if let message {
-                    Text(message).font(.caption2).lineLimit(2, reservesSpace: true).help(message)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, pad).padding(.vertical, 6)
-                        .frame(width: outer.size.width, height: feedbackHeight, alignment: .topLeading)
-                        .accessibilityIdentifier("tray-action-feedback")
-                }
             }
             .contentShape(Rectangle())
             .background { TrayCaptureWindowLevel(active: module.captureSessionActive) }
             .onHover { inside in if inside { module.prepareAttachments() } }
+            .overlay(alignment: .topTrailing) {
+                if message != nil {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                        .padding(2).allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .help(message ?? "")
             .accessibilityElement(children: .contain).accessibilityLabel("截图板")
+            .accessibilityHint(message ?? "")
             .accessibilityIdentifier("tray-content")
             .onExitCommand { module.collapseMenu() }
         }

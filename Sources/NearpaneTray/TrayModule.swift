@@ -201,10 +201,14 @@ public final class TrayModule: HostModule {
     /// The durable last-result explanation remains in settings/history. Only
     /// the current user action may present it in the board's feedback row.
     var boardFeedback: String? {
-        captureSessionActive ? nil : captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) ?? presentedAttachmentFeedback
+        guard !captureSessionActive else { return nil }
+        if let immediate = captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) { return immediate }
+        guard let message = presentedAttachmentFeedback,
+              !message.hasPrefix("已"), !message.hasPrefix("正在") else { return nil }
+        return message
     }
-    /// Feedback occupies its own row; it must never cover an entry or an image.
-    public var feedbackHeight: Double { boardFeedback == nil ? 0 : WorkbenchVisualPolicy.trayFeedbackHeight }
+    /// A result never changes the tray's geometry or moves its camera.
+    public var feedbackHeight: Double { 0 }
     /// During capture the same cancel control presents this warning without a
     /// text banner covering its modes or changing the board's normal height.
     var activeCaptureFeedback: String? { captureSessionActive ? captureIssue : nil }
@@ -519,12 +523,14 @@ public final class TrayModule: HostModule {
                 guard active, epoch == entry else { value.close(); return }
                 // Clicking a screenshot is the attachment request. New profiles do
                 // not need a second Nearpane opt-in before that explicit action.
-                // A saved off choice remains off; system permission is still checked.
+                // The ordinary native path no longer has a separate product
+                // authorization switch. Its actual Apple Event enforces TCC.
                 let consent = saved.flatMap { $0.count == 1 ? DraftConsent(rawValue: $0[$0.startIndex]) : nil }
                     ?? (saved == nil ? .enabled : .off)
-                mayAttach = consent == .enabled
-                savedAttachmentConsent = consent != .off
-                attachmentAccessNotice = consent == .needsRecheck ? "重新检查草稿附加权限后可继续。" : nil
+                mayAttach = value.resolvesAttachmentTargetsOnClick || consent == .enabled
+                savedAttachmentConsent = value.resolvesAttachmentTargetsOnClick || consent != .off
+                attachmentAccessNotice = !value.resolvesAttachmentTargetsOnClick && consent == .needsRecheck
+                    ? "重新检查草稿附加权限后可继续。" : nil
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
             owner = value; connected = true; captureEntry = value.captureEntry
@@ -650,13 +656,14 @@ public final class TrayModule: HostModule {
             cancelInteraction()
             observe?.cancel()
         }
-        if productAttachments {
+        if productAttachments && !owner.resolvesAttachmentTargetsOnClick {
             let consent: DraftConsent = allowed ? .enabled : (savedAttachmentConsent ? .needsRecheck : .off)
             let saved = await saveConsent(consent, owner: owner).value
             guard self.owner === owner, permissionRequest == request, !Task.isCancelled else { return }
             guard saved else { generalIssue = "未能保存草稿附加授权。"; return }
             savedAttachmentConsent = consent != .off
         }
+        if owner.resolvesAttachmentTargetsOnClick { savedAttachmentConsent = true }
         mayAttach = allowed
         prepareAttachments(invalidate: true)
         if allowed && owner.mayObserveTestClaim() { scheduleObservation(owner, feedbackEpoch: feedbackPresentationEpoch) }
@@ -673,7 +680,8 @@ public final class TrayModule: HostModule {
         weak var expectedOwner = owner
         let request = permissionRequest, refresh = UUID()
         attachmentRefresh = refresh; permissionInspection = refresh
-        let result = await checkPermission(false, nil)
+        let session = owner?.resolvesAttachmentTargetsOnClick == true ? owner?.permissionSessionForClick() : nil
+        let result = await checkPermission(false, session)
         guard let owner = expectedOwner, self.owner === owner, active, savedAttachmentConsent,
               permissionRequest == request, attachmentRefresh == refresh, !Task.isCancelled else { return false }
         if result == .granted, let previousNotice = attachmentAccessNotice, generalIssue == previousNotice {
@@ -683,6 +691,12 @@ public final class TrayModule: HostModule {
             automationPermissionState = result
             checkedAttachmentBrowser = nil
             attachmentAccessNotice = result.attachmentNotice
+        }
+        // A passive Settings read can be unavailable while this app owns focus.
+        // It reports the check, but must not cancel or veto the next real input.
+        if owner.resolvesAttachmentTargetsOnClick {
+            mayAttach = true
+            return true
         }
         let wasSuspended = !mayAttach
         mayAttach = result == .granted
@@ -1104,6 +1118,7 @@ public final class TrayModule: HostModule {
             && warehouseRows.contains { $0.id == row.id && $0.visibilityRevision == row.visibilityRevision }
         guard active, !hidden, !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
               row.status != .missing, history || (row.status != .used && row.status != .transferring) else { return nil }
+        if owner.resolvesAttachmentTargetsOnClick { mayAttach = true }
         guard mayAttach else {
             if productAttachments { return attachmentAccessPress(row, fromHistory: history) }
             generalIssue = attachmentAccessNotice ?? "请先允许附加到草稿。"

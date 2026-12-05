@@ -4,6 +4,8 @@ import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 
+private typealias FileBoardState<Value> = State<Value>
+
 /// Independent product lifecycle over the existing saved file directory.
 /// Starting this board never starts screenshot capture or browser observation.
 @MainActor @Observable
@@ -133,7 +135,7 @@ public final class FileTrayModule: HostModule {
 public struct FileTraySurface: View {
     let module: FileTrayModule
     let settings: DisplaySettings
-    @State private var targeted = false
+    @FileBoardState private var targeted = false
     public init(_ module: FileTrayModule, settings: DisplaySettings = .init()) {
         self.module = module; self.settings = settings
     }
@@ -176,7 +178,7 @@ public struct FileTraySurface: View {
 
 public struct FileArchiveView: View {
     let module: FileTrayModule
-    @State private var query = ""
+    @FileBoardState private var query = ""
     public init(module: FileTrayModule) { self.module = module }
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
