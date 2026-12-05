@@ -339,16 +339,16 @@
           },
           "ChromeAppleEventsExecutor.swift": {
             "patch": "riftlet-product-ChromeAppleEventsExecutor.patch",
-            "patchSHA256": "3982f1ee26832c7c8c3dcc2b9aa0ebfd529fd3562bab26e6e5356ee04335dddc",
-            "compiledSHA256": "bebb51a27de7ababed5abe820f89c54934ef421782f88b789d1263ef4ae3cafe"
+            "patchSHA256": "b4ce7066a4645ca4fe63d2ac436df68a06bb0c0e7b143c5e8a2e548ae2f82ef2",
+            "compiledSHA256": "89c85d200b76c68a6ddfa3c3bd567bf0966cd0f0b54fb0e35b42b6c43178e8ce"
           },
           "BrowserSigningIdentity.swift": {
             "patch": "riftlet-product-BrowserSigningIdentity.patch",
-            "patchSHA256": "e8b3a6304e86827b5ac9922f62ebb3b93dea687fdd72af48d8f493263f4d9579",
-            "compiledSHA256": "3338a1ae172accd0607ce130ea8e2e5472f03bb4f2b9f6d451763284344e724d"
+            "patchSHA256": "0158518c0d9b8925bd633d1dcece95f6b70107800b450f455943736aaa7d8c4b",
+            "compiledSHA256": "b36bd557b4765933a5bf9015df233061a293c5e44c6c18d2375a543283806b3c"
           }
         },
-        "compiledSHA256": "66ddba7f0b6d20eeb8f86dcebe7120ee493ed6b0e2a6a279130fe53922d386cc"
+        "compiledSHA256": "8fe0bcde4cece8130cf527b71f084fbc5efedc5c57b133ba6277e83f707eab01"
       },
       "filteredCapture": {
         "addedSource": "riftlet-filtered-capture.swift",

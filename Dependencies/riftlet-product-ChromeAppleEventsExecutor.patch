@@ -4,7 +4,7 @@
 -        owner: PreClickPreparationOwner?) async throws -> PreparedDestination {
 -        guard process.isSignedBrowser(), foregroundMatches(process) else { throw WebAdapterError.invalidTarget }
 +        owner: PreClickPreparationOwner?, selectedRoute: ChromeClickRoute? = nil) async throws -> PreparedDestination {
-+        guard process.isSignedBrowser(), selectedRoute != nil || foregroundMatches(process) else { throw WebAdapterError.invalidTarget }
++        guard process.isSupportedBrowserProcess(), selectedRoute != nil || foregroundMatches(process) else { throw WebAdapterError.invalidTarget }
 @@ -167 +167,2 @@
 -        let bridge = ChromePIDEvents(pid: process.pid, trace: trace, requestID: requestID, clickDeadline: deadline)
 +        let bridge = ChromePIDEvents(pid: process.pid, trace: trace, requestID: requestID,
@@ -34,9 +34,7 @@
 +            guard try reply.boundWithinClick(before: deadline.confirmation), foregroundMatches(process) else {
 +                throw WebAdapterError.nativeSelectionChanged
 +            }
-@@ -231,0 +248,31 @@
-+    }
-+
+@@ -233,0 +250,31 @@
 +    /// Freeze the native destination at this user action, then prepare its
 +    /// current editor asynchronously. Never selects another tab after a wait.
 +    public func targetForUserClick(program: WebPageProgram, process: ChromeProcessIdentity,
@@ -44,7 +42,7 @@
 +        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
 +        guard front == process.pid || front == ProcessInfo.processInfo.processIdentifier
 +        else { throw WebAdapterError.browserNotFrontmost }
-+        guard process.isCurrent(), process.isSignedBrowser(), !stoppingForExit
++        guard process.isCurrent(), process.isSupportedBrowserProcess(), !stoppingForExit
 +        else { throw WebAdapterError.invalidTarget }
 +        let bridge = ChromePIDEvents(pid: process.pid, trace: trace, requestID: UUID().uuidString)
 +        let selected = try bridge.activeIdentity(check: "user_click_freeze")
@@ -66,6 +64,17 @@
 +            routes.store(original.native, for: target.stableKey)
 +            return target
 +        }
++    }
++
+@@ -236 +283 @@
+-        guard process.isSignedBrowser() else { throw WebAdapterError.invalidTarget }
++        guard process.isSupportedBrowserProcess() else { throw WebAdapterError.invalidTarget }
+@@ -270 +317 @@
+-                .first(where: { $0.matches(session: target.sessionID) }), identity.isSignedBrowser() else {
++                .first(where: { $0.matches(session: target.sessionID) }), identity.isSupportedBrowserProcess() else {
+@@ -378 +425 @@
+-            guard process.isCurrent(), command.action != .commit || process.isSignedBrowser() else { throw refuse("originalProcessChanged") }
++            guard process.isCurrent(), command.action != .commit || process.isSupportedBrowserProcess() else { throw refuse("originalProcessChanged") }
 @@ -437 +484,2 @@
 -                                guard Self.foregroundMatches(identity) else { throw WebAdapterError.nativeSelectionChanged }
 +                                // A bound click can finish while our sidebar owns focus.
