@@ -93,10 +93,13 @@ import Testing
         let boundary = ((try #require(notebook.record(note)?.body)) as NSString).length
         let selection = NSRange(location: boundary - 2, length: 5)
         textView.setSelectedRange(selection)
+        #expect(textView.selectedRange() == selection)
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
-        pasteboard.declareTypes([.string], owner: nil)
-        #expect(textView.writeSelection(to: pasteboard, type: .string))
+        // Use AppKit's public copy entry point and the types offered by the
+        // actual selection. The singular type overload is an override hook
+        // called by this method, not the entry point for initiating a copy.
+        #expect(textView.writeSelection(to: pasteboard, types: textView.writablePasteboardTypes))
         #expect(pasteboard.string(forType: .string) == (continuous as NSString).substring(with: selection))
         let replacement = "跨段🧪"
         let merged = (continuous as NSString).replacingCharacters(in: selection, with: replacement)
