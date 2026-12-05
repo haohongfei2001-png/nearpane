@@ -648,6 +648,7 @@ private struct StagePreparedHostWindow: Sendable {
     /// An absent/invalid AX element is not a successful return; departure() supplies separate
     /// positive closure evidence. A failed yellow-button transaction may retain native minimization.
     package func returnedHome(home: OrdinaryDesktopIdentity, frame: SurfaceRect, allowMinimized: Bool = false,
+                              requireCGFrameMatch: Bool = false,
                               rejected: ((String, [String: Any]) -> Void)? = nil) -> Bool {
         var phase = "entry", checks = [String: Bool](), completed = false
         var physicalReturned: Bool?, errorType: String?
@@ -675,7 +676,8 @@ private struct StagePreparedHostWindow: Sendable {
             try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
             enter("physical")
             let returned = try StageWindowPhysicalReader.returnedHome(id, original: monitor.element, home: home,
-                frame: frame, allowMinimized: allowMinimized, retainedStandardWindow: true, rejected: rejected)
+                frame: frame, allowMinimized: allowMinimized, retainedStandardWindow: true,
+                requireCGFrameMatch: requireCGFrameMatch, rejected: rejected)
             physicalReturned = returned
             enter("owner-after")
             try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
@@ -688,6 +690,19 @@ private struct StagePreparedHostWindow: Sendable {
             if rejected != nil { errorType = String(reflecting: type(of: error)) }
             return false
         }
+    }
+
+    /// Read-only completion of a positively observed native full-screen handoff.
+    /// Never replace the retained AX object, infer a frame from the old journal,
+    /// or accept transformed CG geometry as a new ordinary layout.
+    package func returnedFullScreenFrame(home: OrdinaryDesktopIdentity,
+                                        rejected: ((String, [String: Any]) -> Void)? = nil) -> SurfaceRect? {
+        guard accessPhase == .idle, self.home == home, lifetime != nil, monitor.canListAgain else { return nil }
+        do { try access.check() } catch { return nil }
+        guard let fields = OrdinaryFocusAttributes(monitor.element, retainedStandardWindow: true),
+              let frame = StageWindowPhysicalReader.coldReturnFrame(fields.frame, matching: nil),
+              returnedHome(home: home, frame: frame, requireCGFrameMatch: true, rejected: rejected) else { return nil }
+        return frame
     }
 
     package func beginCreation(_ token: UUID) throws {

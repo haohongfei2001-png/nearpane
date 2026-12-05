@@ -1099,6 +1099,10 @@ import NearpaneOrdinaryWindowRuntime
             guard let retained = witness.retainedMemberIdentity(original, owner: session.owner),
                   retained.lifetime == lifetime else { return }
             home = retained.home
+            witness.prepareNativeFullScreenReturn(retained, owner: session.owner) { [weak self, weak session, weak witness] in
+                guard let self, let session, let witness else { return false }
+                return self.engine?.session === session && self.witness === witness
+            }
         }
         nativeSplitMenus[witness.scope] = (menu, home)
         traceLifecycle("native-split-menu-handoff", fields: ["original": Self.traceKey(menu.key), "home": home,

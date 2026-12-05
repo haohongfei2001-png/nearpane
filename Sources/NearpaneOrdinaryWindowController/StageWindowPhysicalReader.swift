@@ -104,6 +104,7 @@ enum StageWindowPhysicalReader {
     /// be current. It observes only the retained AX window and the real Space membership.
     static func returnedHome(_ id: ManagedWindowID, original: AXUIElement, home: OrdinaryDesktopIdentity,
                              frame: SurfaceRect, allowMinimized: Bool, retainedStandardWindow: Bool = false,
+                             requireCGFrameMatch: Bool = false,
                              rejected: ((String, [String: Any]) -> Void)? = nil) throws -> Bool {
         var phase = "environment/home-number"
         func checked(_ value: Bool, _ step: String) -> Bool {
@@ -203,7 +204,7 @@ enum StageWindowPhysicalReader {
             } else { matchRejected = nil }
             return returnedHomeMatches(id, home: home, expected: frame, frame: fields.frame, minimized: fields.minimized,
                 allowMinimized: allowMinimized, inventory: inventory, forward: members, reverse: reverse, window: row,
-                rejected: matchRejected)
+                requireCGFrameMatch: requireCGFrameMatch, rejected: matchRejected)
         }
         // The two independent samples also reject a Space deletion or membership change
         // during the read. Neither sample changes focus, desktop, window order or geometry.
@@ -219,7 +220,8 @@ enum StageWindowPhysicalReader {
     static func returnedHomeMatches(_ id: ManagedWindowID, home: OrdinaryDesktopIdentity, expected: SurfaceRect,
                                     frame: CGRect, minimized: Bool?, allowMinimized: Bool = false,
                                     inventory: [[String: Any]], forward: [UInt64], reverse: [UInt32],
-                                    window: [String: Any], rejected: ((String, [String: Any]) -> Void)? = nil) -> Bool {
+                                    window: [String: Any], requireCGFrameMatch: Bool = false,
+                                    rejected: ((String, [String: Any]) -> Void)? = nil) -> Bool {
         var phase = "home-number", checks = [String: Bool]()
         func checked(_ value: Bool, _ step: String) -> Bool {
             if rejected != nil { phase = step; checks[step] = value }
@@ -235,7 +237,9 @@ enum StageWindowPhysicalReader {
               checked(minimized == false || (allowMinimized && minimized == true), "minimized"),
               checked(frame.width > 0, "frame-width"), checked(frame.height > 0, "frame-height"),
               checked([frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite), "frame-finite"),
-              checked(frame == CGRect(x: expected.x, y: expected.y, width: expected.width, height: expected.height), "frame-match") else {
+              checked(frame == CGRect(x: expected.x, y: expected.y, width: expected.width, height: expected.height), "frame-match"),
+              checked(!requireCGFrameMatch || (window[kCGWindowBounds as String] as? NSDictionary)
+                  .flatMap({ CGRect(dictionaryRepresentation: $0) }) == frame, "cg-frame-match") else {
             if let rejected {
                 var facts: [String: Any] = ["checks": checks, "actualMinimized": minimized.map { $0 as Any } ?? NSNull(),
                     "allowMinimized": allowMinimized, "actualAXFrame": returnFrameFacts(frame),

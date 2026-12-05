@@ -10,19 +10,19 @@ struct StageWindowReturnTests {
 
     func matches(forward: [UInt64] = [41], reverse: [UInt32] = [101], actual: CGRect? = nil, expected: SurfaceRect? = nil,
                  minimized: Bool? = false, allowMinimized: Bool = false, pid: Int32 = 77,
-                 number: UInt32 = 101, layer: Int = 0) -> Bool {
+                 number: UInt32 = 101, layer: Int = 0, requireCGFrameMatch: Bool = false, cgFrame: CGRect? = nil) -> Bool {
         let inventory: [[String: Any]] = [["Display Identifier": "display",
             "Current Space": ["id64": UInt64(42), "type": 4, "uuid": UUID().uuidString],
             "Spaces": [["id64": UInt64(41), "type": 0, "uuid": home.uuid.uuidString]]]]
         // The OS may shrink/move the presentation in an overview without moving its AX layout.
         let transformed = CGRect(x: 900, y: 20, width: 100, height: 60)
         let cg: [String: Any] = [kCGWindowNumber as String: number, kCGWindowOwnerPID as String: pid,
-            kCGWindowLayer as String: layer, kCGWindowBounds as String: transformed.dictionaryRepresentation,
+            kCGWindowLayer as String: layer, kCGWindowBounds as String: (cgFrame ?? transformed).dictionaryRepresentation,
             kCGWindowIsOnscreen as String: false]
         return StageWindowPhysicalReader.returnedHomeMatches(id, home: home, expected: expected ?? layout,
             frame: actual ?? CGRect(x: layout.x, y: layout.y, width: layout.width, height: layout.height),
             minimized: minimized, allowMinimized: allowMinimized, inventory: inventory,
-            forward: forward, reverse: reverse, window: cg)
+            forward: forward, reverse: reverse, window: cg, requireCGFrameMatch: requireCGFrameMatch)
     }
 
     @Test func systemHandoffUsesExactAXLayoutAndBidirectionalHomeMembershipWithoutFocusOrCGTransforms() {
@@ -67,6 +67,26 @@ struct StageWindowReturnTests {
         #expect(!matches(actual: moved, expected: first, minimized: true))
         #expect(!matches(actual: moved, expected: first, minimized: nil, allowMinimized: true))
         #expect(matches(actual: moved, expected: first, minimized: true, allowMinimized: true))
+    }
+
+    @Test func aNativeFullScreenReturnMeasuresTheNewOrdinaryFrameWithoutAcceptingCGTransforms() throws {
+        let actual = CGRect(x: 400, y: 386, width: 250, height: 202)
+        let measured = try #require(StageWindowPhysicalReader.coldReturnFrame(actual, matching: nil))
+        #expect(measured != layout)
+        #expect(matches(actual: actual, expected: measured, requireCGFrameMatch: true, cgFrame: actual))
+        // Hot return and normal selection retain their old-layout constraint.
+        #expect(!matches(actual: actual, requireCGFrameMatch: true, cgFrame: actual))
+        // Mission Control's presentation transform remains legal for the old
+        // exact AX layout, but cannot supply a new native-return layout.
+        #expect(matches())
+        #expect(!matches(actual: actual, expected: measured, requireCGFrameMatch: true))
+        #expect(!matches(actual: actual, expected: measured, requireCGFrameMatch: true,
+                         cgFrame: CGRect(x: 401, y: 386, width: 250, height: 202)))
+        #expect(!matches(forward: [41, 98], actual: actual, expected: measured, requireCGFrameMatch: true, cgFrame: actual))
+        #expect(!matches(reverse: [], actual: actual, expected: measured, requireCGFrameMatch: true, cgFrame: actual))
+        #expect(!matches(actual: actual, expected: measured, pid: 78, requireCGFrameMatch: true, cgFrame: actual))
+        #expect(!matches(actual: actual, expected: measured, number: 102, requireCGFrameMatch: true, cgFrame: actual))
+        #expect(!matches(actual: actual, expected: measured, minimized: true, requireCGFrameMatch: true, cgFrame: actual))
     }
 
     @Test func anUnreadableColdReturnLayoutCannotBecomeItsOwnBaseline() {

@@ -65,6 +65,77 @@ import Testing
         #expect(throws: StageSwitchError.self) { try unlisted(sample(frame, 4, visible: true, minimized: true)) }
     }
 
+    @Test func nativeFullScreenReturnRequiresTheOriginalSessionOwnerHomeAndSameApplicationReceivers() {
+        typealias Identity = StageWindowEngineWitness.RetainedMemberIdentity
+        let generation = UUID(), session = UUID(), scope = StageGroupScope(display: UUID(), nativeSpace: UUID())
+        let source = NativeSpaceWindow(pid: 77, birth: 1234, number: 101)
+        let sibling = NativeSpaceWindow(pid: 77, birth: 1234, number: 102)
+        let foreign = NativeSpaceWindow(pid: 78, birth: 1234, number: 103)
+        let sourceLife = UUID(), siblingLife = UUID()
+        let receiver = NSObject(), peerReceiver = NSObject(), replacement = NSObject()
+        func identity(_ window: NativeSpaceWindow, lifetime: UUID, receiver: NSObject,
+                      gen: UUID? = nil, context: UUID? = nil, location: StageGroupScope? = nil,
+                      topology: String = "display", home: UInt64 = 41) -> Identity {
+            .init(generation: gen ?? generation, scope: location ?? scope, session: context ?? session,
+                  topology: topology, home: home, window: window, lifetime: lifetime, original: ObjectIdentifier(receiver))
+        }
+        let original = identity(source, lifetime: sourceLife, receiver: receiver)
+        let member = identity(sibling, lifetime: siblingLife, receiver: peerReceiver)
+        let other = identity(foreign, lifetime: siblingLife, receiver: peerReceiver)
+        let environment = StageEngineEnvironment(osBuild: "fixture", engineRevision: String(repeating: "a", count: 40),
+            hostCDHash: String(repeating: "b", count: 40), hardware: "fixture", topology: "display",
+            windowClass: "ordinary-standard", sipEnabled: true)
+        let owner = StageEngineOwner(spacesCandidate: environment, generation: generation, evidence: UUID())
+        var context = StageWindowEngineWitness.NativeFullScreenReturn(owner: owner, source: original,
+            members: [sibling: member, foreign: other])
+        let before = StageWindowState(window: sibling, lifetime: siblingLife,
+            frame: .init(x: 0, y: 31, width: 778, height: 678), visibility: .visible)
+        let returned = StageWindowReturn(original: before, scope: scope, nativeID: 41)
+        #expect(context.permits(returned, current: true, source: original, member: member))
+        #expect(!context.permits(returned, current: false, source: original, member: member))
+        #expect(!context.permits(returned, current: true, source: nil, member: member))
+        #expect(!context.permits(returned, current: true, source: original, member: nil))
+        let changed = [
+            identity(sibling, lifetime: UUID(), receiver: peerReceiver),
+            identity(sibling, lifetime: siblingLife, receiver: replacement),
+            identity(sibling, lifetime: siblingLife, receiver: peerReceiver, gen: UUID()),
+            identity(sibling, lifetime: siblingLife, receiver: peerReceiver, context: UUID()),
+            identity(sibling, lifetime: siblingLife, receiver: peerReceiver,
+                     location: .init(display: UUID(), nativeSpace: scope.nativeSpace)),
+            identity(sibling, lifetime: siblingLife, receiver: peerReceiver, topology: "changed"),
+            identity(sibling, lifetime: siblingLife, receiver: peerReceiver, home: 42)
+        ]
+        for changed in changed {
+            #expect(!context.permits(returned, current: true, source: original, member: changed))
+        }
+        let newSource = identity(source, lifetime: sourceLife, receiver: replacement)
+        #expect(!context.permits(returned, current: true, source: newSource, member: member))
+        let wrongHome = StageWindowReturn(original: before, scope: scope, nativeID: 42)
+        #expect(!context.permits(wrongHome, current: true, source: original, member: member))
+        let unrelated = StageWindowReturn(original: .init(window: foreign, lifetime: siblingLife,
+            frame: before.frame, visibility: .visible), scope: scope, nativeID: 41)
+        #expect(!context.permits(unrelated, current: true, source: original, member: other))
+        let minimized = StageWindowReturn(original: .init(window: sibling, lifetime: siblingLife,
+            frame: before.frame, visibility: .minimized), scope: scope, nativeID: 41)
+        #expect(!context.permits(minimized, current: true, source: original, member: member))
+
+        // Each non-nil frame here came from two exact original AX/CG/home reads.
+        // Core's second call must still see that same current layout.
+        let first = SurfaceRect(x: 400, y: 386, width: 250, height: 202)
+        let later = SurfaceRect(x: 401, y: 386, width: 250, height: 202)
+        let initial = [context.record(first, for: sibling), context.record(first, for: sibling),
+                       context.record(later, for: sibling)]
+        #expect(initial == [true, true, false])
+        #expect(context.frames[sibling] == nil)
+        // A failed attempt owns no geometry. A later recovery needs a new pair.
+        let failedRead = [context.record(later, for: sibling), context.record(nil, for: sibling)]
+        #expect(failedRead == [true, false])
+        #expect(context.frames[sibling] == nil)
+        let retry = [context.record(later, for: sibling), context.record(later, for: sibling)]
+        #expect(retry == [true, true])
+        #expect(context.frames[sibling] == later)
+    }
+
     @Test func shutdownReturnsFalseForUnresolvedJournalAndTrueForNewIsolatedProfile() async throws {
         let p = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:p,withIntermediateDirectories:false)

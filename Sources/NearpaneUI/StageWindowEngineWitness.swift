@@ -43,6 +43,40 @@ import NearpaneOrdinaryWindowRuntime
     private var returnedSampleRevision: UInt64?
     private var returnedAppearances = [DesktopWindowKey: UUID]()
     private(set) var returnedOwnership: (owner: StageEngineOwner, session: ObjectIdentifier)?
+    // Only the retained original's positive AXFullScreen handoff may replace an
+    // old return frame. The same application can restore its ordinary siblings
+    // to newer AppKit geometry while the Spaces worker is returning them.
+    struct NativeFullScreenReturn {
+        let owner: StageEngineOwner, source: RetainedMemberIdentity
+        let members: [NativeSpaceWindow: RetainedMemberIdentity]
+        private(set) var frames = [NativeSpaceWindow: SurfaceRect]()
+
+        func permits(_ returned: StageWindowReturn, current: Bool,
+                     source currentSource: RetainedMemberIdentity?, member currentMember: RetainedMemberIdentity?) -> Bool {
+            guard current, currentSource == source, owner.backend == .spaces, owner.generation == source.generation,
+                  let member = members[returned.original.window], currentMember == member,
+                  member.window.pid == source.window.pid, member.window.birth == source.window.birth,
+                  member.generation == source.generation, member.scope == source.scope,
+                  member.session == source.session, member.topology == source.topology, member.home == source.home,
+                  returned.scope == member.scope, returned.nativeID == member.home,
+                  returned.original.lifetime == member.lifetime, returned.original.visibility != .minimized
+            else { return false }
+            return true
+        }
+
+        mutating func record(_ frame: SurfaceRect?, for window: NativeSpaceWindow) -> Bool {
+            guard let frame, frames[window] == nil || frames[window] == frame else {
+                // A later recovery attempt must obtain a new stable pair; a
+                // failed or changing read never becomes the new layout.
+                frames.removeValue(forKey: window)
+                return false
+            }
+            frames[window] = frame
+            return true
+        }
+    }
+    private var nativeFullScreenReturn: NativeFullScreenReturn?
+    private var nativeFullScreenReturnCurrent: (@MainActor () -> Bool)?
     private var pendingDeparture: (target: UUID, after: UInt64)?
     private var metadataScopes = [StageMetadataReadScope: StageEngineOwner]()
     private let sessionReader = StageHostSessionReader()
@@ -452,6 +486,18 @@ import NearpaneOrdinaryWindowRuntime
         else { return nil }
         return sample
     }
+    func prepareNativeFullScreenReturn(_ source: RetainedMemberIdentity, owner: StageEngineOwner,
+                                       current: @escaping @MainActor () -> Bool) {
+        guard current(), retainedMemberIdentity(source.window, owner: owner) == source else { return }
+        let members = bindings.keys.reduce(into: [NativeSpaceWindow: RetainedMemberIdentity]()) { result, window in
+            guard window.pid == source.window.pid, window.birth == source.window.birth,
+                  let identity = retainedMemberIdentity(window, owner: owner) else { return }
+            result[window] = identity
+        }
+        nativeFullScreenReturn = .init(owner: owner, source: source, members: members)
+        nativeFullScreenReturnCurrent = current
+    }
+
     func matchesRetainedReceiver(_ key: NativeSpaceWindow, _ original: AXUIElement) -> Bool {
         bindings[key]?.monitor.matchesRetainedReceiver(original) == true
     }
@@ -468,6 +514,8 @@ import NearpaneOrdinaryWindowRuntime
         cancelMetadataReadScopes()
         cancelArrivals()
         minimizationProof = nil
+        nativeFullScreenReturn = nil
+        nativeFullScreenReturnCurrent = nil
         leases.removeAll()
         claims.removeAll()
         returnedSample = nil
@@ -2648,6 +2696,7 @@ import NearpaneOrdinaryWindowRuntime
         var phase = "binding", completed = false, homeReturned: Bool?
         var rejectedReads = [[String: Any]](), departurePresent: Bool?, departureMatches: Bool?, exitedMatches: Bool?
         var departureError: String?, exitedError: String?
+        var nativeFrame: SurfaceRect?
         defer {
             if tracing {
                 let frame = returned.original.frame
@@ -2670,6 +2719,9 @@ import NearpaneOrdinaryWindowRuntime
                     "departurePresent": departurePresent.map { $0 as Any } ?? NSNull(),
                     "departureMatches": departureMatches.map { $0 as Any } ?? NSNull(),
                     "exitedMatches": exitedMatches.map { $0 as Any } ?? NSNull()]
+                if let nativeFrame {
+                    facts["nativeFullScreenReturnFrame"] = [nativeFrame.x, nativeFrame.y, nativeFrame.width, nativeFrame.height]
+                }
                 if let departureError { facts["departureErrorType"] = departureError }
                 if let exitedError { facts["exitedErrorType"] = exitedError }
                 IndependentStageTrace.record("system-return-witness", facts)
@@ -2686,8 +2738,22 @@ import NearpaneOrdinaryWindowRuntime
             }
         } else { rejected = nil }
         phase = "returned-home"
-        let returnedHome = binding.monitor.returnedHome(home: home, frame: returned.original.frame,
-            allowMinimized: returned.original.visibility == .minimized, rejected: rejected)
+        let returnedHome: Bool
+        if let native = nativeFullScreenReturn,
+           native.permits(returned, current: nativeFullScreenReturnCurrent?() == true,
+               source: retainedMemberIdentity(native.source.window, owner: native.owner),
+               member: retainedMemberIdentity(returned.original.window, owner: native.owner)) {
+            // Core reaches this reader only after the original worker is
+            // positively terminal. Its terminal status is not the return proof:
+            // both original AX/CG samples must independently agree at home, and
+            // Core's second confirmation must retain that exact measured frame.
+            phase = "native-fullscreen-returned-home"
+            nativeFrame = binding.monitor.returnedFullScreenFrame(home: home, rejected: rejected)
+            returnedHome = nativeFullScreenReturn?.record(nativeFrame, for: returned.original.window) == true
+        } else {
+            returnedHome = binding.monitor.returnedHome(home: home, frame: returned.original.frame,
+                allowMinimized: returned.original.visibility == .minimized, rejected: rejected)
+        }
         homeReturned = returnedHome
         if returnedHome { completed = true; return true }
         phase = "departure"
