@@ -422,7 +422,7 @@ import NearpaneCore
         if dispositionChanged {
             switch disposition {
             case .wallpaper: stage?.setWallpaperHeld(true)
-            case .system: stage?.systemTakesOver()
+            case .system: stage?.systemEnvironmentTakesOver()
             case .awaitingObservation: stage?.pauseIdleReadForSystemObservation()
             case .ordinary: break
             }
@@ -511,8 +511,8 @@ import NearpaneCore
         }
     }
 
-    static func nativeSplitContent(_ ordinary: PanelContent, picker: Bool, paired: Bool) -> PanelContent? {
-        guard picker || paired else { return nil }
+    static func nativeSplitContent(_ ordinary: PanelContent, picker: Bool, paired: Bool, handoff: Bool = false) -> PanelContent? {
+        guard handoff || picker || paired else { return nil }
         // A confirmed native pair still belongs to macOS. Never reopen the R4
         // gallery over it. Tool-only presentations keep the main product policy;
         // native fullscreen tools have their own explicit expansion path.
@@ -560,9 +560,11 @@ import NearpaneCore
         // Keep the pre-existing ordinary baseline visible to the metadata reader during that gap.
         let canReadPicker = spacesShown && !suspended && !systemManagesWindows
         let keepBaseline = shouldKeepPickerBaseline(feed)
+        let handoffs = feed?.stageEngine.nativeSplitPresentationDisplays() ?? []
+        let keepHandoff = canReadPicker && !handoffs.isEmpty
         let keepPicker = canReadPicker && feed?.splitPickerDisplays.isEmpty == false
-        feed?.configureSplitObservation(allowed: canDispatch || keepBaseline || keepPicker,
-                                        fullscreenHint: (canDispatch && fullscreenHint) || keepBaseline)
+        feed?.configureSplitObservation(allowed: canDispatch || keepBaseline || keepPicker || keepHandoff,
+                                        fullscreenHint: (canDispatch && fullscreenHint) || keepBaseline || keepHandoff)
         let paired = canDispatch ? feed?.pairedDisplays ?? [] : []
         let pickers = feed?.splitPickerDisplays ?? []
         let lyricsActive = (domains?.lyricsHeight ?? 0) > 0 && prefs.contains { $0.id == BuiltinCatalog.lyrics && $0.enabled }
@@ -588,7 +590,8 @@ import NearpaneCore
         let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) && ($0.id != BuiltinCatalog.lyrics || lyricsActive) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in
             let content: PanelContent
-            if let native = Self.nativeSplitContent(plan.content, picker: pickers.contains(plan.id), paired: paired.contains(plan.id)) {
+            if let native = Self.nativeSplitContent(plan.content, picker: pickers.contains(plan.id), paired: paired.contains(plan.id),
+                                                   handoff: handoffs.contains(plan.id)) {
                 content = native
             } else if fullscreenAtReopen.contains(plan.id) || suppressed.contains(plan.id) || suspended || host.configuration.surfaceHidden {
                 content = .hidden
@@ -608,7 +611,7 @@ import NearpaneCore
             }.map(\.id))
             let covered = Set(plans.filter {
                 fullscreenAtReopen.contains($0.id) || paired.contains($0.id) ||
-                    pickers.contains($0.id) || suppressed.contains($0.id) || demand[$0.id]?.blocked == true || !windowDispatchEligible ||
+                    pickers.contains($0.id) || handoffs.contains($0.id) || suppressed.contains($0.id) || demand[$0.id]?.blocked == true || !windowDispatchEligible ||
                     (!$0.primary && $0.content == .hidden)
             }.map(\.id))
             previews.setSystemCoverage(covered, eligible: eligible)

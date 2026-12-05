@@ -582,7 +582,7 @@ import NearpaneOrdinaryWindowRuntime
                 // Read the retained active originals before freeze detaches that
                 // observer; a Space change or a missing catalog is not evidence
                 // that macOS changed their frames during native full screen.
-                if !handoffObservedFullScreenBeforeEnvironmentTakeover() { systemTakesOver() }
+                systemEnvironmentTakesOver()
             }
             return
         }
@@ -1141,6 +1141,7 @@ import NearpaneOrdinaryWindowRuntime
             "scope": witness.scope.display.uuidString, "owner": session.owner.generation.uuidString,
             "menuOpened": menu.selection != nil])
         systemTakesOver(source: menu.selection != nil ? "original-native-window-menu" : "original-native-fullscreen-transition")
+        Task { [weak feed] in feed?.splitPresentationChanged?() }
         return true
     }
 
@@ -1148,6 +1149,21 @@ import NearpaneOrdinaryWindowRuntime
         guard let held = nativeSplitMenus[scope] else { return true }
         guard let observation = feed?.snapshot?.revision else { return false }
         return held.menu.permitsResume(home: held.home, scope: scope, observation: observation)
+    }
+
+    /// The Dock publisher can precede the directory and the original resize
+    /// notification. Preserve a positively observed native transition before
+    /// generic takeover removes that original's AX observer.
+    func systemEnvironmentTakesOver(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
+        if !handoffObservedFullScreenBeforeEnvironmentTakeover() {
+            systemTakesOver(source: source, file: file, line: line)
+        }
+    }
+
+    /// The original menu/source holds presentation as well as automatic resume.
+    /// A temporarily ordinary Dock sample cannot reopen R4 over its chooser.
+    func nativeSplitPresentationDisplays() -> Set<String> {
+        Set(nativeSplitMenus.keys.filter { !splitMenuAllowsResume($0) }.map { $0.display.uuidString })
     }
 
     func systemTakesOver(nativeSpaceChanged: Bool = false, source: String = #function, file: StaticString = #fileID, line: UInt = #line) {

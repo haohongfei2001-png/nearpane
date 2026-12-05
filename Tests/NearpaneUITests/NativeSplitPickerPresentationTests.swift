@@ -127,6 +127,26 @@ struct NativeSplitPickerPresentationTests {
         }
     }
 
+    @MainActor @Test func theOriginalHandoffWithdrawsR4BeforePickerMetadataAndUntilStableReturn() {
+        var returnState = NativeSplitResumeStability()
+        // The Dock can report ordinary while the original source/menu is still
+        // native. No complete picker or paired directory has arrived yet.
+        func content(_ source: NativeSplitResumeStability.Source, observation: UInt64) -> PanelContent? {
+            let handoff = !returnState.permits(source, observation: observation)
+            return DisplayPanels.nativeSplitContent(.full, picker: false, paired: false, handoff: handoff)
+        }
+        #expect(content(.unavailable, observation: 100) == .hidden)
+        #expect(content(.ordinary, observation: 101) == .hidden)
+        #expect(content(.ordinary, observation: 101) == .hidden)
+        #expect(content(.ordinary, observation: 102) == nil)
+        #expect(content(.unavailable, observation: 103) == .hidden)
+        #expect(DisplayPanels.nativeSplitContent(.spacesOnly, picker: false, paired: false, handoff: true) == .hidden)
+        #expect(DisplayPanels.nativeSplitContent(.compact, picker: false, paired: false, handoff: true) == .hidden)
+        for toolContent in [PanelContent.toolsOnly, .voiceOnly, .trayOnly, .hidden] {
+            #expect(DisplayPanels.nativeSplitContent(toolContent, picker: false, paired: false, handoff: true) == nil)
+        }
+    }
+
     @Test func originalSourceMustBeInTheNewNativeSpaceAndItsPrivateCompanion() {
         #expect(nativeSpace() == 16)
         #expect(nativeSpace(forward: [16, 20]) == 16)
