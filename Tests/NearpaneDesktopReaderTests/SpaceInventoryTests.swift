@@ -187,6 +187,54 @@ struct SpaceInventoryTests {
         #expect(!nonManagedMembership)
         #expect(!missingInventory)
     }
+    @Test(arguments: ["stable", "missingOriginal", "reusedOriginal", "newWorkWindow", "unknownAttachment",
+                      "newHiddenWindow", "missingEmptyProof", "visibleAuxiliary", "orderedAuxiliary",
+                      "missingOnscreen", "changedCensus", "ambiguousRaw"])
+    @MainActor func aPrivateOwnerReadExcludesOnlyPositivelyUnplacedAuxiliarySurfaces(_ change: String) throws {
+        let inventory = try #require(SpaceInventory(scope(records), displays: displays))
+        let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86),
+                         .init(pid: 41, birth: 1, number: 156), .init(pid: 42, birth: 2, number: 211)]
+        func surface(_ number: UInt32, pid: Int32 = 41, birth: UInt64 = 1, shown: Bool? = nil) -> CGWindowMetadata {
+            .init(process: .init(pid: pid, launchEpochMicroseconds: birth), windowID: number, title: nil,
+                  frame: Rect(10, 10, 100, 100), isOnscreen: shown, frontToBackIndex: 0)
+        }
+        var first = Reader.List()
+        first.windows = [surface(86, shown: true), surface(156), surface(211, pid: 42, birth: 2), surface(157)]
+        first.boundScopeComplete = true
+        first.observedOnscreen = [86]
+        first.observedAcrossSpaces = [86]
+        var second = first
+        var openingMembership: [UInt32: WindowMembership] = [86: .known(recordIDs: ["5"]), 156: .unknown, 211: .unknown, 157: .unknown]
+        var closingMembership = openingMembership
+        let firstUnplaced: Set<UInt32> = [157]
+        var lastUnplaced = firstUnplaced
+        var firstHidden: [UInt32: [String]] = [156: ["20"], 211: ["21"]], lastHidden = firstHidden
+        switch change {
+        case "missingOriginal": first.windows.remove(at: 1); second.windows.remove(at: 1)
+        case "reusedOriginal": first.windows[0] = surface(86, birth: 3, shown: true); second.windows[0] = first.windows[0]
+        case "newWorkWindow", "unknownAttachment", "newHiddenWindow":
+            first.windows.append(surface(158)); second.windows.append(surface(158))
+            let membership: WindowMembership = change == "newWorkWindow" ? .known(recordIDs: ["5"]) : .unknown
+            openingMembership[158] = membership; closingMembership[158] = membership
+            if change == "newHiddenWindow" { firstHidden[158] = ["22"]; lastHidden[158] = ["22"] }
+        case "missingEmptyProof": lastUnplaced.remove(157)
+        case "visibleAuxiliary": second.windows[3] = surface(157, shown: true)
+        case "orderedAuxiliary": second.observedAcrossSpaces = [86, 157]
+        case "missingOnscreen": second.observedOnscreen = nil
+        case "changedCensus": second.windows.append(surface(158))
+        case "ambiguousRaw": first.boundScopeComplete = false
+        default: break
+        }
+        let opening = SpaceBoundary(inventory: inventory, membership: openingMembership, nonManaged: firstHidden, unplaced: firstUnplaced)
+        let closing = SpaceBoundary(inventory: inventory, membership: closingMembership, nonManaged: lastHidden, unplaced: lastUnplaced)
+        let confirmed = Reader.confirmsBoundWindowRead(originals, first: first, second: second,
+            firstBoundary: opening, lastBoundary: closing, firstActive: [86], lastActive: [86])
+        #expect(confirmed == (change == "stable"))
+        // Stable covers the actual raw menu/backing-surface issue while retaining
+        // both original hidden windows. None of the extra real/unknown windows is
+        // made harmless merely by belonging to the same application.
+    }
+
     @Test func orderingEvidenceNeverConvertsMissingMalformedOrDuplicateNumbersToAbsence() {
         #expect(Reader.windowNumberSet([]) == [])
         #expect(Reader.windowNumberSet([53, 55, 56]) == [53, 55, 56])

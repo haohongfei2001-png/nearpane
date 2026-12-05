@@ -1679,6 +1679,43 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         last = next
                     }
                     try update { _ = $0.pending?.entries.popLast() }
+                    if let prefix = ledger.pending, !prefix.entries.isEmpty,
+                       let engine = session as? StageEngineSession {
+                        let sealedJournal = bytes, sealedDirectory = store.directory
+                        func canRetireConfirmedPrefix() -> Bool {
+                            guard !Task.isCancelled, epoch == token, !current(), newerChoice(),
+                                  !engine.minimizationPending(), session.engineOwner == owner,
+                                  session.qualifiedHiddenState == mechanism, !journalCommitUnconfirmed,
+                                  let sealedJournal, bytes == sealedJournal, ledger.owner == owner,
+                                  store.directory == sealedDirectory,
+                                  directory.hasSameWindowGroups(as: sealedDirectory, in: scope),
+                                  metadata.map(engine.hasMetadataReadScope) != false,
+                                  (ledger.releases ?? []).isEmpty,
+                                  prefix.intent == intent, prefix.owner == owner, !prefix.verifiedDirectoryCommit,
+                                  prefix.entries.allSatisfy({ $0.after != nil && $0.guardianPending != true && $0.undoIntent == nil }),
+                                  enrolled.allSatisfy({ member in
+                                      guard let state = last.windows[member.windowHint] else { return false }
+                                      return session.mayManage(state) && store.isBound(member, to: state.lifetime)
+                                  }) else { return false }
+                            return true
+                        }
+                        if canRetireConfirmedPrefix() {
+                            // The exact unsent command's two fresh whole reads
+                            // already proved this sealed prefix. Pop changed only
+                            // the WAL; retire here before leaving its read scope,
+                            // without another window write or duplicate pair.
+                            if !ledger.owned.isEmpty || requiresSelectionHealth {
+                                try await session.checkHealth()
+                            }
+                            if canRetireConfirmedPrefix() {
+                                try verifyJournal()
+                                try store.verifyPersistedDirectory()
+                                try retireObservedPrefix(prefix)
+                            }
+                            // A changed scope or a new minimization keeps the
+                            // original outer settlement/recovery path below.
+                        }
+                    }
                     throw StageSwitchError.superseded
                 }
                 catch let proof as MeasuredCornerHide {

@@ -23,18 +23,28 @@ struct OverviewWindowOrderTests {
         #expect(ranks[86] == 1) // Still uses the new full compositor order.
     }
 
-    @Test(arguments: ["newSameOwner", "missingOriginal", "reusedNumber", "duplicate", "unknownOwner"])
+    @Test(arguments: ["missingOriginal", "reusedNumber", "duplicate", "unknownOwner"])
     @MainActor func aChangedOwnerOrUnidentifiableSurfaceRequiresTheFullDirectory(_ change: String) {
         let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
         var rows = [row(86, pid: 41), row(156, pid: 41)]
         switch change {
-        case "newSameOwner": rows.append(row(157, pid: 41)) // Includes auxiliary/attached surfaces, not just ordinary rows.
         case "missingOriginal": rows.removeLast()
         case "reusedNumber": rows[0] = row(86, pid: 42)
         case "duplicate": rows.append(rows[0])
         default: rows.append([kCGWindowNumber as String: NSNumber(value: 99)])
         }
         #expect(!Reader.boundWindowRows(rows, originals: originals).complete)
+    }
+
+    @Test @MainActor func sameOwnerRawSurfacesArePreservedUntilTheExistingWorkWindowClassification() {
+        let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
+        let selected = Reader.boundWindowRows([row(86, pid: 41), row(156, pid: 41), row(157, pid: 41)], originals: originals)
+        #expect(selected.complete)
+        #expect(selected.rows.count == 3)
+        let retainedExtra = (selected.rows.last?[kCGWindowNumber as String] as? NSNumber)?.uint32Value
+        #expect(retainedExtra == 157)
+        // Raw coverage grants no private-read completeness: the new surface must
+        // still pass the same two-boundary classification as the full reader.
     }
 
     private func window(_ number: UInt32, frame: Rect, onscreen: Bool?) -> CGWindowMetadata {

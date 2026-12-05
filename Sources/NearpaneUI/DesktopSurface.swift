@@ -61,6 +61,28 @@ struct DesktopSurface: View {
         currentCardsPresented && WindowContentPreview.sessionAvailable()
     }
     private var canNavigate: Bool { navigationPresented && WindowContentPreview.sessionAvailable() }
+
+    // A visible card is required to accept a choice. Its later folding or a
+    // retained drawing cannot revoke that choice's original window authority.
+    func stageSelectionEnvironmentRejection(in originalFeed: CurrentDesktopWindows,
+        dispatchAvailable: Bool, sessionAvailable: @autoclosure () -> Bool,
+        stageAvailable: @autoclosure () -> Bool) -> String? {
+        guard enabled, host.isRunning else { return "hostUnavailable" }
+        guard !host.configuration.surfaceHidden else { return "surfaceHidden" }
+        guard host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.desktop && $0.enabled })
+        else { return "spacesDisabled" }
+        guard dispatchAvailable else { return "dispatchUnavailable" }
+        guard let displayID, display?.id == displayID else { return "displayChanged" }
+        guard display?.pointer?.windowPreviews?.currentDesktop === originalFeed else { return "feedChanged" }
+        guard stageAvailable(), !displayingAppleStages else { return "stageUnavailable" }
+        guard sessionAvailable() else { return "sessionUnavailable" }
+        return nil
+    }
+
+    private func stageSelectionRejection(in feed: CurrentDesktopWindows) -> String? {
+        stageSelectionEnvironmentRejection(in: feed, dispatchAvailable: navigation.dispatchAvailable,
+            sessionAvailable: WindowContentPreview.sessionAvailable(), stageAvailable: stageNavigationAvailable)
+    }
     @ViewState private var selectionIssue: String?
     private struct NameEdit {
         let group: StageGroupDirectory.Group
@@ -415,17 +437,17 @@ struct DesktopSurface: View {
                               outcome: { _ in selectionFeedback.finish(feedback) }) { token in
                 if let returned, try await feed.stageEngine.chooseReturnedSelection(returned,
                     selection: member == nil ? .group : .member, in: feed, selectionToken: token, current: {
-                        canNavigate && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
-                    }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                        (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
+                    }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
                     initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) }) { return }
                 try await feed.stageEngine.chooseHeld(held, member: member, in:feed, selectionToken: token, current:{
-                    canNavigate && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
+                    (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
                 }, inputChanged: {
-                    canNavigate && navigation.isCurrent(token) && input != NativeSelectionPermit.inputCounters()
+                    (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && input != NativeSelectionPermit.inputCounters()
                 }, renewInput: {
-                    guard canNavigate, navigation.isCurrent(token) else { return false }
+                    guard stageSelectionRejection(in: feed) == nil, navigation.isCurrent(token) else { return false }
                     input = NativeSelectionPermit.inputCounters(); return true
-                }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
                     initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) })
             }
         }
@@ -528,18 +550,18 @@ struct DesktopSurface: View {
                               outcome: { _ in selectionFeedback.finish(feedback) }) { token in
                 if try await feed.stageEngine.chooseReturnedSelection(captured, selection: intent, in: feed,
                     selectionToken: token, current: {
-                        canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
-                    }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                        (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
+                    }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
                     initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) }) { return }
                 guard let owned else { throw StageSwitchError.interrupted }
                 try await feed.stageEngine.chooseOwnedMember(owned, in: feed, selectionToken: token, current: {
-                    canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
+                    (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
                 }, inputChanged: {
-                    canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() != input
+                    (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() != input
                 }, renewInput: {
-                    guard canNavigate, navigation.isCurrent(token) else { return false }
+                    guard stageSelectionRejection(in: feed) == nil, navigation.isCurrent(token) else { return false }
                     input = NativeSelectionPermit.inputCounters(); return true
-                }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
                     initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) })
             }
             return
@@ -565,22 +587,37 @@ struct DesktopSurface: View {
                           outcome: { _ in selectionFeedback.finish(feedback) }) { token in
             if let returned, try await feed.stageEngine.chooseReturnedSelection(returned, selection: intent, in: feed,
                 selectionToken: token, current: {
-                    canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
-                }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                    (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
+                }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
                 initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) }) { return }
             let intended: StageGroupDirectory.Group
             if intent == .member, let refreshed = feed.stageEngine.takeRetiredFocusGroup(for: token, original: requested,
                 member: member, appearance: lifetime, in: feed) { intended = refreshed } else { intended = requested }
-            var prepared = false
-            @MainActor func rejection(ignoringInput: Bool = false) -> String? {
-                guard canNavigate else { return "navigationUnavailable" }
-                guard navigation.isCurrent(token) else { return "superseded" }
-                if prepared {
-                    guard feed.stillGroups(member, in: group, appearance: lifetime) else { return "preparedBindingChanged" }
-                } else if !feed.stillIntendsGroup(member, group: intended, appearance: lifetime) {
-                    return "originalGroupIntentChanged"
+            var prepared = false, reportedRejection = false
+            @MainActor func reject(_ reason: String, observedInput: [UInt32]? = nil) -> String {
+                if !reportedRejection {
+                    reportedRejection = true
+                    IndependentStageTrace.record("group-job-rejected", ["job": token.uuidString,
+                        "window": member.key.number, "reason": reason, "prepared": prepared,
+                        "display": displayID as Any? ?? NSNull(),
+                        "interactionVisible": display?.interactionVisible == true,
+                        "departingPictures": feed.departingPictures != nil,
+                        "expectedInput": input, "observedInput": observedInput as Any? ?? NSNull()])
                 }
-                guard ignoringInput || NativeSelectionPermit.inputCounters() == input else { return "newHardwareInput" }
+                return reason
+            }
+            @MainActor func rejection(ignoringInput: Bool = false) -> String? {
+                if let reason = stageSelectionRejection(in: feed) { return reject(reason) }
+                guard navigation.isCurrent(token) else { return reject("superseded") }
+                if prepared {
+                    guard feed.stillGroups(member, in: group, appearance: lifetime) else { return reject("preparedBindingChanged") }
+                } else if !feed.stillIntendsGroup(member, group: intended, appearance: lifetime) {
+                    return reject("originalGroupIntentChanged")
+                }
+                if !ignoringInput {
+                    let observedInput = NativeSelectionPermit.inputCounters()
+                    guard observedInput == input else { return reject("newHardwareInput", observedInput: observedInput) }
+                }
                 return nil
             }
             let valid: @MainActor () -> Bool = { rejection() == nil }
@@ -624,7 +661,7 @@ struct DesktopSurface: View {
                 renewInput: {
                     guard rejection(ignoringInput: true) == nil else { return false }
                     input = NativeSelectionPermit.inputCounters(); return true
-                }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil })
+                }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil })
             IndependentStageTrace.record("group-job-result", ["window": member.key.number, "handled": handled])
             guard handled else { throw StageSwitchError.unavailable }
         }

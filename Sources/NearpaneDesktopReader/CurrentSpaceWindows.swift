@@ -25,6 +25,41 @@ extension Reader {
         return ranks
     }
 
+    /// An otherwise eligible same-owner surface is excluded only by the full
+    /// reader's two-boundary proof of an allocated but unmapped, unplaced surface. Real
+    /// work windows, attachments and other hidden-Space windows remain extras.
+    static func confirmsBoundWindowRead(_ originals: [NativeSpaceWindow], first: List, second: List,
+        firstBoundary: SpaceBoundary?, lastBoundary: SpaceBoundary?,
+        firstActive: Set<UInt32>?, lastActive: Set<UInt32>?) -> Bool {
+        guard DesktopReadRequest.validBoundWindows(originals),
+              first.boundScopeComplete, second.boundScopeComplete else { return false }
+        func identities(_ list: List) -> [UInt32: NativeSpaceWindow]? {
+            var result = [UInt32: NativeSpaceWindow]()
+            for window in list.windows {
+                guard let birth = window.process.launchEpochMicroseconds, birth > 0,
+                      window.process.pid > 1, window.windowID > 0,
+                      result[window.windowID] == nil else { return nil }
+                result[window.windowID] = .init(pid: window.process.pid, birth: birth, number: window.windowID)
+            }
+            return result
+        }
+        guard let before = identities(first), let after = identities(second), before == after else { return false }
+        let required = Set(originals)
+        let closing = Dictionary(uniqueKeysWithValues: second.windows.map { ($0.windowID, $0) })
+        var excluded = Set<NativeSpaceWindow>()
+        for window in first.windows {
+            guard let identity = before[window.windowID], let last = closing[window.windowID] else { return false }
+            if required.contains(identity) { continue }
+            guard firstBoundary?.excludesUnplacedSurface(window.windowID, through: lastBoundary,
+                firstReportedOnscreen: window.isOnscreen, lastReportedOnscreen: last.isOnscreen,
+                firstOnscreen: first.observedOnscreen, lastOnscreen: second.observedOnscreen,
+                firstActive: firstActive, lastActive: lastActive,
+                firstOrdered: first.observedAcrossSpaces, lastOrdered: second.observedAcrossSpaces) == true else { return false }
+            excluded.insert(identity)
+        }
+        return Set(before.values).subtracting(excluded) == required && Set(after.values).subtracting(excluded) == required
+    }
+
     private static func logicalFrame(_ number: UInt32) -> Rect? {
         var result = CGRect.zero
         guard NPReadCatalogLogicalBounds(number, &result) == 1 else { return nil }
@@ -320,15 +355,6 @@ extension Reader {
         let stageAfter = StageManagerPreference.read()
         let stageManager = stageBefore == stageAfter ? stageAfter : nil
         let bound = request.boundWindows
-        let expectedBound = bound.map(Set.init)
-        func boundIdentity(_ list: List) -> Bool {
-            guard let expectedBound, list.boundScopeComplete else { return false }
-            let identities = list.windows.compactMap { window -> NativeSpaceWindow? in
-                guard let birth = window.process.launchEpochMicroseconds else { return nil }
-                return .init(pid: window.process.pid, birth: birth, number: window.windowID)
-            }
-            return identities.count == list.windows.count && Set(identities) == expectedBound
-        }
         var windows = [WindowObservation]()
         // Absence only proves emptiness when every eligible CG surface was accounted for.
         let hasBackground = inventory?.scopes.flatMap(\.records).contains { !$0.isCurrent && $0.ordinaryUUID != nil } == true
@@ -481,6 +507,16 @@ extension Reader {
                 displayID: display.id, bounds: local, membership: membership, confidence: .unknown, metadata: meta))
         }
         diagnostic?("snapshot-construction")
+        if let bound {
+            let declared = Set(bound)
+            // Extra work rows still make the two-list proof below incomplete.
+            // The private reply carries only its declared originals so the Host
+            // can fall back normally instead of tearing down a valid read channel.
+            windows.removeAll { row in
+                guard let m = row.metadata, let birth = m.launchMicroseconds else { return true }
+                return !declared.contains(.init(pid: m.pid, birth: birth, number: m.number))
+            }
+        }
         var result = DesktopSnapshot.observed(request, from: from, to: Date(), build: clock.operatingSystemVersionString,
             topology: topology.fingerprint, consistent: true, separateSpaces: topology.separateSpaces,
             displays: topology.displays, scopes: inventory?.scopes ?? [], windows: windows,
@@ -490,7 +526,9 @@ extension Reader {
                 catalogComplete: bound == nil && inventory != nil && complete))
         if let bound {
             result.native?.boundWindows = bound
-            result.native?.boundWindowReadComplete = inventory != nil && complete && boundIdentity(first) && boundIdentity(second)
+            result.native?.boundWindowReadComplete = inventory != nil && complete && Self.confirmsBoundWindowRead(bound,
+                first: first, second: second, firstBoundary: firstBoundary, lastBoundary: lastBoundary,
+                firstActive: activeBeforeRead, lastActive: activeAfterRead)
         }
         result.native?.catalogIssues = catalogIssues.isEmpty ? nil : catalogIssues
         result.native?.catalogIssueWindows = catalogIssueWindows.isEmpty ? nil : catalogIssueWindows

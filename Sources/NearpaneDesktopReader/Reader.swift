@@ -34,13 +34,16 @@ struct Reader {
             // An unidentifiable surface cannot be asserted to be unrelated.
             guard let pid, pid > 0, let number, number > 0 else { complete = false; continue }
             guard owners.contains(pid) || byNumber[number] != nil else { continue }
-            guard byNumber[number] == pid, seen.insert(number).inserted else {
+            guard (byNumber[number] == nil || byNumber[number] == pid), seen.insert(number).inserted else {
                 complete = false
                 continue
             }
+            // Keep additional same-owner surfaces for the full reader's existing
+            // classification. Raw AppKit menu/backing surfaces are not themselves
+            // new work windows, nor may they be discarded before that proof.
             selected.append(row)
         }
-        return (selected, complete && seen == Set(byNumber.keys))
+        return (selected, complete && Set(byNumber.keys).isSubset(of: seen))
     }
 
     private func incarnation(_ pid: Int32) -> ProcessIdentity {
@@ -146,8 +149,8 @@ struct Reader {
         }
         if let bound = request.boundWindows {
             // Keep the real public/Space-number census above. Only the original
-            // owners are classified or queried below. A new same-owner surface
-            // is a full-read fallback, never an ignored candidate or attachment.
+            // owners are classified or queried below. The final two-boundary
+            // identity proof still rejects any additional work window or attachment.
             let selected = Self.boundWindowRows(list, originals: bound)
             list = selected.rows
             result.boundScopeComplete = selected.complete

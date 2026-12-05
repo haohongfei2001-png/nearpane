@@ -468,6 +468,50 @@ import NearpaneOrdinaryWindowRuntime
         return true
     }
 
+    func minimizationObserverReadContext(for failed: DesktopSnapshot,
+        navigation: NativeSidebarNavigation) -> CurrentDesktopWindows.IdleObserverReadContext? {
+        guard failed.native?.catalogComplete == false,
+              let idle = navigation.idleGeneration, idleNoticeWait == nil,
+              let engine, let session = engine.session, let witness, let granted,
+              minimizations.count == 1, let pending = minimizations.values.first,
+              pending.confirmed, pending.retirementCommand == nil, pending.finalRead == nil,
+              let metadata = witness.minimizationMetadataWaitingForObserver(pending.intent, owner: session.owner)
+        else { return nil }
+        let token = revision, navigationEpoch = navigation.ownershipEpoch, owner = session.owner
+        func sameOwner() -> Bool {
+            self.revision == token && self.engine === engine && engine.session === session &&
+                session.owner == owner && self.witness === witness && self.granted == granted
+        }
+        func current() -> Bool {
+            !Task.isCancelled && sameOwner() && navigation.idleGeneration == idle &&
+                navigation.ownershipEpoch == navigationEpoch && self.idleNoticeWait == nil &&
+                self.minimizeTask != nil && self.heldRefresh == nil && self.minimizations.count == 1 &&
+                !session.isFrozen && !session.backendFailed && session.hasActiveSpacesChannel &&
+                !engine.coordinator.requiresRecovery && engine.coordinator.retainedOwner == owner &&
+                granted.scope == witness.scope && granted.evidence == owner.evidence &&
+                !self.releasing && !self.recoveryRequested && !self.terminationOwnsLane && !self.unreadableLedger &&
+                !self.wallpaperPaused && self.releaseInput == nil && self.heldSuccessor == nil &&
+                self.coldReturnTask == nil && !self.coldReturnPending && !self.resumeEnqueued &&
+                self.minimizationIsCurrent(pending.intent, owner: owner) &&
+                witness.minimizationMetadataWaitingForObserver(pending.intent, owner: owner) == metadata
+        }
+        func eligible(_ snapshot: DesktopSnapshot) -> Bool {
+            current() && witness.retainsEnvironmentDuringIncompleteCatalog(snapshot,
+                owner: owner, minimization: pending.intent)
+        }
+        guard eligible(failed) else { return nil }
+        return .init(current: current, sameOwner: sameOwner, eligible: eligible, accepts: { first, fresh in
+            eligible(first) && fresh.sessionID == first.sessionID && fresh.displays == first.displays &&
+                fresh.scopes == first.scopes && fresh.separateSpaces == first.separateSpaces &&
+                fresh.topologyFingerprint == first.topologyFingerprint &&
+                witness.holdsMinimizationEnvironment(fresh, intent: pending.intent, owner: owner) && current()
+        }, revoke: { [weak self] in
+            guard let self, sameOwner() else { return false }
+            self.systemTakesOver(source: "unconfirmed-minimization-directory")
+            return true
+        })
+    }
+
     func idleObserverReadContext(navigation: NativeSidebarNavigation) -> CurrentDesktopWindows.IdleObserverReadContext? {
         guard idleNoticeWait == nil, let idle = navigation.idleGeneration, let engine, let session = engine.session,
               let witness, let granted, session.owner.backend == .spaces else { return nil }

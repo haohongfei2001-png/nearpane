@@ -823,13 +823,26 @@ import NearpaneOrdinaryWindowRuntime
         let snapshot: DesktopSnapshot
     }
 
+    /// Only the original no-write minimization read can wait for its admitted
+    /// observer. This is not a ready metadata scope or a window-write permit.
+    func minimizationMetadataWaitingForObserver(_ intent: StageWindowMinimization,
+        owner: StageEngineOwner) -> StageMetadataReadScope? {
+        guard activeDirectoryReads == 0, metadataScopes.count == 1,
+              let metadata = metadataScopes.first, metadata.key.purpose == .witness, metadata.value == owner,
+              feed?.isMetadataReadScopeWaitingForObserver(metadata.key) == true,
+              bindings[intent.window]?.lifetime == intent.lifetime,
+              minimizationContextCurrent(intent, owner) else { return nil }
+        return metadata.key
+    }
+
     func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, owner: StageEngineOwner,
-                                                   verifying: Bool = false) -> Bool {
+        verifying: Bool = false, minimization: StageWindowMinimization? = nil) -> Bool {
         let idleRead = verifying && activeDirectoryReads == 1 && metadataScopes.count == 1 &&
             metadataScopes.allSatisfy { $0.key.purpose == .witness && $0.value == owner &&
                 feed?.hasMetadataReadScope($0.key) == true }
+        let minimizationWait = minimization.flatMap { minimizationMetadataWaitingForObserver($0, owner: owner) } != nil
         guard owner.backend == .spaces, self.owner == .spaces, owner.generation == generation,
-              releaseInput == nil, (metadataScopes.isEmpty && activeDirectoryReads == 0) || idleRead,
+              releaseInput == nil, (metadataScopes.isEmpty && activeDirectoryReads == 0) || idleRead || minimizationWait,
               pendingDeparture == nil,
               let previous = lastSnapshot, let sample = lastSample,
               sample.generation == generation, sample.scope == scope, sample.sequence == sequence,
@@ -837,6 +850,15 @@ import NearpaneOrdinaryWindowRuntime
               sample.nativeID == UInt64(home.record), home.uuid == scope.nativeSpace,
               previous.sessionID == session, previous.topologyFingerprint == topology,
               previous.displays == acceptedDisplays, previous.separateSpaces == acceptedSeparateSpaces else { return false }
+        if minimization != nil {
+            let originals = Set(bindings.keys).union(authorizedLifetimes.keys).union(claims.keys)
+            let numbers = Set(originals.map(\.number))
+            guard minimizationWait,
+                  snapshot.native?.catalogIssueWindows?.contains(where: { numbers.contains($0.number) }) != true,
+                  (try? Self.scopedRoster(snapshot.windows, on: display, current: home.record,
+                    authorized: Set(authorizedLifetimes.keys), retained: Set(bindings.keys),
+                    claimed: Set(claims.keys), role: { _ in true })) != nil else { return false }
+        }
         return Self.retainsEnvironmentDuringIncompleteCatalog(snapshot, after: previous, scope: scope,
             permissionsAvailable: AXIsProcessTrusted() && WindowContentPreview.sessionAvailable() &&
                 !StageManagerPreference.ownsWindowDispatch, retained: Set(bindings.keys))
