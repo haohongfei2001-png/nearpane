@@ -180,6 +180,8 @@ def main():
     parser.add_argument("phase", choices=("check", "measure"))
     parser.add_argument("--scenario", choices=("mixedSelection", "rapidTakeover"), default="mixedSelection",
                         help="Both run only the exact engineering acceptance copy on the enrolled desktops")
+    parser.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
+                        help="Use the existing runtime trace policy; external window and feedback observations remain enabled")
     parser.add_argument("--operator-desktops", type=Path, required=True)
     parser.add_argument("--observer", type=Path, required=True)
     parser.add_argument("--donor", type=Path, required=True)
@@ -204,7 +206,7 @@ def main():
         raise ValueError("freshCanonicalMacOutputRequired")
     baseline = verified(args.operator_desktops, args.observer)
     prior_mixed_returns(args.operator_desktops)
-    describe = {"scenario": args.scenario, "donor": donor, "expectedEngineeringAcceptance": expected, "archiveSHA256": archive.parent.name, "observer": baseline["subject"],
+    describe = {"scenario": args.scenario, "tracePolicy": args.trace_policy, "donor": donor, "expectedEngineeringAcceptance": expected, "archiveSHA256": archive.parent.name, "observer": baseline["subject"],
                 "measurement": "engineeringAcceptanceCopy", "sameSignedReleaseHostTested": False, "qualificationGranted": False}
     if args.phase == "check":
         print(json.dumps(describe, ensure_ascii=False))
@@ -219,7 +221,8 @@ def main():
         trial = OperatorMeasurement(args.operator_desktops, args.observer, args.output, donor, args.revision, expected, args.scenario)
         args.output.parent.mkdir(mode=0o700, parents=True, exist_ok=False)
         result = runtime_checks(args.output, dict(os.environ, NEARPANE_R4_FEEDBACK_FRAMES="1"), archive, args.donor, 3,
-                                args.revision, host_sampling=False, product_scenario=args.scenario, operator_workspace=trial)
+                                args.revision, host_sampling=False, product_scenario=args.scenario, operator_workspace=trial,
+                                trace_policy=args.trace_policy)
         trial.finish(result)
         print(result["R4ProductPath"])
         if result["R4ProductPath"] != ("RAPID_TAKEOVER_OBSERVED" if args.scenario == "rapidTakeover" else "MIXED_SELECTION_COMPLETE"):
