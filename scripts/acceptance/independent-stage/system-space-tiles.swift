@@ -11,30 +11,124 @@ struct CIRecord: Codable, Equatable {
 }
 struct CISnapshot: Codable {
     let display: String, current: UInt64, records: [CIRecord], rawInventoryJSON: String
+    let protectedTopologyJSON: String?
+    @MainActor private static var binding: (display: UUID, home: UInt64, homeUUID: UUID, topology: String)?
     var active: CIRecord? { records.first { $0.id == current } }
     func sameScope(_ other: Self) -> Bool {
-        display == other.display && current == other.current && records == other.records
+        display == other.display && current == other.current && records == other.records &&
+            protectedTopologyJSON == other.protectedTopologyJSON
+    }
+    @MainActor static func bind(home: UInt64, display: UUID?) throws -> UUID {
+        guard binding == nil, home > 0 else { throw Refusal("originalDisplayAlreadyBound") }
+        let snapshot = try scopedDisplay(home: home, display: display)
+        guard let text = snapshot.row["Display Identifier"] as? String, let id = UUID(uuidString: text),
+              let rows = snapshot.row["Spaces"] as? [[String: Any]], let record = rows.first(where: { $0["id64"] as? UInt64 == home }),
+              let homeUUID = (record["uuid"] as? String).flatMap(UUID.init(uuidString:)) else {
+            throw Refusal("originalDisplayTopologyUnavailable")
+        }
+        binding = (id, home, homeUUID, snapshot.topology)
+        return id
+    }
+    @MainActor static func unbind() { binding = nil }
+    @MainActor static func catalogRow() throws -> [String: Any] { try scopedDisplay().row }
+    @MainActor static func protectedDisplay(for snapshot: Self) throws -> CGDirectDisplayID? {
+        guard let binding else { return nil }
+        guard UUID(uuidString: snapshot.display) == binding.display, snapshot.protectedTopologyJSON == binding.topology,
+              try scopedDisplay().topology == binding.topology else { throw Refusal("protectedDisplayTopologyChanged") }
+        let ids = NSScreen.screens.compactMap { screen -> CGDirectDisplayID? in
+            guard let id = screen.deviceDescription[.init("NSScreenNumber")] as? UInt32,
+                  let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(),
+                  UUID(uuidString: CFUUIDCreateString(nil, uuid) as String) == binding.display else { return nil }
+            return id
+        }
+        guard ids.count == 1 else { throw Refusal("originalPhysicalDisplayUnavailable") }
+        return ids[0]
+    }
+    @MainActor private static func scopedDisplay(home: UInt64? = nil, display expected: UUID? = nil) throws
+        -> (inventory: [[String: Any]], row: [String: Any], topology: String) {
+        guard NPReadOnlySpacesOpen() == 1, let raw = NPReadInventory() as? [[String: Any]], !raw.isEmpty else {
+            throw Refusal("rawDisplayInventoryUnavailable")
+        }
+        let liveScreens = NSScreen.screens
+        let physical = liveScreens.compactMap { screen -> [String: Any]? in
+            guard let number = screen.deviceDescription[.init("NSScreenNumber")] as? UInt32,
+                  let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue() else { return nil }
+            let box = CGDisplayBounds(number), scale = screen.backingScaleFactor, rotation = CGDisplayRotation(number)
+            guard [box.minX, box.minY, box.width, box.height].allSatisfy(\.isFinite),
+                  box.width > 0, box.height > 0, scale.isFinite, scale > 0, rotation.isFinite else { return nil }
+            return ["display": CFUUIDCreateString(nil, uuid) as String, "bounds": [box.minX, box.minY, box.width, box.height],
+                    "scale": scale, "rotation": rotation]
+        }.sorted { ($0["display"] as! String) < ($1["display"] as! String) }
+        let displayIDs = raw.compactMap { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) }
+        let screenIDs = physical.compactMap { ($0["display"] as? String).flatMap(UUID.init(uuidString:)) }
+        guard physical.count == liveScreens.count, displayIDs.count == raw.count,
+              Set(displayIDs).count == displayIDs.count, Set(screenIDs).count == screenIDs.count,
+              Set(displayIDs) == Set(screenIDs) else { throw Refusal("originalPhysicalDisplaysUnavailable") }
+        let selected = raw.filter { row in
+            if let home {
+                return (row["Spaces"] as? [[String: Any]])?.filter {
+                    $0["id64"] as? UInt64 == home && $0["type"] as? Int == 0
+                }.count == 1
+            }
+            if let bound = binding?.display { return (row["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == bound }
+            return raw.count == 1 // The disposable CI workspace has no operator-bound home.
+        }
+        guard selected.count == 1, let row = selected.first,
+              let display = row["Display Identifier"] as? String, let displayUUID = UUID(uuidString: display),
+              expected == nil || expected == displayUUID, binding == nil || binding?.display == displayUUID,
+              let current = row["Current Space"] as? [String: Any], let id = current["id64"] as? UInt64, id > 0,
+              let rows = row["Spaces"] as? [[String: Any]], !rows.isEmpty,
+              rows.allSatisfy({ ($0["id64"] as? UInt64).map { $0 > 0 } == true && ($0["type"] as? Int).map { $0 >= 0 } == true }),
+              Set(rows.compactMap { $0["id64"] as? UInt64 }).count == rows.count,
+              let record = rows.first(where: { $0["id64"] as? UInt64 == id }),
+              current["type"] == nil || current["type"] as? Int == record["type"] as? Int,
+              current["uuid"] == nil || (current["uuid"] as? String).map({ $0 == record["uuid"] as? String }) == true,
+              binding.map({ original in rows.contains { item in
+                  item["id64"] as? UInt64 == original.home && item["type"] as? Int == 0 &&
+                      (item["uuid"] as? String).flatMap(UUID.init(uuidString:)) == original.homeUUID
+              } }) != false else {
+            throw Refusal("originalDisplayAndHomeUnavailable")
+        }
+        let others = raw.filter { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) != displayUUID }.compactMap { row -> [String: Any]? in
+            guard let id = row["Display Identifier"] as? String, let current = row["Current Space"] as? [String: Any],
+                  let active = current["id64"] as? UInt64, active > 0,
+                  let spaces = row["Spaces"] as? [[String: Any]], !spaces.isEmpty,
+                  spaces.allSatisfy({ ($0["id64"] as? UInt64).map { $0 > 0 } == true &&
+                      ($0["type"] as? Int).map { $0 >= 0 } == true }),
+                  Set(spaces.compactMap { $0["id64"] as? UInt64 }).count == spaces.count,
+                  let record = spaces.first(where: { $0["id64"] as? UInt64 == active }),
+                  current["type"] == nil || current["type"] as? Int == record["type"] as? Int,
+                  current["uuid"] == nil || (current["uuid"] as? String).map({ $0 == record["uuid"] as? String }) == true else { return nil }
+            return ["display": id, "current": current.filter { ["id64", "uuid", "type"].contains($0.key) },
+                    "spaces": spaces.map { $0.filter { ["id64", "uuid", "type"].contains($0.key) } }]
+        }.sorted { ($0["display"] as! String) < ($1["display"] as! String) }
+        guard others.count == raw.count - 1 else { throw Refusal("otherDisplayTopologyUnavailable") }
+        let topology = String(decoding: try JSONSerialization.data(withJSONObject: ["screens": physical, "otherDisplays": others],
+                                                                   options: [.sortedKeys]), as: UTF8.self)
+        guard binding == nil || binding?.topology == topology else { throw Refusal("protectedDisplayTopologyChanged") }
+        return (raw, row, topology)
     }
     @MainActor static func read() throws -> Self {
-        guard NPReadOnlySpacesOpen() == 1, let raw = NPReadInventory() as? [[String: Any]], raw.count == 1,
-              let display = raw[0]["Display Identifier"] as? String, UUID(uuidString: display) != nil,
-              let current = raw[0]["Current Space"] as? [String: Any], let id = current["id64"] as? UInt64,
-              let rows = raw[0]["Spaces"] as? [[String: Any]], !rows.isEmpty, rows.count <= 32,
-              NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
-              let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32,
-              let screenUUID = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue(),
-              UUID(uuidString: CFUUIDCreateString(nil, screenUUID) as String) == UUID(uuidString: display)
-        else { throw Refusal("singleDisplayRawInventoryUnavailable") }
+        let scope = try scopedDisplay()
+        guard let display = scope.row["Display Identifier"] as? String,
+              let current = scope.row["Current Space"] as? [String: Any], let id = current["id64"] as? UInt64,
+              let rows = scope.row["Spaces"] as? [[String: Any]], rows.count <= 32 else {
+            throw Refusal("rawSpaceRecordShapeUnavailable")
+        }
         let records = try rows.map { row -> CIRecord in
             guard let number = row["id64"] as? UInt64, number > 0, let kind = row["type"] as? Int,
                   let uuid = row["uuid"] as? String else { throw Refusal("rawSpaceRecordShapeUnavailable") }
             return .init(id: number, type: kind, uuid: uuid)
         }
         guard Set(records.map(\.id)).count == records.count,
-              let active = records.first(where: { $0.id == id }), current["type"] as? Int == active.type,
-              current["uuid"] as? String == active.uuid else { throw Refusal("currentRecordDisagreesWithRawInventory") }
-        let data = try JSONSerialization.data(withJSONObject: raw, options: [.sortedKeys])
-        return .init(display: display, current: id, records: records, rawInventoryJSON: String(decoding: data, as: UTF8.self))
+              let active = records.first(where: { $0.id == id }),
+              current["type"] == nil || current["type"] as? Int == active.type,
+              current["uuid"] == nil || current["uuid"] as? String == active.uuid else {
+            throw Refusal("currentRecordDisagreesWithRawInventory")
+        }
+        let data = try JSONSerialization.data(withJSONObject: scope.inventory, options: [.sortedKeys])
+        return .init(display: display, current: id, records: records, rawInventoryJSON: String(decoding: data, as: UTF8.self),
+                     protectedTopologyJSON: scope.topology)
     }
 }
 private func controlFrame(_ element: AXUIElement) -> CGRect? {
@@ -67,9 +161,10 @@ func controlHit(_ point: CGPoint, tile: AXUIElement, owner: pid_t, body: Bool) -
 }
 struct CITiles {
     let bar: SecondarySpacesBar, elements: [AXUIElement], frame: CGRect
-    init(_ snapshot: CISnapshot) throws {
+    @MainActor init(_ snapshot: CISnapshot) throws {
+        let protectedDisplay = try CISnapshot.protectedDisplay(for: snapshot)
         guard let display = UUID(uuidString: snapshot.display),
-              let bar = try secondarySpacesBar(display, currentDisplay: true),
+              let bar = try secondarySpacesBar(display, currentDisplay: true, protectedDisplay: protectedDisplay),
               let list = try children(bar.spaces, named: "mc.spaces.list").only,
               let items = attr(list, kAXChildrenAttribute) as? [AXUIElement], items.count == snapshot.records.count,
               let frame = controlFrame(list), CGDisplayBounds(bar.side).contains(frame), Set(items).count == items.count,

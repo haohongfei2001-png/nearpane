@@ -341,18 +341,18 @@ def disposable_mode(scenario):
 def validate_scenario(config,plan,observer,initial_hid):
     scenario = config["productScenario"]
     rapid = scenario == "rapidTakeover"
-    fields = {"schema","nonce","purpose","productScenario","iterations","profile","output","fixtures","r4Controller","systemHelper"}
-    if rapid:
-        fields.add("operatorRapid")
+    fields = {"schema","nonce","purpose","productScenario","iterations","profile","output","fixtures","r4Controller","systemHelper","operatorRapid"}
     require(set(config) == fields and type(config["schema"]) is int and config["schema"] == 1
             and type(config["iterations"]) is int and config["iterations"] == 10 and config["purpose"] in PHASES
             and (scenario == "full" or config["purpose"] == "product" and scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarPairGeometry","sidebarOverlapGeometry",*PRESSURE)),
             "unexpected product scenario or configuration fields")
+    expected = {"nonce":config["nonce"],"home":plan["cohort"]["home"],"pair":plan["cohort"]["pair"],
+                "display":plan["opening"]["display"],"input":list(initial_hid),
+                "protectedTopology":plan["opening"]["protectedTopology"]}
+    require(config["operatorRapid"] == expected and all(type(c) is int for c in config["operatorRapid"]["input"]),
+            "configuration changed the original operator display binding")
     if rapid:
-        expected = {"nonce":config["nonce"],"home":plan["cohort"]["home"],"pair":plan["cohort"]["pair"],
-                    "display":plan["opening"]["display"],"input":list(initial_hid)}
-        require(config["operatorRapid"] == expected and all(type(c) is int for c in config["operatorRapid"]["input"])
-                and tuple(initial_hid) == hardware(), "rapid configuration changed the operator binding")
+        require(tuple(initial_hid) == hardware(), "rapid configuration changed the operator input")
         neighbor = plan["cohort"]["neighbor"]
         twice(lambda:snapshot(observer,[neighbor]),lambda r:r["stageManagerPreference"] == 0 and empty_pair(r,plan["opening"],[neighbor]))
 
@@ -580,9 +580,9 @@ def run(args):
         config = {"schema":1,"nonce":nonce,"purpose":"product","productScenario":"physicalGestures" if native else args.scenario,"iterations":10,
                   "profile":str(profile),"fixtures":[],"r4Controller":str(tools["Controller"]["binary"]),
                   "systemHelper":str(tools["SplitViewHelper"]["binary"])}
-        if args.scenario == "rapidTakeover":
-            config["operatorRapid"] = {"nonce":nonce,"home":home,"pair":plan["cohort"]["pair"],
-                                       "display":plan["opening"]["display"],"input":list(hid)}
+        config["operatorRapid"] = {"nonce":nonce,"home":home,"pair":plan["cohort"]["pair"],
+                                   "display":plan["opening"]["display"],"input":list(hid),
+                                   "protectedTopology":plan["opening"]["protectedTopology"]}
         measurement = args.scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling")
         gesture = args.scenario == "physicalGestures"
         pressure = args.scenario in PRESSURE

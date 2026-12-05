@@ -173,11 +173,10 @@ private struct Catalog {
     let kinds: [UInt64: Int]
     let displayUUID: UUID?
     let ordinaryUUID: UUID?
-    static func read() -> Self? {
-        guard let displays = NPReadInventory() as? [Object], displays.count == 1,
-              let current = displays[0]["Current Space"] as? Object,
+    @MainActor static func read() -> Self? {
+        guard let display = try? CISnapshot.catalogRow(), let current = display["Current Space"] as? Object,
               let currentID = current["id64"] as? UInt64,
-              let spaces = displays[0]["Spaces"] as? [Object], !spaces.isEmpty else { return nil }
+              let spaces = display["Spaces"] as? [Object], !spaces.isEmpty else { return nil }
         var kinds = [UInt64: Int]()
         for space in spaces {
             guard let id = space["id64"] as? UInt64, id > 0,
@@ -187,7 +186,7 @@ private struct Catalog {
         guard kinds[currentID] != nil else { return nil }
         let row = spaces.first { $0["id64"] as? UInt64 == currentID }
         return .init(current: currentID, kinds: kinds,
-                     displayUUID: (displays[0]["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)),
+                     displayUUID: (display["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)),
                      ordinaryUUID: WallpaperInputProbe.ordinaryDesktopUUID(current: current, record: row))
     }
 }
@@ -242,7 +241,7 @@ private func liveFrame(_ r: SplitRequest, index: Int) -> CGRect? {
 // Capture the exact foreign receivers while the OS is choosing the other half.
 // Keep the observations on stderr so the Host can read the single action receipt
 // without filling its result pipe, even on a long catalogue.
-private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXUIElement, stage: String) {
+@MainActor private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXUIElement, stage: String) {
     let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
     let catalog = Catalog.read()
     var facts: Object = ["event": "splitTileBoundary", "stage": stage, "uptime": ProcessInfo.processInfo.systemUptime,
@@ -514,7 +513,7 @@ private final class OriginalPanelObservation: @unchecked Sendable {
         return json as? Object
     }
 
-    init?(_ r: SplitRequest, display: CGDirectDisplayID) {
+    @MainActor init?(_ r: SplitRequest, display: CGDirectDisplayID) {
         guard let uuid = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
               let displayUUID = UUID(uuidString: CFUUIDCreateString(nil, uuid) as String),
               let executable = processPath(getppid()), let born = OverviewProcess.kernelBirth(getppid()) else { return nil }
@@ -623,9 +622,20 @@ private final class OriginalPanelObservation: @unchecked Sendable {
     guard ["tile", "pair", "cancelPicker", "visitOriginalSplitSibling", "wallpaperEnter", "wallpaperReturn"].contains(r.operation), r.numbers.count == 2,
           r.numbers.allSatisfy({ $0 > 0 }), Set(r.numbers).count == 2, r.home > 0 else { return blocked("invalidRequest") }
     guard nativeContext(), NPReadOnlySpacesOpen() == 1, fixtureIsCurrent(r) else { return blocked("nativeContextOrFixtureIdentityUnavailable") }
-    guard NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
+    guard let targetDisplay = try? CISnapshot.bind(home: r.home, display: r.originalTile?.display) else {
+        return blocked("originalDisplayHomeUnavailable")
+    }
+    defer { CISnapshot.unbind() }
+    let screens = NSScreen.screens.filter { screen in
+        guard let id = screen.deviceDescription[.init("NSScreenNumber")] as? UInt32,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return false }
+        return UUID(uuidString: CFUUIDCreateString(nil, uuid) as String) == targetDisplay
+    }
+    guard screens.count == 1, let screen = screens.first,
           let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32,
-          let catalog = Catalog.read(), catalog.kinds[r.home] == 0 else { return blocked("singleDisplayOriginalHomeUnavailable") }
+          let catalog = Catalog.read(), catalog.displayUUID == targetDisplay, catalog.kinds[r.home] == 0 else {
+        return blocked("originalDisplayHomeUnavailable")
+    }
     let panelObservation = OriginalPanelObservation(r, display: display)
     panelObservation?.start()
     defer { panelObservation?.finish() }
@@ -636,7 +646,8 @@ private final class OriginalPanelObservation: @unchecked Sendable {
     guard let source = window(r, index: 0, root: root) else { return blocked("originalSourceAXWindowUnavailable") }
     if r.operation == "visitOriginalSplitSibling" { return await visitOriginalSplitSibling(r, root: root, source: source, screen: screenFrame, initial: result) }
     func beforeInput() -> Bool {
-        nativeContext() && fixtureIsCurrent(r) && inputCounters() == counters && NSEvent.pressedMouseButtons == 0
+        nativeContext() && fixtureIsCurrent(r) && inputCounters() == counters && NSEvent.pressedMouseButtons == 0 &&
+            Catalog.read()?.displayUUID == targetDisplay
     }
     if r.operation == "wallpaperEnter" || r.operation == "wallpaperReturn" {
         guard let marker = r.marker, marker > 0, CGPreflightPostEventAccess(),
@@ -659,9 +670,7 @@ private final class OriginalPanelObservation: @unchecked Sendable {
             "screenFrame": numericRect(screenFrame), "inputCounters": counters] as Object
         var checks = [Object]()
         func sameDesktop(_ current: Catalog?) -> Bool {
-            let screens = NSScreen.screens
-            return screens.count == 1 && screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 == display &&
-                current?.displayUUID == displayUUID && current?.current == r.home && current?.ordinaryUUID == homeUUID &&
+            return current?.displayUUID == displayUUID && current?.current == r.home && current?.ordinaryUUID == homeUUID &&
                 CGDisplayBounds(display) == screenFrame
         }
         func matches(_ phase: String, hover: Bool) -> Bool {
@@ -972,8 +981,7 @@ private final class OriginalPanelObservation: @unchecked Sendable {
             guard tile.began.isFinite, tile.began <= ProcessInfo.processInfo.systemUptime,
                   tile.nonce == r.nonce, tile.fixturePID == r.fixturePID, tile.fixtureBirth == r.fixtureBirth,
                   tile.numbers == r.numbers, tile.home == r.home, tile.input == counters,
-                  r.nativeSpace == split, beforeInput(), NSScreen.screens.count == 1,
-                  NSScreen.screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 == display,
+                  r.nativeSpace == split, beforeInput(),
                   CGDisplayBounds(display) == screenFrame,
                   let fresh = Catalog.read(), fresh.current == r.home, fresh.kinds[r.home] == 0,
                   fresh.displayUUID == tile.display, fresh.ordinaryUUID == tile.homeUUID, fresh.kinds[split] == 4,
@@ -1015,7 +1023,7 @@ private final class OriginalPanelObservation: @unchecked Sendable {
             let now=ProcessInfo.processInfo.systemUptime
             guard tile.nonce==r.nonce, tile.fixturePID==r.fixturePID, tile.fixtureBirth==r.fixtureBirth,
                   tile.numbers==r.numbers, tile.home==r.home, tile.input==counters, (0...12).contains(now-tile.began),
-                  beforeInput(), NSScreen.screens.count==1, CGDisplayBounds(display)==screenFrame,
+                  beforeInput(), CGDisplayBounds(display)==screenFrame,
                   let fresh=Catalog.read(), fresh.current==r.home, fresh.ordinaryUUID==tile.homeUUID,
                   fresh.displayUUID==tile.display, fresh.kinds[split]==4, originalSourceSplit()==split,
                   (NPReadWindowSpacesIncludingHidden(r.numbers[0]) as? [UInt64])==sourceSpaces,

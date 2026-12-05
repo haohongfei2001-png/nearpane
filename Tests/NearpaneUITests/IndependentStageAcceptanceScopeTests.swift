@@ -60,7 +60,12 @@ struct IndependentStageAcceptanceScopeTests {
         for inventory in [[a, b], [b, a]] {
             #expect(IndependentStageAcceptance.fixtureScope(home: 4, inventory: inventory) == first)
             #expect(IndependentStageAcceptance.fixtureScope(home: 8705, inventory: inventory) == second)
+            #expect(IndependentStageAcceptance.originalOrdinaryHome(inventory, scope: second, home: 8705))
+            #expect(IndependentStageAcceptance.splitDesktop(inventory, display: second.display) == IndependentStageAcceptance.SplitDesktop(id: 8705, kind: 0))
         }
+        #expect(IndependentStageAcceptance.displayRow([a, b, b], display: second.display) == nil)
+        #expect(!IndependentStageAcceptance.originalOrdinaryHome([a, b, b], scope: second, home: 8705))
+        #expect(IndependentStageAcceptance.splitDesktop([a, b, b], display: second.display) == nil)
     }
 
     @MainActor @Test func ambiguousNonordinaryOrChangedHomeCannotAuthorizeTheFixture() {
@@ -73,6 +78,58 @@ struct IndependentStageAcceptanceScopeTests {
         var changed = a
         changed["Current Space"] = ["id64": UInt64(4), "type": 0, "uuid": UUID().uuidString]
         #expect(IndependentStageAcceptance.fixtureScope(home: 4, inventory: [changed, b]) == nil)
+    }
+
+    @MainActor @Test func selectedDisplayAllowsItsNativeTransitionAndProtectsEveryOtherDisplay() throws {
+        var a = row(first, home: 4)
+        let b = row(second, home: 8705)
+        var roster = a["Spaces"] as! [[String: Any]]
+        roster[1]["type"] = 4
+        a["Spaces"] = roster
+        let screens: [[String: Any]] = [
+            ["display": first.display.uuidString, "bounds": [0.0, 0.0, 1920.0, 1080.0], "scale": 2.0, "rotation": 0.0],
+            ["display": second.display.uuidString, "bounds": [1920.0, -200.0, 800.0, 1280.0], "scale": 1.0, "rotation": 90.0],
+        ]
+        func topology(_ inventory: [[String: Any]], _ geometry: [[String: Any]]) -> IndependentStageAcceptance.DisplayTopology? {
+            IndependentStageAcceptance.displayTopology(display: second.display, inventory: inventory, screens: geometry)
+        }
+        let original = try #require(topology([a, b], screens))
+        #expect(topology([b, a], Array(screens.reversed())) == original)
+        var target = b
+        let native: [String: Any] = ["id64": UInt64(9000), "type": 4, "uuid": UUID().uuidString]
+        target["Spaces"] = (b["Spaces"] as! [[String: Any]]) + [native]
+        target["Current Space"] = ["id64": UInt64(9000)]
+        #expect(topology([a, target], screens) == original)
+        #expect(IndependentStageAcceptance.splitDesktop([a, target], display: second.display) == IndependentStageAcceptance.SplitDesktop(id: 9000, kind: 4))
+
+        var other = a
+        other["Current Space"] = roster[1]
+        #expect(topology([other, b], screens) != original)
+        other["Current Space"] = ["id64": UInt64(104)]
+        #expect(topology([other, b], screens) != nil) // Native headers may omit type/UUID; the unique roster supplies them.
+        #expect(topology([other, b], screens) != original)
+        other["Current Space"] = ["id64": UInt64(104), "type": 0]
+        #expect(topology([other, b], screens) == nil)
+        other["Current Space"] = ["id64": UInt64(105)]
+        #expect(topology([other, b], screens) == nil)
+        other = a
+        other["Spaces"] = Array(roster.reversed())
+        #expect(topology([other, b], screens) != original)
+        other["Spaces"] = roster + [native]
+        #expect(topology([other, b], screens) != original)
+        other["Spaces"] = roster + [roster[0]]
+        #expect(topology([other, b], screens) == nil)
+        let edits: [[String: Any]] = [["bounds": [0.0, 0.0, 1200.0, 800.0]], ["scale": 1.5], ["rotation": 180.0]]
+        for index in screens.indices {
+            for edit in edits {
+                var changed = screens
+                changed[index].merge(edit) { _, new in new }
+                #expect(topology([a, b], changed) != original)
+            }
+        }
+        #expect(topology([a, a, b], screens) == nil)
+        #expect(topology([a, b], [screens[0]]) == nil)
+        #expect(topology([a, b], [screens[0], screens[0]]) == nil)
     }
 
     @MainActor private func target() -> IndependentStageAcceptance.Target {

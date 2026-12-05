@@ -116,14 +116,19 @@ private func desktop(home: UInt64? = nil) -> Row? {
 // A third-party ordinary surface would make this an uncontrolled user desktop.
 // Preserve the exact visibility rejection without collecting window titles or content.
 private func ordinaryCohort(_ members: Set<UInt32>, host: pid_t) -> [Row]? {
-    guard let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row] else { return nil }
+    guard let selected = selectedBounds(),
+          let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row] else { return nil }
     var extra = [Row]()
     for row in rows {
         guard let layer = row[kCGWindowLayer as String] as? Int, let number = row[kCGWindowNumber as String] as? UInt32 else { return nil }
         guard layer == 0, !members.contains(number) else { continue }
-        guard let pid = row[kCGWindowOwnerPID as String] as? pid_t,
-              let bounds = row[kCGWindowBounds as String] as? NSDictionary,
-              let frame = CGRect(dictionaryRepresentation: bounds) else { return nil }
+        guard let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+              let frame = CGRect(dictionaryRepresentation: bounds),
+              [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite),
+              frame.width > 0, frame.height > 0 else { return nil }
+        // Include any visible overlap, including windows crossing a display edge.
+        guard !frame.intersection(selected).isEmpty else { continue }
+        guard let pid = row[kCGWindowOwnerPID as String] as? pid_t else { return nil }
         let app = NSRunningApplication(processIdentifier: pid)
         let system = app?.bundleURL?.path.hasPrefix("/System/Library/") == true
         extra.append(["window": number, "pid": pid, "owner": pid == host ? "originalHost" : system ? app?.bundleIdentifier ?? "system" : "other",

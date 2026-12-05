@@ -31,22 +31,29 @@ import Security
     struct OperatorRapid: Decodable {
         struct Desktop: Decodable { let id: UInt64, uuid: UUID }
         let nonce: UUID, display: UUID, home: UInt64, pair: [Desktop], input: [UInt32]
+        let protectedTopology: DisplayTopology
 
-        @MainActor func permits(_ config: Configuration, expectedFront: Int32? = nil) -> Bool {
+        @MainActor func permitsScope(_ config: Configuration) -> Bool {
             guard nonce == config.nonce, home > 0, pair.count == 2, pair.allSatisfy({ $0.id > 0 }),
                   Set(pair.map(\.id)).count == 2, Set(pair.map(\.uuid)).count == 2, pair.contains(where: { $0.id == home }),
-                  input == NativeSelectionPermit.inputCounters(),
-                  let session = CGSessionCopyCurrentDictionary() as? [String: Any],
-                  session[kCGSessionUserIDKey as String] as? UInt32 == getuid(), session[kCGSessionOnConsoleKey as String] as? Bool == true,
-                  session[kCGSessionLoginDoneKey as String] as? Bool == true, session["CGSSessionScreenIsLocked"] as? Bool != true,
-                  NSScreen.screens.count == 1, let raw = NPReadInventory() as? [[String: Any]], raw.count == 1,
-                  let id = raw[0]["Display Identifier"] as? String, UUID(uuidString: id) == display,
-                  let current = raw[0]["Current Space"] as? [String: Any], current["id64"] as? UInt64 == home,
-                  current["type"] as? Int == 0, let spaces = raw[0]["Spaces"] as? [[String: Any]],
+                  let raw = NPReadInventory() as? [[String: Any]],
+                  IndependentStageAcceptance.displayTopology(display: display, inventory: raw,
+                    screens: IndependentStageAcceptance.screenTopology()) == protectedTopology,
+                  let row = IndependentStageAcceptance.displayRow(raw, display: display),
+                  let current = row["Current Space"] as? [String: Any], current["id64"] as? UInt64 == home,
+                  current["type"] as? Int == 0, let spaces = row["Spaces"] as? [[String: Any]],
                   pair.allSatisfy({ original in spaces.filter { item in
                       item["type"] as? Int == 0 && item["id64"] as? UInt64 == original.id &&
                       (item["uuid"] as? String).flatMap(UUID.init(uuidString:)) == original.uuid
-                  }.count == 1 }),
+                  }.count == 1 }) else { return false }
+            return true
+        }
+
+        @MainActor func permits(_ config: Configuration, expectedFront: Int32? = nil) -> Bool {
+            guard permitsScope(config), input == NativeSelectionPermit.inputCounters(),
+                  let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+                  session[kCGSessionUserIDKey as String] as? UInt32 == getuid(), session[kCGSessionOnConsoleKey as String] as? Bool == true,
+                  session[kCGSessionLoginDoneKey as String] as? Bool == true, session["CGSSessionScreenIsLocked"] as? Bool != true,
                   let front = NSWorkspace.shared.frontmostApplication?.processIdentifier,
                   expectedFront == nil || expectedFront == front else { return false }
             return front == getpid() || config.fixtures.contains { f in
@@ -54,6 +61,81 @@ import Security
                 return original.launch == f.birth && original.executable == URL(fileURLWithPath: f.executable).resolvingSymlinksInPath()
             }
         }
+    }
+
+    // The same shape is retained by operator_desktops / physical-gesture.swift.
+    // Only the selected display may change its current native Space during a run.
+    struct DisplayTopology: Codable, Equatable {
+        struct Screen: Codable, Equatable { let display: UUID, bounds: [Double], scale: Double, rotation: Double }
+        struct Space: Codable, Equatable { let id64: UInt64, type: Int, uuid: String? }
+        struct Current: Codable, Equatable { let id64: UInt64, type: Int?, uuid: String? }
+        struct Display: Codable, Equatable { let display: UUID, current: Current, spaces: [Space] }
+        let screens: [Screen], otherDisplays: [Display]
+    }
+    private static var targetDisplay: (id: UUID, topology: DisplayTopology, pair: [UInt64: UUID]?)?
+
+    static func displayRow(_ inventory: [[String: Any]], display: UUID) -> [String: Any]? {
+        let rows = inventory.filter { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == display }
+        return rows.count == 1 ? rows[0] : nil
+    }
+
+    static func displayTopology(display: UUID, inventory: [[String: Any]], screens: [[String: Any]]) -> DisplayTopology? {
+        let ids = inventory.compactMap { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) }
+        let physical = screens.compactMap { ($0["display"] as? String).flatMap(UUID.init(uuidString:)) }
+        guard ids.count == inventory.count, Set(ids).count == ids.count, ids.contains(display),
+              physical.count == screens.count, Set(physical).count == physical.count, Set(ids) == Set(physical) else { return nil }
+        let others = inventory.filter { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) != display }.compactMap { row -> [String: Any]? in
+            guard let id = row["Display Identifier"] as? String, let current = row["Current Space"] as? [String: Any],
+                  let spaces = row["Spaces"] as? [[String: Any]] else { return nil }
+            return ["display": id, "current": current.filter { ["id64", "uuid", "type"].contains($0.key) },
+                    "spaces": spaces.map { $0.filter { ["id64", "uuid", "type"].contains($0.key) } }]
+        }.sorted { ($0["display"] as! String) < ($1["display"] as! String) }
+        let ordered = screens.sorted { ($0["display"] as! String) < ($1["display"] as! String) }
+        guard others.count == inventory.count - 1,
+              let bytes = try? JSONSerialization.data(withJSONObject: ["screens": ordered, "otherDisplays": others]),
+              let result = try? JSONDecoder().decode(DisplayTopology.self, from: bytes),
+              result.screens.allSatisfy({ $0.bounds.count == 4 && $0.bounds.allSatisfy(\.isFinite) &&
+                  $0.bounds[2] > 0 && $0.bounds[3] > 0 && $0.scale > 0 && $0.scale.isFinite && $0.rotation.isFinite }),
+              result.otherDisplays.allSatisfy({ row in
+                  guard !row.spaces.isEmpty, row.spaces.allSatisfy({ $0.id64 > 0 && $0.type >= 0 }),
+                        Set(row.spaces.map(\.id64)).count == row.spaces.count,
+                        let active = row.spaces.first(where: { $0.id64 == row.current.id64 }) else { return false }
+                  return (row.current.type == nil || row.current.type == active.type) &&
+                      (row.current.uuid == nil || row.current.uuid == active.uuid)
+              }) else { return nil }
+        return result
+    }
+
+    private static func screenTopology() -> [[String: Any]] {
+        let screens = NSScreen.screens
+        let rows = screens.compactMap { screen -> [String: Any]? in
+            guard let id = screen.deviceDescription[.init("NSScreenNumber")] as? UInt32,
+                  let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return nil }
+            let bounds = CGDisplayBounds(id)
+            return ["display": CFUUIDCreateString(nil, uuid) as String, "bounds": [bounds.minX, bounds.minY, bounds.width, bounds.height],
+                    "scale": screen.backingScaleFactor, "rotation": CGDisplayRotation(id)]
+        }
+        return rows.count == screens.count ? rows : []
+    }
+
+    private static func scopedInventory() -> [[String: Any]]? {
+        guard let targetDisplay, let raw = NPReadInventory() as? [[String: Any]],
+              displayTopology(display: targetDisplay.id, inventory: raw, screens: screenTopology()) == targetDisplay.topology else { return nil }
+        return raw
+    }
+
+    private static func targetScreen() -> NSScreen? {
+        guard let targetDisplay, scopedInventory() != nil else { return nil }
+        let matches = NSScreen.screens.filter { screen in
+            guard let id = screen.deviceDescription[.init("NSScreenNumber")] as? UInt32,
+                  let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return false }
+            return UUID(uuidString: CFUUIDCreateString(nil, uuid) as String) == targetDisplay.id
+        }
+        return matches.count == 1 ? matches[0] : nil
+    }
+
+    private static func targetBounds() -> CGRect? {
+        (targetScreen()?.deviceDescription[.init("NSScreenNumber")] as? UInt32).map(CGDisplayBounds)
     }
 
     struct Target: Sendable {
@@ -287,8 +369,10 @@ import Security
             guard (cohort == nil && hosted) || physical, config.r4Controller != nil else {
                 report["reason"] = "enrolledRapidTakeoverWorkspaceRequired"; save(); return 2
             }
-        } else if config.operatorRapid != nil {
-            report["reason"] = "operatorScopeRequiresRapidTakeover"; save(); return 2
+        } else if let binding = config.operatorRapid {
+            guard cohort != nil, binding.permitsScope(config) else {
+                report["reason"] = "signedOriginalOperatorDisplayRequired"; save(); return 2
+            }
         }
         let pids = Set(config.fixtures.map(\.pid))
         let admitted: @MainActor @Sendable () -> Bool = {
@@ -330,10 +414,18 @@ import Security
         guard targets.count == 3, Set(targets.map(\.home)).count == 1 else {
             report["reason"] = "sameOrdinaryDesktopRequired"; save(); return 2
         }
-        guard let fixtureScope = Self.fixtureScope(home: targets[0].home, inventory: NPReadInventory() as? [[String: Any]]),
-              let fixtureDisplay = SystemScreens.geometry().first(where: { UUID(uuidString: $0.id) == fixtureScope.display }) else {
+        guard let inventory = NPReadInventory() as? [[String: Any]],
+              let fixtureScope = Self.fixtureScope(home: targets[0].home, inventory: inventory),
+              let fixtureDisplay = SystemScreens.geometry().first(where: { UUID(uuidString: $0.id) == fixtureScope.display }),
+              let topology = displayTopology(display: fixtureScope.display, inventory: inventory, screens: screenTopology()),
+              config.operatorRapid.map({ $0.display == fixtureScope.display && $0.home == targets[0].home &&
+                  $0.protectedTopology == topology }) != false, targetDisplay == nil else {
             report["reason"] = "fixtureCurrentOrdinaryDisplayUnavailable"; save(); return 2
         }
+        targetDisplay = (fixtureScope.display, topology, config.operatorRapid.map {
+            Dictionary(uniqueKeysWithValues: $0.pair.map { ($0.id, $0.uuid) })
+        })
+        defer { targetDisplay = nil }
         report["fixtureDisplay"] = fixtureDisplay.id
         report["fixtureHome"] = targets[0].home
         record("R4PhysicalBaseline", ["windows": targets.map {
@@ -572,7 +664,10 @@ import Security
             @MainActor func selectR4(_ index: Int, group: UUID, visible: Set<UInt32>, phase: String,
                                     exactMember: Bool = false, groupButtonOnly: Bool = false, requireSettlement: Bool = false, heldMember: UUID? = nil,
                                     buttonDeadline: Double? = nil) async throws {
-                guard config.operatorRapid?.permits(config) != false else { throw Failure(reason: "operatorInputOrOriginalDesktopChanged") }
+                guard scopedInventory() != nil,
+                      productScenario != .rapidTakeover || config.operatorRapid?.permits(config) != false else {
+                    throw Failure(reason: "operatorInputOrOriginalDesktopChanged")
+                }
                 let target = targets[index]
                 var ids = Self.r4ButtonIdentifiers(pid: target.fixture.pid, number: target.window.number,
                     verifiedDisplay: r4Display, verifiedHome: target.home, group: group, exactMember: exactMember)
@@ -757,7 +852,7 @@ import Security
                 let companions = feed.stageEngine.heldGroups
                 guard companions.count == 2, let anchor = companions.first,
                       companions.allSatisfy({ $0.owner == anchor.owner && $0.scope == anchor.scope }),
-                      originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: anchor.scope, home: first.home)
+                      originalOrdinaryHome(scopedInventory(), scope: anchor.scope, home: first.home)
                 else { throw Failure(reason: "originalSplitHostScopeUnavailable") }
                 let split = await exerciseSplitView(targets, nonce: config.nonce, helper: helper, output: output,
                     feed: feed, panels: panels, panel: panel, host: host, display: r4Display, scope: anchor.scope,
@@ -797,7 +892,7 @@ import Security
                     let until = ContinuousClock.now.advanced(by:.seconds(8))
                     var mapping: [[String:Any]]?
                     repeat {
-                        if let live = await feed.readNow(), let display = live.displays.first,
+                        if let live = await feed.readNow(), let display = live.displays.first(where: { UUID(uuidString: $0.id) == fixtureScope.display }),
                            UUID(uuidString:display.id) == cohort.grant.request.scope.display {
                             let projected = feed.visibleGroups(in:live,on:display)
                             if Set(projected.keys) == docs, projected.values.allSatisfy({ $0.members.count == 1 }),
@@ -2011,7 +2106,7 @@ import Security
                   let ledger = try? StageGroupCoordinator(store: store, profile: support),
                   !ledger.hasWindowAuthority, FileManager.default.fileExists(atPath: support.appendingPathComponent("stage-visibility-v1.json").path),
                   SpacesWorkerLifecycle.liveHostWorkerReturned(owner: arm.owner, profile: support, schema: cohort == nil ? 1 : 2),
-                  originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: arm.scope, home: first.home),
+                  originalOrdinaryHome(scopedInventory(), scope: arm.scope, home: first.home),
                   NativeSelectionPermit.inputCounters() == arm.input,
                   ownerState(first, nonce: config.nonce)?["commandSequence"] as? Int == arm.command else { return false }
             return true
@@ -2037,7 +2132,7 @@ import Security
         guard acknowledged else { receipt["reason"] = "originalRestoreNotAcknowledged"; return receipt }
         let restored = await waitForState(targets, visible: Set(targets.map { $0.window.number }), focus: nil,
             seconds: 4, allAtHome: true, additionalProof: {
-                let sameHome = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: arm.scope, home: first.home)
+                let sameHome = originalOrdinaryHome(scopedInventory(), scope: arm.scope, home: first.home)
                 let inputHeld = NativeSelectionPermit.inputCounters() == arm.input
                 return (sameHome && inputHeld, ["originalCurrentHome": sameHome, "unchangedInput": inputHeld])
             })
@@ -2063,7 +2158,7 @@ import Security
                                            scope: StageGroupScope? = nil) -> [String: Any] {
         let number = target.window.number, pid = target.fixture.pid
         let inventoryBefore = scope == nil ? nil : NPReadAllSpaceNumbers() as? [UInt64]
-        let homeBefore = scope.map { fixtureScope(home: target.home, inventory: NPReadInventory() as? [[String: Any]]) == $0 }
+        let homeBefore = scope.map { fixtureScope(home: target.home, inventory: scopedInventory()) == $0 }
         let image = try? NearpaneCore.OrdinaryProcessImage.read(pid)
         let expected = URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath()
         let forward = NPReadWindowSpacesIncludingHidden(number) as? [UInt64]
@@ -2133,18 +2228,15 @@ import Security
             read["completeSpacesBefore"] = inventoryBefore
             read["completeSpacesAfter"] = NPReadAllSpaceNumbers() as? [UInt64]
             read["ordinaryHomeBefore"] = homeBefore
-            read["ordinaryHomeAfter"] = fixtureScope(home: target.home, inventory: NPReadInventory() as? [[String: Any]]) == scope
+            read["ordinaryHomeAfter"] = fixtureScope(home: target.home, inventory: scopedInventory()) == scope
         }
         read["ownerUnchangedAfterAX"] = (try? NearpaneCore.OrdinaryProcessImage.read(pid)) == image
         return read
     }
 
     private static func currentDesktop() -> (id: UInt64, kind: Int)? {
-        guard let inventory = NPReadInventory() as? [[String: Any]], inventory.count == 1,
-              let current = inventory.first?["Current Space"] as? [String: Any],
-              let id = (current["ManagedSpaceID"] as? NSNumber)?.uint64Value ?? (current["id64"] as? NSNumber)?.uint64Value,
-              let kind = (current["type"] as? NSNumber)?.intValue else { return nil }
-        return (id, kind)
+        guard let targetDisplay, let current = splitDesktop(scopedInventory(), display: targetDisplay.id) else { return nil }
+        return (current.id, current.kind)
     }
 
     private static func dispatchState(_ targets: [Target], in feed: CurrentDesktopWindows) -> [String: Any] {
@@ -2316,7 +2408,7 @@ import Security
     }
 
     private static func blankDesktopPoint() -> CGPoint? {
-        let bounds = CGDisplayBounds(CGMainDisplayID())
+        guard let bounds = targetBounds() else { return nil }
         for y in [0.25, 0.5, 0.75, 0.15, 0.85] {
             for x in [0.25, 0.5, 0.75, 0.15, 0.85] {
                 let point = CGPoint(x: bounds.minX + bounds.width * x, y: bounds.minY + bounds.height * y)
@@ -2507,7 +2599,9 @@ import Security
         do {
             let data = try JSONSerialization.data(withJSONObject: input, options: [.sortedKeys])
             try data.write(to: output.appendingPathComponent("split-\(operation)-request.json"), options: .atomic)
-            guard cohort?.permitsHelper(helper) != false else { throw Failure(reason: "signedSystemHelperChanged") }
+            guard cohort?.permitsHelper(helper) != false, scopedInventory() != nil else {
+                throw Failure(reason: "signedSystemHelperOrOriginalDisplayChanged")
+            }
             try child.run()
             launched = true
             try request.fileHandleForWriting.write(contentsOf: data)
@@ -2521,7 +2615,8 @@ import Security
             let result = response.fileHandleForReading.readDataToEndOfFile()
             try result.write(to: output.appendingPathComponent("split-\(operation)-receipt.json"), options: .atomic)
             guard child.terminationReason == .exit, child.terminationStatus == 0,
-                  let decoded = try JSONSerialization.jsonObject(with: result) as? [String: Any] else {
+                  let decoded = try JSONSerialization.jsonObject(with: result) as? [String: Any],
+                  scopedInventory() != nil else {
                 return ["status": "UNKNOWN", "reason": "systemSplitHelperReceiptUnavailable"]
             }
             if let (marker, _, _) = wallpaper, decoded["issued"] as? Bool == true,
@@ -2570,8 +2665,7 @@ import Security
                   numbers.allSatisfy({ $0 == id }) else { return nil }
             return id
         }
-        guard let raw, raw.count == 1, let row = raw.first,
-              (row["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == display,
+        guard let raw, let row = displayRow(raw, display: display),
               let current = row["Current Space"] as? [String: Any], let id = identifier(current),
               let spaces = row["Spaces"] as? [[String: Any]], !spaces.isEmpty, spaces.count <= 256 else { return nil }
         var kinds = [UInt64: Int]()
@@ -2640,10 +2734,11 @@ import Security
         let first = targets[0], second = targets[1]
         let root = AXUIElementCreateApplication(first.fixture.pid)
         func splitCurrentDesktop() -> SplitDesktop? {
-            splitDesktop(NPReadInventory() as? [[String: Any]], display: scope.display)
+            splitDesktop(scopedInventory(), display: scope.display)
         }
         guard let originalSpaces = NPReadAllSpaceNumbers() as? [UInt64], originalSpaces.contains(first.home),
-              let sourceAX = fixtureReceiver(first, root: root), let siblingAX = fixtureReceiver(second, root: root) else {
+              let sourceAX = fixtureReceiver(first, root: root), let siblingAX = fixtureReceiver(second, root: root),
+              targetDisplay?.id == scope.display, let screenBounds = targetBounds() else {
             return ["status": "BLOCKED", "reason": "originalSplitInventoryOrReceiverUnavailable"]
         }
         var originalMembers = [NativeSpaceWindow: (UUID, UUID)]()
@@ -2705,9 +2800,7 @@ import Security
                   let physical = cg(number), physical.pid == target.fixture.pid, physical.visible == visible,
                   visible ? fixtureReceiver(target, root: root).map({ CFEqual($0, number == first.window.number ? sourceAX : siblingAX) }) == true :
                     (number == second.window.number && retainedSibling),
-                  let inventory = NPReadInventory() as? [[String: Any]], inventory.count == 1,
-                  let display = inventory.first,
-                  (display["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == scope.display,
+                  let inventory = scopedInventory(), let display = displayRow(inventory, display: scope.display),
                   let spaces = display["Spaces"] as? [[String: Any]], !spaces.isEmpty else { return nil }
             var kinds = [UInt64: Int]()
             for row in spaces {
@@ -2725,7 +2818,7 @@ import Security
         let panelNumber = panel.flatMap { UInt32(exactly: $0.windowNumber) }
         func readPanelCoverage(_ row: inout [String: Any]) -> Bool {
             guard var number = panelNumber, number > 0, panel?.windowNumber == Int(number),
-                  NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
+                  let screen = targetScreen(),
                   let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
                   CGDisplayIsActive(display) != 0,
                   let uuid = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
@@ -2797,11 +2890,11 @@ import Security
                 let pairDeadline = ContinuousClock.now.advanced(by: .seconds(7))
                 while ContinuousClock.now < pairDeadline {
                     var matched = false, originalsMatched = false
-                    let raw = NPReadInventory() as? [[String: Any]]
+                    let raw = scopedInventory()
                     let current = splitDesktop(raw, display: scope.display)
                     let aSpace = nativeMembership(first), bSpace = nativeMembership(second)
                     let a = cg(first.window.number), b = cg(second.window.number)
-                    let header = raw?.first?["Current Space"] as? [String: Any]
+                    let header = raw.flatMap { displayRow($0, display: scope.display) }?["Current Space"] as? [String: Any]
                     lastPairReadback = ["uptime": ProcessInfo.processInfo.systemUptime,
                         "current": current?.id as Any? ?? NSNull(), "currentType": current?.kind as Any? ?? NSNull(),
                         "currentHeaderHasType": header?["type"] != nil,
@@ -2812,7 +2905,7 @@ import Security
                         "siblingFrame": b.map { [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height] } as Any? ?? NSNull()]
                     if let space = halfSpace, current?.id == space, current?.kind == 4, nativeSpaceKind(space) == 4,
                        aSpace == space, bSpace == space, let a, let b, a.visible, b.visible {
-                        let halves = [a.frame, b.frame].sorted { $0.minX < $1.minX }, screen = CGDisplayBounds(CGMainDisplayID())
+                        let halves = [a.frame, b.frame].sorted { $0.minX < $1.minX }, screen = screenBounds
                         let geometry = abs(halves[0].maxX - halves[1].minX) < 30 && abs(a.frame.height - b.frame.height) < 40 &&
                             min(a.frame.height, b.frame.height) > screen.height * 0.8 &&
                             halves[1].maxX - halves[0].minX > screen.width * 0.9
@@ -2863,7 +2956,7 @@ import Security
                     let error = sameAX && AXUIElementSetMessagingTimeout(original, 0.12) == .success
                         ? AXUIElementCopyAttributeValue(original, "AXFullScreen" as CFString, &raw) : .cannotComplete
                     let full = error == .success && raw.map(CFGetTypeID) == CFBooleanGetTypeID() ? raw as? Bool : nil
-                    let home = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: target.home)
+                    let home = originalOrdinaryHome(scopedInventory(), scope: scope, home: target.home)
                     var evidence: [String: Any] = ["sameOriginalAX": sameAX, "originalHomeCurrent": home,
                         "AXFullScreenError": error.rawValue, "AXFullScreen": full as Any? ?? NSNull()]
                     var nativeExited = true
@@ -2937,11 +3030,11 @@ import Security
             var flag: CFTypeRef?, minimized: CFTypeRef?
             let fullStatus = AXUIElementCopyAttributeValue(siblingAX, "AXFullScreen" as CFString, &flag)
             let minStatus = AXUIElementCopyAttributeValue(siblingAX, kAXMinimizedAttribute as CFString, &minimized)
-            let screen = CGDisplayBounds(CGMainDisplayID()), window = cg(second.window.number)
+            let screen = screenBounds, window = cg(second.window.number)
             let sourceAXUnchanged = fixtureReceiver(first, root: root).map { CFEqual($0, sourceAX) } == true
             let retained = retainedSiblingReceiver()
             let remaining = nativeMembership(second, visible: false, retainedSibling: retained.verified)
-            let home = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home)
+            let home = originalOrdinaryHome(scopedInventory(), scope: scope, home: first.home)
             let sourceHome = sourceAXUnchanged && sourceAtHome(visible: true)
             let entire = window?.visible == false && window?.pid == second.fixture.pid && window.map { near($0.frame, screen, 2) } == true
             let verified = sourceHome && home && remaining == half && entire &&
@@ -2956,7 +3049,7 @@ import Security
         }
         func presentedSibling(_ half: UInt64, input: [UInt32]) -> [String: Any] {
             let space = nativeMembership(second), current = splitCurrentDesktop(), window = cg(second.window.number)
-            let whole = window.map { $0.visible && $0.pid == second.fixture.pid && near($0.frame, CGDisplayBounds(CGMainDisplayID()), 2) } == true
+            let whole = window.map { $0.visible && $0.pid == second.fixture.pid && near($0.frame, screenBounds, 2) } == true
             let sourceHome = sourceAtHome(visible: false)
             let state = ownerState(second, nonce: nonce), stamp = state?["uptime"] as? Double
             let rows = state?["windows"] as? [[String: Any]]
@@ -3022,7 +3115,7 @@ import Security
                       !targets.dropFirst().contains(where: { members.contains($0.window.number) }),
                       exitRoute.permitsUnpairedSourceExit(native: halfSpace, current: splitCurrentDesktop()?.id,
                           forward: NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64],
-                          frame: observed.frame, screen: CGDisplayBounds(CGMainDisplayID())) else { continue }
+                          frame: observed.frame, screen: screenBounds) else { continue }
             }
             var issued = false
             let ack = await ownerCommand(target, action: residual ? "exitSplitSibling" : "fullscreen", nonce: nonce,
@@ -3036,7 +3129,7 @@ import Security
         let ordinary = await waitDesktop(first.home, seconds: 7)
         let sourceReturn = ordinary ? await splitReturn(first, afterExiting: halfSpace) : nil
         var ownerFocusCommandIssued = false, ownerFocusAcknowledged = false
-        if !residualRequired || residualAcknowledged, sourceReturn?["returned"] as? Bool == true, originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home),
+        if !residualRequired || residualAcknowledged, sourceReturn?["returned"] as? Bool == true, originalOrdinaryHome(scopedInventory(), scope: scope, home: first.home),
            let inverse = NPReadCatalogSpaceWindowNumbers(first.home) as? [UInt32],
            inverse.filter({ $0 == first.window.number }).count == 1 {
             ownerFocusAcknowledged = await ownerCommand(first, action: "focus", nonce: nonce,
@@ -3061,19 +3154,15 @@ import Security
     }
 
     private static func nativeSpaceKind(_ id: UInt64) -> Int? {
-        guard let rows = NPReadInventory() as? [[String: Any]] else { return nil }
-        for display in rows {
-            for space in display["Spaces"] as? [[String: Any]] ?? [] {
-                let number = (space["ManagedSpaceID"] as? NSNumber)?.uint64Value ?? (space["id64"] as? NSNumber)?.uint64Value
-                if number == id { return (space["type"] as? NSNumber)?.intValue }
-            }
-        }
-        return nil
+        guard let targetDisplay, let rows = scopedInventory(), let display = displayRow(rows, display: targetDisplay.id),
+              let spaces = display["Spaces"] as? [[String: Any]] else { return nil }
+        let matches = spaces.filter { (($0["ManagedSpaceID"] ?? $0["id64"]) as? NSNumber)?.uint64Value == id }
+        return matches.count == 1 ? (matches[0]["type"] as? NSNumber)?.intValue : nil
     }
 
     private static func adjacentOrdinary(to id: UInt64) -> (id: UInt64, forward: Bool)? {
-        guard let inventory = NPReadInventory() as? [[String: Any]], inventory.count == 1,
-              let spaces = inventory.first?["Spaces"] as? [[String: Any]] else { return nil }
+        guard let targetDisplay, let inventory = scopedInventory(), let row = displayRow(inventory, display: targetDisplay.id),
+              let spaces = row["Spaces"] as? [[String: Any]] else { return nil }
         func identifier(_ row: [String: Any]) -> UInt64? {
             (row["ManagedSpaceID"] as? NSNumber)?.uint64Value ?? (row["id64"] as? NSNumber)?.uint64Value
         }
@@ -3081,7 +3170,12 @@ import Security
         for direction in [1, -1] {
             let next = index + direction
             if spaces.indices.contains(next), (spaces[next]["type"] as? NSNumber)?.intValue == 0,
-               let neighbor = identifier(spaces[next]), neighbor != id { return (neighbor, direction == 1) }
+               let neighbor = identifier(spaces[next]), neighbor != id,
+               targetDisplay.pair.map({ pair in
+                   pair.count == 2 && pair[id] != nil && pair[neighbor] != nil &&
+                   (spaces[index]["uuid"] as? String).flatMap(UUID.init(uuidString:)) == pair[id] &&
+                   (spaces[next]["uuid"] as? String).flatMap(UUID.init(uuidString:)) == pair[neighbor]
+               }) != false { return (neighbor, direction == 1) }
         }
         return nil
     }
@@ -3560,8 +3654,7 @@ import Security
     }
 
     static func originalOrdinaryHome(_ rows: [[String: Any]]?, scope: StageGroupScope, home: UInt64) -> Bool {
-        guard home > 0, let rows, rows.count == 1, let row = rows.first,
-              (row["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == scope.display,
+        guard home > 0, let rows, let row = displayRow(rows, display: scope.display),
               let current = row["Current Space"] as? [String: Any], current["id64"] as? UInt64 == home,
               current["type"] as? Int == 0, let spaces = row["Spaces"] as? [[String: Any]] else { return false }
         let matching = spaces.filter { $0["id64"] as? UInt64 == home }
@@ -3578,7 +3671,7 @@ import Security
                                              scope: StageGroupScope, returnedAt: Double, deadline: Double) async throws -> [String: Any] {
         var proof: [String: Any] = ["physicalReturnUptime": returnedAt, "deadlineUptime": deadline, "originalPanel": number]
         repeat {
-            let sameHome = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: home)
+            let sameHome = originalOrdinaryHome(scopedInventory(), scope: scope, home: home)
             let sample = feed.snapshot
             let samePanel = controller.window === panel && UInt32(exactly: panel.windowNumber) == number
             let onScreen = samePanel && panel.isVisible && visibleOriginalPanel(number, pid: getpid())

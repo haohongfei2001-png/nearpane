@@ -65,9 +65,12 @@ class OperatorMixedTests(unittest.TestCase):
         item = object.__new__(OperatorMeasurement)
         item.scenario, item.nonce, item.hid = "rapidTakeover", "nonce", (1,2,3,4,5)
         pair = [{"id": 4, "uuid": "one"}, {"id": 5, "uuid": "two"}]
-        item.plan = {"cohort": {"home":4,"pair":pair}, "opening": {"display":"display"}}
+        topology = {"screens": [{"display":"display"}, {"display":"other"}],
+                    "otherDisplays": [{"display":"other", "current":42, "spaces":[42,43]}]}
+        item.plan = {"cohort": {"home":4,"pair":pair}, "opening": {"display":"display", "protectedTopology":topology}}
         with patch("operator_mixed.hardware", return_value=item.hid):
-            self.assertEqual(item.rapid_binding(), dict(nonce="nonce", home=4, pair=pair, display="display", input=list(item.hid)))
+            self.assertEqual(item.rapid_binding(), dict(nonce="nonce", home=4, pair=pair, display="display", input=list(item.hid),
+                                                       protectedTopology=topology))
         with patch("operator_mixed.hardware", return_value=(1,2,3,5,5)):
             with self.assertRaisesRegex(ValueError, "InputChanged"):
                 item.rapid_binding()

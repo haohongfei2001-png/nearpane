@@ -136,7 +136,7 @@ class OperatorMeasurement:
         home = self.plan["cohort"]["home"]
         pair = self.plan["cohort"]["pair"]
         return {"nonce": self.nonce, "home": home, "pair": pair, "display": self.plan["opening"]["display"],
-                "input": list(self.hid)}
+                "input": list(self.hid), "protectedTopology": self.plan["opening"]["protectedTopology"]}
 
     def before_host(self, engine, executable):
         cohort = self.plan["cohort"]

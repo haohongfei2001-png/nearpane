@@ -16,8 +16,16 @@ class SelectionTests(unittest.TestCase):
     def setUp(self):
         self.plan={"opening":{"display":str(uuid.uuid4())},"cohort":{"home":11,"neighbor":12,
                    "pair":[{"id":11,"uuid":str(uuid.uuid4())},{"id":12,"uuid":str(uuid.uuid4())}]}}
+        other = str(uuid.uuid4())
+        self.plan["opening"]["protectedTopology"] = {"screens":[
+            {"display":self.plan["opening"]["display"],"bounds":[0,0,1920,1080],"scale":2,"rotation":0},
+            {"display":other,"bounds":[1920,0,800,1280],"scale":1,"rotation":90}],
+            "otherDisplays":[{"display":other,"current":{"id64":31,"type":0},
+                              "spaces":[{"id64":31,"type":0},{"id64":32,"type":4}]}]}
         self.config=dict(schema=1,nonce=str(uuid.uuid4()),purpose="product",productScenario="mixedSelection",
                          iterations=10,profile="profile",output="phase",fixtures=[],r4Controller="c",systemHelper="s")
+        self.config["operatorRapid"] = dict(nonce=self.config["nonce"],home=11,pair=self.plan["cohort"]["pair"],
+            display=self.plan["opening"]["display"],input=[1,2,3,4,5],protectedTopology=copy.deepcopy(self.plan["opening"]["protectedTopology"]))
 
     def test_same_bundle_id_requires_exact_running_release(self):
         child = SimpleNamespace(pid=448)
@@ -57,7 +65,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_rapid_scope_requires_exact_live_counters_and_ordinary_pair(self):
         hid=(1,2,4,8,16)
-        binding=dict(nonce=self.config["nonce"],home=11,pair=self.plan["cohort"]["pair"],display=self.plan["opening"]["display"],input=list(hid))
+        binding=dict(self.config["operatorRapid"],input=list(hid))
         config=dict(self.config,productScenario="rapidTakeover",operatorRapid=binding)
         with patch("signed_cohort.hardware",return_value=hid),patch("signed_cohort.twice") as physical:
             validate_scenario(config,self.plan,None,hid)
@@ -70,6 +78,28 @@ class SelectionTests(unittest.TestCase):
         with patch("signed_cohort.hardware",return_value=hid),patch("signed_cohort.twice",side_effect=ValueError("occupied")):
             with self.assertRaises(ValueError):
                 validate_scenario(config,self.plan,None,hid)
+
+    def test_every_signed_scenario_retains_the_original_display_and_other_screen_topology(self):
+        for scenario in ("full", "mixedSelection", "rapidTakeover", "sidebarPressureLeft", "physicalGestures"):
+            config = dict(self.config, productScenario=scenario)
+            with patch("signed_cohort.hardware", return_value=(1,2,3,4,5)), patch("signed_cohort.twice"):
+                validate_scenario(config, self.plan, None, (1,2,3,4,5))
+                for field, value in (("display",str(uuid.uuid4())),("home",12),("pair",[]),("protectedTopology",{})):
+                    with self.subTest(scenario=scenario, field=field), self.assertRaises(ValueError):
+                        validate_scenario(dict(config,operatorRapid=dict(config["operatorRapid"],**{field:value})), self.plan, None, (1,2,3,4,5))
+                for change in ("current", "order", "geometry"):
+                    bad = copy.deepcopy(config)
+                    topology = bad["operatorRapid"]["protectedTopology"]
+                    if change == "current":
+                        topology["otherDisplays"][0]["current"] = {"id64":32,"type":4}
+                    elif change == "order":
+                        topology["otherDisplays"][0]["spaces"].reverse()
+                    else:
+                        topology["screens"][1]["bounds"][1] = 120
+                    with self.subTest(scenario=scenario, change=change), self.assertRaises(ValueError):
+                        validate_scenario(bad, self.plan, None, (1,2,3,4,5))
+                with self.assertRaises(ValueError):
+                    validate_scenario({k:v for k,v in config.items() if k != "operatorRapid"}, self.plan, None, (1,2,3,4,5))
 
     def test_phase_evidence_contains_original_consumption_and_static_signed_transcript(self):
         challenge=str(uuid.uuid4())
