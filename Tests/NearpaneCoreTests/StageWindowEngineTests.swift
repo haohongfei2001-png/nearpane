@@ -154,6 +154,13 @@ import Testing
     }
     func cancelMetadataReadScopes() { for scope in Array(metadataActive) { endMetadataReadScope(scope) } }
     func read(_ scope: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?) async throws -> StageWindowSample {
+        // The production Witness opens its own .witness scope for a standalone
+        // read. Model that boundary only for this explicitly enabled reuse test.
+        if visibilityDirectoryEnabled, metadataEnabled, metadata == nil,
+           let standalone = try await beginMetadataReadScope(owner: owner, purpose: .witness) {
+            defer { endMetadataReadScope(standalone) }
+            return try await read(scope, owner: owner, within: standalone)
+        }
         if let metadata, !metadataActive.contains(metadata) { throw StageSwitchError.interrupted }
         if metadataEnabled { metadataEvents.append(("read", metadata)) }
         let sample = try await read(scope, owner: owner)
@@ -1381,7 +1388,12 @@ import Testing
         let committed = try readJournal(profile).pending == nil
         #expect(wroteFocus && selected && committed && fixture.focusObservations.count == 1)
         let directoryRevalidations = fixture.visibilityRevalidations.count
+        let revalidatedFocuses = fixture.visibilityRevalidations.map(\.focus)
+        let expectedFocuses: [NativeSpaceWindow?] = revalidateDirectory ? [priorFocus, target] : []
+        let revalidatedTargetStates = fixture.visibilityRevalidations.compactMap { $0.windows[target]?.visibility }
+        let expectedTargetStates: [StageWindowState.Visibility] = revalidateDirectory ? [.stageSpace, .visible] : []
         #expect(directoryRevalidations == (revalidateDirectory ? 2 : 0))
+        #expect(revalidatedFocuses == expectedFocuses && revalidatedTargetStates == expectedTargetStates)
         let actions = warmPosts.map { $0.action }, hides = warmPosts.filter { $0.action == .hide }
         let expectedActions: [StageWindowAction] = outgoingPair ? [.show, .focus, .hide, .hide, .hide] : [.show, .focus, .hide, .hide]
         let finalHide = Array(hides.suffix(2))
