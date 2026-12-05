@@ -1090,7 +1090,8 @@ import NearpaneOrdinaryWindowRuntime
               let group = feed.groups.groups(in: witness.scope).first(where: { $0.id == active }),
               group.verifiedActive == true, group.needsReorganization != true else { return false }
         for member in group.members {
-            guard let window = member.windowHint, let lifetime = granted.lifetimes[window],
+            let window = member.windowHint
+            guard let lifetime = granted.lifetimes[window],
                   feed.groups.isBound(member, to: lifetime) else { continue }
             let key = DesktopWindowKey(pid: window.pid, birth: window.birth, number: window.number)
             guard let handoff = minimizeObserver.fullScreenTransition(for: key) else { continue }
