@@ -682,7 +682,7 @@ struct OfficialModulesTests {
     @Test func anUnissuedPublicBuildDoesNotInheritCatalogTrust() throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
-        let build = PublicReleasePreset.currentBuild + 1
+        let build = max(PublicReleasePreset.currentBuild, PublicReleasePreset.r4Build) + 1
         let catalog = OfficialModuleCatalog(format: 1, hostBuild: build, modules: fixture.successorModules(build: build))
         #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: build) }
     }
