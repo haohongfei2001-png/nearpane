@@ -9,3 +9,5 @@ The continuous notebook is built into Stable, not a downloadable third package. 
 - Scope: historical live music/screenshot evidence is inherited only in its previous accepted scope, with unchanged domain source/resources and new integration/desktop regression evidence. Physical trackpad subjective feel remains PARTIAL. No new physical IME candidate-window or live 118→120 automatic-install cycle is claimed.
 
 The prepublication decision is READY_FOR_PUBLIC_READBACK. Final website readback is recorded separately. Existing historical release assets remain immutable.
+
+The owner subsequently clarified the single screenshot sequence/camera-last contract in the 2026-12-06 design authority. Build 120 preserves its previously released screenshot implementation; this later correction is not claimed implemented or qualified in 120 and must be absorbed by the next screenshot development on Stable and Beta.
