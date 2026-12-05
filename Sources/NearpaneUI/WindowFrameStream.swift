@@ -336,6 +336,13 @@ import os
                             return true
                         }
                         #endif
+                        if !stopped {
+                            let failure = error as NSError
+                            IndependentStageTrace.record("preview-capture-stop-rejected", [
+                                "reason": "\(failure.domain)/\(failure.code)",
+                                "step": startReadback.error.map { "start=\($0.domain)/\($0.code)" } ?? "started",
+                                "pid": target.key.pid, "window": target.key.number])
+                        }
                         #if DEBUG
                         if !stopped && ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] != nil {
                             let failure = error as NSError

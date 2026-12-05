@@ -506,6 +506,7 @@ struct CrossSpaceFocusContinuity {
                     "currentSelection": !job.selection || isCurrent(job.token), "stageOwnsDispatch": stageOwnsWindowDispatch()])
                 guard dispatchAvailable, job.epoch == ownershipEpoch, !job.selection || isCurrent(job.token),
                       job.stage || !stageOwnsWindowDispatch() else { continue }
+                var executionStep = "capture-admission"
                 do {
                     var captureDrain: Task<Bool, Never>?
                     if job.stage, let beginStageCaptureSuspension {
@@ -530,6 +531,7 @@ struct CrossSpaceFocusContinuity {
                         }
                     }
                     if let confirmDispatch {
+                        executionStep = "system-confirmation"
                         let confirmed = await confirmDispatch()
                         IndependentStageTrace.record("navigation-system-confirmation", ["confirmed": confirmed,
                             "dispatchAvailable": dispatchAvailable, "sameEpoch": job.epoch == ownershipEpoch,
@@ -538,6 +540,7 @@ struct CrossSpaceFocusContinuity {
                               !job.selection || isCurrent(job.token), job.stage || !stageOwnsWindowDispatch() else { continue }
                     }
                     if let captureDrain {
+                        executionStep = "capture-drain"
                         let drained = await captureDrain.value
                         // Teardown is scheduling, never window authority. A
                         // newer choice or system takeover still revokes this job.
@@ -547,13 +550,15 @@ struct CrossSpaceFocusContinuity {
                               !job.selection || isCurrent(job.token) else { throw StageSwitchError.interrupted }
                         guard drained else { throw StageSwitchError.unavailable }
                     }
+                    executionStep = "selection"
                     try await job.run(job.token)
                     result = .success(())
                 }
                 catch where job.epoch == ownershipEpoch && (!job.selection || job.token == generation) {
                     result = .failure(error)
                     IndependentStageTrace.record("navigation-job-failed", ["reason": error.localizedDescription,
-                        "errorType": String(reflecting: type(of: error)), "job": job.token.uuidString, "epoch": job.epoch.uuidString])
+                        "errorType": String(reflecting: type(of: error)), "step": executionStep,
+                        "job": job.token.uuidString, "epoch": job.epoch.uuidString])
                     issue = error.localizedDescription
                 }
                 catch {

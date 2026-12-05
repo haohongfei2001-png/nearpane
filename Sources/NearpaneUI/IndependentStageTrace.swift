@@ -11,7 +11,7 @@ import Foundation
     private static let navigationPhases: Set<String> = ["navigation-selection-accepted", "navigation-dequeue",
         "navigation-job-finished", "navigation-user-activity-end"]
     private static let rejectionPhases: Set<String> = ["witness-read-rejected", "host-freeze",
-        "navigation-job-failed", "group-choice-activation-error"]
+        "navigation-job-failed", "group-choice-activation-error", "preview-capture-stop-rejected"]
 
     static func acceptanceRejection(_ phase: String, fields: [String: Any]) -> [String: Any]? {
         guard rejectionPhases.contains(phase) else { return nil }
