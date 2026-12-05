@@ -848,14 +848,18 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         return token
     }
 
-    func consumeClosingDirectory(_ token: DirectoryBoundary, within metadata: StageMetadataReadScope) -> DesktopSnapshot? {
-        let closing = directoryBoundary
-        directoryBoundary = nil
-        guard let closing, closing.token == token, closing.metadata == metadata,
+    func hasClosingDirectory(_ token: DirectoryBoundary, within metadata: StageMetadataReadScope) -> Bool {
+        guard let closing = directoryBoundary, closing.token == token, closing.metadata == metadata,
               metadata.purpose != .witness,
               !closing.awaitingNextScope, !closing.inherited || directorySelectionIsCurrent(closing),
-              directoryBoundaryIsCurrent(closing, within: metadata) else { return nil }
-        return closing.snapshot
+              directoryBoundaryIsCurrent(closing, within: metadata) else { return false }
+        return true
+    }
+
+    func consumeClosingDirectory(_ token: DirectoryBoundary, within metadata: StageMetadataReadScope) -> DesktopSnapshot? {
+        let current = hasClosingDirectory(token, within: metadata), closing = directoryBoundary
+        directoryBoundary = nil
+        return current ? closing?.snapshot : nil
     }
 
     func discardClosingDirectory() { directoryBoundary = nil }

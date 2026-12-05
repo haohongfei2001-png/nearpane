@@ -233,6 +233,84 @@ import NearpaneOrdinaryWindowRuntime
         return boundary.state.input
     }
 
+    /// A foreground initial witness or a just-sealed FOCUS already established
+    /// the complete directory. Recheck every retained original, including its
+    /// real global focus, before consuming that exact directory once. No sample
+    /// is published and no sequence is advanced; every post-write read stays fresh.
+    func revalidateVisibilityObservation(_ baseline: StageWindowSample, owner: StageEngineOwner,
+        within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) async throws -> [UInt32]? {
+        guard metadata.purpose == .hide || metadata.purpose == .show, activeDirectoryReads == 0,
+              let boundary = closingDirectory, let feed,
+              boundary.state.metadata.purpose == .witness || boundary.state.metadata.purpose == .focusConfirmation,
+              boundary.canOpenCoordinatedRead(baseline, within: metadata, current: current()),
+              let sample = lastSample, sample.sequence == baseline.sequence,
+              sample.scope == baseline.scope, sample.generation == baseline.generation,
+              sample.nativeID == baseline.nativeID, sample.workArea == baseline.workArea,
+              sample.windows == baseline.windows, sample.focus == baseline.focus,
+              sample.foreignFocusScope == nil, baseline.foreignFocusScope == nil,
+              sample.frontToBack == baseline.frontToBack,
+              let focus = sample.focus, sample.windows[focus]?.visibility == .visible,
+              Set(bindings.keys) == Set(sample.windows.keys),
+              sample.windows.values.allSatisfy({ $0.visibility == .visible || $0.visibility == .stageSpace }),
+              let state = directoryReadState(owner: owner, within: metadata, activeReads: 0, requiringPostWrite: false),
+              feed.hasClosingDirectory(boundary.token, within: metadata) else { return nil }
+        closingDirectory = nil
+        activeDirectoryReads += 1
+        defer { activeDirectoryReads -= 1 }
+        let originals = bindings
+        func unchanged() -> Bool {
+            current() && !Task.isCancelled &&
+                self.directoryReadState(owner: owner, within: metadata, activeReads: 1, requiringPostWrite: false) == state
+        }
+        func permittedLocally() -> Bool {
+            let check = PermitAttempt(phaseObserved: nil, availabilityRejection: { self.availabilityRejection(false) })
+            return unchanged() && permitPrefix(owner, restoring: false, attempt: check) &&
+                permitSuffix(owner, restoring: false, attempt: check)
+        }
+        let observations = try await StagePhysicalReadBatch.read(Array(originals.keys), boundary: { [self] in
+            let check = PermitAttempt(phaseObserved: nil, availabilityRejection: { self.availabilityRejection(false) })
+            guard unchanged(), permitPrefix(owner, restoring: false, attempt: check) else { throw StageSwitchError.interrupted }
+            let available = await sessionReader.read()
+            guard unchanged(), check.session(available, durationMS: nil),
+                  permitAvailability(false, attempt: check, afterSession: true),
+                  permitSuffix(owner, restoring: false, attempt: check) else { throw StageSwitchError.interrupted }
+        }) { key in
+            guard permittedLocally(), let original = originals[key] else { throw StageSwitchError.interrupted }
+            let observed = try await original.monitor.observationAsync(home: state.home)
+            guard permittedLocally(), self.bindings[key] == original else { throw StageSwitchError.interrupted }
+            return observed
+        }
+        guard unchanged(), Self.revalidatedVisibilityMatches(baseline, observations: observations) else {
+            throw StageSwitchError.interrupted
+        }
+        // Expiry, a new producer or a new observation invalidates only this
+        // reuse offer. The caller then obtains the original full preflight.
+        guard boundary.take(matching: directoryReadState(owner: owner, within: metadata,
+            activeReads: 1, requiringPostWrite: false), from: feed) != nil, current() else { return nil }
+        IndependentStageTrace.record("witness-visibility-directory-revalidated",
+            ["sequence": baseline.sequence, "windows": observations.count, "purpose": metadata.purpose.rawValue])
+        return state.input
+    }
+
+    static func revalidatedVisibilityMatches(_ baseline: StageWindowSample,
+        observations: [NativeSpaceWindow: StageWindowPhysicalObservation]) -> Bool {
+        guard let home = baseline.nativeID, home > 0, let focus = baseline.focus, baseline.foreignFocusScope == nil,
+              baseline.windows[focus]?.visibility == .visible,
+              Set(observations.keys) == Set(baseline.windows.keys) else { return false }
+        return baseline.windows.allSatisfy { key, expected in
+            guard let observed = observations[key], observed.id.pid == key.pid, observed.id.launch == key.birth,
+                  observed.id.number == key.number, observed.frame == expected.frame, !observed.minimized,
+                  observed.focus == focus else { return false }
+            switch expected.visibility {
+            case .visible: return expected.hiddenSpaceID == nil && observed.membership == home && observed.onscreen
+            case .stageSpace:
+                return expected.hiddenSpaceID.map { $0 > 0 && $0 != home && observed.membership == $0 } == true &&
+                    !observed.onscreen && focus != key
+            default: return false
+            }
+        }
+    }
+
     func preparePictures(leavingFor target: UUID) { pendingDeparture = (target, sequence) }
     func endPicturePreparation() { pendingDeparture = nil }
 

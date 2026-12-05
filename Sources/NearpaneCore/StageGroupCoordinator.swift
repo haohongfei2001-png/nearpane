@@ -1091,12 +1091,12 @@ public enum StageSwitchError: LocalizedError, Equatable {
         }
         // Check the session directly, without capturing it in nested predicates.
         @MainActor func validate(_ next: StageWindowSample, after sequence: UInt64? = nil,
-                                reusingLastForFocus: Bool = false) throws -> StageWindowSample {
+                                reusingLastForPreflight: Bool = false) throws -> StageWindowSample {
             guard epoch == token, directory.hasSameWindowGroups(as: store.directory, in: scope), session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
                   next.nativeID == first.nativeID,
                   next.scope == scope, next.generation == first.generation, next.workArea == first.workArea,
                   (next.sequence > (sequence ?? last.sequence) ||
-                    (sequence == nil && reusingLastForFocus && next.sequence == last.sequence &&
+                    (sequence == nil && reusingLastForPreflight && next.sequence == last.sequence &&
                      next.windows == last.windows && next.focus == last.focus &&
                      next.foreignFocusScope == last.foreignFocusScope && next.frontToBack == last.frontToBack)),
                   next.windows.keys == first.windows.keys,
@@ -1621,7 +1621,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         within: metadata, openingCurrent: openingCurrent)
                     requiresSelectionHealth = requiresSelectionHealth || receipt.requiresSelectionHealth
                     prepared = receipt
-                    pre = try validate(receipt.sample, reusingLastForFocus: receipt.reusesFocusObservation)
+                    pre = try validate(receipt.sample, reusingLastForPreflight:
+                        receipt.reusesFocusObservation || receipt.reusesVisibilityDirectory)
                 } else {
                     prepared = nil
                     pre = try await read(within: metadata)

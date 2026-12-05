@@ -397,4 +397,38 @@ import Testing
         #expect(!boundary.canOpenCoordinatedRead(baseline, within: successor ?? metadata, current: true))
         #expect(boundary.take(matching: state, from: harness.feed) == nil)
     }
+    @Test(arguments: ["same", "otherFrame", "otherBirth", "otherNumber", "focus", "hiddenMembership",
+                      "hiddenOnscreen", "minimized", "missing", "extra"])
+    func anAdjacentVisibilityDirectoryStillRechecksEveryPhysicalOriginal(_ change: String) {
+        let focus = NativeSpaceWindow(pid: 610, birth: 3000, number: 11)
+        let hidden = NativeSpaceWindow(pid: 611, birth: 3001, number: 12)
+        let other = NativeSpaceWindow(pid: 610, birth: 3000, number: 13)
+        let frame = SurfaceRect(x: 20, y: 30, width: 320, height: 200)
+        let states: [NativeSpaceWindow: StageWindowState] = [
+            focus: .init(window: focus, lifetime: UUID(), frame: frame, visibility: .visible),
+            hidden: .init(window: hidden, lifetime: UUID(), frame: frame, visibility: .stageSpace, hiddenSpaceID: 60),
+            other: .init(window: other, lifetime: UUID(), frame: frame, visibility: .visible)]
+        let baseline = StageWindowSample(scope: .init(display: UUID(), nativeSpace: UUID()), generation: UUID(),
+            sequence: 17, workArea: .init(width: 1200, height: 900), windows: states, focus: focus, nativeID: 4)
+        var observations = [NativeSpaceWindow: StageWindowPhysicalObservation]()
+        for (key, state) in states {
+            var actualFrame = frame
+            if change == "otherFrame", key == other { actualFrame.x += 1 }
+            observations[key] = .init(
+                id: .init(pid: key.pid, launch: key.birth + (change == "otherBirth" && key == other ? 1 : 0),
+                          number: key.number + (change == "otherNumber" && key == other ? 1 : 0)),
+                frame: actualFrame,
+                membership: key == hidden ? (change == "hiddenMembership" ? 61 : 60) : 4,
+                onscreen: state.visibility == .visible || (change == "hiddenOnscreen" && key == hidden),
+                minimized: change == "minimized" && key == other, focus: change == "focus" ? other : focus)
+        }
+        if change == "missing" { observations.removeValue(forKey: other) }
+        if change == "extra" {
+            observations[.init(pid: 612, birth: 3002, number: 14)] = observations[other]
+        }
+        let confirmed = StageWindowEngineWitness.revalidatedVisibilityMatches(baseline, observations: observations)
+        #expect(confirmed == (change == "same"))
+        #expect(baseline.sequence == 17)
+    }
+
 }

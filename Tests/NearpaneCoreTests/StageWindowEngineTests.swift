@@ -117,6 +117,21 @@ import Testing
         guard hasMetadataReadScope(metadata, owner: owner), current() else { return nil }
         return focusObservationInput ?? WindowSelectionInput.counters()
     }
+    var visibilityDirectoryEnabled = false
+    var visibilityObservationSequence: UInt64?, visibilityObservationInput: [UInt32]?
+    var visibilityRevalidations = [StageWindowSample]()
+    var onVisibilityRevalidation: (@MainActor (StageMetadataReadScope) async -> Void)?
+    func revalidateVisibilityObservation(_ baseline: StageWindowSample, owner: StageEngineOwner,
+        within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) async throws -> [UInt32]? {
+        guard visibilityObservationSequence == baseline.sequence, hasMetadataReadScope(metadata, owner: owner),
+              metadata.purpose == .hide || metadata.purpose == .show, current() else { return nil }
+        visibilityObservationSequence = nil
+        await onVisibilityRevalidation?(metadata)
+        guard hasMetadataReadScope(metadata, owner: owner), current(),
+              windows == baseline.windows, focus == baseline.focus else { throw StageSwitchError.interrupted }
+        visibilityRevalidations.append(baseline)
+        return visibilityObservationInput ?? WindowSelectionInput.counters()
+    }
     var minimizationArea: SurfaceRect?
     var minimizationReads = [StageWindowSample]()
     var minimizationCommits = 0
@@ -141,7 +156,11 @@ import Testing
     func read(_ scope: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?) async throws -> StageWindowSample {
         if let metadata, !metadataActive.contains(metadata) { throw StageSwitchError.interrupted }
         if metadataEnabled { metadataEvents.append(("read", metadata)) }
-        return try await read(scope, owner: owner)
+        let sample = try await read(scope, owner: owner)
+        if visibilityDirectoryEnabled, metadata?.purpose == .witness || metadata?.purpose == .focusConfirmation {
+            visibilityObservationSequence = sample.sequence
+        }
+        return sample
     }
     var heldPreparationReads = 0
     func readPreparingHeldSelection(_ scope: StageGroupScope, owner: StageEngineOwner,
@@ -1083,8 +1102,93 @@ import Testing
         #expect(fixture.ordinaryEffects.isEmpty && fixture.effects.isEmpty && fixture.metadataActive.isEmpty)
     }
 
+    private func visibilityPreflight(show: Bool) async throws
+        -> (StageEngineSession, EngineFixture, StageWindowSample, StageWindowCommand) {
+        let (session, fixture, _, original) = try await focusPreflight()
+        var before = original.before
+        if show {
+            fixture.visible[before.window] = before
+            before.visibility = .stageSpace; before.hiddenSpaceID = 60
+            fixture.windows[before.window] = before
+        }
+        let baseline = try await session.read(fixture.scope)
+        try await session.prepareBackend(baseline)
+        fixture.metadataEnabled = true; fixture.activeChannel = true
+        let command = StageWindowCommand(intent: UUID(), group: original.group, member: original.member,
+            generation: original.generation, scope: original.scope, nativeID: baseline.nativeID,
+            action: show ? .show : .hide, before: before, restoring: false, restoreFrame: show ? before.frame : nil)
+        return (session, fixture, baseline, command)
+    }
+
     @Test(arguments: [false, true])
-    func aWarmSwitchSealsIntermediateStepsOnceAndKeepsItsFinalPhysicalPairAndHealth(_ outgoingPair: Bool) async throws {
+    func anAdjacentVisibilityDirectoryKeepsTheOriginalSequenceAndFreshNativePost(_ show: Bool) async throws {
+        let (session, fixture, baseline, command) = try await visibilityPreflight(show: show)
+        try await session.withMetadataReadScope(purpose: show ? .show : .hide) { metadata in
+            let metadata = try #require(metadata)
+            fixture.visibilityObservationSequence = baseline.sequence
+            let prepared = try await session.prepareCoordinatedDispatch(command, after: baseline,
+                within: metadata, openingCurrent: { true })
+            #expect(prepared.reusesVisibilityDirectory && prepared.requiresSelectionHealth)
+            #expect(prepared.sample.sequence == baseline.sequence && fixture.sequence == baseline.sequence)
+            let post = try await session.dispatch(command, prepared: prepared)
+            let actual = try #require(post)
+            #expect(actual.sequence > baseline.sequence && fixture.visibilityRevalidations.count == 1)
+            #expect(actual.windows[command.before.window]?.visibility == (show ? .visible : .stageSpace))
+            await #expect(throws: StageSwitchError.ownership) { try await session.dispatch(command, prepared: prepared) }
+        }
+        let writes = fixture.effects.map { $0.0 }
+        #expect(writes == [show ? 4 : 3] && fixture.metadataActive.isEmpty)
+    }
+
+    @Test(arguments: ["unoffered", "consumed", "unsupported"], [false, true])
+    func anUnavailableVisibilityDirectoryUsesTheOriginalFullPreflight(_ change: String, _ show: Bool) async throws {
+        let (session, fixture, baseline, command) = try await visibilityPreflight(show: show)
+        fixture.activeChannel = change != "unsupported"
+        try await session.withMetadataReadScope(purpose: show ? .show : .hide) { metadata in
+            let metadata = try #require(metadata)
+            if change == "consumed" {
+                fixture.visibilityObservationSequence = baseline.sequence
+                _ = try await session.prepareCoordinatedDispatch(command, after: baseline,
+                    within: metadata, openingCurrent: { true })
+            }
+            let prepared = try await session.prepareCoordinatedDispatch(command, after: baseline,
+                within: metadata, openingCurrent: { true })
+            #expect(!prepared.reusesVisibilityDirectory && prepared.sample.sequence > baseline.sequence)
+            #expect(fixture.effects.isEmpty)
+        }
+    }
+
+    @Test(arguments: ["otherFrame", "focus", "newInput", "scope", "worker", "oldInput"], [false, true])
+    func revalidatingAVisibilityDirectoryCannotHideChangedOriginalEvidence(_ change: String, _ show: Bool) async throws {
+        let (session, fixture, baseline, command) = try await visibilityPreflight(show: show)
+        let other = try #require(baseline.windows.keys.first { $0 != command.before.window })
+        try await session.withMetadataReadScope(purpose: show ? .show : .hide) { metadata in
+            let metadata = try #require(metadata)
+            fixture.visibilityObservationSequence = baseline.sequence
+            fixture.onVisibilityRevalidation = { scope in
+                await Task.yield()
+                switch change {
+                case "otherFrame": fixture.windows[other]?.frame.x += 10
+                case "focus": fixture.focus = command.before.window
+                case "newInput": session.intentIsCurrent = { false }
+                case "scope": fixture.endMetadataReadScope(scope)
+                case "worker": fixture.channelEnded = true
+                default:
+                    var input = WindowSelectionInput.counters(); input[0] &+= 1
+                    fixture.visibilityObservationInput = input
+                }
+            }
+            await #expect(throws: StageSwitchError.interrupted) {
+                try await session.prepareCoordinatedDispatch(command, after: baseline,
+                    within: metadata, openingCurrent: { true })
+            }
+            #expect(fixture.sequence == baseline.sequence && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+        }
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func aWarmSwitchSealsIntermediateStepsOnceAndKeepsItsFinalPhysicalPairAndHealth(
+        _ outgoingPair: Bool, _ revalidateDirectory: Bool) async throws {
         let (profile, store, _, fixture, groups) = try setup(outgoingPair ? 3 : 2)
         defer { try? FileManager.default.removeItem(at: profile) }
         if outgoingPair {
@@ -1104,6 +1208,7 @@ import Testing
         fixture.activeChannel = true
         let target = incoming.members[0].windowHint, priorFocus = fixture.focus
         let initialHealth = fixture.healthCalls
+        fixture.visibilityDirectoryEnabled = revalidateDirectory
         var primitiveHealth = 0, sealedShow = false, wroteFocus = false, postReadSequences = [UInt64]()
         var warmPosts = [(action: StageWindowAction, window: NativeSpaceWindow, sequence: UInt64)]()
         fixture.onPrimitiveHealth = { _ in primitiveHealth += 1 }
@@ -1137,6 +1242,8 @@ import Testing
         let selected = store.activeGroup(in: fixture.scope) == incoming.id
         let committed = try readJournal(profile).pending == nil
         #expect(wroteFocus && selected && committed && fixture.focusObservations.count == 1)
+        let directoryRevalidations = fixture.visibilityRevalidations.count
+        #expect(directoryRevalidations == (revalidateDirectory ? 2 : 0))
         let actions = warmPosts.map { $0.action }, hides = warmPosts.filter { $0.action == .hide }
         let expectedActions: [StageWindowAction] = outgoingPair ? [.show, .focus, .hide, .hide, .hide] : [.show, .focus, .hide, .hide]
         let finalHide = Array(hides.suffix(2))
