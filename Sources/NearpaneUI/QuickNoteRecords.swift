@@ -410,7 +410,8 @@ extension SidebarNotebook {
     @discardableResult func updateSidebarBody(_ id: UUID, body: String) -> Bool {
         guard let existing = record(id) else { return false }
         let today = Self.localDayKey(for: Date())
-        guard existing.localDayKey != today,
+        let currentZone = TimeZone.current.identifier
+        guard existing.localDayKey != today || existing.timeZoneIdentifier != currentZone,
               body.hasPrefix(existing.body), body.count > existing.body.count else {
             return updateRecord(id, body: body)
         }
@@ -530,20 +531,27 @@ extension SidebarNotebook.Contents {
         for day in days.indices {
             if let block = days[day].blocks.firstIndex(where: { $0.id == id }) { return (day, block) }
         }
+        if let block = undatedBlocks.firstIndex(where: { $0.id == id }) { return (-1, block) }
         return nil
     }
     mutating func updateForSidebar(_ location: (day: Int, block: Int), body: String) {
         mutateForSidebar(location) { item in item.body = body; item.updatedAt = Date() }
     }
     mutating func mutateForSidebar(_ location: (day: Int, block: Int), _ body: (inout SidebarNotebook.Record) -> Void) {
-        days[location.day].blocks[location.block].withMutation(body)
+        if location.day < 0 {
+            undatedBlocks[location.block].withMutation(body)
+        } else {
+            days[location.day].blocks[location.block].withMutation(body)
+        }
     }
     mutating func removeForSidebar(_ id: UUID) {
         if let location = locationForSidebar(id) {
-            days[location.day].blocks.remove(at: location.block)
-            if days[location.day].blocks.isEmpty { days.remove(at: location.day) }
-        } else {
-            undatedBlocks.removeAll { $0.id == id }
+            if location.day < 0 {
+                undatedBlocks.remove(at: location.block)
+            } else {
+                days[location.day].blocks.remove(at: location.block)
+                if days[location.day].blocks.isEmpty { days.remove(at: location.day) }
+            }
         }
     }
 }

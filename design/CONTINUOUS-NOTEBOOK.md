@@ -14,7 +14,7 @@ The sidebar is the always-ready writing surface. The main window is the full rea
 - Blocks inside a day retain insertion order. Tasks are blocks in that same sequence; completion changes only their state, never their location.
 - A new local day gets a new day section automatically. Opening the notebook ensures a writable paragraph exists for the current day.
 - Search traverses the complete timeline. Date navigation scrolls to the matching day. Opening the board returns to the latest writing position.
-- Legacy material whose per-item creation date cannot be proven is kept in an explicitly undated section, in its original source order. The file modification time is not presented as the historical creation date.
+- Legacy material whose per-item creation date cannot be proven is kept in an explicitly undated section, in its original source order. It remains editable and its checklist state remains changeable. The file modification time is not presented as the historical creation date. When the notebook is only instantiated for panel geometry while disabled, migration remains in memory and is not written to disk; migration commits when the user opens the main reader or starts editing.
 
 ## Storage schema
 

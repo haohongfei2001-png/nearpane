@@ -322,7 +322,9 @@ struct NotebookLibraryView: View {
         formatter.dateFormat = "yyyy-MM-dd"
         guard let date = formatter.date(from: day.dateKey) else { return day.dateKey }
         formatter.dateFormat = "M月d日 · EEEE"
-        return formatter.string(from: date)
+        let label = formatter.string(from: date)
+        guard notebook.days.filter({ $0.dateKey == day.dateKey }).count > 1 else { return label }
+        return label + " · " + (formatter.timeZone.abbreviation(for: day.firstEntryAt) ?? day.timeZoneIdentifier)
     }
 
     private static func dayKey(_ date: Date) -> String {

@@ -42,6 +42,7 @@ import SwiftUI
     private var pendingLegacyBackup: Data?
     private var recoverableContents: Contents?
     private var blockLocations: [UUID: (day: Int, block: Int)] = [:]
+    private var undatedBlockLocations: [UUID: Int] = [:]
     private var blockRecords: [UUID: Record] = [:]
     private(set) var contents = Contents()
     private(set) var issue: String?
@@ -97,8 +98,9 @@ import SwiftUI
         guard readable else { return nil }
         let now = Date()
         let today = Self.localDayKey(for: now)
-        if let last = contents.days.last(where: { $0.dateKey == today })?.blocks.last,
-           last.kind == .note, last.isEmpty { return last.id }
+        if let last = contents.days.last(where: {
+            $0.dateKey == today && $0.timeZoneIdentifier == TimeZone.current.identifier
+        })?.blocks.last, last.kind == .note, last.isEmpty { return last.id }
         let item = Record(body: "", createdAt: now, updatedAt: now)
         contents.appendForSidebar(item, at: now)
         rebuildBlockIndex()
@@ -124,6 +126,7 @@ import SwiftUI
 
     func rebuildBlockIndex() {
         var locations: [UUID: (day: Int, block: Int)] = [:]
+        var undatedLocations: [UUID: Int] = [:]
         var records: [UUID: Record] = [:]
         for (dayIndex, day) in contents.days.enumerated() {
             for (blockIndex, block) in day.blocks.enumerated() {
@@ -131,8 +134,12 @@ import SwiftUI
                 records[block.id] = block
             }
         }
-        for block in contents.undatedBlocks { records[block.id] = block }
+        for (index, block) in contents.undatedBlocks.enumerated() {
+            undatedLocations[block.id] = index
+            records[block.id] = block
+        }
         blockLocations = locations
+        undatedBlockLocations = undatedLocations
         blockRecords = records
     }
 
@@ -196,16 +203,24 @@ import SwiftUI
         if pendingLegacyBackup != nil || hasUnsavedChanges {
             guard retrySave() else { return false }
         }
-        guard let location = blockLocations[id], var current = blockRecords[id] else { return false }
+        guard var current = blockRecords[id] else { return false }
         guard current.body != body else { return !hasUnsavedChanges || retrySave() }
         let updatedAt = Date()
         // Mutate the unique document storage directly. No flattening, full-document
         // copy, or whole-history validation is performed for an ordinary keystroke.
-        guard contents.days.indices.contains(location.day),
-              contents.days[location.day].blocks.indices.contains(location.block),
-              contents.days[location.day].blocks[location.block].id == id else { return false }
-        contents.days[location.day].blocks[location.block].body = body
-        contents.days[location.day].blocks[location.block].updatedAt = updatedAt
+        if let location = blockLocations[id] {
+            guard contents.days.indices.contains(location.day),
+                  contents.days[location.day].blocks.indices.contains(location.block),
+                  contents.days[location.day].blocks[location.block].id == id else { return false }
+            contents.days[location.day].blocks[location.block].body = body
+            contents.days[location.day].blocks[location.block].updatedAt = updatedAt
+        } else if let index = undatedBlockLocations[id], contents.undatedBlocks.indices.contains(index),
+                  contents.undatedBlocks[index].id == id {
+            contents.undatedBlocks[index].body = body
+            contents.undatedBlocks[index].updatedAt = updatedAt
+        } else {
+            return false
+        }
         current.body = body
         current.updatedAt = updatedAt
         blockRecords[id] = current

@@ -73,7 +73,9 @@ struct QuickNotesCard: View {
 
     private var secondary: Color { Color(nsColor: SidebarTextColor.secondary) }
     private var currentBlockID: UUID? {
-        notebook.days.last(where: { $0.dateKey == Self.currentDayKey })?.blocks.last(where: { $0.kind == .note })?.id
+        notebook.days.last(where: {
+            $0.dateKey == Self.currentDayKey && $0.timeZoneIdentifier == TimeZone.current.identifier
+        })?.blocks.last(where: { $0.kind == .note })?.id
     }
 
     private static var currentDayKey: String {
@@ -286,7 +288,9 @@ struct QuickNotesCard: View {
         formatter.dateFormat = "yyyy-MM-dd"
         guard let date = formatter.date(from: day.dateKey) else { return day.dateKey }
         formatter.dateFormat = "M月d日 · EEEE"
-        return formatter.string(from: date)
+        let label = formatter.string(from: date)
+        guard notebook.days.filter({ $0.dateKey == day.dateKey }).count > 1 else { return label }
+        return label + " · " + (formatter.timeZone.abbreviation(for: day.firstEntryAt) ?? day.timeZoneIdentifier)
     }
 }
 

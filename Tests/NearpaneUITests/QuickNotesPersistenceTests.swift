@@ -149,7 +149,14 @@ import Testing
         #expect(reopened.contents.undatedBlocks.map(\.id) == migrated.contents.undatedBlocks.map(\.id))
         #expect(reopened.contents.calculation == migrated.contents.calculation)
         #expect(reopened.contents.words == migrated.contents.words)
-        #expect(try Data(contentsOf: primary) == converted)
+        #expect(reopened.updateRecord(doneID, body: "修改后的旧待办"))
+        #expect(reopened.setCompleted(doneID, completed: false))
+        #expect(reopened.record(doneID)?.body == "修改后的旧待办")
+        #expect(reopened.record(doneID)?.isCompleted == false)
+        let afterLegacyEdit = SidebarNotebook(directory: root)
+        #expect(afterLegacyEdit.record(doneID)?.body == "修改后的旧待办")
+        #expect(afterLegacyEdit.record(doneID)?.isCompleted == false)
+        #expect(try Data(contentsOf: primary) != converted)
     }
 
     @Test func schemaTwoMigrationSortsByCreationNotEditTimeAndUsesBackupToMarkUnknownDates() throws {
@@ -227,6 +234,28 @@ import Testing
         #expect(decoded.days[0].timeZoneIdentifier == "America/Los_Angeles")
         #expect(decoded.days[0].blocks[0].localDayKey == dayKey)
         #expect(decoded.days[0].blocks[0].timeZoneIdentifier == "America/Los_Angeles")
+    }
+
+    @Test func changingTimeZoneWithoutChangingTheDateCreatesANewCapturedDaySection() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let now = Date()
+        let key = SidebarNotebook.localDayKey(for: now)
+        let alternateZone = TimeZone.current.identifier == "America/Los_Angeles" ? "Asia/Shanghai" : "America/Los_Angeles"
+        let old = SidebarNotebook.Record(body: "原时区的正文", createdAt: now.addingTimeInterval(-60),
+            localDayKey: key, timeZoneIdentifier: alternateZone)
+        var contents = SidebarNotebook.Contents()
+        contents.records = [old]
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try JSONEncoder().encode(contents).write(to: root.appendingPathComponent("sidebar-notebook.json"))
+        let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.updateSidebarBody(old.id, body: "原时区的正文，新时区继续写"))
+        #expect(notebook.record(old.id)?.body == "原时区的正文")
+        let today = notebook.days.filter { $0.dateKey == key }
+        #expect(today.count == 2)
+        #expect(today.map(\.timeZoneIdentifier).contains(alternateZone))
+        #expect(today.map(\.timeZoneIdentifier).contains(TimeZone.current.identifier))
+        #expect(today[1].blocks.last?.body == "，新时区继续写")
     }
 
     @Test func travelAcrossDateLineKeepsCapturedLocalDatesAndChronologicalOrder() throws {
