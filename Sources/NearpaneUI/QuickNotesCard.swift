@@ -95,7 +95,7 @@ struct QuickNotesCard: View {
                                 }
                                 ForEach(notebook.days) { day in
                                     daySection(day, width: max(120, geometry.size.width))
-                                        .id("day-" + day.dateKey)
+                                        .id("day-" + day.id)
                                 }
                             }
                             .padding(.horizontal, QuickNotesMetrics.inset)

@@ -36,6 +36,11 @@ extension EmbeddedModules {
         Self.quickNotesState(SidebarNotebook(directory: directory))
     }
 
+    @MainActor @discardableResult public func quickNotesActivate() -> Bool {
+        guard NativeVerificationAccessibility.isEnabled else { return false }
+        return notebook.activate()
+    }
+
     @MainActor @discardableResult public func quickNotesEnsureCurrentWritingBlock() -> UUID? {
         guard NativeVerificationAccessibility.isEnabled else { return nil }
         return notebook.ensureCurrentWritingBlock()

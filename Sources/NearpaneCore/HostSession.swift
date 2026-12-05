@@ -66,7 +66,12 @@ public final class HostSession {
         let diagnostics = Diagnostics()
         let bus = SnapshotBus(diagnostics: diagnostics)
         let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics,
-            defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : nil, mayStart: moduleMayStart)
+            defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : nil,
+            mayStart: { id in
+                // The notebook is embedded in the Host and never passes through
+                // the downloadable-module installation/signature gate.
+                !publicRelease || !PublicReleasePreset.moduleIDs.contains(id) || moduleMayStart(id)
+            })
         let permissions = MockPermissionBroker()
         self.diagnostics = diagnostics; self.bus = bus; self.registry = registry; self.permissions = permissions
         self.router = InteractionRouter(registry: registry, permissions: permissions, bus: bus, diagnostics: diagnostics)

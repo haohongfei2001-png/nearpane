@@ -48,7 +48,7 @@ public final class EmbeddedModules {
         0
         #endif
     }
-    lazy var notebook = SidebarNotebook(directory: supportDirectory)
+    lazy var notebook = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
     private weak var translation: SelectionTranslation?
     public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
         translation = service

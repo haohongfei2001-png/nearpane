@@ -175,6 +175,8 @@ import NearpaneUI
             receiptWritten = true
 
         case "migration":
+            try check("explicit-notebook-activation", modules.quickNotesActivate(),
+                "Legacy migration is committed only when the notebook is explicitly opened.")
             let migratedState = state()
             let unknown = migratedState.records.filter { $0.dateOrigin == "unknownLegacyDate" }
             try check("v1-undated-migration",

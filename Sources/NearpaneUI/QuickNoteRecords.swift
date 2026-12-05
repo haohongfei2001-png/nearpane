@@ -108,7 +108,7 @@ extension SidebarNotebook {
     }
 
     struct Day: Codable, Identifiable, Equatable {
-        var id: String { dateKey }
+        var id: String { dateKey + "@" + timeZoneIdentifier }
         var dateKey: String
         var timeZoneIdentifier: String
         var firstEntryAt: Date
@@ -274,14 +274,14 @@ extension SidebarNotebook {
             let key = value.localDayKey ?? Self.dayKey(for: instant, timeZone: zone)
             value.localDayKey = key
             value.timeZoneIdentifier = zone.identifier
-            if let index = days.firstIndex(where: { $0.dateKey == key }) {
+            if let index = days.firstIndex(where: { $0.dateKey == key && $0.timeZoneIdentifier == zone.identifier }) {
                 days[index].blocks.append(value)
                 if instant < days[index].firstEntryAt { days[index].firstEntryAt = instant }
             } else {
                 days.append(Day(dateKey: key, timeZoneIdentifier: zone.identifier,
                                 firstEntryAt: instant, blocks: [value]))
             }
-            days.sort { $0.dateKey < $1.dateKey }
+            days.sort { $0.firstEntryAt < $1.firstEntryAt }
         }
 
         private mutating func replaceBlocks(_ values: [Record]) {
@@ -338,8 +338,8 @@ extension SidebarNotebook {
                       day.firstEntryAt.timeIntervalSinceReferenceDate.isFinite &&
                       !day.blocks.isEmpty && day.blocks.allSatisfy({ $0.dateOrigin != .unknownLegacyDate })
                   }),
-                  Set(days.map(\.dateKey)).count == days.count,
-                  days.map(\.dateKey) == days.map(\.dateKey).sorted(),
+                  Set(days.map { $0.dateKey + "@" + $0.timeZoneIdentifier }).count == days.count,
+                  days.map(\.firstEntryAt) == days.map(\.firstEntryAt).sorted(),
                   days.allSatisfy({ day in
                       TimeZone(identifier: day.timeZoneIdentifier) != nil &&
                       day.blocks.allSatisfy({
@@ -364,7 +364,7 @@ extension SidebarNotebook {
     var activeRecord: Record? { activeRecordID.flatMap(record) }
     var unfinishedTasks: [Record] { contents.records.filter { $0.kind == .task && !$0.isCompleted } }
 
-    func record(_ id: UUID) -> Record? { contents.records.first { $0.id == id } }
+    func record(_ id: UUID) -> Record? { cachedRecord(id) }
 
     func records(matching query: String = "", filter: Filter = .all) -> [Record] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -381,13 +381,7 @@ extension SidebarNotebook {
 
     /// Creates an internal editable paragraph at the current local calendar date.
     @discardableResult func ensureCurrentWritingBlock() -> UUID? {
-        guard readable else { return nil }
-        let now = Date()
-        if let last = contents.days.last(where: { $0.dateKey == Self.currentDayKey() })?.blocks.last,
-           last.kind == .note, last.isEmpty { return last.id }
-        let item = Record(body: "", createdAt: now, updatedAt: now)
-        guard edit({ $0.appendForSidebar(item, at: now) }) else { return nil }
-        return item.id
+        ensureWritingPlaceholder()
     }
 
     @discardableResult func appendTextBlock() -> UUID? {
@@ -499,7 +493,7 @@ extension SidebarNotebook {
     }
 }
 
-private extension SidebarNotebook.Contents {
+extension SidebarNotebook.Contents {
     mutating func appendForSidebar(_ item: SidebarNotebook.Record, at date: Date) {
         appendForSidebarInternal(item, at: date)
     }
@@ -511,13 +505,13 @@ private extension SidebarNotebook.Contents {
         var stored = item
         stored.localDayKey = key
         stored.timeZoneIdentifier = zone.identifier
-        if let index = copy.days.firstIndex(where: { $0.dateKey == key }) {
+        if let index = copy.days.firstIndex(where: { $0.dateKey == key && $0.timeZoneIdentifier == zone.identifier }) {
             copy.days[index].blocks.append(copyDateOrigin(stored))
             if now < copy.days[index].firstEntryAt { copy.days[index].firstEntryAt = now }
         } else {
             copy.days.append(.init(dateKey: key, timeZoneIdentifier: zone.identifier,
                                    firstEntryAt: now, blocks: [copyDateOrigin(stored)]))
-            copy.days.sort { $0.dateKey < $1.dateKey }
+            copy.days.sort { $0.firstEntryAt < $1.firstEntryAt }
         }
         self = copy
     }

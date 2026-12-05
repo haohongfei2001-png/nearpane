@@ -13,7 +13,7 @@ import Testing
             BuiltinCatalog.memo: { notebook },
             BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
             BuiltinCatalog.desktop: { unreleasedFactories += 1; return unreleased }
-        ], publicRelease: true)
+        ], publicRelease: true, moduleMayStart: { $0 != BuiltinCatalog.screenshots })
         await host.start()
         #expect(Set(host.registry.manifests.map(\.id)) == PublicReleasePreset.hostModuleIDs)
         #expect(PublicReleasePreset.moduleIDs == Set([BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]))

@@ -38,14 +38,18 @@ import SwiftUI
     private let recoveryFile: URL
     private let legacyFile: URL
     private let journalFile: URL
+    private let migrateOnLoad: Bool
     private var pendingLegacyBackup: Data?
     private var recoverableContents: Contents?
+    private var blockLocations: [UUID: (day: Int, block: Int)] = [:]
+    private var blockRecords: [UUID: Record] = [:]
     private(set) var contents = Contents()
     private(set) var issue: String?
     private(set) var readable = true
     private(set) var hasUnsavedChanges = false
     private(set) var recoveryAvailable = false
-    init(directory: URL) {
+    init(directory: URL, migrateOnLoad: Bool = true) {
+        self.migrateOnLoad = migrateOnLoad
         file = directory.appendingPathComponent("sidebar-notebook.json")
         recoveryFile = directory.appendingPathComponent("sidebar-notebook.recovery.json")
         legacyFile = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
@@ -63,8 +67,8 @@ import SwiftUI
             replayJournalIfNeeded()
             if contents.migratedFromLegacy {
                 pendingLegacyBackup = data
-                hasUnsavedChanges = true
-                _ = retrySave()
+                hasUnsavedChanges = migrateOnLoad
+                if migrateOnLoad { _ = retrySave() }
             }
         } catch let error as NotebookStorageError {
             readable = false
@@ -84,6 +88,52 @@ import SwiftUI
             issue = "暂时无法打开已保存的工具资料。原文件已保留。"
             findRecoveryCopy()
         }
+        rebuildBlockIndex()
+    }
+
+    func cachedRecord(_ id: UUID) -> Record? { blockRecords[id] }
+
+    @discardableResult func ensureWritingPlaceholder() -> UUID? {
+        guard readable else { return nil }
+        let now = Date()
+        let today = Self.localDayKey(for: now)
+        if let last = contents.days.last(where: { $0.dateKey == today })?.blocks.last,
+           last.kind == .note, last.isEmpty { return last.id }
+        let item = Record(body: "", createdAt: now, updatedAt: now)
+        contents.appendForSidebar(item, at: now)
+        rebuildBlockIndex()
+        if pendingLegacyBackup == nil {
+            hasUnsavedChanges = true
+            _ = retrySave()
+        } else {
+            // A disabled/unopened legacy notebook must not be migrated merely
+            // because a hidden sidebar calculated its geometry.
+            hasUnsavedChanges = false
+        }
+        return item.id
+    }
+
+    /// Panel geometry may instantiate the lazy notebook while the module is
+    /// disabled. Disk migration is committed only when the user actually opens it.
+    @discardableResult func activate() -> Bool {
+        guard readable else { return false }
+        guard contents.migratedFromLegacy || pendingLegacyBackup != nil else { return true }
+        hasUnsavedChanges = true
+        return retrySave()
+    }
+
+    func rebuildBlockIndex() {
+        var locations: [UUID: (day: Int, block: Int)] = [:]
+        var records: [UUID: Record] = [:]
+        for (dayIndex, day) in contents.days.enumerated() {
+            for (blockIndex, block) in day.blocks.enumerated() {
+                locations[block.id] = (dayIndex, blockIndex)
+                records[block.id] = block
+            }
+        }
+        for block in contents.undatedBlocks { records[block.id] = block }
+        blockLocations = locations
+        blockRecords = records
     }
 
     func words(matching query: String) -> [Word] {
@@ -132,6 +182,7 @@ import SwiftUI
         catch { issue = "无法保存这次更改：" + error.localizedDescription; return false }
         // Keep the user's text visible if a disk write fails; retry never needs retyping.
         contents = next
+        rebuildBlockIndex()
         hasUnsavedChanges = true
         return retrySave()
     }
@@ -139,15 +190,25 @@ import SwiftUI
     /// Text edits are appended as small, synchronised write-ahead records. The
     /// full document is compacted on structural changes, startup replay, or size limit.
     @discardableResult func journalUpdateRecord(_ id: UUID, body: String) -> Bool {
-        guard readable, let current = contents.records.first(where: { $0.id == id }) else { return false }
+        guard readable else { return false }
+        // A deferred legacy migration or an in-memory placeholder must become
+        // a durable V3 snapshot before a journal entry can reference its ID.
+        if pendingLegacyBackup != nil || hasUnsavedChanges {
+            guard retrySave() else { return false }
+        }
+        guard let location = blockLocations[id], var current = blockRecords[id] else { return false }
         guard current.body != body else { return !hasUnsavedChanges || retrySave() }
         let updatedAt = Date()
-        var next = contents
-        guard next.applyJournalUpdate(id: id, body: body, updatedAt: updatedAt) else { return false }
-        do { try next.validate() }
-        catch { issue = "无法保存这次更改：" + error.localizedDescription; return false }
-        // Preserve the newest text in memory before attempting any disk operation.
-        contents = next
+        // Mutate the unique document storage directly. No flattening, full-document
+        // copy, or whole-history validation is performed for an ordinary keystroke.
+        guard contents.days.indices.contains(location.day),
+              contents.days[location.day].blocks.indices.contains(location.block),
+              contents.days[location.day].blocks[location.block].id == id else { return false }
+        contents.days[location.day].blocks[location.block].body = body
+        contents.days[location.day].blocks[location.block].updatedAt = updatedAt
+        current.body = body
+        current.updatedAt = updatedAt
+        blockRecords[id] = current
         do {
             try appendJournalEntry(.init(blockID: id, body: body, updatedAt: updatedAt))
             hasUnsavedChanges = false // the write-ahead journal has been synchronised
@@ -210,6 +271,7 @@ import SwiftUI
             try writeDocument(data, to: recoveryFile)
             try? FileManager.default.removeItem(at: journalFile)
             contents = recovered
+            rebuildBlockIndex()
             readable = true
             hasUnsavedChanges = false
             recoveryAvailable = false
@@ -277,6 +339,7 @@ import SwiftUI
         do {
             try replayed.validate()
             contents = replayed
+            rebuildBlockIndex()
             hasUnsavedChanges = true
             _ = retrySave()
         } catch {

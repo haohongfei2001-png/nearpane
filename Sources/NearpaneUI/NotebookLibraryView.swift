@@ -97,7 +97,7 @@ struct NotebookLibraryView: View {
                         }
                         ForEach(notebook.days) { day in
                             daySection(day)
-                                .id("day-" + day.dateKey)
+                                .id("day-" + day.id)
                         }
                         Color.clear.frame(height: 1).id("timeline-end")
                     }
@@ -108,6 +108,7 @@ struct NotebookLibraryView: View {
                 .scrollIndicators(.automatic)
                 .accessibilityIdentifier("notebook-continuous-timeline")
                 .onAppear {
+                    _ = notebook.activate()
                     _ = notebook.ensureCurrentWritingBlock()
                     DispatchQueue.main.async {
                         if let targetBlockID { proxy.scrollTo(targetBlockID, anchor: .center) }
@@ -120,7 +121,9 @@ struct NotebookLibraryView: View {
                 }
                 .onChange(of: selectedDate) { _, date in
                     let key = Self.dayKey(date)
-                    withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo("day-" + key, anchor: .top) }
+                    if let day = notebook.days.first(where: { $0.dateKey == key }) {
+                        withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo("day-" + day.id, anchor: .top) }
+                    }
                 }
                 .onChange(of: notebook.days.last?.blocks.last?.id) { _, id in
                     guard targetBlockID == nil, let id else { return }

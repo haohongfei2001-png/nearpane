@@ -73,6 +73,7 @@ import Testing
             timeZoneIdentifier: TimeZone.current.identifier)
         var contents = SidebarNotebook.Contents()
         contents.records = [old]
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try JSONEncoder().encode(contents).write(to: root.appendingPathComponent("sidebar-notebook.json"))
 
         let notebook = SidebarNotebook(directory: root)
@@ -226,6 +227,27 @@ import Testing
         #expect(decoded.days[0].timeZoneIdentifier == "America/Los_Angeles")
         #expect(decoded.days[0].blocks[0].localDayKey == dayKey)
         #expect(decoded.days[0].blocks[0].timeZoneIdentifier == "America/Los_Angeles")
+    }
+
+    @Test func travelAcrossDateLineKeepsCapturedLocalDatesAndChronologicalOrder() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        var components = DateComponents()
+        components.year = 2025; components.month = 1; components.day = 2
+        components.hour = 1
+        let firstInstant = try #require(calendar.date(from: components))
+        let secondInstant = firstInstant.addingTimeInterval(3600)
+        let first = SidebarNotebook.Record(body: "UTC 日期", createdAt: firstInstant,
+            localDayKey: "2025-01-02", timeZoneIdentifier: "UTC")
+        let second = SidebarNotebook.Record(body: "旅行后的当地日期", createdAt: secondInstant,
+            localDayKey: "2025-01-01", timeZoneIdentifier: "America/Los_Angeles")
+        var contents = SidebarNotebook.Contents()
+        contents.records = [first, second]
+        try contents.validate()
+        #expect(contents.days.map(\.dateKey) == ["2025-01-02", "2025-01-01"])
+        #expect(contents.days.map(\.firstEntryAt) == [firstInstant, secondInstant])
+        #expect(contents.days[0].blocks.first?.localDayKey == "2025-01-02")
+        #expect(contents.days[1].blocks.first?.localDayKey == "2025-01-01")
     }
 
     @Test func searchCoversTheWholeTimelineAndDateBucketsStayOrderedAtScale() throws {
