@@ -107,9 +107,11 @@ def native_write_proof(product, enrolled, log):
                     if event.get("phase") == "worker-request-enter":
                         entered[key] = event.get("uptime")
                         continue
+                    if event.get("phase") != "worker-request-exit":
+                        continue
                     start = entered.pop(key, None)
                     required = (2 | 128 if event["operation"] == 3 else 1) | 4 | 8 | 32
-                    if (event.get("phase") == "worker-request-exit" and event.get("status") == 0
+                    if (event.get("status") == 0
                             and event.get("terminalReceipt") is True and event.get("step") == "complete"
                             and event.get("cancelled") is False and type(event.get("flags")) is int
                             and event["flags"] & required == required and number(start)

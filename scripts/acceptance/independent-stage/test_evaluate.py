@@ -49,7 +49,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result["yellowButtonRouting"], "NOT_RUN")
         self.assertEqual(result["overall"], "INCOMPLETE")
         for defect in ("accepted", "wrongFailure", "noReturn", "wrongBirth", "wrongPeer", "noBystanders",
-                       "ownerHidden", "inputChanged", "promotedYellow", "noCleanup", "missingProof"):
+                       "ownerHidden", "integerVisibility", "inputChanged", "promotedYellow", "noCleanup", "missingProof"):
             bad = copy.deepcopy(record)
             proof = bad["legacyOwnerVisibilityRefusal"]
             if defect == "accepted": proof["request"]["status"] = 0
@@ -59,6 +59,7 @@ class EvidenceTests(unittest.TestCase):
             elif defect == "wrongPeer": proof["heldPeer"]["number"] = 56
             elif defect == "noBystanders": proof["bystandersPreserved"] = False
             elif defect == "ownerHidden": proof["applicationStayedVisible"] = False
+            elif defect == "integerVisibility": proof["applicationStayedVisible"] = 1
             elif defect == "inputChanged": proof["inputUnchanged"] = False
             elif defect == "promotedYellow": bad["checks"]["yellowButton"] = dict(status="PASS")
             elif defect == "noCleanup": bad["cleanup"] = False

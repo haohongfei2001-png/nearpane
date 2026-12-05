@@ -452,7 +452,7 @@ static BOOL yellowCycle(NSMutableDictionary *target,NSString *phase,NSMutableDic
             @"driver":@"inProcessCandidateABI",@"ownerVisibilityJournalAvailable":@NO,
             @"positiveYellowVerified":@NO,@"originalMinimized":@(minimized),@"inputUnchanged":@(inputUnchanged),
             @"refusedOnOriginalHome":@(refused),@"targetReturnedWithTwoPhysicalReads":@(refusalReturned),
-            @"bystandersPreserved":@(bystanders),@"applicationStayedVisible":@(applicationVisible&&!application.hidden),
+            @"bystandersPreserved":@(bystanders),@"applicationStayedVisible":[NSNumber numberWithBool:(applicationVisible&&!application.hidden)],
             @"target":@{@"pid":target[@"pid"],@"birth":target[@"birth"],@"number":target[@"number"]},
             @"heldPeer":@{@"number":sibling[@"number"]?:@0,@"parking":@(space)},@"home":@(home.id),
             @"ownedBefore":@(ownedBefore),@"request":@{@"operation":@(NP_HIDE_MINIMIZED),@"status":@(observed.status),

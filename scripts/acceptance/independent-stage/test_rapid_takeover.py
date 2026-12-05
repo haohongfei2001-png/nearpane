@@ -60,6 +60,19 @@ class RapidNativeWriteTests(unittest.TestCase):
             with self.subTest(defect=defect):
                 self.assertEqual(self.observe(rows)["nativeWriteBeforeInput"], "NOT_PROVEN")
 
+    def test_request_progress_preserves_its_enter_until_the_real_exit(self):
+        progress = [dict(self.rows[0], phase="worker-request-submit-started", uptime=10.22),
+                    dict(self.rows[0], phase="worker-request-poll-started", uptime=10.23)]
+        rows = [self.rows[0], *progress, self.rows[1]]
+        proof = self.observe(rows)
+        self.assertEqual(proof["nativeWriteBeforeInput"], "OBSERVED")
+        self.assertEqual(len(proof["evidence"]), 1)
+        self.assertEqual(proof["evidence"][0]["writeReturned"], 10.3)
+        # An actual failed exit consumes that attempt; a duplicate later exit
+        # cannot borrow the original enter and manufacture a successful write.
+        failed = dict(self.rows[1], status=1)
+        self.assertEqual(self.observe([*rows[:-1], failed, self.rows[1]])["nativeWriteBeforeInput"], "NOT_PROVEN")
+
     def test_actual_input_and_original_binding_must_match_old_running_job(self):
         for defect in ("otherPredecessor", "notOverlapping", "otherEpoch", "noActualPress", "otherBirth"):
             product = copy.deepcopy(self.product)
@@ -106,7 +119,8 @@ class RapidNativeWriteTests(unittest.TestCase):
         engine = dict(enrolledWindows=self.enrolled, ordinaryHome=12)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "r4-press-first.result.json"
-            for defect in (None, "noChange", "late", "otherBirth", "reverseMissing", "missingOriginal", "wrongPress", "settled"):
+            for defect in (None, "noChange", "late", "otherBirth", "reverseMissing", "missingOriginal", "wrongPress", "settled",
+                           "integerMembership", "integerVisibility"):
                 row = copy.deepcopy(receipt)
                 proof = row["firstWindowChange"]
                 if defect == "noChange": proof["after"] = copy.deepcopy(before)
@@ -116,6 +130,9 @@ class RapidNativeWriteTests(unittest.TestCase):
                 elif defect == "missingOriginal": proof["after"].pop()
                 elif defect == "wrongPress": row["inputUptime"] = 11
                 elif defect == "settled": proof["waitedForProductSettlement"] = True
+                elif defect in ("integerMembership", "integerVisibility"):
+                    key = "homeContainsWindow" if defect == "integerMembership" else "onScreen"
+                    proof["before"][0][key], proof["after"][1][key] = 1, 0
                 path.write_text(json.dumps(row))
                 with self.subTest(defect=defect):
                     self.assertEqual(first_window_change_proof(self.product, engine, Path(directory))["status"],

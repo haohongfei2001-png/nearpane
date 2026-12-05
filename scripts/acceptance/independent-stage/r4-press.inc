@@ -584,8 +584,8 @@ static NSArray *r4RapidWindows(NSDictionary *config, NPStageDesktop *originalHom
             if(!ownerMatches(fixture))return nil;
             [numbers addObject:@(number)];
             [rows addObject:@{@"pid":@(cg.pid),@"birth":@(cg.birth),@"number":@(number),@"home":@(homeID),
-                @"space":@(spaces[0]),@"spaceContainsWindow":@YES,@"homeContainsWindow":@(spaces[0]==homeID),
-                @"onScreen":@(cg.onboard==1),@"frame":@[@(cg.rect[0]),@(cg.rect[1]),@(cg.rect[2]),@(cg.rect[3])]}];
+                @"space":@(spaces[0]),@"spaceContainsWindow":@YES,@"homeContainsWindow":[NSNumber numberWithBool:(spaces[0]==homeID)],
+                @"onScreen":[NSNumber numberWithBool:(cg.onboard==1)],@"frame":@[@(cg.rect[0]),@(cg.rect[1]),@(cg.rect[2]),@(cg.rect[3])]}];
         }
     }
     if(rows.count!=3)return nil;
