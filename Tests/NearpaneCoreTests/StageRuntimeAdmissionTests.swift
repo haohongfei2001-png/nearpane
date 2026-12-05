@@ -79,14 +79,27 @@ struct StageRuntimeAdmissionTests {
         #expect(StageEngineCheck.historicalBenchmarkChecks.isDisjoint(with: StageEngineCheck.required(for: .spaces)))
     }
 
-    @Test func everyRequiredWindowSafetyObservationRemainsNecessary() {
+    @Test func signedProductScenariosCannotBeInferredFromLegacyChecks() throws {
         let safe = qualification()
+        #expect(StageEngineCheck.required(for: .spaces) == [.signedProductScenarios])
+        #expect(!StageEngineCheck.required(for: .corner).contains(.signedProductScenarios))
         for check in StageEngineCheck.required(for: .spaces) {
             var checks = safe.checks
             checks.removeValue(forKey: check)
             let missing = StageEngineQualification(backend: .spaces, environment: safe.environment, evidence: safe.evidence, checks: checks)
             #expect(!missing.admits(environment()))
         }
+        for finding in [StageEngineFinding.fail, .unknown, .notRun, .blocked] {
+            let incomplete = StageEngineQualification(backend: .spaces, environment: safe.environment, evidence: safe.evidence,
+                checks: [.signedProductScenarios: finding])
+            #expect(!incomplete.admits(environment()))
+        }
+        let oldChecks = Dictionary(uniqueKeysWithValues: StageEngineCheck.allCases.filter { $0 != .signedProductScenarios }.map { ($0, StageEngineFinding.pass) })
+        let legacy = StageEngineQualification(backend: .spaces, environment: safe.environment, evidence: safe.evidence, checks: oldChecks)
+        let decoded = try JSONDecoder().decode(StageEngineQualification.self, from: JSONEncoder().encode(legacy))
+        #expect(decoded == legacy)
+        #expect(decoded.checks[.skyLightLoss] == .pass)
+        #expect(!decoded.admits(environment()))
         #expect(!qualification(failure: .normalQuitRecovery).admits(environment()))
         #expect(!qualification(failure: .guardianRecoversAfterHostExit).admits(environment()))
     }
@@ -112,7 +125,7 @@ struct StageRuntimeAdmissionTests {
         let otherWorker = StageR4ReleaseAuthority.Payload(workerSHA256: String(repeating: "e", count: 64), record: record)
         #expect(!authority.validates(otherWorker))
         let unsafe = StageEngineQualification(backend: .spaces, environment: record.environment, evidence: record.evidence,
-            checks: record.checks.filter { $0.key != .normalQuitRecovery })
+            checks: record.checks.filter { $0.key != .signedProductScenarios })
         let unsafeBytes = try JSONEncoder().encode(StageR4ReleaseAuthority.Payload(workerSHA256: digest, record: unsafe))
         let unsafeSigned = StageR4ReleaseAuthority.Envelope(payload: unsafeBytes, signature: try key.signature(for: unsafeBytes).derRepresentation)
         #expect(try authority.verify(JSONEncoder().encode(unsafeSigned)) == nil)

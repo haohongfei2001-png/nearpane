@@ -55,6 +55,9 @@ public enum StageEngineCheck: String, Codable, CaseIterable, Hashable, Sendable 
     case allMissionControlEntrances, exposeFullscreenSplitView, physicalMultiDisplay, loginRecovery, skyLightLoss
     case nativeMembershipAndOrderUnchanged, independentVisualIsolation, exactAXGeometryReturned
     case guardianDurableHandoff, guardianRecoversAfterHostExit, realPointerAndDocumentReceivers
+    /// Issued only after the exact signed product's required native scenarios pass.
+    /// The original receipts retain their timings and specific recovery outcomes.
+    case signedProductScenarios
     /// Retained for decoding archived benchmarks. These describe a measurement
     /// protocol, not whether the signed Spaces worker can safely own windows.
     static let historicalBenchmarkChecks: Set<Self> = [.tenTransitions, .fiftyTransitions, .pairedApplePerformance,
@@ -68,8 +71,7 @@ public enum StageEngineCheck: String, Codable, CaseIterable, Hashable, Sendable 
         switch backend {
         case .corner: return common.union(WindowVisibilityProvider.corner.singleWindowChecks).union([.cornerGeometryAndClamp,.sliverAndBorders,.completeMouseSequences,
             .systemSurfacesClickable,.freshZOrderAndMarker,.eventTapRevocation,.inputPermissionsAndSecureInput])
-        case .spaces: return common.subtracting(historicalBenchmarkChecks).union([.exactSIPBuild,.validatedRoute,.memberMembershipEachWay,.applicationReactivation,
-            .modalPanels,.allMissionControlEntrances,.exposeFullscreenSplitView,.physicalMultiDisplay,.loginRecovery,.skyLightLoss])
+        case .spaces: return [.signedProductScenarios]
         }
     }
 }

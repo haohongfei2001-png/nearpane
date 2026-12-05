@@ -5,7 +5,7 @@ enum IssuerReview {
     static let app = URL(fileURLWithPath:"/Applications/Nearpane.app",isDirectory:true)
     static let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory:true)
 
-    static func command(_ executable: String, _ arguments: [String], cwd: URL) throws -> Data {
+    static func command(_ executable: String, _ arguments: [String], cwd: URL, maximumBytes: Int = 131_072) throws -> Data {
         let process = Process(), pipe = Pipe()
         process.executableURL = URL(fileURLWithPath:executable)
         process.currentDirectoryURL = cwd
@@ -17,7 +17,7 @@ enum IssuerReview {
         try process.run()
         let output = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard process.terminationStatus == 0, output.count <= 131_072 else { throw Refusal("Independent review failed") }
+        guard process.terminationStatus == 0, output.count <= maximumBytes else { throw Refusal("Independent review failed") }
         return output
     }
 

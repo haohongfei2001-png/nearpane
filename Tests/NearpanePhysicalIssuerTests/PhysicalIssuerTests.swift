@@ -17,6 +17,7 @@ struct PhysicalIssuerTests {
         for name in ["sign","sign-file","qualification","qualification-payload","PASS","approve"] {
             #expect(throws:Refusal.self) { try run([name,"/private/tmp/unused"]) }
         }
+        #expect(throws:Refusal.self) { try run(["issue","candidate","acceptance","performance","system"]) }
     }
 
     @Test func signedOutputIsExclusiveAndDurable() throws {

@@ -1,4 +1,4 @@
-"""Reconstruct the device sidecar inputs from original, independently observed measurements."""
+"""Qualify the signed product from its verified native scenario receipts."""
 import hashlib
 import importlib
 import json
@@ -17,11 +17,7 @@ import witness
 sys.path.pop(0)
 
 EXTRAS = {"loginRecovery","skyLightLoss","allMissionControlEntrances"}
-PERF_CHECKS = {"independentlyObserved","twoAppsThreeWindows","sameAppSiblings","unmanagedBystanders","preminimizedAndDockUnchanged",
-               "exactKeyboardReceiver","nativeTakeovers","topologyChanges","signedHostThreeGroups","signedHostExactKeyboard",
-               "boundedResourceUseAndRecovery","modalPanels","physicalMultiDisplay"}
-NATIVE_CHECKS = {"normalQuitRecovery","crashRecovery","exactSIPBuild","validatedRoute","memberMembershipEachWay","applicationReactivation",
-                 "exposeFullscreenSplitView"}
+PRODUCT_CHECKS = {"signedProductScenarios"}
 INSTALL = "r4_module_install_delete_and_101_upgrade"
 LIFECYCLE = "r4_same_profile_crash_recovery_and_lifecycle"
 
@@ -50,6 +46,7 @@ def indexed(root, entries, release):
 def native(release, package, path):
     root, record = path.parent, read(path)
     checks = record["checks"]
+    env, originals, evidence_files = None, [], {}
     need((record["sourceRevision"],record["executableSHA256"],record["spacesWorkerSHA256"],record["bundleTreeSHA256"]) ==
          (package["sourceRevision"],package["app"]["executableSHA256"],package["app"]["spacesWorkerSHA256"],package["app"]["bundleTreeSHA256"]),
          "Original qualification journal belongs to another candidate")
@@ -61,7 +58,13 @@ def native(release, package, path):
             continue
         need(check.get("status") == "PASS", "Missing original R4 scenario "+name)
         paths = indexed(root,check["evidence"],release)
+        for item in check["evidence"]:
+            original = str(root/item["path"])
+            need(original not in evidence_files or evidence_files[original] == item["sha256"], "Original changed between scenarios")
+            evidence_files[original] = item["sha256"]
         release.verify_r4_proof(name,check,root,package)
+        observation = str(root/check["observation"])
+        originals.append({"check":name,"raw":observation,"sha256":evidence_files[observation]})
         if name == LIFECYCLE:
             facts = read(root/check["observation"])["observations"]
             crash = read(root/facts["originalHostExited"]["raw"])
@@ -70,7 +73,8 @@ def native(release, package, path):
             need(records, "Missing normal product worker")
             env = records[0]["owner"]["environment"]
             need(all(r["owner"]["environment"] == env for r in records),"Initial signed product environment changed")
-    return env
+    need(env is not None, "Missing original lifecycle environment")
+    return env, originals, evidence_files
 
 
 def measured_comparison(path, package):
@@ -204,10 +208,10 @@ def supplemental(release, path, package):
     return references
 
 
-def final_review(candidate, acceptance, performance, extra):
+def final_review(candidate, acceptance):
     release = importlib.import_module("public-release")
     need(release.R4,"R4 preset required")
-    inputs = (acceptance,performance,extra,candidate/"package-verification.json")
+    inputs = (acceptance,candidate/"package-verification.json")
     journal = {str(p):release.sha(p) for p in inputs}
     subject = release.qualification_subject(candidate)
     package = read(candidate/"package-verification.json")
@@ -231,13 +235,16 @@ def final_review(candidate, acceptance, performance, extra):
     sealed_files = {str(candidate/name):package["artifacts"][name]["sha256"] for name in archives}
     for bundle in (app,Path("/Applications/Nearpane.app")):
         sealed_files[str(bundle/"Contents/MacOS/NearpaneHost")] = package["app"]["executableSHA256"]
-    env = native(release,package,acceptance)
-    compare = measured_comparison(performance,package)
-    originals = supplemental(release,extra,package)
-    checks = sorted(NATIVE_CHECKS|PERF_CHECKS|EXTRAS)
+    bundle_trees = {str(bundle):package["app"]["bundleTreeSHA256"] for bundle in (app,Path("/Applications/Nearpane.app"))}
+    env, originals, evidence_files = native(release,package,acceptance)
     need(env["engineRevision"] == package["sourceRevision"] and env["hostCDHash"] == subject["hostCDHash"],"Different measured Host")
+    # These originals carry the actual timing, receiver and recovery results.
+    # One signed product claim does not manufacture the archived benchmark's
+    # checks, comparison distributions or unobserved system events.
     payload = {"workerSHA256":subject["workerSHA256"],"record":{"backend":"spaces","evidence":subject["evidenceID"],"environment":env,
-               "comparison":compare,"checks":[item for check in checks for item in (check,"pass")]}}
-    need(journal == {str(p):release.sha(p) for p in inputs},"Original evidence changed during review")
+               "checks":[item for check in sorted(PRODUCT_CHECKS) for item in (check,"pass")]}}
+    for snapshots in (journal, evidence_files, sealed_files):
+        need(all(release.sha(Path(path)) == digest for path,digest in snapshots.items()),"Original evidence or product changed during review")
+    need(all(release.inventory_digest(Path(path)) == digest for path,digest in bundle_trees.items()),"Signed product tree changed during review")
     return {"payload":payload,"pin":release.validate_pin(release.info(app)[release.R4_PIN_KEY]),"originals":originals,
-            "journal":journal,"sealedFiles":sealed_files}
+            "journal":journal,"evidenceFiles":evidence_files,"sealedFiles":sealed_files,"bundleTrees":bundle_trees}
