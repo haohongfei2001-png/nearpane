@@ -952,7 +952,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } catch { NSApp.terminate(nil); return }
         }
         #endif
-        session.presentationChanged = { [weak self] in self?.updatePanels() }
         updatePanels()
         traceFullscreenStartup("panels-updated")
         if passiveDisplayID == nil {
@@ -1276,7 +1275,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case NSWorkspace.activeSpaceDidChangeNotification:
             selectionService?.invalidateSelectionContext()
             modules?.stopWindowContentPreview(spaceChanged: true, reason: "active-space")
-            host?.invalidateDesktop(settling: true)
+            // DisplayPanels owns the same event once the surface is assembled.
+            if panels == nil { host?.invalidateDesktop(settling: true) }
         default:
             modules?.desktopWindowsChanged()
             host?.refreshAfterWindowChange()

@@ -61,7 +61,12 @@ import NearpaneCore
     private var observedTransientWindows = Set<ObjectIdentifier>()
     private let fullscreen: FullscreenPresentation
     public var refresh: (() -> Void)? {
-        didSet { fullscreen.refresh = refresh; primary.exposureDidChange = refresh }
+        didSet {
+            fullscreen.refresh = refresh; primary.exposureDidChange = refresh
+            // Desktop samples and native ownership events refresh the same
+            // presentation in every assembled Host, including the signed probe.
+            host.presentationChanged = { [weak self] in self?.refresh?() }
+        }
     }
     /// Set only by the executable-bound secondary acceptance Host.
     public var fixtureFullscreen: ((String) -> FullscreenDisplaySample?)?
@@ -196,6 +201,7 @@ import NearpaneCore
         missionControl = .unknown
         missionControlDispatchEvidence = "desktopChangedAwaitingOrdinaryRead"
         missionControlReadInterval = nil
+        host.invalidateDesktop(settling: true)
         publishOwnership(previous: previous)
     }
 
