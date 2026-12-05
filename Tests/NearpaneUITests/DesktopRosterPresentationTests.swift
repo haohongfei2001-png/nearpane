@@ -25,6 +25,48 @@ import NearpaneCore
 }
 
 @MainActor struct DesktopRosterPresentationTests {
+    @Test func anAcceptedStageChoiceOutlivesItsDrawingButKeepsItsOriginalEnvironment() async throws {
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
+        await host.start()
+        defer { host.stop() }
+        host.handle(.setEnabled(BuiltinCatalog.desktop, true))
+        let originalCaptureSuspension = NativeSidebarNavigation.shared.beginStageCaptureSuspension
+        defer { NativeSidebarNavigation.shared.beginStageCaptureSuspension = originalCaptureSuspension }
+        let previews = WindowContentPreview(readOverview: { _ in nil })
+        let replacement = WindowContentPreview(readOverview: { _ in nil })
+        let feed = try #require(previews.currentDesktop)
+        let pointer = WorkspacePointerRegistry(), display = SurfaceDisplay()
+        let displayID = UUID().uuidString
+        pointer.windowPreviews = previews
+        display.pointer = pointer; display.id = displayID; display.interactionVisible = true
+        let surface = DesktopSurface(host: host, displayID: displayID, enabled: true, display: display)
+        func rejection(dispatch: Bool = true, session: Bool = true, stage: Bool = true) -> String? {
+            surface.stageSelectionEnvironmentRejection(in: feed, dispatchAvailable: dispatch,
+                sessionAvailable: session, stageAvailable: stage)
+        }
+        #expect(rejection() == nil)
+        // The native owner, original feed and selected display still exist when
+        // the same panel folds or hides its drawing after an accepted click.
+        display.interactionVisible = false
+        display.content = .hidden
+        #expect(rejection() == nil)
+        #expect(rejection(dispatch: false) == "dispatchUnavailable")
+        #expect(rejection(session: false) == "sessionUnavailable")
+        #expect(rejection(stage: false) == "stageUnavailable")
+        pointer.windowPreviews = replacement
+        #expect(rejection() == "feedChanged")
+        pointer.windowPreviews = previews
+        display.id = UUID().uuidString
+        #expect(rejection() == "displayChanged")
+        display.id = displayID
+        host.handle(.setEnabled(BuiltinCatalog.desktop, false))
+        #expect(rejection() == "spacesDisabled")
+        host.handle(.setEnabled(BuiltinCatalog.desktop, true))
+        #expect(rejection() == nil)
+        host.stop()
+        #expect(rejection() == "hostUnavailable")
+    }
+
     @Test func glassChangesTheBackdropWhileWindowPixelsAndCaptionInkStayOpaque() throws {
         let source = try #require(CGContext(data: nil, width: 80, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
