@@ -1,0 +1,66 @@
+{
+  "createsStatusItem": false,
+  "kind": "Native AppKit offscreen rendering; not a live menu-bar capture",
+  "launchesNearpane": false,
+  "lightDarkMethod": "Tint the native rendered alpha mask on neutral 96x28 pt panels",
+  "markWidthPoints": 16,
+  "operatingSystem": "Version 27.0 (Build 26A428)",
+  "opticalSeamPoints": 1,
+  "passed": true,
+  "samples": [
+    {
+      "backingScale": 1,
+      "centred": true,
+      "componentPixels": [
+        99,
+        66
+      ],
+      "filledBounds": [
+        1,
+        3,
+        16,
+        14
+      ],
+      "filledPixels": 165,
+      "passed": true,
+      "pixelSize": [
+        18,
+        18
+      ],
+      "template": "menu-template-1x.png",
+      "transparentFrame": true
+    },
+    {
+      "backingScale": 2,
+      "centred": true,
+      "componentPixels": [
+        404,
+        268
+      ],
+      "filledBounds": [
+        2,
+        6,
+        33,
+        29
+      ],
+      "filledPixels": 672,
+      "passed": true,
+      "pixelSize": [
+        36,
+        36
+      ],
+      "template": "menu-template-2x.png",
+      "transparentFrame": true
+    }
+  ],
+  "templatePointSize": [
+    18,
+    18
+  ],
+  "sourceCommit": "a82e59322494f8fa038149285af2fea496efeefa",
+  "icnsNativeDecode": {
+    "tool": "iconutil",
+    "passed": true,
+    "pngRepresentations": 10
+  }
+}
