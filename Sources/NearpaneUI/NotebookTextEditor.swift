@@ -24,6 +24,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var lineSpacing: CGFloat = 0
     var foreground: NSColor? = nil
     var focusRequest: Int = 0
+    var startsAtEnd = false
     var onFocusChanged: (Bool) -> Void = { _ in }
     var contextMenuActions: [ContextMenuAction] = []
 
@@ -66,6 +67,11 @@ struct NotebookTextEditor: NSViewRepresentable {
         editor.delegate = context.coordinator
         editor.contextMenuOwner = context.coordinator
         scroll.documentView = editor
+        if startsAtEnd {
+            let end = NSRange(location: (editor.string as NSString).length, length: 0)
+            editor.setSelectedRange(end)
+            DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(end) }
+        }
         return scroll
     }
 

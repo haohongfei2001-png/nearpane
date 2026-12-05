@@ -53,6 +53,8 @@ extension SidebarNotebook {
         /// Immutable local calendar placement captured at write time.
         var localDayKey: String?
         var timeZoneIdentifier: String?
+        /// A date boundary can fall inside a sentence. It must not insert text.
+        var joinsPrevious = false
 
         var isEmpty: Bool { body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         var preview: String { body.split(whereSeparator: \.isNewline).first.map(String.init) ?? "" }
@@ -60,7 +62,8 @@ extension SidebarNotebook {
         init(id: UUID = UUID(), body: String, kind: RecordKind = .note,
              createdAt: Date = Date(), updatedAt: Date? = nil, isCompleted: Bool = false,
              completedAt: Date? = nil, dateOrigin: DateOrigin = .captured,
-             localDayKey: String? = nil, timeZoneIdentifier: String? = nil) {
+             localDayKey: String? = nil, timeZoneIdentifier: String? = nil,
+             joinsPrevious: Bool = false) {
             self.id = id
             self.body = body
             self.kind = kind
@@ -71,11 +74,12 @@ extension SidebarNotebook {
             self.dateOrigin = dateOrigin
             self.localDayKey = localDayKey
             self.timeZoneIdentifier = timeZoneIdentifier
+            self.joinsPrevious = joinsPrevious
         }
 
         private enum CodingKeys: String, CodingKey {
             case id, body, kind, createdAt, updatedAt, isCompleted, completedAt
-            case dateOrigin, localDayKey, timeZoneIdentifier
+            case dateOrigin, localDayKey, timeZoneIdentifier, joinsPrevious
         }
 
         init(from decoder: Decoder) throws {
@@ -90,6 +94,7 @@ extension SidebarNotebook {
             dateOrigin = try c.decodeIfPresent(DateOrigin.self, forKey: .dateOrigin) ?? .captured
             localDayKey = try c.decodeIfPresent(String.self, forKey: .localDayKey)
             timeZoneIdentifier = try c.decodeIfPresent(String.self, forKey: .timeZoneIdentifier)
+            joinsPrevious = try c.decodeIfPresent(Bool.self, forKey: .joinsPrevious) ?? body.isEmpty
         }
 
         func encode(to encoder: Encoder) throws {
@@ -104,6 +109,7 @@ extension SidebarNotebook {
             try c.encode(dateOrigin, forKey: .dateOrigin)
             try c.encodeIfPresent(localDayKey, forKey: .localDayKey)
             try c.encodeIfPresent(timeZoneIdentifier, forKey: .timeZoneIdentifier)
+            try c.encode(joinsPrevious, forKey: .joinsPrevious)
         }
     }
 
@@ -512,17 +518,24 @@ extension SidebarNotebook {
     func search(_ query: String) -> [(day: Day?, block: Record)] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return [] }
-        var result: [(Day?, Record)] = undatedSearchResults(term)
+        let projection = continuousProjection
+        var matching = Set<UUID>(), start = projection.text.startIndex
+        while start < projection.text.endIndex,
+              let hit = projection.text.range(of: term, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                  range: start..<projection.text.endIndex, locale: .current) {
+            let span = NSRange(hit, in: projection.text)
+            for section in projection.sections where NSIntersectionRange(section.bodyRange, span).length > 0 {
+                matching.insert(section.id)
+            }
+            start = hit.upperBound
+        }
+        var result: [(Day?, Record)] = contents.undatedBlocks.filter { matching.contains($0.id) }.map { (nil, $0) }
         for day in contents.days {
-            for block in day.blocks where block.body.localizedStandardContains(term) {
+            for block in day.blocks where matching.contains(block.id) {
                 result.append((day, block))
             }
         }
         return result
-    }
-
-    private func undatedSearchResults(_ term: String) -> [(Day?, Record)] {
-        contents.undatedBlocks.filter { $0.body.localizedStandardContains(term) }.map { (nil, $0) }
     }
 }
 

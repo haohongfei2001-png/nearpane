@@ -66,6 +66,36 @@ import Testing
         #expect(notebook.setCompleted(task, completed: true))
         #expect(notebook.days.last?.blocks.map(\.id) == originalOrder)
         #expect(Set(notebook.search("继续写").map { $0.block.id }) == Set([note, nextParagraph]))
+        let continuous = try #require(notebook.record(note)?.body) + "\n" +
+            (try #require(notebook.record(nextParagraph)?.body))
+        let refreshDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while textView.string != continuous && ContinuousClock.now < refreshDeadline {
+            hosting.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(textView.string == continuous)
+        func editors(in view: NSView) -> [NSTextView] {
+            (view as? NSTextView).map { [$0] } ?? view.subviews.flatMap { editors(in: $0) }
+        }
+        #expect(editors(in: hosting).count == 1)
+
+        // Select and copy across the former internal editor boundary using the
+        // actual NSTextView, without replacing the user's system pasteboard.
+        let boundary = ((try #require(notebook.record(note)?.body)) as NSString).length
+        let selection = NSRange(location: boundary - 2, length: 5)
+        textView.setSelectedRange(selection)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.declareTypes([.string], owner: nil)
+        #expect(textView.writeSelection(to: pasteboard, type: .string))
+        #expect(pasteboard.string(forType: .string) == (continuous as NSString).substring(with: selection))
+        let replacement = "跨段🧪"
+        let merged = (continuous as NSString).replacingCharacters(in: selection, with: replacement)
+        textView.insertText(replacement, replacementRange: selection)
+        #expect(textView.string == merged && notebook.continuousText == merged)
+        #expect(notebook.notebookRecords.map(\.id) == originalOrder)
+        #expect(notebook.record(task)?.isCompleted == true)
+        #expect(SidebarNotebook(directory: root).continuousText == merged)
         #expect(window.isVisible)
     }
 

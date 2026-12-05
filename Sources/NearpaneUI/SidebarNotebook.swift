@@ -47,6 +47,7 @@ import SwiftUI
     private var undatedBlockLocations: [UUID: Int] = [:]
     private var taskLocations: [UUID: Int] = [:]
     private var blockRecords: [UUID: Record] = [:]
+    @ObservationIgnored var continuousProjectionCache: NotebookTextProjection?
     private(set) var contents = Contents()
     private(set) var issue: String?
     private(set) var readable = true
@@ -105,7 +106,7 @@ import SwiftUI
         if let last = contents.days.last(where: {
             $0.dateKey == today && $0.timeZoneIdentifier == TimeZone.current.identifier
         })?.blocks.last, last.kind == .note { return last.id }
-        let item = Record(body: "", createdAt: now, updatedAt: now)
+        let item = Record(body: "", createdAt: now, updatedAt: now, joinsPrevious: true)
         contents.appendForSidebar(item, at: now)
         rebuildBlockIndex()
         // An empty placeholder is editor state, not user content. Do not write
@@ -124,6 +125,7 @@ import SwiftUI
     }
 
     func rebuildBlockIndex() {
+        continuousProjectionCache = nil
         var locations: [UUID: (day: Int, block: Int)] = [:]
         var undatedLocations: [UUID: Int] = [:]
         var records: [UUID: Record] = [:]
@@ -228,6 +230,7 @@ import SwiftUI
         current.body = body
         current.updatedAt = updatedAt
         blockRecords[id] = current
+        continuousProjectionCache = nil
 
         // If the edited block is still an in-memory placeholder or the legacy
         // schema has not been committed, write a complete snapshot only after

@@ -40,7 +40,7 @@ import Testing
         #expect(SidebarNotebook(directory: root).record(id)?.body == "同一天继续书写。第二段。")
     }
 
-    @Test func oneDayIsAnOrderedStreamOfParagraphsAndTasks() throws {
+    @Test func notebookParagraphsAndTasksKeepIndependentOrder() throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let notebook = SidebarNotebook(directory: root)
@@ -49,7 +49,8 @@ import Testing
         #expect(notebook.updateRecord(first, body: "今天先记下第一段。\n第二行仍属于同一段正文。"))
 
         let task = try #require(notebook.appendTaskBlock(body: "检查截图板"))
-        let second = try #require(notebook.ensureCurrentWritingBlock())
+        #expect(notebook.ensureCurrentWritingBlock() == first)
+        let second = try #require(notebook.appendTextBlock())
         #expect(second != first)
         #expect(notebook.updateRecord(second, body: "后来又想到一件事。"))
 

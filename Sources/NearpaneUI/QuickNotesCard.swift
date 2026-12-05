@@ -2,8 +2,6 @@ import AppKit
 import SwiftUI
 import NearpaneCore
 
-private typealias ViewState<Value> = State<Value>
-
 private enum QuickNotesMetrics {
     static let inset = 14.0
     static let bodySize: CGFloat = 15
@@ -27,9 +25,7 @@ extension SidebarNotebook {
     func sidebarHeight(width: Double) -> Double {
         guard readable else { return 128 }
         let availableTextWidth = max(100, width - 2 * QuickNotesMetrics.inset)
-        let bodyHeight = notebookRecords.suffix(8).reduce(0.0) {
-            $0 + Self.editorHeight($1.body, width: availableTextWidth)
-        }
+        let bodyHeight = Self.editorHeight(String(continuousText.suffix(2_000)), width: availableTextWidth)
         return min(280, max(112, bodyHeight + 24))
     }
 
@@ -48,37 +44,24 @@ extension SidebarNotebook {
 struct QuickNotesCard: View {
     let notebook: SidebarNotebook
     let openLibrary: (UUID?) -> Void
-    @ViewState private var nextEditorFocus = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if notebook.readable {
-                ScrollViewReader { proxy in
-                    GeometryReader { geometry in
-                        ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 0) {
-                                ForEach(notebook.notebookRecords) { block in
-                                    blockEditor(block, width: geometry.size.width, minimumHeight: notebook.notebookRecords.count == 1 ? max(34, geometry.size.height - 24) : 34)
-                                        .id(block.id)
-                                }
-                            }
-                            .padding(.horizontal, QuickNotesMetrics.inset)
-                            .padding(.vertical, 12)
-                        }
-                        .scrollIndicators(.automatic)
-                        .overlayScrollbars()
-                        .accessibilityIdentifier("quick-notes-timeline")
-                        .onAppear {
-                            _ = notebook.activate()
-                            _ = notebook.ensureCurrentWritingBlock()
-                            scrollToLatest(proxy)
-                        }
-                        .onChange(of: notebook.activeRecordID) { old, _ in
-                            if old != nil { nextEditorFocus &+= 1 }
-                            scrollToLatest(proxy)
-                        }
+                NotebookTextEditor(
+                    text: Binding(get: { notebook.continuousText },
+                                  set: { _ = notebook.updateContinuousText($0) }),
+                    identifier: "quick-notes-editor",
+                    fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
+                    foreground: SidebarTextColor.primary, startsAtEnd: true)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.horizontal, QuickNotesMetrics.inset)
+                    .padding(.vertical, 9)
+                    .accessibilityIdentifier("quick-notes-timeline")
+                    .onAppear {
+                        _ = notebook.activate()
+                        _ = notebook.ensureCurrentWritingBlock()
                     }
-                }
             } else {
                 ScrollView { NotebookSaveStatus(notebook: notebook).padding(QuickNotesMetrics.inset) }
             }
@@ -90,24 +73,6 @@ struct QuickNotesCard: View {
         .contentShape(Rectangle())
     }
 
-    private func scrollToLatest(_ proxy: ScrollViewProxy) {
-        guard let id = notebook.activeRecordID else { return }
-        DispatchQueue.main.async { proxy.scrollTo(id, anchor: .bottom) }
-    }
-
-    private func blockEditor(_ block: SidebarNotebook.Record, width: Double, minimumHeight: Double) -> some View {
-        NotebookTextEditor(
-            text: Binding(get: { notebook.record(block.id)?.body ?? "" },
-                          set: {
-                              if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0) }
-                              else { _ = notebook.updateRecord(block.id, body: $0) }
-                          }),
-            identifier: block.id == notebook.activeRecordID ? "quick-notes-editor" : "quick-notes-editor-" + block.id.uuidString,
-            fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
-            foreground: SidebarTextColor.primary, focusRequest: block.id == notebook.activeRecordID ? nextEditorFocus : 0)
-            .frame(height: max(minimumHeight, SidebarNotebook.editorHeight(block.body, width: max(100, width - 2 * QuickNotesMetrics.inset))))
-            .accessibilityIdentifier("quick-notes-text-block-" + block.id.uuidString)
-    }
 }
 
 struct NotebookSaveStatus: View {
