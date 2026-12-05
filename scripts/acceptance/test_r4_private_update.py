@@ -176,6 +176,7 @@ class PrivateFixtureTests(unittest.TestCase):
         low.sha.side_effect = private.previous.sha
         appcast = importlib.import_module("prepare-update-appcast")
         with patch.object(upgrade, "signed_app", return_value=prior) as signed, \
+                patch.object(private, "publication_verifier", return_value=release.release_versions), \
                 patch.object(private, "baseline_helpers", return_value=low) as source_guard, \
                 patch.object(appcast, "verify_host_archive") as archived:
             result = private.inspect_inputs(self.work, source, app, archive, release)
@@ -249,6 +250,9 @@ class PrivateFixtureTests(unittest.TestCase):
                 private.checked_baseline(self.work, prepared, release)
 
     def test_policy_and_seal_commands_have_no_legacy_build_or_directory(self):
+        verifier = private.publication_verifier()
+        self.assertEqual(Path(verifier.__file__), private.SCRIPTS / "r4_release_versions.py")
+        self.assertNotEqual(verifier.__name__, "r4_release_versions")
         for build in (118, 120):
             policy = private.fixture_policy(dict(build=build, source="e" * 40)).decode()
             self.assertIn(f'== "{build}"', policy)

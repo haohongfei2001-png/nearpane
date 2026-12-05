@@ -71,13 +71,22 @@ def fixture_policy(predecessor):
     }}()'''.encode()
 
 
+def publication_verifier():
+    # Observer tools may advance after the product freeze. Keep the current
+    # publication API separate from the candidate's original packager module.
+    loader = importlib.util.spec_from_file_location("private_update_publication", SCRIPTS / "r4_release_versions.py")
+    module = importlib.util.module_from_spec(loader)
+    loader.loader.exec_module(module)
+    return module
+
+
 def inspect_inputs(directory, source, app, archive, release=None):
     from r4_install_upgrade import signed_app
     release = release or importlib.import_module("public-release")
     source, app, archive = (path.resolve(strict=True) for path in (source, app, archive))
     require(source != SCRIPTS.parent and source.stat().st_uid == os.getuid(),
             "Use a separate, owned checkout of the published predecessor")
-    versions = release.release_versions
+    versions = publication_verifier()
     heads, read = versions.manifests(SCRIPTS.parent, [])
     main = heads["refs/heads/main"]
     manifest = json.loads(read(main, "website/release.json"))
