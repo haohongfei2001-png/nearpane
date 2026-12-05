@@ -204,6 +204,7 @@ def summarize(product, navigation_rows, frame_evidence=None):
                                             and all(type(v) in (int, float) and math.isfinite(v) for v in r["frame"])
                                             for r in read.get("windows", [])) for read in reads)):
                         metrics["targetGroupUsableObserved"] = measured(start, start + legacy / 1000,
-                            physicalReadEndUptime=reads[1]["readEnd"], source="committed group and two stable current-layout reads")
+                            physicalReadEndUptime=reads[1]["readEnd"], settlementObservedUptime=committed["uptime"],
+                            observationUpperBound=True, source="committed group and two stable current-layout reads")
     report["status"] = "OBSERVATIONS_ONLY"
     return report

@@ -661,9 +661,11 @@ import Security
                 record(measuresCurrentLayout ? "R4VisibilityAndFocusConfirmed" : "R4SwitchConfirmed", ["window": target.window.number, "step": phase, "observations": readings,
                     "selection": selectionGeneration.uuidString,
                     "pressToDoubleReadMS": latencyMS])
-                savePanel(controller.window, to: output.appendingPathComponent("r4-\(actualInputs).png"))
-                feed.changed()
-                try await Task.sleep(for: .milliseconds(120))
+                if !measuresCurrentLayout {
+                    savePanel(controller.window, to: output.appendingPathComponent("r4-\(actualInputs).png"))
+                    feed.changed()
+                    try await Task.sleep(for: .milliseconds(120))
+                }
                 if requireSettlement || measuresCurrentLayout {
                     // A standalone measurement or directory consumer needs the original
                     // job and its retained release work to finish before the next input.
@@ -716,10 +718,15 @@ import Security
                         groupUsableLatenciesMS.append(usableMS)
                         record("R4SwitchConfirmed", ["window": target.window.number, "step": phase, "observations": layout,
                             "selection": selectionGeneration.uuidString, "pressToDoubleReadMS": usableMS,
-                            "requiresCommittedLayoutAndTwoStablePhysicalReads": true])
+                            "requiresCommittedLayoutAndTwoStablePhysicalReads": true, "timing": "observationUpperBound"])
                         record("R4GroupUsable", ["window": target.window.number, "group": group.uuidString, "step": phase,
                             "selection": selectionGeneration.uuidString, "observations": layout,
-                            "pressToGroupUsableMS": usableMS, "requiresCommittedLayoutAndTwoStablePhysicalReads": true])
+                            "pressToGroupUsableMS": usableMS, "requiresCommittedLayoutAndTwoStablePhysicalReads": true,
+                            "timing": "observationUpperBound"])
+                        // Capture and request any presentation refresh only after
+                        // the measured proof; no fixture delay belongs in usableMS.
+                        savePanel(controller.window, to: output.appendingPathComponent("r4-\(actualInputs).png"))
+                        feed.changed()
                     }
                 }
             }
@@ -1837,7 +1844,8 @@ import Security
         }
         if !groupUsableLatenciesMS.isEmpty {
             report["groupUsableLatencyMS"] = ["samples": groupUsableLatenciesMS,
-                "measurement": "R4 press through committed group and two stable physical layout readbacks"]
+                "measurement": "R4 press through committed group and two stable physical layout readbacks",
+                "timing": "observationUpperBound"]
         }
         report["cleanup"] = clean
         if switchingMeasured && clean {

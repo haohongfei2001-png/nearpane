@@ -48,6 +48,9 @@ class SelectionTimingTests(unittest.TestCase):
                         focus={"verified": True}, additionalProof={"sameSelectionAndCommittedGroup": True})
         product["events"].append(dict(phase="R4SelectionSettled", selection="job-1", step="singletonCycle/0", uptime=100.28))
         self.assertAlmostEqual(metric(), 420)
+        measured = summarize(product, trace)["samples"][0]["metrics"]["targetGroupUsableObserved"]
+        self.assertTrue(measured["observationUpperBound"])
+        self.assertEqual(measured["settlementObservedUptime"], 100.28)
         confirmed["observations"][1]["windows"][0]["frame"][3] = 677
         self.assertIsNone(metric())
         confirmed["observations"][1]["windows"][0]["frame"][3] = 678
