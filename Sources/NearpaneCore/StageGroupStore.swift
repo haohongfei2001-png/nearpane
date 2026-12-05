@@ -195,7 +195,8 @@ public struct StageGroupWindow: Equatable, Sendable {
     }
 
     /// Discover previously unseen ordinary windows. Disappearance and a matching numeric hint never remove or rebind a slot.
-    public func observe(_ windows: [StageGroupWindow], preserving ownedDisplay: UUID? = nil) throws {
+    public func observe(_ windows: [StageGroupWindow], preserving ownedDisplay: UUID? = nil,
+                        completeCatalog: Bool = false) throws {
         var next = directory
         var known = Set(next.displays.flatMap { $0.groups.flatMap { $0.members.map(\.windowHint) } })
         var additions = [NativeSpaceWindow: UUID]()
@@ -209,6 +210,39 @@ public struct StageGroupWindow: Equatable, Sendable {
                 next.displays.append(.init(id: window.display, groups: [group]))
             }
             additions[window.identity] = window.lifetime
+        }
+        // A user's native move carries an already bound single-window group
+        // with it. Missing rows never establish a move, and an active owner's
+        // display remains untouched until its originals have been returned.
+        if completeCatalog {
+            var moves = [(from: UUID, to: UUID, group: StageGroupDirectory.Group)]()
+            for display in next.displays where display.id != ownedDisplay {
+                for group in display.groups {
+                    guard group.members.count == 1, let member = group.members.first,
+                          let oldHome = group.nativeSpace, let matches = occurrences[member.windowHint], matches.count == 1,
+                          let window = matches.first, window.display != ownedDisplay,
+                          bindings[window.identity] == window.lifetime,
+                          let home = window.nativeSpace, let layout = window.layout, StageGroupWindow.validFrame(layout),
+                          window.display != display.id || home != oldHome else { continue }
+                    var moved = group
+                    moved.members[0].layout = layout
+                    moved.nativeSpace = home
+                    moved.needsReorganization = nil
+                    moved.verifiedActive = nil
+                    moved.needsAutomaticLayout = nil
+                    moves.append((display.id, window.display, moved))
+                }
+            }
+            for move in moves {
+                guard let source = next.displays.firstIndex(where: { $0.id == move.from }) else { continue }
+                next.displays[source].groups.removeAll { $0.id == move.group.id }
+                if next.displays[source].activeGroup == move.group.id { next.displays[source].activeGroup = nil }
+                if let target = next.displays.firstIndex(where: { $0.id == move.to }) {
+                    next.displays[target].groups.append(move.group)
+                } else {
+                    next.displays.append(.init(id: move.to, groups: [move.group]))
+                }
+            }
         }
         for d in next.displays.indices where next.displays[d].id != ownedDisplay {
             for g in next.displays[d].groups.indices {

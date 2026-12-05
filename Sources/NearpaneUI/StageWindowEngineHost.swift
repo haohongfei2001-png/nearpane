@@ -804,11 +804,11 @@ import NearpaneOrdinaryWindowRuntime
         return fresh
     }
 
-    func observeDirectory(_ candidates: [StageGroupWindow], in store: StageGroupStore) throws {
+    func observeDirectory(_ candidates: [StageGroupWindow], in store: StageGroupStore, completeCatalog: Bool = false) throws {
         guard !wallpaperPaused else { return }
         try reconcileApplicationExclusions(excludedGroupMembers(in: store), in: store)
-        if !blocksWindowDispatch { try store.observe(candidates) }
-        else if let scope = witness?.scope { try store.observe(candidates, preserving: scope.display) }
+        if !blocksWindowDispatch { try store.observe(candidates, completeCatalog: completeCatalog) }
+        else if let scope = witness?.scope { try store.observe(candidates, preserving: scope.display, completeCatalog: completeCatalog) }
     }
 
     func reconcileApplicationExclusions(_ excluded: Set<NativeSpaceWindow>, in store: StageGroupStore) throws {

@@ -143,6 +143,96 @@ import Testing
         #expect(store.groups(on: first).first?.members.map(\.windowHint) == [a.identity])
     }
 
+    @Test(arguments: [false, true])
+    func aBoundSingleFollowsItsActualDesktopWithoutAnotherUserConfirmation(sameDisplay: Bool) throws {
+        let profile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let store = StageGroupStore(profile: profile), oldHome = UUID(), newHome = UUID()
+        let original = window(1, display: first)
+        let before = StageGroupWindow(display: first, identity: original.identity, lifetime: original.lifetime,
+            layout: original.layout, nativeSpace: oldHome)
+        let target = sameDisplay ? first : second
+        let manual = SurfaceRect(x: 0.17, y: 0.21, width: 0.61, height: 0.53)
+        let arrived = StageGroupWindow(display: target, identity: original.identity, lifetime: original.lifetime,
+            layout: manual, nativeSpace: newHome)
+        let oldScope = StageGroupScope(display: first, nativeSpace: oldHome)
+        let newScope = StageGroupScope(display: target, nativeSpace: newHome)
+        try store.observe([before])
+        let single = try #require(store.groups(in: oldScope).first)
+        try store.rename(single, in: oldScope, to: "阅读")
+        try store.commitActivity(single.id, preferred: single.members[0].id, in: oldScope, expected: store.directory)
+        // An incomplete observation may have marked the previous home stale.
+        // That marker must not permanently block a later positive native move.
+        try store.observe([arrived], completeCatalog: false)
+        #expect(store.groups(in: oldScope).first?.needsReorganization == true)
+        #expect(store.groups(in: newScope).isEmpty)
+        try store.observe([arrived], completeCatalog: true)
+        let moved = try #require(store.groups(in: newScope).first)
+        #expect(store.groups(in: oldScope).isEmpty && !store.needsReassignment(arrived))
+        #expect(moved.id == single.id && moved.name == "阅读" && moved.selectedMember == single.members[0].id)
+        #expect(moved.members.map(\.id) == single.members.map(\.id) && moved.members[0].layout == manual)
+        #expect(moved.needsAutomaticLayout != true && moved.needsReorganization != true && moved.verifiedActive != true)
+        #expect(store.projectedGroups(on: target, among: [arrived]) == [moved])
+        #expect(StageGroupStore(profile: profile).directory == store.directory)
+        #expect(store.directory.displays.flatMap(\.groups).count == 1)
+    }
+
+    @Test(arguments: ["incomplete", "missing", "duplicate", "changedLifetime", "unknownHome", "missingGeometry", "oldOwner", "newOwner"])
+    func anUnconfirmedMoveOrOwnedDisplayCannotRelocateTheStoredSingle(_ failure: String) throws {
+        let store = StageGroupStore(profile: nil), oldHome = UUID(), newHome = UUID()
+        let original = window(1, display: first)
+        let before = StageGroupWindow(display: first, identity: original.identity, lifetime: original.lifetime,
+            layout: original.layout, nativeSpace: oldHome)
+        try store.observe([before])
+        let saved = try #require(store.groups(on: first).first)
+        let arrived = StageGroupWindow(display: second, identity: original.identity,
+            lifetime: failure == "changedLifetime" ? UUID() : original.lifetime,
+            layout: failure == "missingGeometry" ? nil : original.layout,
+            nativeSpace: failure == "unknownHome" ? nil : newHome)
+        let rows = failure == "missing" ? [] : failure == "duplicate" ? [arrived, arrived] : [arrived]
+        try store.observe(rows, preserving: failure == "oldOwner" ? first : failure == "newOwner" ? second : nil,
+            completeCatalog: failure != "incomplete")
+        #expect(store.groups(on: second).isEmpty && store.groups(on: first).count == 1)
+        #expect(store.groups(on: first).first?.id == saved.id && store.groups(on: first).first?.nativeSpace == oldHome)
+        #expect(store.groups(on: first).first?.members == saved.members)
+        #expect(store.projectedGroups(on: second, among: [arrived]).isEmpty)
+    }
+
+    @Test func aNativeMoveDoesNotAutomaticallySplitAnExistingMultiwindowGroup() throws {
+        let store = StageGroupStore(profile: nil), oldHome = UUID(), newHome = UUID()
+        let windows = (1...2).map { number -> StageGroupWindow in
+            let original = window(UInt32(number), display: first)
+            return .init(display: first, identity: original.identity, lifetime: original.lifetime,
+                layout: original.layout, nativeSpace: oldHome)
+        }
+        try store.observe(windows)
+        try store.join(windows[1], to: windows[0])
+        let pair = try #require(store.groups(on: first).first)
+        let arrived = StageGroupWindow(display: second, identity: windows[1].identity, lifetime: windows[1].lifetime,
+            layout: windows[1].layout, nativeSpace: newHome)
+        try store.observe([windows[0], arrived], completeCatalog: true)
+        #expect(store.groups(on: second).isEmpty)
+        #expect(store.groups(on: first).first?.members == pair.members)
+        #expect(store.groups(on: first).first?.needsReorganization == true)
+    }
+
+    @Test func aNativeMoveCannotPartiallyCommitOverAnExternallyChangedDirectory() throws {
+        let profile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let store = StageGroupStore(profile: profile), original = window(1, display: first)
+        let before = StageGroupWindow(display: first, identity: original.identity, lifetime: original.lifetime,
+            layout: original.layout, nativeSpace: UUID())
+        try store.observe([before])
+        let saved = store.directory, file = profile.appendingPathComponent("stage-groups-v2.json")
+        let external = Data("another writer".utf8)
+        try external.write(to: file)
+        let arrived = StageGroupWindow(display: second, identity: original.identity, lifetime: original.lifetime,
+            layout: original.layout, nativeSpace: UUID())
+        #expect(throws: StageGroupError.changedFile) { try store.observe([arrived], completeCatalog: true) }
+        #expect(store.directory == saved && store.projectedGroups(on: first, among: [before]).count == 1)
+        #expect(try Data(contentsOf: file) == external)
+    }
+
     @Test func currentScopeRebindIsAtomicAndPreservesWhollyAbsentHistory() throws {
         let profile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: profile) }

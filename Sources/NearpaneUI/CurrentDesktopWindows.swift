@@ -1969,7 +1969,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 step = "directory-observation"
                 let directoryStarted = ProcessInfo.processInfo.systemUptime
                 do {
-                    try self.stageEngine.observeDirectory(candidates, in: self.groups)
+                    try self.stageEngine.observeDirectory(candidates, in: self.groups, completeCatalog: result.native?.catalogComplete == true)
                     self.groupIssue = nil
                 } catch { self.groupIssue = error.localizedDescription }
                 directoryMS = (ProcessInfo.processInfo.systemUptime - directoryStarted) * 1000
