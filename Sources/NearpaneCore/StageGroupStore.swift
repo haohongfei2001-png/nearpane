@@ -91,7 +91,7 @@ public enum StageGroupError: LocalizedError {
         switch self {
         case .invalidDirectory: "调度组资料格式无效，已保留原文件。"
         case .changedFile: "调度组资料已改变，请重新读取。"
-        case .staleBinding: "窗口身份已变化，请重新关联。"
+        case .staleBinding: "窗口已发生变化，请重新选择。"
         case .wrongDisplay: "窗口和调度组的显示器不一致。"
         }
     }
