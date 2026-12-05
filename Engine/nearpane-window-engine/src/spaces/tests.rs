@@ -51,6 +51,7 @@ struct MoveReadProbe {
     missing_forward_for: Duration,
     missing_reverse: bool,
     present_in_other: bool,
+    poll_wait_costs: RefCell<VecDeque<Duration>>,
     see_costs: RefCell<VecDeque<Duration>>,
     see_calls: Cell<u32>,
     fault_on_see: Option<(u32, Why)>,
@@ -190,6 +191,9 @@ impl Fake {
     fn moved_reads(&self) -> Option<&MoveReadProbe> {
         self.move_read_probe.as_ref().filter(|probe| probe.began.get().is_some())
     }
+    fn advance(&self, duration: Duration) {
+        self.clock.set(Some(self.now() + duration));
+    }
 }
 impl Platform for Fake {
     type Witness = u64;
@@ -235,7 +239,7 @@ impl Platform for Fake {
     fn observe_owner_return(&self, _: &u64, purpose: OwnerReturnRead) -> Check<OwnerReturnObservation> {
         if !self.owner_hide_sent.get() { return Ok(OwnerReturnObservation::HideNotSent); }
         let input = self.owner_current_hid.get().unwrap_or([7;5]);
-        self.wait(self.owner_read_costs.borrow_mut().pop_front().unwrap_or_default());
+        self.advance(self.owner_read_costs.borrow_mut().pop_front().unwrap_or_default());
         let value = OwnerReturnObservation::from_read(self.owner_return_reads.borrow_mut().pop_front().unwrap_or(0))?;
         if input != [7;5] && (purpose != OwnerReturnRead::Release || !self.owner_hidden_observed.get())
             && value != OwnerReturnObservation::ExternallyReturned { return Err(unknown(Why::RestoreFirst)); }
@@ -273,7 +277,11 @@ impl Platform for Fake {
         now
     }
     fn wait(&self, duration: Duration) {
-        self.clock.set(Some(self.now() + duration));
+        // Native read costs advance the clock separately. Only an actual engine
+        // poll consumes a scheduled wake delay, including a descheduled thread.
+        let elapsed = self.moved_reads().and_then(|probe| probe.poll_wait_costs.borrow_mut().pop_front())
+            .unwrap_or(duration).max(duration);
+        self.advance(elapsed);
     }
     fn flags(&self) -> u32 {
         7
@@ -289,7 +297,7 @@ impl Platform for Fake {
         if let Some(probe) = self.moved_reads() {
             let call = probe.desktop_calls.get() + 1;
             probe.desktop_calls.set(call);
-            self.wait(probe.desktop_costs.get(&call).copied().unwrap_or_default());
+            self.advance(probe.desktop_costs.get(&call).copied().unwrap_or_default());
             if let Some((at, allowed)) = &probe.revoke_on_desktop {
                 if call == *at { allowed.set(false); }
             }
@@ -332,7 +340,7 @@ impl Platform for Fake {
         }
         if let Some(probe) = self.moved_reads().filter(|probe| probe.see_calls.get() == 0) {
             let target = s == probe.target.get();
-            self.wait(if target { probe.ack_target_cost } else { probe.ack_other_cost });
+            self.advance(if target { probe.ack_target_cost } else { probe.ack_other_cost });
             if target && probe.missing_reverse { set.remove(&u64::from(probe.window.get())); }
             if !target && probe.present_in_other { set.insert(u64::from(probe.window.get())); }
         }
@@ -347,7 +355,7 @@ impl Platform for Fake {
     fn spaces(&self, _: i32, w: u32) -> Check<Rows> {
         if let Some(probe) = self.moved_reads()
             .filter(|probe| probe.window.get() == w && probe.see_calls.get() == 0) {
-            self.wait(probe.ack_forward_cost);
+            self.advance(probe.ack_forward_cost);
             if self.now().duration_since(probe.began.get().unwrap()) < probe.missing_forward_for {
                 return Ok(Rows::new());
             }
@@ -395,13 +403,13 @@ impl Platform for Fake {
         let unavailable = self.cannot_complete_minimized_reads.get();
         if unavailable > 0 {
             self.cannot_complete_minimized_reads.set(unavailable - 1);
-            self.wait(self.cannot_complete_read_cost);
+            self.advance(self.cannot_complete_read_cost);
             return Err(unknown(Why::AXCannotComplete));
         }
         if *witness >> 32 > 0 {
             let number = *witness as u32;
             if let Some((pending, since)) = self.unminimize_started {
-                if pending == number { self.wait(self.unminimize_read_cost); }
+                if pending == number { self.advance(self.unminimize_read_cost); }
                 if pending == number && self.now().saturating_duration_since(since) < self.unminimize_observation_delay {
                     return if self.unminimize_observation_unavailable { Err(unknown(Why::AXCannotComplete)) } else { Ok(true) };
                 }
@@ -428,7 +436,7 @@ impl Platform for Fake {
     }
     fn return_sibling_focus<F: Fn() -> bool>(&self, _original: &u32, _target: &u64, _receiver: &u64,
                                           proof: &SiblingScope, allowed: &F) -> Delivery {
-        self.wait(self.sibling_action_cost);
+        self.advance(self.sibling_action_cost);
         if !allowed() || proof.hid != [7; 5] { return Delivery::Refused; }
         self.sibling_attempts.set(self.sibling_attempts.get() + 1);
         self.sibling_delivery.unwrap_or(Delivery::Accepted)
@@ -448,7 +456,7 @@ impl Platform for Fake {
         self.probe_operations.push(op);
         if op == launch::PanelOp::Read {
             let cost = self.probe_read_costs.pop_front().unwrap_or_default();
-            self.wait(cost);
+            self.advance(cost);
             if let Some(home) = self.probe_read_homes.pop_front() {
                 if let Some(window) = self.windows.get_mut(&n) { window.1 = home; }
             }
@@ -505,7 +513,7 @@ impl Platform for Fake {
     }
     fn departed(&self, w: Window) -> Check<bool> {
         self.departure_observations.borrow_mut().push(w);
-        self.wait(self.departure_read_costs.get(&w.number).copied().unwrap_or_default());
+        self.advance(self.departure_read_costs.get(&w.number).copied().unwrap_or_default());
         if self.unavailable_departures.contains(&w.number) { return Err(unknown(Why::Readback)); }
         Ok(self.windows.get(&w.number).is_some_and(|r| r.0 != w) || self.absent(w.number)?)
     }
@@ -513,7 +521,7 @@ impl Platform for Fake {
         *w == 77
     }
     fn surface(&self, w: Window) -> Check<Seen> {
-        self.wait(self.surface_read_cost);
+        self.advance(self.surface_read_cost);
         if self.pending_unavailable_read.replace(false) { return Err(unknown(Why::Readback)); }
         let t = self.windows[&w.number];
         if (self.missing_minimized_descriptions && t.3) || (self.missing_unminimized_description &&
@@ -544,13 +552,13 @@ impl Platform for Fake {
         let unavailable = self.pending_cannot_complete_return_reads.get();
         if unavailable > 0 {
             self.pending_cannot_complete_return_reads.set(unavailable - 1);
-            self.wait(self.return_binding_read_cost);
+            self.advance(self.return_binding_read_cost);
             return Err(unknown(Why::AXCannotComplete));
         }
         if let Some(probe) = self.moved_reads().filter(|probe| probe.window.get() == w.number) {
             let call = probe.see_calls.get() + 1;
             probe.see_calls.set(call);
-            self.wait(probe.see_costs.borrow_mut().pop_front().unwrap_or_default());
+            self.advance(probe.see_costs.borrow_mut().pop_front().unwrap_or_default());
             if let Some((at, allowed)) = &probe.revoke_on_see {
                 if call == *at { allowed.set(false); }
             }
@@ -1528,9 +1536,9 @@ fn assert_pending_return(state: &State<Fake>, original: (Lease, u64), writes: us
 }
 
 #[test]
-fn timely_move_ack_allows_two_slow_complete_positive_views() {
+fn move_ack_and_two_complete_positive_views_share_the_total_budget() {
     for hidden in [false, true] {
-        for ack_ms in [0, 100] {
+        for ack_ms in [0, 100, 120, 180, 300] {
             let (mut state, guard) = move_probe_fixture(hidden, MoveReadProbe {
                 ack_forward_cost: Duration::from_millis(ack_ms),
                 see_costs: RefCell::new(VecDeque::from([Duration::from_millis(84); 4])),
@@ -1539,7 +1547,7 @@ fn timely_move_ack_allows_two_slow_complete_positive_views() {
             let writes = state.sys.moved.len();
             let result = state.run(&request(1, if hidden { HIDE } else { SHOW }, 3), &guard);
             let probe = state.sys.move_read_probe.as_ref().unwrap();
-            assert_eq!(result.status, PASS, "a timely membership ACK is followed by both full original-AX views");
+            assert_eq!(result.status, PASS, "membership ACK and both full original-AX views finish within the same move budget");
             assert_eq!(probe.see_calls.get(), 4);
             assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(ack_ms + 340),
                 "the first view starts immediately after ACK; only the original inter-view wait remains");
@@ -1552,17 +1560,78 @@ fn timely_move_ack_allows_two_slow_complete_positive_views() {
 }
 
 #[test]
+fn an_overslept_membership_poll_reobserves_the_same_original_move() {
+    for hidden in [false, true] {
+        let (mut state, guard) = move_probe_fixture(hidden, MoveReadProbe {
+            missing_forward_for: Duration::from_millis(20),
+            poll_wait_costs: RefCell::new(VecDeque::from([Duration::from_millis(180)])),
+            ..Default::default()
+        });
+        let writes = state.sys.moved.len();
+        let result = state.run(&request(1, if hidden { HIDE } else { SHOW }, 3), &guard);
+        let probe = state.sys.move_read_probe.as_ref().unwrap();
+        assert_eq!(result.status, PASS, "a 4 ms poll waking at 180 ms does not prove the move failed");
+        assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(184));
+        assert_eq!(probe.desktop_calls.get(), if hidden { 9 } else { 12 },
+            "retry reads a fresh scope before ACK and both views; SHOW also checks the empty slot before cleanup");
+        assert_eq!(probe.see_calls.get(), 4, "both complete views retain their before/after original AX reads");
+        assert_eq!(state.sys.moved.len(), writes + 1, "the original move is never resent");
+        assert!(state.strikes.is_empty(), "an unobserved scheduling gap is not an observed late membership miss");
+        assert!(!state.failed);
+        assert_eq!(state.owned.is_empty(), !hidden);
+    }
+}
+
+#[test]
+fn an_overslept_poll_cannot_renew_authority_or_the_original_confirmation_budget() {
+    for failure in 0..6 {
+        let allowed = Rc::new(Cell::new(true));
+        let mut probe = MoveReadProbe {
+            missing_forward_for: Duration::from_millis(20),
+            poll_wait_costs: RefCell::new(VecDeque::from([Duration::from_millis(180)])),
+            ..Default::default()
+        };
+        let (expected, reads) = match failure {
+            0 => {
+                probe.poll_wait_costs = RefCell::new(VecDeque::from([MOVE_CONFIRMATION_BUDGET]));
+                ((TIMEOUT, Why::Uncertain), 0)
+            }
+            1 => { probe.revoke_on_desktop = Some((2, allowed.clone())); ((CANCELLED, Why::Stale), 0) }
+            2 => { probe.changed_scope_on_desktop = Some(2); ((UNKNOWN, Why::Scope), 0) }
+            3 => { probe.fault_on_see = Some((1, Why::Identity)); ((UNKNOWN, Why::Identity), 1) }
+            4 => { probe.fault_on_see = Some((1, Why::AXCannotComplete)); ((TIMEOUT, Why::Uncertain), 1) }
+            _ => {
+                probe.poll_wait_costs = RefCell::new(VecDeque::from([Duration::from_millis(180), Duration::from_millis(470)]));
+                ((TIMEOUT, Why::Uncertain), 2)
+            }
+        };
+        let (mut state, _) = move_probe_fixture(false, probe);
+        let window = state.sys.windows[&1].0;
+        let original = (state.owned[&window].lease, state.owned[&window].witness);
+        let writes = state.sys.moved.len();
+        let destroyed = state.sys.destroyed.len();
+        let result = state.run(&request(1, SHOW, 3), &MoveAuthority(allowed));
+        let probe = state.sys.move_read_probe.as_ref().unwrap();
+        assert_eq!((result.status, result.detail), (expected.0, expected.1 as u32), "delayed wake case {failure}");
+        assert_eq!(probe.see_calls.get(), reads);
+        if failure == 0 { assert_eq!(probe.desktop_calls.get(), 1, "the total deadline forbids another scope read"); }
+        assert!(state.sys.now() - probe.began.get().unwrap() <= MOVE_CONFIRMATION_BUDGET);
+        assert_pending_return(&state, original, writes, destroyed);
+    }
+}
+
+#[test]
 fn late_or_incomplete_move_ack_never_starts_full_confirmation() {
     for failure in 0..7 {
         let mut probe = MoveReadProbe::default();
         match failure {
-            0 => probe.ack_forward_cost = DEADLINE,
-            1 => probe.ack_target_cost = DEADLINE,
-            2 => probe.ack_other_cost = DEADLINE,
+            0 => probe.ack_forward_cost = MOVE_CONFIRMATION_BUDGET,
+            1 => probe.ack_target_cost = MOVE_CONFIRMATION_BUDGET,
+            2 => probe.ack_other_cost = MOVE_CONFIRMATION_BUDGET,
             // Desktop call 2 is the scope read after a positive ACK, not its
-            // preceding scope read. Its own latency must count toward 120 ms.
-            3 => { probe.desktop_costs.insert(2, DEADLINE); }
-            4 => probe.missing_forward_for = Duration::from_millis(121),
+            // preceding scope read. It still consumes the original total budget.
+            3 => { probe.desktop_costs.insert(2, MOVE_CONFIRMATION_BUDGET); }
+            4 => probe.missing_forward_for = Duration::from_millis(651),
             5 => probe.missing_reverse = true,
             _ => probe.present_in_other = true,
         }
@@ -1574,18 +1643,18 @@ fn late_or_incomplete_move_ack_never_starts_full_confirmation() {
         let result = state.run(&request(1, SHOW, 3), &guard);
         let probe = state.sys.move_read_probe.as_ref().unwrap();
         assert_eq!((result.status, result.detail), (TIMEOUT, Why::Uncertain as u32), "ACK case {failure}");
-        assert_eq!(state.sys.now() - probe.began.get().unwrap(), DEADLINE);
-        assert_eq!(probe.see_calls.get(), 0, "no timely placement, no confirmation-budget read");
+        assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(if failure < 4 { 650 } else { 652 }));
+        assert_eq!(probe.see_calls.get(), 0, "an expired total budget never starts a full view");
         assert_pending_return(&state, original, writes, destroyed);
     }
 }
 
 #[test]
 fn expired_ack_wait_never_starts_another_scope_read() {
-    for (read_ms, completed_attempts, elapsed_ms) in [(116, 1, 120), (119, 1, 123), (56, 2, 120)] {
+    for (read_ms, completed_attempts, elapsed_ms) in [(646, 1, 650), (649, 1, 653), (321, 2, 650)] {
         let (mut state, guard) = move_probe_fixture(false, MoveReadProbe {
             ack_forward_cost: Duration::from_millis(read_ms),
-            missing_forward_for: DEADLINE,
+            missing_forward_for: MOVE_CONFIRMATION_BUDGET,
             ..Default::default()
         });
         let window = state.sys.windows[&1].0;
@@ -1608,7 +1677,7 @@ fn timed_out_hide_ack_retains_the_original_for_worker_return() {
         // The move took effect. Either the opening scope or the scope closing
         // a positive membership read returns after the original deadline.
         let (mut state, guard) = move_probe_fixture(true, MoveReadProbe {
-            desktop_costs: BTreeMap::from([(scope_read, Duration::from_millis(181))]),
+            desktop_costs: BTreeMap::from([(scope_read, MOVE_CONFIRMATION_BUDGET + Duration::from_millis(1))]),
             ..Default::default()
         });
         let hide = request(1, HIDE, 2);

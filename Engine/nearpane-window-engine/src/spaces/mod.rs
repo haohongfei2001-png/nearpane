@@ -16,9 +16,9 @@ type Check<T> = Result<T, Fault>;
 type Rows = BTreeSet<u64>;
 const LIMIT: usize = 64;
 const DEADLINE: Duration = Duration::from_millis(120);
-// Membership must acknowledge the one issued move within DEADLINE. The original
-// AX object then needs two complete positive views within this total budget,
-// measured from that same move, without extending any transient-error retry.
+// Membership and both complete original-AX views share this total budget,
+// measured from the one issued move. A delayed poll wake is not evidence that
+// placement failed. Actual AX/readback failures retain their shorter retry limit.
 const MOVE_CONFIRMATION_BUDGET: Duration = Duration::from_millis(650);
 const AX_OBSERVATION_BUDGET: Duration = Duration::from_millis(650);
 // A same-app native animation can keep the original AX object temporarily
@@ -754,7 +754,7 @@ impl<P: Platform> State<P> {
         let until = started + DEADLINE;
         let confirmation_until = started + MOVE_CONFIRMATION_BUDGET;
         let mut timing = MoveConfirmationTiming::new(lease.window, target, started,
-            DEADLINE, MOVE_CONFIRMATION_BUDGET);
+            MOVE_CONFIRMATION_BUDGET, MOVE_CONFIRMATION_BUDGET);
         let mut missed = false;
         let other = if hidden { lease.slot.home.id } else { sid };
         let number = u64::from(lease.window.number);
@@ -762,11 +762,12 @@ impl<P: Platform> State<P> {
         let scope = || { self.scope(c, lease.slot.home, top, a)?; a.observation() };
         let occupant_shape = |rows: &Rows| AckShape::Reverse { count: rows.len(), window_present: rows.contains(&number) };
         // This acknowledgement is only Space placement, never an AX identity or
-        // geometry proof. A late positive cannot establish timely placement.
+        // geometry proof. Reobserve after a delayed wake within the same total
+        // budget; both complete original-window views are still required below.
         loop {
             timing.begin_ack_attempt();
             timing.ack_read("opening-scope", clock, scope, |_| AckShape::Scope)?;
-            if self.sys.now() >= until {
+            if self.sys.now() >= confirmation_until {
                 self.failed = true;
                 return Err(Fault(TIMEOUT, Why::Uncertain));
             }
@@ -792,7 +793,7 @@ impl<P: Platform> State<P> {
                 Ok(()) => {
                     timing.ack_read("closing-scope", clock, scope, |_| AckShape::Scope)?;
                     let now = self.sys.now();
-                    if now >= until {
+                    if now >= confirmation_until {
                         self.failed = true;
                         return Err(Fault(TIMEOUT, Why::Uncertain));
                     }
@@ -807,13 +808,14 @@ impl<P: Platform> State<P> {
                     return Err(e);
                 }
             }
-            if self.sys.now() >= until {
+            if self.sys.now() >= confirmation_until {
                 self.failed = true;
                 return Err(Fault(TIMEOUT, Why::Uncertain));
             }
             timing.wait_before_retry(clock, || self.sys.wait(Duration::from_millis(4)));
-            if self.sys.now() >= until {
-                // Waking late cannot authorize another WindowServer scope read.
+            if self.sys.now() >= confirmation_until {
+                // A late wake never starts a new budget or authorizes a read
+                // after the original move's total confirmation deadline.
                 a.observation()?;
                 self.failed = true;
                 return Err(Fault(TIMEOUT, Why::Uncertain));
