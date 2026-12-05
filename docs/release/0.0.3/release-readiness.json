@@ -1,0 +1,146 @@
+{
+  "acceptanceSHA256": "ae01b2a7d1c4894760a68a0c44eb1b5d2b9854d11c7ac7291fff2ca506573a2a",
+  "acceptedLimitations": [
+    {
+      "check": "system_screenshot_collection",
+      "decidedBy": "Product release lead (professional bounded decision; no new owner-specific physical trackpad endorsement claimed)",
+      "rationale": "Same limited subjective physical-trackpad assessment accepted for formal107. Actual native capture, scroll ordering, attachment, history and deletion scopes are recorded separately; no known changed-path functional failure waived. The user requested release by changed scope without repetitive unchanged verification.",
+      "scope": "physical_trackpad_subjective_feel",
+      "status": "PARTIAL"
+    }
+  ],
+  "app": {
+    "binaries": {
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "6c2eb3c15544fa1cd679bc204465cf6375fe0ba291654a90c8b27583529a39a7"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "e7ef14bfa2b34c1e60f6c5ba64c14c66b79c5c66550d19e652edeb01a4b72af2"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "97ca43d331a06977576e86f15eac2c7c48eac9653184d6b9b0638e8c40c61d4d"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "24702baa74d58686efc2c873b99ee74222f65604035eb2530ac643fe30c4967c"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "16082422ebe429ee3ee50eb744377002136d517e61d971b9d57f1edff09ba7df"
+      },
+      "Contents/Helpers/NearpaneAutomation": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "f2845c09cb5508e101255d5c90b3da72ec678cd2905bf09ca64bb5646c28a567"
+      },
+      "Contents/Helpers/NearpaneDesktopReader": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "52463e45ebe3a60e5bb74fb0703fbc8344266176e87ab3e56508d5cc94e0e688"
+      },
+      "Contents/Helpers/NearpaneOrdinaryWindowController": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "9a9cb28a9ad6eea0e6eef13a51e94b677a2d72856766b109a7ea558a15491d2b"
+      },
+      "Contents/MacOS/NearpaneHost": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "77a2eeae296a507e4facf37be3e16a0074e19d3a7667ca6c901e6e000832c620"
+      }
+    },
+    "build": 118,
+    "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "bundleTreeSHA256": "dac6ac3b39e043176f7051fce3e09932ad504bb3656d8ed92907e42d03118316",
+    "executableSHA256": "77a2eeae296a507e4facf37be3e16a0074e19d3a7667ca6c901e6e000832c620",
+    "scope": "package_integrity_not_product_acceptance",
+    "version": "0.0.3"
+  },
+  "artifacts": {
+    "Nearpane-0.0.3-118-arm64.dmg": {
+      "byteCount": 28787690,
+      "sha256": "1d00f0b464d8008df1c169faa72945a994ee8007d7b7a8abcb2c667546910d9c"
+    },
+    "Nearpane-0.0.3-118-arm64.zip": {
+      "byteCount": 24916534,
+      "sha256": "c413e61950e0fd8b3bf7cb085f0dc9c63d0eaf963e036db9074fe8e73e8be5ae"
+    },
+    "Nearpane-0.0.3-118-lyrics.zip": {
+      "byteCount": 66065,
+      "sha256": "9d61f8bf5143109fb7f8d99d58757e268de69281823bc33e90222357f9bfd157"
+    },
+    "Nearpane-0.0.3-118-riftlet.zip": {
+      "byteCount": 284543,
+      "sha256": "aca00022c0b18541c9bd2e84691261bab70c081f08f6db61d91de782d0ec11b1"
+    }
+  },
+  "build": 118,
+  "decision": "READY_FOR_PUBLIC_READBACK",
+  "format": 1,
+  "gatekeeper": "PASS",
+  "installer": {
+    "appStapled": true,
+    "name": "Nearpane-0.0.3-118-arm64.dmg",
+    "scope": "candidate_container_not_product_acceptance"
+  },
+  "moduleTag": "nearpane-modules-0.0.3-118",
+  "modules": [
+    {
+      "archiveName": "Nearpane-0.0.3-118-lyrics.zip",
+      "bundleIdentifier": "com.holdsnow.nearpane.module.lyrics",
+      "bundleName": "LyricTile.nearmodule",
+      "byteCount": 66065,
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "maximumHostBuild": 118,
+      "minimumHostBuild": 118,
+      "preinstalled": true,
+      "sha256": "9d61f8bf5143109fb7f8d99d58757e268de69281823bc33e90222357f9bfd157",
+      "teamID": "ZB9D4T66QB",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.3-118/Nearpane-0.0.3-118-lyrics.zip",
+      "version": "0.0.3"
+    },
+    {
+      "archiveName": "Nearpane-0.0.3-118-riftlet.zip",
+      "bundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+      "bundleName": "Riftlet.nearmodule",
+      "byteCount": 284543,
+      "id": "com.holdsnow.nearpane.riftlet",
+      "maximumHostBuild": 118,
+      "minimumHostBuild": 118,
+      "preinstalled": false,
+      "sha256": "aca00022c0b18541c9bd2e84691261bab70c081f08f6db61d91de782d0ec11b1",
+      "teamID": "ZB9D4T66QB",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.3-118/Nearpane-0.0.3-118-riftlet.zip",
+      "version": "0.0.3"
+    }
+  ],
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "realProductAcceptance": "ACCEPTED_WITH_LIMITATION",
+  "signing": "DEVELOPER_ID",
+  "sourceRevision": "dd7af8c80f0278f2daf4580b30a38e4019abd6d2",
+  "sourceState": "clean",
+  "tag": "nearpane-v0.0.3",
+  "version": "0.0.3"
+}

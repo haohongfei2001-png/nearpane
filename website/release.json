@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.2",
-  "build": 107,
-  "status": "GO",
-  "publishedAt": "2026-12-03T19:50:57Z",
-  "sourceCommit": "3abb28f259099eefddf652243bab1ba4a6e30c74",
+  "version": "0.0.3",
+  "build": 118,
+  "status": "READY_FOR_PUBLIC_READBACK",
+  "publishedAt": "2026-12-05T09:12:33Z",
+  "sourceCommit": "dd7af8c80f0278f2daf4580b30a38e4019abd6d2",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.2",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.3",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.2/Nearpane-0.0.2-107-arm64.dmg",
-    "bytes": 28903634,
-    "sha256": "42dfea5f4e0968cbb69f34d24173cc929bbcc3b5ed5b4553e999eb69472e0a81"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.3/Nearpane-0.0.3-118-arm64.dmg",
+    "bytes": 28787690,
+    "sha256": "1d00f0b464d8008df1c169faa72945a994ee8007d7b7a8abcb2c667546910d9c"
   },
   "verification": {
     "signed": true,
@@ -35,6 +35,6 @@
   },
   "acceptanceScope": {
     "result": "ACCEPTED_WITH_LIMITATION",
-    "limitation": "Sustained physical-trackpad subjective feel remains PARTIAL; original results and scope are retained in the release record."
+    "limitation": "Sustained physical-trackpad subjective feel remains PARTIAL. 118 actual Edge/ChatGPT submission and archive feedback; 116/117 actual repeated mouse attachment. Unchanged verified music, native host and update behavior inherited in named scopes. Chrome-specific fullscreen rail not verified. Exact 118 signed update feed and archive verified; a new live automatic install from 107 to 118 was not exercised. Unchanged native desktop thumbnail fixture timeout retained."
   }
 }
