@@ -791,10 +791,32 @@ private struct StagePreparedHostWindow: Sendable {
     @discardableResult
     package func perform(_ command: StageWindowCommand, scope: OrdinaryFocusScope, coordinatedReadback: Bool = false,
                          expectedFocus: NativeSpaceWindow? = nil,
-                         current: @escaping @MainActor () -> Bool) throws -> StageWindowPhysicalObservation {
-        guard let observed = try perform(command, scope: scope, coordinatedReadback: coordinatedReadback, expectedFocus: expectedFocus,
-                                         deferringVisibleFocus: false, current: current) else { throw StageSwitchError.incomplete }
-        return observed
+                         current: @escaping @MainActor () -> Bool) async throws -> StageWindowPhysicalObservation {
+        guard case .place(let target) = command.action else {
+            guard let observed = try performFocus(command, scope: scope, expectedFocus: expectedFocus,
+                                                   deferringVisibleFocus: false, current: current)
+            else { throw StageSwitchError.incomplete }
+            return observed
+        }
+        guard accessPhase == .idle else { throw StageSwitchError.interrupted }
+        accessPhase = .writing
+        defer { accessPhase = .idle }
+        guard let prepared = try preparePrimitive(command, scope: scope, expectedFocus: expectedFocus,
+                                                   deferringVisibleFocus: false, current: current)
+        else { throw StageSwitchError.incomplete }
+        let first = prepared.first
+        var fence = prepared.fence
+        func permit() throws { try checkPrimitive(fence, command: command, current: current) }
+        try permit()
+        try monitor.bindDesktop(home)
+        let landed = try await monitor.writeStage(from: first.frame, to: target, expectedFocus: first.focus,
+            coordinatedReadback: coordinatedReadback, deadline: fence.deadline,
+            permit: { try permit(); fence.next() }, readPermit: { try permit() }, confirmedStep: { _ in })
+        guard landed.first.id == id, landed.second.id == id, let actual = landed.second.cgFrame,
+              landed.first.cgFrame == actual, landed.first.axFrame == actual, landed.second.axFrame == actual,
+              OrdinaryGeometryReadback.matchesInwardSize(actual, requested: target)
+        else { throw StageSwitchError.incomplete }
+        return try finishPrimitive(command, fence: fence, placedFrame: actual, expectedFocus: expectedFocus, current: current)
     }
 
     /// A visible-member click can return to ordinary group selection only before
@@ -803,8 +825,8 @@ private struct StagePreparedHostWindow: Sendable {
     package func focusVisibleMember(_ command: StageWindowCommand, scope: OrdinaryFocusScope,
                                     expectedFocus: NativeSpaceWindow, current: @escaping @MainActor () -> Bool) throws -> Bool {
         guard command.action == .focus else { throw StageSwitchError.ownership }
-        return try perform(command, scope: scope, coordinatedReadback: false, expectedFocus: expectedFocus,
-                           deferringVisibleFocus: true, current: current) != nil
+        return try performFocus(command, scope: scope, expectedFocus: expectedFocus,
+                                deferringVisibleFocus: true, current: current) != nil
     }
 
     static func matchesVisibleFocus(_ observed: StageWindowPhysicalObservation, command: StageWindowCommand,
@@ -813,23 +835,20 @@ private struct StagePreparedHostWindow: Sendable {
             observed.membership == command.nativeID && observed.frame == command.before.frame && observed.focus == expectedFocus
     }
 
-    private func perform(_ command: StageWindowCommand, scope: OrdinaryFocusScope, coordinatedReadback: Bool,
-                         expectedFocus: NativeSpaceWindow?, deferringVisibleFocus: Bool,
-                         current: @escaping @MainActor () -> Bool) throws -> StageWindowPhysicalObservation? {
-        guard accessPhase == .idle else { throw StageSwitchError.interrupted }
-        accessPhase = .writing
-        defer { accessPhase = .idle }
-        let window = NativeSpaceWindow(pid: id.pid, birth: id.launch, number: id.number)
+    private func checkPrimitive(_ fence: PrimitiveFence, command: StageWindowCommand,
+                                current: @MainActor () -> Bool) throws {
+        try access.check()
+        try fence.check(now: ProcessInfo.processInfo.systemUptime, input: WindowSelectionInput.counters(), current: current(),
+                        unwritten: (engine, command))
+    }
+
+    private func preparePrimitive(_ command: StageWindowCommand, scope: OrdinaryFocusScope,
+                                  expectedFocus: NativeSpaceWindow?, deferringVisibleFocus: Bool,
+                                  current: @MainActor () -> Bool) throws -> (first: StageWindowPhysicalObservation, fence: PrimitiveFence)? {
         guard Self.matches(command, id: id, lifetime: lifetime, home: home, owner: engine), scope.desktop == home,
               current() else { throw StageSwitchError.ownership }
         try access.check()
-        var fence = PrimitiveFence(now: ProcessInfo.processInfo.systemUptime, input: WindowSelectionInput.counters())
-        let deadline = fence.deadline
-        func permit() throws {
-            try access.check()
-            try fence.check(now: ProcessInfo.processInfo.systemUptime, input: WindowSelectionInput.counters(), current: current(),
-                            unwritten: (engine, command))
-        }
+        let fence = PrimitiveFence(now: ProcessInfo.processInfo.systemUptime, input: WindowSelectionInput.counters())
         let first: StageWindowPhysicalObservation
         do { first = try observation(home: home) }
         catch {
@@ -843,57 +862,51 @@ private struct StagePreparedHostWindow: Sendable {
         }
         guard first.onscreen, !first.minimized, first.id == id, first.membership == command.nativeID,
               first.frame == command.before.frame, spent.insert(command.intent).inserted else { throw StageSwitchError.ownership }
+        return (first, fence)
+    }
+
+    private func performFocus(_ command: StageWindowCommand, scope: OrdinaryFocusScope,
+                              expectedFocus: NativeSpaceWindow?, deferringVisibleFocus: Bool,
+                              current: @escaping @MainActor () -> Bool) throws -> StageWindowPhysicalObservation? {
+        guard command.action == .focus else { throw StageSwitchError.ownership }
+        guard accessPhase == .idle else { throw StageSwitchError.interrupted }
+        accessPhase = .writing
+        defer { accessPhase = .idle }
+        guard let prepared = try preparePrimitive(command, scope: scope, expectedFocus: expectedFocus,
+                                                   deferringVisibleFocus: deferringVisibleFocus, current: current) else { return nil }
+        let first = prepared.first
+        var fence = prepared.fence
+        let deadline = fence.deadline
+        func permit() throws { try checkPrimitive(fence, command: command, current: current) }
         try permit()
-        var placedFrame: SurfaceRect?
-        switch command.action {
-        case .focus:
-            let raiseResult: ((AXError) -> Void)?
-            if ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
-                raiseResult = { result in
-                    // Called only after the actual AXRaise invocation returns,
-                    // including an error. No extra read supplies these facts.
-                    let facts: [String: Any] = ["event": "stageHostFocusRaise", "phase": "returned",
-                        "intent": command.intent.uuidString, "generation": command.generation.uuidString,
-                        "pid": self.id.pid, "birth": self.id.launch, "window": self.id.number,
-                        "primitiveOrdinal": fence.steps, "attempted": true, "axError": result.rawValue,
-                        "uptime": ProcessInfo.processInfo.systemUptime]
-                    if var data = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
-                        data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
-                    }
+        let raiseResult: ((AXError) -> Void)?
+        if ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
+            raiseResult = { result in
+                // Called only after the actual AXRaise invocation returns,
+                // including an error. No extra read supplies these facts.
+                let facts: [String: Any] = ["event": "stageHostFocusRaise", "phase": "returned",
+                    "intent": command.intent.uuidString, "generation": command.generation.uuidString,
+                    "pid": self.id.pid, "birth": self.id.launch, "window": self.id.number,
+                    "primitiveOrdinal": fence.steps, "attempted": true, "axError": result.rawValue,
+                    "uptime": ProcessInfo.processInfo.systemUptime]
+                if var data = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+                    data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
                 }
-            } else { raiseResult = nil }
-            try focusCurrentWindow(id: id, element: monitor.element, owner: owner, bundle: bundle, frame: first.frame,
-                                   display: home.display, deadline: deadline, space: home.record, scope: scope,
-                                   windowlessHelper: false, requireRaise: true, raiseResult: raiseResult) {
-                try permit(); fence.next()
             }
-        case .place(let target):
-            try monitor.bindDesktop(home)
-            let landed: AdmissionPair
-            if coordinatedReadback, let expectedFocus = first.focus {
-                landed = try monitor.writePreparedStage(from: first.frame, to: target, expectedFocus: expectedFocus,
-                    deadline: deadline, permit: { try permit(); fence.next() }, readPermit: { try permit() },
-                    confirmedStep: { _ in })
-            } else {
-                let readPermit: (() throws -> Void)?
-                if coordinatedReadback { readPermit = { try permit() } }
-                else { readPermit = nil }
-                let proof = try monitor.prepare(stageDeadline: coordinatedReadback ? deadline : nil, stageReadPermit: readPermit)
-                guard proof.first.cgFrame == first.frame, proof.second.cgFrame == first.frame else { throw StageSwitchError.interrupted }
-                try permit()
-                landed = try monitor.write(from: first.frame, to: target, placement: nil, retainedPeer: nil,
-                    stageDeadline: deadline, stagePermit: { try permit(); fence.next() },
-                    stageReadPermit: readPermit, confirmedStep: { _ in })
-            }
-            guard landed.first.id == id, landed.second.id == id, let actual = landed.second.cgFrame,
-                  landed.first.cgFrame == actual, landed.first.axFrame == actual, landed.second.axFrame == actual,
-                  OrdinaryGeometryReadback.matchesInwardSize(actual, requested: target)
-            else { throw StageSwitchError.incomplete }
-            placedFrame = actual
-        default: throw StageSwitchError.ownership
+        } else { raiseResult = nil }
+        try focusCurrentWindow(id: id, element: monitor.element, owner: owner, bundle: bundle, frame: first.frame,
+                               display: home.display, deadline: deadline, space: home.record, scope: scope,
+                               windowlessHelper: false, requireRaise: true, raiseResult: raiseResult) {
+            try permit(); fence.next()
         }
+        return try finishPrimitive(command, fence: fence, placedFrame: nil, expectedFocus: expectedFocus, current: current)
+    }
+
+    private func finishPrimitive(_ command: StageWindowCommand, fence: PrimitiveFence, placedFrame: SurfaceRect?,
+                                 expectedFocus: NativeSpaceWindow?, current: @MainActor () -> Bool) throws -> StageWindowPhysicalObservation {
+        let window = NativeSpaceWindow(pid: id.pid, birth: id.launch, number: id.number)
         let last = try observation(home: home)
-        guard current(), ProcessInfo.processInfo.systemUptime < deadline, WindowSelectionInput.counters() == fence.originalInput,
+        guard current(), ProcessInfo.processInfo.systemUptime < fence.deadline, WindowSelectionInput.counters() == fence.originalInput,
               last.id == id, last.onscreen, !last.minimized,
               last.membership == command.nativeID else { throw StageSwitchError.interrupted }
         switch command.action {

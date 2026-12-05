@@ -13,30 +13,47 @@ func drainWindowEvents(_ seconds: Double) {
     } while ProcessInfo.processInfo.systemUptime < deadline
 }
 
-/// A current R4 placement already has an exact-window preflight and a live
-/// input permit. Yield to its observer between both independent native reads;
-/// it need not spend the ordinary observer's fixed settling interval again.
-func readWindowPair(expected: SurfaceRect?, stageDeadline: TimeInterval? = nil,
-                    stageReadPermit: (() throws -> Void)? = nil,
-                    now: () -> TimeInterval, wait: (Double) -> Void,
-                    read: () throws -> AdmissionSample) throws -> AdmissionPair {
-    func checkStageRead() throws {
-        guard let stageDeadline, let stageReadPermit else { return }
-        try Task.checkCancellation()
-        try stageReadPermit()
-        try require(now() < stageDeadline, "本次调度布局已过期。")
-    }
-    wait(0.004)
-    try checkStageRead()
-    let a = try read()
-    wait(stageDeadline != nil && stageReadPermit != nil ? 0.004 : 0.095)
-    try checkStageRead()
-    let b = try read()
-    try checkStageRead()
+/// Suspend the current MainActor job instead of pumping a nested run loop.
+/// The original observer remains on its owning loop; a resumed write must still
+/// pass its current permit before entering the shared synchronous AX step.
+@MainActor func afterStageWindowWait<Value>(_ seconds: Double, permit: (@MainActor () throws -> Void)? = nil,
+                                          operation: @MainActor () throws -> Value) async throws -> Value {
+    try await Task.sleep(for: .seconds(seconds))
+    try Task.checkCancellation()
+    try permit?()
+    return try operation()
+}
+
+private func checkStageWindowRead(deadline: TimeInterval?, permit: (() throws -> Void)?,
+                                  now: () -> TimeInterval) throws {
+    guard let deadline, let permit else { return }
+    try Task.checkCancellation()
+    try permit()
+    try require(now() < deadline, "本次调度布局已过期。")
+}
+
+private func confirmedWindowPair(_ a: AdmissionSample, _ b: AdmissionSample,
+                                 expected: SurfaceRect?) throws -> AdmissionPair {
     try require(a.axFrame == b.axFrame && a.cgFrame == b.cgFrame && a.display == b.display &&
                 a.minimum == b.minimum && a.stageManager == b.stageManager &&
                 (expected == nil || expected == b.cgFrame), "两次独立观测未确认同一窗口和预期几何。")
     return .init(first: a, second: b)
+}
+
+/// A current R4 placement already has an exact-window preflight and a live
+/// input permit. Both paths retain independent native reads and the same rules.
+func readWindowPair(expected: SurfaceRect?, stageDeadline: TimeInterval? = nil,
+                    stageReadPermit: (() throws -> Void)? = nil,
+                    now: () -> TimeInterval, wait: (Double) -> Void,
+                    read: () throws -> AdmissionSample) throws -> AdmissionPair {
+    wait(0.004)
+    try checkStageWindowRead(deadline: stageDeadline, permit: stageReadPermit, now: now)
+    let a = try read()
+    wait(stageDeadline != nil && stageReadPermit != nil ? 0.004 : 0.095)
+    try checkStageWindowRead(deadline: stageDeadline, permit: stageReadPermit, now: now)
+    let b = try read()
+    try checkStageWindowRead(deadline: stageDeadline, permit: stageReadPermit, now: now)
+    return try confirmedWindowPair(a, b, expected: expected)
 }
 
 /// WindowServer can draw a closing animation after the original AX object is destroyed.
@@ -176,10 +193,19 @@ package final class WindowMonitor {
             read: { try read(boundary: boundary) })
     }
 
-    package func prepare(stageDeadline: TimeInterval? = nil, stageReadPermit: (() throws -> Void)? = nil) throws -> AdmissionPair {
-        try check()
-        try start()
-        let p = try pair(expected: expectedFrame, stageDeadline: stageDeadline, stageReadPermit: stageReadPermit)
+    @MainActor private func stagePair(expected: SurfaceRect?, deadline: TimeInterval?,
+                                      permit: (() throws -> Void)?) async throws -> AdmissionPair {
+        func checkRead() throws {
+            try checkStageWindowRead(deadline: deadline, permit: permit, now: { ProcessInfo.processInfo.systemUptime })
+        }
+        let a = try await afterStageWindowWait(0.004, permit: checkRead) { try read() }
+        let b = try await afterStageWindowWait(deadline != nil && permit != nil ? 0.004 : 0.095,
+                                               permit: checkRead) { try read() }
+        try checkRead()
+        return try confirmedWindowPair(a, b, expected: expected)
+    }
+
+    private func retainPreparation(_ p: AdmissionPair) throws -> AdmissionPair {
         if baseline == nil {
             guard let display = p.second.display else { throw Refusal("无法核对原显示器。") }
             displayWitness = try boundaryDisplayWitness(display)
@@ -188,6 +214,19 @@ package final class WindowMonitor {
             expectedFrame = p.second.cgFrame
         }
         return p
+    }
+
+    package func prepare(stageDeadline: TimeInterval? = nil, stageReadPermit: (() throws -> Void)? = nil) throws -> AdmissionPair {
+        try check()
+        try start()
+        return try retainPreparation(pair(expected: expectedFrame, stageDeadline: stageDeadline, stageReadPermit: stageReadPermit))
+    }
+
+    @MainActor private func prepareStage(deadline: TimeInterval?, permit: (() throws -> Void)?) async throws -> AdmissionPair {
+        try check()
+        try start()
+        let pair = try await stagePair(expected: expectedFrame, deadline: deadline, permit: permit)
+        return try retainPreparation(pair)
     }
 
     package func observeBoundary(_ frame: SurfaceRect) throws -> OrdinaryBoundaryObservation {
@@ -294,56 +333,83 @@ package final class WindowMonitor {
         }
     }
 
-    /// Prepare and consume the real pair within this one synchronous call. It
-    /// never leaves this monitor or survives as authority for a later command.
-    /// The writer still reads the original immediately before every AX setter.
-    package func writePreparedStage(from: SurfaceRect, to: SurfaceRect, expectedFocus: NativeSpaceWindow,
-        deadline: TimeInterval, permit: @escaping () throws -> Void, readPermit: @escaping () throws -> Void,
-        confirmedStep: (OrdinaryWindowStep) -> Void) throws -> AdmissionPair {
-        try Task.checkCancellation()
-        try readPermit()
-        let focus = try FrontFocus()
-        guard focus.pid == expectedFocus.pid, let focused = focus.element,
-              number(focused) == expectedFocus.number,
-              try OrdinaryProcessImage.read(focus.pid).launch == expectedFocus.birth else {
+    private func validateStagePreparation(_ prepared: AdmissionPair, from: SurfaceRect,
+        deadline: TimeInterval, permit: () throws -> Void, focus: FrontFocus) throws {
+        try check()
+        guard hasObserver, waitingFor == nil, !changes.pending, baseline != nil, expectedFrame == from,
+              let desktop, Self.matchesStagePreparation(prepared, id: id, observer: incarnation,
+                                                           frame: from, desktop: desktop) else {
             throw StageSwitchError.interrupted
         }
-        let prepared = try prepare(stageDeadline: deadline, stageReadPermit: readPermit)
-        return try write(from: from, to: to, placement: nil, retainedPeer: nil,
-            stageDeadline: deadline, stagePermit: permit, stageReadPermit: readPermit,
-            prepared: prepared, preparedFocus: focus, confirmedStep: confirmedStep)
+        try Task.checkCancellation()
+        try permit()
+        try require(ProcessInfo.processInfo.systemUptime < deadline, "本次调度布局已过期。")
+        try focus.check()
     }
 
-    package func write(from: SurfaceRect, to: SurfaceRect, placement: OrdinaryWindowPairPlacement?, retainedPeer: AXUIElement?,
-               stageDeadline: TimeInterval? = nil, stagePermit: (() throws -> Void)? = nil,
-               stageReadPermit: (() throws -> Void)? = nil, confirmedStep: (OrdinaryWindowStep) -> Void) throws -> AdmissionPair {
-        try write(from: from, to: to, placement: placement, retainedPeer: retainedPeer,
-            stageDeadline: stageDeadline, stagePermit: stagePermit, stageReadPermit: stageReadPermit,
-            prepared: nil, preparedFocus: nil, confirmedStep: confirmedStep)
-    }
-
-    private func write(from: SurfaceRect, to: SurfaceRect, placement: OrdinaryWindowPairPlacement?, retainedPeer: AXUIElement?,
-               stageDeadline: TimeInterval?, stagePermit: (() throws -> Void)?, stageReadPermit: (() throws -> Void)?,
-               prepared: AdmissionPair?, preparedFocus: FrontFocus?,
-               confirmedStep: (OrdinaryWindowStep) -> Void) throws -> AdmissionPair {
-        let readPermit = stageDeadline != nil && stagePermit != nil ? stageReadPermit : nil
-        let before: AdmissionPair
-        if let prepared {
-            try check()
-            guard placement == nil, retainedPeer == nil, let stageDeadline, let readPermit, let preparedFocus,
-                  hasObserver, waitingFor == nil, !changes.pending, baseline != nil, expectedFrame == from,
-                  let desktop, Self.matchesStagePreparation(prepared, id: id, observer: incarnation,
-                                                           frame: from, desktop: desktop) else {
+    /// The R4 writer retains its monitor and observer while its waits release the
+    /// MainActor. It rechecks the live permit before every next setter.
+    @MainActor package func writeStage(from: SurfaceRect, to: SurfaceRect, expectedFocus: NativeSpaceWindow?,
+        coordinatedReadback: Bool, deadline: TimeInterval, permit: @escaping () throws -> Void,
+        readPermit: @escaping () throws -> Void,
+        confirmedStep: (OrdinaryWindowStep) -> Void) async throws -> AdmissionPair {
+        try Task.checkCancellation()
+        let readPermission: (() throws -> Void)? = coordinatedReadback ? readPermit : nil
+        let reusePreparation = coordinatedReadback && expectedFocus != nil
+        let preparedFocus: FrontFocus?
+        if reusePreparation, let expectedFocus {
+            try readPermit()
+            let focus = try FrontFocus()
+            guard focus.pid == expectedFocus.pid, let focused = focus.element,
+                  number(focused) == expectedFocus.number,
+                  try OrdinaryProcessImage.read(focus.pid).launch == expectedFocus.birth else {
                 throw StageSwitchError.interrupted
             }
-            try Task.checkCancellation()
-            try readPermit()
-            try require(ProcessInfo.processInfo.systemUptime < stageDeadline, "本次调度布局已过期。")
-            try preparedFocus.check()
+            preparedFocus = focus
+        } else { preparedFocus = nil }
+        let prepared = try await prepareStage(deadline: coordinatedReadback ? deadline : nil, permit: readPermission)
+        guard prepared.first.cgFrame == from, prepared.second.cgFrame == from else { throw StageSwitchError.interrupted }
+        let before: AdmissionPair
+        if let preparedFocus {
+            try validateStagePreparation(prepared, from: from, deadline: deadline, permit: readPermit, focus: preparedFocus)
             before = prepared
         } else {
-            before = try verify(from, stageDeadline: stageDeadline, stageReadPermit: readPermit)
+            try readPermit()
+            try require(baseline != nil && expectedFrame == from, "窗口位置暂时无法确认，本次调整已停止。请重试。")
+            do { before = try await stagePair(expected: from, deadline: deadline, permit: readPermission) }
+            catch { failure = (error as? Refusal)?.message ?? "窗口状态无法核对。"; throw error }
         }
+        let plan = try placementPlan(from: from, to: to, before: before, placement: nil, retainedPeer: nil,
+                                     stageDeadline: deadline, stagePermit: permit, preparedFocus: preparedFocus)
+        guard let focus = plan.focus else { return before }
+        var prior = from, plannedPrior = from
+        do {
+            for planned in plan.route {
+                let next = try nextPlacementStep(from: plannedPrior, to: planned, confirmed: prior, stage: plan.stagePlacement)
+                if next != prior {
+                    try focus.check()
+                    let result = try await stageStep(from: prior, to: next, focus: focus, final: to,
+                                                     deadline: deadline, permit: permit, readPermit: readPermit)
+                    confirmedStep(result)
+                    prior = result.cg
+                }
+                plannedPrior = planned
+            }
+            let confirmed = try await stagePair(expected: prior, deadline: deadline, permit: readPermission)
+            return try finishPlacement(confirmed, frame: prior, focus: focus, fence: nil, recordsSize: true)
+        } catch {
+            failure = (error as? Refusal)?.message ?? "未能确认窗口操作，已暂停。"
+            throw error
+        }
+    }
+
+    private struct PlacementPlan {
+        let route: [SurfaceRect], focus: FrontFocus?, fence: PairPlacementFence?, stagePlacement: Bool
+    }
+
+    private func placementPlan(from: SurfaceRect, to: SurfaceRect, before: AdmissionPair,
+        placement: OrdinaryWindowPairPlacement?, retainedPeer: AXUIElement?, stageDeadline: TimeInterval?,
+        stagePermit: (() throws -> Void)?, preparedFocus: FrontFocus?) throws -> PlacementPlan {
         try checkDesktop(before.second.display)
         guard let floor = before.second.minimum, let display = before.second.display, to.geometry.isValid,
               try displayID(to) == display else { throw Refusal("目标超出可证实的窗口尺寸或显示区域。") }
@@ -383,20 +449,46 @@ package final class WindowMonitor {
                 route = [narrow, positioned, to]
             }
         }
-        if from == to { return fence == nil ? before : recordPairSize(before, frame: to) }
+        if from == to { return .init(route: [], focus: nil, fence: fence, stagePlacement: false) }
         let focus: FrontFocus
         if let preparedFocus { focus = preparedFocus }
         else { focus = try FrontFocus() }
         if acknowledgedMotion, let witness = displayWitness {
             for step in route { _ = try boundaryDisplayID(step, witness: witness) }
         }
-        let stagePlacement = placement == nil && stageDeadline != nil && stagePermit != nil
+        return .init(route: route, focus: focus, fence: fence,
+                     stagePlacement: placement == nil && stageDeadline != nil && stagePermit != nil)
+    }
+
+    private func nextPlacementStep(from: SurfaceRect, to: SurfaceRect, confirmed: SurfaceRect, stage: Bool) throws -> SurfaceRect {
+        guard let next = PairPlacementGeometry.nextStep(from: from, to: to, confirmed: confirmed, allowInwardSize: stage)
+        else { throw Refusal("写入期间出现其他窗口几何。") }
+        return next
+    }
+
+    private func finishPlacement(_ confirmed: AdmissionPair, frame: SurfaceRect, focus: FrontFocus,
+                                 fence: PairPlacementFence?, recordsSize: Bool) throws -> AdmissionPair {
+        try checkDesktop(confirmed.second.display)
+        try fence?.check(memberFrame: frame, memberElement: element)
+        try focus.check()
+        expectedFrame = frame
+        acknowledgedMotion = false
+        return recordsSize ? recordPairSize(confirmed, frame: frame) : confirmed
+    }
+
+    package func write(from: SurfaceRect, to: SurfaceRect, placement: OrdinaryWindowPairPlacement?, retainedPeer: AXUIElement?,
+               stageDeadline: TimeInterval? = nil, stagePermit: (() throws -> Void)? = nil,
+               stageReadPermit: (() throws -> Void)? = nil, confirmedStep: (OrdinaryWindowStep) -> Void) throws -> AdmissionPair {
+        let readPermit = stageDeadline != nil && stagePermit != nil ? stageReadPermit : nil
+        let before = try verify(from, stageDeadline: stageDeadline, stageReadPermit: readPermit)
+        let plan = try placementPlan(from: from, to: to, before: before, placement: placement, retainedPeer: retainedPeer,
+                                     stageDeadline: stageDeadline, stagePermit: stagePermit, preparedFocus: nil)
+        guard let focus = plan.focus else { return plan.fence == nil ? before : recordPairSize(before, frame: to) }
+        let fence = plan.fence
         var prior = from, plannedPrior = from
         do {
-            for planned in route {
-                guard let next = PairPlacementGeometry.nextStep(from: plannedPrior, to: planned,
-                    confirmed: prior, allowInwardSize: stagePlacement)
-                else { throw Refusal("写入期间出现其他窗口几何。") }
+            for planned in plan.route {
+                let next = try nextPlacementStep(from: plannedPrior, to: planned, confirmed: prior, stage: plan.stagePlacement)
                 if next == prior {
                     plannedPrior = planned
                     continue
@@ -411,12 +503,8 @@ package final class WindowMonitor {
             // The R4 resize may have an inward one-point readback before a move.
             // These two observations must exactly match that actual geometry.
             let confirmed = try pair(expected: prior, stageDeadline: stageDeadline, stageReadPermit: readPermit)
-            try checkDesktop(confirmed.second.display)
-            try fence?.check(memberFrame: prior, memberElement: element)
-            try focus.check()
-            expectedFrame = prior
-            acknowledgedMotion = false
-            return fence == nil && stagePermit == nil ? confirmed : recordPairSize(confirmed, frame: prior)
+            return try finishPlacement(confirmed, frame: prior, focus: focus, fence: fence,
+                                       recordsSize: fence != nil || stagePermit != nil)
         } catch {
             failure = (error as? Refusal)?.message ?? "未能确认窗口操作，已暂停。"
             throw error
@@ -441,9 +529,8 @@ package final class WindowMonitor {
                     "窗口的最小尺寸尚不支持此布局。")
     }
 
-    private func step(from: SurfaceRect, to: SurfaceRect, focus: FrontFocus, fence: PairPlacementFence?,
-                      final: SurfaceRect, stageDeadline: TimeInterval?, stagePermit: (() throws -> Void)?) throws -> OrdinaryWindowStep {
-        drainWindowEvents(0.006)
+    private func submitStep(from: SurfaceRect, to: SurfaceRect, focus: FrontFocus, fence: PairPlacementFence?,
+                      final: SurfaceRect, stageDeadline: TimeInterval?, stagePermit: (() throws -> Void)?) throws -> String {
         let pre = try read()
         let targetDisplay = try acknowledgedMotion ? displayWitness.map { try boundaryDisplayID(to, witness: $0) } : displayID(to)
         try require(pre.cgFrame == from && pre.axFrame == from && pre.display == targetDisplay, "写入前窗口几何或身份变化。")
@@ -472,7 +559,6 @@ package final class WindowMonitor {
                         "写入前的原窗口、输入或系统控制状态已改变。")
         }
         waitingFor = event; notificationCount = 0
-        defer { waitingFor = nil }
         if let stageDeadline { try require(ProcessInfo.processInfo.systemUptime < stageDeadline, "本次调度布局已过期。") }
         let rc = AXUIElementSetAttributeValue(element,key as CFString,value)
         if fence != nil && rc != .success {
@@ -486,28 +572,66 @@ package final class WindowMonitor {
             throw Refusal(outcome + "（" + key + "，" + String(rc.rawValue) + "）。已保留恢复记录。")
         }
         try require(rc == .success, "AX 几何操作被拒绝（" + String(rc.rawValue) + "）。")
+        return event
+    }
+
+    private func readStep(from: SurfaceRect, to: SurfaceRect, focus: FrontFocus, fence: PairPlacementFence?,
+                          final: SurfaceRect, stageDeadline: TimeInterval?, stagePermit: (() throws -> Void)?) throws -> OrdinaryWindowStep? {
+        let moving = from.x != to.x || from.y != to.y
+        let event = moving ? kAXWindowMovedNotification : kAXWindowResizedNotification
+        let key = moving ? kAXPositionAttribute : kAXSizeAttribute
+        try check()
+        if let s = try? read(), let ax = s.axFrame, let cg = s.cgFrame {
+            let requestedStageResize = fence == nil && !moving &&
+                to.width == final.width && to.height == final.height && stageDeadline != nil && stagePermit != nil
+            switch OrdinaryGeometryReadback.assess(from: from, to: to, ax: ax, cg: cg,
+                notifications: notificationCount, allowInwardSize: requestedStageResize) {
+            case .pending: break
+            case .unexpected:
+                if fence != nil {
+                    throw Refusal("AX 已接受 " + key + "，实际 AX/CG 几何为 " +
+                                  "(\(cg.x), \(cg.y), \(cg.width), \(cg.height))，与目标不符。已停止并保留恢复记录。")
+                }
+                throw Refusal("写入期间出现其他窗口几何。")
+            case .confirmed:
+                try fence?.check(memberFrame: to, memberElement: element)
+                try focus.check()
+                return OrdinaryWindowStep(from: from, to: to, ax: ax, cg: cg, notification: event, uptime: s.uptime)
+            }
+        }
+        return nil
+    }
+
+    private func step(from: SurfaceRect, to: SurfaceRect, focus: FrontFocus, fence: PairPlacementFence?,
+                      final: SurfaceRect, stageDeadline: TimeInterval?, stagePermit: (() throws -> Void)?) throws -> OrdinaryWindowStep {
+        drainWindowEvents(0.006)
+        defer { waitingFor = nil }
+        let event = try submitStep(from: from, to: to, focus: focus, fence: fence, final: final,
+                                   stageDeadline: stageDeadline, stagePermit: stagePermit)
         let end = ProcessInfo.processInfo.systemUptime + 0.8
         repeat {
             drainWindowEvents(0.025)
-            try check()
-            if let s = try? read(), let ax = s.axFrame, let cg = s.cgFrame {
-                let requestedStageResize = fence == nil && !moving &&
-                    to.width == final.width && to.height == final.height && stageDeadline != nil && stagePermit != nil
-                switch OrdinaryGeometryReadback.assess(from: from, to: to, ax: ax, cg: cg,
-                    notifications: notificationCount, allowInwardSize: requestedStageResize) {
-                case .pending: break
-                case .unexpected:
-                    if fence != nil {
-                        throw Refusal("AX 已接受 " + key + "，实际 AX/CG 几何为 " +
-                                      "(\(cg.x), \(cg.y), \(cg.width), \(cg.height))，与目标不符。已停止并保留恢复记录。")
-                    }
-                    throw Refusal("写入期间出现其他窗口几何。")
-                case .confirmed:
-                    try fence?.check(memberFrame: to, memberElement: element)
-                    try focus.check()
-                    return OrdinaryWindowStep(from: from, to: to, ax: ax, cg: cg, notification: event, uptime: s.uptime)
-                }
+            if let result = try readStep(from: from, to: to, focus: focus, fence: fence, final: final,
+                                          stageDeadline: stageDeadline, stagePermit: stagePermit) { return result }
+        } while ProcessInfo.processInfo.systemUptime < end
+        throw Refusal("系统未在时限内共同确认 AX、CG 和对应窗口事件（" + event + "，通知 " + String(notificationCount) + "）。")
+    }
+
+    @MainActor private func stageStep(from: SurfaceRect, to: SurfaceRect, focus: FrontFocus,
+                                      final: SurfaceRect, deadline: TimeInterval, permit: @escaping () throws -> Void,
+                                      readPermit: @escaping () throws -> Void) async throws -> OrdinaryWindowStep {
+        defer { waitingFor = nil }
+        let event = try await afterStageWindowWait(0.006, permit: readPermit) {
+            try submitStep(from: from, to: to, focus: focus, fence: nil, final: final,
+                           stageDeadline: deadline, stagePermit: permit)
+        }
+        let end = ProcessInfo.processInfo.systemUptime + 0.8
+        repeat {
+            let result = try await afterStageWindowWait(0.025) {
+                try readStep(from: from, to: to, focus: focus, fence: nil, final: final,
+                             stageDeadline: deadline, stagePermit: permit)
             }
+            if let result { return result }
         } while ProcessInfo.processInfo.systemUptime < end
         throw Refusal("系统未在时限内共同确认 AX、CG 和对应窗口事件（" + event + "，通知 " + String(notificationCount) + "）。")
     }

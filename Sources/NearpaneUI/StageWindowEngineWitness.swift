@@ -340,7 +340,7 @@ import NearpaneOrdinaryWindowRuntime
         default: throw StageSwitchError.ownership
         }
         let (binding, focusScope) = try ordinaryReceiver(command, continuedState: command.before)
-        let actual = try binding.monitor.perform(command, scope: focusScope, coordinatedReadback: placing,
+        let actual = try await binding.monitor.perform(command, scope: focusScope, coordinatedReadback: placing,
             expectedFocus: expectedFocus, current: {
                 valid() && self.continuationIsCurrent(value, settling: false, readEnvironment: false)
             })
@@ -3339,7 +3339,7 @@ import NearpaneOrdinaryWindowRuntime
         }
         let (binding, focusScope) = try ordinaryReceiver(c)
         guard valid() else { throw UnsubmittedStageOrdinaryCommand(owner: binding.monitor.engineOwner, command: c) }
-        try binding.monitor.perform(c, scope: focusScope, coordinatedReadback: coordinatedReadback,
+        try await binding.monitor.perform(c, scope: focusScope, coordinatedReadback: coordinatedReadback,
                                     expectedFocus: expectedFocus, current: valid)
     }
 

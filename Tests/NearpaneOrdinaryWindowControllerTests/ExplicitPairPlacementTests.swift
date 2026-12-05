@@ -33,6 +33,27 @@ struct ExplicitPairPlacementTests {
         #expect(permits == (route == "coordinated" ? 3 : 0))
     }
 
+    @MainActor @Test
+    func aPlacementWaitReleasesMainActorAndRechecksInputBeforeTheNextSetter() async throws {
+        var fence = StageHostWindow.PrimitiveFence(now: ProcessInfo.processInfo.systemUptime, input: [1, 2, 3, 4, 5])
+        var input = fence.originalInput, setters = 0, deliveredInput = false
+        let permit = { try fence.check(now: ProcessInfo.processInfo.systemUptime, input: input, current: true) }
+        try await afterStageWindowWait(0.006, permit: permit) { setters += 1; fence.next() }
+        let delivery = Task { @MainActor in
+            deliveredInput = true
+            input[0] += 1
+        }
+        do {
+            try await afterStageWindowWait(0.006, permit: permit) { setters += 1; fence.next() }
+            Issue.record("A newer input must revoke the next setter after a real MainActor suspension.")
+        } catch {
+            #expect(deliveredInput)
+            #expect(error as? StageSwitchError == .interrupted)
+        }
+        await delivery.value
+        #expect(deliveredInput && setters == 1 && fence.steps == 1)
+    }
+
     @MainActor @Test(arguments: ["cancel", "input", "intent", "deadline", "secondRead", "frame"])
     func aShortPairCannotReturnPlacementProofAfterItsPermitOrOriginalChanges(_ change: String) async {
         let action = Task { @MainActor in
