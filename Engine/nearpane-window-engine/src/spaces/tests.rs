@@ -1574,10 +1574,30 @@ fn two_positive_move_views_never_enter_the_retry_timer() {
         assert_eq!(result.status, PASS);
         assert_eq!(probe.see_calls.get(), 4, "both views independently read the original before and after membership");
         assert_eq!(probe.desktop_calls.get(), if hidden { 8 } else { 11 });
+        assert_eq!([result.frame.x, result.frame.y, result.frame.width, result.frame.height],
+            if hidden { [0.0, 0.0, 100.0, 100.0] } else { [0.0; 4] },
+            "only ordinary HIDE returns the last complete original-window view");
         assert_eq!(probe.poll_wait_costs.borrow().len(), 1, "positive evidence does not schedule a retry");
         assert_eq!(state.sys.moved.len(), writes + 1);
         assert_eq!(state.owned.is_empty(), !hidden);
         assert!(!state.failed);
+    }
+}
+
+#[test]
+fn an_incomplete_hide_view_pair_never_publishes_terminal_geometry() {
+    for geometry in [false, true] {
+        let (mut state, guard) = move_probe_fixture(true, MoveReadProbe {
+            fault_on_see: (!geometry).then_some((3, Why::Identity)),
+            changed_frame_on_see: geometry.then_some(3),
+            ..Default::default()
+        });
+        let writes = state.sys.moved.len();
+        let result = state.run(&request(1, HIDE, 3), &guard);
+        assert_eq!((result.status, result.detail), (UNKNOWN, Why::Identity as u32));
+        assert_eq!([result.frame.x, result.frame.y, result.frame.width, result.frame.height], [0.0; 4]);
+        assert_eq!(state.sys.moved.len(), writes + 1, "a failed proof never resends the move");
+        assert!(!state.owned.is_empty() && !state.slots.is_empty(), "the original remains recoverable");
     }
 }
 

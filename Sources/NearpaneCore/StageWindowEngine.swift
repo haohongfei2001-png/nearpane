@@ -1059,8 +1059,32 @@ package struct PreparedStageActivation {
             }
             guard eligible(settling: true), sent.verifies(c.intent,0),
                   (sent.minimizationHandoffEndpoint != nil) == (c.minimizationOrigin != nil) else { freeze(); throw StageSwitchError.incomplete }
-            let readback = try await transport.submit(2,owner:owner,c)
             let mask: UInt32 = 4 | 8 | 32 | (hiding ? (owner.backend == .spaces ? 2 : 2 | 128 | 16) : 1)
+            let normalHide = owner.backend == .spaces && hiding && !c.restoring &&
+                c.before.visibility == .visible && c.before.hiddenSpaceID == nil && retirement == nil &&
+                c.minimizationOrigin == nil && c.minimizationSibling == nil
+            let terminalProof: StageEngineReply?
+            if normalHide, let frame = sent.frame, frame != SurfaceRect(width: 0, height: 0) {
+                // The same HIDE ticket already completed two original AX/CG and
+                // membership views. Reuse its last actual target observation;
+                // the new complete Host witness below remains independent.
+                guard sent.verifies(c.intent, mask | 128), sent.flags & 1 == 0,
+                      sent.nativeID > 0, sent.nativeID != pre.nativeID,
+                      [frame.x, frame.y, frame.width, frame.height].allSatisfy(\.isFinite),
+                      frame.width > 0, frame.height > 0, frame == c.before.frame
+                else { freeze(); throw StageSwitchError.incomplete }
+                terminalProof = sent
+            } else { terminalProof = nil }
+            let readback: StageEngineReply
+            if let terminalProof, coordinatedPreflight != nil, !recovering, !minimizationPending(),
+               intentIsCurrent(), !newerSelectionWaiting(), !Task.isCancelled,
+               metadata.map({ $0.purpose == .hide && hasMetadataReadScope($0) }) == true {
+                readback = terminalProof
+            } else {
+                // Legacy zero/no-frame replies and specialized return/minimize
+                // paths still require their original worker READBACK.
+                readback = try await transport.submit(2,owner:owner,c)
+            }
             let membershipMatches = hiding && owner.backend == .spaces
                 ? readback.nativeID > 0 && readback.nativeID != pre.nativeID
                 : readback.nativeID == pre.nativeID

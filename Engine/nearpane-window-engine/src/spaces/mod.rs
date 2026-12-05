@@ -711,7 +711,7 @@ impl<P: Platform> State<P> {
         route: Route,
         top: &[Desktop],
         a: &impl Authority,
-    ) -> Check<()> {
+    ) -> Check<Seen> {
         let bound = self.owned.get(&lease.window).ok_or(fail(Why::Unowned))?;
         if bound.lease != lease {
             return Err(fail(Why::Identity));
@@ -823,7 +823,7 @@ impl<P: Platform> State<P> {
         }
         let mut hit = 0;
         let mut retrying_miss = false;
-        loop {
+        let confirmed = loop {
             self.scope(c, lease.slot.home, top, a)?;
             a.observation()?;
             let read_until = if retrying_miss { until } else { confirmation_until };
@@ -847,7 +847,7 @@ impl<P: Platform> State<P> {
                     retrying_miss = false;
                     hit += 1;
                     if hit >= 2 {
-                        break;
+                        break seen;
                     }
                 }
                 Err(Fault(_, Why::Membership | Why::Readback | Why::AXCannotComplete)) => {
@@ -878,14 +878,14 @@ impl<P: Platform> State<P> {
             if retrying_miss {
                 self.sys.wait(Duration::from_millis(4));
             }
-        }
+        };
         bound.pending_target.set(None);
         a.fixture_membership_receipt(lease.window, target, hidden)?;
         timing.completed();
         if missed {
             self.record_late(self.sys.now());
         }
-        Ok(())
+        Ok(confirmed)
     }
     fn hide(
         &mut self,
@@ -894,7 +894,7 @@ impl<P: Platform> State<P> {
         expected: [f64; 4],
         route: Route,
         a: &impl Authority,
-    ) -> Check<()> {
+    ) -> Check<Seen> {
         let top = self.topology(c, lease.slot.home)?;
         // A normal hide belongs to the ordinary Desktop currently shown. Merely
         // changing Desktops never moves a window or rewrites another Desktop's group.
@@ -1841,7 +1841,13 @@ impl<P: Platform> State<P> {
                 match r.operation {
                     HIDE | HIDE_MINIMIZED => {
                         if r.operation == HIDE_MINIMIZED { out.minimization_handoff = self.hide_minimized(c, r, lease, route, a, sibling)?; }
-                        else { self.hide(c, lease, requested, route, a)?; }
+                        else {
+                            // Return the last actual original-window view from
+                            // this move's complete pair, not the requested frame.
+                            let seen = self.hide(c, lease, requested, route, a)?;
+                            out.frame = Rect { x: seen.rect[0], y: seen.rect[1],
+                                width: seen.rect[2], height: seen.rect[3] };
+                        }
                         detail = Why::HideVerified;
                         out.flags = HIDDEN | OWNED;
                     }
