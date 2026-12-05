@@ -1,5 +1,5 @@
---- InteractiveScreenshotController.swift
-+++ InteractiveScreenshotController.swift
+--- a/InteractiveScreenshotController.swift
++++ b/InteractiveScreenshotController.swift
 @@ -13 +13,5 @@
 -    public static var selectionWindowLevel: NSWindow.Level { .statusBar }
 +    // Selection must receive real input above every eligible app popup (101).
@@ -110,7 +110,7 @@
 +        // highlight a target underneath it. A stationary pointer elsewhere
 +        // immediately gets the next mode's selection after either success or
 +        // failure; the user need not move it to restore the capture feedback.
-+        if NSApp.windows.contains(where: {
++        if (NSApp?.windows ?? []).contains(where: {
 +            $0.isVisible && $0.alphaValue > 0 &&
 +            $0.level == Self.controlsWindowLevel && $0.frame.contains(point)
 +        }) { setHighlight(nil); return }
