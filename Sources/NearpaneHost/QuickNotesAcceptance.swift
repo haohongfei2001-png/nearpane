@@ -165,7 +165,9 @@ import NearpaneUI
             try Data("journal-synchronised".utf8).write(to: marker, options: .atomic)
             writeReceipt("READY_FOR_SIGKILL")
             receiptWritten = true
-            while true { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
+            // Keep this async acceptance task suspended while the AppKit main
+            // run loop remains available. The isolated runner SIGKILLs this process.
+            try await Task.sleep(for: .seconds(3_600))
 
         case "crash-readback":
             try compareExpected()
