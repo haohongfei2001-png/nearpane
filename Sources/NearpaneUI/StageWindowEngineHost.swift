@@ -1134,6 +1134,14 @@ import NearpaneOrdinaryWindowRuntime
         if engine?.session?.owner.backend == .spaces { _ = beginRelease(source: source, file: file, line: line) }
     }
 
+    /// Expiring a Dock observation withdraws new dispatch, not ownership of the
+    /// already held windows. Only the read phase after a successful HEALTH can
+    /// be cancelled here; an in-flight HEALTH must still report its own failure.
+    func pauseIdleReadForSystemObservation() {
+        guard isVerifyingIdleGroup else { return }
+        heldRefresh?.cancel()
+    }
+
     /// A takeover revokes new actions immediately. Restore under the old worker only after its independent
     /// witness positively observes a safe context again. An uncertain issued restore remains in the WAL.
     func ordinaryContextObserved() {

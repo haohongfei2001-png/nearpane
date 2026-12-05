@@ -21,8 +21,9 @@ import NearpaneCore
     private var wallpaperMonitor: WallpaperRevealMonitor?
     private var wallpaperHeld = false
     private var wallpaperAwaitingOrdinary = false
-    enum StageDisposition: Equatable { case ordinary, wallpaper, system }
+    enum StageDisposition: Equatable { case ordinary, wallpaper, awaitingObservation, system }
     private(set) var stageDisposition: StageDisposition = .ordinary
+    private var awaitingFreshOrdinaryObservation = false
     private var occlusionMonitor: NSObjectProtocol?
     private var spaceMonitor: NSObjectProtocol?
     private var sampleGeneration = UUID()
@@ -199,11 +200,15 @@ import NearpaneCore
     }
 
     func setMissionControl(_ value: MissionControlVisibility, evidence: String? = nil,
-                           interval: (TimeInterval, TimeInterval)? = nil) {
+                           interval: (TimeInterval, TimeInterval)? = nil,
+                           ordinaryObservationExpired: Bool = false) {
         guard !stopped, !suspended else { return }
+        let wasAwaitingObservation = awaitingFreshOrdinaryObservation
+        awaitingFreshOrdinaryObservation = ordinaryObservationExpired &&
+            (missionControl == .ordinary || wasAwaitingObservation)
         missionControlReadInterval = interval
         if let evidence { missionControlDispatchEvidence = evidence }
-        guard missionControl != value else { return }
+        guard missionControl != value || wasAwaitingObservation != awaitingFreshOrdinaryObservation else { return }
         let previous = windowDispatchEligible
         missionControl = value
         if value == .exposed { clearWallpaperTracking() }
@@ -237,6 +242,11 @@ import NearpaneCore
         start.isFinite && end.isFinite && now.isFinite && start <= end && end <= now && now - start <= 0.75
     }
 
+    private static func missionControlReadExpiredNormally(start: TimeInterval, end: TimeInterval,
+                                                         now: TimeInterval) -> Bool {
+        start.isFinite && end.isFinite && now.isFinite && start <= end && end <= now && now - start > 0.75
+    }
+
     func emptyDesktopSystemOverview(at uptime: TimeInterval) -> MissionControlVisibility {
         guard missionControl == .ordinary, missionControlReader != nil else { return missionControl }
         guard let interval = missionControlReadInterval,
@@ -264,7 +274,9 @@ import NearpaneCore
                 "readStart": sample.startUptime, "readEnd": sample.endUptime,
                 "readDurationMilliseconds": (sample.endUptime - sample.startUptime) * 1000,
                 "readAgeMilliseconds": (now - sample.endUptime) * 1000])
-            setMissionControl(.unknown, evidence: "sampleExpired")
+            setMissionControl(.unknown, evidence: "sampleExpired",
+                ordinaryObservationExpired: sample.visibility == .ordinary &&
+                    Self.missionControlReadExpiredNormally(start: sample.startUptime, end: sample.endUptime, now: now))
         }
     }
 
@@ -328,7 +340,9 @@ import NearpaneCore
                 "requestID": pending.id.uuidString,
                 "pendingRequestStart": pending.requestedAt, "readStart": interval.start, "readEnd": interval.end,
                 "readTotalMilliseconds": (now - interval.start) * 1000])
-            setMissionControl(.unknown, evidence: "sampleExpired")
+            setMissionControl(.unknown, evidence: "sampleExpired",
+                ordinaryObservationExpired: Self.missionControlReadExpiredNormally(
+                    start: interval.start, end: interval.end, now: now))
         }
         return true
     }
@@ -338,7 +352,11 @@ import NearpaneCore
         setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
         guard !suspended else { return }
         wallpaperMonitor?.poll()
-        if servicePendingMissionControlPoll() { return }
+        if servicePendingMissionControlPoll(),
+           pendingMissionControlPoll != nil || stageDisposition != .awaitingObservation { return }
+        // A completed but expired ordinary sample cannot authorize dispatch.
+        // Replace it now on the same native poll path, without returning the
+        // healthy held windows merely because actor delivery was delayed.
         guard let request = beginMissionControlPoll(at: ProcessInfo.processInfo.systemUptime) else { return }
         let generation = request.generation, requestID = request.id, requestStarted = request.requestedAt
         let duringUserAction = navigation.isDispatching, originPriority = Task.currentPriority
@@ -364,8 +382,11 @@ import NearpaneCore
                 facts["sameGeneration"] = sameGeneration
                 facts["currentRequest"] = pendingMissionControlPoll?.id == requestID
                 IndependentStageTrace.record("dispatch-dock-poll-completed", facts)
-                consumeMissionControlPoll(request) {
+                let consumed = consumeMissionControlPoll(request) {
                     self.setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
+                }
+                if consumed, stageDisposition == .awaitingObservation, pendingMissionControlPoll == nil {
+                    pollSystemOwnership()
                 }
             }
         }
@@ -377,7 +398,10 @@ import NearpaneCore
         if stopped || suspended || systemManagesWindows || missionControl == .exposed { disposition = .system }
         else if wallpaperHeld || wallpaperAwaitingOrdinary { disposition = .wallpaper }
         else if missionControl == .ordinary { disposition = .ordinary }
-        else { disposition = .system }
+        else if awaitingFreshOrdinaryObservation && missionControlDispatchEvidence == "sampleExpired" &&
+            (stageDisposition == .ordinary || stageDisposition == .awaitingObservation) {
+            disposition = .awaitingObservation
+        } else { disposition = .system }
         let dispositionChanged = stageDisposition != disposition
         stageDisposition = disposition
         if previous != eligible || dispositionChanged {
@@ -399,6 +423,7 @@ import NearpaneCore
             switch disposition {
             case .wallpaper: stage?.setWallpaperHeld(true)
             case .system: stage?.systemTakesOver()
+            case .awaitingObservation: stage?.pauseIdleReadForSystemObservation()
             case .ordinary: break
             }
         }

@@ -65,6 +65,63 @@ private final class EnqueuedDockReading: @unchecked Sendable {
         #expect(!fixture.panels.servicePendingMissionControlPoll(now: 1215.072639))
     }
 
+    @Test func anExpiredOrdinaryDeliveryPausesNewWritesWithoutDeclaringSystemTakeover() throws {
+        let fixture = DockCompletionFixture()
+        defer { fixture.close() }
+        let epoch = fixture.lane.ownershipEpoch
+        let request = try fixture.request(at: 1408352.4751913333)
+        // 45a4 idle: the real read took 1.842ms. Its ordinary result waited
+        // 897.6ms for the actor; no Mission Control exposure was observed.
+        request.completion.store((.ordinary, "signedDockAXListWithoutMC", 1408352.4755328752, 1408352.4773751667))
+        #expect(fixture.panels.servicePendingMissionControlPoll(now: 1408353.3750175))
+        #expect(fixture.panels.stageDisposition == .awaitingObservation)
+        #expect(fixture.panels.missionControlDispatchState == "unknown")
+        #expect(fixture.panels.missionControlReadInterval?.start == nil)
+        #expect(!fixture.panels.windowDispatchEligible && !fixture.lane.dispatchAvailable)
+        #expect(fixture.lane.ownershipEpoch != epoch)
+        #expect(!fixture.panels.consumeMissionControlPoll(request, now: 1408353.7243794168))
+
+        let fresh = try fixture.request(at: 1408354.0191724584)
+        #expect(fresh.generation != request.generation)
+        fresh.completion.store((.ordinary, "signedDockAXListWithoutMC", 1408354.019723, 1408354.0211067083))
+        #expect(fixture.panels.servicePendingMissionControlPoll(now: 1408354.0214315834))
+        #expect(fixture.panels.stageDisposition == .ordinary)
+        #expect(fixture.panels.windowDispatchEligible && fixture.lane.dispatchAvailable)
+        #expect(fixture.panels.missionControlReadInterval?.start == 1408354.019723)
+    }
+
+    @Test(arguments: [MissionControlVisibility.unknown, .exposed])
+    func freshDockFailureOrExposureStillTakesOverAfterAnExpiredOrdinaryRead(_ visibility: MissionControlVisibility) throws {
+        let fixture = DockCompletionFixture()
+        defer { fixture.close() }
+        fixture.panels.acceptMissionControl((.ordinary, "old-ordinary", 10, 10.01), requestedAt: 10, now: 10.9)
+        #expect(fixture.panels.stageDisposition == .awaitingObservation)
+        // In particular, unknown -> unknown must publish the new identity/AX
+        // failure rather than preserving the old age-only pause.
+        let fresh = try fixture.request(at: 10.91)
+        fresh.completion.store((visibility, "fresh-Dock-result", 10.92, 10.93))
+        #expect(fixture.panels.servicePendingMissionControlPoll(now: 10.94))
+        #expect(fixture.panels.stageDisposition == .system)
+        #expect(!fixture.panels.windowDispatchEligible && !fixture.lane.dispatchAvailable)
+        #expect(fixture.panels.missionControlDispatchEvidence == "fresh-Dock-result")
+    }
+
+    @Test(arguments: ["desktop", "stageManager", "suspended", "stopped"])
+    func realSystemBoundariesStillWithdrawAnExpiredOrdinaryOwner(_ change: String) {
+        let fixture = DockCompletionFixture()
+        defer { fixture.close() }
+        fixture.panels.acceptMissionControl((.ordinary, "old-ordinary", 10, 10.01), requestedAt: 10, now: 10.9)
+        #expect(fixture.panels.stageDisposition == .awaitingObservation)
+        switch change {
+        case "desktop": fixture.panels.nativeDesktopChanged()
+        case "stageManager": fixture.panels.setSystemManagesWindows(true)
+        case "suspended": fixture.panels.setSuspended(true)
+        default: fixture.panels.stop()
+        }
+        #expect(fixture.panels.stageDisposition == .system)
+        #expect(!fixture.panels.windowDispatchEligible && !fixture.lane.dispatchAvailable)
+    }
+
     @Test(arguments: [MissionControlVisibility.unknown, .exposed])
     func aCompletedUnknownOrExposedReadImmediatelyRevokesDispatch(_ visibility: MissionControlVisibility) throws {
         let fixture = DockCompletionFixture()
@@ -103,6 +160,8 @@ private final class EnqueuedDockReading: @unchecked Sendable {
         if change != "exactBudget" {
             #expect(fixture.panels.missionControlDispatchState == "unknown")
             #expect(fixture.panels.missionControlDispatchEvidence == "sampleExpired")
+            let naturalExpiry = change == "late" || change == "justExpired"
+            #expect(fixture.panels.stageDisposition == (naturalExpiry ? .awaitingObservation : .system))
         }
         #expect(!fixture.panels.consumeMissionControlPoll(request, now: now))
     }
@@ -139,6 +198,7 @@ private final class EnqueuedDockReading: @unchecked Sendable {
         #expect(fixture.panels.servicePendingMissionControlPoll(now: 10.8))
         #expect(!fixture.panels.windowDispatchEligible && fixture.lane.ownershipEpoch != epoch)
         #expect(fixture.panels.missionControlDispatchEvidence == "sampleExpired")
+        #expect(fixture.panels.stageDisposition == .awaitingObservation)
         #expect(fixture.panels.beginMissionControlPoll(at: 10.81) == nil)
         request.completion.store((.ordinary, "old-period-finished", 10.81, 10.82))
         #expect(fixture.panels.consumeMissionControlPoll(request, now: 10.83))

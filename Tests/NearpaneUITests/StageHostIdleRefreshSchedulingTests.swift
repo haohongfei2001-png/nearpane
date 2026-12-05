@@ -4,8 +4,8 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct StageHostIdleRefreshSchedulingTests {
-    @Test(arguments: [false, true])
-    func aNewSelectionDuringIdleHealthStopsBeforeArrivalButNeverHidesHealthFailure(_ healthFails: Bool) async throws {
+    @Test(arguments: [false, true], ["selection", "expiredDockObservation"])
+    func anIdleBoundaryChangeStopsBeforeArrivalButNeverHidesHealthFailure(_ healthFails: Bool, _ interruption: String) async throws {
         let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
         let idle = try #require(navigation.idleGeneration), epoch = navigation.ownershipEpoch
         var finishHealth: CheckedContinuation<Void, Never>?
@@ -22,16 +22,22 @@ import Testing
             } catch { caught = error as? StageSwitchError }
         }
         while finishHealth == nil { await Task.yield() }
-        navigation.submit(stage: true, userActivity: false) { token in
-            try await StageWindowEngineHost.waitForIdleRefresh(refresh) { navigation.isCurrent(token) }
-            if let caught { throw caught }
-            foregroundReads += 1
+        if interruption == "selection" {
+            navigation.submit(stage: true, userActivity: false) { token in
+                try await StageWindowEngineHost.waitForIdleRefresh(refresh) { navigation.isCurrent(token) }
+                if let caught { throw caught }
+                foregroundReads += 1
+            }
+            #expect(navigation.generation != idle && navigation.ownershipEpoch == epoch)
+        } else {
+            navigation.setDispatchAvailable(false)
+            #expect(navigation.ownershipEpoch != epoch && navigation.idleGeneration == nil)
         }
-        #expect(navigation.generation != idle && navigation.ownershipEpoch == epoch)
         finishHealth?.resume()
         await refresh.value
         while navigation.isDispatching { await Task.yield() }
-        #expect(idleReads == 0 && foregroundReads == (healthFails ? 0 : 1))
+        #expect(idleReads == 0)
+        #expect(foregroundReads == (!healthFails && interruption == "selection" ? 1 : 0))
         #expect(caught == (healthFails ? .unavailable : nil))
     }
 
