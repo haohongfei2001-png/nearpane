@@ -81,7 +81,7 @@ import Testing
     func focusSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
         expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws {
         guard continuationToken == token, continuationSequence == sequence else { throw StageSwitchError.interrupted }
-        try ordinary(command, coordinatedReadback: false, expectedFocus: expectedFocus, valid: valid)
+        try await ordinary(command, coordinatedReadback: false, expectedFocus: expectedFocus, valid: valid)
     }
     func ownsActiveChannel(_ owner: StageEngineOwner) -> Bool { activeChannel && !channelEnded }
     var systemClose = false, systemReturnConfirmed = true
