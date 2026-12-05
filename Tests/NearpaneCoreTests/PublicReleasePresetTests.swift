@@ -17,7 +17,8 @@ import Testing
         #expect(PublicReleasePreset.persistedModules([], registered: registered) == registered)
     }
 
-    @Test func freshProfileStartsOnlyPreinstalledMusicAndPersistsItsChoice() async {
+    @Test(arguments: [false, true])
+    func freshProfileStartsOnlyPreinstalledMusicAndPersistsItsChoice(_ workspaceRequested: Bool) async {
         let store = MemoryConfigurationStore()
         let music = PublicPresetModule(), tray = PublicPresetModule(), unreleased = PublicPresetModule()
         var unreleasedFactories = 0
@@ -25,7 +26,7 @@ import Testing
             BuiltinCatalog.lyrics: { music }, BuiltinCatalog.screenshots: { tray },
             BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
             BuiltinCatalog.desktop: { unreleasedFactories += 1; return unreleased }
-        ], publicRelease: true)
+        ], publicRelease: true, independentWorkspace: workspaceRequested)
         await host.start()
         #expect(Set(host.registry.manifests.map(\.id)) == [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots])
         #expect(music.starts == 1 && tray.starts == 0 && unreleasedFactories == 0)
@@ -35,6 +36,58 @@ import Testing
         #expect(music.starts == 1)
         #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == false)
         #expect(unreleasedFactories == 0)
+        host.stop()
+    }
+
+    @Test func freshIndependentWorkspaceStartsOnlyTheApprovedR4ModulesAndRemembersChoices() async {
+        let store = MemoryConfigurationStore()
+        let music = PublicPresetModule(), tray = PublicPresetModule(), spaces = PublicPresetModule()
+        let unreleased = PublicPresetModule()
+        var unreleasedFactories = 0
+        let host = HostSession(store: store, includeSampleModules: false, coreFactories: [
+            BuiltinCatalog.lyrics: { music }, BuiltinCatalog.screenshots: { tray }, BuiltinCatalog.desktop: { spaces },
+            BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
+            BuiltinCatalog.memo: { unreleasedFactories += 1; return unreleased }
+        ], independentWorkspace: true)
+        await host.start()
+        let approved: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots, BuiltinCatalog.desktop]
+        #expect(!host.isPublicRelease)
+        #expect(Set(host.registry.manifests.map(\.id)) == approved)
+        #expect(Set(store.value.modules.filter(\.enabled).map(\.id)) == approved)
+        #expect(music.starts == 1 && tray.starts == 1 && spaces.starts == 1 && unreleasedFactories == 0)
+        #expect(host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
+        host.stop()
+        await host.start()
+        #expect(music.starts == 1 && tray.starts == 2 && spaces.starts == 2 && unreleasedFactories == 0)
+        #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == false)
+        host.stop()
+    }
+
+    @Test func independentWorkspaceKeepsLegacyPreferencesWithoutStartingUnreleasedModules() async {
+        var configuration = HostConfiguration()
+        let voice = ModulePreference(id: BuiltinCatalog.voice, enabled: true, pinned: false)
+        let notes = ModulePreference(id: BuiltinCatalog.memo, enabled: true)
+        let future = ModulePreference(id: "com.holdsnow.nearpane.future", enabled: true, pinned: false)
+        configuration.modules = [voice, .init(id: BuiltinCatalog.lyrics, enabled: false), notes, future,
+                                 .init(id: BuiltinCatalog.screenshots, enabled: true),
+                                 .init(id: BuiltinCatalog.desktop, enabled: true)]
+        let store = MemoryConfigurationStore(configuration)
+        let music = PublicPresetModule(), tray = PublicPresetModule(), spaces = PublicPresetModule()
+        let unreleased = PublicPresetModule()
+        var unreleasedFactories = 0
+        let host = HostSession(store: store, includeSampleModules: false, coreFactories: [
+            BuiltinCatalog.lyrics: { music }, BuiltinCatalog.screenshots: { tray }, BuiltinCatalog.desktop: { spaces },
+            BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
+            BuiltinCatalog.memo: { unreleasedFactories += 1; return unreleased }
+        ], independentWorkspace: true)
+        await host.start()
+        #expect(music.starts == 0 && tray.starts == 1 && spaces.starts == 1 && unreleasedFactories == 0)
+        #expect(host.registry.states[BuiltinCatalog.voice] == nil && host.registry.states[BuiltinCatalog.memo] == nil)
+        #expect(store.value.modules == configuration.modules)
+        #expect(host.handle(.setEnabled(BuiltinCatalog.screenshots, false)) == .accepted)
+        #expect(store.value.modules[0] == voice && store.value.modules[2] == notes && store.value.modules[3] == future)
+        #expect(store.value.modules.first { $0.id == BuiltinCatalog.lyrics }?.enabled == false)
+        #expect(store.value.modules.first { $0.id == BuiltinCatalog.desktop }?.enabled == true)
         host.stop()
     }
 
@@ -74,12 +127,14 @@ import Testing
         host.stop()
     }
 
-    @Test func olderProfileWithoutMusicDoesNotAcquireAnEnabledModuleOnUpgrade() async {
+    @Test(arguments: [false, true])
+    func olderProfileWithoutMusicDoesNotAcquireAnEnabledModuleOnUpgrade(_ independentWorkspace: Bool) async {
         var configuration = HostConfiguration()
         configuration.modules = [.init(id: BuiltinCatalog.screenshots, enabled: false)]
         let music = PublicPresetModule()
         let host = HostSession(store: MemoryConfigurationStore(configuration), includeSampleModules: false,
-            coreFactories: [BuiltinCatalog.lyrics: { music }], publicRelease: true)
+            coreFactories: [BuiltinCatalog.lyrics: { music }], publicRelease: !independentWorkspace,
+            independentWorkspace: independentWorkspace)
         await host.start()
         #expect(music.starts == 0)
         #expect(host.registry.preferences.allSatisfy { !$0.enabled })

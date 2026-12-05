@@ -246,6 +246,7 @@ public final class EmbeddedModules {
         // sessions, never to a different bundle identity's sidebar.
         let host = HostSession(store: store, provider: provider, includeSampleModules: false, coreFactories: factories,
                                publicRelease: installation != nil,
+                               independentWorkspace: installation == nil && IndependentStagePolicy.workspaceRequested,
                                moduleMayStart: { [weak installation] id in
                                    if let cohort {
                                        if id == BuiltinCatalog.screenshots && cohort.pressureTray { return cohort.installation.permitsStart(id) }
