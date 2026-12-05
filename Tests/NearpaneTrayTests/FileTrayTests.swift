@@ -68,7 +68,7 @@ struct FileTrayTests {
         try Data("existing file bytes".utf8).write(to: source)
         let storage = TrayFileStore(root: root.appendingPathComponent("files"))
         let old = try await storage.save(source)
-        let files = FileTrayModule(existingRoot: storage.root)
+        let files = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
         await files.refresh()
         #expect(!files.active && files.visibleIDs.isEmpty)
         #expect(files.archivedFiles == [old])
