@@ -3,7 +3,7 @@
   "product": "Nearpane",
   "version": "0.0.5",
   "build": 123,
-  "status": "READY_FOR_PUBLIC_READBACK",
+  "status": "GO",
   "publishedAt": "2026-12-05T23:16:37Z",
   "sourceCommit": "2d0789cd61cc1067d6008e56419e1c685acca9df",
   "minimumMacOS": "26.0",
