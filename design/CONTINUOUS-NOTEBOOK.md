@@ -1,48 +1,44 @@
-# Nearpane Continuous Notebook
+# Nearpane Continuous Notebook — 2026-12-06 owner revision
 
 ## Product contract
 
-Nearpane contains one notebook, not a collection of notes. Its content is an append-forward timeline: calendar days are natural separators, and paragraphs and checklist items are ordered blocks inside the same document. Internal block identifiers exist only to preserve editing, cursor, and persistence identity. They are not exposed as independently managed notes.
+Nearpane contains one continuous notebook, not a collection of independently managed notes. The notebook and the to-do board are two separate, equal product modules. They have independent module identity, sidebar board, enable/disable state, ordering and repository content. The notebook does not contain checklist items, a checklist button, a task list, or a task management surface. Shared infrastructure is not shared product identity. The owner's latest ruling supersedes the previous inline-task design and conflicting code, fixtures and tests.
 
-The sidebar is the always-ready writing surface. The main window is the full reader for the same document, with full-text search and date navigation. Both surfaces edit the same store.
+### Sidebar: a blank sheet, not a management surface
+
+- The empty notebook is genuinely blank and directly writable. Show no title, date, date separator, search control, toolbar, checklist button, placeholder, instructional copy, suggested content, writing prompt, example, word count or decorative information. A native editing caret and necessary native editing/real error feedback are sufficient.
+- If content exists, show the real continuous text and allow writing, editing and scrolling in place. Do not blank existing text on focus, launch or day rollover. The board remains visually continuous across dates, without date headings or day cards.
+- No search or date control may appear on the notebook board, including on hover, focus, compact/expanded presentation or fullscreen tool surfaces. The product-wide rule is that content search buttons, fields and entrances appear only in the repository of the single main window, never on a sidebar board.
+- Do not replace direct editing with a preview, separate editor popover or management panel.
+
+### Repository: dates and search
+
+The main window repository is the full reader/editor of the very same notebook. Only here may notebook dates, date separators, date navigation and full-text search appear. Opening the repository reveals historical dates, including an explicitly undated legacy section when needed. The sidebar and repository share one authoritative text store and preserve the editing position appropriately. Internal dates are not deleted merely because the sidebar does not display them.
 
 ## Timeline semantics
 
-- Days are ordered by their stored local calendar key (YYYY-MM-DD), oldest first.
-- A block captures its local day key and time-zone identifier when it is written. Reopening the app, changing the system time zone, or travelling never recomputes historical placement.
-- A block's creation time is immutable when its body or completion state changes. Edit time is metadata only and never controls timeline order.
-- Blocks inside a day retain insertion order. Tasks are blocks in that same sequence; completion changes only their state, never their location.
-- A new local day gets a new day section automatically. Opening the notebook ensures a writable paragraph exists for the current day.
-- Search traverses the complete timeline. Date navigation scrolls to the matching day. Opening the board returns to the latest writing position.
-- Legacy material whose per-item creation date cannot be proven is kept in an explicitly undated section, in its original source order. It remains editable and its checklist state remains changeable. The file modification time is not presented as the historical creation date. When the notebook is only instantiated for panel geometry while disabled, migration remains in memory and is not written to disk; migration commits when the user opens the main reader or starts editing.
+- Preserve one continuous append-forward text document, organized internally by stored local calendar keys (YYYY-MM-DD), oldest first. A paragraph or internal text block captures its day key and time-zone identifier when written. Reopening, changing system time zone or travelling never recomputes historical placement.
+- Creation time is immutable on edits; edit time is metadata, not the ordering key. Text blocks inside a day retain insertion order. Date rollover determines metadata for new writing without inserting a visible date heading or forcing a new note on the sidebar. Empty structural records must not be exposed as user-written content.
+- Internal block IDs preserve editing, cursor and persistence identity and are never exposed as individually managed notes. Repository search traverses the complete notebook; date navigation scrolls to the selected day there. Opening the board returns to the latest writing position.
+- Legacy text whose dates cannot be proven remains in original source order and is marked undated only in the repository. Do not present file modification time as original creation time. Geometry-only instantiation of a disabled module must not commit migration.
 
-## Storage schema
+## Storage and independent task data
 
-Schema 3 stores:
-- one stable notebook identity;
-- ordered days, each with its immutable date key, original time-zone identifier, first-entry timestamp, and ordered blocks;
-- undated blocks for legacy material without trustworthy item dates;
-- the existing calculation draft and vocabulary records, unchanged in purpose and retained in the same document envelope.
+Preserve the stable notebook identity, ordered date keys, captured time-zone metadata, paragraph identities, source text, creation/edit metadata, undated legacy text and the existing calculation draft and vocabulary data. The former Schema 3 combined note/task structure is a compatibility input, not a current product contract requiring inline tasks. Implement the smallest compatible data representation or migration that preserves the notebook and separates task ownership. Existing structured tasks must be retained in the independent to-do domain with their original identity, text, relative order, proven date metadata and completion state. Do not infer tasks from ordinary notebook text or discard original text. Preserve original bytes before any migration. Do not duplicate live ownership between the two modules or make enablement of one a dependency of the other. Exact schema numbering, package boundaries and the independent to-do board's detailed design are implementation decisions subject to the constitution.
 
-A block stores a stable UUID, text, kind (note or task), immutable creation time, edit time, task completion state, date provenance, and the captured local day/time-zone metadata.
+Retain the existing durable persistence principles: text edits use a synchronized append-only write-ahead journal rather than rewriting all history on every keystroke; compact atomic primary and recovery snapshots on structural changes, startup replay or the existing bounded journal threshold. Replay valid entries before presenting data, including after an ungraceful termination, and preserve malformed journal bytes before compaction. Efficient lazy rendering and native text editing must not introduce visible dates, block chrome or extra management controls on the board.
 
-The sidebar and main reader use a LazyVStack so historical day sections are materialized as they enter the visible region rather than all being rendered at once. The text is divided into date and content blocks; it is never concatenated into one ever-growing text view.
+## Migration and recovery
 
-Text edits use a synchronised append-only write-ahead journal containing the changed block, not a rewrite of the entire history on every keystroke. Structural changes, startup replay, or a 1 MiB journal threshold compact the current document into the atomic primary and recovery snapshots. A fresh process replays valid journal entries before presenting the document, including after an ungraceful termination. A malformed journal is preserved separately before compaction.
-
-## Migration
-
-- Schema 1 memo/task content has no trustworthy per-item timestamp. It is retained as undated content in original source order.
-- Schema 2 records are ordered by creation time, never edit time. When a preserved schema-1 backup identifies records whose timestamps were generated from the file migration time, those items are marked undated; other records are grouped using the timestamp's local date and explicitly marked as inferred.
-- The original source bytes are copied to the legacy backup before the schema-3 primary is written. Existing backups are never overwritten with different bytes.
-- Schema 3 is the migration completion marker, making repeated opens idempotent.
-- Calculation drafts and vocabulary entries remain in the same document and are not discarded.
-- Primary and recovery documents remain separate. A failed save keeps the in-memory text and exposes an explicit retry; an unreadable primary is never silently overwritten during recovery.
+- Schema 1 legacy text/task content with no trustworthy per-item timestamp remains undated and retains its source order. Schema 2 records retain creation-time order, not edit-time order; when a preserved Schema 1 backup proves timestamps were generated during migration, mark those items undated. Any inferred date must be recorded honestly.
+- Accept existing combined Schema 3 records as legacy input where present. Separate genuine task records without losing original text, IDs, relative order, completion states or proven dates; retain non-task text in the notebook. Preserve the exact original source bytes in versioned legacy backups; never overwrite a different backup.
+- Validate and durably commit the relevant data before replacing the source, and make repeated migration idempotent. Keep calculation and vocabulary data. Keep primary and recovery documents separate. Failed persistence retains in-memory text and a recovery path; unreadable originals are not silently overwritten.
+- The user's previously unused notebook does not justify dropping compatibility or inventing a migration requirement for nonexistent personal data.
 
 ## Release boundary
 
-The notebook is embedded in the Nearpane Host. It is not a separately downloadable module. The public module catalog remains limited to independently distributed music and screenshot modules; the Host allowlist separately includes the embedded notebook. New profiles enable the notebook by default. Existing profiles retain their explicit module preferences.
+The notebook remains embedded in the Nearpane Host. Preserve existing explicit module preferences and the already chosen new-profile default of music and notebook enabled; screenshot remains optional. The file board and to-do board are distinct product modules, but their release version, download packaging and new-profile default activation are not fixed by this ruling. They can mature and ship separately. Splitting them does not authorize removing existing data, silently changing saved preferences or blocking the release of mature modules.
 
-## Upgrade and recovery
+## Acceptance
 
-On upgrade, the existing `sidebar-notebook.json` is decoded as V1/V2 and converted to the V3 notebook in place only after validation. Before replacing the primary file, the exact original bytes are copied to a versioned legacy backup. The V3 primary and recovery snapshot are written atomically; a journal is replayed before the next editing session. A second launch sees V3 and does not import the legacy source again. If conversion or persistence fails, the source file is left intact and the recovery path remains available. Existing explicit module enable/disable preferences are retained; only a profile with no saved selection receives the new Stable defaults (music and notebook enabled; screenshot/file package remains optional).
+Check the real empty board, first input, nonempty existing text, cross-day writing, restart and crash recovery, native input/IME, and the same content in the repository. Verify dates and search exist only in the repository, never on the notebook board or any other sidebar board; no titles, suggestions, hints, task controls or additional information appear on the notebook. Verify independent enable/disable and reordering of the notebook and to-do board, including one enabled without the other, and non-lossy migration of any legacy task data. Verify actual persistence and native editing, not just the absence of UI labels in a model test. Previous inline-task, sidebar date and search fixtures must be corrected; historical receipts retain their original scope. Documentation changes do not establish implementation or release qualification.
