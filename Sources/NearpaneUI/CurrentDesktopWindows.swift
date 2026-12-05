@@ -835,7 +835,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
 
     func retainClosingDirectory(_ value: DesktopSnapshot, within metadata: StageMetadataReadScope) -> DirectoryBoundary? {
         directoryBoundary = nil
-        guard let identity = latestReadIdentity, identity.producer != nil else { return nil }
+        guard metadata.purpose != .focusPreparation, let identity = latestReadIdentity, identity.producer != nil else { return nil }
         let token = DirectoryBoundary(id: UUID())
         let selection = latestSelectionRead?.identity == identity ? latestSelectionRead?.stamp : nil
         // The Witness calls this only after its complete physical, closing and
@@ -866,7 +866,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     private func directoryBoundaryIsCurrent(_ closing: ClosingDirectory, within metadata: StageMetadataReadScope) -> Bool {
-        (metadata.purpose == .hide || metadata.purpose == .show || metadata.purpose == .focusConfirmation ||
+        (metadata.purpose == .hide || metadata.purpose == .show || metadata.purpose == .focusPreparation || metadata.purpose == .focusConfirmation ||
             metadata.purpose == .placementConfirmation) &&
             hasMetadataReadScope(metadata) && directorySnapshotIsCurrent(closing)
     }
@@ -1100,7 +1100,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         // Only the immediate next ordinary primitive can receive the offer.
         // It is never held across a wait for another reservation or producer.
         if var closing = directoryBoundary, closing.awaitingNextScope, metadataReservation == nil,
-           scope != closing.metadata, scope.purpose == .hide || scope.purpose == .show,
+           scope != closing.metadata, scope.purpose == .hide || scope.purpose == .show || scope.purpose == .focusPreparation,
            directorySelectionIsCurrent(closing), directorySnapshotIsCurrent(closing) {
             closing.metadata = scope; closing.awaitingNextScope = false; closing.inherited = true
             directoryBoundary = closing

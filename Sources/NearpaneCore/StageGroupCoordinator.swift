@@ -1497,7 +1497,12 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     // This continuity check only permits another read. The original
                     // append below still verifies the on-disk journal before any write.
                     func openingCurrent() -> Bool {
-                        guard action == .hide || action == .show, metadata != nil,
+                        let followsVisibility = ledger.pending?.entries.last.map {
+                            ($0.action == .hide || $0.action == .show) && $0.after != nil
+                        } == true
+                        let visibility = (action == .hide || action == .show) && metadata != nil
+                        let focus = action == .focus && metadata == nil && followsVisibility
+                        guard visibility || focus,
                               busy, epoch == token, !Task.isCancelled, current(), !journalCommitUnconfirmed,
                               let sealedJournal, bytes == sealedJournal, (ledger.releases ?? []).isEmpty,
                               ledger.owner == owner, session.engineOwner == owner,

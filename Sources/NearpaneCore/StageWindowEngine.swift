@@ -19,7 +19,7 @@ import Foundation
 
 /// Correlates one metadata scheduling scope. It grants no window-write authority.
 public struct StageMetadataReadScope: Hashable, Sendable {
-    public enum Purpose: String, Sendable { case witness, hide, show, restoreShow, focusConfirmation, placementConfirmation }
+    public enum Purpose: String, Sendable { case witness, hide, show, restoreShow, focusPreparation, focusConfirmation, placementConfirmation }
     package let id: UUID
     package let purpose: Purpose
     package init(purpose: Purpose = .witness) { id = UUID(); self.purpose = purpose }
@@ -766,6 +766,20 @@ package struct PreparedStageActivation {
                 openingActive && !Task.isCancelled && !self.closed && !self.frozen && !self.recovering &&
                     self.intentIsCurrent() && permitted() && openingCurrent()
             }))
+        } else if c.action == .focus, metadata == nil, !recovering, let openingCurrent, openingCurrent() {
+            // A preceding SHOW/HIDE has just sealed two physical observations.
+            // Its completed closing directory can bound this new preflight's
+            // physical pass. The read-only reservation still ends before FOCUS,
+            // and the original HEALTH and fresh closing remain unchanged.
+            fresh = try await withMetadataReadScope(purpose: .focusPreparation) { preparation in
+                guard let preparation else { return try await read(c.scope) }
+                var openingActive = true
+                defer { openingActive = false }
+                return try await read(c.scope, within: preparation, coordinatedOpening: (baseline, {
+                    openingActive && !Task.isCancelled && !self.closed && !self.frozen && !self.recovering &&
+                        self.intentIsCurrent() && permitted() && openingCurrent()
+                }))
+            }
         } else { fresh = try await read(c.scope, within: metadata) }
         try requireCurrent()
         guard fresh.sequence > baseline.sequence, fresh.scope == baseline.scope,

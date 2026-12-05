@@ -94,7 +94,8 @@ import NearpaneOrdinaryWindowRuntime
             awaitingNextScope = false
             var expected = state
             expected.metadata = metadata
-            guard metadata != state.metadata, metadata.purpose == .hide || metadata.purpose == .show,
+            guard metadata != state.metadata,
+                  metadata.purpose == .hide || metadata.purpose == .show || metadata.purpose == .focusPreparation,
                   current == expected else { consumed = true; return false }
             inheritedMetadata = metadata
             return true
@@ -158,6 +159,7 @@ import NearpaneOrdinaryWindowRuntime
               !requiringPostWrite || (postWriteScope?.metadata == metadata && postWriteScope?.owner == owner),
               hasMetadataReadScope(metadata, owner: owner),
               metadata.purpose == .hide || metadata.purpose == .show ||
+                (metadata.purpose == .focusPreparation && !requiringPostWrite) ||
                 ((metadata.purpose == .focusConfirmation || metadata.purpose == .placementConfirmation) && postOrdinaryCurrent?() == true),
               let home, let snapshot = lastSnapshot, let sample = lastSample,
               sequence > 0, sample.sequence == sequence, sample.windows == lastStates,
@@ -1567,7 +1569,7 @@ import NearpaneOrdinaryWindowRuntime
         guard let feed, !Task.isCancelled, permits(owner, restoring: false) || permits(owner, restoring: true)
         else { throw StageSwitchError.interrupted }
         let handoff = closingDirectory.flatMap { boundary in
-            boundary.awaitingNextScope && (purpose == .hide || purpose == .show) ? boundary : nil
+            boundary.awaitingNextScope && (purpose == .hide || purpose == .show || purpose == .focusPreparation) ? boundary : nil
         }
         if handoff == nil { discardDirectoryBoundary() }
         let metadata = StageMetadataReadScope(purpose: purpose)

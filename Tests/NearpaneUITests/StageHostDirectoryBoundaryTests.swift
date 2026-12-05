@@ -121,8 +121,8 @@ import Testing
         }
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.witness, .restoreShow])
-    func witnessAndRecoveryScopesAlwaysReadTheirOwnOpening(_ purpose: StageMetadataReadScope.Purpose) async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.witness, .restoreShow, .focusPreparation])
+    func witnessRecoveryAndFocusPreparationCannotPublishReusableClosings(_ purpose: StageMetadataReadScope.Purpose) async throws {
         let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: purpose)
         defer { harness.finish(scope) }
         try await harness.start(scope)
@@ -131,7 +131,7 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.hide, .show, .focusConfirmation],
-          [StageMetadataReadScope.Purpose.hide, .show])
+          [StageMetadataReadScope.Purpose.hide, .show, .focusPreparation])
     func anAdjacentOrdinaryPrimitiveReceivesOnlyOneOpeningAndReadsANewClosing(
         _ firstPurpose: StageMetadataReadScope.Purpose, _ nextPurpose: StageMetadataReadScope.Purpose) async throws {
         let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: firstPurpose)
@@ -280,8 +280,9 @@ import Testing
         #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["same", "input", "lifetime", "receiver", "readOnly", "claim", "lease", "sequence", "scope", "owner", "topology", "snapshot", "state", "home", "metadata"], [false, true])
-    func onlyTheUnchangedWholeWitnessMayConsumeTheBoundary(_ change: String, _ betweenPrimitives: Bool) async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: ["same", "input", "lifetime", "receiver", "readOnly", "claim", "lease", "sequence", "scope", "owner", "topology", "snapshot", "state", "home", "metadata"], ["sameScope", "nextVisibility", "nextFocus"])
+    func onlyTheUnchangedWholeWitnessMayConsumeTheBoundary(_ change: String, _ handoff: String) async throws {
+        let betweenPrimitives = handoff != "sameScope"
         final class Identity {}
         let receiver = Identity(), lease = Identity(), replacement = Identity()
         let harness = DirectoryBoundaryFeed(), metadata = StageMetadataReadScope(purpose: .hide)
@@ -311,11 +312,11 @@ import Testing
         if betweenPrimitives {
             #expect(boundary.prepareHandoff(matching: state))
             #expect(harness.feed.endMetadataReadScope(metadata, handingOff: token))
-            let next = StageMetadataReadScope(purpose: .show)
+            let next = StageMetadataReadScope(purpose: handoff == "nextFocus" ? .focusPreparation : .show)
             successor = next; current.metadata = next
             try await harness.feed.acquireMetadataReadScope(next, current: { true })
             #expect(boundary.receiveHandoff(within: next, matching: current))
-            // Normal hide/show preflights always carry coordinatedOpening.
+            // Visibility and the following FOCUS carry coordinatedOpening.
             // The same baseline may use this handoff; a stale choice or a new
             // physical sample must read its own opening directory instead.
             #expect(boundary.canOpenCoordinatedRead(baseline, within: next, current: true))

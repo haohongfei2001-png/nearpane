@@ -1217,6 +1217,7 @@ import Testing
         let original = fixture.windows
         var pendingOpening: (probe: CoordinatedOpeningProbe, intents: Set<UUID>)?
         var probes = [CoordinatedOpeningProbe]()
+        var focusOpenings = [CoordinatedOpeningProbe]()
         var observedIntents = Set<UUID>(), sawFocusAndHide = false
         var focusBoundary: (command: StageWindowCommand, current: @MainActor () -> Bool)?
         var sealedFocusBoundaries = 0
@@ -1240,6 +1241,12 @@ import Testing
         fixture.onCoordinatedOpening = { [unowned fixture] probe in
             let journal = try readJournal(profile), pending = try #require(journal.pending)
             #expect(probe.current() && fixture.metadataActive.contains(probe.metadata))
+            if probe.metadata.purpose == .focusPreparation {
+                let sealedShow = pending.entries.last?.action == .show && pending.entries.last?.after != nil
+                #expect(sealedShow && pendingOpening == nil)
+                focusOpenings.append(probe)
+                return
+            }
             #expect(probe.metadata.purpose == .hide || probe.metadata.purpose == .show)
             #expect(journal.owner == probe.owner && pending.owner == probe.owner)
             #expect(pending.scope == probe.baseline.scope && pending.generation == probe.baseline.generation)
@@ -1283,7 +1290,9 @@ import Testing
         #expect(fixture.effects.map(\.0) == [3, 3] && fixture.ordinaryEffects == [.focus])
         #expect(fixture.writeIntents == observedIntents)
         try await activate(groups[0], controller, fixture)
-        #expect(fixture.effects.map(\.0) == [3, 3, 4, 3] && fixture.coordinatedOpenings == 4)
+        #expect(fixture.effects.map(\.0) == [3, 3, 4, 3] && fixture.coordinatedOpenings == 5)
+        let completedFocusOpening = focusOpenings.count == 1 && focusOpenings.first?.current() == false
+        #expect(completedFocusOpening)
         #expect(fixture.writeIntents == observedIntents && probes.allSatisfy { !$0.current() })
         #expect(try readJournal(profile).pending == nil)
         let finishedFocusInvalid = focusBoundary?.current() == false
@@ -1328,6 +1337,55 @@ import Testing
         let journal = try readJournal(profile), pending = try #require(journal.pending)
         #expect(pending.entries.count == 2 && pending.entries.allSatisfy { $0.after != nil })
         #expect(controller.coordinator.requiresRecovery && store.activeGroup(in: fixture.scope) == nil)
+    }
+
+    @Test(arguments: ["same", "current", "focus", "frame", "scope"])
+    func aFocusPreflightAfterShowKeepsFreshPhysicalAndEndsBeforeItsWriter(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        try await activate(groups[0], controller, fixture)
+        let target = groups[1].members[0].windowHint, outgoing = groups[0].members[0].windowHint
+        var current = true, preparation: CoordinatedOpeningProbe?, wroteFocus = false
+        fixture.onCoordinatedOpening = { [unowned fixture] probe in
+            guard probe.metadata.purpose == .focusPreparation else { return }
+            preparation = probe
+            let pending = try #require(try readJournal(profile).pending)
+            let sealedShow = pending.entries.last?.action == .show && pending.entries.last?.after != nil
+            #expect(sealedShow && probe.current() && probe.baseline.windows == fixture.windows)
+            await Task.yield()
+            switch change {
+            case "current": current = false
+            case "focus": fixture.focus = target
+            case "frame": fixture.windows[outgoing]?.frame.x += 8
+            case "scope": fixture.endMetadataReadScope(probe.metadata)
+            default: break
+            }
+        }
+        fixture.beforeOrdinaryWrite = { [unowned fixture] command in
+            guard command.action == .focus, command.before.window == target else { return }
+            wroteFocus = true
+            let ended = preparation?.current() == false && fixture.metadataActive.isEmpty
+            let entry = try readJournal(profile).pending?.entries.last
+            #expect(ended && entry?.intent == command.intent && entry?.after == nil)
+        }
+        defer { fixture.onCoordinatedOpening = nil; fixture.beforeOrdinaryWrite = nil }
+        if change == "same" {
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id,
+                in: fixture.scope, consent: true, current: { current })
+            let selected = store.activeGroup(in: fixture.scope) == groups[1].id
+            #expect(wroteFocus && selected)
+        } else {
+            await #expect(throws: (any Error).self) {
+                try await controller.activate(groups[1].id, member: groups[1].members[0].id,
+                    in: fixture.scope, consent: true, current: { current })
+            }
+            let selected = store.activeGroup(in: fixture.scope) == groups[1].id
+            #expect(!wroteFocus && !selected)
+        }
+        let expired = preparation?.current() == false
+        #expect(preparation != nil && expired && fixture.metadataActive.isEmpty)
     }
 
     @Test(arguments: ["recovering", "scope"])
@@ -1816,8 +1874,11 @@ import Testing
         let focus = try #require(scopes.first { $0.purpose == .focusConfirmation })
         #expect(scopes.filter { $0.purpose == .focusConfirmation }.count == 1)
         #expect(fixture.metadataEvents.filter { $0.scope == focus }.map(\.phase) == ["begin", "read", "read", "end"])
+        let preparation = try #require(scopes.first { $0.purpose == .focusPreparation })
+        let preparationPhases = fixture.metadataEvents.filter { $0.scope == preparation }.map(\.phase)
+        #expect(preparationPhases == ["begin", "read", "end"])
         let visibility = scopes.filter { $0.purpose == .show || $0.purpose == .hide }
-        #expect(visibility.count == 3 && Set(scopes).count == 4 && sealed == 3 && fixture.metadataActive.isEmpty)
+        #expect(visibility.count == 3 && Set(scopes).count == 5 && sealed == 3 && fixture.metadataActive.isEmpty)
         for scope in visibility {
             let phases = fixture.metadataEvents.filter { $0.scope == scope }.map(\.phase)
             #expect(phases.first == "begin" && phases.last == "end")
