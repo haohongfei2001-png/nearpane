@@ -373,17 +373,28 @@ impl Authority for Control {
     }
 }
 
-struct Passive(Instant);
+struct Passive {
+    until: Instant,
+    // Only this private read budget may defer health. A native Readback fault
+    // with the same detail is still a fault, not evidence of budget exhaustion.
+    exhausted: std::cell::Cell<bool>,
+}
+impl Passive {
+    fn observation_at(&self, now: Instant) -> Check<()> {
+        if now < self.until {
+            Ok(())
+        } else {
+            self.exhausted.set(true);
+            Err(Fault(TIMEOUT, Why::Readback))
+        }
+    }
+}
 impl Authority for Passive {
     fn active(&self) -> Check<()> {
         Err(Fault(UNSUPPORTED, Why::Disabled))
     }
     fn observation(&self) -> Check<()> {
-        if Instant::now() < self.0 {
-            Ok(())
-        } else {
-            Err(Fault(TIMEOUT, Why::Readback))
-        }
+        self.observation_at(Instant::now())
     }
 }
 
@@ -432,6 +443,9 @@ struct State<P: Platform> {
     seen_intents: BTreeSet<Id>,
     strikes: VecDeque<Instant>,
     failed: bool,
+    // A passive budget expired without contrary evidence. No health or normal
+    // write is granted until command_health completes the full current proof.
+    pending_health: bool,
     next_tick: Option<Instant>,
     launch: Option<launch::CanaryRun>,
     tick_cursor: usize,
@@ -449,6 +463,7 @@ impl<P: Platform> State<P> {
             seen_intents: BTreeSet::new(),
             strikes: VecDeque::new(),
             failed: false,
+            pending_health: false,
             next_tick: None,
             launch: None,
             tick_cursor: 0,
@@ -1351,7 +1366,6 @@ impl<P: Platform> State<P> {
         if self.next_tick.is_some_and(|t| now < t) {
             return;
         }
-        self.next_tick = Some(now + Duration::from_millis(350));
         let index = self.tick_cursor % self.owned.len();
         self.tick_cursor = index + 1;
         let lease = self.owned.values().nth(index).unwrap().lease;
@@ -1371,15 +1385,19 @@ impl<P: Platform> State<P> {
         }
         // A confirmed departure ends this observation, without rebinding the
         // number, selecting another window or reporting a healthy sample.
-        if selected_departed { return; }
+        if selected_departed {
+            self.next_tick = Some(self.sys.now() + Duration::from_millis(350));
+            return;
+        }
         let mut phase = "health-preparation";
         let mut parking = 0;
-        let mut deadline = Passive(now + AX_OBSERVATION_BUDGET);
+        let mut deadline = Passive { until: now + AX_OBSERVATION_BUDGET,
+            exhausted: std::cell::Cell::new(false) };
         let mut unavailable = None;
         let mut confirmed = 0;
         let result = loop {
-            if self.sys.now() >= deadline.0 {
-                break Err(unavailable.unwrap_or(Fault(TIMEOUT, Why::Readback)));
+            if let Err(fault) = deadline.observation_at(self.sys.now()) {
+                break Err(unavailable.unwrap_or(fault));
             }
             let sample = (|| -> Check<()> {
                 deadline.observation()?;
@@ -1402,22 +1420,27 @@ impl<P: Platform> State<P> {
                     // Retry only this absent transport observation, on the original
                     // witness, inside one bounded recovery interval. Never resend
                     // a move or interpret the absent response as healthy.
-                    if unavailable.is_none() { deadline.0 = now + AX_UNAVAILABLE_RECOVERY_BUDGET; }
+                    if unavailable.is_none() { deadline.until = now + AX_UNAVAILABLE_RECOVERY_BUDGET; }
                     trace_fault("health-ax-unavailable", lease, parking, fault);
                     if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
                         eprintln!("{{\"event\":\"spacesHealthReadUnavailable\",\"window\":{},\"pid\":{},\"parking\":{parking},\"elapsedMS\":{},\"budgetMS\":{}}}",
-                            lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),deadline.0.saturating_duration_since(now).as_millis());
+                            lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),deadline.until.saturating_duration_since(now).as_millis());
                     }
                     unavailable = Some(fault);
                     confirmed = 0;
                 }
-                Ok(()) if unavailable.is_some() => {
-                    if self.sys.now() >= deadline.0 { break Err(unavailable.unwrap()); }
+                Ok(()) => {
+                    // A native call can finish after its permit was checked.
+                    // A late complete view is not a completed passive sample.
+                    if let Err(fault) = deadline.observation_at(self.sys.now()) {
+                        break Err(unavailable.unwrap_or(fault));
+                    }
+                    if unavailable.is_none() { break Ok(()); }
                     confirmed += 1;
                     if confirmed == 2 {
                         if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
                             eprintln!("{{\"event\":\"spacesHealthReadRecovered\",\"window\":{},\"pid\":{},\"completeObservations\":2,\"elapsedMS\":{},\"budgetMS\":{}}}",
-                                lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),deadline.0.saturating_duration_since(now).as_millis());
+                                lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),deadline.until.saturating_duration_since(now).as_millis());
                         }
                         break Ok(());
                     }
@@ -1427,17 +1450,23 @@ impl<P: Platform> State<P> {
                 // and every other fault still stop immediately, without a retry.
                 other => break other,
             }
-            self.sys.wait(Duration::from_millis(4).min(deadline.0.saturating_duration_since(self.sys.now())));
+            self.sys.wait(Duration::from_millis(4).min(deadline.until.saturating_duration_since(self.sys.now())));
         };
+        // A slow native read must not make the next idle tick immediately due.
+        self.next_tick = Some(self.sys.now() + Duration::from_millis(350));
         if let Err(fault) = result {
-            // Preserve the first actual failure before the sticky restore-only
-            // state makes a later request report only RestoreFirst.
-            trace_fault(phase, lease, parking, fault);
+            let deferred = matches!(fault, Fault(TIMEOUT, Why::Readback))
+                && deadline.exhausted.get() && unavailable.is_none();
+            // Preserve actual failures, including persistent AX unavailability.
+            // Pure budget exhaustion grants no health and dispatches no return.
+            if !deferred { trace_fault(phase, lease, parking, fault); }
             if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                eprintln!("{{\"event\":\"spacesHealthReadFailed\",\"window\":{},\"pid\":{},\"parking\":{parking},\"detail\":{},\"completeObservations\":{confirmed},\"elapsedMS\":{},\"budgetMS\":{}}}",
-                    lease.window.number,lease.window.pid,fault.1 as u32,self.sys.now().saturating_duration_since(now).as_millis(),deadline.0.saturating_duration_since(now).as_millis());
+                eprintln!("{{\"event\":\"{}\",\"window\":{},\"pid\":{},\"parking\":{parking},\"detail\":{},\"completeObservations\":{confirmed},\"elapsedMS\":{},\"budgetMS\":{}}}",
+                    if deferred { "spacesHealthReadDeferred" } else { "spacesHealthReadFailed" },
+                    lease.window.number,lease.window.pid,fault.1 as u32,self.sys.now().saturating_duration_since(now).as_millis(),deadline.until.saturating_duration_since(now).as_millis());
             }
-            self.failed = true;
+            if deferred { self.pending_health = true; }
+            else { self.failed = true; }
         }
     }
 
@@ -1537,6 +1566,9 @@ impl<P: Platform> State<P> {
                 self.sys.now().saturating_duration_since(began).as_millis(), AX_UNAVAILABLE_RECOVERY_BUDGET.as_millis(),
                 result.as_ref().err().map_or(PASS, |f| f.0), result.as_ref().err().map_or(Why::Health as u32, |f| f.1 as u32));
         }
+        // A later single-window passive read cannot discharge this obligation.
+        // Only this complete owned-window and hidden-Space proof can do so.
+        if result.is_ok() { self.pending_health = false; }
         result
     }
 
@@ -1735,7 +1767,7 @@ impl<P: Platform> State<P> {
         if sibling.is_some_and(|s| !r.names_minimized_sibling(&s.request)) { return Outcome::new(UNSUPPORTED); }
         let mut out = Outcome::new(UNKNOWN);
         let mut detail = Why::Ready;
-        let health_began = (r.operation == HEALTH).then(|| self.sys.now());
+        let request_began = self.sys.now();
         let res = (|| -> Check<()> {
             a.observation()?;
             let c = self.connect()?;
@@ -1752,7 +1784,7 @@ impl<P: Platform> State<P> {
             if r.operation == PROBE {
                 // Symbol availability is diagnostic only; no operating capability or health is granted.
                 let flags = self.sys.flags();
-                out.status = if self.route.is_some() && !self.failed {
+                out.status = if self.route.is_some() && !self.failed && !self.pending_health {
                     PASS
                 } else {
                     UNKNOWN
@@ -1773,7 +1805,7 @@ impl<P: Platform> State<P> {
                 if self.route.is_none() || self.failed {
                     return Err(unknown(Why::RestoreFirst));
                 }
-                self.command_health(c, a, health_began.unwrap())?;
+                self.command_health(c, a, request_began)?;
                 out.flags = HEALTHY;
                 out.status = PASS;
                 detail = Why::Health;
@@ -1862,6 +1894,11 @@ impl<P: Platform> State<P> {
                 let route = self.route.ok_or(Fault(UNSUPPORTED, Why::Disabled))?;
                 if self.failed && r.operation != RESTORE {
                     return Err(unknown(Why::RestoreFirst));
+                }
+                if self.pending_health && matches!(r.operation, HIDE | HIDE_MINIMIZED | SHOW) {
+                    // Use this request's original authority and deadline before
+                    // its unchanged write preflight. Recovery never waits here.
+                    self.command_health(c, a, request_began)?;
                 }
                 match r.operation {
                     HIDE | HIDE_MINIMIZED => {

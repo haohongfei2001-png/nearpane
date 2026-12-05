@@ -1148,11 +1148,141 @@ fn passive_health_slot_preparation_still_spends_the_original_deadline() {
         let started = state.sys.now();
         state.observe_health();
         assert_eq!(state.sys.now() - started, Duration::from_millis(700));
-        assert!(state.failed && state.owned.len() == 2, "an expired preparation cannot start a fresh 650 ms budget");
+        assert!(!state.failed && state.pending_health && state.owned.len() == 2,
+            "an expired preparation grants neither a fresh budget nor a healthy owner");
         assert_eq!(state.sys.minimized_observations.get(), 0);
         assert_eq!(state.sys.moved.len(), writes);
         assert_eq!(state.sys.destroyed.len(), destroyed);
+        assert_eq!(state.next_tick, Some(state.sys.now() + Duration::from_millis(350)));
+        let departures = state.sys.departure_observations.borrow().len();
+        state.observe_health();
+        assert_eq!(state.sys.departure_observations.borrow().len(), departures, "a late tick is not immediately due again");
+
+        state.sys.departure_read_costs.clear();
+        let probe = state.run(&request(1, PROBE, 4), &guard);
+        assert_eq!((probe.status, probe.flags & HEALTHY), (UNKNOWN, 0));
+        state.sys.advance(Duration::from_millis(350));
+        state.observe_health();
+        assert!(!state.failed && state.pending_health, "one later passive member cannot prove the whole owner");
+        state.sys.return_binding_observations.set(0);
+        let health = state.run(&request(1, HEALTH, 5), &guard);
+        assert_eq!((health.status, health.flags & HEALTHY), (PASS, HEALTHY));
+        assert_eq!(state.sys.return_binding_observations.get(), 4, "both original windows require their complete pairs");
+        assert!(!state.pending_health && !state.failed);
+        assert_eq!((state.sys.moved.len(), state.sys.destroyed.len()), (writes, destroyed));
     }
+}
+
+#[test]
+fn passive_health_defers_a_late_complete_view_but_not_a_late_native_fault() {
+    for fault in [None, Some(Why::Identity), Some(Why::Readback)] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        let original = state.owned.values().next().unwrap().witness;
+        let writes = state.sys.moved.len();
+        let destroys = state.sys.destroyed.len();
+        state.sys.departure_read_costs.insert(1, Duration::from_millis(640));
+        state.sys.surface_read_cost = Duration::from_millis(20);
+        state.sys.document_read_error = fault;
+        let began = state.sys.now();
+        state.observe_health();
+        assert!(state.sys.now() - began > AX_OBSERVATION_BUDGET);
+        assert_eq!(state.pending_health, fault.is_none());
+        assert_eq!(state.failed, fault.is_some(), "actual identity/readback faults are not merely a passive timeout");
+        assert_eq!(state.owned.values().next().unwrap().witness, original);
+        assert_eq!((state.sys.moved.len(), state.sys.destroyed.len()), (writes, destroys));
+    }
+}
+
+#[test]
+fn every_normal_visibility_write_reproves_all_pending_originals_before_dispatch() {
+    for operation in [HIDE, HIDE_MINIMIZED, SHOW] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        assert_eq!(state.run(&request(2, HIDE, 3), &guard).status, PASS);
+        state.sys.departure_read_costs.insert(1, Duration::from_millis(700));
+        state.observe_health();
+        assert!(state.pending_health && !state.failed);
+        state.sys.departure_read_costs.clear();
+        // A different original object becomes invalid after the deferred read.
+        // The requested target alone still has its unchanged physical state.
+        state.sys.windows.get_mut(&2).unwrap().2 += 1;
+        let writes = state.sys.moved.len();
+        let destroys = state.sys.destroyed.len();
+        let result = state.run(&request(if operation == SHOW { 1 } else { 3 }, operation, 4), &guard);
+        assert_eq!((result.status, result.detail), (UNKNOWN, Why::Identity as u32), "operation {operation}");
+        assert!(state.failed && state.pending_health && state.owned.len() == 2);
+        assert_eq!((state.sys.moved.len(), state.sys.destroyed.len()), (writes, destroys));
+        assert!(state.sys.minimize_writes.is_empty());
+    }
+}
+
+#[test]
+fn a_normal_write_can_complete_pending_health_on_all_originals_then_use_its_own_write_proof() {
+    for operation in [HIDE, SHOW] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        assert_eq!(state.run(&request(2, HIDE, 3), &guard).status, PASS);
+        state.sys.departure_read_costs.insert(1, Duration::from_millis(700));
+        state.observe_health();
+        assert!(state.pending_health && !state.failed);
+        state.sys.departure_read_costs.clear();
+        state.sys.return_binding_observations.set(0);
+        let writes = state.sys.moved.len();
+        let target = if operation == SHOW { 1 } else { 3 };
+        let result = state.run(&request(target, operation, 4), &guard);
+        assert_eq!(result.status, PASS);
+        assert!(!state.pending_health && !state.failed);
+        assert!(state.sys.return_binding_observations.get() > 4, "whole-owner pairs precede the target's unchanged move proofs");
+        assert_eq!(state.sys.moved.len(), writes + 1);
+        assert_eq!(state.sys.windows[&target].1 == 10, operation == SHOW);
+    }
+}
+
+#[test]
+fn a_pending_write_uses_the_original_command_budget_before_any_setter() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+    state.sys.departure_read_costs.insert(1, Duration::from_millis(700));
+    state.observe_health();
+    assert!(state.pending_health && !state.failed);
+    state.sys.departure_read_costs.insert(1, AX_UNAVAILABLE_RECOVERY_BUDGET);
+    state.sys.cannot_complete_minimized_reads.set(1);
+    state.sys.minimized_observations.set(0);
+    let writes = state.sys.moved.len();
+    let began = state.sys.now();
+    let result = state.run(&request(2, HIDE, 3), &guard);
+    assert_eq!((result.status, result.detail), (UNKNOWN, Why::AXCannotComplete as u32));
+    assert_eq!(state.sys.now() - began, AX_UNAVAILABLE_RECOVERY_BUDGET);
+    assert_eq!(state.sys.minimized_observations.get(), 1, "preparation does not renew the request's health budget");
+    assert!(state.failed && state.pending_health);
+    assert_eq!(state.sys.moved.len(), writes);
+}
+
+#[test]
+fn pending_health_keeps_exact_readback_and_recovery_available_without_claiming_whole_health() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+    assert_eq!(state.run(&request(2, HIDE, 3), &guard).status, PASS);
+    state.sys.departure_read_costs.insert(1, Duration::from_millis(700));
+    state.observe_health();
+    assert!(state.pending_health && !state.failed);
+    state.sys.departure_read_costs.clear();
+    let read = state.run(&request(1, READBACK, 4), &guard);
+    assert_eq!(read.status, PASS);
+    assert_eq!(read.flags & (HEALTHY | HIDDEN | AX_VALID | CG_VALID | MEMBERSHIP_VALID),
+        HIDDEN | AX_VALID | CG_VALID | MEMBERSHIP_VALID);
+    assert!(state.pending_health);
+    assert_eq!(state.run(&request(1, RESTORE, 5), &guard).status, PASS);
+    assert!(state.pending_health && state.owned.len() == 1);
+    assert_eq!(state.run(&launch_request(RELEASE_SPACES), &guard).status, PASS);
+    assert!(state.owned.is_empty() && state.slots.is_empty() && !state.failed);
+    assert_eq!((state.sys.windows[&1].1, state.sys.windows[&2].1), (10, 10));
 }
 
 #[test]

@@ -409,6 +409,17 @@ fn pump_run_loop() {
 }
 #[cfg(not(target_os = "macos"))]
 fn pump_run_loop() {}
+
+fn receive_owned_job<T>(rx: &mpsc::Receiver<T>, owner: u32, mut tick: impl FnMut())
+    -> Result<T, mpsc::RecvTimeoutError> {
+    // Corner refreshes its input tap and masking sheets before commands.
+    // Spaces' tick is passive health only; queued work brings its own proofs.
+    if owner != SPACES { tick(); }
+    let result = rx.recv_timeout(Duration::from_millis(32));
+    if owner == SPACES && matches!(result, Err(mpsc::RecvTimeoutError::Timeout)) { tick(); }
+    result
+}
+
 impl Session {
     pub(super) fn create(config: Config, qualified: Option<crate::Grant>) -> Result<Self, u32> {
         let state = Arc::new(Mutex::new(State {
@@ -431,12 +442,13 @@ impl Session {
                     let owner = lock(&shared).owner;
                     let job = if let Some(owner) = owner {
                         pump_run_loop();
-                        if let Some(b) = backends.get(owner) {
-                            if catch_unwind(AssertUnwindSafe(|| b.tick())).is_err() {
-                                lock(&shared).health_lost = true;
+                        match receive_owned_job(&rx, owner, || {
+                            if let Some(b) = backends.get(owner) {
+                                if catch_unwind(AssertUnwindSafe(|| b.tick())).is_err() {
+                                    lock(&shared).health_lost = true;
+                                }
                             }
-                        }
-                        match rx.recv_timeout(Duration::from_millis(32)) {
+                        }) {
                             Ok(job) => job,
                             Err(mpsc::RecvTimeoutError::Timeout) => continue,
                             Err(_) => break,
@@ -699,6 +711,26 @@ fn terminal(r: Request, result: Outcome, elapsed: Duration) -> Receipt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queued_spaces_work_precedes_passive_health_but_corner_keeps_its_refresh() {
+        for owner in [SPACES, CORNER] {
+            let (tx, rx) = mpsc::sync_channel(1);
+            let ticks = std::cell::Cell::new(0);
+            let tick = || ticks.set(ticks.get() + 1);
+            let front_ticks = if owner == CORNER { 1 } else { 0 };
+            tx.send(7).unwrap();
+            assert_eq!(receive_owned_job(&rx, owner, tick), Ok(7));
+            assert_eq!(ticks.get(), front_ticks);
+            let previous = ticks.get();
+            assert_eq!(receive_owned_job(&rx, owner, tick), Err(mpsc::RecvTimeoutError::Timeout));
+            assert_eq!(ticks.get(), previous + 1, "idle ownership still receives its health/refresh tick");
+            drop(tx);
+            assert_eq!(receive_owned_job(&rx, owner, tick), Err(mpsc::RecvTimeoutError::Disconnected));
+            assert_eq!(ticks.get(), previous + 1 + front_ticks);
+        }
+    }
+
     #[cfg(feature = "spaces")]
     #[test]
     fn explicit_spaces_candidate_never_authorizes_corner_or_new_hides_after_revoke() {
