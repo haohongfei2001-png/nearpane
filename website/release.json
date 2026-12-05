@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.4",
-  "build": 120,
+  "version": "0.0.5",
+  "build": 123,
   "status": "GO",
-  "publishedAt": "2026-12-05T19:02:54Z",
-  "sourceCommit": "b6b6054f0be781715710f5d4170b1260bc8878ad",
+  "publishedAt": "2026-12-05T23:16:37Z",
+  "sourceCommit": "2d0789cd61cc1067d6008e56419e1c685acca9df",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.4",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.5",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.4/Nearpane-0.0.4-120-arm64.dmg",
-    "bytes": 28731949,
-    "sha256": "3d9a2f8def21cc5653f38ad926bda70b78d7830c635075e793768141b466d4d7"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.5/Nearpane-0.0.5-123-arm64.dmg",
+    "bytes": 28093585,
+    "sha256": "0c5e674f016890f51decad9161040b043e312d1ea8383a309f256d902abc0ca7"
   },
   "verification": {
     "signed": true,
@@ -28,6 +28,7 @@
       "Apple Music"
     ],
     "browsers": [
+      "Google Chrome 158.0.8127.38",
       "Microsoft Edge 158.0.4370.45"
     ],
     "aiDestinations": [
@@ -36,6 +37,6 @@
   },
   "acceptanceScope": {
     "result": "ACCEPTED_WITH_LIMITATION",
-    "limitation": "120 exact signed DMG clean install/start/restart, same-source native notebook mouse/input/marked-text/task/search/quit/SIGKILL recovery and full desktop/workbench CI pass. Unchanged music/screenshot behavior retains earlier accepted real-use evidence. Physical trackpad subjective feel remains PARTIAL; Chrome-specific fullscreen not newly verified; no new live 118-to-120 automatic install asserted. Exact 120 production-key archive and feed signatures verified."
+    "limitation": "123 exact Developer ID signed and notarized DMG passed clean install, native start and normal restart. The installed final app passed real window capture, original-byte Chrome attachment and live phased/unphased scrolling. Same-tree full 1320-test and native notebook input, migration, strict SIGKILL recovery and complete state readback passed. Chrome and Edge real ChatGPT home, conversation and project attachment, existing drafts, history, repeat use, drag and Chrome 110% zoom are covered. Unchanged music and module installation paths retain scoped 120 evidence. Physical trackpad subjective feel remains unassessed; native scroll events were exercised on the actual Mac. Original production-key archive/feed signatures are verified; no new end-to-end older-version automatic installation cycle is asserted."
   }
 }
