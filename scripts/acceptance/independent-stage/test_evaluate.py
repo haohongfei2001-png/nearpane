@@ -30,6 +30,42 @@ class EvidenceTests(unittest.TestCase):
             self.assertNotEqual(evaluate(record)["engine"], "PASS")
         self.assertNotEqual(evaluate(dict(self.engine, cleanup=False))["engine"], "PASS")
 
+    def test_legacy_held_peer_refusal_is_a_negative_case_and_never_a_yellow_success(self):
+        record = copy.deepcopy(self.engine)
+        record.update(ordinaryHome=12, enrolledWindows=[dict(pid=20, birth=200, number=54),
+                      dict(pid=20, birth=200, number=55), dict(pid=30, birth=300, number=56)])
+        record["checks"]["yellowButton"] = dict(status="BLOCKED", reason="requiresOriginalWorkerOwnerVisibilityJournal")
+        record["checks"]["yellowButtonGuardedRefusal"] = dict(status="PASS")
+        record["legacyOwnerVisibilityRefusal"] = dict(driver="inProcessCandidateABI", status="REFUSED_AND_RETURNED",
+            ownerVisibilityJournalAvailable=False, positiveYellowVerified=False, originalMinimized=True,
+            inputUnchanged=True, refusedOnOriginalHome=True, targetReturnedWithTwoPhysicalReads=True,
+            bystandersPreserved=True, applicationStayedVisible=True, target=dict(pid=20,birth=200,number=54),
+            heldPeer=dict(number=55,parking=21),home=12,ownedBefore=2,
+            request=dict(operation=14,status=2,detail=218,nativeSpace=0,owned=2))
+        result = evaluate(record)
+        self.assertEqual(result["engine"], "PASS")
+        self.assertEqual(result["engineYellowButton"], "BLOCKED")
+        self.assertEqual(result["engineYellowGuardedRefusal"], "PASS")
+        self.assertEqual(result["yellowButtonRouting"], "NOT_RUN")
+        self.assertEqual(result["overall"], "INCOMPLETE")
+        for defect in ("accepted", "wrongFailure", "noReturn", "wrongBirth", "wrongPeer", "noBystanders",
+                       "ownerHidden", "inputChanged", "promotedYellow", "noCleanup", "missingProof"):
+            bad = copy.deepcopy(record)
+            proof = bad["legacyOwnerVisibilityRefusal"]
+            if defect == "accepted": proof["request"]["status"] = 0
+            elif defect == "wrongFailure": proof["request"]["detail"] = 209
+            elif defect == "noReturn": proof["targetReturnedWithTwoPhysicalReads"] = False
+            elif defect == "wrongBirth": proof["target"]["birth"] += 1
+            elif defect == "wrongPeer": proof["heldPeer"]["number"] = 56
+            elif defect == "noBystanders": proof["bystandersPreserved"] = False
+            elif defect == "ownerHidden": proof["applicationStayedVisible"] = False
+            elif defect == "inputChanged": proof["inputUnchanged"] = False
+            elif defect == "promotedYellow": bad["checks"]["yellowButton"] = dict(status="PASS")
+            elif defect == "noCleanup": bad["cleanup"] = False
+            else: del bad["legacyOwnerVisibilityRefusal"]
+            with self.subTest(defect=defect):
+                self.assertNotEqual(evaluate(bad)["engine"], "PASS")
+
     def test_compilation_or_engine_success_cannot_prove_r4(self):
         result = evaluate(self.engine, {"status": "PRODUCT_R4_PASS", "cleanup": True, "actualR4Inputs": 0,
                                         "foreignWindowReadback": True})

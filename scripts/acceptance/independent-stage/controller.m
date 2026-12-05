@@ -135,11 +135,12 @@ static NPRequest windowRequest(NSDictionary *target) {
     return r;
 }
 static BOOL hideOperationWithWitness(NSMutableDictionary *target,NSString *phase,uint32_t operation,
-                                     NPRequest *peer,const uint32_t *originalInput) {
+                                     NPRequest *peer,const uint32_t *originalInput,NPReceipt *observed) {
     if([target[@"hidden"] boolValue])return YES;
     if(!ownerMatches(target))return NO;
     NPRequest r=windowRequest(target);NPReceipt receipt;writeCount++;
     BOOL accepted=witnessedRequestBefore(&r,operation,phase,&receipt,INFINITY,peer,originalInput);
+    if(observed)*observed=receipt;
     // Keep the attempted target even after an uncertain receipt; cleanup reads actual membership.
     target[@"attempted"]=@YES;
     if(receipt.native_id && receipt.native_id!=home.id)target[@"parking"]=@(receipt.native_id);
@@ -147,7 +148,7 @@ static BOOL hideOperationWithWitness(NSMutableDictionary *target,NSString *phase
     target[@"hidden"]=@(verified);return verified;
 }
 static BOOL hideOperation(NSMutableDictionary *target,NSString *phase,uint32_t operation) {
-    return hideOperationWithWitness(target,phase,operation,NULL,NULL);
+    return hideOperationWithWitness(target,phase,operation,NULL,NULL,NULL);
 }
 static BOOL hide(NSMutableDictionary *target,NSString *phase) { return hideOperation(target,phase,NP_HIDE); }
 static BOOL show(NSMutableDictionary *target,NSString *phase) {
@@ -397,7 +398,7 @@ static void check(NSString *name,BOOL passed,NSString *scope) {
     checks[name]=@{@"status":passed?@"PASS":@"FAIL",@"scope":scope};
     emit(@{@"event":@"check",@"name":name,@"status":passed?@"PASS":@"FAIL",@"scope":scope});
 }
-static BOOL yellowCycle(NSMutableDictionary *target,NSString *phase) {
+static BOOL yellowCycle(NSMutableDictionary *target,NSString *phase,NSMutableDictionary *guardRefusal) {
     // Capture the same original HID boundary as the product notice. The engine
     // independently rebinds a proposed sibling or held lease before using it.
     uint32_t input[5],current[5];
@@ -411,6 +412,9 @@ static BOOL yellowCycle(NSMutableDictionary *target,NSString *phase) {
     BOOL held=[sibling[@"hidden"] boolValue];
     uint64_t space=held?[sibling[@"parking"] unsignedLongLongValue]:home.id;
     if(sibling && (!space || ![observe(sibling,space,!held)[@"verified"] boolValue]))return NO;
+    NSRunningApplication *application=[NSRunningApplication runningApplicationWithProcessIdentifier:[target[@"pid"] intValue]];
+    BOOL applicationVisible=application&&!application.hidden&&ownerMatches(target);
+    NSUInteger ownedBefore=0;for(NSDictionary *other in targets)if([other[@"hidden"] boolValue])ownedBefore++;
     BOOL minimized=ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES);
     NPRequest peer={0};NPRequest *proof=NULL;
     if(minimized && sibling && [observe(sibling,space,!held)[@"verified"] boolValue] &&
@@ -419,15 +423,41 @@ static BOOL yellowCycle(NSMutableDictionary *target,NSString *phase) {
         proof=&peer;
     }
     np_stage_input_counts(current);
+    BOOL inputUnchanged=!memcmp(input,current,sizeof(input));NPReceipt observed={0};
     BOOL retired=minimized&&!memcmp(input,current,sizeof(input))&&hideOperationWithWitness(target,
-        [phase stringByAppendingString:@"-retire"],NP_HIDE_MINIMIZED,proof,input)&&
+        [phase stringByAppendingString:@"-retire"],NP_HIDE_MINIMIZED,proof,input,&observed)&&
         waitOwnerState(target,@"miniaturized",NO);
     BOOL restored=retired&&show(target,[phase stringByAppendingString:@"-return"])&&waitOwnerState(target,@"miniaturized",NO);
-    if(!retired)(void)ownerCommand(target,@"restore");
+    BOOL refused=guardRefusal&&held&&proof&&minimized&&!retired&&inputUnchanged&&lastRequestFinished&&
+        observed.status==NP_UNKNOWN&&observed.detail==218&&observed.native_id==0&&observed.owned==ownedBefore&&
+        applicationVisible&&ownerMatches(target)&&!application.hidden&&waitOwnerState(target,@"miniaturized",YES)&&
+        verify(target,home.id,NO,[phase stringByAppendingString:@"-refused-on-home"]);
+    BOOL refusalReturned=NO;
+    if(!retired) {
+        BOOL returned=ownerCommand(target,@"restore");
+        if(guardRefusal)refusalReturned=returned&&waitOwnerState(target,@"miniaturized",NO)&&
+            verify(target,home.id,YES,[phase stringByAppendingString:@"-refusal-return"]);
+    }
     BOOL bystanders=YES;
     for(NSDictionary *other in targets)if(other!=target) {
         BOOL visible=![other[@"hidden"] boolValue];uint64_t space=visible?home.id:[other[@"parking"] unsignedLongLongValue];
         bystanders=verify(other,space,visible,[phase stringByAppendingString:@"-bystander"])&&bystanders;
+    }
+    if(guardRefusal) {
+        // This executable hosts the ABI in-process; only the real worker attaches
+        // an owner-visibility journal. Its held-peer route must reject before an
+        // application hide. This is a negative test, never a positive yellow pass.
+        BOOL passed=refused&&refusalReturned&&bystanders;
+        [guardRefusal addEntriesFromDictionary:@{@"status":passed?@"REFUSED_AND_RETURNED":@"FAIL",
+            @"driver":@"inProcessCandidateABI",@"ownerVisibilityJournalAvailable":@NO,
+            @"positiveYellowVerified":@NO,@"originalMinimized":@(minimized),@"inputUnchanged":@(inputUnchanged),
+            @"refusedOnOriginalHome":@(refused),@"targetReturnedWithTwoPhysicalReads":@(refusalReturned),
+            @"bystandersPreserved":@(bystanders),@"applicationStayedVisible":@(applicationVisible&&!application.hidden),
+            @"target":@{@"pid":target[@"pid"],@"birth":target[@"birth"],@"number":target[@"number"]},
+            @"heldPeer":@{@"number":sibling[@"number"]?:@0,@"parking":@(space)},@"home":@(home.id),
+            @"ownedBefore":@(ownedBefore),@"request":@{@"operation":@(NP_HIDE_MINIMIZED),@"status":@(observed.status),
+                @"detail":@(observed.detail),@"nativeSpace":@(observed.native_id),@"owned":@(observed.owned)}}];
+        return passed;
     }
     return minimized&&retired&&restored&&bystanders;
 }
@@ -542,6 +572,7 @@ static int runScenario(NSString *configuration) {
         BOOL fixtureScopedBaseline=baselineOnly&&!nativeControl&&!splitControl&&
             [@[@"mixedSelection",@"switching",@"rapidSelection"] containsObject:config[@"productScenario"]?:@""];
         NSDictionary *focusDiagnostic=nil,*nativeFullscreen=nil,*nativeSplit=nil;
+        NSMutableDictionary *yellowGuardRefusal=nil;
         connection=np_stage_connection();NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),homes=0;
         for(int i=0;i<n;i++)if(desktops[i].current&&!desktops[i].kind){home=desktops[i];homes++;}
         originalSpaces=allSpaces();
@@ -681,7 +712,7 @@ static int runScenario(NSString *configuration) {
             goto finish;
         }
         {
-            BOOL good=yellowCycle(targets[0],@"initial-yellow-button");
+            BOOL good=yellowCycle(targets[0],@"initial-yellow-button",nil);
             check(@"initialYellowButton",good,@"first yellow minimize before any ordinary HIDE/SHOW, using the initially retained standard AX window; independent bystanders and return");
             if(!good){reason=@"initialYellowButtonFailed";goto finish;}
         }
@@ -705,9 +736,13 @@ static int runScenario(NSString *configuration) {
             if(!good){reason=@"repeatedSwitchFailed";goto finish;}
         }
         {
-            BOOL good=yellowCycle(targets[0],@"yellow-button");
-            check(@"yellowButton",good,@"real title-bar action after repeated switching → candidate hidden Space → AX deminiaturized while hidden → restored; R4 observer tested separately");
-            if(!good){reason=@"yellowButtonFailed";goto finish;}
+            yellowGuardRefusal=[NSMutableDictionary dictionary];
+            BOOL good=yellowCycle(targets[0],@"yellow-button",yellowGuardRefusal);
+            checks[@"yellowButton"]=@{@"status":@"BLOCKED",@"reason":@"requiresOriginalWorkerOwnerVisibilityJournal"};
+            emit(@{@"event":@"check",@"name":@"yellowButton",@"status":@"BLOCKED",
+                @"scope":@"positive held-peer yellow is exercised by the original worker/Host lifecycle, not this in-process ABI driver"});
+            check(@"yellowButtonGuardedRefusal",good,@"in-process ABI without a worker journal: exact refusal before owner hide, original home return and unchanged companions");
+            if(!good){reason=@"yellowButtonGuardedRefusalUnconfirmed";goto finish;}
         }
         {
             BOOL focused=prepareFixtureFocus(targets[0],@"afterWindowRestoration");
@@ -797,6 +832,7 @@ static int runScenario(NSString *configuration) {
             if(clean && all)report[@"status"]=status=@"CANARY_FRONTMOST_OBSERVED";
         }
         if(focusDiagnostic)report[@"yellowFocus"]=focusDiagnostic;
+        if(yellowGuardRefusal)report[@"legacyOwnerVisibilityRefusal"]=yellowGuardRefusal;
         if(splitControl){
             report[@"nativeSplitControl"]=nativeSplit?:NSNull.null;report[@"engineCreated"]=@(hadEngine);
             report[@"finalObservations"]=finalObservations;

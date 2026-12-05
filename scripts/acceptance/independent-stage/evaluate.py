@@ -309,11 +309,44 @@ def host_split_observed(engine, config, product, fixture_cleanup, desktop, inven
         return False
 
 
+def legacy_yellow_refusal_verified(engine):
+    """A worker-only owner hide is unavailable to the legacy in-process driver.
+
+    This validates rejection and actual return, not successful yellow adoption.
+    The original worker/Host lifecycle keeps its separate positive requirement.
+    """
+    try:
+        proof = engine["legacyOwnerVisibilityRefusal"]
+        checks = engine["checks"]
+        original = proof["target"]
+        windows = engine["enrolledWindows"]
+        same = [w for w in windows if all(w[k] == original[k] for k in ("pid", "birth", "number"))]
+        peer = [w for w in windows if w["number"] == proof["heldPeer"]["number"]
+                and w["number"] != original["number"] and w["pid"] == original["pid"] and w["birth"] == original["birth"]]
+        request = proof["request"]
+        return (proof["driver"] == "inProcessCandidateABI" and proof["status"] == "REFUSED_AND_RETURNED"
+                and proof["ownerVisibilityJournalAvailable"] is False and proof["positiveYellowVerified"] is False
+                and len(windows) == 3 and len(same) == len(peer) == 1 and proof["home"] == engine["ordinaryHome"] > 0
+                and proof["heldPeer"]["parking"] > 0 and proof["heldPeer"]["parking"] != proof["home"]
+                and checks["yellowButton"] == {"status": "BLOCKED", "reason": "requiresOriginalWorkerOwnerVisibilityJournal"}
+                and checks["yellowButtonGuardedRefusal"]["status"] == "PASS"
+                and all(proof[k] is True for k in ("originalMinimized", "inputUnchanged", "refusedOnOriginalHome",
+                    "targetReturnedWithTwoPhysicalReads", "bystandersPreserved", "applicationStayedVisible"))
+                and request["operation"] == 14 and request["status"] == 2 and request["detail"] == 218
+                and request["nativeSpace"] == 0 and request["owned"] == proof["ownedBefore"] == 2)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def evaluate(engine, product=None, platform_diagnostic=None):
     checks = engine.get("checks", {})
+    refusal = legacy_yellow_refusal_verified(engine)
+    declared_refusal = "legacyOwnerVisibilityRefusal" in engine or "yellowButtonGuardedRefusal" in checks
+    yellow_complete = refusal if declared_refusal else checks.get("yellowButton", {}).get("status") == "PASS"
     foreign_pass = (engine.get("status") == "FOREIGN_ENGINE_PASS" and engine.get("cleanup") is True
                     and engine.get("foreignProcesses") is True and engine.get("windowWrites", 0) > 0
-                    and all(checks.get(name, {}).get("status") == "PASS" for name in ENGINE_CHECKS))
+                    and all(yellow_complete if name == "yellowButton" else checks.get(name, {}).get("status") == "PASS"
+                            for name in ENGINE_CHECKS))
     target = engine.get("targetEnvironment", {})
     exact = target.get("kernelBuild") == "26A428" and target.get("sipEnabled") is True and target.get("exactTarget") is True
     product = product or {}
@@ -337,6 +370,8 @@ def evaluate(engine, product=None, platform_diagnostic=None):
             "UNKNOWN" if platform_diagnostic.get("status") == "PLATFORM_FOREIGN_PASS"
             else platform_diagnostic.get("status", "NOT_RUN")),
         "engine": "PASS" if foreign_pass else ("UNKNOWN" if engine.get("status") == "FOREIGN_ENGINE_PASS" else engine.get("status", "NOT_RUN")),
+        "engineYellowButton": checks.get("yellowButton", {}).get("status", "NOT_RUN"),
+        "engineYellowGuardedRefusal": "PASS" if refusal else "NOT_PROVEN",
         "exactTargetEngine": "PASS" if foreign_pass and exact else "NOT_PROVEN",
         "R4ProductPath": "PASS" if product_pass else ("UNKNOWN" if product.get("status") == "PRODUCT_R4_PASS" else product.get("status", "NOT_RUN")),
         **{key: product.get(key, "NOT_RUN") for key in SYSTEM_CHECKS},
