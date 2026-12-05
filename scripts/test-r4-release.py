@@ -135,7 +135,7 @@ class SuccessorTests(unittest.TestCase):
                 retry.assert_not_called()
 
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 119, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 121, "nearpane-v0.1.0"))
         self.assertEqual(len(release.MODULES), 3)
         self.assertEqual([m[0] for m in release.MODULES if m[3]], ["lyrics"])
         self.assertIn("NearpaneSpacesEngine", release.FORBIDDEN_HELPERS)

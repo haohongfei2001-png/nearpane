@@ -1,6 +1,6 @@
 # Spaces 后续发行预设
 
-工程预设为 0.1.0（108）。尚待原 PR 的实体资格、最终宿主接入和同一签名成品升级验收。0.0.0（101）已经独立发布。0.0.1（105）已公开。PR #40 正在验证 0.0.2（107）；R4 冻结时须重新读取该 PR。当前参数取自 PublicReleasePreset.swift。正式签名前读取 main 的正式网站清单、appcast、Host 源码以及 Dependencies/nearpane-release-tracks.json 所列发行 PR 的实际 Info.plist。每项保留提交、路径和文件 SHA-256。其他已批准的发行候选也在该清单登记 PR、版本、已审提交和最低保留 build。候选 build 必须高于全部读数；冲突时更新受审预设并重新构建。此前 build 的工程收据保留各自版本范围。
+工程预设为 0.1.0（121）。尚待本轮同一签名成品的实体资格和安装升级验收。当前正式版本为 0.0.3（118）；在途 PR #47 的 0.0.4（120）占用 build 120，R4 冻结时须重新核对该 PR 及最新正式发布。当前参数取自 PublicReleasePreset.swift。正式签名前读取 main 的正式网站清单、appcast、Host 源码以及 Dependencies/nearpane-release-tracks.json 所列发行 PR 的实际 Info.plist。每项保留提交、路径和文件 SHA-256。其他已批准的发行候选也在该清单登记 PR、版本、已审提交和最低保留 build。候选 build 必须高于全部读数；冲突时更新受审预设并重新构建。此前 build 的工程收据保留各自版本范围。
 
 在同一 shell 设置 `export NEARPANE_PUBLIC_PRESET=spaces-r4` 后使用现行 `scripts/build-public-release.sh`、`scripts/public-release.py` 和 `scripts/prepare-update-appcast.py`。所有步骤都须使用此预设和同一候选目录。准备、Developer ID 封签、公证、staple、Gatekeeper 和最终门禁沿用首发入口。启动生产资格测试前应先核实实际运行的是最终签名宿主及已安装的已签名 Spaces 模块。
 
