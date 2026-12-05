@@ -24,6 +24,7 @@ import RiftletCore
 /// Only the operating-system output is substituted. Session identity, mode
 /// changes, countdown, cancellation and completion use the pinned real controller.
 @MainActor private final class CaptureFixtureOutput: InteractiveScreenshotCapturing {
+    var excludesHostWindows = false
     var pending: CheckedContinuation<InteractiveScreenshotFile, any Error>?
     var requests: [InteractiveScreenshotRequest] = []
     var cancellations = 0
@@ -135,6 +136,65 @@ struct TrayCaptureSessionTests {
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         while !ready(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         try #require(ready(), "Timed out waiting for \(stage). \(diagnostics())")
+    }
+
+    @Test func filteredCaptureKeepsSelectionVisibleAndRestoresStationaryPointerFeedback() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-continuous-capture-" + UUID().uuidString)
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let rect = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048,
+                          y: desktop.isNull ? 10_000 : desktop.maxY + 2048, width: 160, height: 100)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: rect, quartzFrame: rect, scale: 1)
+        let pointer = CGPoint(x: rect.midX, y: rect.midY)
+        let output = CaptureFixtureOutput(); output.excludesHostWindows = true
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [display] },
+            windows: { [] }, presentsPanels: true, pointerLocation: { pointer })
+        var captures = 0
+        var hostVisibility: [Bool] = []
+        controller.onCapture = { _ in captures += 1 }
+        controller.onCaptureVisibilityChanged = { hostVisibility.append($0) }
+        controller.start(mode: .fullScreen)
+        defer { controller.cancel(); try? FileManager.default.removeItem(at: root) }
+        controller.pointerMoved(pointer)
+        let number = try #require(controller.selectionWindowIDs.first)
+        let panel = try #require(NSApp.windows.first { $0.windowNumber == number })
+        let view = try #require(panel.contentView)
+        func centerAlpha() throws -> CGFloat {
+            let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 160, pixelsHigh: 100,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32))
+            let pixels = try #require(bitmap.bitmapData)
+            pixels.initialize(repeating: 0, count: bitmap.bytesPerRow * bitmap.pixelsHigh)
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            return try #require(bitmap.colorAt(x: 80, y: 50)).alphaComponent
+        }
+        let selectedAlpha = try centerAlpha()
+        #expect(selectedAlpha >= 1.0 / 255 && selectedAlpha <= 0.02)
+        controller.pointerDown(at: pointer); controller.pointerUp(at: pointer)
+        try await until { output.pending != nil }
+        #expect(panel.isVisible && panel.alphaValue == 1)
+        #expect(abs(try centerAlpha() - selectedAlpha) < 1.0 / 255)
+        #expect(hostVisibility.isEmpty)
+        try output.finish(in: root, provisional: true)
+        try await until { captures == 1 && !controller.isCapturing }
+        #expect(controller.isActive && panel.isVisible && panel.alphaValue == 1)
+        #expect(abs(try centerAlpha() - selectedAlpha) < 1.0 / 255)
+        // No mouse-move event occurs between shots. A temporary error and an
+        // in-flight next-mode change must also restore the correct selection.
+        controller.pointerDown(at: pointer); controller.pointerUp(at: pointer)
+        try await until { output.pending != nil }
+        controller.updateMode(.region)
+        let pending = try #require(output.pending); output.pending = nil
+        pending.resume(throwing: InteractiveScreenshotError.invalidOutput)
+        try await until { !controller.isCapturing }
+        #expect(controller.isActive && controller.currentMode == .region)
+        #expect(try centerAlpha() > 0.04)
+        controller.updateMode(.fullScreen)
+        #expect(abs(try centerAlpha() - selectedAlpha) < 1.0 / 255)
+        #expect(captures == 1 && hostVisibility.isEmpty)
+        controller.cancel()
+        #expect(!panel.isVisible && controller.selectionWindowIDs.isEmpty)
     }
 
     @Test func screenshotPermissionRecoveryClearsOnlyItsOwnFeedback() async throws {
