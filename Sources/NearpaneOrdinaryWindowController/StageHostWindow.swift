@@ -379,6 +379,9 @@ private actor StageHostPhysicalReader {
 
 private struct StagePreparedHostWindow: Sendable {
     let id: ManagedWindowID, original: StageOriginalAXReceiver, bundle: String
+    // AppKit declares NSRunningApplication Sendable; its live properties are
+    // atomic. The mutable OrdinaryOwnerIdentity remains local to each actor.
+    let application: NSRunningApplication
     let image: OrdinaryProcessImage, digest: Data
     let observation: StageWindowPhysicalObservation
 }
@@ -455,8 +458,12 @@ private struct StagePreparedHostWindow: Sendable {
                 guard try OrdinaryProcessImage.signingDigest(window.pid) == digest else { throw StageSwitchError.ownership }
                 phase = "preparation-access-after"
                 try access.check()
+                phase = "preparation-retained-application"
+                guard let application = owner.retainedApplication as? NSRunningApplication else {
+                    throw StageSwitchError.ownership
+                }
                 return StagePreparedHostWindow(id: id, original: .init(element: element), bundle: bundle,
-                    image: image, digest: digest, observation: observed)
+                    application: application, image: image, digest: digest, observation: observed)
             } catch {
                 traceBindingFailure(window, phase: phase, error: error)
                 throw error
@@ -469,12 +476,14 @@ private struct StagePreparedHostWindow: Sendable {
               prepared.observation.membership == UInt64(home.record) else { throw StageSwitchError.interrupted }
         phase = "handoff-access"
         try access.check()
-        // The mutable owner witness is created on the owning UI actor. The
-        // prepared original AX object is installed directly, never looked up
-        // again by its number after the executor handoff.
+        // Create this actor's mutable owner using the already verified AppKit
+        // reference, then run all fresh owner checks. A second PID lookup can
+        // transiently omit the same live app. The original AX receiver also
+        // crosses directly; neither object is rediscovered after the handoff.
         let owner = OrdinaryOwnerIdentity()
         phase = "handoff-owner"
-        try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: prepared.bundle)
+        try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: prepared.bundle,
+                       find: { $0 == window.pid ? prepared.application : nil })
         phase = "handoff-image"
         guard try OrdinaryProcessImage.read(window.pid) == prepared.image else { throw StageSwitchError.ownership }
         phase = "handoff-signature"

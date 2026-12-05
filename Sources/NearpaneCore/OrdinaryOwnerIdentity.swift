@@ -87,6 +87,11 @@ package final class OrdinaryOwnerIdentity {
 
     package init() {}
 
+    /// Reuse the original application metadata when preparing another actor's
+    /// owner. This is not a fresh identity proof: the receiving owner must still
+    /// verify its live process, application state and signature independently.
+    package var retainedApplication: (any OrdinaryApplicationReference)? { bound?.app }
+
     package func verify(_ pid: pid_t, launch: UInt64, bundle: String,
                 kernel: (pid_t) throws -> OrdinaryProcessImage = OrdinaryProcessImage.read,
                 signing: (pid_t) throws -> Data = OrdinaryProcessImage.signingDigest,
