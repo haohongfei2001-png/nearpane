@@ -431,4 +431,33 @@ import Testing
         #expect(baseline.sequence == 17)
     }
 
+    @Test(arguments: ["same", "unrelated", "reordered", "missing", "duplicate", "zero", "unavailable", "heldAppeared"])
+    func anAdjacentVisibilityDirectoryReadsCurrentOriginalStacking(_ change: String) {
+        let focus = NativeSpaceWindow(pid: 610, birth: 3000, number: 11)
+        let other = NativeSpaceWindow(pid: 610, birth: 3000, number: 13)
+        let hidden = NativeSpaceWindow(pid: 611, birth: 3001, number: 12)
+        let frame = SurfaceRect(x: 20, y: 30, width: 320, height: 200)
+        let states: [NativeSpaceWindow: StageWindowState] = [
+            focus: .init(window: focus, lifetime: UUID(), frame: frame, visibility: .visible),
+            other: .init(window: other, lifetime: UUID(), frame: frame, visibility: .visible),
+            hidden: .init(window: hidden, lifetime: UUID(), frame: frame, visibility: .stageSpace, hiddenSpaceID: 60)]
+        let baseline = StageWindowSample(scope: .init(display: UUID(), nativeSpace: UUID()), generation: UUID(),
+            sequence: 17, workArea: .init(width: 1200, height: 900), windows: states, focus: focus,
+            nativeID: 4, frontToBack: [other, focus])
+        var order: [UInt32]? = [13, 11]
+        switch change {
+        case "unrelated": order = [90, 13, 95, 11, 100]
+        case "reordered": order = [11, 13] // Frame and focused-window identity did not change.
+        case "missing": order = [13]
+        case "duplicate": order = [13, 11, 13]
+        case "zero": order = [13, 0, 11]
+        case "unavailable": order = nil
+        case "heldAppeared": order = [12, 13, 11]
+        default: break
+        }
+        let confirmed = StageWindowEngineWitness.revalidatedVisibilityOrderMatches(baseline, observedOrder: order)
+        #expect(confirmed == (change == "same" || change == "unrelated"))
+        #expect(baseline.focus == focus && baseline.frontToBack == [other, focus] && baseline.sequence == 17)
+    }
+
 }

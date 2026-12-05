@@ -1,4 +1,5 @@
 import AppKit
+import CReadOnlySpaces
 import NearpaneCore
 import NearpaneOrdinaryWindowRuntime
 
@@ -283,6 +284,15 @@ import NearpaneOrdinaryWindowRuntime
         guard unchanged(), Self.revalidatedVisibilityMatches(baseline, observations: observations) else {
             throw StageSwitchError.interrupted
         }
+        // Physical observations do not contain z-order. A non-focusing raise
+        // can leave all frames and focus unchanged, so read the actual ordered
+        // onscreen IDs once before lending this baseline to the next writer.
+        let order = await Task.detached(priority: .userInitiated) { Self.visibilityNumberOrder() }.value
+        guard unchanged() else { throw StageSwitchError.interrupted }
+        guard Self.revalidatedVisibilityOrderMatches(baseline, observedOrder: order) else {
+            feed.discardClosingDirectory()
+            return nil
+        }
         // Expiry, a new producer or a new observation invalidates only this
         // reuse offer. The caller then obtains the original full preflight.
         guard boundary.take(matching: directoryReadState(owner: owner, within: metadata,
@@ -290,6 +300,28 @@ import NearpaneOrdinaryWindowRuntime
         IndependentStageTrace.record("witness-visibility-directory-revalidated",
             ["sequence": baseline.sequence, "windows": observations.count, "purpose": metadata.purpose.rawValue])
         return state.input
+    }
+
+    private nonisolated static func visibilityNumberOrder() -> [UInt32]? {
+        var numbers = [UInt32](repeating: 0, count: 16_384)
+        let count = numbers.withUnsafeMutableBufferPointer {
+            NPReadOnscreenWindowNumbers($0.baseAddress!, Int32($0.count))
+        }
+        guard count >= 0, Int(count) <= numbers.count else { return nil }
+        return Array(numbers.prefix(Int(count)))
+    }
+
+    nonisolated static func revalidatedVisibilityOrderMatches(_ baseline: StageWindowSample,
+        observedOrder: [UInt32]?) -> Bool {
+        guard let observedOrder, observedOrder.count <= 16_384,
+              !observedOrder.contains(0), Set(observedOrder).count == observedOrder.count else { return false }
+        let originals = Set(baseline.windows.keys.map(\.number))
+        let visible = Set(baseline.windows.values.filter { $0.visibility == .visible }.map(\.window))
+        guard originals.count == baseline.windows.count,
+              baseline.frontToBack.count == visible.count, Set(baseline.frontToBack) == visible else { return false }
+        // Unrelated panels and windows may appear or move freely. The order of
+        // our visible originals must match, and no held original may appear.
+        return observedOrder.filter(originals.contains) == baseline.frontToBack.map(\.number)
     }
 
     static func revalidatedVisibilityMatches(_ baseline: StageWindowSample,
