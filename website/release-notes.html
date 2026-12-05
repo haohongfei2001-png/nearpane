@@ -1,54 +1,49 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="Nearpane 0.1.0 加入按需安装的空间板。切换整组窗口，保留布局与焦点，继续使用熟悉的音乐板和截图与文件板。"><title>Nearpane 0.1.0 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/styles.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="截图历史更连贯，点击附加更直接。Nearpane 0.0.3 精修截图与文件板、音乐板和日常恢复体验。"><title>Nearpane 0.0.3 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/styles.css"></head>
 <body class="document-page"><a class="skip" href="#main">跳转至主要内容</a>
 <header class="document-header"><div class="header-inner"><a class="wordmark" href="./" aria-label="Nearpane 首页">nearpane<span class="pipe" aria-hidden="true"></span></a><nav class="document-nav" aria-label="网站导航"><a href="./#music">音乐板</a><a href="help.html">帮助</a><a href="release-notes.html">发行状态</a></nav></div></header>
-<main class="document-main" id="main"><p class="kicker">NEARPANE / 窗口与工作组</p><h1>Nearpane 0.1.0</h1><p class="document-lead">整组窗口，一侧切换。空间板按需安装，保留你的布局与操作焦点；音乐板、截图与文件板继续沿用熟悉的外观和使用方式。</p><div class="document-body">
+<main class="document-main" id="main"><p class="kicker">NEARPANE / 体验精修</p><h1>Nearpane 0.0.3</h1><p class="document-lead">截图按时间回到原位，点击附加更直接。继续打磨熟悉的音乐板、截图与文件板，让日常取用更连贯。</p><div class="document-body">
 <div class="document-notice"><p><strong data-release-status>下载状态暂未载入</strong></p><p data-hold-only>若下载信息未显示，请稍后刷新页面；历史正式版本见本页下方。</p><p data-release-only hidden>当前下载版本的发布日期：<span data-release-date></span>。安装包、校验信息与实测兼容范围见下方。</p></div>
 <div class="release-download"><a class="button button-dark" href="https://github.com/haohongfei2001-png/nearpane" data-download-link><span data-download-label>查看开发进展</span><span aria-hidden="true">↗</span></a><a href="help.html">安装与首次使用帮助</a></div>
 <div class="release-integrity" data-release-only hidden><p><strong data-release-filename></strong> · <span data-release-bytes></span></p><p>SHA-256 <code data-release-sha256></code></p><p>构建号 <span data-release-build></span> · 源码 <code data-release-source></code></p><p><a href="https://github.com/haohongfei2001-png/nearpane" data-release-url>打开本产品的正式 GitHub Release ↗</a></p></div>
-<h2 id="included">三块板，同一个 Nearpane</h2>
-<table><thead><tr><th>模块</th><th>首装状态</th><th>获取方式</th></tr></thead><tbody><tr><td>音乐板 LyricTile</td><td>预装、默认启用</td><td>随 Nearpane 安装</td></tr><tr><td>截图与文件板 Riftlet</td><td>未安装、未启用</td><td>在主窗口按需下载安装</td></tr><tr><td>空间板 Spaces</td><td>未安装、未启用</td><td>在主窗口按需下载安装，支持 macOS 27 系列</td></tr><tr><td>语音板 Saytile、随手记与其他未来模块</td><td>不交付</td><td>尚未开放下载</td></tr></tbody></table>
-<p>模块管理、仓库和设置继续使用同一个主窗口。新安装预装音乐板，截图与文件板和空间板按需下载；升级保留已有选择，主动删除的模块不会自动装回。</p>
-<h2 id="spaces">整组切换，回到刚才的布局</h2>
-<ul><li>一张空间预览对应一个窗口组，呈现组内所有窗口的共同布局。点击切换整组，选择具体成员时回到对应窗口的操作焦点。</li><li>新组与成员增减按布局规则排列窗口；切走再切回时，保留最近的位置、大小、排列和选中窗口，继续使用你手动调整的布局。</li><li>将另一个组加入当前窗口组，或从组合中移出某个成员，按当前任务合并、拆分窗口。</li><li>窗口新建、关闭和应用退出时，窗口组随实际窗口变化更新。</li></ul>
-<p>空间板接续普通桌面的工作组切换，保留 macOS 原生桌面、Mission Control、App Exposé、全屏与 Split View 的操作。原生全屏期间不显示空间板；返回普通桌面后继续使用窗口组。如果已开启系统台前调度，请先关闭它，再启用 Nearpane 窗口组。</p>
-<p>停用、删除空间板或退出 Nearpane 前，归还其管理的窗口。若某个窗口暂时无法恢复，保留恢复记录并提示原因。停用空间板后，音乐、截图与窗口避让仍可按各自设置使用。<a href="help.html#spaces">查看空间板使用帮助</a>。</p>
+<h2 id="included">熟悉的两块板，同一个 Nearpane</h2>
+<table><thead><tr><th>模块</th><th>首装状态</th><th>获取方式</th></tr></thead><tbody><tr><td>音乐板 LyricTile</td><td>预装、默认启用</td><td>随 Nearpane 安装</td></tr><tr><td>截图与文件板 Riftlet</td><td>未安装、未启用</td><td>在主窗口按需下载安装</td></tr><tr><td>Spaces、Saytile、随手记与其他模块</td><td>不交付</td><td>尚未开放下载</td></tr></tbody></table>
+<p>模块管理、仓库和设置继续使用同一个主窗口。新安装预装音乐板，截图与文件板按需下载；升级保留已有选择，主动删除的模块不会自动装回。</p>
 <h2>全屏工具沿用熟悉的操作</h2>
-<p>音乐板和截图工具在全屏中的布局、展开和收起方式保持原样。</p>
+<p>改进窗口标题变化时的全屏识别与返回桌面后的侧栏恢复。全屏工具的布局、展开和收起方式保持原样。</p>
 <p>普通桌面继续使用完整侧栏。进入 macOS 原生全屏后，启用的全屏工具默认收成极窄的贴边工具栏；鼠标经过不会自动展开，也不为侧栏预留全屏应用的工作区。</p>
 <ul><li>点击入口，在原位展开原来的截图板或音乐板；点击收起，回到精简工具栏。</li><li>左右边缘采用窄竖条，上下边缘沿对应方向排列，保留熟悉的图标与阅读方向。</li><li>展开、收起及返回桌面沿用当前歌曲、暂停状态、截图会话和历史位置。</li><li>截图进行中，收起的工具栏仍提供取消入口；截图选择器中也可以按 Escape 退出。</li><li>新安装默认开启全屏工具；可在主窗口设置中单独关闭。升级保留已有选择，不会重新开启已经关闭的全屏工具。</li></ul>
-<p>全屏识别使用辅助功能权限，可以从主窗口的提示进入系统设置授权；这项只读观察本身不使用录屏权限，也不会自动启用空间板。Spaces 的窗口预览与操作会按需提示对应权限。</p>
+<p>全屏识别使用辅助功能权限，可以从主窗口的提示进入系统设置授权；这项只读观察不使用录屏权限，也不会启用 Spaces 调度。</p>
 <h2>截图按时间回到原位，文件直接拖入</h2>
-<ul><li>仓库始终保留原始截图时间顺序。未使用、未到期的截图临时靠近截图入口；使用或到期后回到原来的时间位置。</li><li>向下连续查看更早截图，向上回到最新端；展开和收起沿用当前历史位置。</li><li>将一个或多个文件拖到截图与文件板，整块板提供接收提示，放下即可收录。</li><li>仓库保留“移到废纸篓”：主动清理 Nearpane 保存的截图原图，外部原文件不会随之删除。</li></ul>
+<ul><li>仓库始终保留原始截图时间顺序。未使用、未到期的截图临时靠近截图入口；使用或到期后回到原来的时间位置。</li><li>向下连续查看更早截图，向上回到最新端；改进历史滚动位置与托盘展开高度的衔接。</li><li>将一个或多个文件拖到截图与文件板，整块板提供接收提示，放下即可收录。</li><li>仓库保留“移到废纸篓”：主动清理 Nearpane 保存的截图原图，外部原文件不会随之删除。</li></ul>
 <p>触控板长时间连续滚动的手感仍待更多实际使用反馈。</p>
 <p>截图继续使用窗口、区域、全屏三种方式。点击入口立即开始默认方式，取消滑块覆盖当前模式并随切换移动；完成一张后可继续截图，取消时已完成的图片保留。</p>
 <p>截图默认显示两分钟，文件默认显示十分钟，两种期限可分别设置。到期只控制侧栏展示，原图、暂存文件和记录仍保留；沿托盘滚动即可查看历史。</p>
 <h2>点击附加，消息由你发送</h2>
 <p>在支持的浏览器中选中要使用的草稿，再直接点击截图缩略图。同一张图片可以再次主动使用；首次使用时，按提示允许所需的系统权限。</p>
-<p>托盘和仓库使用一致的附加反馈，区分已提交输入、已确认附件和失败；提交输入不等于远端上传完成。显示“已提交附加，请在草稿中查看。”时，请到目标草稿查看附件和上传状态。Nearpane 不会替你发送消息。</p>
+<p>兼容网页缩放预览的像素取整差异，并统一托盘和仓库的附加反馈，区分已提交输入、已确认附件和失败；提交输入不等于远端上传完成。显示“已提交附加，请在草稿中查看。”时，请到目标草稿查看附件和上传状态。Nearpane 不会替你发送消息。</p>
 <p>附加失败保留原图，可以处理提示后再次点击，或拖入接受图片的应用。结果未知时，先检查草稿已有附件，再决定是否重试；Nearpane 不会自动重复执行。</p>
-<h2>音乐板沿用熟悉的体验</h2>
-<ul><li>暂停、调整进度和恢复播放继续跟随当前播放器状态。</li><li>切换播放器时跟随当前歌曲；播放器退出后，撤下对应的音乐卡片。</li><li>无歌词的紧凑音乐板也使用一致的悬停方式：移入指针查看封面和播放控制，移开后回到简洁的歌曲信息。</li></ul>
+<h2>音乐状态更连贯</h2>
+<ul><li>修复暂停、调整进度或恢复播放后，延迟返回的信息可能把画面改回旧状态的问题。</li><li>改进播放器切换和退出时的衔接，减少过期曲目信息重新出现。</li><li>无歌词的紧凑音乐板也使用一致的悬停方式：移入指针查看封面和播放控制，移开后回到简洁的歌曲信息。</li></ul>
 <p>暂停时保留当前歌曲与歌词，普通句间停顿继续显示歌词。已有的歌词来源、导入和时间校准方式保留；在线查找可关闭，匹配与同步仍取决于歌曲版本和来源。</p>
 <h2>保留设置，改善恢复体验</h2>
 <p>升级沿用模块选择、排序、个人资料，以及已保存的全屏与自动更新偏好。屏幕录制、所选文件夹、播放器和浏览器自动化权限按实际使用分别请求。</p>
 <p>退出时若仍有窗口暂时无法恢复，Nearpane 会保留恢复记录并说明原因。等待处理与重试期间，已恢复的窗口保持原位，不会再次避让。主窗口继续统一管理模块、仓库和设置。</p>
 <h2 id="compatibility">系统与应用兼容范围</h2>
 <p data-hold-only>兼容信息暂未载入，请稍后刷新页面。</p>
-<table data-release-only hidden><thead><tr><th>项目</th><th>支持与兼容范围</th></tr></thead><tbody><tr><td>主应用、音乐板与截图与文件板</td><td data-release-compatibility></td></tr><tr><td>空间板 Spaces</td><td>Apple 芯片 Mac · macOS 27 系列</td></tr><tr><td>播放器</td><td data-release-players></td></tr><tr><td>草稿附加浏览器</td><td data-release-browsers></td></tr><tr><td>AI 网页</td><td data-release-aiDestinations></td></tr></tbody></table>
+<table data-release-only hidden><thead><tr><th>项目</th><th>实测范围</th></tr></thead><tbody><tr><td>系统</td><td data-release-compatibility></td></tr><tr><td>播放器</td><td data-release-players></td></tr><tr><td>草稿附加浏览器</td><td data-release-browsers></td></tr><tr><td>AI 网页</td><td data-release-aiDestinations></td></tr></tbody></table>
 <p>上表随当前正式下载版本更新，只列出实际验证的范围。Safari、其他 AI 平台和未列出的播放器不作为已验证支持范围。截图文件仍可拖放到接受图片的应用，实际接收行为由目标应用决定。</p>
-<p>空间板当前支持 macOS 27 系列，不要求特定 Mac 型号或显示器。macOS 26 用户可继续使用主应用、音乐板与截图与文件板。浏览器附加与全屏工具的具体兼容情况仍可能随目标应用而异；未列出的组合不作为已验证范围。</p>
+<p class="document-meta">本轮 116/117 在 Microsoft Edge / ChatGPT 实际鼠标重复附加通过；118 实际辅助功能按压附加和仓库提交反馈通过，未发送消息。原生拖拽和未变化的音乐能力沿用已验证范围。物理触控板持续主观手感未重新实测，Chrome 专属全屏场景未确认，未修改的桌面缩略图夹具有就绪超时。当前清单和更新包签名已核验，未重新实测 107→118 的自动安装周期。</p>
 <h2>安装与更新</h2>
-<p>本版沿用 Nearpane 专属的签名自动更新通道。请通过本页的 Nearpane 下载入口获取安装包；独立 LyricTile 的版本与更新服务继续保留，不会替代 Nearpane。</p>
+<p>本版沿用 Nearpane 专属的签名自动更新通道，使用 <code>nearpane-v0.0.3</code> 产品发行标签及对应下载地址。独立 LyricTile 的版本与更新服务继续保留，不会替代 Nearpane。</p>
 <p><span data-hold-only>可在应用内检查更新，也可通过官网下载安装包。</span>默认每天自动检查、后台下载，在正常退出时安装；也可在主窗口立即安装并重新打开，或关闭自动检查和自动下载安装。已有更新偏好、模块选择与个人资料继续保留。手动替换应用前请先正常退出，详见<a href="help.html#updates">更新帮助</a>。</p>
 <h2>历史正式版本</h2>
-<p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.3/Nearpane-0.0.3-118-arm64.dmg">下载 Nearpane 0.0.3（118）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.3">查看原始发行记录与校验信息</a>。</p>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.2/Nearpane-0.0.2-107-arm64.dmg">下载 Nearpane 0.0.2（107）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.2">查看原始发行记录与校验信息</a>。</p>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.1/Nearpane-0.0.1-105-arm64.dmg">下载 Nearpane 0.0.1（105）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.1">查看原始发行记录与校验信息</a>。</p>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg">下载 Nearpane 0.0.0（101）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0">查看原始发行记录与校验信息</a>。历史成品保持原字节。</p>
 <h2>官网画面说明</h2>
-<p>首页音乐板画面来自真实 Apple Music 播放，歌曲为 Josh Woodward 的 <i>Good To Go</i>，封面为原专辑 <i>The Simple Life</i>，歌词为本地导入。<a href="credits.html#music">来源和许可</a>完整保留。</p>
-<p>空间板的交互展示为网页示意，不读取或操作你的真实窗口。语音板及其他未来模块仍未开放，相关演示保留对应标注。</p>
+<p>首页音乐板使用真实 Apple Music 播放下的原生开发画面，歌曲为 Josh Woodward 的 <i>Good To Go</i>，封面为原专辑 <i>The Simple Life</i>，歌词为本地导入。它展示实际原生界面的使用状态；拍摄使用了隔离的开发宿主，不能作为本版最终安装包的验收证明。<a href="credits.html#music">来源和许可</a>完整保留。</p>
+<p>首页已有的空间、语音及其他未来模块演示继续用于展示完整产品方向，均明确标注尚未公开。</p>
 </div></main>
 <footer class="document-footer"><span>© Nearpane · HOLDSNOW</span><nav class="footer-links" aria-label="帮助与法律信息"><a href="help.html">使用帮助</a><a href="release-notes.html">发行说明</a><a href="privacy.html">隐私</a><a href="credits.html">许可与致谢</a></nav><a href="./">返回首页 ↗</a></footer><script type="module" src="assets/release.js"></script></body></html>
