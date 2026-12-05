@@ -1116,7 +1116,7 @@ public final class TrayModule: HostModule {
     func beginPress(_ row: AssetRecord, eventUptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> TrayPress? {
         let history = (row.visibility == .swallowed || row.visibility == .archived)
             && warehouseRows.contains { $0.id == row.id && $0.visibilityRevision == row.visibilityRevision }
-        guard active, !hidden, !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
+        guard active, !hidden, history || !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
               row.status != .missing, history || (row.status != .used && row.status != .transferring) else { return nil }
         if owner.resolvesAttachmentTargetsOnClick { mayAttach = true }
         guard mayAttach else {
@@ -1205,6 +1205,7 @@ public final class TrayModule: HostModule {
         resolvingPresses[click] = press.target
         defer { resolvingPresses[click] = nil }
         var ticket: TraySelection?
+        var resolvedDestination = false
         defer { if let ticket { Task { await owner.store.endTraySelection(ticket) } } }
         let recovery = press.fromHistory ? nil : reattachmentIntents.removeValue(forKey: press.id)
         do {
@@ -1212,6 +1213,7 @@ public final class TrayModule: HostModule {
                 // Resolving the destination is read-only. A cold or unavailable
                 // browser must not first hide the screenshot the user will retry.
                 _ = try await press.target.value
+                resolvedDestination = true
                 try Task.checkCancellation()
                 if productAttachments {
                     ticket = try await owner.store.beginTraySelection(assetID: press.id, expectedRevision: press.revision,
@@ -1259,7 +1261,9 @@ public final class TrayModule: HostModule {
                 retainAfterFailedAttachment(press.id)
             }
             guard interaction == press.epoch else { return }
-            let notice = press.targetFailureNotice ?? "未能确认附加；请检查原草稿。截图和原操作均已保留。"
+            let notice = press.targetFailureNotice ?? (resolvedDestination
+                ? "暂未确认结果，请查看草稿或再次点击。"
+                : "这次未能附加，截图仍在原位，可直接重试。")
             receiveAttachmentIssue(notice, feedbackEpoch: press.feedbackEpoch)
             await refresh()
             if !cancelled { diagnoseAttachmentFailure(press, owner: owner, replacing: notice) }
