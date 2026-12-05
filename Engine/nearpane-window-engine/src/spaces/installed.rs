@@ -580,7 +580,7 @@ fn cycle<P: Platform>(
     // endpoints first; a rejected or uncertain move is never issued a second time.
     r.phase = 5;
     let recovered = if state.owned.contains_key(&window) || state.slots.contains_key(&lease.slot) {
-        state.show(c, lease, Route::Bridge, a).map(|_| ())
+        state.show(c, lease, Route::Bridge, a, false).map(|_| ())
     } else {
         Ok(())
     };
