@@ -1687,7 +1687,12 @@ import Security
                         }
                         try await Task.sleep(for: .milliseconds(80))
                     }
-                    let restored = exposed ? await waitForState(targets, visible: Set(targets.map { $0.window.number }), focus: nil, seconds: 4) : nil
+                    var lastEntryFailure = [String: Any]()
+                    // Mission Control may transform presentation geometry; ordinary frames are checked after exit.
+                    let restored = exposed ? await waitForState(targets, visible: Set(targets.map { $0.window.number }),
+                        focus: nil, seconds: 4, preservingFrames: false, diagnostic: { observation in
+                            if observation["verified"] as? Bool == false { lastEntryFailure = observation }
+                        }) : nil
                     let overviewTree = exposed ? readOverviewTree(targets) : ["status": "NOT_RUN"]
                     let source = CGEventSource(stateID: .privateState)
                     CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: true)?.post(tap: .cghidEventTap)
@@ -1702,6 +1707,7 @@ import Security
                     report["missionControl"] = exposed && restored != nil && resumed != nil ? "PASS" : "FAIL"
                     record("missionControl", ["exposed": exposed, "realWindowsReturned": restored != nil,
                         "overviewReading": overviewReading, "dockOverviewTree": overviewTree, "entryObservations": restored ?? [],
+                        "lastEntryFailure": lastEntryFailure,
                         "ordinaryReturned": ordinary, "focusedGroupAutomaticallyResumed": resumed != nil,
                         "focusedWindow": resumed?.window ?? 0, "resumeObservations": resumed?.observations ?? []])
                 } catch { report["missionControl"] = "BLOCKED" }
