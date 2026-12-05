@@ -84,6 +84,12 @@ import NearpaneUI
             try check("native-text-input", typed && state().records.first(where: { $0.id == firstID })?.body == firstText,
                 "Real mouse-focused NSTextView received native insertText and persisted the resulting text.", evidence: "AppKit-NSTextView-input")
             guard typed else { throw Failure("Native text input did not reach the timeline editor.") }
+            let editorID = "notebook-editor-" + firstID.uuidString
+            let marked = try UnifiedWorkbenchAcceptance.beginMarkedText("zhong", identifier: editorID, in: main, diagnostics: output)
+            try check("native-marked-text", marked, "The production NSTextView retains a live marked-text composition.", evidence: "NSTextInputClient")
+            let committed = try await UnifiedWorkbenchAcceptance.commitMarkedText("中", identifier: editorID, in: main, diagnostics: output)
+            try check("native-marked-text-commit", committed && state().records.first(where: { $0.id == firstID })?.body == firstText + "中",
+                "Committing the native marked range stores only the final Chinese text.", evidence: "NSTextInputClient")
 
             let addTask = try await UnifiedWorkbenchAcceptance.press("notebook-add-task", in: main, diagnostics: output)
             try check("task-insertion-control", addTask, "The production checklist action inserts a task block into today's timeline.", evidence: "native-accessibility-press")
@@ -148,23 +154,45 @@ import NearpaneUI
 
         case "crash-write":
             let firstID = try require(modules.quickNotesEnsureCurrentWritingBlock(), "Crash fixture paragraph unavailable.")
+            navigation.showNotebookLibrary(recordID: firstID)
+            let main = openMainWindow() ?? window
+            main.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            try await Task.sleep(for: .milliseconds(350))
             let firstText = "SIGKILL 增量恢复正文：第一段。"
-            try check("crash-write-paragraph", modules.quickNotesUpdateRecord(firstID, body: firstText),
-                "The latest text is synchronised to the write-ahead journal.")
-            let taskID = try require(modules.quickNotesAppendTaskBlock("SIGKILL 后仍保留的待办"), "Crash fixture task unavailable.")
-            try check("crash-write-task", modules.quickNotesSetCompleted(taskID, completed: true),
-                "Task completion is saved to the document snapshot.")
-            let tailID = try require(modules.quickNotesAppendTextBlock(), "Crash fixture trailing paragraph unavailable.")
+            let typed = try await UnifiedWorkbenchAcceptance.replaceText(firstText, identifier: "notebook-editor-" + firstID.uuidString, in: main, diagnostics: output)
+            try check("crash-write-paragraph", typed && state().records.first(where: { $0.id == firstID })?.body == firstText,
+                "Actual AppKit input is synchronised before the crash.", evidence: "AppKit-NSTextView-input")
+            let added = try await UnifiedWorkbenchAcceptance.press("notebook-add-task", in: main, diagnostics: output)
+            try check("crash-add-task", added, "The native inline checklist control created the task.", evidence: "native-accessibility-press")
+            let taskID = try require(state().records.last(where: { $0.kind == "task" })?.id, "Crash fixture task unavailable.")
+            let taskText = "SIGKILL 后仍保留的待办"
+            let taskTyped = try await UnifiedWorkbenchAcceptance.replaceText(taskText, identifier: "notebook-task-editor-" + taskID.uuidString, in: main, diagnostics: output)
+            try check("crash-task-input", taskTyped && state().records.first(where: { $0.id == taskID })?.body == taskText,
+                "Actual task text was persisted.", evidence: "AppKit-NSTextView-input")
+            let completed = try await UnifiedWorkbenchAcceptance.press("notebook-toggle-" + taskID.uuidString, in: main, diagnostics: output)
+            try check("crash-write-task", completed && state().records.first(where: { $0.id == taskID })?.isCompleted == true,
+                "The native completion action saves the task in its original position.", evidence: "native-accessibility-press")
+            let tailID = try require(state().records.last(where: { $0.kind == "note" })?.id, "Crash fixture trailing paragraph unavailable.")
             let tailText = "SIGKILL 前最后输入的文字，必须由增量日志恢复。"
-            try check("crash-write-tail", modules.quickNotesUpdateRecord(tailID, body: tailText),
-                "The final edit is synchronised before the crash marker is written.")
+            let tailTyped = try await UnifiedWorkbenchAcceptance.replaceText(tailText, identifier: "notebook-editor-" + tailID.uuidString, in: main, diagnostics: output)
+            try check("crash-write-tail", tailTyped && state().records.first(where: { $0.id == tailID })?.body == tailText,
+                "The final native edit is synchronised before the crash marker is written.", evidence: "AppKit-NSTextView-input")
+            let journal = notebookDirectory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+            let journalBytes = try Data(contentsOf: journal)
+            let journalObjects = journalBytes.split(separator: 0x0A).compactMap {
+                (try? JSONSerialization.jsonObject(with: Data($0))) as? [String: Any]
+            }
+            try check("crash-journal-witness", journalObjects.contains {
+                ($0["blockID"] as? String).flatMap(UUID.init(uuidString:)) == tailID && $0["body"] as? String == tailText
+            }, "The last native edit exists in the physical write-ahead journal before SIGKILL.")
             try check("crash-write-durable", !state().hasUnsavedChanges && state().readable,
                 "No graceful shutdown or application flush is required for the journal to be durable.")
             try persistExpected()
             let marker = root.appendingPathComponent("crash-ready")
-            try Data("journal-synchronised".utf8).write(to: marker, options: .atomic)
             writeReceipt("READY_FOR_SIGKILL")
             receiptWritten = true
+            try Data("journal-synchronised".utf8).write(to: marker, options: .atomic)
             // Keep this async acceptance task suspended while the AppKit main
             // run loop remains available. The isolated runner SIGKILLs this process.
             try await Task.sleep(for: .seconds(3_600))

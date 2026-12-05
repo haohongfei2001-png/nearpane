@@ -241,7 +241,7 @@ public struct SettingsView: View {
     @ViewBuilder private var headerAction: some View {
         if let id = navigation.moduleID,
            let preference = host.registry.preferences.first(where: { $0.id == id }) {
-            if let installation = domains?.installation {
+            if let installation = domains?.installation, PublicReleasePreset.moduleIDs.contains(id) {
                 OfficialModuleControls(host: host, modules: domains, switches: moduleSwitches, installation: installation, id: id)
                     .accessibilityIdentifier("module-detail-enabled-" + id)
             } else {
@@ -294,11 +294,11 @@ public struct SettingsView: View {
         [.windowManagement, .desktop, .windowRules].filter { availablePages.contains($0) }
     }
 
-    private var availablePages: [SettingsPage] {
+    var availablePages: [SettingsPage] {
         SettingsPage.allCases.filter { page in
             if host.isPublicRelease {
                 switch page {
-                case .voice, .voiceArchive, .memoArchive, .tasksArchive, .wordArchive, .windowManagement, .windowRules, .desktop, .diagnostics:
+                case .voice, .voiceArchive, .tasksArchive, .wordArchive, .windowManagement, .windowRules, .desktop, .diagnostics:
                     return false
                 default: break
                 }
@@ -338,7 +338,7 @@ public struct SettingsView: View {
             MainWindowEmptyState(symbol: "square.grid.2x2", title: "此版本未提供这个模块",
                                  message: "请在「模块」中选择可用的工具。已有资料会继续保留。")
         } else if host.isPublicRelease, let id = navigation.moduleID,
-                  domains?.installation?.isInstalled(id) != true {
+                  PublicReleasePreset.moduleIDs.contains(id), domains?.installation?.isInstalled(id) != true {
             moduleInstallationGuidance(id)
         } else if host.isPublicRelease, let id = navigation.moduleID,
                   host.registry.preferences.first(where: { $0.id == id })?.enabled != true {
@@ -615,7 +615,7 @@ public struct SettingsView: View {
     private var dataManagement: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text(host.isPublicRelease ? "截图与本地歌词保存在 Nearpane 的资料中。停用或删除模块不会清除这些内容。" : "语音、截图与随手记保存在当前 Nearpane 资料中。停用模块不会清除这些内容。")
+                Text(host.isPublicRelease ? "截图、本地歌词与随手记保存在 Nearpane 的资料中。停用或删除模块不会清除这些内容。" : "语音、截图与随手记保存在当前 Nearpane 资料中。停用模块不会清除这些内容。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("打开仓库", action: navigation.showLibrary)
                 if let profileImport {

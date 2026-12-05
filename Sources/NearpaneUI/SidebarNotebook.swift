@@ -261,13 +261,15 @@ import SwiftUI
             let data = try JSONEncoder().encode(contents)
             try writeDocument(data, to: file)
             hasUnpersistedBlocks = false
-            try? FileManager.default.removeItem(at: journalFile)
             hasUnsavedChanges = false
             contents.migratedFromLegacy = false
             issue = nil
-            // This mirror contains the latest committed document, including the last keystroke.
-            do { try writeDocument(data, to: recoveryFile) }
-            catch { issue = "记录已保存，但恢复副本暂时无法更新。" }
+            // Keep the journal until both snapshots are durable. An interrupted
+            // compaction must not regress the older recovery mirror.
+            do {
+                try writeDocument(data, to: recoveryFile)
+                try? FileManager.default.removeItem(at: journalFile)
+            } catch { issue = "记录已保存，但恢复副本暂时无法更新。" }
             return true
         } catch { issue = "保存失败：" + error.localizedDescription; return false }
     }

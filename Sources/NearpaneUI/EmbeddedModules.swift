@@ -108,7 +108,6 @@ public final class EmbeddedModules {
     /// A healthy notebook needs no extra work or confirmation. A failed automatic
     /// save must succeed before its in-memory draft can be released by the Host.
     @discardableResult public func prepareNotebookShutdown() -> Bool {
-        if installation != nil { return true }
         NotebookTextEditor.finishMarkedText()
         return !notebook.hasUnsavedChanges || notebook.retrySave()
     }

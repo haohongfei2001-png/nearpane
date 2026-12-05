@@ -10,14 +10,19 @@ struct ModuleManagementView: View {
     let switches: ModuleSwitchCoordinator
     let open: (String) -> Void
 
-    private var enabled: [ModuleManifest] { manifests(enabled: true) }
-    private var disabled: [ModuleManifest] { manifests(enabled: false) }
-    private var available: [ModuleManifest] {
+    var enabled: [ModuleManifest] { manifests(enabled: true) }
+    var disabled: [ModuleManifest] { manifests(enabled: false) }
+    var available: [ModuleManifest] {
         guard let installation = modules?.installation else { return [] }
-        return host.registry.manifests.filter { !installation.isInstalled($0.id) }
+        return host.registry.manifests.filter {
+            PublicReleasePreset.moduleIDs.contains($0.id) && !installation.isInstalled($0.id)
+        }
     }
     private func manifests(enabled: Bool) -> [ModuleManifest] {
-        host.registry.preferences.filter { $0.enabled == enabled && (modules?.installation?.isInstalled($0.id) ?? true) }.compactMap { preference in
+        host.registry.preferences.filter {
+            $0.enabled == enabled && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
+                (modules?.installation?.isInstalled($0.id) ?? true))
+        }.compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }
@@ -29,7 +34,7 @@ struct ModuleManagementView: View {
                     .font(.system(size: 13)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let installation = modules?.installation {
-                    Text("音乐板已随 Nearpane 预装。打开音乐板设置连接播放器，播放歌曲后会自动出现。截图与文件板可按需下载。")
+                    Text("音乐板已随 Nearpane 预装。打开音乐板设置连接播放器，播放歌曲后会自动出现。截图与文件板可按需下载；随手记内置，直接启用即可书写。")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let issue = installation.catalogIssue {
                         Label(issue, systemImage: "exclamationmark.circle").font(.callout)
@@ -39,7 +44,7 @@ struct ModuleManagementView: View {
                     sectionHeader("已启用", count: enabled.count, detail: enabled.count > 1 ? "拖动调整侧栏顺序" : nil)
                     if enabled.isEmpty {
                         MainWindowEmptyState(symbol: "rectangle.righthalf.inset.filled", title: "选择你的第一个工具",
-                                             message: host.isPublicRelease ? "从下方启用音乐板或截图与文件板，侧栏会随内容自然展开。" : "从下方启用语音、截图或歌词，侧栏会随内容自然展开。")
+                                             message: host.isPublicRelease ? "从下方启用音乐板、截图与文件板或随手记，侧栏会随内容自然展开。" : "从下方启用语音、截图或歌词，侧栏会随内容自然展开。")
                             .frame(height: 134)
                     } else {
                         VStack(spacing: 0) {
@@ -114,7 +119,7 @@ private struct ModuleManagementRow: View {
                 Button("重试") { switches.setEnabled(manifest.id, true, host: host, modules: modules) }
                     .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
             }
-            if let installation = modules?.installation {
+            if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
                 OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id)
             } else {
             Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {

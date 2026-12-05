@@ -310,11 +310,13 @@ extension SidebarNotebook {
 
         mutating func applyJournalUpdate(id: UUID, body: String, updatedAt: Date) -> Bool {
             if let location = locate(id) {
+                guard updatedAt > days[location.day].blocks[location.block].updatedAt else { return false }
                 days[location.day].blocks[location.block].body = body
                 days[location.day].blocks[location.block].updatedAt = updatedAt
                 return true
             }
             if let index = undatedBlocks.firstIndex(where: { $0.id == id }) {
+                guard updatedAt > undatedBlocks[index].updatedAt else { return false }
                 undatedBlocks[index].body = body
                 undatedBlocks[index].updatedAt = updatedAt
                 return true

@@ -70,7 +70,7 @@ public final class HostSession {
             mayStart: { id in
                 // The notebook is embedded in the Host and never passes through
                 // the downloadable-module installation/signature gate.
-                !publicRelease || !PublicReleasePreset.moduleIDs.contains(id) || moduleMayStart(id)
+                (publicRelease && id == BuiltinCatalog.memo) || moduleMayStart(id)
             })
         let permissions = MockPermissionBroker()
         self.diagnostics = diagnostics; self.bus = bus; self.registry = registry; self.permissions = permissions

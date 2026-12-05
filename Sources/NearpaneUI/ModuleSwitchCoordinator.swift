@@ -24,8 +24,13 @@ final class ModuleSwitchCoordinator {
     func setEnabled(_ id: String, _ enabled: Bool, host: HostSession, modules: EmbeddedModules?) {
         guard !changing.contains(id) else { return }
         issues[id] = nil
-        if enabled, let installation = modules?.installation, !installation.isInstalled(id) {
+        if enabled, PublicReleasePreset.moduleIDs.contains(id),
+           let installation = modules?.installation, !installation.isInstalled(id) {
             issues[id] = "请先下载模块；安装完成后即可启用。"
+            return
+        }
+        if id == BuiltinCatalog.memo, !enabled, modules?.prepareNotebookShutdown() == false {
+            issues[id] = "随手记仍有未保存内容，请先重试保存。"
             return
         }
         let stage = modules?.windowPreviews.currentDesktop?.stageEngine
@@ -77,7 +82,8 @@ final class ModuleSwitchCoordinator {
     }
 
     func download(_ id: String, host: HostSession, modules: EmbeddedModules?) {
-        guard let installation = modules?.installation, !changing.contains(id) else { return }
+        guard PublicReleasePreset.moduleIDs.contains(id), let installation = modules?.installation,
+              !changing.contains(id) else { return }
         changing.insert(id); issues[id] = nil
         Task { @MainActor [weak self, weak host, weak modules] in
             guard let self else { return }
@@ -93,7 +99,8 @@ final class ModuleSwitchCoordinator {
     }
 
     func remove(_ id: String, host: HostSession, modules: EmbeddedModules?) {
-        guard let installation = modules?.installation, !changing.contains(id) else { return }
+        guard PublicReleasePreset.moduleIDs.contains(id), let installation = modules?.installation,
+              !changing.contains(id) else { return }
         changing.insert(id); issues[id] = nil
         Task { @MainActor [weak self, weak host, weak modules] in
             guard let self, let host else { return }
