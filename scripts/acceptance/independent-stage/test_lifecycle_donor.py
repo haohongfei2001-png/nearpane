@@ -9,7 +9,7 @@ import lifecycle_donor as donor
 
 class LifecycleDonorTests(unittest.TestCase):
     def test_original_acceptance_files_and_framework_aliases_are_exact(self):
-        for defect in (None, "changedAlias", "missingSeal", "falseProduct", "badPath"):
+        for defect in (None, "changedAlias", "missingSeal", "falseProduct", "notEngineering", "badPath"):
             with self.subTest(defect=defect), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp).resolve()
                 workspace = root / "workspace"
@@ -29,9 +29,11 @@ class LifecycleDonorTests(unittest.TestCase):
                     if defect == "badPath":
                         z.writestr(prefix + "Contents/../outside", b"wrong")
                     z.writestr(donor.BASE + "product-result.json", json.dumps({
-                        "purpose": "product", "productScenario": "full", "actualR4Inputs": 17,
-                        "reasonBeforeCleanup": "ordinaryGroupUnconfirmedAfterDesktopReveal",
-                        "cleanup": defect != "falseProduct", "hostPID": 15, "hostBirth": 30,
+                        "purpose": "restartLifecycle" if defect == "falseProduct" else "product",
+                        "productScenario": "full", "actualR4Inputs": 22,
+                        "qualificationGranted": defect == "notEngineering",
+                        "reasonBeforeCleanup": "realR4ButtonsDispatchedAndReadBack",
+                        "cleanup": True, "hostPID": 15, "hostBirth": 30,
                         "profile": "/original", "nonce": "session"}))
                 if defect:
                     with self.assertRaises(ValueError):
