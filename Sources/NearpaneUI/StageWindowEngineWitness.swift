@@ -1035,9 +1035,12 @@ import NearpaneOrdinaryWindowRuntime
     static func permitsBoundObservationEnvironment(_ snapshot: DesktopSnapshot, after previous: DesktopSnapshot,
         scope: StageGroupScope, retained: Set<NativeSpaceWindow>, now: Date = .now,
         uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
-        guard !retained.isEmpty, snapshot.native?.catalogIssues == ["windowRosterChanged"],
+        guard !retained.isEmpty,
               snapshot.native?.boundWindows == nil, snapshot.native?.boundWindowReadComplete == nil,
               snapshot.native?.accessibility == .available || snapshot.native?.accessibility == .partial else { return false }
+        // Window-list issue codes describe the unproven global roster, not
+        // this original owner's native environment. Each next window action
+        // still requires its own complete or exact bound observation.
         // A private directory advances the native request revision without
         // publishing a replacement global catalogue. Its fresh original-window
         // proof must not make this still-current native environment unusable.

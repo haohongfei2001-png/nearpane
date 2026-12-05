@@ -79,13 +79,22 @@ import Testing
         #expect(retained && !absent && !extra)
     }
 
-    @Test(arguments: [false, true])
-    func aGlobalRosterChangePermitsFreshOwnedObservationButNeverSuppliesWindowProof(privateReadCompleted: Bool) throws {
-        var previous = fixture.snapshot([window()], accessibility: .available)
+    @Test(arguments: [false, true], ["disappearance", "appearance", "ownerCensus"])
+    func aGlobalRosterChangePermitsFreshOwnedObservationButNeverSuppliesWindowProof(privateReadCompleted: Bool,
+        change: String) throws {
+        let bystander = window(number: 81, pid: 700, birth: 3500, rank: 1)
+        var previous = fixture.snapshot(change == "disappearance" ? [window(), bystander] : [window()], accessibility: .available)
         let request = DesktopReadRequest(session: previous.sessionID, revision: previous.revision + 1,
             parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false)
         var publication = fixture.snapshot([window()], complete: false, request: request, accessibility: .partial)
-        publication.native?.catalogIssues = ["windowRosterChanged"]
+        switch change {
+        case "appearance":
+            // A row first seen in the closing census has no stable identity
+            // pair, so the reader reports it without adding a proven window.
+            publication.native?.catalogIssues = ["windowRosterChanged", "windowIdentityOrBounds:pid=700,window=81"]
+        case "ownerCensus": publication.native?.catalogIssues = ["applicationOwnerCensusUnavailable"]
+        default: publication.native?.catalogIssues = ["windowRosterChanged"]
+        }
         if privateReadCompleted {
             // The original private D-AX-D read has finished, while the global
             // publication still describes the same independently observed home.
@@ -108,19 +117,25 @@ import Testing
         #expect(!feed.stageEngine.permitsOwnedWindowObservation(in: publication, on: fixture.display))
     }
 
-    @Test(arguments: ["unbound", "incompleteBaseline", "otherIssue", "provider", "session", "home",
+    @Test(arguments: ["unbound", "incompleteBaseline", "accessibility", "spacesUnavailable", "capped", "session", "home",
                       "geometry", "topology", "stale", "privatePublication"])
     func nativeEnvironmentAvailabilityCannotHideAnUnprovenOwnerOrChangedDesktop(_ change: String) throws {
         var previous = fixture.snapshot([window()], accessibility: .available)
         let request = DesktopReadRequest(session: previous.sessionID, revision: previous.revision + 1,
             parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false)
         var publication = fixture.snapshot([window()], complete: false, request: request,
-            accessibility: change == "provider" ? .denied : .partial)
+            accessibility: change == "accessibility" ? .denied : .partial)
         publication.native?.catalogIssues = ["windowRosterChanged"]
         var scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
         switch change {
         case "incompleteBaseline": previous = publication
-        case "otherIssue": publication.native?.catalogIssues?.append("membershipChanged")
+        case "spacesUnavailable": publication.native?.spaces = .unavailable
+        case "capped":
+            let native = try #require(publication.native)
+            publication.native = .init(population: native.population, accessibility: native.accessibility,
+                spaces: native.spaces, rows: native.rows, windowLimitReached: true,
+                beganUptime: native.beganUptime, endedUptime: native.endedUptime,
+                stageManagerEnabled: false, catalogComplete: false)
         case "session": publication.sessionID = UUID()
         case "home": scope = .init(display: scope.display, nativeSpace: UUID())
         case "geometry":
