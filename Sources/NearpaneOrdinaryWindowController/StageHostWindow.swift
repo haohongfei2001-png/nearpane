@@ -836,7 +836,7 @@ private struct StagePreparedHostWindow: Sendable {
         if deferringVisibleFocus,
            !Self.matchesVisibleFocus(first, command: command, id: id, expectedFocus: expectedFocus) { return nil }
         if let expectedFocus {
-            guard command.action == .focus, first.focus == expectedFocus else { throw StageSwitchError.interrupted }
+            guard first.focus == expectedFocus else { throw StageSwitchError.interrupted }
         }
         guard first.onscreen, !first.minimized, first.id == id, first.membership == command.nativeID,
               first.frame == command.before.frame, spent.insert(command.intent).inserted else { throw StageSwitchError.ownership }
@@ -888,7 +888,9 @@ private struct StagePreparedHostWindow: Sendable {
               last.membership == command.nativeID else { throw StageSwitchError.interrupted }
         switch command.action {
         case .focus: guard last.focus == window else { throw StageSwitchError.incomplete }
-        case .place: guard let placedFrame, last.frame == placedFrame else { throw StageSwitchError.incomplete }
+        case .place:
+            guard let placedFrame, last.frame == placedFrame,
+                  expectedFocus.map({ last.focus == $0 }) != false else { throw StageSwitchError.incomplete }
         default: throw StageSwitchError.ownership
         }
         return last

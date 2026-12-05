@@ -1396,7 +1396,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
         var verifiedLayouts = alreadyVisible || automaticLayout != nil ? targetLayouts : [:]
         var selectionCommitted = false
         var minimizationTransitionAttempted = false
-        var continuation = ownsScope && automaticLayout == nil && !selectingVisibleMember
+        // Only this group's explicit first automatic layout may extend the
+        // owned transaction. A returning manual layout keeps its observed path.
+        let continuingFirstLayout = ownsScope && target.needsAutomaticLayout == true &&
+            automaticLayout?.isEmpty == false && !manuallyArranged
+        var continuation = ownsScope && (automaticLayout == nil || continuingFirstLayout) && !selectingVisibleMember
             ? (session as? StageEngineSession)?.beginSelectionContinuation(first) : nil
         var continuationNeedsSettlement = false
         defer { if let continuation { (session as? StageEngineSession)?.endSelectionContinuation(continuation) } }
@@ -1628,7 +1632,10 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         } == true
                         let visibility = (action == .hide || action == .show) && metadata != nil
                         let focus = action == .focus && metadata == nil && (followsVisibility || continuation != nil)
-                        guard visibility || focus,
+                        let placement: Bool
+                        if case .place = action { placement = continuingFirstLayout && continuation != nil && metadata == nil }
+                        else { placement = false }
+                        guard visibility || focus || placement,
                               busy, epoch == token, !Task.isCancelled, current(), !journalCommitUnconfirmed,
                               let sealedJournal, bytes == sealedJournal, (ledger.releases ?? []).isEmpty,
                               ledger.owner == owner, session.engineOwner == owner,
@@ -1638,7 +1645,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                               !pending.verifiedDirectoryCommit, pending.yieldedFocus == nil,
                               pending.focusAtSurfaceInterruption == nil, pending.focusAtCancellation == nil,
                               pending.entries.allSatisfy({ entry in
-                                  if case .place = entry.action { return false }
+                                  if case .place = entry.action, !continuingFirstLayout { return false }
                                   return entry.after != nil && entry.intent != nil && entry.intent != primitive &&
                                       entry.undoIntent == nil && entry.undoBefore == nil &&
                                       entry.measuredReturnIntent == nil && entry.guardianPending == nil
@@ -2172,6 +2179,22 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 }
             }
         }
+        func applyTargetLayouts() async throws {
+            for m in activeMembers {
+                let id = m.windowHint
+                if let relative = targetLayouts[m.id] {
+                    var frame = absolute(relative, work: first.workArea)
+                    if automaticLayout?[m.id] != nil {
+                        frame = .init(x: frame.x.rounded(), y: frame.y.rounded(),
+                                      width: frame.width.rounded(), height: frame.height.rounded())
+                    }
+                    if let f = (continuation?.windows ?? last.windows)[id]?.frame, !matches(f, frame) {
+                        try await perform(.place(frame), id: id) { value, _ in value.visibility == .visible && self.matches(value.frame, frame) }
+                        if selectionCommitted { return }
+                    }
+                }
+            }
+        }
         do {
             // A desktop with only the outgoing group must keep a real work window visible. Reveal
             // verified incoming members first, while the outgoing group can still receive the keyboard.
@@ -2197,6 +2220,10 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     (mechanism == .stageSpace ? (value.hiddenSpaceID ?? 0) > 0 && value.hiddenSpaceID != first.nativeID : value.hiddenSpaceID == nil) }
                 if selectionCommitted { return }
             }
+            if continuingFirstLayout, continuation != nil {
+                try await applyTargetLayouts()
+                if selectionCommitted { return }
+            }
             if continuationNeedsSettlement, let engine = session as? StageEngineSession {
                 let beforeSequence = last.sequence
                 let lastAction = ledger.pending?.entries.last?.action
@@ -2205,8 +2232,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     guard let metadata, let opening = try await settleContinuation(within: metadata) else {
                         throw StageSwitchError.interrupted
                     }
-                    // PLACE or a real stacking repair continues through the existing
-                    // fully observed path. No estimated order or layout is published.
+                    // Any remaining layout or real stacking repair continues
+                    // through the existing fully observed path.
                     guard opening.focus == preferred.windowHint,
                           expectedStack.map({ opening.frontToBack.filter(targets.contains) == $0 }) != false,
                           activeMembers.allSatisfy({ m in
@@ -2252,20 +2279,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 if selectionCommitted { return }
             }
             endContinuation()
-            for m in activeMembers {
-                let id = m.windowHint
-                if let relative = targetLayouts[m.id] {
-                    var frame = absolute(relative, work: first.workArea)
-                    if automaticLayout?[m.id] != nil {
-                        frame = .init(x: frame.x.rounded(), y: frame.y.rounded(),
-                                      width: frame.width.rounded(), height: frame.height.rounded())
-                    }
-                    if let f = last.windows[id]?.frame, !matches(f, frame) {
-                        try await perform(.place(frame), id: id) { value, _ in value.visibility == .visible && self.matches(value.frame, frame) }
-                        if selectionCommitted { return }
-                    }
-                }
-            }
+            try await applyTargetLayouts()
+            if selectionCommitted { return }
             if let expectedStack, last.frontToBack.filter(targets.contains) != expectedStack {
                 // SHOW, HIDE and PLACE can all disturb stacking. Repair only after their
                 // confirmations, using the same exact-window focus/raise primitive.

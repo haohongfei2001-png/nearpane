@@ -326,21 +326,30 @@ import NearpaneOrdinaryWindowRuntime
             abs(actual.width - expected.width) <= 1 && abs(actual.height - expected.height) <= 1
     }
 
-    func focusSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
+    func ordinarySelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
         expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws -> StageWindowPhysicalObservation {
         guard let value = selectionContinuation, value.token == token, value.owner == owner,
               value.pending == command, value.written, value.states[command.before.window] == command.before,
-              command.action == .focus, continuationIsCurrent(value, settling: false), value.focus == expectedFocus else {
+              continuationIsCurrent(value, settling: false), value.focus == expectedFocus else {
             throw StageSwitchError.interrupted
         }
+        let placing: Bool
+        switch command.action {
+        case .place: placing = true
+        case .focus: placing = false
+        default: throw StageSwitchError.ownership
+        }
         let (binding, focusScope) = try ordinaryReceiver(command, continuedState: command.before)
-        let actual = try binding.monitor.perform(command, scope: focusScope, expectedFocus: expectedFocus, current: {
-            valid() && self.continuationIsCurrent(value, settling: false, readEnvironment: false)
-        })
+        let actual = try binding.monitor.perform(command, scope: focusScope, coordinatedReadback: placing,
+            expectedFocus: expectedFocus, current: {
+                valid() && self.continuationIsCurrent(value, settling: false, readEnvironment: false)
+            })
+        var after = command.before
+        if placing { after.frame = actual.frame }
         // Sealing this completed write grants no next write. A newer choice or
         // input is handled by the coordinator's existing prefix settlement.
         return try finishSelectionPrimitive(actual, command: command, in: value,
-            expected: command.before, focus: command.before.window, settling: true)
+            expected: after, focus: placing ? expectedFocus : command.before.window, settling: true)
     }
 
     func armOrdinaryDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,

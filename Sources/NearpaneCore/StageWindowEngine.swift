@@ -77,7 +77,7 @@ public struct StageMetadataReadScope: Hashable, Sendable {
     func endSelectionContinuation(_ token: UUID)
     func observeSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
         expected: StageWindowState, focus: NativeSpaceWindow?, settling: Bool) async throws -> StageWindowPhysicalObservation
-    func focusSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
+    func ordinarySelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
         expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws -> StageWindowPhysicalObservation
     func confirmsSystemReturn(_ window: StageWindowReturn) async -> Bool
 }
@@ -89,7 +89,7 @@ public extension StageEngineWindowWitness {
         expected: StageWindowState, focus: NativeSpaceWindow?, settling: Bool) async throws -> StageWindowPhysicalObservation {
         throw StageSwitchError.unavailable
     }
-    func focusSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
+    func ordinarySelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
         expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws -> StageWindowPhysicalObservation {
         throw StageSwitchError.unavailable
     }
@@ -868,8 +868,7 @@ package struct PreparedStageActivation {
         if let continuation {
             guard ownsContinuation(continuation), openingCurrent?() == true,
                   baseline.sequence == continuation.baseline.sequence, baseline.windows == continuation.baseline.windows,
-                  c.minimizationOrigin == nil, c.minimizationSibling == nil,
-                  c.action == .focus || c.action == .hide || c.action == .show else { throw StageSwitchError.interrupted }
+                  c.minimizationOrigin == nil, c.minimizationSibling == nil else { throw StageSwitchError.interrupted }
             _ = try await witness.observeSelectionPrimitive(c, token: continuation.token, owner: owner,
                 expected: c.before, focus: continuation.focus, settling: false)
             try requireCurrent()
@@ -878,7 +877,8 @@ package struct PreparedStageActivation {
             return .init(sample: baseline, session: dispatchSession, token: token, owner: owner, command: c,
                 metadata: metadata, requiresSelectionHealth: true,
                 focusInput: c.action == .focus ? continuation.input : nil,
-                visibilityInput: c.action == .focus ? nil : continuation.input, continuation: continuation)
+                visibilityInput: c.action == .hide || c.action == .show ? continuation.input : nil,
+                continuation: continuation)
         }
         if c.action == .focus, metadata == nil, !recovering, !backendFailed, !minimizationPending(),
            c.before.visibility == .visible, c.before.hiddenSpaceID == nil,
@@ -1050,7 +1050,7 @@ package struct PreparedStageActivation {
                 $0 == WindowSelectionInput.counters() && transport.ownsActiveChannel(owner)
             } ?? true
         }
-        func eligible(settling: Bool = false) -> Bool {
+        func eligible(settling: Bool = false, completedPlacement: Bool = false) -> Bool {
             if let continuation, !ownsContinuation(continuation, settling: settling) { return false }
             if let origin = c.minimizationOrigin {
                 guard let retirement, origin.notice == retirement.intent, let metadata, hasMetadataReadScope(metadata),
@@ -1062,14 +1062,18 @@ package struct PreparedStageActivation {
                       minimizationIsCurrent(retirement.intent), mayManage(sibling.state),
                       !newerSelectionWaiting() else { return false }
             }
-            // An already-submitted ordinary visibility command retains its real
-            // terminal/readback obligation when the user begins using the target.
+            // A submitted visibility command or proven completed placement
+            // retains its real result when the user begins using the target.
             // This grants no next write and never applies to minimize or recovery.
             let currentIntent = intentIsCurrent()
+            let placementSettlement: Bool
+            if case .place = c.action {
+                placementSettlement = completedPlacement && continuation != nil && c.before.visibility == .visible
+            } else { placementSettlement = false }
             let inputSettlement = settling && !currentIntent && owner.backend == .spaces && !recovering && !c.restoring &&
                 c.minimizationOrigin == nil && c.minimizationSibling == nil && !minimizationPending() &&
                 ((c.action == .hide && c.before.visibility == .visible) ||
-                 (c.action == .show && c.before.visibility == .stageSpace)) && selectionInputChanged()
+                 (c.action == .show && c.before.visibility == .stageSpace) || placementSettlement) && selectionInputChanged()
             let ownsIntent = currentIntent || (settling && newerSelectionWaiting()) || inputSettlement
             return !closed && (settling || observationInputCurrent()) && mayManage(c.before) &&
             (settling || c.restoring || !minimizationPending() ||
@@ -1100,17 +1104,26 @@ package struct PreparedStageActivation {
         guard pre.scope == c.scope, pre.generation == c.generation, pre.nativeID == c.nativeID,
               (continuation?.windows ?? pre.windows)[c.before.window] == c.before else { throw StageSwitchError.interrupted }
         func primitiveResult(_ after: StageWindowState, focus: NativeSpaceWindow?,
-                             completedFocus: StageWindowPhysicalObservation? = nil) async throws -> StageEngineDispatchResult {
-            guard let continuation, eligible(settling: true) else { throw StageSwitchError.interrupted }
+                             completedOrdinary: StageWindowPhysicalObservation? = nil) async throws -> StageEngineDispatchResult {
+            // Only a returned real PLACE proof may seal its after-image after
+            // new input. This never admits another layout setter or member.
+            let completedPlacement: Bool
+            if case .place = c.action { completedPlacement = completedOrdinary != nil }
+            else { completedPlacement = false }
+            guard let continuation, eligible(settling: true, completedPlacement: completedPlacement) else {
+                throw StageSwitchError.interrupted
+            }
             let actual: StageWindowPhysicalObservation
-            if let completedFocus {
-                guard c.action == .focus else { throw StageSwitchError.ownership }
-                actual = completedFocus
+            if let completedOrdinary {
+                switch c.action {
+                case .focus, .place: actual = completedOrdinary
+                default: throw StageSwitchError.ownership
+                }
             } else {
                 actual = try await witness.observeSelectionPrimitive(c, token: continuation.token, owner: owner,
                     expected: after, focus: focus, settling: true)
             }
-            guard eligible(settling: true) else { throw StageSwitchError.interrupted }
+            guard eligible(settling: true, completedPlacement: completedPlacement) else { throw StageSwitchError.interrupted }
             let observed = StageWindowState(window: after.window, lifetime: after.lifetime, frame: actual.frame,
                 visibility: after.visibility, hiddenSpaceID: after.hiddenSpaceID)
             let receipt = StagePrimitiveReceipt(command: c, after: observed, focus: actual.focus)
@@ -1190,10 +1203,12 @@ package struct PreparedStageActivation {
                         continuation.map { self.ownsContinuation($0) } != false
                 }
                 if let continuation {
-                    guard c.action == .focus else { throw StageSwitchError.ownership }
-                    let actual = try await witness.focusSelectionPrimitive(c, token: continuation.token, owner: owner,
+                    let actual = try await witness.ordinarySelectionPrimitive(c, token: continuation.token, owner: owner,
                         expectedFocus: continuation.focus, valid: valid)
-                    return try await primitiveResult(c.before, focus: c.before.window, completedFocus: actual)
+                    var after = c.before
+                    if case .place = c.action { after.frame = actual.frame }
+                    return try await primitiveResult(after, focus: c.action == .focus ? c.before.window : continuation.focus,
+                        completedOrdinary: actual)
                 } else {
                     try await witness.ordinary(c, coordinatedReadback: coordinatedReadback,
                         expectedFocus: focusInput == nil ? nil : pre.focus, valid: valid)

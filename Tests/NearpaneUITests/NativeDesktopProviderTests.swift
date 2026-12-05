@@ -294,7 +294,7 @@ private actor Attempts {
         #expect(kill(pid, 0) == -1 && errno == ESRCH)
     }
 
-    @Test func closedOutputWhileChildIsAliveStillHonorsCancellationAndReaps() async throws {
+    @Test nonisolated func closedOutputWhileChildIsAliveStillHonorsCancellationAndReaps() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("np-early-eof-" + UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: false)
@@ -311,7 +311,7 @@ private actor Attempts {
         let directory = open(root.path, O_EVTONLY)
         try #require(directory >= 0)
         let writes = DispatchSource.makeFileSystemObjectSource(fileDescriptor: directory, eventMask: .write,
-                                                               queue: .main)
+            queue: DispatchQueue(label: "nearpane.test.reader-eof", qos: .userInitiated))
         let (changes, notifier) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         writes.setEventHandler { notifier.yield(()) }
         writes.setCancelHandler { close(directory) }

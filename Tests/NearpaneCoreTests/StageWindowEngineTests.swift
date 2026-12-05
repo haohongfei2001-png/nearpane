@@ -58,6 +58,7 @@ import Testing
     var continuationToken: UUID?, continuationSequence: UInt64?
     var primitiveObservations = [(StageWindowAction, Bool, UInt64)]()
     var focusTerminalObservations = [StageWindowPhysicalObservation]()
+    var placementTerminalObservations = [StageWindowPhysicalObservation]()
     var onPrimitiveObservation: ((StageWindowCommand, Bool) -> Void)?
     func beginSelectionContinuation(_ token: UUID, baseline: StageWindowSample, owner: StageEngineOwner) -> Bool {
         guard continuationEnabled, continuationToken == nil, metadataActive.isEmpty, baseline.sequence == sequence,
@@ -83,18 +84,27 @@ import Testing
                 element: actual.lifetime), frame: actual.frame, membership: native,
             onscreen: actual.visibility == .visible, minimized: actual.visibility == .minimized, focus: self.focus)
     }
-    func focusSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
+    func ordinarySelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
         expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) throws -> StageWindowPhysicalObservation {
         guard continuationToken == token, continuationSequence == sequence else { throw StageSwitchError.interrupted }
+        let placing: Bool
+        switch command.action {
+        case .place: placing = true
+        case .focus: placing = false
+        default: throw StageSwitchError.ownership
+        }
         // This fixture's writer is synchronous. An async overload lookup here
         // would select the protocol's unsupported expected-focus fallback.
-        try ordinary(command, coordinatedReadback: false, expectedFocus: expectedFocus, valid: valid)
+        try ordinary(command, coordinatedReadback: placing, expectedFocus: expectedFocus, valid: valid)
         // Model the writer's actual terminal observation, which the transaction
-        // consumes without calling observeSelectionPrimitive again for FOCUS.
+        // consumes without calling observeSelectionPrimitive again.
         onPrimitiveObservation?(command, true)
+        var after = command.before
+        if placing, let actual = windows[command.before.window] { after.frame = actual.frame }
         let actual = try primitiveObservation(command, token: token, owner: owner,
-            expected: command.before, focus: command.before.window)
-        focusTerminalObservations.append(actual)
+            expected: after, focus: placing ? expectedFocus : command.before.window)
+        if placing { placementTerminalObservations.append(actual) }
+        else { focusTerminalObservations.append(actual) }
         return actual
     }
     func ownsActiveChannel(_ owner: StageEngineOwner) -> Bool { activeChannel && !channelEnded }
@@ -266,7 +276,7 @@ import Testing
                   valid: @escaping @MainActor () -> Bool) throws {
         if let expectedFocus {
             expectedFocuses[c.intent] = expectedFocus
-            guard c.action == .focus, focus == expectedFocus else { throw StageSwitchError.interrupted }
+            guard focus == expectedFocus else { throw StageSwitchError.interrupted }
         }
         try ordinary(c, coordinatedReadback: coordinatedReadback, valid: valid)
     }
@@ -3315,18 +3325,70 @@ import Testing
         try await controller.release()
     }
 
-    @Test(arguments: [false, true], [false, true])
-    func aRequiredLayoutWriteKeepsTheFinalChecksAfterTheActualPlacement(_ scoped: Bool, _ inset: Bool) async throws {
+    @Test(arguments: ["unscoped", "scoped", "continuation"], [false, true])
+    func aRequiredLayoutWriteKeepsTheFinalChecksAfterTheActualPlacement(_ route: String, _ inset: Bool) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         // A pending first layout requires a real placement. A stale stored frame
         // must no longer override a window the user has already arranged onscreen.
         fixture.automaticLayoutArea = fixture.displayArea
+        let scoped = route != "unscoped"
         fixture.metadataEnabled = scoped
         let controller = try await spacesController(profile, store, fixture)
         let target = groups[0].members[0].windowHint
         var actualFrame = fixture.displayArea
         if inset { actualFrame.height -= 1 }
+        if route == "continuation" {
+            fixture.activeChannel = true
+            try await activate(groups[1], controller, fixture)
+            fixture.continuationEnabled = true
+            let original = try #require(fixture.windows[target])
+            let startingSequence = fixture.sequence, startingCommands = fixture.ordinaryCommands.count
+            var postSequences = [UInt64](), sealedBeforePlacement = false, finalHealthReads = 0
+            func placements() -> [StageWindowCommand] {
+                fixture.ordinaryCommands.dropFirst(startingCommands).filter { if case .place = $0.action { return true }; return false }
+            }
+            fixture.beforeOrdinaryWrite = { command in
+                guard case .place = command.action else { return }
+                let entries = try readJournal(profile).pending?.entries ?? []
+                sealedBeforePlacement = entries.last?.intent == command.intent && entries.last?.after == nil &&
+                    entries.dropLast().allSatisfy { $0.after != nil } && command.before.frame == original.frame
+                #expect(sealedBeforePlacement && command.before.window == target)
+                #expect(fixture.expectedFocuses[command.intent] == target && fixture.coordinatedReadbacks[command.intent] == true)
+            }
+            fixture.afterOrdinaryWrite = { command in
+                if case .place = command.action { fixture.windows[target]?.frame = actualFrame }
+            }
+            fixture.beforeRead = {
+                guard placements().count == 1 else { return }
+                postSequences.append(fixture.sequence + 1)
+                #expect((try? readJournal(profile))?.pending?.entries.last?.after?.frame == actualFrame)
+            }
+            fixture.beforeHealth = {
+                guard placements().count == 1 else { return }
+                finalHealthReads = postSequences.count
+                #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit == false)
+            }
+            try await activate(groups[0], controller, fixture)
+            #expect(sealedBeforePlacement && placements().count == 1 && fixture.sequence == startingSequence + 3)
+            #expect(postSequences.count == 2 && postSequences[0] < postSequences[1] && finalHealthReads == 2)
+            #expect(fixture.placementTerminalObservations.count == 1 && fixture.placementTerminalObservations[0].frame == actualFrame)
+            #expect(fixture.metadataActive.isEmpty && fixture.continuationToken == nil)
+            let committed = try readJournal(profile)
+            #expect(store.activeGroup(in: fixture.scope) == groups[0].id && committed.pending == nil)
+            let saved = try #require(store.groups(in: fixture.scope).first { $0.id == groups[0].id })
+            #expect(saved.needsAutomaticLayout != true && saved.members[0].layout == StageGroupWindow.relativeFrame(actualFrame, in: fixture.displayArea))
+            fixture.beforeRead = nil; fixture.beforeHealth = nil
+            fixture.beforeOrdinaryWrite = nil; fixture.afterOrdinaryWrite = nil
+            var manuallyArranged = actualFrame; manuallyArranged.width -= 20
+            fixture.windows[target]?.frame = manuallyArranged
+            let completedPlacements = placements().count
+            try await activate(groups[1], controller, fixture)
+            try await activate(groups[0], controller, fixture)
+            #expect(placements().count == completedPlacements && fixture.windows[target]?.frame == manuallyArranged)
+            try await controller.release()
+            return
+        }
         var sealedBeforePlacement = false, committedInPostScope = false, finalHealthReads = 0
         var postSequences = [UInt64](), postScopes = [StageMetadataReadScope?](), afterImages = [Bool]()
         var permitsBoundary: (@MainActor () -> Bool)?
@@ -3388,22 +3450,31 @@ import Testing
         try await controller.release()
     }
 
-    @Test(arguments: ["frame", "focus", "input", "unconfirmedInput"])
-    func aPlacementPairCannotCommitAfterTheOriginalWindowOrInputChanges(_ change: String) async throws {
+    @Test(arguments: ["frame", "focus", "input", "unconfirmedInput", "partialWriter"], [false, true])
+    func aPlacementPairCannotCommitAfterTheOriginalWindowOrInputChanges(_ change: String, _ continuing: Bool) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         fixture.automaticLayoutArea = fixture.displayArea
-        fixture.metadataEnabled = true; fixture.activeChannel = change == "unconfirmedInput"
+        fixture.metadataEnabled = true; fixture.activeChannel = continuing || change == "unconfirmedInput"
         let controller = try await spacesController(profile, store, fixture)
+        if continuing {
+            try await activate(groups[1], controller, fixture)
+            fixture.continuationEnabled = true
+        }
         let target = groups[0].members[0].windowHint
         let bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
+        let startingCommands = fixture.ordinaryCommands.count
+        let originalFrame = try #require(fixture.windows[target]?.frame)
+        func placements() -> [StageWindowCommand] {
+            fixture.ordinaryCommands.dropFirst(startingCommands).filter { if case .place = $0.action { return true }; return false }
+        }
         var postReads = 0, current = true
         fixture.beforeRead = { [unowned fixture] in
-            guard fixture.ordinaryEffects.count == 1 else { return }
+            guard placements().count == 1 else { return }
             postReads += 1
             guard postReads == 2 else { return }
-            #expect(fixture.metadataActive.first?.purpose == .placementConfirmation)
-            #expect((try? readJournal(profile))?.pending?.entries.last?.after == nil)
+            #expect(fixture.metadataActive.first?.purpose == (continuing ? .witness : .placementConfirmation))
+            #expect(((try? readJournal(profile))?.pending?.entries.last?.after != nil) == continuing)
             switch change {
             case "frame": fixture.windows[target]?.frame.height -= 2
             case "focus": fixture.focus = bystander
@@ -3412,25 +3483,34 @@ import Testing
         }
         fixture.duringRead = {
             // Revoking input at the start of a read does not itself make that
-            // read fail. This case really lacks the second physical proof.
-            if change == "unconfirmedInput", postReads == 2 { throw StageSwitchError.interrupted }
+            // read fail. An unavailable final pair must remain unavailable even
+            // if a completed PLACE permits a fresh read-only completion attempt.
+            if change == "unconfirmedInput", (continuing ? postReads >= 2 : postReads == 2) { throw StageSwitchError.interrupted }
+        }
+        fixture.afterOrdinaryWrite = { command in
+            guard change == "partialWriter", case .place = command.action else { return }
+            fixture.windows[target]?.frame.width -= 9
+            throw StageSwitchError.incomplete
         }
         await #expect(throws: (any Error).self) {
             try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
                 consent: true, preparation: nil, current: { current },
                 inputChanged: { change == "unconfirmedInput" && !current })
         }
-        #expect(postReads == 2 && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
-        #expect(fixture.ordinaryEffects == [.place(fixture.displayArea)])
+        if change == "partialWriter" { #expect(postReads < 2) }
+        else { #expect(continuing ? postReads >= 2 : postReads == 2) }
+        #expect(fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) != groups[0].id)
+        #expect(placements().map(\.action) == [.place(fixture.displayArea)])
         #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit != true)
-        if change == "unconfirmedInput" {
+        if change == "unconfirmedInput" || change == "partialWriter" {
             let journal = try readJournal(profile)
             let pending = try #require(journal.pending)
             let entry = try #require(pending.entries.last)
-            #expect(entry.action == .place(fixture.displayArea) && entry.after == nil && !pending.verifiedDirectoryCommit)
+            #expect(entry.action == .place(fixture.displayArea) && entry.before.frame == originalFrame && !pending.verifiedDirectoryCommit)
+            #expect((entry.after != nil) == (continuing && change != "partialWriter"))
             #expect(controller.coordinator.requiresRecovery)
         }
-        fixture.beforeRead = nil; fixture.duringRead = nil
+        fixture.beforeRead = nil; fixture.duringRead = nil; fixture.afterOrdinaryWrite = nil
     }
 
     @Test func aSuccessfulPlacementPairSealsBeforeCompletingInputInterruptionReadOnly() async throws {
@@ -3484,11 +3564,85 @@ import Testing
     }
 
     @Test(arguments: ["input", "superseded", "owner", "wal", "scope", "member", "completedInput",
-                      "completedInputInset", "completedInputThenFocus", "completedInputThenChoice", "completedInputThenFrame"])
+                      "completedInputInset", "completedInputThenFocus", "completedInputThenChoice", "completedInputThenFrame",
+                      "receiptInput", "receiptChoice", "receiptInputBeforeNextMember"])
     func aPlacementPairRechecksItsAuthorityAfterFinalHealth(_ change: String) async throws {
-        let (profile, store, _, fixture, groups) = try setup(2)
+        let remainingMember = change == "receiptInputBeforeNextMember"
+        let (profile, store, _, fixture, groups) = try setup(remainingMember ? 3 : 2)
         defer { try? FileManager.default.removeItem(at: profile) }
         fixture.automaticLayoutArea = fixture.displayArea
+        if change.hasPrefix("receipt") {
+            let target = groups[0].members[0].windowHint
+            var selected = groups[0]
+            var unplaced: StageWindowState?
+            if remainingMember {
+                let first = try #require(fixture.windows[target])
+                let second = try #require(fixture.windows[groups[2].members[0].windowHint])
+                try store.join(.init(display: fixture.scope.display, identity: second.window, lifetime: second.lifetime,
+                                     nativeSpace: fixture.scope.nativeSpace),
+                               to: .init(display: fixture.scope.display, identity: first.window, lifetime: first.lifetime,
+                                         nativeSpace: fixture.scope.nativeSpace))
+                selected = try #require(store.groups(in: fixture.scope).first { $0.members.contains { $0.windowHint == target } })
+                unplaced = second
+            }
+            fixture.metadataEnabled = true; fixture.activeChannel = true
+            let controller = try await spacesController(profile, store, fixture)
+            try await activate(groups[1], controller, fixture)
+            fixture.continuationEnabled = true
+            let session = try #require(controller.session), owner = session.owner
+            let startingCommands = fixture.ordinaryCommands.count
+            var injected = false, current = true, queued = false, sealedBeforeRead = false, renewals = 0
+            var readsAfterInput = [UInt64](), writesAtInput: Int?, ordinaryAtInput: Int?
+            fixture.onPrimitiveObservation = { command, settling in
+                guard !injected, settling, case .place = command.action else { return }
+                let entry = (try? readJournal(profile))?.pending?.entries.last
+                #expect(entry?.intent == command.intent && entry?.after == nil)
+                injected = true; current = false; queued = change == "receiptChoice"
+                writesAtInput = fixture.effects.count; ordinaryAtInput = fixture.ordinaryCommands.count
+            }
+            fixture.beforeRead = {
+                guard injected else { return }
+                readsAfterInput.append(fixture.sequence + 1)
+                if readsAfterInput.count == 1 {
+                    let entry = (try? readJournal(profile))?.pending?.entries.last
+                    sealedBeforeRead = entry?.after == fixture.windows[target]
+                }
+            }
+            func choose() async throws {
+                try await controller.activate(selected.id, member: selected.members[0].id, in: fixture.scope,
+                    consent: true, preparation: nil, current: { current && !queued },
+                    inputChanged: { !current && !queued }, renewInput: { renewals += 1; return false },
+                    newerChoice: { queued })
+            }
+            if change == "receiptChoice" {
+                await #expect(throws: StageSwitchError.superseded) { try await choose() }
+            } else if remainingMember {
+                await #expect(throws: (any Error).self) { try await choose() }
+            } else { try await choose() }
+            let placements = fixture.ordinaryCommands.dropFirst(startingCommands).filter {
+                if case .place = $0.action { return true }; return false
+            }
+            #expect(injected && sealedBeforeRead && renewals == 0 && placements.count == 1)
+            #expect(fixture.effects.count == writesAtInput && fixture.ordinaryCommands.count == ordinaryAtInput)
+            #expect(fixture.metadataActive.isEmpty && fixture.continuationToken == nil)
+            #expect(Set(readsAfterInput).count == readsAfterInput.count && !readsAfterInput.isEmpty)
+            let journal = try readJournal(profile)
+            if let unplaced {
+                #expect(fixture.windows[unplaced.window]?.frame == unplaced.frame)
+                #expect(store.activeGroup(in: fixture.scope) != selected.id && journal.pending?.entries.last?.after != nil)
+                #expect(controller.coordinator.requiresRecovery)
+            } else {
+                #expect(readsAfterInput.count >= 2 && journal.pending == nil && !controller.coordinator.requiresRecovery)
+                #expect(controller.session === session && session.owner == owner && !session.isFrozen)
+                #expect(store.activeGroup(in: fixture.scope) == (change == "receiptChoice" ? nil : selected.id))
+            }
+            fixture.onPrimitiveObservation = nil; fixture.beforeRead = nil
+            if !remainingMember {
+                current = true; queued = false
+                try await controller.release()
+            }
+            return
+        }
         let offersInputCompletion = change.hasPrefix("completedInput")
         let completes = change == "completedInput" || change == "completedInputInset"
         fixture.metadataEnabled = true; fixture.activeChannel = offersInputCompletion

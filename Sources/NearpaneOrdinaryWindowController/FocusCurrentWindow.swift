@@ -130,10 +130,13 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
         let end = min(deadline, started + seconds)
         let readsBefore = frontReads, rejectionsBefore = rejectedFrontReads
         var attempts = 0, matched = false
+        var conditionDuration = 0.0, runLoopDuration = 0.0, longestCondition = 0.0, longestRunLoop = 0.0
         defer {
             if tracing {
                 waits.append(["phase": waitPhase, "budgetMS": seconds * 1000, "attempts": attempts,
                     "matched": matched, "durationMS": (ProcessInfo.processInfo.systemUptime - started) * 1000,
+                    "conditionDurationMS": conditionDuration * 1000, "runLoopDurationMS": runLoopDuration * 1000,
+                    "maxConditionMS": longestCondition * 1000, "maxRunLoopMS": longestRunLoop * 1000,
                     "frontPIDReads": frontReads - readsBefore, "rejectedFrontPIDReads": rejectedFrontReads - rejectionsBefore,
                     "lastVerifiedPID": frontReads > readsBefore ? lastFrontRead?["verifiedPID"] ?? NSNull() : NSNull(),
                     "lastRejection": frontReads > readsBefore ? lastFrontRead?["rejection"] ?? NSNull() : NSNull()])
@@ -141,11 +144,22 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
         }
         while true {
             attempts += 1
-            if condition() { matched = true; return true }
+            let conditionBegan = tracing ? ProcessInfo.processInfo.systemUptime : 0
+            let satisfied = condition()
+            if tracing {
+                let elapsed = ProcessInfo.processInfo.systemUptime - conditionBegan
+                conditionDuration += elapsed; longestCondition = max(longestCondition, elapsed)
+            }
+            if satisfied { matched = true; return true }
             let remaining = end - ProcessInfo.processInfo.systemUptime
             guard remaining > 0 else { return false }
             // The command pipe is re-enabled only after this handler returns.
+            let runLoopBegan = tracing ? ProcessInfo.processInfo.systemUptime : 0
             CFRunLoopRunInMode(.defaultMode, min(0.018, remaining), false)
+            if tracing {
+                let elapsed = ProcessInfo.processInfo.systemUptime - runLoopBegan
+                runLoopDuration += elapsed; longestRunLoop = max(longestRunLoop, elapsed)
+            }
         }
     }
     func focused() -> Bool { frontPID() == id.pid && exact(kAXFocusedWindowAttribute) }

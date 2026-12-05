@@ -766,7 +766,8 @@ jobs:
           MEASURED_APP: ${{ steps.candidate.outputs.app }}
         run: |
           python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/lifecycle-mixed" --scope runtime \
-            --product-host "$MEASURED_APP" --product-scenario mixedSelection --iterations 3 --no-host-sampling
+            --product-host "$MEASURED_APP" --product-scenario mixedSelection --iterations 3 --no-host-sampling \
+            --trace-policy production
       - name: Compile native rendering-decoupling diagnostic
         if: ${{ !cancelled() && matrix.lane == 'diagnostics' }}
         run: |
