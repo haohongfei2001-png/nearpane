@@ -37,6 +37,8 @@ RIFTLET = "com.holdsnow.nearpane.riftlet"
 SPACES = "com.holdsnow.nearpane.desktop"
 R4_FEED = "https://nearpane.com/updates/nearpane/appcast.xml"
 NOTEBOOK = "com.holdsnow.nearpane.memo"
+FILES = "com.holdsnow.nearpane.files"
+TASKS = "com.holdsnow.nearpane.tasks"
 SCRIPTS = Path(__file__).resolve().parent
 RELEASE_IDENTITY = plistlib.loads((SCRIPTS.parents[1] / "Resources/Info.plist").read_bytes())
 VERSION = RELEASE_IDENTITY["CFBundleShortVersionString"]
@@ -124,8 +126,9 @@ def r4_artifact(package, args):
 
 
 def validate_fresh_module_choices(modules, *, r4=False):
-    # The notebook is embedded in the Host, never a downloaded module package.
-    expected = {LYRICS, RIFTLET, NOTEBOOK} | ({SPACES} if r4 else set())
+    # Notebook, files and tasks are independent embedded modules. Optional
+    # screenshot/file/task boards and the R4 Spaces board start disabled.
+    expected = {LYRICS, RIFTLET, NOTEBOOK, FILES, TASKS} | ({SPACES} if r4 else set())
     enabled = {LYRICS, NOTEBOOK}
     require(len(modules) == len(expected) and {entry["id"] for entry in modules} == expected,
             "Unexpected first-run module choices")

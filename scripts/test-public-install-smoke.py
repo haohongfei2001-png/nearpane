@@ -68,13 +68,20 @@ class InstallationCandidateAdmission(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 smoke.validate_app_identity(dict(self.info, **{key: value}), self.args.expected_source)
 
-    def test_stable_notebook_is_embedded_and_enabled_on_fresh_install(self):
+    def test_independent_embedded_modules_have_the_correct_fresh_install_defaults(self):
         modules = [{"id": smoke.LYRICS, "enabled": True},
                    {"id": smoke.RIFTLET, "enabled": False},
-                   {"id": smoke.NOTEBOOK, "enabled": True}]
+                   {"id": smoke.NOTEBOOK, "enabled": True},
+                   {"id": smoke.FILES, "enabled": False},
+                   {"id": smoke.TASKS, "enabled": False}]
         smoke.validate_fresh_module_choices(modules)
         for bad in (modules[:2], modules + [dict(modules[2])],
-                    modules[:2] + [{"id": smoke.NOTEBOOK, "enabled": False}],
+                    [dict(entry, enabled=False) if entry["id"] == smoke.NOTEBOOK else entry
+                     for entry in modules],
+                    [dict(entry, enabled=True) if entry["id"] == smoke.FILES else entry
+                     for entry in modules],
+                    [dict(entry, enabled=True) if entry["id"] == smoke.TASKS else entry
+                     for entry in modules],
                     modules + [{"id": "experimental.spaces", "enabled": True}]):
             with self.assertRaises(ValueError):
                 smoke.validate_fresh_module_choices(bad)
@@ -169,9 +176,10 @@ class R4InstallationAdmission(unittest.TestCase):
                      self.modules + [{"id": smoke.NOTEBOOK, "preinstalled": True, "teamID": smoke.TEAM}]):
             with self.assertRaises(ValueError):smoke.r4_catalog({**catalog,"modules":rows},package)
 
-    def test_r4_host_keeps_embedded_notebook_separate_from_downloaded_packages(self):
+    def test_r4_host_keeps_embedded_modules_separate_from_downloaded_packages(self):
         modules = [{"id": key, "enabled": key in (smoke.LYRICS, smoke.NOTEBOOK)}
-                   for key in (smoke.LYRICS, smoke.RIFTLET, smoke.SPACES, smoke.NOTEBOOK)]
+                   for key in (smoke.LYRICS, smoke.RIFTLET, smoke.SPACES,
+                               smoke.NOTEBOOK, smoke.FILES, smoke.TASKS)]
         smoke.validate_fresh_module_choices(modules, r4=True)
         for bad in (modules[:-1], modules + [dict(modules[-1])],
                     [{**row, "enabled": False} if row["id"] == smoke.NOTEBOOK else row for row in modules],
@@ -211,6 +219,7 @@ class R4InstallationAdmission(unittest.TestCase):
             config=gen/"Nearpane/host-configuration.json"
             choices = [{"id": row["id"], "enabled": row["id"] == smoke.LYRICS} for row in self.modules]
             choices.append({"id": smoke.NOTEBOOK, "enabled": True})
+            choices.extend({"id": key, "enabled": False} for key in (smoke.FILES, smoke.TASKS))
             config.write_text(json.dumps({"modules": choices}))
             driver.catalog={"modules":[{"id":smoke.LYRICS,"sha256":"a"*64,"version":"0.1.0"}]}
             (mod/"install-receipt.json").write_text(json.dumps({"id":smoke.LYRICS,"archiveSHA256":"a"*64,"version":"0.1.0"}))
