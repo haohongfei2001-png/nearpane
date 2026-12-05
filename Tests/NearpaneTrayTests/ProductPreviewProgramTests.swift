@@ -4,21 +4,27 @@ import RiftletCore
 @testable import RiftletAdapters
 @testable import NearpaneTray
 
-struct ProductPreviewProgramTests {
-    @Test func compiledAdaptationChangesTheInstalledObservationButKeepsTheClickProgram() throws {
+@MainActor struct ProductPreviewProgramTests {
+    @Test func ordinaryAttachmentDoesNotRequirePreviewsOrPermanentBrowserFocus() throws {
         let original = try ChatGPTWebPageProgram.load()
         let adapted = ProductPreviewProgram.adapt(original)
         #expect(adapted.functionSource != original.functionSource)
-        #expect(adapted.functionSource.components(separatedBy: "const scale = 2048 / Math.max(bitmap.width, bitmap.height);").count == 2)
         #expect(adapted.functionSource.utf8.count <= ChatGPTWebPageProgram.maximumSourceBytes)
-        let marker = "\n  // RIFTLET_CLICK_PIN_END\n"
-        #expect(adapted.functionSource.components(separatedBy: marker).first
-                == original.functionSource.components(separatedBy: marker).first)
-        #expect(adapted.pinSource == original.pinSource)
+        #expect(adapted.pinSource != original.pinSource)
+        #expect(adapted.pinSource?.contains("=== parts.form, false, acceptsAuxiliaryFocus);") == true)
+        #expect(!adapted.functionSource.contains("globalThis.addEventListener('blur', retireWrites);"))
+        #expect(adapted.functionSource.contains("item.belongsToOriginalDraft = true;"))
+        #expect(!adapted.functionSource.contains("bitmap.width !== image.naturalWidth"))
         #expect(adapted.sourceID == original.sourceID)
         #expect(adapted.maximumChunkBytes == original.maximumChunkBytes)
         #expect(adapted.inputDiscoveryTimeout == original.inputDiscoveryTimeout)
         #expect(ProductPreviewProgram.adapt(adapted).functionSource == adapted.functionSource)
+    }
+
+    @Test func onlyHostFocusCanSelectThePreviouslyUsedBrowser() {
+        #expect(ProductAttachmentFocus.choosesPreviousBrowser(frontPID: 100, hostPID: 100))
+        #expect(!ProductAttachmentFocus.choosesPreviousBrowser(frontPID: 200, hostPID: 100))
+        #expect(!ProductAttachmentFocus.choosesPreviousBrowser(frontPID: nil, hostPID: 100))
     }
 
     @Test func anUnrecognizedResourceIsLeftUnchanged() throws {

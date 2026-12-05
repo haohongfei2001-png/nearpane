@@ -32,6 +32,9 @@
 @@ -137 +161 @@
 -    public func beginTraySelection(assetID: UUID, expectedRevision: Int64, fromHistory: Bool) throws -> TraySelection {
 +    public func beginTraySelection(assetID: UUID, expectedRevision: Int64, fromHistory: Bool, entireWarehouse: Bool = false) throws -> TraySelection {
+@@ -148 +172 @@
+-            let requiredPredecessor = !fromHistory && original?.phase.isUnresolved == true ? original?.id : nil
++            let requiredPredecessor = !entireWarehouse && !fromHistory && original?.phase.isUnresolved == true ? original?.id : nil
 @@ -150,4 +174,13 @@
 -                guard expectedRevision == record.visibilityRevision,
 -                      try !database.rows("SELECT 1 WHERE ? IN (SELECT id FROM assets WHERE " + recentTrayPredicate + ")",
@@ -50,15 +53,48 @@
 +                                             [assetID.uuidString, String(Self.trayHistoryCapacity)]).isEmpty else {
 +                        throw RiftletError.invalidTransition
 +                    }
-@@ -306,0 +340 @@
+@@ -167,0 +201,14 @@
++    }
++
++    /// A target/preflight failure before prepare has not submitted any input.
++    /// Restore only this still-reserved default tile, without renewing its age.
++    @discardableResult
++    public func restoreUnsubmittedTraySelection(_ ticket: TraySelection) throws -> Bool {
++        guard !ticket.fromHistory, trayReservations[ticket.assetID] == ticket else { return false }
++        return try database.transaction {
++            guard let record = try asset(id: ticket.assetID), record.visibility == .swallowed,
++                  record.visibilityReason == .traySelection, record.visibilityRevision == ticket.historyRevision,
++                  record.status != .missing, try !isRetiredMedia(record.id) else { return false }
++            try setVisibility(record, .visible, reason: .userRestored, touch: false)
++            return true
++        }
+@@ -306,0 +354 @@
 +            guard try !isRetiredMedia(id) else { throw RiftletError.invalidTransition }
-@@ -680 +714,2 @@
+@@ -556,0 +605,4 @@
++            if let traySelection, !traySelection.fromHistory {
++                // The original importedAt remains the display deadline authority.
++                try saveCheckpoint(Data([1]), for: "nearpane-selection-display-v1:" + id.uuidString)
++            }
+@@ -680 +732,2 @@
 -        guard op.phase == .prepared, let record = try asset(id: op.assetID), record.activeOperationID == id else {
 +        guard op.phase == .prepared, let record = try asset(id: op.assetID), record.activeOperationID == id,
 +              try !isRetiredMedia(record.id) else {
-@@ -711,0 +747 @@
+@@ -711,0 +765 @@
 +            self.activeMediaInputs[op.id] = op.assetID
-@@ -739,0 +776 @@
+@@ -739,0 +794 @@
 +            activeMediaInputs.removeValue(forKey: operationID)
-@@ -759,0 +797 @@
+@@ -759,0 +815 @@
 +            activeMediaInputs.removeValue(forKey: op.id)
+@@ -788,0 +845 @@
++            try restoreUnsubmittedDisplay(op)
+@@ -805,0 +863 @@
++            try restoreUnsubmittedDisplay(op)
+@@ -1251,0 +1310,8 @@
++    private func restoreUnsubmittedDisplay(_ op: TransferOperation) throws {
++        guard try checkpoint(for: "nearpane-selection-display-v1:" + op.id.uuidString) == Data([1]),
++              let record = try asset(id: op.assetID), record.activeOperationID == op.id,
++              record.visibility == .swallowed, record.visibilityReason == .traySelection,
++              record.status != .missing, try !isRetiredMedia(record.id) else { return }
++        try setVisibility(record, .visible, reason: .userRestored, touch: false)
++    }
++

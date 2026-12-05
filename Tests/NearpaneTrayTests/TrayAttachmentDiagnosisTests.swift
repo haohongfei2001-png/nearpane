@@ -153,10 +153,12 @@ struct TrayAttachmentDiagnosisTests {
             try await waitUntil { fixture.input.probe.calls == 1 && finished }
             await finishing.value
             let diagnosis = try #require(fixture.tray.attachmentDiagnosisTask)
-            #expect(fixture.tray.issue?.contains("前台打开") == true)
+            #expect(fixture.tray.issue?.contains("原位") == true)
             #expect(await fixture.transport.appends == 0)
             let retained = try #require(try await fixture.store.asset(id: fixture.imageID))
-            #expect(retained.visibilityReason == .traySelection && retained.activeOperationID == nil)
+            #expect(retained.visibility == .visible && retained.activeOperationID == nil)
+            #expect(fixture.tray.visibleIDs.contains(fixture.imageID))
+            #expect(retained.image.importedAt == row.image.importedAt)
             fixture.input.probe.complete(.javaScriptDisabled)
             await diagnosis.value
             #expect(fixture.tray.issue?.contains("Chrome") == true)
