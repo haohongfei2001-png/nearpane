@@ -51,7 +51,7 @@ public final class EmbeddedModules {
     private var openedNotebook: SidebarNotebook?
     var notebook: SidebarNotebook {
         if let openedNotebook { return openedNotebook }
-        let notebook = SidebarNotebook(directory: supportDirectory)
+        let notebook = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
         openedNotebook = notebook
         return notebook
     }
@@ -130,7 +130,7 @@ public final class EmbeddedModules {
     /// A healthy notebook needs no extra work or confirmation. A failed automatic
     /// save must succeed before its in-memory draft can be released by the Host.
     @discardableResult public func prepareNotebookShutdown() -> Bool {
-        guard installation == nil, let notebook = openedNotebook else { return true }
+        guard let notebook = openedNotebook else { return true }
         NotebookTextEditor.finishMarkedText()
         return !notebook.hasUnsavedChanges || notebook.retrySave()
     }
@@ -232,7 +232,7 @@ public final class EmbeddedModules {
         #if canImport(NearpaneLyricsModule)
         if let lyrics { result[BuiltinCatalog.lyrics] = { lyrics } }
         #endif
-        return installation == nil ? result : result.filter { PublicReleasePreset.moduleIDs.contains($0.key) }
+        return installation == nil ? result : result.filter { PublicReleasePreset.hostModuleIDs.contains($0.key) }
     }
 
     public func makeHost(store: any ConfigurationStore, provider: any DesktopObservationProvider = UnavailableDesktopProvider()) -> HostSession {

@@ -69,10 +69,15 @@ public final class HostSession {
         let bus = SnapshotBus(diagnostics: diagnostics)
         // The separately identified Workspace exercises the approved R4 tools
         // without claiming a public installation or changing its module trust.
-        let allowedModules: Set<String>? = publicRelease ? PublicReleasePreset.moduleIDs :
-            (independentWorkspace ? PublicReleasePreset.moduleIDs(for: PublicReleasePreset.r4Build) : nil)
+        let allowedModules: Set<String>? = publicRelease ? PublicReleasePreset.hostModuleIDs :
+            (independentWorkspace ? PublicReleasePreset.hostModuleIDs(for: PublicReleasePreset.r4Build) : nil)
         let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics,
-            defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : allowedModules, mayStart: moduleMayStart)
+            defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : allowedModules,
+            mayStart: { id in
+                // The notebook is embedded in the Host, including its ordinary
+                // Workspace, and is not a downloadable signed module package.
+                ((publicRelease || independentWorkspace) && id == BuiltinCatalog.memo) || moduleMayStart(id)
+            })
         let permissions = MockPermissionBroker()
         self.diagnostics = diagnostics; self.bus = bus; self.registry = registry; self.permissions = permissions
         self.router = InteractionRouter(registry: registry, permissions: permissions, bus: bus, diagnostics: diagnostics)

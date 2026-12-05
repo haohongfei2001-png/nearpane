@@ -127,7 +127,7 @@ import SaytileKit
             try await SidebarPressureAcceptance.run(native: native, session: session, host: host, modules: modules, output: output)
             return
         }
-        native.seedNotes()
+        guard native.seedNotes() else { throw Failure("The isolated notebook fixture could not be saved.") }
         var pictures: [[String: Any]] = []
         var currentScene = "setup"
         var failureDiagnostics: [String: Any] = [:]
@@ -137,7 +137,7 @@ import SaytileKit
         let daily = Array(full.prefix(3))
         struct Scene {
             let name: String, count: Int, dark: Bool, edge: SurfaceEdge, modules: [String], lyrics: String
-            var tasksExpanded = false
+            var inlineTasks = false
             var documentLayout = "natural"
             var documentCount: Int? = nil
             var groupMemberCounts: [Int]? = nil
@@ -149,18 +149,18 @@ import SaytileKit
             Scene(name: "02-daily-three-spaces-dark", count: 3, dark: true, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "03-lightweight-tools", count: 0, dark: false, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "04-full-one-space", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing"),
-            Scene(name: "04a-full-one-space-inline-tasks", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing", tasksExpanded: true),
+            Scene(name: "04a-full-one-space-inline-tasks", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing", inlineTasks: true),
             Scene(name: "05-full-three-spaces", count: 3, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "06-full-five-spaces", count: 5, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "07-full-eight-spaces", count: 8, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "08-full-dark", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing"),
-            Scene(name: "08a-full-dark-inline-tasks", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing", tasksExpanded: true),
+            Scene(name: "08a-full-dark-inline-tasks", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing", inlineTasks: true),
             Scene(name: "09-horizontal-tools", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "09a-horizontal-paused-voice", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
-            Scene(name: "09b-horizontal-inline-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", tasksExpanded: true),
+            Scene(name: "09b-horizontal-inline-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", inlineTasks: true),
             Scene(name: "10-horizontal-full", count: 3, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "11-horizontal-full-dark", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing"),
-            Scene(name: "11a-horizontal-full-dark-inline-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", tasksExpanded: true),
+            Scene(name: "11a-horizontal-full-dark-inline-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", inlineTasks: true),
             Scene(name: "12-lyrics-paused", count: 0, dark: false, edge: .right, modules: daily, lyrics: "paused"),
             Scene(name: "13-lyrics-no-lyrics", count: 0, dark: false, edge: .right, modules: daily, lyrics: "noLyrics"),
             Scene(name: "14-lyrics-no-song", count: 0, dark: false, edge: .right, modules: daily, lyrics: "exited"),
@@ -224,18 +224,22 @@ import SaytileKit
             }
         }
         do {
-            var tasksExpanded = false
+            var inlineTasks = false
             for scene in scenes {
                 currentScene = scene.name
-                // Scene setup uses the retained real disclosure button. The
-                // dedicated Notes suite separately checks its unassisted frame
-                // growth, same-window editing and durable data transitions.
-                if scene.tasksExpanded != tasksExpanded {
-                    guard let retainedPanel = native.controller.window,
-                          try await UnifiedWorkbenchAcceptance.press("quick-notes-toggle-tasks", in: retainedPanel, diagnostics: output) else {
-                        throw Failure("The retained Notes board did not accept its native task disclosure action.")
+                // The new notebook has no disclosure or separate task list.
+                // Render real inline checklist content in the isolated profile;
+                // QuickNotesAcceptance independently operates its native controls.
+                if scene.inlineTasks != inlineTasks {
+                    guard native.seedNotes(includingTasks: scene.inlineTasks) else {
+                        throw Failure("The isolated inline checklist fixture could not be saved.")
                     }
-                    tasksExpanded = scene.tasksExpanded
+                    inlineTasks = scene.inlineTasks
+                }
+                let notes = modules.quickNotesVerificationState.records
+                guard notes.contains(where: { $0.kind == "note" && !$0.body.isEmpty }),
+                      notes.contains(where: { $0.kind == "task" }) == scene.inlineTasks else {
+                    throw Failure("The visual fixture did not contain its declared continuous notebook content.")
                 }
                 NSApp.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
                 var settings: [String: Any] = ["edge": scene.edge.rawValue, "dark": scene.dark,
@@ -288,11 +292,11 @@ import SaytileKit
                 result["appearance"] = panel.effectiveAppearance.name.rawValue
                 result["voiceCaptureSimulated"] = true
                 result["voiceFixtureState"] = activeVoice ? "speaking" : "paused"
-                result["notesTasksExpanded"] = scene.tasksExpanded
+                result["notesInlineTasks"] = scene.inlineTasks
                 result["trayVisibleIDs"] = modules.tray.visibleIDs.map(\.uuidString)
                 result["trayRows"] = modules.tray.rowCount
                 result["screenshotDisplaySeconds"] = modules.tray.screenshotDisplaySeconds.map { $0 as Any } ?? NSNull()
-                result["notesDisclosureSetup"] = "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes"
+                result["notesFixtureSetup"] = "Continuous prose/checklist data in the isolated profile; actual native editing and task controls verified separately in Quick Notes"
                 result["panelFrame"] = ["x": Double(panel.frame.minX), "y": Double(panel.frame.minY),
                                         "width": Double(panel.frame.width), "height": Double(panel.frame.height)]
                 result["gallery"] = native.metrics

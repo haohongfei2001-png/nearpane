@@ -186,9 +186,17 @@ class PublicReleaseGates(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError): release.verify_module_archive_paths(archive, root)
 
-    def test_automatic_update_is_the_only_added_acceptance_gate(self):
-        self.assertEqual(len(release.REQUIRED_CHECKS), 18)
+    def test_continuous_notebook_and_automatic_update_are_required_gates(self):
+        self.assertEqual(len(release.REQUIRED_CHECKS), 19)
+        self.assertIn("continuous_notebook_input_and_recovery", release.REQUIRED_CHECKS)
         self.assertEqual(release.REQUIRED_CHECKS[-1], 'application_automatic_update')
+
+    def test_development_bundle_stays_unpublished_and_release_documents_exist(self):
+        self.assertNotIn("NearpaneReleasePreset", release.RELEASE_IDENTITY)
+        for name in ("INSTALL.md", "PRIVACY.md"):
+            path = release.ROOT / "docs/release" / release.VERSION / name
+            self.assertTrue(path.is_file(), str(path))
+            self.assertIn("随手记", path.read_text())
 
     def test_resource_reuse_requires_identical_info_upstream_and_runtime_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:

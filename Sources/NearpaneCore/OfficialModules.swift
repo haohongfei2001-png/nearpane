@@ -33,7 +33,7 @@ public struct OfficialModuleCatalog: Codable, Sendable {
         case 101: "0.0.0"
         case 102...105: "0.0.1"
         case 107: "0.0.2"
-        case 109...117: "0.0.3"
+        case 109...118: "0.0.3"
         default: nil
         }
     }
@@ -387,7 +387,7 @@ public final class OfficialModuleStore {
         return accepted
     }
 
-    /// Host 105/107/109/110/111/112/113/114/115/116/117/118 changes compiled product code; the resource-only Riftlet
+    /// Host 105/107/109/110/111/112/113/114/115/116/117/118/120 changes compiled product code; the resource-only Riftlet
     /// payload is byte-identical across the reviewed public 101/103/105/107 ZIPs and
     /// the current resource lock. Keep each original manifest's host bounds:
     /// compatibility is granted here by the new Host, not by rewriting a seal.
@@ -395,11 +395,11 @@ public final class OfficialModuleStore {
     /// It neither downloads an old package nor grants arbitrary old versions trust.
     /// New installation/reinstallation still uses this Host's current catalog.
     private func compatibleInstalledArtifacts(_ item: OfficialModuleArtifact, hostBuild: Int?) -> [OfficialModuleArtifact] {
-        let supportsPublished107 = hostBuild == 109 || hostBuild == 110 || hostBuild == 111 || hostBuild == 112 || hostBuild == 113 || hostBuild == 114 || hostBuild == 115 || hostBuild == 116 || hostBuild == 117 || hostBuild == 118
+        guard let hostBuild, let version = OfficialModuleCatalog.predecessorVersion(for: hostBuild) else { return [] }
+        let supportsPublished107 = hostBuild == 109 || hostBuild == 110 || hostBuild == 111 || hostBuild == 112 || hostBuild == 113 || hostBuild == 114 || hostBuild == 115 || hostBuild == 116 || hostBuild == 117 || hostBuild == 118 || hostBuild == 120
         guard item.id == BuiltinCatalog.screenshots, !item.preinstalled,
-              (hostBuild == 105 && item.version == "0.0.1") ||
-              (hostBuild == 107 && item.version == "0.0.2") ||
-              (supportsPublished107 && item.version == "0.0.3") else { return [] }
+              item.version == version,
+              hostBuild == 105 || hostBuild == 107 || supportsPublished107 else { return [] }
         let published101 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.0",
             bundleName: item.bundleName, archiveName: "Nearpane-0.0.0-101-riftlet.zip",
             sha256: "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81", byteCount: 284_533,
@@ -431,7 +431,7 @@ public final class OfficialModuleStore {
             url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.2-107/Nearpane-0.0.2-107-riftlet.zip")!,
             teamID: PublicReleasePreset.teamID, minimumHostBuild: 107, maximumHostBuild: 107, preinstalled: false)
         let previous = [published101, published103, published105, published107]
-        guard hostBuild == 114 || hostBuild == 115 || hostBuild == 116 || hostBuild == 117 || hostBuild == 118 else { return previous }
+        guard hostBuild == 114 || hostBuild == 115 || hostBuild == 116 || hostBuild == 117 || hostBuild == 118 || hostBuild == 120 else { return previous }
         // Public 113 resources have the same reviewed payload. Keep an existing
         // installation usable after the Host-only preview compatibility update.
         let published113 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.3",
@@ -440,7 +440,7 @@ public final class OfficialModuleStore {
             url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.3-113/Nearpane-0.0.3-113-riftlet.zip")!,
             teamID: PublicReleasePreset.teamID, minimumHostBuild: 113, maximumHostBuild: 113, preinstalled: false)
         let through113 = previous + [published113]
-        guard hostBuild == 116 || hostBuild == 117 || hostBuild == 118 else { return through113 }
+        guard hostBuild == 116 || hostBuild == 117 || hostBuild == 118 || hostBuild == 120 else { return through113 }
         // Public 115 resources retain the same locked payload. The warehouse
         // cleanup repair changes compiled Host code, not this signed module.
         let published115 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.3",
@@ -449,14 +449,23 @@ public final class OfficialModuleStore {
             url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.3-115/Nearpane-0.0.3-115-riftlet.zip")!,
             teamID: PublicReleasePreset.teamID, minimumHostBuild: 115, maximumHostBuild: 115, preinstalled: false)
         let through115 = through113 + [published115]
-        guard hostBuild == 117 || hostBuild == 118 else { return through115 }
+        guard hostBuild == 117 || hostBuild == 118 || hostBuild == 120 else { return through115 }
         // Host-only preview rounding update: retain the immutable 116 resources.
         let published116 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.3",
             bundleName: item.bundleName, archiveName: "Nearpane-0.0.3-116-riftlet.zip",
             sha256: "0d4072802a1a62f574b1a3cd194f1dc0caf286fb13cf0c8cb810ebf8b6f85f44", byteCount: 284_536,
             url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.3-116/Nearpane-0.0.3-116-riftlet.zip")!,
             teamID: PublicReleasePreset.teamID, minimumHostBuild: 116, maximumHostBuild: 116, preinstalled: false)
-        return through115 + [published116]
+        let through116 = through115 + [published116]
+        guard hostBuild == 120 else { return through116 }
+        // Stable 0.0.3 (118) module bytes are retained as another compatible
+        // installed resource. Never rewrite the original manifest or receipt.
+        let published118 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.3",
+            bundleName: item.bundleName, archiveName: "Nearpane-0.0.3-118-riftlet.zip",
+            sha256: "aca00022c0b18541c9bd2e84691261bab70c081f08f6db61d91de782d0ec11b1", byteCount: 284_543,
+            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.3-118/Nearpane-0.0.3-118-riftlet.zip")!,
+            teamID: PublicReleasePreset.teamID, minimumHostBuild: 118, maximumHostBuild: 118, preinstalled: false)
+        return through116 + [published118]
     }
 
     /// A retry cannot repair the same archive sealed into the app. Preserve the

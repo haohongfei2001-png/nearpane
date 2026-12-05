@@ -10,7 +10,12 @@ assert(['HOLD', 'READY_FOR_PUBLIC_READBACK', 'GO'].includes(manifest.status));
 const repository = 'https://github.com/haohongfei2001-png/nearpane';
 // These immutable, previously published products remain available while a new
 // release is on HOLD. They must never substitute for the current download CTA.
-const historicalReleases = [{ version: '0.0.2', build: 107 }, { version: '0.0.1', build: 105 }, { version: '0.0.0', build: 101 }];
+const historicalReleases = [
+  { version: '0.0.3', build: 118 },
+  { version: '0.0.2', build: 107 },
+  { version: '0.0.1', build: 105 },
+  { version: '0.0.0', build: 101 }
+];
 
 async function assertRelease(page, expected) {
   const ctas = await page.$$eval('a[data-download-link]', links => links.map(link => ({
@@ -74,6 +79,12 @@ async function assertRelease(page, expected) {
       page.on('pageerror', error => report.errors.push(String(error)));
       await page.goto(report.baseURL, { waitUntil: 'networkidle0' });
       assert.equal(await page.$eval('main > section:nth-child(2)', el => el.id), 'music');
+      assert(await page.$('#notebook'), 'The continuous notebook needs a first-class product section');
+      assert.match(await page.$eval('#notebook', el => el.innerText), /一本本子。/);
+      assert.match(await page.$eval('#notebook', el => el.innerText), /全文搜索/);
+      assert.equal(await page.$$('.notebook-paper .notebook-day').then(items => items.length), 2,
+        'The notebook presentation must show one continuous paper with natural date separators');
+      assert(await page.$eval('.main-nav a[href="#notebook"]', el => el.textContent.includes('随手记')));
       await assertRelease(page, manifest);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const heroSpaces = await page.evaluate(() => document.querySelectorAll('.space-row').length);

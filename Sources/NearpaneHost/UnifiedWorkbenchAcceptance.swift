@@ -844,11 +844,13 @@ enum UnifiedWorkbenchAcceptance {
         let point = editor.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
         let shown = window.isVisible && !editor.isHiddenOrHasHiddenAncestor && visible.width > 1 && visible.height > 1
         diagnostic["nativeEditorVisible"] = shown
+        let witness = editor as? any NotebookNativeMouseWitness
+        let mouseDownBefore = witness?.notebookMouseDownCount ?? 0
         var receivedMouseDown = false
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
             MainActor.assumeIsolated {
                 if event.window === window, let content = window.contentView,
-                   let hit = content.hitTest(content.convert(event.locationInWindow, from: nil)) {
+                   let hit = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) {
                     receivedMouseDown = hit === editor || hit.isDescendant(of: editor)
                 }
             }
@@ -867,13 +869,20 @@ enum UnifiedWorkbenchAcceptance {
             try await Task.sleep(for: .milliseconds(200))
         }
         let focused = window.firstResponder === editor
+        let delivered = witness.map { $0.notebookMouseDownCount > mouseDownBefore } ?? receivedMouseDown
         diagnostic["editorFocusedAfterMouseDispatch"] = focused
-        diagnostic["nativeMouseDownHitEditor"] = receivedMouseDown
-        if shown && focused && receivedMouseDown {
+        diagnostic["nativeMouseDownHitEditor"] = delivered
+        diagnostic["localMonitorHitTest"] = receivedMouseDown
+        diagnostic["actualNotebookMouseDownObserved"] = witness.map { $0.notebookMouseDownCount > mouseDownBefore } as Any? ?? NSNull()
+        diagnostic["windowKeyAfterMouseDispatch"] = window.isKeyWindow
+        diagnostic["editorFrame"] = NSStringFromRect(editor.frame)
+        diagnostic["editorVisibleRect"] = NSStringFromRect(visible)
+        diagnostic["clickPoint"] = NSStringFromPoint(point)
+        if shown && focused && delivered {
             editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
             try await Task.sleep(for: .milliseconds(180))
         }
-        let succeeded = shown && focused && receivedMouseDown && editor.string == text
+        let succeeded = shown && focused && delivered && editor.string == text
         diagnostic["nativeTextMatches"] = editor.string == text
         diagnostic["passed"] = succeeded
         let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
@@ -1045,6 +1054,30 @@ enum UnifiedWorkbenchAcceptance {
         let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
         try bytes.write(to: output.appendingPathComponent("composition-" + identifier + ".json"), options: .atomic)
         return result
+    }
+
+    /// Commit the actual marked range through NSTextInputClient. This exercises
+    /// the production editor and delegate, not a system IME candidate window.
+    static func commitMarkedText(_ text: String, identifier: String, in window: NSWindow,
+                                 diagnostics output: URL) async throws -> Bool {
+        var pending = window.contentView.map { [$0] } ?? []
+        while let view = pending.popLast() {
+            if let editor = view as? NSTextView, editor.accessibilityIdentifier() == identifier,
+               window.firstResponder === editor, editor.hasMarkedText() {
+                let marked = editor.markedRange()
+                let expected = (editor.string as NSString).replacingCharacters(in: marked, with: text)
+                editor.insertText(text, replacementRange: marked)
+                try await Task.sleep(for: .milliseconds(180))
+                let passed = !editor.hasMarkedText() && editor.string == expected
+                let receipt: [String: Any] = ["identifier": identifier, "passed": passed,
+                    "evidenceKind": "NSTextInputClient marked-range commit", "realSystemInputMethod": false]
+                try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys])
+                    .write(to: output.appendingPathComponent("composition-commit-" + identifier + ".json"), options: .atomic)
+                return passed
+            }
+            pending.append(contentsOf: view.subviews)
+        }
+        return false
     }
 
     /// Inspect real text layout and every native ancestor's clipping after the

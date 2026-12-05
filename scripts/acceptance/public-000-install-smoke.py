@@ -36,6 +36,7 @@ LYRICS = "com.holdsnow.nearpane.lyrictile"
 RIFTLET = "com.holdsnow.nearpane.riftlet"
 SPACES = "com.holdsnow.nearpane.desktop"
 R4_FEED = "https://nearpane.com/updates/nearpane/appcast.xml"
+NOTEBOOK = "com.holdsnow.nearpane.memo"
 SCRIPTS = Path(__file__).resolve().parent
 RELEASE_IDENTITY = plistlib.loads((SCRIPTS.parents[1] / "Resources/Info.plist").read_bytes())
 VERSION = RELEASE_IDENTITY["CFBundleShortVersionString"]
@@ -120,6 +121,16 @@ def r4_artifact(package, args):
             and re.fullmatch(r"[a-f0-9]{40}", package["app"]["hostCDHash"]),
             "Fixed original Developer ID R4 package evidence differs from the requested source or DMG")
     return package["artifacts"][name]
+
+
+def validate_fresh_module_choices(modules, *, r4=False):
+    # The notebook is embedded in the Host, never a downloaded module package.
+    expected = {LYRICS, RIFTLET, NOTEBOOK} | ({SPACES} if r4 else set())
+    enabled = {LYRICS, NOTEBOOK} | ({SPACES} if r4 else set())
+    require(len(modules) == len(expected) and {entry["id"] for entry in modules} == expected,
+            "Unexpected first-run module choices")
+    require({entry["id"] for entry in modules if entry["enabled"]} == enabled,
+            "Incorrect initial enabled modules")
 
 
 class Smoke:
@@ -393,10 +404,7 @@ class Smoke:
         require((generation / "profile.version").read_bytes() == b"Nearpane P5.3\n", "Unexpected profile marker")
         config = self.read_json(generation / "Nearpane/host-configuration.json")
         modules = sorted(config["modules"], key=lambda value: value["id"])
-        expected = {LYRICS, RIFTLET, SPACES} if self.r4 else {LYRICS, RIFTLET}
-        require({entry["id"] for entry in modules} == expected and (not self.r4 or len(modules) == len(expected)),
-                "Unexpected first-run module choices")
-        require({entry["id"] for entry in modules if entry["enabled"]} == {LYRICS}, "Incorrect initial enabled modules")
+        validate_fresh_module_choices(modules, r4=self.r4)
         installed = generation / "Nearpane/Modules/Installed"
         require({path.name for path in installed.iterdir()} == {LYRICS}, "Unexpected first-run installed modules")
         receipt = self.read_json(installed / LYRICS / "install-receipt.json")

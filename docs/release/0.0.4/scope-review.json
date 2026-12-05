@@ -1,0 +1,69 @@
+{
+  "baseline": "dd7af8c80f0278f2daf4580b30a38e4019abd6d2",
+  "baselineAcceptanceSHA256": "cba0b1ee5831b8a27cb79c887a33101cd9fd19335f8246072b52fdd5f3850121",
+  "baselineEvidenceHashesVerified": true,
+  "baselineRelease": 118,
+  "candidateCI": 47552955427,
+  "changedRuntimePaths": [
+    "Resources/Info.plist",
+    "Resources/Nearpane.icns",
+    "Sources/NearpaneCore/HostSession.swift",
+    "Sources/NearpaneCore/OfficialModules.swift",
+    "Sources/NearpaneCore/PublicReleasePreset.swift",
+    "Sources/NearpaneHost/QuickNotesAcceptance.swift",
+    "Sources/NearpaneHost/SidebarDesktopAcceptance.swift",
+    "Sources/NearpaneHost/UnifiedWorkbenchAcceptance.swift",
+    "Sources/NearpaneUI/EmbeddedModules.swift",
+    "Sources/NearpaneUI/ModuleManagementView.swift",
+    "Sources/NearpaneUI/ModuleSwitchCoordinator.swift",
+    "Sources/NearpaneUI/NearpaneMenuBarIcon.swift",
+    "Sources/NearpaneUI/NotebookLibraryView.swift",
+    "Sources/NearpaneUI/NotebookTextEditor.swift",
+    "Sources/NearpaneUI/QuickNoteRecords.swift",
+    "Sources/NearpaneUI/QuickNotesCard.swift",
+    "Sources/NearpaneUI/QuickNotesVerification.swift",
+    "Sources/NearpaneUI/SettingsView.swift",
+    "Sources/NearpaneUI/SidebarDesktopVerification.swift",
+    "Sources/NearpaneUI/SidebarNotebook.swift"
+  ],
+  "cleanInstallCI": 47556563574,
+  "completeSourceTests": 1306,
+  "fullNativeCI": 47552955301,
+  "limitations": [
+    "No new live Apple Music or Edge/ChatGPT attachment run on build 120; those paths retain the previously accepted actual-use evidence and unchanged-domain source scope.",
+    "No new physical trackpad feel assessment; retain the prior explicit partial decision.",
+    "No new live automatic update cycle from 118 to 120; the exact signed 120 archive and original production update key preflight are newly verified.",
+    "The clean-install driver revision differs from the frozen binary only in the two installation test files. No personal notebook history is required for this user's rollout. A real existing-personal-profile 118-to-120 upgrade is not newly asserted."
+  ],
+  "moduleResources": {
+    "LyricTile.nearmodule": {
+      "payloadEntries": 12,
+      "resourceInventorySHA256": "9fcdf0b711238d9ddc59dfe85c7c79d55fbf8a14ba324a4b125baa4a8aba2ea1",
+      "scope": "Non-signature Contents/Resources; rebuilt native music adapter binary excluded; source lock unchanged",
+      "unchanged": true
+    },
+    "Riftlet.nearmodule": {
+      "payloadEntries": 14,
+      "resourceInventorySHA256": "d87fd59fdfe8a28c42cdf599ce976e3c73bfabf4522d833d273f775c94df9e0f",
+      "scope": "Non-signature Contents/Resources; rebuilt native music adapter binary excluded; source lock unchanged",
+      "unchanged": true
+    }
+  },
+  "nativeAcceptanceSource": "4c91e2df5d6d4ed093d33cdc979c90317e57139a",
+  "nativeAcceptanceTreeMatchesSignedSource": true,
+  "review": "The changed common lifecycle/module manager paths preserve the independent music and screenshot installation checks and add only an embedded notebook exception. The current full native workbench and desktop layout tests, Stable notebook integration tests, and exact signed DMG startup/restart exercise this change. Actual player/browser input, physical trackpad feel and accessibility permission recovery observations retain their original accepted scope and source; no new physical repetitions are asserted. The existing product-owner direction is changed-scope qualification, not repetitive unchanged-path validation.",
+  "schema": 1,
+  "sourceRevision": "b6b6054f0be781715710f5d4170b1260bc8878ad",
+  "sourceTestSuites": 207,
+  "unchangedDomainSourcePaths": [
+    "Products/LyricTile/",
+    "Engine/",
+    "Dependencies/",
+    "Sources/NearpaneTray/",
+    "Sources/NearpaneVoice/",
+    "Sources/NearpaneOrdinaryWindowController/",
+    "Sources/NearpaneDesktopReader/"
+  ],
+  "unchangedUpdaterSourceAndChannel": true,
+  "websiteCI": 47552955371
+}

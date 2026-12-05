@@ -8,13 +8,13 @@ import SwiftUI
     init(finished: @escaping () -> Void = {}) { self.finished = finished }
     func start() throws {}
     func stop() { finished() }
-    func suspend() { finished() }
+    func suspend() {}
     func resume() throws {}
     func perform(_ action: ModuleAction) throws {}
     func snapshot() throws -> ModuleProjection { .init(message: "") }
 }
 
-/// The active profile owns the note, calculation draft, tasks and explicitly looked-up vocabulary.
+/// The active profile owns one continuous notebook, its calculation draft and vocabulary.
 @MainActor @Observable final class SidebarNotebook {
     struct Entry: Codable, Identifiable, Equatable {
         var id = UUID()
@@ -39,54 +39,49 @@ import SwiftUI
     private let file: URL
     private let recoveryFile: URL
     private let legacyFile: URL
+    private let journalFile: URL
+    private let migrateOnLoad: Bool
     private var pendingLegacyBackup: Data?
+    private var hasUnpersistedBlocks = false
     private var recoverableContents: Contents?
+    private var blockLocations: [UUID: (day: Int, block: Int)] = [:]
+    private var undatedBlockLocations: [UUID: Int] = [:]
+    private var blockRecords: [UUID: Record] = [:]
     private(set) var contents = Contents()
     private(set) var issue: String?
     private(set) var readable = true
     private(set) var hasUnsavedChanges = false
     private(set) var recoveryAvailable = false
-    /// A presentation choice for the current session, never a property of the
-    /// saved document. Existing tasks must not open the board on launch.
-    private(set) var isTaskListExpanded = false
-    /// Explicit board work in this runtime only; restored notes are not activity.
+    // Actual interaction starts the current board session. Merely loading the
+    // continuous notebook, its always-present writing block, hover or focus
+    // does not. Presentation changes do not terminate an ongoing read/edit.
     private(set) var isUsingBoard = false
     func markBoardInUse() {
-        // The outer tap callback may run after an explicit End/Close action.
-        // An empty, closed board must not reactivate that completed session.
-        guard activeRecord != nil || isTaskListExpanded || hasUnsavedChanges else { return }
+        guard readable else { return }
         isUsingBoard = true
     }
     func finishBoardUse() { isUsingBoard = false }
-    func finishBoardUseIfIdle() {
-        if activeRecord == nil, !isTaskListExpanded { finishBoardUse() }
-    }
-
-    func setTaskListExpanded(_ expanded: Bool) {
-        isTaskListExpanded = expanded
-        if expanded { markBoardInUse() }
-        else { finishBoardUseIfIdle() }
-    }
-
-    func toggleTaskList() {
-        setTaskListExpanded(!isTaskListExpanded)
-    }
-
-    init(directory: URL) {
+    init(directory: URL, migrateOnLoad: Bool = true) {
+        self.migrateOnLoad = migrateOnLoad
         file = directory.appendingPathComponent("sidebar-notebook.json")
         recoveryFile = directory.appendingPathComponent("sidebar-notebook.recovery.json")
         legacyFile = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
+        journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
         do {
             let data = try Data(contentsOf: file)
             let decoder = JSONDecoder()
             decoder.userInfo[.notebookMigrationDate] =
                 (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]) as? Date ?? Date()
+            // A v1 backup carries the only trustworthy signal that some v2 timestamps
+            // were generated from a file-level migration date rather than item history.
+            decoder.userInfo[.notebookLegacyBackup] = try? Data(contentsOf: legacyFile)
             contents = try decoder.decode(Contents.self, from: data)
             try contents.validate()
+            replayJournalIfNeeded()
             if contents.migratedFromLegacy {
                 pendingLegacyBackup = data
-                hasUnsavedChanges = true
-                _ = retrySave()
+                hasUnsavedChanges = migrateOnLoad
+                if migrateOnLoad { _ = retrySave() }
             }
         } catch let error as NotebookStorageError {
             readable = false
@@ -95,9 +90,10 @@ import SwiftUI
             findRecoveryCopy()
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // A missing primary beside an existing recovery copy is not a new notebook.
-            if FileManager.default.fileExists(atPath: recoveryFile.path) {
+            if FileManager.default.fileExists(atPath: recoveryFile.path) ||
+                FileManager.default.fileExists(atPath: journalFile.path) {
                 readable = false
-                issue = "记录文件暂时不可用。恢复副本和原有资料均已保留。"
+                issue = "记录文件暂时不可用。恢复副本和增量写入记录均已保留。"
                 findRecoveryCopy()
             }
         } catch {
@@ -105,6 +101,53 @@ import SwiftUI
             issue = "暂时无法打开已保存的工具资料。原文件已保留。"
             findRecoveryCopy()
         }
+        rebuildBlockIndex()
+    }
+
+    func cachedRecord(_ id: UUID) -> Record? { blockRecords[id] }
+
+    @discardableResult func ensureWritingPlaceholder() -> UUID? {
+        guard readable else { return nil }
+        let now = Date()
+        let today = Self.localDayKey(for: now)
+        if let last = contents.days.last(where: {
+            $0.dateKey == today && $0.timeZoneIdentifier == TimeZone.current.identifier
+        })?.blocks.last, last.kind == .note { return last.id }
+        let item = Record(body: "", createdAt: now, updatedAt: now)
+        contents.appendForSidebar(item, at: now)
+        rebuildBlockIndex()
+        // An empty placeholder is editor state, not user content. Do not write
+        // it or migrate a legacy file merely because the panel calculated layout.
+        hasUnpersistedBlocks = true
+        return item.id
+    }
+
+    /// Panel geometry may instantiate the lazy notebook while the module is
+    /// disabled. Disk migration is committed only when the user actually opens it.
+    @discardableResult func activate() -> Bool {
+        guard readable else { return false }
+        guard contents.migratedFromLegacy || pendingLegacyBackup != nil else { return true }
+        hasUnsavedChanges = true
+        return retrySave()
+    }
+
+    func rebuildBlockIndex() {
+        var locations: [UUID: (day: Int, block: Int)] = [:]
+        var undatedLocations: [UUID: Int] = [:]
+        var records: [UUID: Record] = [:]
+        for (dayIndex, day) in contents.days.enumerated() {
+            for (blockIndex, block) in day.blocks.enumerated() {
+                locations[block.id] = (dayIndex, blockIndex)
+                records[block.id] = block
+            }
+        }
+        for (index, block) in contents.undatedBlocks.enumerated() {
+            undatedLocations[block.id] = index
+            records[block.id] = block
+        }
+        blockLocations = locations
+        undatedBlockLocations = undatedLocations
+        blockRecords = records
     }
 
     func words(matching query: String) -> [Word] {
@@ -153,8 +196,57 @@ import SwiftUI
         catch { issue = "无法保存这次更改：" + error.localizedDescription; return false }
         // Keep the user's text visible if a disk write fails; retry never needs retyping.
         contents = next
+        rebuildBlockIndex()
         hasUnsavedChanges = true
         return retrySave()
+    }
+
+    /// Text edits are appended as small, synchronised write-ahead records. The
+    /// full document is compacted on structural changes, startup replay, or size limit.
+    @discardableResult func journalUpdateRecord(_ id: UUID, body: String) -> Bool {
+        guard readable else { return false }
+        guard var current = blockRecords[id] else { return false }
+        guard current.body != body else { return !hasUnsavedChanges || retrySave() }
+        let updatedAt = Date()
+        // Mutate the unique document storage directly. No flattening, full-document
+        // copy, or whole-history validation is performed for an ordinary keystroke.
+        if let location = blockLocations[id] {
+            guard contents.days.indices.contains(location.day),
+                  contents.days[location.day].blocks.indices.contains(location.block),
+                  contents.days[location.day].blocks[location.block].id == id else { return false }
+            contents.days[location.day].blocks[location.block].body = body
+            contents.days[location.day].blocks[location.block].updatedAt = updatedAt
+        } else if let index = undatedBlockLocations[id], contents.undatedBlocks.indices.contains(index),
+                  contents.undatedBlocks[index].id == id {
+            contents.undatedBlocks[index].body = body
+            contents.undatedBlocks[index].updatedAt = updatedAt
+        } else {
+            return false
+        }
+        current.body = body
+        current.updatedAt = updatedAt
+        blockRecords[id] = current
+
+        // If the edited block is still an in-memory placeholder or the legacy
+        // schema has not been committed, write a complete snapshot only after
+        // updating memory. A failed save must never discard the latest text.
+        if pendingLegacyBackup != nil || hasUnsavedChanges || hasUnpersistedBlocks {
+            hasUnsavedChanges = true
+            return retrySave()
+        }
+        do {
+            try appendJournalEntry(.init(blockID: id, body: body, updatedAt: updatedAt))
+            hasUnsavedChanges = false // the write-ahead journal has been synchronised
+            issue = nil
+            let attributes = try? FileManager.default.attributesOfItem(atPath: journalFile.path)
+            let size = (attributes?[.size] as? NSNumber)?.intValue ?? 0
+            if size >= 1_048_576 { return retrySave() }
+            return true
+        } catch {
+            hasUnsavedChanges = true
+            issue = "增量保存失败：" + error.localizedDescription
+            return false
+        }
     }
 
     @discardableResult func retrySave() -> Bool {
@@ -179,12 +271,16 @@ import SwiftUI
             }
             let data = try JSONEncoder().encode(contents)
             try writeDocument(data, to: file)
+            hasUnpersistedBlocks = false
             hasUnsavedChanges = false
             contents.migratedFromLegacy = false
             issue = nil
-            // This mirror contains the latest committed document, including the last keystroke.
-            do { try writeDocument(data, to: recoveryFile) }
-            catch { issue = "记录已保存，但恢复副本暂时无法更新。" }
+            // Keep the journal until both snapshots are durable. An interrupted
+            // compaction must not regress the older recovery mirror.
+            do {
+                try writeDocument(data, to: recoveryFile)
+                try? FileManager.default.removeItem(at: journalFile)
+            } catch { issue = "记录已保存，但恢复副本暂时无法更新。" }
             return true
         } catch { issue = "保存失败：" + error.localizedDescription; return false }
     }
@@ -200,7 +296,10 @@ import SwiftUI
             }
             let data = try JSONEncoder().encode(recovered)
             try writeDocument(data, to: file)
+            try writeDocument(data, to: recoveryFile)
+            try? FileManager.default.removeItem(at: journalFile)
             contents = recovered
+            rebuildBlockIndex()
             readable = true
             hasUnsavedChanges = false
             recoveryAvailable = false
@@ -212,10 +311,69 @@ import SwiftUI
 
     private func findRecoveryCopy() {
         guard let data = try? Data(contentsOf: recoveryFile),
-              let recovered = try? JSONDecoder().decode(Contents.self, from: data),
-              (try? recovered.validate()) != nil else { return }
+              var recovered = try? JSONDecoder().decode(Contents.self, from: data) else { return }
+        _ = applyJournal(to: &recovered)
+        guard (try? recovered.validate()) != nil else { return }
         recoverableContents = recovered
         recoveryAvailable = true
+    }
+
+    private struct JournalEntry: Codable {
+        let blockID: UUID
+        let body: String
+        let updatedAt: Date
+    }
+
+    private func appendJournalEntry(_ entry: JournalEntry) throws {
+        try FileManager.default.createDirectory(at: journalFile.deletingLastPathComponent(),
+            withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        if !FileManager.default.fileExists(atPath: journalFile.path) {
+            guard FileManager.default.createFile(atPath: journalFile.path, contents: nil,
+                attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
+        }
+        var data = try JSONEncoder().encode(entry)
+        data.append(0x0A)
+        let handle = try FileHandle(forWritingTo: journalFile)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: data)
+        try handle.synchronize()
+    }
+
+    @discardableResult private func applyJournal(to target: inout Contents) -> Bool {
+        guard let data = try? Data(contentsOf: journalFile), !data.isEmpty else { return false }
+        var applied = false
+        var invalidLine = false
+        for line in data.split(separator: 0x0A) where !line.isEmpty {
+            guard let entry = try? JSONDecoder().decode(JournalEntry.self, from: Data(line)) else {
+                invalidLine = true
+                continue
+            }
+            if target.applyJournalUpdate(id: entry.blockID, body: entry.body, updatedAt: entry.updatedAt) {
+                applied = true
+            }
+        }
+        if invalidLine {
+            let preserved = journalFile.deletingLastPathComponent()
+                .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
+            try? data.write(to: preserved, options: .withoutOverwriting)
+        }
+        return applied
+    }
+
+    private func replayJournalIfNeeded() {
+        var replayed = contents
+        guard applyJournal(to: &replayed) else { return }
+        do {
+            try replayed.validate()
+            contents = replayed
+            rebuildBlockIndex()
+            hasUnsavedChanges = true
+            _ = retrySave()
+        } catch {
+            issue = "增量写入记录无法合并：" + error.localizedDescription
+            hasUnsavedChanges = true
+        }
     }
 
     private func writeDocument(_ data: Data, to destination: URL) throws {

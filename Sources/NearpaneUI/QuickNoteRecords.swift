@@ -2,6 +2,7 @@ import Foundation
 
 extension CodingUserInfoKey {
     static let notebookMigrationDate = CodingUserInfoKey(rawValue: "nearpane.notebook.migrationDate")!
+    static let notebookLegacyBackup = CodingUserInfoKey(rawValue: "nearpane.notebook.legacyBackup")!
 }
 
 enum NotebookStorageError: LocalizedError {
@@ -11,9 +12,9 @@ enum NotebookStorageError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unsupportedVersion:
-            "这些记录由更新版本的 Nearpane 保存。请更新应用后打开；原有资料未被修改。"
+            "这些资料由更新版本的 Nearpane 保存。请更新应用后打开；原有资料未被修改。"
         case .invalidContents:
-            "记录资料不完整，原文件已保留。"
+            "记事本资料不完整，原文件已保留。"
         }
     }
 }
@@ -23,17 +24,23 @@ extension SidebarNotebook {
 
     enum Filter: String, CaseIterable {
         case all, notes, unfinished, completed
-
         var title: String {
             switch self {
-            case .all: "全部记录"
-            case .notes: "普通记录"
+            case .all: "全部内容"
+            case .notes: "文字"
             case .unfinished: "未完成"
             case .completed: "已完成"
             }
         }
     }
 
+    enum DateOrigin: String, Codable {
+        case captured
+        case inferredFromTimestamp
+        case unknownLegacyDate
+    }
+
+    /// A block is an internal editing unit in one notebook, never a user-facing note.
     struct Record: Codable, Identifiable, Equatable {
         var id = UUID()
         var body: String
@@ -42,36 +49,102 @@ extension SidebarNotebook {
         var updatedAt = Date()
         var isCompleted = false
         var completedAt: Date?
+        var dateOrigin: DateOrigin = .captured
+        /// Immutable local calendar placement captured at write time.
+        var localDayKey: String?
+        var timeZoneIdentifier: String?
 
         var isEmpty: Bool { body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        var preview: String {
-            body.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        var preview: String { body.split(whereSeparator: \.isNewline).first.map(String.init) ?? "" }
+
+        init(id: UUID = UUID(), body: String, kind: RecordKind = .note,
+             createdAt: Date = Date(), updatedAt: Date? = nil, isCompleted: Bool = false,
+             completedAt: Date? = nil, dateOrigin: DateOrigin = .captured,
+             localDayKey: String? = nil, timeZoneIdentifier: String? = nil) {
+            self.id = id
+            self.body = body
+            self.kind = kind
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt ?? createdAt
+            self.isCompleted = isCompleted
+            self.completedAt = completedAt
+            self.dateOrigin = dateOrigin
+            self.localDayKey = localDayKey
+            self.timeZoneIdentifier = timeZoneIdentifier
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case id, body, kind, createdAt, updatedAt, isCompleted, completedAt
+            case dateOrigin, localDayKey, timeZoneIdentifier
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(UUID.self, forKey: .id)
+            body = try c.decode(String.self, forKey: .body)
+            kind = try c.decodeIfPresent(RecordKind.self, forKey: .kind) ?? .note
+            createdAt = try c.decode(Date.self, forKey: .createdAt)
+            updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
+            isCompleted = try c.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
+            completedAt = try c.decodeIfPresent(Date.self, forKey: .completedAt)
+            dateOrigin = try c.decodeIfPresent(DateOrigin.self, forKey: .dateOrigin) ?? .captured
+            localDayKey = try c.decodeIfPresent(String.self, forKey: .localDayKey)
+            timeZoneIdentifier = try c.decodeIfPresent(String.self, forKey: .timeZoneIdentifier)
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(id, forKey: .id)
+            try c.encode(body, forKey: .body)
+            try c.encode(kind, forKey: .kind)
+            try c.encode(createdAt, forKey: .createdAt)
+            try c.encode(updatedAt, forKey: .updatedAt)
+            try c.encode(isCompleted, forKey: .isCompleted)
+            try c.encodeIfPresent(completedAt, forKey: .completedAt)
+            try c.encode(dateOrigin, forKey: .dateOrigin)
+            try c.encodeIfPresent(localDayKey, forKey: .localDayKey)
+            try c.encodeIfPresent(timeZoneIdentifier, forKey: .timeZoneIdentifier)
         }
     }
 
-    /// One source of truth for the existing notebook domain. Legacy accessors adapt callers,
-    /// while the file stores each record only once. Words and calculation retain their APIs.
+    struct Day: Codable, Identifiable, Equatable {
+        var id: String { dateKey + "@" + timeZoneIdentifier }
+        var dateKey: String
+        var timeZoneIdentifier: String
+        var firstEntryAt: Date
+        var blocks: [Record]
+    }
+
+    /// Schema 3 stores one notebook identity, date sections and ordered content blocks.
+    /// The flattened records API below exists only as a source-compatibility adapter
+    /// for older internal callers and acceptance fixtures; it is not persisted.
     struct Contents: Codable, Equatable {
-        var records: [Record] = []
-        var activeRecordID: UUID?
+        var notebookID = UUID()
+        var days: [Day] = []
+        var undatedBlocks: [Record] = []
         var calculation = ""
         var words: [Word] = []
         var migratedFromLegacy = false
 
+        var records: [Record] {
+            get { undatedBlocks + days.flatMap(\.blocks) }
+            set { replaceBlocks(newValue) }
+        }
+
+        var activeRecordID: UUID? {
+            get { days.last?.blocks.last(where: { $0.kind == .note })?.id ?? undatedBlocks.last(where: { $0.kind == .note })?.id }
+            set { /* Active editor identity is presentation state, not document structure. */ }
+        }
+
         init() {}
 
         var memo: String {
-            get { records.first(where: { $0.id == activeRecordID && $0.kind == .note })?.body ?? "" }
+            get { days.last?.blocks.last(where: { $0.kind == .note })?.body ?? undatedBlocks.last(where: { $0.kind == .note })?.body ?? "" }
             set {
-                let now = Date()
-                if let index = records.firstIndex(where: { $0.id == activeRecordID && $0.kind == .note }) {
-                    guard records[index].body != newValue else { return }
-                    records[index].body = newValue
-                    records[index].updatedAt = now
+                if let id = activeRecordID, let index = locate(id) {
+                    update(index, body: newValue)
                 } else if !newValue.isEmpty {
-                    let record = Record(body: newValue, createdAt: now, updatedAt: now)
-                    records.append(record)
-                    activeRecordID = record.id
+                    append(Record(body: newValue), at: Date())
                 }
             }
         }
@@ -79,59 +152,88 @@ extension SidebarNotebook {
         var tasks: [Entry] {
             get { records.filter { $0.kind == .task }.map { Entry(id: $0.id, title: $0.body, done: $0.isCompleted) } }
             set {
-                let now = Date()
+                let retained = records.filter { $0.kind != .task }
                 let old = Dictionary(uniqueKeysWithValues: records.filter { $0.kind == .task }.map { ($0.id, $0) })
-                let tasks = newValue.map { item -> Record in
-                    var record = old[item.id] ?? Record(id: item.id, body: item.title, kind: .task,
-                                                        createdAt: now, updatedAt: now)
-                    if record.body != item.title || record.isCompleted != item.done {
-                        record.updatedAt = now
-                    }
-                    record.body = item.title
-                    if record.isCompleted != item.done {
-                        record.completedAt = item.done ? now : nil
-                    }
-                    record.isCompleted = item.done
-                    return record
+                let now = Date()
+                let replacements = newValue.map { item -> Record in
+                    var value = old[item.id] ?? Record(id: item.id, body: item.title, kind: .task,
+                                                       createdAt: now, updatedAt: now)
+                    value.body = item.title
+                    value.isCompleted = item.done
+                    value.completedAt = item.done ? (value.completedAt ?? now) : nil
+                    return value
                 }
-                records.removeAll { $0.kind == .task }
-                records.append(contentsOf: tasks)
+                replaceBlocks(retained + replacements)
             }
         }
 
         private enum CodingKeys: String, CodingKey {
-            case schemaVersion, records, activeRecordID, calculation, words, memo, tasks
+            case schemaVersion, notebookID, days, undatedBlocks, calculation, words
+            case records, activeRecordID, memo, tasks
         }
 
         init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let version = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
-            guard version == 1 || version == 2 else { throw NotebookStorageError.unsupportedVersion(version) }
-            calculation = try container.decode(String.self, forKey: .calculation)
-            words = try container.decode([Word].self, forKey: .words)
-            if version == 2 {
-                records = try container.decode([Record].self, forKey: .records)
-                activeRecordID = try container.decodeIfPresent(UUID.self, forKey: .activeRecordID)
-            } else {
-                // Old records had no per-item dates. Their source file's modification date
-                // is the migration baseline, not a claim about their original creation time.
-                let migratedAt = decoder.userInfo[.notebookMigrationDate] as? Date ?? Date()
-                let memo = try container.decode(String.self, forKey: .memo)
-                let tasks = try container.decode([Entry].self, forKey: .tasks)
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let version = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+            guard (1...3).contains(version) else { throw NotebookStorageError.unsupportedVersion(version) }
+            calculation = try c.decode(String.self, forKey: .calculation)
+            words = try c.decode([Word].self, forKey: .words)
+
+            if version == 3 {
+                notebookID = try c.decode(UUID.self, forKey: .notebookID)
+                days = try c.decode([Day].self, forKey: .days)
+                undatedBlocks = try c.decode([Record].self, forKey: .undatedBlocks)
+            } else if version == 1 {
+                // V1 stored one memo and an ordered task array without per-item timestamps.
+                // File modification time is not promoted into a fabricated historical date.
+                let migrationDate = decoder.userInfo[.notebookMigrationDate] as? Date ?? Date()
+                let memo = try c.decode(String.self, forKey: .memo)
+                let tasks = try c.decode([Entry].self, forKey: .tasks)
                 if !memo.isEmpty {
-                    let record = Record(body: memo, createdAt: migratedAt, updatedAt: migratedAt)
-                    records.append(record)
-                    activeRecordID = record.id
+                    undatedBlocks.append(Record(body: memo, createdAt: migrationDate,
+                        updatedAt: migrationDate, dateOrigin: .unknownLegacyDate))
                 }
-                var used = Set(records.map(\.id))
+                var used = Set(undatedBlocks.map(\.id))
                 for task in tasks {
-                    // Malformed legacy duplicates still retain every body. Preserve every
-                    // original unique task ID; only a collision receives a fresh identity.
                     let id = used.insert(task.id).inserted ? task.id : UUID()
                     used.insert(id)
-                    records.append(Record(id: id, body: task.title, kind: .task,
-                                          createdAt: migratedAt, updatedAt: migratedAt,
-                                          isCompleted: task.done, completedAt: task.done ? migratedAt : nil))
+                    undatedBlocks.append(Record(id: id, body: task.title, kind: .task,
+                        createdAt: migrationDate, updatedAt: migrationDate,
+                        isCompleted: task.done, completedAt: task.done ? migrationDate : nil,
+                        dateOrigin: .unknownLegacyDate))
+                }
+                migratedFromLegacy = true
+            } else {
+                let legacy = try c.decode([Record].self, forKey: .records)
+                let backup = decoder.userInfo[.notebookLegacyBackup] as? Data
+                let legacyMetadata = Self.legacyMetadata(backup)
+                var usedUnknown = Set<UUID>()
+                var blocks = legacy.enumerated().map { index, original -> (Int, Record) in
+                    var item = original
+                    let matchesBackupTask = legacyMetadata.taskIDs.contains(item.id)
+                    let matchesBackupMemo = item.kind == .note && item.body == legacyMetadata.memo
+                    if matchesBackupTask || matchesBackupMemo {
+                        item.dateOrigin = .unknownLegacyDate
+                        usedUnknown.insert(item.id)
+                    } else {
+                        item.dateOrigin = .inferredFromTimestamp
+                    }
+                    return (index, item)
+                }
+                blocks.sort {
+                    if $0.1.dateOrigin == .unknownLegacyDate || $1.1.dateOrigin == .unknownLegacyDate {
+                        if $0.1.dateOrigin != $1.1.dateOrigin { return $0.1.dateOrigin == .unknownLegacyDate }
+                        return $0.0 < $1.0
+                    }
+                    if $0.1.createdAt != $1.1.createdAt { return $0.1.createdAt < $1.1.createdAt }
+                    return $0.0 < $1.0
+                }
+                for (_, item) in blocks {
+                    if item.dateOrigin == .unknownLegacyDate {
+                        undatedBlocks.append(item)
+                    } else {
+                        append(item, at: item.createdAt, origin: .inferredFromTimestamp)
+                    }
                 }
                 migratedFromLegacy = true
             }
@@ -139,148 +241,323 @@ extension SidebarNotebook {
         }
 
         func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(2, forKey: .schemaVersion)
-            try container.encode(records, forKey: .records)
-            try container.encodeIfPresent(activeRecordID, forKey: .activeRecordID)
-            try container.encode(calculation, forKey: .calculation)
-            try container.encode(words, forKey: .words)
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(3, forKey: .schemaVersion)
+            try c.encode(notebookID, forKey: .notebookID)
+            try c.encode(days, forKey: .days)
+            try c.encode(undatedBlocks, forKey: .undatedBlocks)
+            try c.encode(calculation, forKey: .calculation)
+            try c.encode(words, forKey: .words)
+        }
+
+        private struct LegacyMetadata {
+            var memo = ""
+            var taskIDs: Set<UUID> = []
+        }
+
+        private static func legacyMetadata(_ data: Data?) -> LegacyMetadata {
+            guard let data,
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return .init() }
+            var result = LegacyMetadata()
+            result.memo = object["memo"] as? String ?? ""
+            if let tasks = object["tasks"] as? [[String: Any]] {
+                result.taskIDs = Set(tasks.compactMap { ($0["id"] as? String).flatMap(UUID.init(uuidString:)) })
+            }
+            return result
+        }
+
+        private mutating func append(_ item: Record, at instant: Date, origin: DateOrigin = .captured) {
+            var value = item
+            value.dateOrigin = origin
+            let currentZone = TimeZone.current
+            let zone = value.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? currentZone
+            let key = value.localDayKey ?? Self.dayKey(for: instant, timeZone: zone)
+            value.localDayKey = key
+            value.timeZoneIdentifier = zone.identifier
+            if let index = days.firstIndex(where: { $0.dateKey == key && $0.timeZoneIdentifier == zone.identifier }) {
+                days[index].blocks.append(value)
+                if instant < days[index].firstEntryAt { days[index].firstEntryAt = instant }
+            } else {
+                days.append(Day(dateKey: key, timeZoneIdentifier: zone.identifier,
+                                firstEntryAt: instant, blocks: [value]))
+            }
+            days.sort { $0.firstEntryAt < $1.firstEntryAt }
+        }
+
+        private mutating func replaceBlocks(_ values: [Record]) {
+            days = []
+            undatedBlocks = []
+            for value in values {
+                if value.dateOrigin == .unknownLegacyDate {
+                    undatedBlocks.append(value)
+                } else {
+                    append(value, at: value.createdAt, origin: value.dateOrigin)
+                }
+            }
+        }
+
+        private func locate(_ id: UUID) -> (day: Int, block: Int)? {
+            for day in days.indices {
+                if let block = days[day].blocks.firstIndex(where: { $0.id == id }) { return (day, block) }
+            }
+            return nil
+        }
+
+        private mutating func update(_ index: (day: Int, block: Int), body: String) {
+            days[index.day].blocks[index.block].body = body
+            days[index.day].blocks[index.block].updatedAt = Date()
+        }
+
+        mutating func applyJournalUpdate(id: UUID, body: String, updatedAt: Date) -> Bool {
+            if let location = locate(id) {
+                guard updatedAt > days[location.day].blocks[location.block].updatedAt else { return false }
+                days[location.day].blocks[location.block].body = body
+                days[location.day].blocks[location.block].updatedAt = updatedAt
+                return true
+            }
+            if let index = undatedBlocks.firstIndex(where: { $0.id == id }) {
+                guard updatedAt > undatedBlocks[index].updatedAt else { return false }
+                undatedBlocks[index].body = body
+                undatedBlocks[index].updatedAt = updatedAt
+                return true
+            }
+            return false
+        }
+
+        private static func dayKey(for date: Date, timeZone: TimeZone) -> String {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            let c = calendar.dateComponents([.year, .month, .day], from: date)
+            return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
         }
 
         func validate() throws {
-            guard Set(records.map(\.id)).count == records.count,
-                  activeRecordID == nil || records.contains(where: { $0.id == activeRecordID && $0.kind == .note }),
-                  records.allSatisfy({ record in
-                      record.createdAt.timeIntervalSinceReferenceDate.isFinite &&
-                      record.updatedAt.timeIntervalSinceReferenceDate.isFinite &&
-                      (record.completedAt?.timeIntervalSinceReferenceDate.isFinite ?? true) &&
-                      (record.kind == .task || (!record.isCompleted && record.completedAt == nil)) &&
-                      (record.isCompleted == (record.completedAt != nil))
+            let all = records
+            guard Set(all.map(\.id)).count == all.count,
+                  days.allSatisfy({ day in
+                      day.dateKey.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil &&
+                      TimeZone(identifier: day.timeZoneIdentifier) != nil &&
+                      day.firstEntryAt.timeIntervalSinceReferenceDate.isFinite &&
+                      !day.blocks.isEmpty && day.blocks.allSatisfy({ $0.dateOrigin != .unknownLegacyDate })
+                  }),
+                  Set(days.map { $0.dateKey + "@" + $0.timeZoneIdentifier }).count == days.count,
+                  days.map(\.firstEntryAt) == days.map(\.firstEntryAt).sorted(),
+                  days.allSatisfy({ day in
+                      TimeZone(identifier: day.timeZoneIdentifier) != nil &&
+                      day.blocks.allSatisfy({
+                          $0.localDayKey == day.dateKey &&
+                          TimeZone(identifier: $0.timeZoneIdentifier ?? day.timeZoneIdentifier) != nil
+                      })
+                  }),
+                  undatedBlocks.allSatisfy({ $0.dateOrigin == .unknownLegacyDate && $0.localDayKey == nil }),
+                  all.allSatisfy({ item in
+                      item.createdAt.timeIntervalSinceReferenceDate.isFinite &&
+                      item.updatedAt.timeIntervalSinceReferenceDate.isFinite &&
+                      (item.completedAt?.timeIntervalSinceReferenceDate.isFinite ?? true) &&
+                      (item.kind == .task || (!item.isCompleted && item.completedAt == nil)) &&
+                      (item.isCompleted == (item.completedAt != nil))
                   }) else { throw NotebookStorageError.invalidContents }
         }
     }
 
+    var days: [Day] { contents.days }
     var records: [Record] { contents.records }
     var activeRecordID: UUID? { contents.activeRecordID }
-    var activeRecord: Record? { contents.records.first { $0.id == contents.activeRecordID && $0.kind == .note } }
+    var activeRecord: Record? { activeRecordID.flatMap(record) }
     var unfinishedTasks: [Record] { contents.records.filter { $0.kind == .task && !$0.isCompleted } }
 
-    func record(_ id: UUID) -> Record? { contents.records.first { $0.id == id } }
+    func record(_ id: UUID) -> Record? { cachedRecord(id) }
 
     func records(matching query: String = "", filter: Filter = .all) -> [Record] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return contents.records.filter { record in
-            guard !record.isEmpty, term.isEmpty || record.body.localizedStandardContains(term) else { return false }
+        return contents.records.filter { item in
+            guard !item.isEmpty, term.isEmpty || item.body.localizedStandardContains(term) else { return false }
             switch filter {
             case .all: return true
-            case .notes: return record.kind == .note
-            case .unfinished: return record.kind == .task && !record.isCompleted
-            case .completed: return record.kind == .task && record.isCompleted
+            case .notes: return item.kind == .note
+            case .unfinished: return item.kind == .task && !item.isCompleted
+            case .completed: return item.kind == .task && item.isCompleted
             }
-        }.sorted {
-            if $0.updatedAt != $1.updatedAt { return $0.updatedAt > $1.updatedAt }
-            if $0.createdAt != $1.createdAt { return $0.createdAt > $1.createdAt }
-            return $0.id.uuidString < $1.id.uuidString
         }
     }
 
-    /// Returning the existing empty draft makes accidental double clicks idempotent.
-    @discardableResult func beginNote() -> UUID? {
+    /// Creates an internal editable paragraph at the current local calendar date.
+    @discardableResult func ensureCurrentWritingBlock() -> UUID? {
+        ensureWritingPlaceholder()
+    }
+
+    @discardableResult func appendTextBlock() -> UUID? {
         guard readable else { return nil }
-        if let current = activeRecord, current.isEmpty { return current.id }
-        let now = Date()
-        let record = Record(body: "", createdAt: now, updatedAt: now)
-        edit { contents in
-            contents.records.append(record)
-            contents.activeRecordID = record.id
-        }
-        return record.id
+        let now = Date(), item = Record(body: "", createdAt: now, updatedAt: now)
+        guard edit({ $0.appendForSidebar(item, at: now) }) else { return nil }
+        return item.id
     }
 
-    @discardableResult func updateActiveBody(_ body: String) -> Bool {
-        guard readable else { return false }
-        if let id = activeRecordID { return updateRecord(id, body: body) }
-        guard !body.isEmpty else { return true }
-        let now = Date(), id = UUID()
-        return edit { contents in
-            contents.records.append(Record(id: id, body: body, createdAt: now, updatedAt: now))
-            contents.activeRecordID = id
-        }
+    @discardableResult func appendTaskBlock(body: String = "") -> UUID? {
+        guard readable else { return nil }
+        let now = Date(), item = Record(body: body, kind: .task, createdAt: now, updatedAt: now)
+        guard edit({ $0.appendForSidebar(item, at: now) }) else { return nil }
+        return item.id
     }
+
+    static func localDayKey(for date: Date, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// When a sidebar editor remains open through midnight, split only newly
+    /// appended text into today's block. The prior day's body and timestamp stay fixed.
+    @discardableResult func updateSidebarBody(_ id: UUID, body: String) -> Bool {
+        guard let existing = record(id) else { return false }
+        let today = Self.localDayKey(for: Date())
+        let currentZone = TimeZone.current.identifier
+        guard existing.localDayKey != today || existing.timeZoneIdentifier != currentZone,
+              body.hasPrefix(existing.body), body.count > existing.body.count else {
+            return updateRecord(id, body: body)
+        }
+        let appendedText = String(body.dropFirst(existing.body.count))
+        guard let todayBlockID = ensureCurrentWritingBlock() else { return false }
+        let currentTodayText = record(todayBlockID)?.body ?? ""
+        return updateRecord(todayBlockID, body: currentTodayText + appendedText)
+    }
+
+    private static func currentDayKey() -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let c = calendar.dateComponents([.year, .month, .day], from: Date())
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    // Kept only for older internal acceptance harnesses; the live board uses the timeline APIs.
+    @discardableResult func beginNote() -> UUID? { ensureCurrentWritingBlock() }
+    @discardableResult func updateActiveBody(_ body: String) -> Bool {
+        guard let id = activeRecordID else { return body.isEmpty }
+        return updateRecord(id, body: body)
+    }
+    @discardableResult func endNote() -> Bool { readable }
+    @discardableResult func focusRecord(_ id: UUID) -> Bool { record(id) != nil }
 
     @discardableResult func updateRecord(_ id: UUID, body: String) -> Bool {
-        guard let record = record(id) else { return false }
-        guard record.body != body else { return !hasUnsavedChanges || retrySave() }
-        return edit { contents in
-            guard let index = contents.records.firstIndex(where: { $0.id == id }) else { return }
-            contents.records[index].body = body
-            contents.records[index].updatedAt = Date()
-        }
+        guard record(id) != nil else { return false }
+        return journalUpdateRecord(id, body: body)
     }
 
-    @discardableResult func endNote() -> Bool {
-        defer { finishBoardUseIfIdle() }
-        guard let active = activeRecord else { return readable }
-        return edit { contents in
-            if active.isEmpty { contents.records.removeAll { $0.id == active.id } }
-            contents.activeRecordID = nil
-        }
-    }
-
-    @discardableResult func focusRecord(_ id: UUID) -> Bool {
-        guard record(id)?.kind == .note else { return false }
-        return edit { contents in
-            if let old = activeRecord, old.id != id, old.isEmpty {
-                contents.records.removeAll { $0.id == old.id }
-            }
-            contents.activeRecordID = id
-        }
-    }
-
-    /// An empty task is a durable draft, so typing never depends on pressing Return.
-    @discardableResult func createTask(body: String) -> UUID? {
-        guard readable else { return nil }
-        if body.isEmpty, let blank = unfinishedTasks.first(where: \.isEmpty) { return blank.id }
-        let now = Date(), id = UUID()
-        edit { $0.records.append(Record(id: id, body: body, kind: .task, createdAt: now, updatedAt: now)) }
-        return id
-    }
+    @discardableResult func createTask(body: String) -> UUID? { appendTaskBlock(body: body) }
 
     @discardableResult func convertRecord(_ id: UUID, to kind: RecordKind, activate: Bool = true) -> Bool {
-        defer { finishBoardUseIfIdle() }
-        guard let original = record(id) else { return false }
-        guard original.kind != kind else { return readable && (!hasUnsavedChanges || retrySave()) }
-        return edit { contents in
-            if kind == .note, activate, let old = activeRecord, old.id != id, old.isEmpty {
-                contents.records.removeAll { $0.id == old.id }
+        guard record(id) != nil else { return false }
+        return edit { data in
+            guard let location = data.locationForSidebar(id) else { return }
+            data.mutateForSidebar(location) { item in
+                item.kind = kind
+                item.isCompleted = false
+                item.completedAt = nil
+                item.updatedAt = Date()
             }
-            guard let index = contents.records.firstIndex(where: { $0.id == id }) else { return }
-            contents.records[index].kind = kind
-            contents.records[index].updatedAt = Date()
-            contents.records[index].isCompleted = false
-            contents.records[index].completedAt = nil
-            if kind == .task, contents.activeRecordID == id { contents.activeRecordID = nil }
-            if kind == .note, activate { contents.activeRecordID = id }
         }
     }
 
     @discardableResult func setCompleted(_ id: UUID, completed: Bool) -> Bool {
-        guard let original = record(id), original.kind == .task else { return false }
-        guard original.isCompleted != completed else { return readable && (!hasUnsavedChanges || retrySave()) }
-        return edit { contents in
-            guard let index = contents.records.firstIndex(where: { $0.id == id }) else { return }
-            let now = Date()
-            contents.records[index].isCompleted = completed
-            contents.records[index].completedAt = completed ? now : nil
-            contents.records[index].updatedAt = now
+        guard let item = record(id), item.kind == .task else { return false }
+        guard item.isCompleted != completed else { return !hasUnsavedChanges || retrySave() }
+        return edit { data in
+            guard let location = data.locationForSidebar(id) else { return }
+            data.mutateForSidebar(location) { item in
+                let now = Date()
+                item.isCompleted = completed
+                item.completedAt = completed ? now : nil
+                item.updatedAt = now
+            }
         }
     }
 
     @discardableResult func deleteRecord(_ id: UUID) -> Bool {
-        defer { finishBoardUseIfIdle() }
-        return edit { contents in
-            contents.records.removeAll { $0.id == id }
-            if contents.activeRecordID == id { contents.activeRecordID = nil }
+        edit { data in
+            data.removeForSidebar(id)
         }
     }
+
+    func search(_ query: String) -> [(day: Day?, block: Record)] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return [] }
+        var result: [(Day?, Record)] = undatedSearchResults(term)
+        for day in contents.days {
+            for block in day.blocks where block.body.localizedStandardContains(term) {
+                result.append((day, block))
+            }
+        }
+        return result
+    }
+
+    private func undatedSearchResults(_ term: String) -> [(Day?, Record)] {
+        contents.undatedBlocks.filter { $0.body.localizedStandardContains(term) }.map { (nil, $0) }
+    }
+}
+
+extension SidebarNotebook.Contents {
+    mutating func appendForSidebar(_ item: SidebarNotebook.Record, at date: Date) {
+        appendForSidebarInternal(item, at: date)
+    }
+    mutating func appendForSidebarInternal(_ item: SidebarNotebook.Record, at date: Date) {
+        var copy = self
+        let now = date
+        let key = Self.dayKeyForSidebar(date)
+        let zone = TimeZone.current
+        var stored = item
+        stored.localDayKey = key
+        stored.timeZoneIdentifier = zone.identifier
+        if let index = copy.days.firstIndex(where: { $0.dateKey == key && $0.timeZoneIdentifier == zone.identifier }) {
+            copy.days[index].blocks.append(copyDateOrigin(stored))
+            if now < copy.days[index].firstEntryAt { copy.days[index].firstEntryAt = now }
+        } else {
+            copy.days.append(.init(dateKey: key, timeZoneIdentifier: zone.identifier,
+                                   firstEntryAt: now, blocks: [copyDateOrigin(stored)]))
+            copy.days.sort { $0.firstEntryAt < $1.firstEntryAt }
+        }
+        self = copy
+    }
+    func copyDateOrigin(_ item: SidebarNotebook.Record) -> SidebarNotebook.Record {
+        var value = item
+        value.dateOrigin = .captured
+        return value
+    }
+    static func dayKeyForSidebar(_ date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+    func locationForSidebar(_ id: UUID) -> (day: Int, block: Int)? {
+        for day in days.indices {
+            if let block = days[day].blocks.firstIndex(where: { $0.id == id }) { return (day, block) }
+        }
+        if let block = undatedBlocks.firstIndex(where: { $0.id == id }) { return (-1, block) }
+        return nil
+    }
+    mutating func updateForSidebar(_ location: (day: Int, block: Int), body: String) {
+        mutateForSidebar(location) { item in item.body = body; item.updatedAt = Date() }
+    }
+    mutating func mutateForSidebar(_ location: (day: Int, block: Int), _ body: (inout SidebarNotebook.Record) -> Void) {
+        if location.day < 0 {
+            undatedBlocks[location.block].withMutation(body)
+        } else {
+            days[location.day].blocks[location.block].withMutation(body)
+        }
+    }
+    mutating func removeForSidebar(_ id: UUID) {
+        if let location = locationForSidebar(id) {
+            if location.day < 0 {
+                undatedBlocks.remove(at: location.block)
+            } else {
+                days[location.day].blocks.remove(at: location.block)
+                if days[location.day].blocks.isEmpty { days.remove(at: location.day) }
+            }
+        }
+    }
+}
+
+private extension SidebarNotebook.Record {
+    mutating func withMutation(_ body: (inout SidebarNotebook.Record) -> Void) { body(&self) }
 }

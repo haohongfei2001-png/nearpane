@@ -7,7 +7,6 @@ Screenshots show real AppKit/SwiftUI; their contents are labelled test fixtures.
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import os
@@ -32,22 +31,9 @@ def write_json(path: Path, value: object) -> None:
     temporary.replace(path)
 
 
-def usage_checks(native, revision):
-    required = {"single-screen-empty-board", "closed-tasks-end-menu", "closed-tasks-end-priority",
-                "open-tasks-end-menu", "open-tasks-end-priority", "closing-last-task-list-idles-board",
-                "closed-tasks-durable", "open-tasks-durable"}
-    observed = {row["check"] for row in native.get("checks", []) if row.get("passed") is True}
-    return {"modeAndStatus": native.get("mode") == "usage" and native.get("status") == "PASS",
-            "sourceMatches": native.get("sourceCommit") == revision, "missing": sorted(required - observed)}
-
-
 def main() -> int:
     repo = Path(__file__).resolve().parents[3]
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("candidate", type=Path)
-    parser.add_argument("--usage-only", action="store_true", help="Exercise only the native note-end and task disclosure priority transitions.")
-    args = parser.parse_args()
-    output = repo / "build" / ("quick-notes-usage-evidence" if args.usage_only else "quick-notes-evidence")
+    output = repo / "build/quick-notes-evidence"
     output.mkdir(parents=True, exist_ok=True)
     receipt: dict = {"schema": 1, "status": "RUNNING", "processes": [], "checks": [],
                      "evidenceScope": "Packaged native UI; isolated generated contents; no real Spaces or player qualification"}
@@ -58,7 +44,7 @@ def main() -> int:
     try:
         if sys.platform != "darwin" or os.environ.get("GITHUB_ACTIONS") != "true":
             raise RuntimeError("This runner is restricted to the disposable macOS GitHub Actions desktop.")
-        candidate = args.candidate.resolve(strict=True)
+        candidate = Path(sys.argv[1]).resolve(strict=True)
         receipt["sourceCommit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
         receipt["candidateExecutableSHA256"] = digest(candidate / "Contents/MacOS/NearpaneHost")
         staging = repo / "build" / ("quick-notes." + str(uuid.uuid4()))
@@ -68,8 +54,6 @@ def main() -> int:
         info = app / "Contents/Info.plist"
         with info.open("rb") as stream:
             values = plistlib.load(stream)
-        if args.usage_only and values.get("NearpaneStageEngineSourceRevision") != receipt["sourceCommit"]:
-            raise RuntimeError("Usage trial requires a packaged Host built from this checkout revision.")
         values["CFBundleIdentifier"] = "com.holdsnow.nearpane.alpha"
         values["NearpaneQuickNotesCommit"] = receipt["sourceCommit"]
         with info.open("wb") as stream:
@@ -81,20 +65,19 @@ def main() -> int:
         receipt["fixtureBundleID"] = values["CFBundleIdentifier"]
         environment = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo))
 
-        if not args.usage_only:
-            # The old cloud evidence used Reduce Transparency. Request the ordinary
-            # material on this disposable runner only, retain failure honestly, and
-            # restore the original preference after the last child has exited.
-            observed = subprocess.run(["defaults", "read", "com.apple.universalaccess", "reduceTransparency"],
-                                      capture_output=True, text=True)
-            if observed.returncode == 0:
-                transparency_original = observed.stdout.strip()
-            changed = subprocess.run(["defaults", "write", "com.apple.universalaccess", "reduceTransparency", "-bool", "false"],
-                                     capture_output=True, text=True)
-            transparency_changed = changed.returncode == 0
-            receipt["materialPreference"] = {"originalReduceTransparency": transparency_original,
-                                             "normalMaterialRequested": transparency_changed,
-                                             "requestError": changed.stderr.strip() if changed.returncode else None}
+        # The old cloud evidence used Reduce Transparency. Request the ordinary
+        # material on this disposable runner only, retain failure honestly, and
+        # restore the original preference after the last child has exited.
+        observed = subprocess.run(["defaults", "read", "com.apple.universalaccess", "reduceTransparency"],
+                                  capture_output=True, text=True)
+        if observed.returncode == 0:
+            transparency_original = observed.stdout.strip()
+        changed = subprocess.run(["defaults", "write", "com.apple.universalaccess", "reduceTransparency", "-bool", "false"],
+                                 capture_output=True, text=True)
+        transparency_changed = changed.returncode == 0
+        receipt["materialPreference"] = {"originalReduceTransparency": transparency_original,
+                                         "normalMaterialRequested": transparency_changed,
+                                         "requestError": changed.stderr.strip() if changed.returncode else None}
 
         def prepare(label: str) -> tuple[str, Path]:
             identifier = str(uuid.uuid4())
@@ -137,19 +120,20 @@ def main() -> int:
                 finally:
                     row["exited"] = child.poll() is not None
             expected_exit = -signal.SIGKILL if kill_when_ready is not None else 0
-            row["passed"] = row.get("exit") == expected_exit and "error" not in row
+            mode_receipt = repo / "build/native-acceptance" / identifier / "quick-notes" / mode / "native-quick-notes-receipt.json"
+            expected_status = "READY_FOR_SIGKILL" if kill_when_ready is not None else "PASS"
+            try:
+                proof = json.loads(mode_receipt.read_text())
+                row["nativeReceiptStatus"] = proof.get("status")
+                checks = proof.get("checks", [])
+                row["nativeReceiptPassed"] = (proof.get("status") == expected_status and
+                    proof.get("mode") == mode and bool(checks) and
+                    all(item.get("passed") is True for item in checks))
+            except (OSError, ValueError, TypeError):
+                row["nativeReceiptPassed"] = False
+            row["passed"] = row.get("exit") == expected_exit and "error" not in row and row["nativeReceiptPassed"]
             write_json(output / "runner-receipt.json", receipt)
             return row["passed"]
-
-        if args.usage_only:
-            identifier, session = prepare("usage")
-            passed = launch("usage", identifier, "usage-ui")
-            native = json.loads((session / "quick-notes/usage/native-quick-notes-receipt.json").read_bytes())
-            checked = usage_checks(native, receipt["sourceCommit"])
-            receipt["usageReadback"] = checked
-            passed = passed and checked["modeAndStatus"] and checked["sourceMatches"] and not checked["missing"]
-            receipt["status"] = "PASS" if passed else "FAIL"
-            return 0 if passed else 1
 
         identifier, session = prepare("native")
         passed = launch("ui", identifier, "native-ui")
@@ -188,14 +172,15 @@ def main() -> int:
             first_bytes = note.read_bytes()
             backup = note.with_name("sidebar-notebook.v1-backup.json")
             payload = json.loads(first_bytes)
-            preserved = backup.read_bytes() == original_bytes and payload["words"] == old_payload["words"] and payload["calculation"] == old_payload["calculation"]
+            preserved = (backup.read_bytes() == original_bytes and payload.get("schemaVersion") == 3 and
+                         payload["words"] == old_payload["words"] and payload["calculation"] == old_payload["calculation"])
             receipt["checks"].append({"check": "legacy-backup-and-other-domains", "passed": preserved,
                                        "originalSHA256": hashlib.sha256(original_bytes).hexdigest(),
                                        "detail": "Exact legacy source backup plus unchanged calculation and vocabulary content."})
             reopened = launch("migration", legacy_id, "legacy-migration-restart")
             idempotent = reopened and note.read_bytes() == first_bytes
             receipt["checks"].append({"check": "migration-idempotent-relaunch", "passed": idempotent,
-                                       "detail": "A second independent Host process leaves the v2 file byte-identical."})
+                                       "detail": "A second independent Host process leaves the v3 file byte-identical."})
             passed = preserved and idempotent and passed
         else:
             passed = False

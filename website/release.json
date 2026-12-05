@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.3",
-  "build": 118,
-  "status": "READY_FOR_PUBLIC_READBACK",
-  "publishedAt": "2026-12-05T09:12:33Z",
-  "sourceCommit": "dd7af8c80f0278f2daf4580b30a38e4019abd6d2",
+  "version": "0.0.4",
+  "build": 120,
+  "status": "GO",
+  "publishedAt": "2026-12-05T19:02:54Z",
+  "sourceCommit": "b6b6054f0be781715710f5d4170b1260bc8878ad",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.3",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.4",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.3/Nearpane-0.0.3-118-arm64.dmg",
-    "bytes": 28787690,
-    "sha256": "1d00f0b464d8008df1c169faa72945a994ee8007d7b7a8abcb2c667546910d9c"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.4/Nearpane-0.0.4-120-arm64.dmg",
+    "bytes": 28731949,
+    "sha256": "3d9a2f8def21cc5653f38ad926bda70b78d7830c635075e793768141b466d4d7"
   },
   "verification": {
     "signed": true,
@@ -20,7 +20,8 @@
     "gatekeeper": true,
     "cleanInstall": true,
     "realMusicPlayback": true,
-    "realScreenshotAttachment": true
+    "realScreenshotAttachment": true,
+    "continuousNotebook": true
   },
   "compatibility": {
     "players": [
@@ -35,6 +36,6 @@
   },
   "acceptanceScope": {
     "result": "ACCEPTED_WITH_LIMITATION",
-    "limitation": "Sustained physical-trackpad subjective feel remains PARTIAL. 118 actual Edge/ChatGPT submission and archive feedback; 116/117 actual repeated mouse attachment. Unchanged verified music, native host and update behavior inherited in named scopes. Chrome-specific fullscreen rail not verified. Exact 118 signed update feed and archive verified; a new live automatic install from 107 to 118 was not exercised. Unchanged native desktop thumbnail fixture timeout retained."
+    "limitation": "120 exact signed DMG clean install/start/restart, same-source native notebook mouse/input/marked-text/task/search/quit/SIGKILL recovery and full desktop/workbench CI pass. Unchanged music/screenshot behavior retains earlier accepted real-use evidence. Physical trackpad subjective feel remains PARTIAL; Chrome-specific fullscreen not newly verified; no new live 118-to-120 automatic install asserted. Exact 120 production-key archive and feed signatures verified."
   }
 }
