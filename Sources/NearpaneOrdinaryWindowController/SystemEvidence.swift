@@ -140,6 +140,10 @@ func ordinaryRole(_ element: AXUIElement) throws {
           attribute(element,"AXFullScreen") as? Bool == false else {
         throw Refusal("窗口不是可核对的非模态、非全屏普通窗口。")
     }
+    try ordinaryPlacementCapabilities(element)
+}
+
+private func ordinaryPlacementCapabilities(_ element: AXUIElement) throws {
     if let sheets = attribute(element,"AXSheets") as? [AXUIElement] {
         try require(sheets.isEmpty, "窗口存在附属对话框。")
     } else {
@@ -163,7 +167,13 @@ func observation(_ owner: OrdinaryOwnerIdentity, _ id: ManagedWindowID, _ bundle
     try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
     let candidates = try windows(id.pid).filter { number($0) == id.number }
     try require(candidates.count == 1 && CFEqual(candidates[0], e) && number(e) == id.number, "所选 AX 窗口已重建或编号不唯一。")
-    try ordinaryRole(e)
+    // These seven actual properties share one retained receiver and one batch.
+    // Unsupported/null/error fields still use the decoder's original scalar
+    // read; none becomes a default role, geometry or false minimized value.
+    guard let fields = OrdinaryFocusAttributes(e), fields.minimized == false else {
+        throw Refusal("窗口不是可核对的非模态、非全屏普通窗口。")
+    }
+    try ordinaryPlacementCapabilities(e)
     guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id.number) as? [[String: Any]],
           rows.count == 1, let row = rows.first, row[kCGWindowNumber as String] as? UInt32 == id.number,
           row[kCGWindowOwnerPID as String] as? Int32 == id.pid,
@@ -173,7 +183,8 @@ func observation(_ owner: OrdinaryOwnerIdentity, _ id: ManagedWindowID, _ bundle
     else { throw Refusal("WindowServer 无法确认所选普通窗口仍在屏。") }
     var sample = AdmissionSample(pid:id.pid, launch:id.launch, number:id.number, bundle:bundle, uptime:ProcessInfo.processInfo.systemUptime)
     let cg = SurfaceRect(x:r.minX,y:r.minY,width:r.width,height:r.height)
-    sample.axFrame = try axRect(e)
+    sample.axFrame = .init(x: fields.frame.minX, y: fields.frame.minY,
+                          width: fields.frame.width, height: fields.frame.height)
     try require(sample.axFrame == cg, "AX 与 CG 的呈现几何不一致。")
     sample.cgFrame = cg
     sample.display = try boundaryDisplay.map { try boundaryDisplayID(cg, witness: $0) } ?? displayID(cg)

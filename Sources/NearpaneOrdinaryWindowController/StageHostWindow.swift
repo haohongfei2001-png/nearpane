@@ -866,15 +866,22 @@ private struct StagePreparedHostWindow: Sendable {
             }
         case .place(let target):
             try monitor.bindDesktop(home)
-            let readPermit: (() throws -> Void)?
-            if coordinatedReadback { readPermit = { try permit() } }
-            else { readPermit = nil }
-            let proof = try monitor.prepare(stageDeadline: coordinatedReadback ? deadline : nil, stageReadPermit: readPermit)
-            guard proof.first.cgFrame == first.frame, proof.second.cgFrame == first.frame else { throw StageSwitchError.interrupted }
-            try permit()
-            let landed = try monitor.write(from: first.frame, to: target, placement: nil, retainedPeer: nil,
-                                          stageDeadline: deadline, stagePermit: { try permit(); fence.next() },
-                                          stageReadPermit: readPermit, confirmedStep: { _ in })
+            let landed: AdmissionPair
+            if coordinatedReadback, let expectedFocus = first.focus {
+                landed = try monitor.writePreparedStage(from: first.frame, to: target, expectedFocus: expectedFocus,
+                    deadline: deadline, permit: { try permit(); fence.next() }, readPermit: { try permit() },
+                    confirmedStep: { _ in })
+            } else {
+                let readPermit: (() throws -> Void)?
+                if coordinatedReadback { readPermit = { try permit() } }
+                else { readPermit = nil }
+                let proof = try monitor.prepare(stageDeadline: coordinatedReadback ? deadline : nil, stageReadPermit: readPermit)
+                guard proof.first.cgFrame == first.frame, proof.second.cgFrame == first.frame else { throw StageSwitchError.interrupted }
+                try permit()
+                landed = try monitor.write(from: first.frame, to: target, placement: nil, retainedPeer: nil,
+                    stageDeadline: deadline, stagePermit: { try permit(); fence.next() },
+                    stageReadPermit: readPermit, confirmedStep: { _ in })
+            }
             guard landed.first.id == id, landed.second.id == id, let actual = landed.second.cgFrame,
                   landed.first.cgFrame == actual, landed.first.axFrame == actual, landed.second.axFrame == actual,
                   OrdinaryGeometryReadback.matchesInwardSize(actual, requested: target)

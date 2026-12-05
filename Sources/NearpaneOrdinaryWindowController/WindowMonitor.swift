@@ -286,11 +286,64 @@ package final class WindowMonitor {
         }
     }
 
+    static func matchesStagePreparation(_ pair: AdmissionPair, id: ManagedWindowID, observer: UUID,
+                                        frame: SurfaceRect, desktop: OrdinaryDesktopIdentity) -> Bool {
+        [pair.first, pair.second].allSatisfy {
+            $0.id == id && $0.liveObservation == observer && $0.recoveryVerified &&
+                $0.axFrame == frame && $0.cgFrame == frame && $0.display == desktop.display
+        }
+    }
+
+    /// Prepare and consume the real pair within this one synchronous call. It
+    /// never leaves this monitor or survives as authority for a later command.
+    /// The writer still reads the original immediately before every AX setter.
+    package func writePreparedStage(from: SurfaceRect, to: SurfaceRect, expectedFocus: NativeSpaceWindow,
+        deadline: TimeInterval, permit: @escaping () throws -> Void, readPermit: @escaping () throws -> Void,
+        confirmedStep: (OrdinaryWindowStep) -> Void) throws -> AdmissionPair {
+        try Task.checkCancellation()
+        try readPermit()
+        let focus = try FrontFocus()
+        guard focus.pid == expectedFocus.pid, let focused = focus.element,
+              number(focused) == expectedFocus.number,
+              try OrdinaryProcessImage.read(focus.pid).launch == expectedFocus.birth else {
+            throw StageSwitchError.interrupted
+        }
+        let prepared = try prepare(stageDeadline: deadline, stageReadPermit: readPermit)
+        return try write(from: from, to: to, placement: nil, retainedPeer: nil,
+            stageDeadline: deadline, stagePermit: permit, stageReadPermit: readPermit,
+            prepared: prepared, preparedFocus: focus, confirmedStep: confirmedStep)
+    }
+
     package func write(from: SurfaceRect, to: SurfaceRect, placement: OrdinaryWindowPairPlacement?, retainedPeer: AXUIElement?,
                stageDeadline: TimeInterval? = nil, stagePermit: (() throws -> Void)? = nil,
                stageReadPermit: (() throws -> Void)? = nil, confirmedStep: (OrdinaryWindowStep) -> Void) throws -> AdmissionPair {
+        try write(from: from, to: to, placement: placement, retainedPeer: retainedPeer,
+            stageDeadline: stageDeadline, stagePermit: stagePermit, stageReadPermit: stageReadPermit,
+            prepared: nil, preparedFocus: nil, confirmedStep: confirmedStep)
+    }
+
+    private func write(from: SurfaceRect, to: SurfaceRect, placement: OrdinaryWindowPairPlacement?, retainedPeer: AXUIElement?,
+               stageDeadline: TimeInterval?, stagePermit: (() throws -> Void)?, stageReadPermit: (() throws -> Void)?,
+               prepared: AdmissionPair?, preparedFocus: FrontFocus?,
+               confirmedStep: (OrdinaryWindowStep) -> Void) throws -> AdmissionPair {
         let readPermit = stageDeadline != nil && stagePermit != nil ? stageReadPermit : nil
-        let before = try verify(from, stageDeadline: stageDeadline, stageReadPermit: readPermit)
+        let before: AdmissionPair
+        if let prepared {
+            try check()
+            guard placement == nil, retainedPeer == nil, let stageDeadline, let readPermit, let preparedFocus,
+                  hasObserver, waitingFor == nil, !changes.pending, baseline != nil, expectedFrame == from,
+                  let desktop, Self.matchesStagePreparation(prepared, id: id, observer: incarnation,
+                                                           frame: from, desktop: desktop) else {
+                throw StageSwitchError.interrupted
+            }
+            try Task.checkCancellation()
+            try readPermit()
+            try require(ProcessInfo.processInfo.systemUptime < stageDeadline, "本次调度布局已过期。")
+            try preparedFocus.check()
+            before = prepared
+        } else {
+            before = try verify(from, stageDeadline: stageDeadline, stageReadPermit: readPermit)
+        }
         try checkDesktop(before.second.display)
         guard let floor = before.second.minimum, let display = before.second.display, to.geometry.isValid,
               try displayID(to) == display else { throw Refusal("目标超出可证实的窗口尺寸或显示区域。") }
@@ -331,7 +384,9 @@ package final class WindowMonitor {
             }
         }
         if from == to { return fence == nil ? before : recordPairSize(before, frame: to) }
-        let focus = try FrontFocus()
+        let focus: FrontFocus
+        if let preparedFocus { focus = preparedFocus }
+        else { focus = try FrontFocus() }
         if acknowledgedMotion, let witness = displayWitness {
             for step in route { _ = try boundaryDisplayID(step, witness: witness) }
         }

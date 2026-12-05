@@ -67,6 +67,28 @@ struct ExplicitPairPlacementTests {
         #expect(result.1 == (change == "secondRead" || change == "frame" ? 2 : 1))
     }
 
+    @Test(arguments: ["unchanged", "window", "receiver", "observer", "axFrame", "cgFrame", "display", "unverified"], [false,true])
+    func aPreparedStagePairBelongsToBothActualOriginalReads(_ change: String, firstRead: Bool) {
+        let incarnation = UUID()
+        var first = sample(at: 100), second = sample(at: 100.01)
+        first.liveObservation = incarnation; second.liveObservation = incarnation
+        first.recoveryVerified = true; second.recoveryVerified = true
+        var changed = firstRead ? first : second
+        switch change {
+        case "window": changed.axNumber = b.number
+        case "receiver": changed.element = UUID()
+        case "observer": changed.liveObservation = UUID()
+        case "axFrame": changed.axFrame = right
+        case "cgFrame": changed.cgFrame = right
+        case "display": changed.display = "another-display"
+        case "unverified": changed.recoveryVerified = false
+        default: break
+        }
+        let pair = AdmissionPair(first: firstRead ? changed : first, second: firstRead ? second : changed)
+        #expect(WindowMonitor.matchesStagePreparation(pair, id: a, observer: incarnation, frame: left, desktop: desktop)
+                == (change == "unchanged"))
+    }
+
     @Test func oldWireRequestsHaveNoPairAndExplicitWritesRetainTheTwoExactSlots() throws {
         let normal = OrdinaryWindowRequest(.write, pid: a.pid, launch: a.launch, bundle: "fixture", id: a,
                                            expected: left, destination: right)
