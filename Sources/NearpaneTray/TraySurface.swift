@@ -141,11 +141,13 @@ public struct TraySurface: View {
     }
     private func statusSymbol(_ state: QueueStatus) -> String? {
         switch state {
-        case .unknown: "questionmark"
         case .failed: "arrow.clockwise"
         case .missing: "exclamationmark.triangle"
         case .transferring: "ellipsis"
-        case .used, .pending: nil
+        // An unconfirmed observation can follow a completed file input or a
+        // proven handoff. The latest action's feedback explains that result;
+        // a question mark on the reusable original would imply a file problem.
+        case .unknown, .used, .pending: nil
         }
     }
 }
