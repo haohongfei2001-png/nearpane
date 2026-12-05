@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Same-runner ABBA measurements through an explicit native R4 scenario.
 
-Code comparisons retain each donor's clean source pin and embedded worker.
+Code comparisons use production trace policy for both donors and retain each
+donor's clean source pin and embedded worker, including bounded failure receipts.
 Instrumentation comparisons run one identical sealed donor with diagnostic then
 production trace policies. The current checkout supplies one common external
 harness. Original failures remain failures; no result grants qualification.
@@ -23,7 +24,7 @@ from run import ROOT, TRACE_VARIABLES, atomic, runtime_checks, select_toolchain
 from selection_timing import METRICS as SELECTION_METRICS
 
 MEASUREMENT_SOURCE = "Sources/NearpaneUI/IndependentStageAcceptance.swift"
-TRACE_POLICIES = {"code": {"A": "diagnostic", "B": "diagnostic"},
+TRACE_POLICIES = {"code": {"A": "production", "B": "production"},
                   "instrumentation": {"A": "diagnostic", "B": "production"}}
 
 
@@ -216,9 +217,12 @@ def comparison(runs, order, iterations, product_scenario="full", comparison_kind
               "expectedSamplesPerRun": len(expected), "completedRuns": len(runs),
               "statistics": "medianMS averages the two middle values for an even count; receipt p50 is nearest-rank",
               "limits": "Same runner and boot, fresh profiles/fixtures; OS caches and background load are not eliminated. "
-                        "Later product failures remain failures. These timings end at double physical confirmation, not WAL settlement."}
+                        "Later product failures remain failures. Timings are physical-observation upper bounds; "
+                        "automatic-layout receipts also require settled navigation and committed layout."}
     if comparison_kind == "instrumentation":
         result["limits"] += " The code is identical; a trace-policy difference is not a source-code speedup."
+    else:
+        result["limits"] += " Both revisions use production trace policy; bounded failure receipts remain available."
     for group, steps in (("cold", common & {"singletonCycle/0"}), ("warm", common - {"singletonCycle/0"})):
         values = {label: distribution([r["measurement"]["samples"][step]["pressToDoubleReadMS"]
                   for r in runs if r["label"] == label for step in steps]) for label in "AB"}

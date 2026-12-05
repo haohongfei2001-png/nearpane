@@ -31,7 +31,7 @@ def product_receipt(iterations=1):
 
 def result_receipt(iterations=1):
     return {"engineReceipt": {"cleanup": True}, "productReceipt": product_receipt(iterations),
-            "tracePolicy": "diagnostic", "traceEnvironment": dict.fromkeys(TRACE_VARIABLES, "1"),
+            "tracePolicy": "production", "traceEnvironment": {},
             "ciWorkspaceCleanup": {"status": "READY", "cleanup": True, "process": {"exit": 0}},
             "fixtureCleanup": [{"exit": 0}, {"exit": 0}], "overall": "INCOMPLETE"}
 
@@ -90,12 +90,22 @@ class NativeComparisonTests(unittest.TestCase):
     def test_only_common_labels_are_reported_and_incomplete_series_cannot_claim_improvement(self):
         measurement = singleton_samples(product_receipt(), 1)
         runs = [{"label": label, "measurement": copy.deepcopy(measurement),
-                 "tracePolicy": "diagnostic", "traceEnvironment": dict.fromkeys(TRACE_VARIABLES, "1"),
+                 "tracePolicy": "production", "traceEnvironment": {},
                  "cleanup": {"confirmed": True}, "conditions": [[1, 2], [3]]} for label in "ABBA"]
         complete = comparison(runs, "ABBA", 1)
         self.assertEqual(complete["status"], "COMPARABLE")
         self.assertEqual(complete["cold"]["A"]["samples"], 2)
         self.assertEqual(complete["warm"]["A"]["samples"], 6)
+        self.assertEqual(complete["tracePolicies"], {"A": "production", "B": "production"})
+        self.assertIn("Both revisions use production trace policy", complete["limits"])
+        for policy, environment in (("diagnostic", dict.fromkeys(TRACE_VARIABLES, "1")),
+                                    ("production", dict.fromkeys(TRACE_VARIABLES, "0"))):
+            with self.subTest(policy=policy, environment=environment):
+                changed = copy.deepcopy(runs)
+                changed[1].update(tracePolicy=policy, traceEnvironment=environment)
+                rejected = comparison(changed, "ABBA", 1)
+                self.assertEqual(rejected["status"], "INCOMPLETE")
+                self.assertNotIn("candidateMedianChangePercent", rejected["warm"])
         del runs[2]["measurement"]["samples"]["singletonCycle/3"]
         incomplete = comparison(runs, "ABBA", 1)
         self.assertEqual(incomplete["status"], "INCOMPLETE")
@@ -104,14 +114,14 @@ class NativeComparisonTests(unittest.TestCase):
 
     def test_changed_fixture_layout_does_not_become_controlled_comparison(self):
         runs = [{"label": label, "measurement": singleton_samples(product_receipt(), 1),
-                 "tracePolicy": "diagnostic", "traceEnvironment": dict.fromkeys(TRACE_VARIABLES, "1"),
+                 "tracePolicy": "production", "traceEnvironment": {},
                  "cleanup": {"confirmed": True}, "conditions": [[index], [3]]}
                 for index, label in enumerate("AB")]
         self.assertEqual(comparison(runs, "AB", 1)["status"], "INCOMPLETE")
 
     def test_switching_requires_matching_explicit_measurement_receipts(self):
         runs = [{"label": label, "measurement": singleton_samples(product_receipt(), 1),
-                 "tracePolicy": "diagnostic", "traceEnvironment": dict.fromkeys(TRACE_VARIABLES, "1"),
+                 "tracePolicy": "production", "traceEnvironment": {},
                  "cleanup": {"confirmed": True}, "conditions": [[1, 2], [3]], "productScenario": "switching",
                  "productStatus": "MEASUREMENT_COMPLETE", "actualR4Inputs": 4, "productQualificationGranted": False}
                 for label in "ABBA"]
@@ -183,6 +193,9 @@ class NativeComparisonTests(unittest.TestCase):
                          {"A": "diagnostic", "B": "production"})
         with self.assertRaisesRegex(ValueError, "distinctBaseline"):
             validate_comparison(bundles, "code", "switching")
+        distinct = {"A": donor, "B": dict(donor, revision="b" * 40)}
+        self.assertEqual(validate_comparison(distinct, "code", "switching"),
+                         {"A": "production", "B": "production"})
         with self.assertRaisesRegex(ValueError, "RequiresSwitching"):
             validate_comparison(bundles, "instrumentation", "full")
         for order in ("AB", "BA", "BAAB"):
@@ -288,7 +301,7 @@ class NativeComparisonTests(unittest.TestCase):
             called = []
             def execute(directory, env, actual_archive, app, iterations, revision, host_sampling, product_scenario, trace_policy):
                 called.append(revision)
-                self.assertEqual(trace_policy, "diagnostic")
+                self.assertEqual(trace_policy, "production")
                 self.assertEqual(product_scenario, expected_scenario)
                 self.assertFalse(host_sampling)
                 self.assertEqual(actual_archive, archive)
@@ -296,6 +309,11 @@ class NativeComparisonTests(unittest.TestCase):
                 result = result_receipt()
                 result["productReceipt"]["productScenario"] = product_scenario
                 if product_scenario == "switching": result["productReceipt"]["status"] = "MEASUREMENT_COMPLETE"
+                else:
+                    result["productReceipt"]["selectionTiming"] = {"schema": 1, "samples": [{
+                        "step": "restoreCombinedGroup", "firstRejectionObserved": {
+                            "phase": "witness-read-rejected", "guardReason": "physical-read"},
+                        "navigationFailure": {"phase": "navigation-job-failed", "reason": "stack"}}]}
                 result["productReceipt"]["cleanup"] = not failed_cleanup
                 write_native_result(directory, result)
                 return result
@@ -308,6 +326,13 @@ class NativeComparisonTests(unittest.TestCase):
             self.assertTrue(all(r["productStatus"] == ("MEASUREMENT_COMPLETE" if product_scenario == "switching" else "FAIL")
                                 for r in report["runs"]))
             self.assertTrue(all(r["originalOverall"] == "INCOMPLETE" for r in report["runs"]))
+            self.assertTrue(all(r["tracePolicy"] == "production" and r["traceEnvironment"] == {}
+                                for r in report["runs"]))
+            if product_scenario == "full":
+                for run in report["runs"]:
+                    failure = run["selectionTiming"]["samples"][0]
+                    self.assertEqual(failure["firstRejectionObserved"]["guardReason"], "physical-read")
+                    self.assertEqual(failure["navigationFailure"]["reason"], run["productReason"])
             self.assertEqual(report["comparison"]["status"], "INCOMPLETE" if failed_cleanup else "COMPARABLE")
             self.assertFalse(report["qualificationGranted"])
             if failed_cleanup: self.assertEqual(report["stoppedReason"], "cleanupUnconfirmed")
