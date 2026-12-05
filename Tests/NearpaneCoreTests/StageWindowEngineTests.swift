@@ -2177,9 +2177,27 @@ import Testing
         fixture.automaticLayoutArea = fixture.displayArea
         fixture.metadataEnabled = true
         let controller = try await spacesController(profile, store, fixture)
+        let originalWindows = fixture.windows, originalFocus = fixture.focus, placementFrame = fixture.displayArea
+        let original = try #require(originalWindows[groups[0].members[0].windowHint])
         let journalURL = profile.appendingPathComponent("stage-visibility-v1.json")
         var postReads = 0, injected = false, current = true, external: Data?
-        fixture.beforeRead = { [unowned fixture] in if fixture.ordinaryEffects.count == 1 { postReads += 1 } }
+        var revokedScope: StageMetadataReadScope?, freshRecoveryReads = 0, inverseWasJournaled = false
+        fixture.beforeRead = { [unowned fixture] in
+            if fixture.ordinaryEffects.count == 1 { postReads += 1 }
+            if let revokedScope {
+                let usesRevokedScope = fixture.metadataActive.contains(revokedScope)
+                #expect(!usesRevokedScope)
+                freshRecoveryReads += 1
+            }
+        }
+        fixture.beforeWrite = { [unowned fixture] command in
+            guard injected, case .place = command.action else { return }
+            let entry = (try? readJournal(profile))?.pending?.entries.last
+            let scopeStillActive = revokedScope.map { fixture.metadataActive.contains($0) } ?? true
+            inverseWasJournaled = entry?.undoIntent == command.intent && entry?.undoBefore == command.before &&
+                entry?.before == original && entry?.after == nil
+            #expect(change == "scope" && inverseWasJournaled && freshRecoveryReads >= 2 && !scopeStillActive)
+        }
         fixture.beforeHealth = { [unowned fixture, unowned controller] in
             guard postReads == 2, !injected else { return }
             injected = true
@@ -2189,7 +2207,9 @@ import Testing
             switch change {
             case "input", "superseded": current = false
             case "owner": controller.invalidate()
-            case "scope": fixture.cancelMetadataReadScopes()
+            case "scope":
+                revokedScope = fixture.metadataActive.first
+                fixture.cancelMetadataReadScopes()
             case "member": fixture.canManage = false
             default:
                 if var bytes = try? Data(contentsOf: journalURL) {
@@ -2204,8 +2224,22 @@ import Testing
         }
         #expect(injected && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
         #expect(fixture.ordinaryEffects.first == .place(fixture.displayArea))
-        let remainingCommandsRestore = fixture.ordinaryCommands.dropFirst().allSatisfy { $0.restoring }
-        #expect(remainingCommandsRestore)
+        let commands = fixture.ordinaryCommands
+        if change == "scope" {
+            // `restoring` is reserved for SHOW of an owned hidden window. A
+            // compensating PLACE uses ordinary write authority and a durable
+            // undo intent; assert its exact original target and return frame.
+            let actions = commands.map(\.action)
+            #expect(actions == [.place(placementFrame), .place(original.frame)])
+            let inverse = try #require(commands.last)
+            #expect(inverseWasJournaled && inverse.before.window == original.window &&
+                inverse.before.lifetime == original.lifetime && inverse.before.frame == placementFrame)
+            #expect(!inverse.restoring && inverse.intent != commands.first?.intent)
+            let restoredWindows = fixture.windows, restoredFocus = fixture.focus
+            let recovered = try readJournal(profile)
+            #expect(restoredWindows == originalWindows && restoredFocus == originalFocus)
+            #expect(recovered.pending == nil && recovered.owned.isEmpty)
+        } else { #expect(commands.count == 1 && !inverseWasJournaled) }
         #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit != true)
         if change == "input" {
             #expect(postReads == 2 && (try? readJournal(profile))?.pending != nil)
@@ -2215,7 +2249,7 @@ import Testing
             #expect(postReads == 4 && (try? readJournal(profile))?.pending == nil)
         }
         if let external { #expect(try Data(contentsOf: journalURL) == external) }
-        fixture.beforeRead = nil; fixture.beforeHealth = nil
+        fixture.beforeRead = nil; fixture.beforeHealth = nil; fixture.beforeWrite = nil
     }
 
     @Test(arguments: ["health", "preflight", "cancelDuringAcquire", "freeze"])
