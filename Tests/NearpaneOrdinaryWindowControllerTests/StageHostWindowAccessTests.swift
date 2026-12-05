@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import CoreGraphics
 import Testing
@@ -5,7 +6,67 @@ import Testing
 @testable import NearpaneOrdinaryWindowController
 @testable import NearpaneOrdinaryWindowRuntime
 
+private final class OriginalApplicationLookup: OrdinaryApplicationReference {
+    let processIdentifier: pid_t
+    let executableURL: URL? = URL(fileURLWithPath: "/ordinary.app/Contents/MacOS/ordinary")
+    let bundleIdentifier: String? = "net.example.ordinary"
+    let activationPolicy: NSApplication.ActivationPolicy = .regular
+    let isTerminated = false
+    init(pid: pid_t) { processIdentifier = pid }
+}
+
 @MainActor struct StageHostWindowAccessTests {
+    @Test func aPresentOriginalApplicationDoesNotAddKernelProbesOrRepeatTheLookup() throws {
+        let key = NativeSpaceWindow(pid: 101, birth: 200, number: 75), app = OriginalApplicationLookup(pid: 101)
+        var lookups = 0, probes = 0, retries = 0
+        let observed = try StageHostAccess.originalApplication(key, find: { pid in
+            #expect(pid == key.pid); lookups += 1; return app
+        }, kernel: { _ in
+            probes += 1
+            throw StageSwitchError.unavailable
+        }, retrying: { retries += 1 })
+        #expect(observed === app && lookups == 1 && probes == 0 && retries == 0)
+    }
+
+    @Test func oneMissingApplicationLookupCanRecoverOnlyAcrossTheSameKernelImage() throws {
+        let key = NativeSpaceWindow(pid: 101, birth: 200, number: 75), app = OriginalApplicationLookup(pid: 101)
+        let image = OrdinaryProcessImage(pid: key.pid, launch: key.birth, executable: app.executableURL!, device: 1, inode: 2)
+        var events = [String]()
+        let observed = try StageHostAccess.originalApplication(key, find: { pid in
+            #expect(pid == key.pid)
+            let first = events.isEmpty; events.append("lookup")
+            return first ? nil : app
+        }, kernel: { pid in
+            #expect(pid == key.pid); events.append("kernel"); return image
+        }, retrying: { events.append("retry") })
+        #expect(observed === app && events == ["lookup", "kernel", "retry", "lookup", "kernel"])
+    }
+
+    @Test(arguments: ["missing", "wrongPID", "oldBirth", "changedPID", "changedBirth", "changedPath", "changedDevice", "changedInode"])
+    func missingApplicationRetryNeverAcceptsAbsentOrChangedOriginals(_ change: String) {
+        let key = NativeSpaceWindow(pid: 101, birth: 200, number: 75)
+        let app = OriginalApplicationLookup(pid: change == "wrongPID" ? 102 : 101)
+        var lookups = 0, probes = 0
+        do {
+            _ = try StageHostAccess.originalApplication(key, find: { _ in
+                lookups += 1
+                return lookups == 1 || change == "missing" ? nil : app
+            }, kernel: { _ in
+                probes += 1
+                return OrdinaryProcessImage(pid: probes == 2 && change == "changedPID" ? 102 : 101,
+                    launch: change == "oldBirth" || (probes == 2 && change == "changedBirth") ? 201 : 200,
+                    executable: probes == 2 && change == "changedPath" ? URL(fileURLWithPath: "/other.app/Contents/MacOS/other") : app.executableURL!,
+                    device: probes == 2 && change == "changedDevice" ? 3 : 1,
+                    inode: probes == 2 && change == "changedInode" ? 3 : 2)
+            })
+            Issue.record("An absent or changed original application was accepted: \(change)")
+        } catch {
+            #expect((error as? StageSwitchError) == .ownership)
+        }
+        #expect(lookups == (change == "oldBirth" ? 1 : 2))
+        #expect(probes == (["missing", "wrongPID", "oldBirth"].contains(change) ? 1 : 2))
+    }
+
     @Test func unmanagedFocusReadsAPanelWithoutWeakeningExactCGAXIdentity() {
         let key = NativeSpaceWindow(pid: 17, birth: 746, number: 75)
         let rect = SurfaceRect(x: 20, y: 30, width: 300, height: 200)

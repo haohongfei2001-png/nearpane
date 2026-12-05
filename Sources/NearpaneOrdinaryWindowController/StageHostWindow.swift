@@ -279,12 +279,27 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
         return !modal && !full
     }
 
+    /// AppKit can briefly omit a live PID from its application lookup. Only
+    /// that missing metadata gets one fresh lookup, bracketed by the original
+    /// kernel identity. This does not establish a role, AX receiver or writer;
+    /// the caller still performs every ordinary owner and window check below.
+    nonisolated static func originalApplication(_ window: NativeSpaceWindow,
+        find: (pid_t) -> (any OrdinaryApplicationReference)? = { NSRunningApplication(processIdentifier: $0) },
+        kernel: (pid_t) throws -> OrdinaryProcessImage = OrdinaryProcessImage.read,
+        retrying: (() -> Void)? = nil) throws -> any OrdinaryApplicationReference {
+        if let app = find(window.pid) { return app }
+        let before = try kernel(window.pid)
+        guard before.pid == window.pid, before.launch == window.birth else { throw StageSwitchError.ownership }
+        retrying?()
+        guard let app = find(window.pid), app.processIdentifier == window.pid,
+              try kernel(window.pid) == before else { throw StageSwitchError.ownership }
+        return app
+    }
+
     nonisolated fileprivate static func original(_ window: NativeSpaceWindow,
         diagnostic: ((String, Int?, [String: Any]?) -> Void)? = nil) throws -> (OrdinaryOwnerIdentity, String, AXUIElement) {
         diagnostic?("application", nil, nil)
-        guard let app = NSRunningApplication(processIdentifier: window.pid) else {
-            throw StageSwitchError.ownership
-        }
+        let app = try originalApplication(window, retrying: { diagnostic?("application-retry", nil, nil) })
         diagnostic?("application-bundle", nil, nil)
         guard let bundle = app.bundleIdentifier else {
             throw StageSwitchError.ownership
