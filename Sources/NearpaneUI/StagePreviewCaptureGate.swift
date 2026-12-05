@@ -1,11 +1,12 @@
 import Foundation
 
-/// Ownership of preview work starts before its first asynchronous framework
-/// call. A protected Stage job revokes that epoch, then waits for every admitted
-/// construction/start/stop to finish. An empty published-stream dictionary is
-/// deliberately not used as a teardown proof.
+/// Native capture resources belong to a drain from construction through stop.
+/// Metadata queries carry only a revocable epoch: they cannot start a capture
+/// after a Stage job, and do not make that job wait for a read-only query.
+/// An empty published-stream dictionary is not a native teardown proof.
 @MainActor final class StagePreviewCaptureGate {
     static let shared = StagePreviewCaptureGate()
+    struct ReadEpoch: Hashable, Sendable { fileprivate let epoch: UUID }
     struct Ticket: Hashable, Sendable {
         fileprivate let id: UUID, epoch: UUID
     }
@@ -59,6 +60,20 @@ import Foundation
         let ticket = Ticket(id: UUID(), epoch: epoch)
         entries[ticket] = Entry()
         return ticket
+    }
+
+    func beginRead() -> ReadEpoch? {
+        guard permitsCapture, !Task.isCancelled else { return nil }
+        return ReadEpoch(epoch: epoch)
+    }
+
+    func current(_ read: ReadEpoch) -> Bool { permitsCapture && read.epoch == epoch }
+
+    /// Promotion is synchronous on the owning actor. A query that crossed even
+    /// a completed suspension can never enroll a new native capture resource.
+    func begin(after read: ReadEpoch) -> Ticket? {
+        guard current(read) else { return nil }
+        return begin()
     }
 
     func current(_ ticket: Ticket) -> Bool {

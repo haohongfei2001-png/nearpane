@@ -1113,17 +1113,21 @@ struct DesktopWindowTarget: Equatable {
             })
             guard !issued.isEmpty else { continue }
             for target in due { retry[target.key] = now + 1 }
-            guard let contentTicket = captureGate.begin() else { continue }
+            guard let contentRead = captureGate.beginRead() else { continue }
+            let contentBegan = ProcessInfo.processInfo.systemUptime
             let contentResult = try? await SCShareableContent.excludingDesktopWindows(true,
                 onScreenWindowsOnly: !due.contains(where: { $0.overviewSpace != nil }))
-            let contentCurrent = captureGate.current(contentTicket)
-            captureGate.finish(contentTicket)
+            let contentCurrent = captureGate.current(contentRead)
+            IndependentStageTrace.record("preview-content-query-ended", [
+                "durationMS": (ProcessInfo.processInfo.systemUptime - contentBegan) * 1_000,
+                "current": contentCurrent, "available": contentResult != nil
+            ])
             guard contentCurrent, let content = contentResult else {
                 continue
             }
             guard await Self.awaitDispatchTurn(current: currentRun) else { return }
             guard permitted() else { return }
-            guard captureGate.sameEpoch(as: contentTicket) else { continue }
+            guard captureGate.current(contentRead) else { continue }
             let shared = Dictionary(grouping: content.windows, by: \.windowID)
             // Admit immediately verifiable public surfaces first. Off-stage membership checks can take a reader round-trip.
             let membership = Set(due.compactMap { target -> DesktopWindowKey? in
@@ -1135,7 +1139,7 @@ struct DesktopWindowTarget: Equatable {
                 let before = offstage ? await recheck?() : snapshot()
                 guard await Self.awaitDispatchTurn(current: currentRun) else { return }
                 guard permitted() else { return }
-                guard captureGate.sameEpoch(as: contentTicket) else { break }
+                guard captureGate.current(contentRead) else { break }
                 for target in batch {
                     guard captureGate.permitsCapture else { break }
                     let key = target.key
@@ -1152,7 +1156,7 @@ struct DesktopWindowTarget: Equatable {
                           target.liveOwner() != nil, hidden || (offstage ? target.sharedSurface(visible: false, matchFrame: true) : target.isVisibleSurface()) else {
                         continue
                     }
-                    guard let ticket = captureGate.begin() else { break }
+                    guard let ticket = captureGate.begin(after: contentRead) else { break }
                     guard let pipe = await WindowFrameStream(window: window, target: target, audit: audit) else {
                         captureGate.finish(ticket); continue
                     }

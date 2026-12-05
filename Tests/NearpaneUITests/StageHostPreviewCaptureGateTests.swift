@@ -13,6 +13,51 @@ import Testing
             for waiter in waiting { waiter.resume() }
         }
     }
+
+    @Test func aPendingContentQueryDoesNotBlockNativeDrainAndCannotStartAfterIt() async throws {
+        let gate = StagePreviewCaptureGate()
+        let read = try #require(gate.beginRead())
+        let completeQuery = Signal()
+        var queryReturned = false, admitted: StagePreviewCaptureGate.Ticket?
+        let query = Task {
+            await completeQuery.wait()
+            queryReturned = true
+            admitted = gate.begin(after: read)
+        }
+        let hold = gate.suspend()
+        let drained = await hold.drain()
+        #expect(drained && !queryReturned && gate.pendingCount == 0)
+        #expect(gate.beginRead() == nil && !gate.current(read))
+        hold.resume()
+        let fresh = try #require(gate.beginRead())
+        #expect(gate.current(fresh) && !gate.current(read))
+        completeQuery.release()
+        await query.value
+        #expect(queryReturned && admitted == nil)
+        let native = try #require(gate.begin(after: fresh))
+        #expect(gate.current(native) && gate.pendingCount == 1)
+        gate.finish(native)
+    }
+
+    @Test func aCapturePromotedFromAReadStillRequiresItsOriginalNativeStop() async throws {
+        let gate = StagePreviewCaptureGate()
+        let read = try #require(gate.beginRead())
+        let native = try #require(gate.begin(after: read))
+        let hold = gate.suspend(), entered = Signal()
+        var drained: Bool?, terminal: (@MainActor @Sendable () -> Void)?
+        let waiter = Task { entered.release(); drained = await hold.drain() }
+        await entered.wait()
+        #expect(!gate.current(read) && gate.begin(after: read) == nil && drained == nil)
+        gate.finish(native, stopped: false, observeStop: { terminal = $0 })
+        #expect(!gate.permitsCapture && drained == nil)
+        #expect(terminal != nil)
+        terminal?()
+        await waiter.value
+        #expect(drained == true)
+        hold.resume()
+        #expect(gate.permitsCapture && !gate.current(read))
+    }
+
     @Test func aConstructionAdmittedBeforeAwaitCannotRegisterOrStartAfterSuspension() async throws {
         let gate = StagePreviewCaptureGate()
         let preparing = try #require(gate.begin())
