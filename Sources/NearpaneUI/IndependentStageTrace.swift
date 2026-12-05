@@ -34,7 +34,12 @@ import Foundation
         let roster = fields["rosterRejection"] as? [String: Any]
         string("rosterReason", roster?["reason"])
         string("rosterErrorType", roster?["errorType"])
+        string("rosterErrorCode", roster?["errorCode"])
         if let code = roster?["errorCode"] as? NSNumber { result["rosterErrorCode"] = code }
+        // Before the first binding, the outer reading key is still unset.
+        // Preserve the candidate from the failed roster read without replacing it.
+        if let pid = roster?["pid"] as? NSNumber { result["rosterPID"] = pid }
+        if let window = roster?["window"] as? NSNumber { result["rosterWindow"] = window }
         let source = fields["source"] as? [String: Any]
         string("sourceFunction", source?["function"])
         if let line = source?["line"] as? NSNumber { result["sourceLine"] = line }

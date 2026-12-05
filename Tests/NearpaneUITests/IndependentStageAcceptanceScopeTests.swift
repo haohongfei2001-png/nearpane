@@ -29,6 +29,26 @@ struct IndependentStageAcceptanceScopeTests {
         #expect(preparation["availabilityReason"] as? String == "management/native-catalog")
     }
 
+    @MainActor @Test func productionRoleFailureKeepsItsOriginalCandidateAndBothCodeTypes() throws {
+        let codes: [Any] = ["ownership", Int32(-25204), String(repeating: "x", count: 300)]
+        for code in codes {
+            let fields: [String: Any] = ["step": "opening-roster", "pid": Int32(0), "window": UInt32(0),
+                "rosterRejection": ["reason": "role-read-error", "errorCode": code,
+                    "pid": Int32(59742), "window": UInt32(203), "rows": [["title": "private"]]]]
+            let row = try #require(IndependentStageTrace.acceptanceRejection("witness-read-rejected", fields: fields))
+            #expect(row["pid"] as? Int32 == 0 && row["window"] as? UInt32 == 0)
+            #expect(row["rosterPID"] as? Int32 == 59742 && row["rosterWindow"] as? UInt32 == 203)
+            #expect(row["rosterReason"] as? String == "role-read-error")
+            if let text = code as? String {
+                #expect(row["rosterErrorCode"] as? String == String(text.prefix(256)))
+            } else {
+                #expect(row["rosterErrorCode"] as? Int32 == -25204)
+            }
+            #expect(row["rosterRejection"] == nil && row["rows"] == nil && row["title"] == nil)
+            #expect(IndependentStageTrace.acceptanceRejection("witness-read-completed", fields: fields) == nil)
+        }
+    }
+
     private func row(_ scope: StageGroupScope, home: UInt64, type: Int = 0) -> [String: Any] {
         let current: [String: Any] = ["id64": home, "type": type, "uuid": scope.nativeSpace.uuidString]
         return ["Display Identifier": scope.display.uuidString, "Current Space": current,
