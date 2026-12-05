@@ -273,7 +273,7 @@ import NearpaneOrdinaryWindowRuntime
             guard unchanged(), permitPrefix(owner, restoring: false, attempt: check) else { throw StageSwitchError.interrupted }
             let available = await sessionReader.read()
             guard unchanged(), check.session(available, durationMS: nil),
-                  permitAvailability(false, attempt: check, afterSession: true),
+                  permitAvailability(restoring: false, attempt: check, afterSession: true),
                   permitSuffix(owner, restoring: false, attempt: check) else { throw StageSwitchError.interrupted }
         }) { key in
             guard permittedLocally(), let original = originals[key] else { throw StageSwitchError.interrupted }

@@ -3039,7 +3039,7 @@ import Testing
         }
         await #expect(throws: (any Error).self) {
             try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
-                consent: true, current: { current },
+                consent: true, preparation: nil, current: { current },
                 inputChanged: { change == "completedInput" && !current })
         }
         #expect(postReads == 2 && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
@@ -3118,7 +3118,7 @@ import Testing
         }
         func select() async throws {
             try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
-                consent: true, current: { current }, inputChanged: { offersInputCompletion && !current },
+                consent: true, preparation: nil, current: { current }, inputChanged: { offersInputCompletion && !current },
                 renewInput: { renewals += 1; return false },
                 newerChoice: { queued || (change == "superseded" && !current) })
         }
