@@ -14,7 +14,8 @@ import Testing
                 return await self.read(request)
             }, sessionAvailable: { true }, fingerprint: { nil })
             func read(_ request: DesktopReadRequest) -> DesktopSnapshot {
-                fixture.snapshot(numbers.map { fixture.window($0) }, request: request, accessibility: .available)
+                let windows = numbers.enumerated().map { fixture.window($0.element, rank: $0.offset) }
+                return fixture.snapshot(windows, request: request, accessibility: .available)
             }
         }
         let roster = Roster(), feed = roster.feed
