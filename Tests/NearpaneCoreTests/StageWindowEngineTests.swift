@@ -2196,7 +2196,8 @@ import Testing
             let scopeStillActive = revokedScope.map { fixture.metadataActive.contains($0) } ?? true
             inverseWasJournaled = entry?.undoIntent == command.intent && entry?.undoBefore == command.before &&
                 entry?.before == original && entry?.after == nil
-            #expect(change == "scope" && inverseWasJournaled && freshRecoveryReads >= 2 && !scopeStillActive)
+            let validInverseWrite = change == "scope" && inverseWasJournaled && freshRecoveryReads >= 2 && !scopeStillActive
+            #expect(validInverseWrite)
         }
         fixture.beforeHealth = { [unowned fixture, unowned controller] in
             guard postReads == 2, !injected else { return }
