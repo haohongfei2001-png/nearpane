@@ -420,10 +420,7 @@ struct IndependentStageMinimizeOrder {
         guard let birth = keys.first?.birth, let image = try? OrdinaryProcessImage.read(pid), image.launch == birth else { return nil }
         let app = AXUIElementCreateApplication(pid)
         guard AXUIElementSetMessagingTimeout(app, 0.08) == .success else { return nil }
-        var raw: CFArray?, count: CFIndex = 0
-        guard AXUIElementGetAttributeValueCount(app, kAXWindowsAttribute as CFString, &count) == .success, count <= 256, count >= 0,
-              AXUIElementCopyAttributeValues(app, kAXWindowsAttribute as CFString, 0, count, &raw) == .success,
-              let windows = raw as? [AXUIElement] else { return nil }
+        guard let windows = AXWindowList.read(app, limit: 256).windows else { return nil }
         // Preserve the pre-subscription inventory once. A later catalogue row,
         // repeated AX event or an old surface becoming accessible is not creation.
         var numbers = [UInt32](repeating: 0, count: 4096)

@@ -38,7 +38,6 @@ package func windows(_ pid: Int32) throws -> [AXUIElement] {
     guard let result = list.windows else {
         if ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
             let facts: [String: Any] = ["event": "stageWindowListRejected", "pid": pid, "limit": 64,
-                "countStatus": list.countStatus.rawValue, "reportedCount": list.reportedCount.map { $0 as Any } ?? NSNull(),
                 "arrayStatus": list.arrayStatus.map { $0.rawValue as Any } ?? NSNull(),
                 "actualCount": list.actualCount.map { $0 as Any } ?? NSNull(),
                 "uptime": ProcessInfo.processInfo.systemUptime]
