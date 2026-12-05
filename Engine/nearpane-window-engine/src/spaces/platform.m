@@ -477,12 +477,9 @@ int32_t np_stage_move(int32_t c,uint32_t route,uint32_t num,uint64_t sid,uint32_
 }
 
 typedef AXError (*AXNumber)(AXUIElementRef, CGWindowID *);
-static AXUIElementRef boundWindow(uint32_t n, int32_t pid, uint64_t started, AXUIElementRef retainedOffscreen, BOOL allowMinimized) CF_RETURNS_RETAINED;
 typedef struct {
-    AXUIElementRef original;
     BOOL unavailable;
     BOOL rejected;
-    BOOL listedNumberUnavailable;
 } NPBindingRead;
 typedef struct {
     BOOL enabled, completed;
@@ -547,7 +544,16 @@ static BOOL bindingSubrole(NPStageBindingValue observed,BOOL originalMinimized,u
     if(!valid)bindingFailure(read,number,pid,"subrole",error,value?(long long)CFGetTypeID(value):0,originalMinimized);
     return valid;
 }
-static AXUIElementRef boundWindowWithOrigin(uint32_t n,int32_t pid,uint64_t started,AXUIElementRef retainedOffscreen,BOOL allowMinimized,BOOL standardBeforeMinimizing,NPBindingRead *read) {
+typedef struct { AXNumber number; pid_t pid; } NPBindingListContext;
+static NPStageBindingIdentity listedBindingIdentity(AXUIElementRef item,void *opaque) {
+    NPBindingListContext *context=opaque;
+    NPStageBindingIdentity identity={0};
+    identity.pidError=AXUIElementGetPid(item,&identity.pid);
+    if(identity.pidError==kAXErrorSuccess && identity.pid==context->pid)
+        identity.numberError=context->number(item,&identity.number);
+    return identity;
+}
+static AXUIElementRef boundWindowWithOrigin(uint32_t n,int32_t pid,uint64_t started,AXUIElementRef original,BOOL requireListed,BOOL allowMinimized,BOOL standardBeforeMinimizing,NPBindingRead *read) {
     NPBindingTiming timing __attribute__((cleanup(bindingTimingEnd)))=bindingTimingBegin(n,pid);
     if (!n || !started || birth(pid)!=started || !AXIsProcessTrusted()) {
         bindingFailure(read,n,pid,"process-precondition",kAXErrorSuccess,0,0);return NULL;
@@ -569,71 +575,22 @@ static AXUIElementRef boundWindowWithOrigin(uint32_t n,int32_t pid,uint64_t star
         bindingFailure(read,n,pid,phase,listed.error,(long long)count,windowValue?(long long)CFGetTypeID(windowValue):0);
         if(app)CFRelease(app);if(windowValue)CFRelease(windowValue);return NULL;
     }
-    AXUIElementRef found=NULL;
-    BOOL complete=YES;
     bindingTimingPhase(&timing,2);
-    for(CFIndex j=0;j<count;j++){
-        AXUIElementRef item=(AXUIElementRef)CFArrayGetValueAtIndex(windows,j);
+    NPBindingListContext context={number,pid};
+    NPStageBindingScan scan=np_stage_binding_scan(windows,pid,n,original,listedBindingIdentity,&context);
+    AXUIElementRef found=np_stage_binding_candidate(scan,original,requireListed);
+    if(scan.error!=kAXErrorSuccess) {
+        bindingFailure(read,n,pid,scan.phase,scan.error,(long long)scan.index,(long long)scan.number);
+    }else if(original && found){
+        // Hidden originals may leave AXWindows, as before. An onscreen original
+        // must still be listed. Neither path rebinds: this retained object must
+        // independently answer with its original PID/CGID and current attributes.
         CGWindowID id=0;pid_t owner=0;
-        phase="listed-window-type";error=kAXErrorSuccess;
-        BOOL valid=item && CFGetTypeID(item)==AXUIElementGetTypeID();
-        if(valid){phase="listed-window-pid";error=AXUIElementGetPid(item,&owner);valid=error==kAXErrorSuccess && owner==pid;}
-        BOOL verifiedOriginalOnMissingNumber=NO;
-        if(valid){
-            phase="listed-window-number";error=number(item,&id);valid=error==kAXErrorSuccess;
-            if(error==kAXErrorIllegalArgument && id==0 && read && !read->listedNumberUnavailable && retainedOffscreen &&
-               retainedOffscreen==read->original && !allowMinimized) {
-                // This list item has the original PID, but no window number. Only a
-                // separately identified retained receiver can qualify the failed
-                // scan for a fresh observation. It cannot complete this scan.
-                pid_t originalPID=0;CGWindowID originalNumber=0;
-                AXError ownerError=AXUIElementGetPid(retainedOffscreen,&originalPID);
-                BOOL numberAttempted=ownerError==kAXErrorSuccess && originalPID==pid;
-                AXError originalError=numberAttempted ? number(retainedOffscreen,&originalNumber) : kAXErrorSuccess;
-                uint64_t closingBirth=birth(pid);
-                verifiedOriginalOnMissingNumber=numberAttempted && originalError==kAXErrorSuccess &&
-                    originalNumber==n && closingBirth==started;
-                if(getenv("NP_SPACES_LAUNCH_TRACE"))
-                    fprintf(stderr,"{\"event\":\"spacesListedWindowNumberFailure\",\"pid\":%d,\"birth\":%llu,\"window\":%u,\"index\":%ld,\"listedIsOriginal\":%s,\"listedNumberError\":%d,\"retainedPIDError\":%d,\"retainedPID\":%d,\"retainedNumberAttempted\":%s,\"retainedNumberError\":%d,\"retainedNumber\":%u,\"closingBirth\":%llu}\n",
-                        pid,(unsigned long long)started,n,(long)j,CFEqual(item,retainedOffscreen)?"true":"false",(int)error,
-                        (int)ownerError,originalPID,numberAttempted?"true":"false",(int)originalError,originalNumber,(unsigned long long)closingBirth);
-            }
-        }
-        if(!valid){
-            bindingFailure(verifiedOriginalOnMissingNumber?NULL:read,n,pid,phase,error,(long long)j,(long long)id);
-            complete=NO;
-            if(!verifiedOriginalOnMissingNumber)break;
-            // Keep looking for an observed replacement or a second failed item
-            // in this same list. Either rules out a one-item resample.
-            read->listedNumberUnavailable=YES;
-            continue;
-        }
-        if(id!=n)continue;
-        if(found && !CFEqual(found,item)){
-            bindingFailure(read,n,pid,"conflicting-target",kAXErrorSuccess,(long long)j,0);complete=NO;break;
-        }
-        // A positive replacement must win over a later unavailable attribute or
-        // list entry, including while the original window is back onscreen.
-        if(read && read->original && !CFEqual(read->original,item)) {
-            bindingFailure(read,n,pid,"original-conflict",kAXErrorSuccess,(long long)j,0);complete=NO;break;
-        }
-        found=item;
-    }
-    if(!complete)found=NULL;
-    else if(retainedOffscreen){
-        // An ordinary window may leave AXWindows on a private Space. It must still
-        // answer for the previously retained object, same PID/CGID and same lifetime.
-        // Reject conflicting entries, partial lists and missing attributes.
-        if(found && !CFEqual(found,retainedOffscreen)){
-            bindingFailure(read,n,pid,"retained-conflict",kAXErrorSuccess,0,0);found=NULL;
-        }else{
-            CGWindowID id=0;pid_t owner=0;
-            phase="retained-pid";error=AXUIElementGetPid(retainedOffscreen,&owner);
-            BOOL valid=error==kAXErrorSuccess && owner==pid;
-            if(valid){phase="retained-number";error=number(retainedOffscreen,&id);valid=error==kAXErrorSuccess && id==n;}
-            if(!valid)bindingFailure(read,n,pid,phase,error,(long long)owner,(long long)id);
-            found=valid?retainedOffscreen:NULL;
-        }
+        phase="retained-pid";error=AXUIElementGetPid(original,&owner);
+        BOOL valid=error==kAXErrorSuccess && owner==pid;
+        if(valid){phase="retained-number";error=number(original,&id);valid=error==kAXErrorSuccess && id==n;}
+        if(!valid)bindingFailure(read,n,pid,phase,error,(long long)owner,(long long)id);
+        found=valid?original:NULL;
     }else if(!found){
         bindingFailure(read,n,pid,"target-not-listed",kAXErrorSuccess,(long long)count,(long long)allowMinimized);
     }
@@ -677,31 +634,30 @@ static AXUIElementRef boundWindowWithOrigin(uint32_t n,int32_t pid,uint64_t star
     if(windows)CFRelease(windows);
     CFRelease(app);timing.completed=found!=NULL;return found;
 }
-static AXUIElementRef boundWindow(uint32_t n,int32_t pid,uint64_t started,AXUIElementRef retainedOffscreen,BOOL allowMinimized) {
-    return boundWindowWithOrigin(n,pid,started,retainedOffscreen,allowMinimized,NO,NULL);
+void *np_stage_bind(uint32_t n,int32_t pid,uint64_t started) {
+    return (void *)boundWindowWithOrigin(n,pid,started,NULL,YES,NO,NO,NULL);
 }
-void *np_stage_bind(uint32_t n,int32_t pid,uint64_t started) { return (void *)boundWindow(n,pid,started,NULL,NO); }
 int32_t np_stage_check_bound(void *handle,uint32_t n,int32_t pid,uint64_t started,uint32_t onScreen) {
     if (!handle || onScreen>1) return 0;
-    AXUIElementRef current=boundWindow(n,pid,started,onScreen?NULL:(AXUIElementRef)handle,NO);
+    AXUIElementRef current=boundWindowWithOrigin(n,pid,started,(AXUIElementRef)handle,onScreen==1,NO,NO,NULL);
     if (!current) return 0;
     BOOL ok=CFEqual((CFTypeRef)handle,current); CFRelease(current);return ok;
 }
 int32_t np_stage_check_bound_minimized(void *handle,uint32_t n,int32_t pid,uint64_t started,uint32_t onScreen) {
     if (!handle || onScreen>1) return 0;
-    AXUIElementRef current=boundWindowWithOrigin(n,pid,started,onScreen?NULL:(AXUIElementRef)handle,YES,YES,NULL);
+    AXUIElementRef current=boundWindowWithOrigin(n,pid,started,(AXUIElementRef)handle,onScreen==1,YES,YES,NULL);
     if (!current) return 0;
     BOOL ok=CFEqual((CFTypeRef)handle,current);CFRelease(current);return ok;
 }
 int32_t np_stage_check_bound_status(void *handle,uint32_t n,int32_t pid,uint64_t started,uint32_t onScreen,uint32_t allowMinimized) {
     if(!handle || onScreen>1 || allowMinimized>1)return 0;
-    NPBindingRead read={.original=(AXUIElementRef)handle};
-    AXUIElementRef current=boundWindowWithOrigin(n,pid,started,onScreen?NULL:(AXUIElementRef)handle,
+    NPBindingRead read={0};
+    AXUIElementRef current=boundWindowWithOrigin(n,pid,started,(AXUIElementRef)handle,onScreen==1,
         allowMinimized==1,allowMinimized==1,&read);
     if(!current) {
-        // Missing transport evidence never overrides an observed replacement,
+        // Missing original transport evidence never overrides a replacement,
         // invalid attribute or changed process. Boolean writer checks stay separate.
-        return np_stage_binding_failure_status(birth(pid)==started,read.rejected,read.unavailable,read.listedNumberUnavailable);
+        return np_stage_binding_failure_status(birth(pid)==started,read.rejected,read.unavailable);
     }
     BOOL ok=CFEqual((CFTypeRef)handle,current);CFRelease(current);return ok?1:0;
 }

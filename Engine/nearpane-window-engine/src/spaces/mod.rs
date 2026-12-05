@@ -69,6 +69,8 @@ enum Why {
     ProbeFocus,
     AXCannotComplete,
     MinimizedFocus,
+    // Reserved receipt code: list bystanders no longer define retained identity.
+    #[allow(dead_code)]
     ListedWindowNumberUnavailable,
 }
 #[derive(Clone, Copy, Debug)]
@@ -1394,14 +1396,7 @@ impl<P: Platform> State<P> {
                 Ok(())
             })();
             match sample {
-                Err(fault @ Fault(_, Why::ListedWindowNumberUnavailable)) if unavailable.is_none() => {
-                    // Only passive health may resample this specific failed list.
-                    // Both full reads must fit the original tick, without further misses.
-                    trace_fault("health-listed-window-number-unavailable", lease, parking, fault);
-                    unavailable = Some(fault);
-                }
-                Err(fault @ Fault(_, Why::AXCannotComplete))
-                    if !matches!(unavailable, Some(Fault(_, Why::ListedWindowNumberUnavailable))) => {
+                Err(fault @ Fault(_, Why::AXCannotComplete)) => {
                     // AppKit's minimize animation can temporarily stop answering
                     // AX for a different, already hidden window in the same app.
                     // Retry only this absent transport observation, on the original

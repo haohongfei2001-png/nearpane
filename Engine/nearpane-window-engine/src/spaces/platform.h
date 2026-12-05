@@ -72,8 +72,8 @@ void *np_stage_bind(uint32_t number, int32_t pid, uint64_t birth);
 int32_t np_stage_check_bound(void *handle,uint32_t number,int32_t pid,uint64_t birth,uint32_t on_screen);
 int32_t np_stage_check_bound_minimized(void *handle,uint32_t number,int32_t pid,uint64_t birth,uint32_t on_screen);
 // Read-only status: 1 is a complete original binding, -25204 is only absent AX
-// transport evidence. -25201 requires the exact original offscreen document receiver
-// after a listed item supplied no number. Neither error is a successful read.
+// transport evidence from the original receiver. Neither an error nor an unknown
+// bystander's list identity substitutes for a complete original-window read.
 int32_t np_stage_check_bound_status(void *handle,uint32_t number,int32_t pid,uint64_t birth,uint32_t on_screen,uint32_t allow_minimized);
 // Only for a retained original standard window established by a visible readback.
 int32_t np_stage_adopt_minimized(void *handle,uint32_t number,int32_t pid,uint64_t birth);

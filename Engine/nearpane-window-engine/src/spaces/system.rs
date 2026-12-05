@@ -229,8 +229,6 @@ mod mac {
                 }
                 let reason = match binding {
                     -25204 if !fixture_mismatch => Why::AXCannotComplete,
-                    -25201 if !fixture_mismatch && !observed.visible && matches!(lease, Witness::Document(_)) =>
-                        Why::ListedWindowNumberUnavailable,
                     _ => Why::Identity,
                 };
                 return Err(unknown(reason));

@@ -19,6 +19,84 @@ static bool decoded(CFArrayRef values, AXError batch, CFIndex index, CFTypeID ty
     return observed.value == expected && observed.error == error;
 }
 
+typedef struct { AXUIElementRef element; NPStageBindingIdentity identity; } ListedIdentity;
+typedef struct { ListedIdentity values[3]; unsigned count, reads; } ListRead;
+static NPStageBindingIdentity listedIdentity(AXUIElementRef element,void *opaque) {
+    ListRead *read=opaque;read->reads++;
+    for(unsigned i=0;i<read->count;i++)
+        if(CFEqual(element,read->values[i].element))return read->values[i].identity;
+    return (NPStageBindingIdentity){0,0,kAXErrorInvalidUIElement,kAXErrorInvalidUIElement};
+}
+static NPStageBindingScan scanList(const void **elements,CFIndex count,AXUIElementRef original,ListRead *read) {
+    CFArrayRef windows=CFArrayCreate(NULL,elements,count,&kCFTypeArrayCallBacks);
+    read->reads=0;
+    NPStageBindingScan scan=np_stage_binding_scan(windows,77,55,original,listedIdentity,read);
+    CFRelease(windows);return scan;
+}
+static void receiverScan(void) {
+    // Real AX reference and CF-array decoding, with only the native identity
+    // responses supplied here. No application is queried or window changed.
+    AXUIElementRef original=AXUIElementCreateApplication(101);
+    AXUIElementRef bystander=AXUIElementCreateApplication(102);
+    AXUIElementRef replacement=AXUIElementCreateApplication(103);
+    if(!original || !bystander || !replacement) {
+        check("AX reference creation",false);goto done;
+    }
+    ListRead read={{{original,{77,55,kAXErrorSuccess,kAXErrorSuccess}},
+                    {bystander,{77,0,kAXErrorSuccess,kAXErrorIllegalArgument}},
+                    {replacement,{77,55,kAXErrorSuccess,kAXErrorSuccess}}},3,0};
+    const void *values[]={bystander,original,replacement};
+    const AXError unknown[]={kAXErrorIllegalArgument,kAXErrorCannotComplete,kAXErrorNoValue,kAXErrorInvalidUIElement};
+    for(unsigned i=0;i<sizeof(unknown)/sizeof(unknown[0]);i++) {
+        read.values[1].identity.numberError=unknown[i];
+        NPStageBindingScan scan=scanList(values,2,original,&read);
+        check("an unidentified bystander cannot revoke the listed original",
+              scan.error==kAXErrorSuccess && scan.target==original && read.reads==2 &&
+              np_stage_binding_candidate(scan,original,true)==original);
+        scan=scanList(values,2,NULL,&read);
+        check("initial discovery still needs every listed identity",
+              scan.error==unknown[i] && !np_stage_binding_candidate(scan,NULL,true));
+        scan=scanList(values,3,original,&read);
+        check("a replacement after an unidentified bystander still rejects the original",
+              scan.error==kAXErrorFailure && read.reads==3 && !np_stage_binding_candidate(scan,original,false));
+        read.values[0].identity.numberError=unknown[i];
+        scan=scanList(values,2,original,&read);
+        check("an unreadable original never inherits the bystander allowance",
+              scan.error==unknown[i] && !np_stage_binding_candidate(scan,original,false));
+        read.values[0].identity.numberError=kAXErrorSuccess;
+    }
+    NPStageBindingScan absent=scanList(values,1,original,&read);
+    check("an onscreen original must still be listed",
+          absent.error==kAXErrorSuccess && !np_stage_binding_candidate(absent,original,true));
+    check("an offscreen candidate remains the retained object for independent validation",
+          np_stage_binding_candidate(absent,original,false)==original);
+    read.values[0].identity.number=56;
+    NPStageBindingScan changed=scanList(values,2,original,&read);
+    check("a changed original number is a positive rejection",
+          changed.error==kAXErrorFailure && !np_stage_binding_candidate(changed,original,false));
+    read.values[0].identity.number=55;
+    read.values[1].identity.pid=88;
+    changed=scanList(values,2,original,&read);
+    check("a contradictory listed PID remains a rejection",changed.error==kAXErrorFailure);
+    read.values[1].identity.pid=77;
+    const void *malformed[]={kCFBooleanTrue,original};
+    changed=scanList(malformed,2,original,&read);
+    check("an invalid list entry remains a rejection",changed.error==kAXErrorFailure);
+    const void *targetFirst[]={original,bystander,replacement};
+    changed=scanList(targetFirst,3,original,&read);
+    check("finding the original does not stop the scan before a replacement",
+          changed.error==kAXErrorFailure && read.reads==3);
+    read.values[1].identity.number=66;read.values[1].identity.numberError=kAXErrorSuccess;
+    changed=scanList(values,2,NULL,&read);
+    check("complete initial discovery still finds the actual target",
+          changed.error==kAXErrorSuccess && changed.target==original);
+    read.values[0].identity.pidError=kAXErrorCannotComplete;
+    changed=scanList(values,2,original,&read);
+    check("the original owner read must remain positive",changed.error==kAXErrorCannotComplete);
+ done:
+    if(original)CFRelease(original);if(bystander)CFRelease(bystander);if(replacement)CFRelease(replacement);
+}
+
 int main(void) {
     // Decode the actual complete array passed to the production identity scan.
     // A later complete value can grow or shrink; no old count truncates it or
@@ -51,16 +129,13 @@ int main(void) {
     check("an unsupported window list preserves its actual error",
           listed.error==kAXErrorAttributeUnsupported && !listed.values);
 
-    check("one failed listed number with the original receiver requests a new read",
-          np_stage_binding_failure_status(true,false,false,true)==kAXErrorIllegalArgument);
-    check("a conflicting member in the same incomplete list wins",
-          np_stage_binding_failure_status(true,true,false,true)==0);
-    check("a second failed field in the partial list is not the single observed miss",
-          np_stage_binding_failure_status(true,false,true,true)==0);
-    check("a replaced process cannot request an original receiver resample",
-          np_stage_binding_failure_status(false,false,false,true)==0);
-    check("the existing transport result keeps its own error",
-          np_stage_binding_failure_status(true,false,true,false)==kAXErrorCannotComplete);
+    receiverScan();
+    check("a positive rejection wins over missing original transport",
+          np_stage_binding_failure_status(true,true,true)==0);
+    check("a replaced process cannot qualify missing original transport",
+          np_stage_binding_failure_status(false,false,true)==0);
+    check("the original transport result keeps its own error",
+          np_stage_binding_failure_status(true,false,true)==kAXErrorCannotComplete);
     CFTypeID string = CFStringGetTypeID(), boolean = CFBooleanGetTypeID();
     CFArrayRef values = four(kAXWindowRole, kAXStandardWindowSubrole, kCFBooleanFalse, kCFBooleanFalse);
     check("role is borrowed without changing identity", decoded(values, kAXErrorSuccess, 0, string, kAXWindowRole, kAXErrorSuccess));
