@@ -816,7 +816,7 @@ package struct PreparedStageActivation {
                     self.intentIsCurrent() && permitted() && openingCurrent()
             }))
         } else if c.action == .focus, metadata == nil, !recovering, let openingCurrent, openingCurrent() {
-            // A preceding SHOW/HIDE has just sealed two physical observations.
+            // A preceding SHOW/HIDE has just sealed a complete Host observation.
             // Its completed closing directory can bound this new preflight's
             // physical pass. The read-only reservation still ends before FOCUS,
             // and the original HEALTH and fresh closing remain unchanged.
@@ -1124,13 +1124,14 @@ package struct PreparedStageActivation {
                result.visibility == .visible, result.hiddenSpaceID == nil {
                 // SHOW has already re-enrolled the worker's original binding,
                 // passed its mandatory READBACK and a new complete Host witness.
-                // Reuse that registration on the next selection; its second
-                // physical confirmation still runs in the coordinator below.
+                // Reuse that registration on the next selection. The coordinator
+                // still verifies the whole group before sealing this step.
                 visibleRegistrations[c.before.window] = .init(c, state: result)
             }
             // This is the same full Host witness that just checked Rust's
-            // READBACK, not a cached receipt. The coordinator still validates its
-            // entire baseline and obtains a second, later physical observation.
+            // READBACK, not a cached receipt. The coordinator validates its
+            // entire baseline; the final window state still needs two independent
+            // Host observations before committing the selection.
             if (coordinatedPreflight != nil || retirement != nil), owner.backend == .spaces, !c.restoring {
                 var handoff: StageMinimizationHandoff?
                 if let endpoint = sent.minimizationHandoffEndpoint {

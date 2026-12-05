@@ -1497,7 +1497,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
         @MainActor func perform(_ action: StageWindowAction, id: NativeSpaceWindow,
                      check: (StageWindowState, StageWindowSample) -> Bool) async throws {
             try requireCurrentIntent()
-            let primitive = UUID()
+            let primitive = UUID(), primitiveInput = WindowSelectionInput.counters()
             guard let before = last.windows[id], let member = members.first(where: { $0.windowHint == id }),
                   let owningGroup = groups.first(where: { $0.members.contains(where: { $0.id == member.id }) }) else { throw StageSwitchError.interrupted }
             let command = StageWindowCommand(intent:primitive,group:owningGroup.id,member:member.id,generation:first.generation,
@@ -1701,6 +1701,57 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         throw error
                     }
                 }
+                func hasFollowingVisibilityOrFocusWrite(within metadata: StageMetadataReadScope?) -> Bool {
+                    guard action == .show || action == .focus || action == .hide,
+                          let prepared, let engine = session as? StageEngineSession, let metadata,
+                          ownsScope, automaticLayout == nil, owner?.backend == .spaces,
+                          engine.hasActiveSpacesChannel, engine.hasMetadataReadScope(metadata),
+                          !engine.minimizationPending(), epoch == token, !Task.isCancelled, current(),
+                          WindowSelectionInput.counters() == primitiveInput,
+                          !journalCommitUnconfirmed, ledger.owner == owner, (ledger.releases ?? []).isEmpty,
+                          let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                          pending.scope == scope, pending.generation == first.generation, pending.target == group,
+                          pending.nativeID == first.nativeID, !pending.verifiedDirectoryCommit,
+                          pending.yieldedFocus == nil, pending.focusAtSurfaceInterruption == nil,
+                          pending.focusAtCancellation == nil, pending.entries.last?.intent == primitive,
+                          pending.entries.allSatisfy({ entry in
+                              if case .place = entry.action { return false }
+                              return entry.intent != nil && entry.undoIntent == nil && entry.undoBefore == nil &&
+                                  entry.measuredReturnIntent == nil && entry.guardianPending == nil &&
+                                  (entry.intent == primitive ? entry.after == nil : entry.after != nil)
+                          }), let firstPost, firstPost.sequence == last.sequence,
+                          firstPost.sequence > prepared.sample.sequence,
+                          firstPost.windows == last.windows, firstPost.focus == last.focus,
+                          last.foreignFocusScope == nil, let focused = last.focus,
+                          last.windows[focused]?.visibility == .visible,
+                          directory.hasSameWindowGroups(as: store.directory, in: scope) else { return false }
+                    // These are positive conditions of the actual loops below,
+                    // not the inverse of a failed final-verification predicate.
+                    let anotherShow = action == .show && activeMembers.contains {
+                        held[$0.windowHint] != nil && last.windows[$0.windowHint]?.visibility == .stageSpace
+                    }
+                    let incomingFocus = action == .show && last.focus != preferred.windowHint &&
+                        last.windows[preferred.windowHint]?.visibility == .visible
+                    let anotherHide = members.contains {
+                        !targets.contains($0.windowHint) && held[$0.windowHint] == nil &&
+                            last.windows[$0.windowHint]?.visibility == .visible
+                    }
+                    return anotherShow || incomingFocus || anotherHide
+                }
+                func confirmNormalPost(within metadata: StageMetadataReadScope?) async throws -> Bool {
+                    try await confirmPost(0, within: metadata)
+                    if hasFollowingVisibilityOrFocusWrite(within: metadata) {
+                        // Native visibility retains its paired views and READBACK;
+                        // ordinary FOCUS retains its own real before/after reads.
+                        // This first complete Host sample seals only this step.
+                        // A later final pair or superseded-prefix settlement is
+                        // still required before the selection can be committed.
+                        requiresSelectionHealth = true
+                        return false
+                    }
+                    try await confirmPost(1, within: metadata)
+                    return true
+                }
                 func recordConfirmed(_ confirmed: StageWindowState) throws {
                     try update {
                         let i = $0.pending!.entries.count-1
@@ -1742,10 +1793,10 @@ public enum StageSwitchError: LocalizedError, Equatable {
                             ledger.pending?.entries.last?.intent == primitive && ledger.pending?.entries.last?.after == recordedAfter &&
                             directory.hasSameWindowGroups(as: store.directory, in: scope)
                     }) { postScope in
-                        for confirmation in 0..<2 { try await confirmPost(confirmation, within: postScope) }
+                        let confirmedPair = try await confirmNormalPost(within: postScope)
                         let confirmed = last.windows[id]!
                         try recordConfirmed(confirmed)
-                        // Sealing this exact two-read result does not invalidate its
+                        // Sealing this complete Host observation does not invalidate its
                         // closing directory. It may bound the next HIDE's fresh
                         // physical pass; another WAL change or finished choice does.
                         recordedAfter = confirmed
@@ -1753,7 +1804,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         // A member click on the already visible group can finish in its one FOCUS
                         // scope. Both independent whole-roster post-reads must pass every final
                         // selection comparison before the existing health and authority checks.
-                        guard selectingVisibleMember, ownsScope, id == preferred.windowHint,
+                        guard confirmedPair, selectingVisibleMember, ownsScope, id == preferred.windowHint,
                               ledger.pending?.entries.count == 1, let postScope,
                               engine.hasMetadataReadScope(postScope), let firstPost,
                               canFinishSelection(after: primitive, firstPost: firstPost) else { return }
@@ -1763,14 +1814,14 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     }
                     return
                 }
-                for confirmation in 0..<2 { try await confirmPost(confirmation, within: metadata) }
+                let confirmedPair = try await confirmNormalPost(within: metadata)
                 let confirmed = last.windows[id]!
                 try recordConfirmed(confirmed)
                 if owner?.backend == .corner, action == .hide || action == .show {
                     try await session.didVerify(command,after:confirmed)
                     try update { $0.pending!.entries[$0.pending!.entries.count-1].guardianPending = nil }
                 }
-                if let metadata, let firstPost, owner?.backend == .spaces,
+                if confirmedPair, let metadata, let firstPost, owner?.backend == .spaces,
                    action == .hide || action == .show, canFinishSelection(after: primitive, firstPost: firstPost) {
                     // The two post reads and final verification remain inside the
                     // primitive's original scope. Commit before releasing it,

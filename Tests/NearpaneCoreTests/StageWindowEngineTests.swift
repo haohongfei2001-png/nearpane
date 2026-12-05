@@ -975,16 +975,29 @@ import Testing
         #expect(fixture.ordinaryEffects.isEmpty && fixture.effects.isEmpty && fixture.metadataActive.isEmpty)
     }
 
-    @Test func aWarmShowFocusUsesTheSealedSequenceThenTwoNewPhysicalConfirmationsAndFinalHealth() async throws {
-        let (profile, store, _, fixture, groups) = try setup(2)
+    @Test(arguments: [false, true])
+    func aWarmSwitchSealsIntermediateStepsOnceAndKeepsItsFinalPhysicalPairAndHealth(_ outgoingPair: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(outgoingPair ? 3 : 2)
         defer { try? FileManager.default.removeItem(at: profile) }
+        if outgoingPair {
+            let first = try #require(fixture.windows[groups[0].members[0].windowHint])
+            let second = try #require(fixture.windows[groups[1].members[0].windowHint])
+            try store.join(.init(display: fixture.scope.display, identity: second.window, lifetime: second.lifetime,
+                                 nativeSpace: fixture.scope.nativeSpace),
+                           to: .init(display: fixture.scope.display, identity: first.window, lifetime: first.lifetime,
+                                     nativeSpace: fixture.scope.nativeSpace))
+        }
+        let currentGroups = store.groups(in: fixture.scope)
+        let outgoing = try #require(currentGroups.first { $0.members.contains { $0.windowHint == groups[0].members[0].windowHint } })
+        let incoming = try #require(groups.last)
         let controller = try await spacesController(profile, store, fixture)
         fixture.metadataEnabled = true
-        try await activate(groups[0], controller, fixture)
+        try await activate(outgoing, controller, fixture)
         fixture.activeChannel = true
-        let target = groups[1].members[0].windowHint, priorFocus = fixture.focus
+        let target = incoming.members[0].windowHint, priorFocus = fixture.focus
         let initialHealth = fixture.healthCalls
         var primitiveHealth = 0, sealedShow = false, wroteFocus = false, postReadSequences = [UInt64]()
+        var warmPosts = [(action: StageWindowAction, window: NativeSpaceWindow, sequence: UInt64)]()
         fixture.onPrimitiveHealth = { _ in primitiveHealth += 1 }
         fixture.beforeMetadataEnd = { [unowned fixture] metadata in
             guard metadata.purpose == .show else { return }
@@ -1004,19 +1017,81 @@ import Testing
             #expect(sealedShow && originalSequence && originalFocus && pendingWrite && fixture.metadataActive.isEmpty)
         }
         fixture.beforeRead = { [unowned fixture] in
-            guard wroteFocus, let entry = try? readJournal(profile).pending?.entries.last,
-                  entry.action == .focus, entry.after == nil else { return }
-            postReadSequences.append(fixture.sequence)
+            guard let entry = try? readJournal(profile).pending?.entries.last,
+                  entry.after == nil, let intent = entry.intent,
+                  fixture.writtenReadbackIntents.contains(intent) ||
+                    fixture.ordinaryCommands.contains(where: { $0.intent == intent }) else { return }
+            warmPosts.append((entry.action, entry.before.window, fixture.sequence))
+            if wroteFocus, entry.action == .focus { postReadSequences.append(fixture.sequence) }
         }
-        try await activate(groups[1], controller, fixture)
+        try await activate(incoming, controller, fixture)
         let originalSequence = try #require(fixture.focusObservations.first?.sequence)
-        let selected = store.activeGroup(in: fixture.scope) == groups[1].id
+        let selected = store.activeGroup(in: fixture.scope) == incoming.id
         let committed = try readJournal(profile).pending == nil
         #expect(wroteFocus && selected && committed && fixture.focusObservations.count == 1)
-        #expect(postReadSequences == [originalSequence, originalSequence + 1])
+        let actions = warmPosts.map { $0.action }, hides = warmPosts.filter { $0.action == .hide }
+        let expectedActions: [StageWindowAction] = outgoingPair ? [.show, .focus, .hide, .hide, .hide] : [.show, .focus, .hide, .hide]
+        let finalHide = Array(hides.suffix(2))
+        let distinctFinalPair = finalHide.count == 2 && finalHide[1].sequence > finalHide[0].sequence &&
+            finalHide[0].window == finalHide[1].window
+        #expect(postReadSequences == [originalSequence])
+        #expect(actions == expectedActions && distinctFinalPair)
+        let allNativeWritesReadBack = Set(fixture.writtenReadbackIntents) == fixture.writeIntents
+        #expect(allNativeWritesReadBack && fixture.ordinaryEffects == [.focus]) // No unnecessary tail FOCUS.
         #expect(primitiveHealth == 0 && fixture.healthCalls == initialHealth + 2 && fixture.metadataActive.isEmpty)
         fixture.beforeMetadataEnd = nil; fixture.beforeOrdinaryWrite = nil; fixture.beforeRead = nil
         fixture.onPrimitiveHealth = nil
+        try await controller.release()
+    }
+
+    @Test(arguments: ["firstPost", "sealedPrefix"])
+    func aNewChoiceAroundTheFirstIntermediatePostStillNeedsFreshPrefixSettlement(_ moment: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(3)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        try await activate(groups[0], controller, fixture)
+        fixture.activeChannel = true
+        let session = try #require(controller.session), nativeWrites = fixture.effects.count
+        var queued = false, signaled = false, showReads = [UInt64](), afterSignal = [UInt64]()
+        func isShownPost() -> Bool {
+            guard let entry = try? readJournal(profile).pending?.entries.last,
+                  entry.action == .show, entry.after == nil, let intent = entry.intent else { return false }
+            return fixture.writtenReadbackIntents.contains(intent)
+        }
+        fixture.beforeRead = { [unowned fixture] in
+            if isShownPost() { showReads.append(fixture.sequence + 1) }
+            if queued { afterSignal.append(fixture.sequence + 1) }
+        }
+        fixture.duringRead = {
+            guard moment == "firstPost", !signaled, isShownPost() else { return }
+            // The actual first observation completes, but its old selection
+            // is already superseded before deciding whether it may continue.
+            signaled = true; queued = true
+        }
+        fixture.beforeMetadataEnd = { metadata in
+            guard moment == "sealedPrefix", !signaled, metadata.purpose == .show else { return }
+            let entry = try? readJournal(profile).pending?.entries.last
+            guard entry?.action == .show, entry?.after != nil else { return }
+            signaled = true; queued = true
+        }
+        await #expect(throws: StageSwitchError.superseded) {
+            try await controller.activate(groups[1].id, member: nil, in: fixture.scope, consent: true,
+                                          current: { !queued }, newerChoice: { queued })
+        }
+        let journal = try readJournal(profile), expectedPosts = moment == "firstPost" ? 2 : 1
+        let finalReads = Array(afterSignal.suffix(2)), distinct = Set(finalReads).count
+        let writes = Array(fixture.effects.dropFirst(nativeWrites)).map { $0.0 }
+        #expect(signaled && showReads.count == expectedPosts && writes == [4])
+        #expect(finalReads.count == 2 && distinct == 2 && (finalReads.first ?? 0) > (showReads.last ?? .max))
+        #expect(journal.pending == nil && journal.owned.count == 1 && !controller.coordinator.requiresRecovery)
+        #expect(controller.session === session && fixture.revokes == 0 && fixture.ordinaryEffects.isEmpty)
+        #expect(store.activeGroup(in: fixture.scope) == nil && fixture.metadataActive.isEmpty)
+        fixture.beforeRead = nil; fixture.duringRead = nil; fixture.beforeMetadataEnd = nil
+        queued = false
+        try await activate(groups[2], controller, fixture)
+        let selected = store.activeGroup(in: fixture.scope) == groups[2].id
+        #expect(selected && fixture.focus == groups[2].members[0].windowHint)
         try await controller.release()
     }
 
@@ -1738,6 +1813,7 @@ import Testing
         let pair = try #require(store.groups(in: fixture.scope).first { $0.members.count == 2 })
         let first = pair.members[0], second = pair.members[1]
         try await controller.activate(pair.id, member: first.id, in: fixture.scope, consent: true, current: { true })
+        fixture.activeChannel = true // A last FOCUS still needs both full post reads.
         let leases = try readJournal(profile).owned
         let held = try #require(leases.first?.hidden.window)
         fixture.ordinaryCommands.removeAll()
