@@ -61,7 +61,7 @@ import Security
         var key: NativeSpaceWindow { .init(pid: fixture.pid, birth: fixture.birth, number: window.number) }
     }
     private struct FailedFixtureYellow {
-        let receiver: AXUIElement, owner: StageEngineOwner, scope: StageGroupScope
+        let receiver: AXUIElement, target: NativeSpaceWindow, owner: StageEngineOwner, scope: StageGroupScope
         let input: [UInt32], epoch: UUID, command: Int
         var cleanupFront: OrdinaryProcessImage?
     }
@@ -69,10 +69,12 @@ import Security
         let birth: UInt64?, executable: URL?, expectedExecutable: URL
         let observed: (pid: Int32, frame: CGRect, visible: Bool)?
         let membership: [UInt64]?, reverseMembership: [UInt32]?
+        var minimizedReturnInventory: [UInt64]? = nil
     }
     private struct PhysicalStateRead: Sendable {
-        let start: TimeInterval, end: TimeInterval
-        let windows: [WindowPhysicalRead]
+        let start: TimeInterval
+        var end: TimeInterval
+        var windows: [WindowPhysicalRead]
         let rootTimeoutError: Int32?, focusedWindowError: Int32?, focusedTimeoutError: Int32?
         let focusedElementTypeConfirmed: Bool, focusedNumber: UInt32?
     }
@@ -1244,7 +1246,7 @@ import Security
                    feed.stageEngine.heldGroups.allSatisfy({ $0.owner == held.owner && $0.scope == held.scope }),
                    let receiver = fixtureReceiver(first, root: AXUIElementCreateApplication(first.fixture.pid)),
                    let previous = ownerState(first, nonce: config.nonce)?["commandSequence"] as? Int {
-                    originalYellow = .init(receiver: receiver, owner: held.owner, scope: held.scope,
+                    originalYellow = .init(receiver: receiver, target: first.key, owner: held.owner, scope: held.scope,
                                            input: NativeSelectionPermit.inputCounters(), epoch: NativeSidebarNavigation.shared.ownershipEpoch, command: previous + 1)
                 }
                 let ack = await ownerCommand(first, action: "minimize", nonce: config.nonce, yellowCleanup: originalYellow)
@@ -1843,7 +1845,7 @@ import Security
         // Automatic layout deliberately changes the launch geometry. Preserve
         // the last independently measured layout through shutdown, including a
         // failed selection; its original failure remains recorded above.
-        let shutdownTargets: [Target]? = measuresCurrentLayout ? await captureCurrentLayout(targets) : targets
+        let shutdownTargets: [Target]? = measuresCurrentLayout ? await captureCurrentLayout(targets, minimizedReturn: failedFixtureYellow) : targets
         report["shutdownLayoutBaseline"] = ["source": measuresCurrentLayout ? "twoCurrentPhysicalReads" : "originalFixtureFrames",
             "confirmed": shutdownTargets != nil, "windows": (shutdownTargets ?? []).map {
                 ["number": $0.window.number, "pid": $0.fixture.pid, "birth": $0.fixture.birth, "home": $0.home,
@@ -1873,7 +1875,8 @@ import Security
             }
         }
         let returnObservations = await waitForState(shutdownTargets ?? targets, visible: Set(targets.map { $0.window.number }), focus: nil, seconds: 4,
-            requiringStableFrames: measuresCurrentLayout, diagnostic: { report["lastShutdownReturnReadback"] = $0 })
+            allAtHome: true, requiringStableFrames: measuresCurrentLayout, minimizedReturn: failedFixtureYellow,
+            diagnostic: { report["lastShutdownReturnReadback"] = $0 })
         let returned = shutdownTargets == nil ? nil : returnObservations
         let physicalReturn: [String: Any] = ["confirmed": returned != nil, "observations": returned ?? []]
         if returned == nil {
@@ -2035,10 +2038,14 @@ import Security
             read["visibleCount"] as? Int == 0
     }
 
-    /// A single read after the return deadline. Keep unknowns and each original fixture
-    /// independent. These observations never participate in the two-read return proof.
-    private static func shutdownDiagnostic(_ target: Target, cohort: SignedStageProductCohort?, original: AXUIElement? = nil) -> [String: Any] {
+    /// Read-only fixture state. Without the pre-yellow receiver and its original
+    /// scope this remains diagnostic; only that explicit pair can supply a
+    /// minimized-window sample to the two-read shutdown proof.
+    private static func shutdownDiagnostic(_ target: Target, cohort: SignedStageProductCohort?, original: AXUIElement? = nil,
+                                           scope: StageGroupScope? = nil) -> [String: Any] {
         let number = target.window.number, pid = target.fixture.pid
+        let inventoryBefore = scope == nil ? nil : NPReadAllSpaceNumbers() as? [UInt64]
+        let homeBefore = scope.map { fixtureScope(home: target.home, inventory: NPReadInventory() as? [[String: Any]]) == $0 }
         let image = try? NearpaneCore.OrdinaryProcessImage.read(pid)
         let expected = URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath()
         let forward = NPReadWindowSpacesIncludingHidden(number) as? [UInt64]
@@ -2049,7 +2056,8 @@ import Security
         var read: [String: Any] = [
             "number": number, "pid": pid, "expectedBirth": target.fixture.birth, "home": target.home,
             "observedBirth": image?.launch as Any? ?? NSNull(), "executableMatches": image?.executable == expected,
-            "forward": forward as Any? ?? NSNull(),
+            "forward": forward as Any? ?? NSNull(), "homeReverse": home as Any? ?? NSNull(),
+            "observedExecutable": image?.executable.path as Any? ?? NSNull(),
             "homeReverseMatches": home?.filter { $0 == number }.count as Any? ?? NSNull(),
             "numberPresence": NPReadWindowNumberPresence(number), "descriptionCount": rows?.count as Any? ?? NSNull(),
             "visibleCount": visible?.count as Any? ?? NSNull()
@@ -2082,13 +2090,33 @@ import Security
         read["axOwnerPID"] = ownerStatus == .success ? owner : nil
         guard ownerStatus == .success, owner == pid else { return read }
         if let original = original ?? cohort?.original(target.key) { read["sameRetainedReceiver"] = CFEqual(original, window) }
-        let windowTimeout = AXUIElementSetMessagingTimeout(window, 0.1)
+        let receiver = original ?? window
+        let windowTimeout = AXUIElementSetMessagingTimeout(receiver, 0.1)
         read["axWindowTimeoutStatus"] = windowTimeout.rawValue
         guard windowTimeout == .success else { return read }
         var minimized: CFTypeRef?
-        let minStatus = AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &minimized)
+        let minStatus = AXUIElementCopyAttributeValue(receiver, kAXMinimizedAttribute as CFString, &minimized)
         read["axMinimizedStatus"] = minStatus.rawValue
         if minStatus == .success { read["minimized"] = minimized as? Bool }
+        if let original, let scope {
+            read["retainedNumberBefore"] = NPReadAXWindowNumber(original)
+            var originalPID: pid_t = 0
+            if AXUIElementGetPid(original, &originalPID) == .success { read["retainedPID"] = originalPID }
+            var position: CFTypeRef?, size: CFTypeRef?
+            if AXUIElementCopyAttributeValue(original, kAXPositionAttribute as CFString, &position) == .success,
+               AXUIElementCopyAttributeValue(original, kAXSizeAttribute as CFString, &size) == .success,
+               let position, let size, CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() {
+                var point = CGPoint.zero, extent = CGSize.zero
+                if AXValueGetValue(position as! AXValue, .cgPoint, &point), AXValueGetValue(size as! AXValue, .cgSize, &extent) {
+                    read["axFrame"] = [point.x, point.y, extent.width, extent.height]
+                }
+            }
+            read["retainedNumberAfter"] = NPReadAXWindowNumber(original)
+            read["completeSpacesBefore"] = inventoryBefore
+            read["completeSpacesAfter"] = NPReadAllSpaceNumbers() as? [UInt64]
+            read["ordinaryHomeBefore"] = homeBefore
+            read["ordinaryHomeAfter"] = fixtureScope(home: target.home, inventory: NPReadInventory() as? [[String: Any]]) == scope
+        }
         read["ownerUnchangedAfterAX"] = (try? NearpaneCore.OrdinaryProcessImage.read(pid)) == image
         return read
     }
@@ -3288,6 +3316,8 @@ import Security
                   a.expectedExecutable == expected, b.expectedExecutable == expected,
                   let x = a.observed, let y = b.observed, x.pid == target.fixture.pid, y.pid == x.pid,
                   x.frame == y.frame, x.visible == y.visible,
+                  a.minimizedReturnInventory == b.minimizedReturnInventory,
+                  a.minimizedReturnInventory == nil || (!x.visible && a.membership == [target.home]),
                   [x.frame.minX, x.frame.minY, x.frame.width, x.frame.height].allSatisfy(\.isFinite),
                   x.frame.width > 0, x.frame.height > 0,
                   let spaces = a.membership, spaces.count == 1, spaces[0] > 0, b.membership == spaces,
@@ -3298,15 +3328,51 @@ import Security
         return result
     }
 
-    private static func captureCurrentLayout(_ targets: [Target]) async -> [Target]? {
-        let job = Task.detached(priority: .userInitiated) { () -> [Target]? in
-            let first = readPhysicalState(targets, focus: nil)
-            do { try await Task.sleep(for: .milliseconds(60)) } catch { return nil }
-            guard !Task.isCancelled else { return nil }
-            let second = readPhysicalState(targets, focus: nil)
-            return currentLayoutTargets(targets, first: first.windows, second: second.windows)
+    /// A missing CG description is usable only for the same original receiver
+    /// saved before yellow, positively minimized on its unchanged ordinary home.
+    static func minimizedShutdownReading(_ read: [String: Any], target: Target) -> WindowPhysicalRead? {
+        let expected = URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath()
+        guard permitsFailedYellowRestore(read, target: target.key, home: target.home),
+              let birth = read["observedBirth"] as? UInt64, let path = read["observedExecutable"] as? String, path == expected.path,
+              let pid = read["retainedPID"] as? Int32, pid == target.fixture.pid,
+              read["retainedNumberBefore"] as? UInt32 == target.window.number,
+              read["retainedNumberAfter"] as? UInt32 == target.window.number,
+              read["ordinaryHomeBefore"] as? Bool == true, read["ordinaryHomeAfter"] as? Bool == true,
+              let inventory = read["completeSpacesBefore"] as? [UInt64], !inventory.isEmpty,
+              inventory.allSatisfy({ $0 > 0 }), Set(inventory).count == inventory.count, inventory.contains(target.home),
+              read["completeSpacesAfter"] as? [UInt64] == inventory,
+              let forward = read["forward"] as? [UInt64], let reverse = read["homeReverse"] as? [UInt32],
+              reverse.filter({ $0 == target.window.number }).count == 1,
+              let frame = read["axFrame"] as? [Double], frame.count == 4,
+              frame.allSatisfy(\.isFinite), frame[2] > 0, frame[3] > 0 else { return nil }
+        let absent = read["descriptionCount"] as? Int == 0
+        let matchingCG = read["descriptionCount"] as? Int == 1 && read["descriptionNumberMatches"] as? Bool == true &&
+            read["descriptionPID"] as? Int32 == target.fixture.pid && read["layer"] as? Int == 0 && read["frame"] as? [Double] == frame
+        guard absent || matchingCG else { return nil }
+        return .init(birth: birth, executable: URL(fileURLWithPath: path), expectedExecutable: expected,
+            observed: (pid: pid, frame: .init(x: frame[0], y: frame[1], width: frame[2], height: frame[3]), visible: false),
+            membership: forward, reverseMembership: reverse, minimizedReturnInventory: inventory)
+    }
+
+    private static func readShutdownState(_ targets: [Target], minimizedReturn: FailedFixtureYellow?) async -> PhysicalStateRead {
+        let job = Task.detached(priority: .userInitiated) { readPhysicalState(targets, focus: nil) }
+        var sample = await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
+        if !Task.isCancelled, let arm = minimizedReturn, let index = targets.firstIndex(where: { $0.key == arm.target }),
+           index < sample.windows.count, sample.windows[index].observed?.visible != true,
+           let original = minimizedShutdownReading(shutdownDiagnostic(targets[index], cohort: nil, original: arm.receiver,
+                                                                      scope: arm.scope), target: targets[index]) {
+            sample.windows[index] = original
+            sample.end = ProcessInfo.processInfo.systemUptime
         }
-        return await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
+        return sample
+    }
+
+    private static func captureCurrentLayout(_ targets: [Target], minimizedReturn: FailedFixtureYellow?) async -> [Target]? {
+        let first = await readShutdownState(targets, minimizedReturn: minimizedReturn)
+        do { try await Task.sleep(for: .milliseconds(60)) } catch { return nil }
+        guard !Task.isCancelled else { return nil }
+        let second = await readShutdownState(targets, minimizedReturn: minimizedReturn)
+        return currentLayoutTargets(targets, first: first.windows, second: second.windows)
     }
 
     /// These synchronous WindowServer and AX reads must not occupy the UI actor
@@ -3357,16 +3423,23 @@ import Security
     private static func waitForState(_ targets: [Target], visible: Set<UInt32>?, focus: Target?, seconds: Double,
                                      allAtHome: Bool = false, preservingFrames: Bool = true,
                                      requiringStableFrames: Bool = false,
+                                     minimizedReturn: FailedFixtureYellow? = nil,
                                      additionalProof: (() -> (confirmed: Bool, evidence: [String: Any]))? = nil,
                                      diagnostic: (([String: Any]) -> Void)? = nil) async -> [[String: Any]]? {
         let until = ContinuousClock.now.advanced(by: .milliseconds(Int64(seconds * 1000)))
         var consecutive = [[String: Any]]()
         var previousFrames: [CGRect]?
+        var previousMinimizedInventories: [[UInt64]?]?
         while ContinuousClock.now < until {
             guard !Task.isCancelled else { return nil }
             let frontBefore = focus == nil ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier
-            let job = Task.detached(priority: .userInitiated) { readPhysicalState(targets, focus: focus) }
-            let sample = await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
+            let sample: PhysicalStateRead
+            if let minimizedReturn, allAtHome, focus == nil {
+                sample = await readShutdownState(targets, minimizedReturn: minimizedReturn)
+            } else {
+                let job = Task.detached(priority: .userInitiated) { readPhysicalState(targets, focus: focus) }
+                sample = await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
+            }
             let received = ProcessInfo.processInfo.systemUptime
             let front = focus == nil ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier
             guard !Task.isCancelled else { return nil }
@@ -3394,7 +3467,8 @@ import Security
                 let shouldShow = visible?.contains(number)
                 let matchingFrame = abs(observed.frame.minX - target.frame.minX) <= 1 && abs(observed.frame.minY - target.frame.minY) <= 1 &&
                     abs(observed.frame.width - target.frame.width) <= 1 && abs(observed.frame.height - target.frame.height) <= 1
-                let onScreenMatches = shouldShow.map { $0 == observed.visible } ?? true
+                let minimizedAtHome = reading.minimizedReturnInventory != nil && minimizedReturn?.target == target.key && allAtHome && focus == nil
+                let onScreenMatches = minimizedAtHome ? !observed.visible : (shouldShow.map { $0 == observed.visible } ?? true)
                 let expectedAtHome = allAtHome || shouldShow == true
                 valid = valid && onScreenMatches && (expectedAtHome ? space == target.home : space != target.home) &&
                     (!preservingFrames || matchingFrame)
@@ -3402,6 +3476,12 @@ import Security
                     "home": target.home, "homeRequired": expectedAtHome, "onScreen": observed.visible,
                     "visibilityMatched": onScreenMatches, "framePreserved": matchingFrame, "frameRequired": preservingFrames,
                     "frame": [Double(observed.frame.minX), Double(observed.frame.minY), Double(observed.frame.width), Double(observed.frame.height)]])
+                if minimizedAtHome, let inventory = reading.minimizedReturnInventory {
+                    observations[observations.count - 1]["returnState"] = "originalNativeMinimizedAtHome"
+                    observations[observations.count - 1]["sameRetainedReceiver"] = true
+                    observations[observations.count - 1]["minimized"] = true
+                    observations[observations.count - 1]["completeSpaces"] = inventory
+                }
             }
             var focusRead: [String: Any] = ["required": focus != nil]
             if let focus {
@@ -3427,11 +3507,14 @@ import Security
             if let diagnostic { var item = row; item["verified"] = valid; diagnostic(item) }
             if valid {
                 let frames = sample.windows.compactMap { $0.observed?.frame }
-                if requiringStableFrames, previousFrames != frames { consecutive.removeAll() }
+                let minimizedInventories = sample.windows.map(\.minimizedReturnInventory)
+                if requiringStableFrames || minimizedInventories.contains(where: { $0 != nil }), previousFrames != frames { consecutive.removeAll() }
+                if let previousMinimizedInventories, previousMinimizedInventories != minimizedInventories { consecutive.removeAll() }
                 previousFrames = frames
+                previousMinimizedInventories = minimizedInventories
                 consecutive.append(row)
                 if consecutive.count == 2 { return consecutive }
-            } else { consecutive.removeAll(); previousFrames = nil }
+            } else { consecutive.removeAll(); previousFrames = nil; previousMinimizedInventories = nil }
             try? await Task.sleep(for: .milliseconds(60))
         }
         return nil

@@ -112,6 +112,66 @@ struct IndependentStageAcceptanceScopeTests {
         #expect(IndependentStageAcceptance.currentLayoutTargets([target, target], first: [original, original], second: [original, original]) == nil)
     }
 
+    @MainActor private func minimizedShutdownEvidence() -> [String: Any] {
+        let target = target()
+        return ["number": target.window.number, "pid": target.fixture.pid, "observedBirth": target.fixture.birth,
+            "observedExecutable": URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath().path,
+            "executableMatches": true, "ownerUnchangedAfterAX": true, "ownerHidden": false,
+            "axMatchCount": 1, "axOwnerPID": target.fixture.pid, "sameRetainedReceiver": true, "minimized": true,
+            "forward": [target.home], "homeReverse": [target.window.number], "homeReverseMatches": 1,
+            "visibleCount": 0, "descriptionCount": 0, "retainedPID": target.fixture.pid,
+            "retainedNumberBefore": target.window.number, "retainedNumberAfter": target.window.number,
+            "ordinaryHomeBefore": true, "ordinaryHomeAfter": true,
+            "completeSpacesBefore": [UInt64(12), UInt64(14)], "completeSpacesAfter": [UInt64(12), UInt64(14)],
+            "axFrame": [0.0, 31.0, 778.0, 678.0]]
+    }
+
+    @MainActor @Test func shutdownCanIndependentlyReadTheOriginalMinimizedWindowWithoutACGDescription() throws {
+        let target = target(), evidence = minimizedShutdownEvidence()
+        let original = try #require(IndependentStageAcceptance.minimizedShutdownReading(evidence, target: target))
+        let current = try #require(IndependentStageAcceptance.currentLayoutTargets([target], first: [original], second: [original]))
+        #expect(current[0].key == target.key && current[0].home == target.home)
+        #expect(current[0].frame == CGRect(x: 0, y: 31, width: 778, height: 678))
+        #expect(original.observed?.visible == false)
+        #expect(original.minimizedReturnInventory == [12, 14])
+        var present = evidence
+        present["descriptionCount"] = 1; present["descriptionNumberMatches"] = true
+        present["descriptionPID"] = target.fixture.pid; present["layer"] = 0; present["frame"] = evidence["axFrame"]
+        #expect(IndependentStageAcceptance.minimizedShutdownReading(present, target: target) != nil)
+        present["frame"] = [0.0, 31.0, 779.0, 678.0]
+        #expect(IndependentStageAcceptance.minimizedShutdownReading(present, target: target) == nil)
+        var changedInventory = original
+        changedInventory.minimizedReturnInventory = [12, 15]
+        #expect(IndependentStageAcceptance.currentLayoutTargets([target], first: [original], second: [changedInventory]) == nil)
+        var ordinary = original
+        ordinary.minimizedReturnInventory = nil
+        #expect(IndependentStageAcceptance.currentLayoutTargets([target], first: [original], second: [ordinary]) == nil)
+        var changedFrame = evidence
+        changedFrame["axFrame"] = [1.0, 31.0, 778.0, 678.0]
+        let moved = try #require(IndependentStageAcceptance.minimizedShutdownReading(changedFrame, target: target))
+        #expect(IndependentStageAcceptance.currentLayoutTargets([target], first: [original], second: [moved]) == nil)
+    }
+
+    @MainActor @Test func minimizedShutdownNeedsOriginalIdentityActualFrameAndBothCompleteHomeViews() {
+        let target = target(), original = minimizedShutdownEvidence()
+        let changes: [String: Any] = [
+            "number": UInt32(53), "pid": Int32(201), "observedBirth": UInt64(901), "observedExecutable": "/tmp/other",
+            "executableMatches": false, "ownerUnchangedAfterAX": false, "ownerHidden": true,
+            "axMatchCount": 2, "axOwnerPID": Int32(201), "sameRetainedReceiver": false, "minimized": false,
+            "forward": [UInt64(14)], "homeReverse": [UInt32(53)], "homeReverseMatches": 0,
+            "visibleCount": 1, "descriptionCount": 1, "retainedPID": Int32(201),
+            "retainedNumberBefore": UInt32(53), "retainedNumberAfter": UInt32(53),
+            "ordinaryHomeBefore": false, "ordinaryHomeAfter": false,
+            "completeSpacesBefore": [UInt64(12), UInt64(12)], "completeSpacesAfter": [UInt64(12), UInt64(15)],
+            "axFrame": [0.0, 31.0, 0.0, 678.0]]
+        for (key, value) in changes {
+            var changed = original; changed[key] = value
+            #expect(IndependentStageAcceptance.minimizedShutdownReading(changed, target: target) == nil)
+            changed = original; changed.removeValue(forKey: key)
+            #expect(IndependentStageAcceptance.minimizedShutdownReading(changed, target: target) == nil)
+        }
+    }
+
     @MainActor @Test(arguments: ["product", "lifecycle", "restartLifecycle", "hostCrash", "hostRestart"])
     func everyFullLifecyclePurposeRequiresCommittedLayoutBeforeItsNextStep(_ purpose: String) throws {
         let scenario = try #require(IndependentStageAcceptance.productScenario(nil, purpose: purpose))
