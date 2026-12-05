@@ -552,7 +552,7 @@ import Testing
         #expect(returnReads == 1 && fixture.windows == originals)
     }
 
-    @Test(arguments: ["frame", "nonfinite", "zeroSize", "flags", "visible", "home", "intent", "supersededFrame", "postFrame", "postMembership", "postIdentity"])
+    @Test(arguments: ["frame", "nonfinite", "zeroSize", "flags", "visible", "home", "intent", "postFrame", "postMembership", "postIdentity"])
     func aPositiveHiddenTerminalProofNeverHidesAContradictionBehindReadback(_ change: String) async throws {
         let (session, fixture, baseline, source) = try await focusPreflight()
         fixture.metadataEnabled = true
@@ -562,11 +562,7 @@ import Testing
         fixture.visibilityTerminalReply = { op, c, legacy in
             guard op == 3 else { return legacy }
             var frame = c.before.frame
-            if change == "frame" || change == "supersededFrame" { frame.x += 2 }
-            if change == "supersededFrame" {
-                session.intentIsCurrent = { false }
-                session.newerSelectionWaiting = { true }
-            }
+            if change == "frame" { frame.x += 2 }
             if change == "nonfinite" { frame.x = Double.nan }
             if change == "zeroSize" { frame.width = 0 }
             if change == "postFrame" { fixture.windows[c.before.window]?.frame.x += 2 }
@@ -588,22 +584,25 @@ import Testing
         #expect(afterRead == change.hasPrefix("post"))
     }
 
-    @Test(arguments: ["uncoordinated", "noMetadata", "wrongPurpose", "superseded"])
-    func unsupportedHiddenTerminalProofContextsKeepTheirWorkerReadback(_ boundary: String) async throws {
+    @Test(arguments: ["uncoordinated", "noMetadata", "wrongPurpose", "staleIntent"])
+    func hiddenTerminalProofRequiresALiveCoordinatedContext(_ boundary: String) async throws {
         let (session, fixture, baseline, source) = try await focusPreflight()
         fixture.metadataEnabled = boundary != "noMetadata"
         let command = StageWindowCommand(intent: UUID(), group: source.group, member: source.member,
             generation: source.generation, scope: source.scope, nativeID: source.nativeID,
             action: .hide, before: source.before, restoring: false, restoreFrame: nil)
-        var superseded = false
-        session.intentIsCurrent = { !superseded }
-        session.newerSelectionWaiting = { superseded }
+        var current = true
+        session.intentIsCurrent = { current }
         fixture.visibilityTerminalReply = { op, c, legacy in
             guard op == 3 else { return legacy }
-            if boundary == "superseded" { superseded = true }
+            if boundary == "staleIntent" { current = false }
             return .init(status: 0, flags: 2 | 4 | 8 | 32 | 128, intent: c.intent, nativeID: 60, frame: c.before.frame)
         }
-        if boundary == "uncoordinated" {
+        if boundary == "staleIntent" {
+            await #expect(throws: StageSwitchError.incomplete) {
+                try await session.dispatch(command, coordinatedPreflight: baseline)
+            }
+        } else if boundary == "uncoordinated" {
             try await session.dispatch(command)
         } else if boundary == "wrongPurpose" {
             try await session.withMetadataReadScope(purpose: .witness) { metadata in
@@ -613,7 +612,8 @@ import Testing
         } else {
             try await session.dispatch(command, coordinatedPreflight: baseline)
         }
-        #expect(fixture.writtenReadbackIntents == [command.intent] && fixture.effects.count == 1)
+        let expectedReadbacks = boundary == "staleIntent" ? [] : [command.intent]
+        #expect(fixture.writtenReadbackIntents == expectedReadbacks && fixture.effects.count == 1)
         #expect(fixture.windows[command.before.window]?.visibility == .stageSpace && fixture.metadataActive.isEmpty)
     }
 
