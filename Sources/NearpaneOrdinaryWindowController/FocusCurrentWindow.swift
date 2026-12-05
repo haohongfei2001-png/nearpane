@@ -232,7 +232,7 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
     try require(frontPID() == id.pid, "前台已变化，请重新选择。")
     // A Stage focus also repairs stacking. Keyboard focus, including focus
     // obtained by activating the app, does not replace the exact AX raise.
-    if !focused() || requireRaise {
+    if requireRaise || !focused() {
         phase = "raise"
         try permitWrite()
         try require(frontPID() == id.pid, "前台已变化，请重新选择。")
