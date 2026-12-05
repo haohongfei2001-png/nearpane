@@ -29,7 +29,7 @@ import candidate_signing as signing
 import r4_release_versions as release_versions
 import r4_measurement_tools
 import r4_notary
-from r4_lifecycle_gate import verify_lifecycle
+from r4_lifecycle_gate import supported_system_build, verify_lifecycle
 from domain_resources import source_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1314,7 +1314,11 @@ def verify_physical_gestures(raw, package, root=None, paths=None):
                     and len(raw.get("returnedDesktops", [])) == 2 and len(raw.get("fixtureExit", [])) == 2
                     and all(x.get("exit") == 0 and x.get("command") == "ownedWindowQuit" for x in raw["fixtureExit"]),
                     "Signed gesture observation lacks the original Host, fixture and desktop returns")
-            verify_worker_archive(worker, paths, root, package, verify_installed_worker, nonce=raw["fixtureNonce"], phase="product")
+            record = verify_worker_archive(worker, paths, root, package, verify_installed_worker, nonce=raw["fixtureNonce"], phase="product")
+            measured = record["owner"]["environment"]
+            require((measured["hardware"], measured["osBuild"], measured["sipEnabled"]) ==
+                    (platform.get("model"), platform.get("build"), True),
+                    "Physical gesture platform differs from its original worker environment")
     require(host.get("cdhash") == package["app"]["hostCDHash"], "Gesture observer did not measure the signed Host CDHash")
     paired = raw.get("physicalContactSource") == "operatorAfterBothNativeRoundTrips"
     require(raw.get("status") == "PASS" and (paired or raw.get("physicalContactSource") == "operatorAfterEachRoundTrip")
@@ -1325,7 +1329,10 @@ def verify_physical_gestures(raw, package, root=None, paths=None):
             and host.get("bundle") == HOST_ID and host.get("team") == TEAM
             and host.get("source") == package["sourceRevision"] and host.get("sha256") == package["app"]["executableSHA256"]
             and (host.get("version"), host.get("build")) == (VERSION, str(BUILD))
-            and (platform.get("model"), platform.get("os"), platform.get("build")) == ("Mac17,3", "27.0", "26A428")
+            and isinstance(platform.get("model"), str) and bool(platform["model"].strip())
+            and supported_system_build(platform.get("build"))
+            and re.fullmatch(r"27(?:\.[0-9]+){0,2}", platform.get("os", "")) is not None
+            and package["app"].get("stageEngineABI") == 1
             and platform.get("SIP") == "System Integrity Protection status: enabled.",
             "A signed candidate needs physical trackpad, original permissions and actual worker return receipts")
     # Retain replay of the original desktop/sidebar observations from earlier candidates.
@@ -1400,9 +1407,13 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
                 receipt.get("spacesWorkerSHA256") == package["app"]["spacesWorkerSHA256"],
                 "R4 qualification must bind the stapled Host and its exact installed worker")
         target = receipt.get("r4Environment", {})
-        require(target.get("model") == "Mac17,3" and target.get("kernelBuild") == "26A428" and
-                target.get("sipEnabled") is True and target.get("physicalConsole") is True,
-                "R4 target Mac, kernel, SIP and physical console qualification are required")
+        require(isinstance(target.get("model"), str) and bool(target["model"].strip())
+                and supported_system_build(target.get("kernelBuild")) and package["app"].get("stageEngineABI") == 1
+                and target.get("sipEnabled") is True and target.get("physicalConsole") is True
+                and bool(package["app"].get("hostCDHash")) and bool(package["app"].get("qualificationEvidenceID"))
+                and target.get("hostCDHash") == package["app"].get("hostCDHash")
+                and target.get("evidenceID") == package["app"].get("qualificationEvidenceID"),
+                "R4 physical environment, supported ABI and measured candidate identity are required")
     checks = receipt.get("checks", {})
     require(set(checks) == set(REQUIRED_CHECKS), "Acceptance checklist is incomplete or contains unknown gates")
     accepted_limitations = []

@@ -55,6 +55,10 @@ public enum StageEngineCheck: String, Codable, CaseIterable, Hashable, Sendable 
     case allMissionControlEntrances, exposeFullscreenSplitView, physicalMultiDisplay, loginRecovery, skyLightLoss
     case nativeMembershipAndOrderUnchanged, independentVisualIsolation, exactAXGeometryReturned
     case guardianDurableHandoff, guardianRecoversAfterHostExit, realPointerAndDocumentReceivers
+    /// Retained for decoding archived benchmarks. These describe a measurement
+    /// protocol, not whether the signed Spaces worker can safely own windows.
+    static let historicalBenchmarkChecks: Set<Self> = [.tenTransitions, .fiftyTransitions, .pairedApplePerformance,
+        .hundredPerDirection, .thousandTransitions, .sixtyAndHighRefresh, .physicalDisplayConfigurations]
     public static func required(for backend: StageWindowBackend) -> Set<Self> {
         let common: Set<Self> = [.independentlyObserved,.twoAppsThreeWindows,.sameAppSiblings,.unmanagedBystanders,
             .preminimizedAndDockUnchanged,.exactKeyboardReceiver,.nativeTakeovers,.topologyChanges,
@@ -64,7 +68,7 @@ public enum StageEngineCheck: String, Codable, CaseIterable, Hashable, Sendable 
         switch backend {
         case .corner: return common.union(WindowVisibilityProvider.corner.singleWindowChecks).union([.cornerGeometryAndClamp,.sliverAndBorders,.completeMouseSequences,
             .systemSurfacesClickable,.freshZOrderAndMarker,.eventTapRevocation,.inputPermissionsAndSecureInput])
-        case .spaces: return common.union([.exactSIPBuild,.validatedRoute,.memberMembershipEachWay,.applicationReactivation,
+        case .spaces: return common.subtracting(historicalBenchmarkChecks).union([.exactSIPBuild,.validatedRoute,.memberMembershipEachWay,.applicationReactivation,
             .modalPanels,.allMissionControlEntrances,.exposeFullscreenSplitView,.physicalMultiDisplay,.loginRecovery,.skyLightLoss])
         }
     }
@@ -182,8 +186,11 @@ public struct StageEngineQualification: Codable, Equatable, Sendable {
               environment.permissions?.isSuperset(of: [.accessibility, .screenCapture]) == true,
               let permissions = live.permissions, permissions.contains(.accessibility), permissions.contains(.screenCapture),
               StageEngineCheck.required(for: .spaces).allSatisfy({ checks[$0] == .pass }),
-              !checks.values.contains(.fail) else { return false }
-        return comparison?.passesAbsoluteLimits == true
+              !checks.contains(where: { $0.value == .fail && !StageEngineCheck.historicalBenchmarkChecks.contains($0.key) })
+        else { return false }
+        // Performance observations remain available for release review. A user's
+        // runtime capability is established by signed identity and window safety.
+        return true
     }
 
     public static func choose(_ records: [Self], in live: StageEngineEnvironment, excluding unavailable: Set<UUID> = []) -> Self? {

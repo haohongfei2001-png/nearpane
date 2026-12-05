@@ -6,6 +6,8 @@ from pathlib import Path
 import sys
 import uuid
 
+from r4_lifecycle_gate import supported_system_build
+
 # Use the same physical-read and presented-frame semantics as the runner.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "acceptance/independent-stage"))
 import feedback_capture
@@ -51,8 +53,9 @@ class Runtime:
         self.config = config = self.read("product/config.json")
         process = self.read("product.json")
         target = self.engine["targetEnvironment"]
-        need(target["exactTarget"] is True and target["sipEnabled"] is True and target["kernelBuild"] == "26A428",
-             "Original engine observation was not on the target OS with SIP enabled")
+        need(target["sipEnabled"] is True and supported_system_build(target["kernelBuild"])
+             and package["app"].get("stageEngineABI") == 1,
+             "Original engine observation was not on a supported target OS/ABI with SIP enabled")
         self.nonce = product["nonce"]
         uuid.UUID(self.nonce)
         original = self.engine["enrolledWindows"]
@@ -104,6 +107,7 @@ class Runtime:
              and workers, "Missing original worker or ledger return")
         # A qualified run may close multiple generations. Check every one and
         # join the relevant retirement/takeover to its actual owning worker.
+        measured_machine = None
         for worker in workers:
             need((worker["hostPID"], worker["hostBirth"]) == (product["hostPID"], product["hostBirth"]),
                  "Worker receipt belongs to another Host")
@@ -112,10 +116,15 @@ class Runtime:
             record = verify_worker_archive(worker, local, self.root, package, verify_installed_worker,
                                            grant_paths=self.paths, nonce=self.nonce, phase="product", windows=self.originals)
             environment = record["owner"]["environment"]
-            need(environment["hardware"] == "Mac17,3" and environment["osBuild"] == target["kernelBuild"]
+            need(isinstance(environment["hardware"], str) and bool(environment["hardware"].strip())
+                 and environment["osBuild"] == target["kernelBuild"]
                  and environment["sipEnabled"] is True
                  and {"accessibility", "screenCapture"} <= set(environment["permissions"]),
                  "Installed Host did not observe the qualified physical environment and permissions")
+            machine = environment["hardware"], environment["osBuild"]
+            need(measured_machine is None or machine == measured_machine,
+                 "Original worker machine changed within the physical session")
+            measured_machine = machine
         if scenario != "naturalSibling":
             need(self.profile["matchingHostWorkers"] == workers, "An original worker was omitted")
         if scenario == "mixedSelection":

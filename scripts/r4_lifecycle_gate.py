@@ -15,6 +15,11 @@ def require(ok, why):
         raise ValueError("R4 lifecycle: " + why)
 
 
+def supported_system_build(value):
+    """The same Darwin family as StageEngineRuntimeSupport; actual worker ABI checks still apply."""
+    return isinstance(value, str) and re.fullmatch(r"26[A-Z][0-9]+[a-z]?", value) is not None
+
+
 def stamp(row, pid="pid", birth="birth"):
     values = row.get(pid), row.get(birth)
     require(all(type(v) is int for v in values) and values[0] > 1 and values[1] > 0, "missing process generation")

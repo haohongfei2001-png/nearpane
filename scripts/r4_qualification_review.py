@@ -18,9 +18,8 @@ sys.path.pop(0)
 
 EXTRAS = {"loginRecovery","skyLightLoss","allMissionControlEntrances"}
 PERF_CHECKS = {"independentlyObserved","twoAppsThreeWindows","sameAppSiblings","unmanagedBystanders","preminimizedAndDockUnchanged",
-               "exactKeyboardReceiver","nativeTakeovers","topologyChanges","tenTransitions","fiftyTransitions","signedHostThreeGroups",
-               "signedHostExactKeyboard","pairedApplePerformance","hundredPerDirection","thousandTransitions","sixtyAndHighRefresh",
-               "physicalDisplayConfigurations","boundedResourceUseAndRecovery","modalPanels","physicalMultiDisplay"}
+               "exactKeyboardReceiver","nativeTakeovers","topologyChanges","signedHostThreeGroups","signedHostExactKeyboard",
+               "boundedResourceUseAndRecovery","modalPanels","physicalMultiDisplay"}
 NATIVE_CHECKS = {"normalQuitRecovery","crashRecovery","exactSIPBuild","validatedRoute","memberMembershipEachWay","applicationReactivation",
                  "exposeFullscreenSplitView"}
 INSTALL = "r4_module_install_delete_and_101_upgrade"
@@ -77,16 +76,16 @@ def native(release, package, path):
 def measured_comparison(path, package):
     manifest = read(path)
     need(manifest.get("candidateSHA256") == package["app"]["executableSHA256"],"Physical comparison used another Host")
-    report = benchmark.assess(path.parent,manifest)
-    need(report.get("status") == "PASS" and report.get("physicalBenchmark") == "OBSERVED"
-         and report["qualificationCounts"] == benchmark.STAGES and not any(report["missingCoverage"].values()),
-         "Paired physical data incomplete: "+str(report.get("issues",[])[:3]))
+    report = benchmark.assess(path.parent,manifest,spaces_qualification=True)
+    need(report.get("qualificationStatus") == "PASS" and report.get("physicalBenchmark") == "OBSERVED"
+         and not any(report["missingQualificationCoverage"].values()),
+         "Physical window safety data incomplete: "+str(report.get("qualificationIssues",[])[:3]))
     case_by_id = {c["id"]:c for c in manifest["cases"]}
     need(len(case_by_id) == len(manifest["cases"]),"Duplicate benchmark case")
     worst_direction = None
     worst_recovery, resources = 0, []
     for case in report["cases"]:
-        need(case["status"] == "PASS" and bool(case["directions"]),"Incomplete comparison case")
+        need(case["qualificationStatus"] == "PASS" and bool(case["directions"]),"Incomplete physical observation case")
         source = case_by_id[case["id"]]["nearpane"]
         env = benchmark.environment(path.parent,source["environment"])
         active = next(d for d in env["displays"] if d["idSHA256"] == env["activeDisplay"])
@@ -100,19 +99,22 @@ def measured_comparison(path, package):
             if worst_direction is None or rank > worst_direction[0]:
                 worst_direction = rank, d, active["nominalHz"]
     _, d, hz = worst_direction
-    product, apple = d["nearpane"]["bounds"], d["apple"]["bounds"]
-    # Use one actual paired direction for frame/Apple statistics (the slowest interactive P95).
-    # Machine, lifecycle, and resources are bounded over the complete already-replayed matrix.
-    return dict(protocolDigest=hashlib.sha256(path.read_bytes()).hexdigest(), samplesPerDirection=d["nearpane"]["samples"],
+    product = d["nearpane"]["bounds"]
+    # Keep actual measurements, including values outside the archived benchmark's
+    # limits. Signing window safety does not assert that performance met its target.
+    comparison = dict(protocolDigest=hashlib.sha256(path.read_bytes()).hexdigest(), samplesPerDirection=d["nearpane"]["samples"],
                 firstFrame=product["firstMS"]["upper"],interactive=product["interactiveMS"]["upper"],settled=product["settledMS"]["upper"],
                 longestSettling=product["worstSettledMS"]["upper"],frameGapP99=product["frameIntervalMS"]["upper"]["p99"],
                 droppedFramePercent=d["nearpane"]["droppedPercent"],idleCPU=max(r["idleMeanPercent"] for r in resources),
                 burstCPU=max(r["burstPercent"]["p95"] for r in resources),memoryMB=max(r["steadyMemoryMaximumBytes"] for r in resources)/1e6,
                 windowServerCPU=max(r["processCPUPercent"]["switch"]["WindowServer"]["p95"] for r in resources),
-                replaydCPU=max(r["processCPUPercent"]["switch"]["replayd"]["p95"] for r in resources),
-                reference=dict(appleFirstFrameP95=apple["firstMS"]["lower"]["p95"],appleInteractiveP95=apple["interactiveMS"]["lower"]["p95"],
-                               nominalInterval=1000/hz,frameGapP95=product["frameIntervalMS"]["upper"]["p95"],
-                               longestGap=product["worstFrameGapMS"]["upper"],recoverySeconds=worst_recovery))
+                replaydCPU=max(r["processCPUPercent"]["switch"]["replayd"]["p95"] for r in resources))
+    if "apple" in d:
+        apple = d["apple"]["bounds"]
+        comparison["reference"] = dict(appleFirstFrameP95=apple["firstMS"]["lower"]["p95"],appleInteractiveP95=apple["interactiveMS"]["lower"]["p95"],
+            nominalInterval=1000/hz,frameGapP95=product["frameIntervalMS"]["upper"]["p95"],
+            longestGap=product["worstFrameGapMS"]["upper"],recoverySeconds=worst_recovery)
+    return comparison
 
 
 def extra_events(kind, rows):

@@ -57,8 +57,43 @@ struct StageRuntimeAdmissionTests {
         #expect(StageEngineQualification.choose([record], in: environment(), excluding: [record.evidence]) == nil)
     }
 
+    @Test func runtimeSafetyDoesNotDependOnAnArchivedPerformanceProtocol() throws {
+        let safe = qualification()
+        let measured = StageEngineComparison(protocolDigest: "observed", samplesPerDirection: 8,
+            firstFrame: .init(p50: 90, p95: 110, p99: 130), interactive: .init(p50: 300, p95: 450, p99: 550),
+            settled: .init(p50: 310, p95: 470, p99: 570), longestSettling: 600, frameGapP99: 20,
+            droppedFramePercent: 2, idleCPU: 3, burstCPU: 35, windowServerCPU: 15, replaydCPU: 10, memoryMB: 180)
+        #expect(!measured.passesAbsoluteLimits)
+        let observations: [StageEngineComparison?] = [nil, measured]
+        for comparison in observations {
+            var checks = safe.checks
+            for key in StageEngineCheck.historicalBenchmarkChecks { checks[key] = .fail }
+            let record = StageEngineQualification(backend: .spaces, environment: safe.environment, evidence: safe.evidence,
+                checks: checks, comparison: comparison)
+            let decoded = try JSONDecoder().decode(StageEngineQualification.self, from: JSONEncoder().encode(record))
+            #expect(decoded == record)
+            #expect(decoded.checks[.pairedApplePerformance] == .fail)
+            #expect(decoded.admits(environment()))
+        }
+        #expect(StageEngineCheck.historicalBenchmarkChecks.isSubset(of: StageEngineCheck.required(for: .corner)))
+        #expect(StageEngineCheck.historicalBenchmarkChecks.isDisjoint(with: StageEngineCheck.required(for: .spaces)))
+    }
+
+    @Test func everyRequiredWindowSafetyObservationRemainsNecessary() {
+        let safe = qualification()
+        for check in StageEngineCheck.required(for: .spaces) {
+            var checks = safe.checks
+            checks.removeValue(forKey: check)
+            let missing = StageEngineQualification(backend: .spaces, environment: safe.environment, evidence: safe.evidence, checks: checks)
+            #expect(!missing.admits(environment()))
+        }
+        #expect(!qualification(failure: .normalQuitRecovery).admits(environment()))
+        #expect(!qualification(failure: .guardianRecoversAfterHostExit).admits(environment()))
+    }
+
     @Test func signedEvidenceMayDescribeADifferentTestMacWithoutChangingItsFacts() throws {
-        let key = P256.Signing.PrivateKey(), record = qualification(environment(build: "26B200", hardware: "Mac18,2"))
+        let key = P256.Signing.PrivateKey(), safe = qualification(environment(build: "26B200", hardware: "Mac18,2"))
+        let record = StageEngineQualification(backend: .spaces, environment: safe.environment, evidence: safe.evidence, checks: safe.checks)
         let digest = String(repeating: "d", count: 64)
         let authority = try #require(StageR4ReleaseAuthority(metadata: [
             "CFBundleIdentifier": "com.holdsnow.nearpane.alpha", "CFBundleVersion": String(PublicReleasePreset.r4Build),
@@ -72,5 +107,14 @@ struct StageRuntimeAdmissionTests {
         #expect(authority.verify(signed) == record)
         let changed = StageR4ReleaseAuthority.Envelope(payload: bytes + Data([10]), signature: try key.signature(for: bytes).derRepresentation)
         #expect(try authority.verify(JSONEncoder().encode(changed)) == nil)
+        let foreign = StageR4ReleaseAuthority.Envelope(payload: bytes, signature: try P256.Signing.PrivateKey().signature(for: bytes).derRepresentation)
+        #expect(try authority.verify(JSONEncoder().encode(foreign)) == nil)
+        let otherWorker = StageR4ReleaseAuthority.Payload(workerSHA256: String(repeating: "e", count: 64), record: record)
+        #expect(!authority.validates(otherWorker))
+        let unsafe = StageEngineQualification(backend: .spaces, environment: record.environment, evidence: record.evidence,
+            checks: record.checks.filter { $0.key != .normalQuitRecovery })
+        let unsafeBytes = try JSONEncoder().encode(StageR4ReleaseAuthority.Payload(workerSHA256: digest, record: unsafe))
+        let unsafeSigned = StageR4ReleaseAuthority.Envelope(payload: unsafeBytes, signature: try key.signature(for: unsafeBytes).derRepresentation)
+        #expect(try authority.verify(JSONEncoder().encode(unsafeSigned)) == nil)
     }
 }

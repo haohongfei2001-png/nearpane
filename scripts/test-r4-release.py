@@ -145,7 +145,7 @@ class SuccessorTests(unittest.TestCase):
     def test_trackpad_gate_binds_round_trips_to_the_signed_candidate(self):
         import copy
         package = {"sourceRevision": "a" * 40, "app": {"executableSHA256": "b" * 64, "hostCDHash": "c" * 40,
-                                                    "spacesWorkerSHA256": "d" * 64}}
+                                                    "spacesWorkerSHA256": "d" * 64, "stageEngineABI": 1}}
         actions = ("desktopSwitch", "missionControl", "appExpose")
         witness = dict(origin=10, systemTransition=11, windowsReturned=12, selectionAndFocusRestored=13)
         raw = dict(status="PASS", hostPID=801, hostBirth=123456, physicalContactSource="operatorAfterEachRoundTrip", syntheticInputs=0,
@@ -163,10 +163,19 @@ class SuccessorTests(unittest.TestCase):
                   "hostExecutable": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
                   "workerExecutable": "/private/profile/Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine"}
         raw["return"] = {"physicalTwice": True, "ledgerAndWorkers": {"workers": [worker]}}
-        for changes in (dict(lifecycleSchema=1), dict(measuredWorkerSHA256=None), dict(hostCDHash="e" * 40)):
+        for changes in (dict(lifecycleSchema=1), dict(measuredWorkerSHA256=None), dict(hostCDHash="e" * 40),
+                        dict(ownerVisibilityReturned=False)):
             with patch.dict(worker, changes), self.assertRaises(ValueError):
                 release.verify_physical_gestures(raw, package)
         release.verify_physical_gestures(raw, package)
+        for model, os, build in (("Mac18,2", "27.1", "26B200"), ("Mac15,3", "27.0.1", "26A434")):
+            with patch.dict(raw["platform"], model=model, os=os, build=build):
+                release.verify_physical_gestures(raw, package)
+        for field, value in (("model", ""), ("build", "27A1"), ("os", "28.0"), ("SIP", "disabled")):
+            with patch.dict(raw["platform"], {field: value}), self.assertRaises(ValueError):
+                release.verify_physical_gestures(raw, package)
+        with patch.dict(package["app"], stageEngineABI=2), self.assertRaises(ValueError):
+            release.verify_physical_gestures(raw, package)
         for field, value in (("status", "INCOMPLETE"), ("syntheticInputs", 1), ("preferencesUnchanged", False),
                              ("return", {"physicalTwice": True, "ledgerAndWorkers": {"neverStarted": True}}),
                              ("host", dict(raw["host"], team="not set"))):
@@ -188,6 +197,24 @@ class SuccessorTests(unittest.TestCase):
             release.verify_physical_gestures(dict(pair, cases={"sidebar/desktopSwitch": pair["cases"]["sidebar/desktopSwitch"]}), package)
         with patch.dict(pair["cases"]["sidebar/missionControl"], operatorConfirmed=False), self.assertRaises(ValueError):
             release.verify_physical_gestures(pair, package)
+
+    def test_physical_release_environment_keeps_candidate_identity_and_abi(self):
+        app = dict(executableSHA256="a"*64, bundleTreeSHA256="b"*64, spacesWorkerSHA256="c"*64,
+                   hostCDHash="d"*40, qualificationEvidenceID="CF7DC535-F50C-4A39-8C7B-302EEB1E2920", stageEngineABI=1)
+        package = dict(sourceRevision="e"*40, app=app)
+        target = dict(model="Mac18,2", kernelBuild="26B200", sipEnabled=True, physicalConsole=True,
+                      hostCDHash=app["hostCDHash"], evidenceID=app["qualificationEvidenceID"])
+        receipt = dict(format=1, sourceRevision=package["sourceRevision"], r4Environment=target, checks={},
+                       **{k: app[k] for k in ("executableSHA256", "bundleTreeSHA256", "spacesWorkerSHA256")})
+        # Isolate the environment binding; scenario evidence is tested separately.
+        with patch.object(release, "REQUIRED_CHECKS", ()):
+            self.assertEqual(release.validate_acceptance(receipt, package, Path("/unused")), [])
+            for field, value in (("model", ""), ("kernelBuild", "27A1"), ("sipEnabled", False),
+                                 ("physicalConsole", False), ("hostCDHash", "f"*40), ("evidenceID", "another")):
+                with patch.dict(target, {field: value}), self.assertRaisesRegex(ValueError, "candidate identity"):
+                    release.validate_acceptance(receipt, package, Path("/unused"))
+            with patch.dict(app, stageEngineABI=2), self.assertRaisesRegex(ValueError, "supported ABI"):
+                release.validate_acceptance(receipt, package, Path("/unused"))
 
     def test_tied_worker_must_verify_the_reviewed_release_host(self):
         import subprocess

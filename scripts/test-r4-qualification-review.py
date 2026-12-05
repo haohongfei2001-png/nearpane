@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 import uuid
@@ -10,13 +11,19 @@ import r4_qualification_review as review
 
 class FixedQualification(unittest.TestCase):
     def test_only_measured_required_spaces_checks(self):
-        expected = {"independentlyObserved","twoAppsThreeWindows","sameAppSiblings","unmanagedBystanders","preminimizedAndDockUnchanged",
-                    "exactKeyboardReceiver","nativeTakeovers","topologyChanges","normalQuitRecovery","crashRecovery","tenTransitions",
-                    "fiftyTransitions","signedHostThreeGroups","signedHostExactKeyboard","pairedApplePerformance","hundredPerDirection",
-                    "thousandTransitions","sixtyAndHighRefresh","physicalDisplayConfigurations","boundedResourceUseAndRecovery",
-                    "exactSIPBuild","validatedRoute","memberMembershipEachWay","applicationReactivation","modalPanels","allMissionControlEntrances",
-                    "exposeFullscreenSplitView","physicalMultiDisplay","loginRecovery","skyLightLoss"}
+        # The Swift verifier and Python issuer must review the same safety claims.
+        source = (Path(__file__).resolve().parents[1]/"Sources/NearpaneCore/StageWindowEngineQualification.swift").read_text()
+        def cases(pattern):
+            match = re.search(pattern, source, re.S)
+            self.assertIsNotNone(match)
+            return set(re.findall(r"\.([A-Za-z]+)", match[1]))
+        common = cases(r"let common: Set<Self> = \[(.*?)\]")
+        historical = cases(r"static let historicalBenchmarkChecks: Set<Self> = \[(.*?)\]")
+        spaces = cases(r"case \.spaces: return common\.subtracting\(historicalBenchmarkChecks\)\.union\(\[(.*?)\]\)")
+        expected = (common-historical)|spaces
         self.assertEqual(review.EXTRAS|review.NATIVE_CHECKS|review.PERF_CHECKS,expected)
+        self.assertTrue({"normalQuitRecovery","crashRecovery","exactKeyboardReceiver","boundedResourceUseAndRecovery"} <= expected)
+        self.assertTrue({"pairedApplePerformance","hundredPerDirection","thousandTransitions","sixtyAndHighRefresh"}.isdisjoint(expected))
 
     def test_caller_cannot_submit_claimed_performance_or_a_different_host(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -64,8 +71,9 @@ class FixedQualification(unittest.TestCase):
         d = {"nearpane":stat,"apple":stat,"fromGroup":"a","toGroup":"b"}
         resources={"idleMeanPercent":0.5,"burstPercent":{"p95":10},"steadyMemoryMaximumBytes":52000000,
                    "processCPUPercent":{"switch":{"WindowServer":{"p95":8},"replayd":{"p95":5}}}}
-        test_report = {"status":"PASS","physicalBenchmark":"OBSERVED","qualificationCounts":review.benchmark.STAGES,
-                       "missingCoverage":{},"cases":[{"status":"PASS","id":"case","directions":[d],"resources":{"nearpane":resources}}]}
+        test_report = {"status":"PASS","qualificationStatus":"PASS","physicalBenchmark":"OBSERVED",
+                       "missingQualificationCoverage":{},"cases":[{"status":"PASS","qualificationStatus":"PASS",
+                       "id":"case","directions":[d],"resources":{"nearpane":resources}}]}
         with tempfile.TemporaryDirectory() as folder:
             file=Path(folder)/"manifest.json"
             file.write_text(json.dumps({"candidateSHA256":"a"*64,"cases":[{"id":"case","nearpane":{"environment":{},"lifecycle":{},"session":"abc"}}]}))
@@ -77,6 +85,24 @@ class FixedQualification(unittest.TestCase):
             self.assertEqual(result["reference"]["recoverySeconds"],1)
             self.assertEqual(result["memoryMB"],52)
             self.assertEqual(result["interactive"],latency)
+
+            # Safety qualification keeps the measured slow result, without
+            # fabricating an Apple comparison or changing a performance FAIL.
+            test_report["status"] = test_report["cases"][0]["status"] = "FAIL"
+            d.pop("apple")
+            stat["samples"] = 8
+            resources["steadyMemoryMaximumBytes"] = 180000000
+            bounds["interactiveMS"]["upper"] = {"p50":300,"p95":450,"p99":550}
+            with patch.object(review.benchmark,"assess",return_value=test_report),patch.object(review.benchmark,"environment",return_value=env), \
+                 patch.object(review.witness,"channel",return_value=({},[])):
+                result = review.measured_comparison(file,{"app":{"executableSHA256":"a"*64}})
+                self.assertEqual(result["samplesPerDirection"],8)
+                self.assertEqual(result["memoryMB"],180)
+                self.assertEqual(result["interactive"]["p95"],450)
+                self.assertNotIn("reference",result)
+                test_report["qualificationStatus"] = "FAIL"
+                with self.assertRaisesRegex(ValueError,"window safety"):
+                    review.measured_comparison(file,{"app":{"executableSHA256":"a"*64}})
 
 
 if __name__ == "__main__":
