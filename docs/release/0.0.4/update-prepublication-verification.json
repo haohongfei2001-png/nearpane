@@ -1,0 +1,13 @@
+{
+  "sourceRevision": "b6b6054f0be781715710f5d4170b1260bc8878ad",
+  "build": 120,
+  "zipSHA256": "28a7dfab97610eeb3b1f7404c826b23796ce53ac6340da00f2a19ae3709f09ef",
+  "zipBytes": 24806067,
+  "feedSHA256": "8cc22f058512df99c4b660bb6e0d902610019c8d782931628011bc33dd92ebd7",
+  "originalProductionKeyVerified": true,
+  "feedSignatureVerified": true,
+  "archiveSignatureVerified": true,
+  "archiveMatchesSignedApplication": true,
+  "published": false,
+  "scope": "Exact notarized 120 archive and private update-signature preflight. No new automatic installation or public download is asserted."
+}
