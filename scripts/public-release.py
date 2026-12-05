@@ -1062,6 +1062,8 @@ def verify_app(app, *, distribution):
         require({p.name for p in migration.iterdir()} == expected_migration and
                 sha(migration / old["archiveName"]) == old["sha256"], "Offline Riftlet migration payload differs")
         stage = {"stageEngineABI": 1, "spacesWorkerSHA256": metadata["NearpaneSpacesEngineSHA256"]}
+        if "NearpaneR4Predecessor" in metadata:
+            stage["predecessor"] = metadata["NearpaneR4Predecessor"]
         if distribution:
             path = resources / "Release/R4ReleaseInventory.json"
             require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 65536, "Missing signed R4 release freeze inventory")

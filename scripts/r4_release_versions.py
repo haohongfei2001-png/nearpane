@@ -1,6 +1,7 @@
 """Bind the R4 freeze to reviewed Swift literals and current, immutable Git manifests."""
 import hashlib
 import json
+from pathlib import Path
 import plistlib
 import re
 import subprocess
@@ -8,22 +9,47 @@ from xml.etree import ElementTree
 
 REPOSITORY = "https://github.com/haohongfei2001-png/nearpane.git"
 SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
-# Reviewed Host/module identities, including the immutable 107 and 113 module
-# releases. A matching entry is format compatibility, not publication authority:
-# verify_predecessor also requires the donor in the live release inventory.
-PREDECESSOR_VERSIONS = {
-    101: "0.0.0", 102: "0.0.1", 103: "0.0.1", 104: "0.0.1", 105: "0.0.1",
-    107: "0.0.2", 109: "0.0.3", 110: "0.0.3", 111: "0.0.3", 112: "0.0.3", 113: "0.0.3",
-}
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def reviewed_predecessors(root):
+    """Read the catalog identities that the actual Host accepts, without a second version list."""
+    preset = (root / "Sources/NearpaneCore/PublicReleasePreset.swift").read_text()
+    version = re.findall(r'^    static let currentVersion = "(\d+\.\d+\.\d+)"$', preset, re.M)
+    build = re.findall(r'^    static let currentBuild = ([1-9]\d*)$', preset, re.M)
+    require(len(version) == len(build) == 1, "Missing reviewed public Host identity")
+    source = (root / "Sources/NearpaneCore/OfficialModules.swift").read_text()
+    body = re.search(r'static func predecessorVersion\(for build: Int\) -> String\? \{\s*switch build \{(.*?)\n        \}', source, re.S)
+    require(body is not None, "Missing reviewed Host catalog compatibility")
+    versions = {}
+    for line in body[1].splitlines():
+        line = line.split("//", 1)[0].strip()
+        if not line or line == "default: nil":
+            continue
+        if line == "case PublicReleasePreset.currentBuild: PublicReleasePreset.currentVersion":
+            builds, marketing = [int(build[0])], version[0]
+        else:
+            case = re.fullmatch(r'case ([1-9]\d*)(?:\.\.\.([1-9]\d*))?: "(\d+\.\d+\.\d+)"', line)
+            require(case is not None, "Unrecognized reviewed Host catalog compatibility")
+            first, last = int(case[1]), int(case[2] or case[1])
+            require(first <= last <= int(build[0]), "Invalid reviewed Host catalog range")
+            builds, marketing = range(first, last + 1), case[3]
+        for number in builds:
+            require(number not in versions, "Duplicate reviewed Host catalog identity")
+            versions[number] = marketing
+    require(versions.get(int(build[0])) == version[0], "Current Host catalog identity is missing")
+    return versions
+
+
+# Format compatibility comes from Swift. Publication authority still comes from
+# the live release inventory and the signed, stapled donor's original catalog.
+PREDECESSOR_VERSIONS = reviewed_predecessors(Path(__file__).resolve().parents[1])
 
 
 def supported_predecessor(version, build):
     return isinstance(version, str) and type(build) is int and PREDECESSOR_VERSIONS.get(build) == version
-
-
-def require(ok, message):
-    if not ok:
-        raise ValueError(message)
 
 
 def reviewed_preset(root):

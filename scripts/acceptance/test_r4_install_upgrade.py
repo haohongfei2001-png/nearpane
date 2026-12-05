@@ -166,6 +166,19 @@ class UpgradeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing real original"):
             upgrade.verify_run({"kind":"upgrade"}, {}, sparkle=True)
 
+    def test_current_upgrade_is_bound_to_the_signed_donor_catalog_instead_of_a_historical_build(self):
+        pin = dict(version="0.0.3", build=118, sourceRevision="a" * 40, catalogSHA256="b" * 64)
+        package = dict(build=119, app=dict(predecessor=pin))
+        prior = dict(version="0.0.3", build=118, source="a" * 40, catalogSHA256="b" * 64)
+        upgrade.verify_published_predecessor(prior, package)
+        for change in (dict(build=105), dict(build=113), dict(version="0.0.2"),
+                       dict(source="c" * 40), dict(catalogSHA256="d" * 64)):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "current predecessor"):
+                upgrade.verify_published_predecessor(dict(prior, **change), package)
+        for broken in (dict(build=118, app=dict(predecessor=pin)), dict(build=119, app={})):
+            with self.assertRaisesRegex(ValueError, "current predecessor"):
+                upgrade.verify_published_predecessor(prior, broken)
+
     def test_same_volume_exchange_keeps_the_original_inode_and_never_replays(self):
         # Sandbox copy/publish primitives only. No standard installation,
         # real DMG, signature, daily profile or GUI is involved.

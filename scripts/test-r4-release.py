@@ -134,7 +134,7 @@ class SuccessorTests(unittest.TestCase):
                 retry.assert_not_called()
 
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 108, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 119, "nearpane-v0.1.0"))
         self.assertEqual(len(release.MODULES), 3)
         self.assertEqual([m[0] for m in release.MODULES if m[3]], ["lyrics"])
         self.assertIn("NearpaneSpacesEngine", release.FORBIDDEN_HELPERS)
@@ -219,11 +219,9 @@ class SuccessorTests(unittest.TestCase):
                 release.validate_pin(invalid)
 
     def test_predecessor_seals_follow_actual_host_and_reject_module_or_track_substitution(self):
-        # This local test successor is deliberately newer than 113. It does not
-        # reserve a release build or make the historical R4 108 a valid update.
-        with patch.object(release, "BUILD", 114):
+        with patch.object(release, "BUILD", 119):
             for version, build in (("0.0.0", 101), ("0.0.1", 102), ("0.0.1", 103), ("0.0.1", 104),
-                                   ("0.0.1", 105), ("0.0.2", 107), ("0.0.3", 113)):
+                                   ("0.0.1", 105), ("0.0.2", 107), ("0.0.3", 113), ("0.0.3", 118)):
                 previous = self.predecessor_catalog(version, build)
                 modules = previous["modules"]
                 release.previous_catalog(json.dumps(previous).encode(), version, build)
@@ -243,15 +241,15 @@ class SuccessorTests(unittest.TestCase):
             app = Path(temporary) / "Nearpane.app"
             catalog = app / "Contents/Resources/OfficialModules.json"
             catalog.parent.mkdir(parents=True)
-            raw = json.dumps(self.predecessor_catalog("0.0.3", 113)).encode()
+            raw = json.dumps(self.predecessor_catalog("0.0.3", 118)).encode()
             catalog.write_bytes(raw)
-            metadata = dict(CFBundleIdentifier=release.HOST_ID, CFBundleVersion="113", CFBundleShortVersionString="0.0.3",
+            metadata = dict(CFBundleIdentifier=release.HOST_ID, CFBundleVersion="118", CFBundleShortVersionString="0.0.3",
                             NearpaneReleasePreset="0.0.3", NearpaneSourceState="clean", NearpaneSourceRevision="a" * 40)
-            with patch.object(release, "BUILD", 114), patch.object(release, "info", return_value=metadata), \
+            with patch.object(release, "BUILD", 119), patch.object(release, "info", return_value=metadata), \
                     patch.object(release, "cmd") as command, patch.object(release, "bundle_signature") as signature:
                 copied, pin = release.read_predecessor(app)
                 self.assertEqual(copied, raw)
-                self.assertEqual(pin, dict(version="0.0.3", build=113, sourceRevision="a" * 40,
+                self.assertEqual(pin, dict(version="0.0.3", build=118, sourceRevision="a" * 40,
                                            catalogSHA256=release.hashlib.sha256(raw).hexdigest()))
                 self.assertEqual(signature.call_count, 2)
                 signature.assert_called_with(app, release.HOST_ID, distribution=True)
@@ -332,26 +330,49 @@ class SuccessorTests(unittest.TestCase):
     def test_current_predecessor_accepts_feed_history_but_rejects_stale_wrong_or_nonincreasing_donors(self):
         v = release.release_versions
         rows = [dict(source="publicFeed", version=version, build=build)
-                for version, build in (("0.0.0", 101), ("0.0.1", 105), ("0.0.2", 107), ("0.0.3", 113))]
-        rows += [dict(source="publicWebsite", version="0.0.3", build=113, releaseSourceRevision="c" * 40),
-                 dict(source="mainHost", version="0.0.3", build=113)]
-        live = dict(version="0.1.0", build=114, sources=rows)
-        pin = dict(version="0.0.3", build=113, sourceRevision="c" * 40)
+                for version, build in (("0.0.0", 101), ("0.0.1", 105), ("0.0.2", 107), ("0.0.3", 118))]
+        rows += [dict(source="publicWebsite", version="0.0.3", build=118, releaseSourceRevision="c" * 40),
+                 dict(source="mainHost", version="0.0.3", build=118)]
+        live = dict(version="0.1.0", build=119, sources=rows)
+        pin = dict(version="0.0.3", build=118, sourceRevision="c" * 40)
         v.verify_predecessor(live, pin)
         for wrong in (None, dict(version="0.0.2", build=107), dict(pin, sourceRevision="d" * 40),
-                      dict(pin, version="0.0.2"), dict(pin, build=112), dict(pin, build=114)):
+                      dict(pin, version="0.0.2"), dict(pin, build=113), dict(pin, build=119)):
             with self.assertRaises(ValueError):
                 v.verify_predecessor(live, wrong)
-        for build in (108, 113):
+        for build in (108, 118):
             with self.assertRaises(ValueError):
                 v.verify_predecessor(dict(live, build=build), pin)
-        # The signed 113 Host can be a reviewed donor while the website still
+        # The signed 118 Host can be a reviewed donor while the website still
         # serves 107. The inventory must actually contain that Host identity.
         prior_live = dict(live, sources=[r for r in rows if r["source"] == "mainHost" or r["build"] <= 107])
         v.verify_predecessor(prior_live, pin)
         unknown = dict(source="publicFeed", version="0.0.4", build=112)
         with self.assertRaises(ValueError):
             v.verify_predecessor(dict(live, sources=rows + [unknown]), pin)
+
+    def test_predecessor_compatibility_follows_the_compiled_host_and_rejects_unparsed_rules(self):
+        tools = release.release_versions
+        self.assertTrue(tools.supported_predecessor("0.0.3", 118))
+        self.assertFalse(tools.supported_predecessor("0.0.3", 119))
+        self.assertFalse(tools.supported_predecessor("0.0.2", 118))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            core = root / "Sources/NearpaneCore"
+            core.mkdir(parents=True)
+            preset = (release.ROOT / "Sources/NearpaneCore/PublicReleasePreset.swift").read_text()
+            (core / "PublicReleasePreset.swift").write_text(preset.replace('currentVersion = "0.0.3"', 'currentVersion = "0.0.4"')
+                                                         .replace('currentBuild = 118', 'currentBuild = 120'))
+            source = (release.ROOT / "Sources/NearpaneCore/OfficialModules.swift").read_text()
+            catalog = core / "OfficialModules.swift"
+            catalog.write_text(source)
+            versions = tools.reviewed_predecessors(root)
+            self.assertEqual(versions[120], "0.0.4")
+            self.assertEqual(versions[117], "0.0.3")
+            self.assertNotIn(119, versions)
+            catalog.write_text(source.replace('case 107: "0.0.2"', 'case 107 where build > 100: "0.0.2"'))
+            with self.assertRaisesRegex(ValueError, "Unrecognized"):
+                tools.reviewed_predecessors(root)
 
     def test_signed_host_must_launch_and_refuse_both_unqualified_operations(self):
         app = Path("/candidate/Nearpane.app")

@@ -300,6 +300,7 @@ def signed_app(app, release):
     return {"source": metadata["NearpaneSourceRevision"], "version": metadata["CFBundleShortVersionString"],
             "build": int(metadata["CFBundleVersion"]), "host": release.sha(app / "Contents/MacOS/NearpaneHost"),
             "cdhash": release.arm64_cdhash(app), "tree": release.inventory_digest(app),
+            "catalogSHA256": release.sha(app / "Contents/Resources/OfficialModules.json"),
             "feed": metadata["SUFeedURL"], "publicKey": metadata["SUPublicEDKey"], "team": TEAM, "id": HOST}
 
 
@@ -367,7 +368,8 @@ def predecessor(dmg, output, release):
             require(digest(raw) == current[0]["sha256"], "Wrong sealed GO manifest")
         go = json.loads(raw)
         require(go["product"] == "Nearpane" and go["status"] == "GO"
-                and go["version"] in ("0.0.0","0.0.1") and go["build"] < release.BUILD, "Wrong predecessor GO")
+                and release.release_versions.supported_predecessor(go["version"], go["build"])
+                and go["build"] < release.BUILD, "Wrong predecessor GO")
         expected[go["download"]["sha256"]] = go
     go = expected.get(artifact_hash(dmg))
     require(go and dmg.stat().st_size == go["download"]["bytes"], "DMG differs from a published predecessor")
@@ -377,7 +379,7 @@ def predecessor(dmg, output, release):
         prior = signed_app(original, release)
     require((prior["version"], prior["build"], prior["source"]) == (go["version"], go["build"], go["sourceCommit"])
             and signed_app(APP, release) == prior, "Standard installation differs from originally published package")
-    if go["version"] == "0.0.1":
+    if go["build"] != 101:
         _, pin = release.read_predecessor(APP)
         require(pin == release.info(output / "Nearpane.app")["NearpaneR4Predecessor"], "Unsealed module migration source")
     return prior
@@ -716,7 +718,9 @@ def verify_run(run, package, *, sparkle):
                 and delivery["run"] == run["run"] and delivery["oldDirectory"] != delivery["newDirectory"]
                 and delivery["installedExactTree"] is True and delivery["originalRetained"] is True,
                 "Missing original same-volume installation and predecessor retention")
-        require(prior["feed"] == FEED and prior["version"] in ("0.0.0", "0.0.1"), "Original public feed/predecessor changed")
+        require(prior["feed"] == FEED, "Original public feed changed")
+        if (prior["version"], prior["build"]) != ("0.0.0", 101):
+            verify_published_predecessor(prior, package)
         return
     sf = run["sparkle"]
     old, end = sf["oldLive"], sf["oldQuit"]
@@ -739,8 +743,20 @@ def verify_run(run, package, *, sparkle):
 
 
 def verify_public_105(prior):
+    """Verify an explicitly requested historical 105 observation."""
     require(tuple(prior[key] for key in ("version", "build", "source", "host", "cdhash")) == PUBLIC_105_IDENTITY,
             "Missing the actual published 105 predecessor upgrade")
+
+
+def verify_published_predecessor(prior, package):
+    # The candidate seals the actual current donor. Comparing that seal avoids
+    # keeping a stale 105-only upgrade gate after the public track advances.
+    pin = package.get("app", {}).get("predecessor", {})
+    require(isinstance(pin, dict) and set(pin) == {"version", "build", "sourceRevision", "catalogSHA256"}
+            and type(pin["build"]) is int and 101 < pin["build"] < package["build"]
+            and (prior.get("version"), prior.get("build"), prior.get("source"), prior.get("catalogSHA256")) ==
+                (pin["version"], pin["build"], pin["sourceRevision"], pin["catalogSHA256"]),
+            "Missing the original signed current predecessor upgrade")
 
 
 def verify_module_upgrade(name, data, root, paths, package, verify_installed_worker):
@@ -756,11 +772,12 @@ def verify_module_upgrade(name, data, root, paths, package, verify_installed_wor
              baseline["prior"]["host"], baseline["prior"]["cdhash"]) == ("0.0.0",101,"51e81b81f07c683ff26b2f68cb7abdf07932e38e",
              "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b","129c071964a6c3f9e5f78d0f841c47c497b71b05"),
             "Missing the released 101 baseline")
-    # Both previously published DMGs remain mandatory when the website advances.
+    # The original profile schema and the current sealed donor are separate
+    # migration paths; an obsolete intermediate release cannot stand in for it.
     extra = evidence(data.get("publishedPredecessorUpgrade", ""))
     verify_run(extra, package, sparkle=False)
-    verify_public_105(extra["prior"])
-    require(extra["run"] != baseline["run"], "Expected independent 101 and 105 profile upgrades")
+    verify_published_predecessor(extra["prior"], package)
+    require(extra["run"] != baseline["run"], "Expected independent original and current profile upgrades")
     for fact in ("sameProfile","moduleOrderAndEnablement","deletedStaysDeleted"):
         require(raw(fact) == baseline, "Original 101 upgrade observations refer to different runs")
     old = baseline["before"]

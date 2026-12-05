@@ -687,7 +687,7 @@ struct OfficialModulesTests {
         #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: build) }
     }
 
-    @Test(arguments: [102, 103, 104, 105, 107, 113], ["verified", "missing", "wrongDigest", "wrongBuild", "inherited103", "signature"])
+    @Test(arguments: [102, 103, 104, 105, 107, 113, 118], ["verified", "missing", "wrongDigest", "wrongBuild", "inherited103", "signature"])
     func r4UpgradesOnlyTheOriginalSignedPredecessorRiftlet(_ build: Int, _ scenario: String) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -710,11 +710,10 @@ struct OfficialModulesTests {
         let bytes = try JSONEncoder().encode(previous)
         let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         if scenario != "missing" { try bytes.write(to: migration.appendingPathComponent("PredecessorOfficialModules.json")) }
-        // 113 is a supported donor identity, but historical R4 108 cannot
-        // downgrade it. Once a newer successor is reviewed, the same fixture
-        // verifies its offline migration without hard-coding that future build.
+        // The original signed donor must precede this successor, including the
+        // latest public Host and its retained, immutable older module payload.
         let trusted = build < PublicReleasePreset.r4Build && (scenario == "verified" ||
-            (scenario == "inherited103" && [105, 107, 113].contains(build)))
+            (scenario == "inherited103" && [105, 107, 113, 118].contains(build)))
         try fixture.archiveBytes.write(to: migration.appendingPathComponent(next[1].archiveName))
         let updated = OfficialModuleStore(root: fixture.root, catalog: catalog, hostBuild: PublicReleasePreset.r4Build,
             bundledDirectory: fixture.bundled, predecessor: (scenario == "wrongBuild" ? 101 : build, scenario == "wrongDigest" ? String(repeating: "0", count: 64) : hash),
