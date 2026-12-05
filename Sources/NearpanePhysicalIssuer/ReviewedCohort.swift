@@ -35,7 +35,7 @@ struct ReviewedCohort {
             raw, pin = independent_review(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5], Path(sys.argv[6]), Path(sys.argv[7]))
         print(json.dumps({"bytes":base64.b64encode(raw).decode("ascii"),"pin":pin}),file=response,flush=True)
         """#
-        let result = try IssuerReview.command("/opt/homebrew/bin/python3",["-I","-B","-c",reviewer,IssuerReview.root.path] + arguments,cwd:IssuerReview.root)
+        let result = try IssuerReview.command("/opt/homebrew/bin/python3.12",["-I","-B","-c",reviewer,IssuerReview.root.path] + arguments,cwd:IssuerReview.root)
         let review = try JSONDecoder().decode(Review.self,from:result)
         let r = try JSONDecoder().decode(StageR4CohortAdmission.Request.self,from:review.bytes)
         let dir = URL(fileURLWithPath:arguments[0],isDirectory:true)
