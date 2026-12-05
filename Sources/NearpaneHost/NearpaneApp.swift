@@ -664,6 +664,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var selectionService: SelectionTranslation?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        NativeEditingMenu.install(on: NSApplication.shared)
         #if canImport(RiftletCore) && canImport(SaytileKit)
         if CandidateProfile.selected, !PublicReleasePreset.isActive, !IndependentStagePolicy.workspaceRequested, acceptanceSession == nil,
            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {

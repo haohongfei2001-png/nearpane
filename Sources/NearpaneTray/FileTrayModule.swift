@@ -45,6 +45,7 @@ public final class FileTrayModule: HostModule {
     public func start() throws {
         guard !active else { return }
         active = true
+        publishVisibleFiles()
         Task { await refresh() }
     }
     public func stop() { active = false; generation &+= 1; expiry?.cancel(); expiry = nil; files = [] }
@@ -76,20 +77,23 @@ public final class FileTrayModule: HostModule {
             guard request == readRevision else { return }
             archivedFiles = values
             guard active, generation == token else { return }
-            let now = Date()
-            files = values.filter { file in
-                fileDisplaySeconds.map { file.savedAt.addingTimeInterval($0) > now } ?? true
-            }
-            expiry?.cancel()
-            if let duration = fileDisplaySeconds, let oldest = files.last {
-                let seconds = max(0.02, min(60, oldest.savedAt.addingTimeInterval(duration).timeIntervalSince(now)))
-                expiry = Task { [weak self] in
-                    do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
-                    await self?.refresh()
-                }
-            }
+            publishVisibleFiles()
         } catch {
             if request == readRevision { issue = "暂时无法读取文件，原件已保留。" }
+        }
+    }
+    private func publishVisibleFiles() {
+        let now = Date()
+        files = archivedFiles.filter { file in
+            fileDisplaySeconds.map { file.savedAt.addingTimeInterval($0) > now } ?? true
+        }
+        expiry?.cancel()
+        if let duration = fileDisplaySeconds, let oldest = files.last {
+            let seconds = max(0.02, min(60, oldest.savedAt.addingTimeInterval(duration).timeIntervalSince(now)))
+            expiry = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+                await self?.refresh()
+            }
         }
     }
     func importFiles(_ urls: [URL]) async {
