@@ -68,6 +68,19 @@ CFArrayRef NPReadVisibleWindowDescriptions(const uint32_t *windows, int count) {
     return result;
 }
 
+CFArrayRef NPReadWindowDescriptions(const uint32_t *windows, int count) {
+    if (!windows || count <= 0 || count > 8192) return NULL;
+    CFMutableArrayRef numbers = CFArrayCreateMutable(NULL, count, NULL);
+    if (!numbers) return NULL;
+    for (int i = 0; i < count; ++i) {
+        if (windows[i] == kCGNullWindowID) { CFRelease(numbers); return NULL; }
+        CFArrayAppendValue(numbers, (const void *)(uintptr_t)windows[i]);
+    }
+    CFArrayRef descriptions = CGWindowListCreateDescriptionFromArray(numbers);
+    CFRelease(numbers);
+    return descriptions;
+}
+
 // Signed 32-bit connection and CGWindowID in an explicit CFArray. These are
 // read-only lookups; engine write qualification is independent of this shim.
 _Static_assert(sizeof(int) == 4 && sizeof(uint32_t) == 4, "unreviewed ABI");

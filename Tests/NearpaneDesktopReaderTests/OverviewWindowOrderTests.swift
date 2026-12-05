@@ -10,6 +10,45 @@ struct OverviewWindowOrderTests {
         [kCGWindowNumber as String: NSNumber(value: number), kCGWindowOwnerPID as String: NSNumber(value: pid)]
     }
 
+    @Test @MainActor func missingNumbersShareOneReadWithoutAssumingBatchOrder() {
+        var calls = 0
+        let rows = Reader.missingWindowRows([86, 156], batch: { requested in
+            calls += 1
+            #expect(requested == [86, 156])
+            return [row(156, pid: 42), row(86, pid: 41)]
+        }, single: { _ in Issue.record("complete batch must not query each window again"); return nil })
+        #expect(calls == 1)
+        #expect(rows.compactMap { $0[kCGWindowNumber as String] as? UInt32 } == [86, 156])
+    }
+
+    @Test @MainActor func aDisappearingBatchMemberKeepsTheOtherExactOwnerAndRetriesOnlyTheMissingNumber() {
+        var retried = [UInt32]()
+        let rows = Reader.missingWindowRows([86, 156], batch: { _ in [row(86, pid: 41)] }, single: {
+            retried.append($0)
+            return [] // Closed between the independent number and description reads.
+        })
+        #expect(retried == [156])
+        #expect(rows.count == 1 && rows[0][kCGWindowOwnerPID as String] as? Int32 == 41)
+    }
+
+    @Test(arguments: ["unavailable", "duplicate", "unrequested", "missingNumber"])
+    @MainActor func invalidBatchesRetainTheOriginalExactNumberLookup(_ defect: String) {
+        var retried = [UInt32]()
+        let rows = Reader.missingWindowRows([86, 156], batch: { _ in
+            switch defect {
+            case "unavailable": return nil
+            case "duplicate": return [row(86, pid: 41), row(86, pid: 42)]
+            case "unrequested": return [row(86, pid: 41), row(157, pid: 42)]
+            default: return [row(86, pid: 41), [:]]
+            }
+        }, single: {
+            retried.append($0)
+            return [row($0, pid: 43)]
+        })
+        #expect(retried == [86, 156])
+        #expect(rows.count == 2 && rows.allSatisfy { $0[kCGWindowOwnerPID as String] as? Int32 == 43 })
+    }
+
     @Test @MainActor func anUnrelatedTemporarySurfaceCannotInvalidateTheSameBoundOwnerCensus() {
         let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
         let stable = [row(86, pid: 41), row(156, pid: 41)]

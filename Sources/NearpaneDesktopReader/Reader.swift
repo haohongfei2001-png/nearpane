@@ -46,6 +46,37 @@ struct Reader {
         return (selected, complete && Set(byNumber.keys).isSubset(of: seen))
     }
 
+    /// Missing AppKit numbers share one public WindowServer request. A missing
+    /// or malformed batch still uses the original exact-number lookup, so a
+    /// closed window cannot make an unrelated new owner disappear from the census.
+    static func missingWindowRows(_ numbers: Set<UInt32>,
+                                  batch: ([UInt32]) -> [[String: Any]]? = {
+                                      NPReadWindowDescriptions($0, Int32($0.count)) as? [[String: Any]]
+                                  },
+                                  single: (UInt32) -> [[String: Any]]? = {
+                                      CGWindowListCopyWindowInfo(.optionIncludingWindow, $0) as? [[String: Any]]
+                                  }) -> [[String: Any]] {
+        guard !numbers.isEmpty else { return [] }
+        let ordered = numbers.sorted()
+        var resolved = [UInt32: [String: Any]]()
+        if let rows = batch(ordered) {
+            for row in rows {
+                guard let number = row[kCGWindowNumber as String] as? UInt32,
+                      numbers.contains(number), resolved[number] == nil else {
+                    resolved.removeAll()
+                    break
+                }
+                resolved[number] = row
+            }
+        }
+        return ordered.compactMap { number in
+            if let row = resolved[number] { return row }
+            guard let exact = single(number), exact.count == 1,
+                  exact[0][kCGWindowNumber as String] as? UInt32 == number else { return nil }
+            return exact[0]
+        }
+    }
+
     private func incarnation(_ pid: Int32) -> ProcessIdentity {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout.size(ofValue: info))
@@ -124,12 +155,9 @@ struct Reader {
             result.observedAcrossSpaces = Self.windowNumberSet(NSWindow.windowNumbers(options: [.allApplications, .allSpaces]))
             result.orderedAcrossSpaces = result.observedAcrossSpaces ?? []
             diagnostic?("window-list/missing-records")
-            for id in result.orderedAcrossSpaces.subtracting(known) {
-                if let exact = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
-                   exact.count == 1, exact[0][kCGWindowNumber as String] as? UInt32 == id {
-                    list.append(exact[0])
-                    known.insert(id)
-                }
+            for row in Self.missingWindowRows(result.orderedAcrossSpaces.subtracting(known)) {
+                list.append(row)
+                if let number = row[kCGWindowNumber as String] as? UInt32 { known.insert(number) }
             }
             diagnostic?("window-list/background-members")
             if let backgroundInventory {
@@ -166,7 +194,13 @@ struct Reader {
         }
         diagnostic?("window-list/owners")
         var seen = Set<UInt32>(), owners = [Int32: OwnerClassification](), processes = [Int32: ProcessIdentity]()
-        let applications = overview ? ApplicationCensus(applications: { NSWorkspace.shared.runningApplications }) : nil
+        var applications: ApplicationCensus<NSRunningApplication>?
+        func applicationCensus() -> ApplicationCensus<NSRunningApplication> {
+            if let applications { return applications }
+            let census = ApplicationCensus(applications: { NSWorkspace.shared.runningApplications })
+            applications = census
+            return census
+        }
         var missingOwners = [MissingOwnerRead]()
         var missingRows = [(Int32, UInt32, [String: Any])]()
         result.census?.expandedRows = list.count
@@ -215,7 +249,12 @@ struct Reader {
                     let opening = overview ? OwnerProcessRead.read(pid) : nil
                     let app: NSRunningApplication?
                     if let opening {
-                        app = applications?.application(for: opening, direct: { NSRunningApplication(processIdentifier: $0) })
+                        if request.boundWindows != nil {
+                            app = ApplicationCensus<NSRunningApplication>.boundApplication(for: opening,
+                                direct: { NSRunningApplication(processIdentifier: $0) }, roster: applicationCensus)
+                        } else {
+                            app = applicationCensus().application(for: opening, direct: { NSRunningApplication(processIdentifier: $0) })
+                        }
                     } else { app = NSRunningApplication(processIdentifier: pid) }
                     let owner = OwnerClassification(app, overview: overview)
                     owners[pid] = owner

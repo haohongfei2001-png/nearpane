@@ -55,3 +55,8 @@ int NPReadWindowNumbersFingerprint(uint64_t * _Nonnull out);
 // An empty array proves none appeared in the on-screen ID list. Missing or
 // inconsistent descriptions for IDs present in that list return NULL.
 CFArrayRef _Nullable NPReadVisibleWindowDescriptions(const uint32_t * _Nonnull windows, int count) CF_RETURNS_RETAINED;
+
+// One public description request for already observed window numbers, including
+// hidden windows. Callers must match each returned number; disappearance can
+// produce a partial result and does not establish absence.
+CFArrayRef _Nullable NPReadWindowDescriptions(const uint32_t * _Nonnull windows, int count) CF_RETURNS_RETAINED;

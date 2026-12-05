@@ -53,6 +53,24 @@ extension Reader {
             byPID = Dictionary(grouping: applications(), by: \.processIdentifier)
         }
 
+        /// A bound directory already names every original owner. A positive
+        /// direct lookup needs the same two live kernel reads as the full roster,
+        /// but does not need to resolve every unrelated application's PID. Keep
+        /// the roster recovery for the real AppKit nil-lookup failure.
+        static func boundApplication(for opening: OwnerProcessRead,
+                                     direct: (Int32) -> Application?,
+                                     roster: () -> Self,
+                                     process: (Int32) -> OwnerProcessRead = OwnerProcessRead.read) -> Application? {
+            guard opening.liveBirth != nil else { return nil }
+            let pid = opening.queriedPID
+            if let app = direct(pid) {
+                guard app.processIdentifier == pid, !app.isTerminated,
+                      Reader.sameLiveOwner(opening, process(pid)), !app.isTerminated else { return nil }
+                return app
+            }
+            return roster().application(for: opening, direct: { _ in nil }, process: process)
+        }
+
         func application(for opening: OwnerProcessRead,
                          direct: (Int32) -> Application?,
                          process: (Int32) -> OwnerProcessRead = OwnerProcessRead.read) -> Application? {
@@ -205,14 +223,17 @@ extension Reader {
     func traceMissingOwners(_ rows: [MissingOwnerRead], boundary: String, retried: Bool, resolved: Bool) {
         struct Trace: Encodable {
             let event = "desktopOverviewOwnerLookupLoss"
-            let initialCall = "NSWorkspace.runningApplications; direct PID lookup only for absent entries"
+            let initialCall: String
             let initialResult = "noUniqueLiveApplication"
             let systemErrorAvailableFromAppKit = false
             let readSession: UUID, requestRevision: UInt64, boundary: String
             let checkedMissingPIDs: Int, truncated: Bool, retryEligible: Bool, recoveredWholeCohort: Bool
             let originalOwners: [MissingOwnerRead]
         }
-        let trace = Trace(readSession: request.session, requestRevision: request.revision, boundary: boundary,
+        let trace = Trace(initialCall: request.boundWindows == nil
+                            ? "NSWorkspace.runningApplications; direct PID lookup only for absent entries"
+                            : "bound direct PID lookup; unique live roster recovery after nil",
+                          readSession: request.session, requestRevision: request.revision, boundary: boundary,
                           checkedMissingPIDs: rows.count, truncated: rows.count > 128, retryEligible: retried,
                           recoveredWholeCohort: resolved, originalOwners: Array(rows.prefix(128)))
         if var bytes = try? JSONEncoder().encode(trace) {

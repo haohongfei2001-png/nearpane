@@ -21,6 +21,45 @@ import WindowGeometryCore
               systemErrno: birth == nil ? EACCES : nil, reportedPID: birth == nil ? nil : UInt32(pid), status: status, birth: birth)
     }
 
+    @Test func boundOwnersDoNotResolveUnrelatedApplicationsWhenTheDirectIdentityIsLive() {
+        var closed = 0
+        let observed = Reader.ApplicationCensus<App>.boundApplication(for: process(app.processIdentifier),
+            direct: { _ in self.app }, roster: {
+                Issue.record("a live bound owner must not enumerate unrelated processes")
+                return .init(applications: { [] })
+            }, process: { closed += 1; return self.process($0) })
+        #expect(observed === app && closed == 1)
+    }
+
+    @Test func aNilBoundLookupStillUsesTheOriginalUniqueRosterAndKernelConfirmation() {
+        var direct = 0, rosters = 0, closed = 0
+        let observed = Reader.ApplicationCensus<App>.boundApplication(for: process(app.processIdentifier),
+            direct: { _ in direct += 1; return nil }, roster: {
+                rosters += 1
+                return .init(applications: { [self.app] })
+            }, process: { closed += 1; return self.process($0) })
+        #expect(observed === app && direct == 1 && rosters == 1 && closed == 1)
+    }
+
+    @Test(arguments: ["missingBirth", "birthChanged", "terminated", "terminatedDuringRead", "wrongPID"])
+    func boundLookupsCannotRepairAContradictoryOriginalByBorrowingTheRoster(_ defect: String) {
+        let pid = app.processIdentifier
+        if defect == "terminated" { app.isTerminated = true }
+        if defect == "wrongPID" { app.processIdentifier += 1 }
+        let observed = Reader.ApplicationCensus<App>.boundApplication(for: process(pid, defect == "missingBirth" ? nil : 123),
+            direct: { _ in
+                #expect(defect != "missingBirth")
+                return self.app
+            }, roster: {
+                Issue.record("contradictory live identity must not fall through")
+                return .init(applications: { [self.app] })
+            }, process: {
+                if defect == "terminatedDuringRead" { app.isTerminated = true }
+                return self.process($0, defect == "birthChanged" ? 124 : 123)
+            })
+        #expect(observed == nil)
+    }
+
     @Test func eachCensusKeepsLiveOwnersWhenPIDLookupsFailWithoutBorrowingAnOpaqueOwner() {
         let originals = (120..<136).map { pid in let app = App(); app.processIdentifier = Int32(pid); return app }
         var rosters = 0, directReads = 0, closingKernelReads = 0
