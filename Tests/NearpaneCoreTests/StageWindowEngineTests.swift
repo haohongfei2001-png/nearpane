@@ -3153,12 +3153,12 @@ import Testing
         try await controller.release()
     }
 
-    @Test(arguments: ["frame", "focus", "input", "completedInput"])
+    @Test(arguments: ["frame", "focus", "input", "unconfirmedInput"])
     func aPlacementPairCannotCommitAfterTheOriginalWindowOrInputChanges(_ change: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
         fixture.automaticLayoutArea = fixture.displayArea
-        fixture.metadataEnabled = true; fixture.activeChannel = change == "completedInput"
+        fixture.metadataEnabled = true; fixture.activeChannel = change == "unconfirmedInput"
         let controller = try await spacesController(profile, store, fixture)
         let target = groups[0].members[0].windowHint
         let bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
@@ -3175,16 +3175,77 @@ import Testing
             default: current = false
             }
         }
+        fixture.duringRead = {
+            // Revoking input at the start of a read does not itself make that
+            // read fail. This case really lacks the second physical proof.
+            if change == "unconfirmedInput", postReads == 2 { throw StageSwitchError.interrupted }
+        }
         await #expect(throws: (any Error).self) {
             try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
                 consent: true, preparation: nil, current: { current },
-                inputChanged: { change == "completedInput" && !current })
+                inputChanged: { change == "unconfirmedInput" && !current })
         }
         #expect(postReads == 2 && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
         #expect(fixture.ordinaryEffects == [.place(fixture.displayArea)])
         #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit != true)
-        if change == "completedInput" { #expect((try? readJournal(profile))?.pending?.entries.last?.after == nil) }
-        fixture.beforeRead = nil
+        if change == "unconfirmedInput" {
+            let journal = try readJournal(profile)
+            let pending = try #require(journal.pending)
+            let entry = try #require(pending.entries.last)
+            #expect(entry.action == .place(fixture.displayArea) && entry.after == nil && !pending.verifiedDirectoryCommit)
+            #expect(controller.coordinator.requiresRecovery)
+        }
+        fixture.beforeRead = nil; fixture.duringRead = nil
+    }
+
+    @Test func aSuccessfulPlacementPairSealsBeforeCompletingInputInterruptionReadOnly() async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        fixture.automaticLayoutArea = fixture.displayArea
+        fixture.metadataEnabled = true; fixture.activeChannel = true
+        let controller = try await spacesController(profile, store, fixture)
+        let target = groups[0].members[0].windowHint
+        var current = true, sealedAtScopeEnd = false
+        var postSequences = [UInt64](), writesAtInput: Int?, ordinaryAtInput: Int?
+        var completionHealthReads = 0, renewals = 0
+        fixture.beforeRead = { [unowned fixture] in
+            guard fixture.ordinaryEffects.count == 1 else { return }
+            postSequences.append(fixture.sequence + 1)
+            let entry = (try? readJournal(profile))?.pending?.entries.last
+            if postSequences.count == 2 {
+                #expect(fixture.metadataActive.first?.purpose == .placementConfirmation)
+                #expect(entry?.action == .place(fixture.displayArea) && entry?.after == nil)
+                current = false
+                writesAtInput = fixture.effects.count; ordinaryAtInput = fixture.ordinaryCommands.count
+                // The read still returns its real unchanged sample. Its completed
+                // pair may seal the after-image before only final commit is stopped.
+            } else if postSequences.count > 2 {
+                #expect(sealedAtScopeEnd && fixture.metadataActive.isEmpty)
+                #expect(entry?.after == fixture.windows[target])
+            }
+        }
+        fixture.beforeMetadataEnd = { [unowned fixture] scope in
+            guard scope.purpose == .placementConfirmation else { return }
+            sealedAtScopeEnd = (try? readJournal(profile))?.pending?.entries.last?.after == fixture.windows[target]
+            #expect(postSequences.count == 2 && sealedAtScopeEnd && store.activeGroup(in: fixture.scope) == nil)
+        }
+        fixture.beforeHealth = { [unowned fixture] in
+            guard !current else { return }
+            completionHealthReads = postSequences.count
+            #expect(sealedAtScopeEnd && fixture.metadataActive.isEmpty)
+            #expect((try? readJournal(profile))?.pending?.entries.last?.after == fixture.windows[target])
+        }
+        try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
+            consent: true, preparation: nil, current: { current }, inputChanged: { !current },
+            renewInput: { renewals += 1; return false })
+        #expect(sealedAtScopeEnd && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == groups[0].id)
+        #expect(renewals == 0 && fixture.effects.count == writesAtInput && fixture.ordinaryCommands.count == ordinaryAtInput)
+        #expect(fixture.ordinaryEffects == [.place(fixture.displayArea)])
+        #expect(completionHealthReads >= 4 && postSequences.count > completionHealthReads)
+        #expect(zip(postSequences, postSequences.dropFirst()).allSatisfy { $0.0 < $0.1 })
+        let journal = try readJournal(profile)
+        #expect(journal.pending == nil && !controller.coordinator.requiresRecovery)
+        fixture.beforeRead = nil; fixture.beforeHealth = nil; fixture.beforeMetadataEnd = nil
     }
 
     @Test(arguments: ["input", "superseded", "owner", "wal", "scope", "member", "completedInput",
