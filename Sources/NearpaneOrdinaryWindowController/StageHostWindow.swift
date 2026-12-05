@@ -417,35 +417,73 @@ private struct StagePreparedHostWindow: Sendable {
 
     package static func bind(_ window: NativeSpaceWindow, lifetime: UUID, home: OrdinaryDesktopIdentity,
                              engine: StageEngineOwner, access: StageHostAccess) async throws -> StageHostWindow {
+        let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         try access.check()
         let prepared = try await Task.detached(priority: .userInitiated) {
-            try Task.checkCancellation()
-            try access.check()
-            let image = try OrdinaryProcessImage.read(window.pid), digest = try OrdinaryProcessImage.signingDigest(window.pid)
-            let (owner, bundle, element) = try StageHostAccess.original(window)
-            guard try StageHostAccess.role(element) else { throw StageSwitchError.ownership }
-            let id = ManagedWindowID(pid: window.pid, launch: window.birth, number: window.number, element: UUID())
-            let observed = try StageWindowPhysicalReader.read(id, original: element, home: home, retainedStandardWindow: true)
-            try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle)
-            guard try OrdinaryProcessImage.read(window.pid) == image,
-                  try OrdinaryProcessImage.signingDigest(window.pid) == digest else { throw StageSwitchError.ownership }
-            try access.check()
-            return StagePreparedHostWindow(id: id, original: .init(element: element), bundle: bundle,
-                image: image, digest: digest, observation: observed)
+            var phase = "preparation-cancellation"
+            do {
+                try Task.checkCancellation()
+                phase = "preparation-access"
+                try access.check()
+                phase = "preparation-image-before"
+                let image = try OrdinaryProcessImage.read(window.pid)
+                phase = "preparation-signature-before"
+                let digest = try OrdinaryProcessImage.signingDigest(window.pid)
+                let originalDiagnostic: ((String, Int?, [String: Any]?) -> Void)? = tracing ? { step, _, _ in
+                    phase = "original-" + step
+                } : nil
+                let (owner, bundle, element) = try StageHostAccess.original(window, diagnostic: originalDiagnostic)
+                phase = "preparation-role"
+                guard try StageHostAccess.role(element) else { throw StageSwitchError.ownership }
+                let id = ManagedWindowID(pid: window.pid, launch: window.birth, number: window.number, element: UUID())
+                phase = "preparation-physical"
+                let observed = try StageWindowPhysicalReader.read(id, original: element, home: home, retainedStandardWindow: true)
+                phase = "preparation-owner-after"
+                try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle)
+                phase = "preparation-image-after"
+                guard try OrdinaryProcessImage.read(window.pid) == image else { throw StageSwitchError.ownership }
+                phase = "preparation-signature-after"
+                guard try OrdinaryProcessImage.signingDigest(window.pid) == digest else { throw StageSwitchError.ownership }
+                phase = "preparation-access-after"
+                try access.check()
+                return StagePreparedHostWindow(id: id, original: .init(element: element), bundle: bundle,
+                    image: image, digest: digest, observation: observed)
+            } catch {
+                traceBindingFailure(window, phase: phase, error: error)
+                throw error
+            }
         }.value
+        var phase = "handoff-identity", completed = false
+        defer { if !completed { traceBindingFailure(window, phase: phase, error: nil) } }
         guard !Task.isCancelled, prepared.id.pid == window.pid, prepared.id.launch == window.birth,
               prepared.id.number == window.number, prepared.observation.id == prepared.id,
               prepared.observation.membership == UInt64(home.record) else { throw StageSwitchError.interrupted }
+        phase = "handoff-access"
         try access.check()
         // The mutable owner witness is created on the owning UI actor. The
         // prepared original AX object is installed directly, never looked up
         // again by its number after the executor handoff.
         let owner = OrdinaryOwnerIdentity()
+        phase = "handoff-owner"
         try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: prepared.bundle)
-        guard try OrdinaryProcessImage.read(window.pid) == prepared.image,
-              try OrdinaryProcessImage.signingDigest(window.pid) == prepared.digest else { throw StageSwitchError.ownership }
+        phase = "handoff-image"
+        guard try OrdinaryProcessImage.read(window.pid) == prepared.image else { throw StageSwitchError.ownership }
+        phase = "handoff-signature"
+        guard try OrdinaryProcessImage.signingDigest(window.pid) == prepared.digest else { throw StageSwitchError.ownership }
+        completed = true
         return StageHostWindow(id: prepared.id, original: prepared.original.element, bundle: prepared.bundle,
             owner: owner, lifetime: lifetime, home: home, engine: engine, access: access)
+    }
+
+    nonisolated private static func traceBindingFailure(_ window: NativeSpaceWindow, phase: String, error: (any Error)?) {
+        guard ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil else { return }
+        var facts: [String: Any] = ["event": "stageHostBindingRejected", "phase": phase,
+            "pid": window.pid, "birth": window.birth, "window": window.number,
+            "uptime": ProcessInfo.processInfo.systemUptime]
+        if let error { facts["errorType"] = String(reflecting: type(of: error)); facts["error"] = String(describing: error) }
+        if var data = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+            data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
+        }
     }
 
     private init(id: ManagedWindowID, original: AXUIElement, bundle: String, owner: OrdinaryOwnerIdentity,
