@@ -74,4 +74,12 @@ import Testing
             #expect(Set(frames.map { edge.isHorizontal ? $0.x : $0.y }).count == 4)
         }
     }
+    @Test func oneFileRowKeepsFullCellsAndDoesNotResizeScreenshotBoard() throws {
+        let layout = LayoutComposer.compose(width: 240, height: 1000, pinnedCount: 0, expanded: false,
+            content: .toolsOnly, voiceEnabled: false, trayRows: 0, fileRows: 1,
+            toolOrder: [BuiltinCatalog.screenshots, BuiltinCatalog.files], spaceCount: 0)
+        #expect(layout.screenshots.height == 52)
+        #expect(layout.frame(for: BuiltinCatalog.files)?.height == 76)
+    }
+
 }

@@ -55,7 +55,7 @@ public struct EdgeSurfaceView: View {
                 expanded: host.registry.expandedID != nil, settings: settings, content: display?.content ?? .full,
                 voiceEnabled: enabled(BuiltinCatalog.voice), trayEnabled: enabled(BuiltinCatalog.screenshots),
                 referenceHeight: display?.referenceHeight, voiceCompact: modules?.voiceCompact ?? false,
-                trayRows: modules?.trayRowCount ?? 1, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 1, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
+                trayRows: modules?.trayRowCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
                 lyricsHeight: modules?.lyricsHeight ?? 0,
                 notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
                 toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),

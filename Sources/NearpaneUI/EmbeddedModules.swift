@@ -73,7 +73,7 @@ public final class EmbeddedModules {
         #if canImport(NearpaneTray)
         tray.rowCount
         #else
-        1
+        0
         #endif
     }
     var trayFeedbackHeight: Double {
@@ -87,7 +87,7 @@ public final class EmbeddedModules {
         #if canImport(NearpaneTray)
         fileTray.rowCount
         #else
-        1
+        0
         #endif
     }
     var fileFeedbackHeight: Double {

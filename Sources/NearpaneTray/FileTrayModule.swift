@@ -21,7 +21,7 @@ public final class FileTrayModule: HostModule {
     public private(set) var fileDisplaySeconds: TimeInterval?
     public let savedFilesDirectory: URL
     public var visibleIDs: [UUID] { files.map(\.id) }
-    public var rowCount: Int { files.count > 2 ? 2 : 1 }
+    public var rowCount: Int { files.isEmpty ? 0 : (files.count > 2 ? 2 : 1) }
     public var feedbackHeight: Double { 0 }
     public var isBusy: Bool { imports > 0 }
 

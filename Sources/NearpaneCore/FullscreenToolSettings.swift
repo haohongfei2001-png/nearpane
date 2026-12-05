@@ -86,7 +86,7 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
 
     public init?(on screen: ScreenGeometry, settings: DisplaySettings, enabledModuleIDs: [String],
                  pinnedCount: Int = 0, expandedSample: Bool = false,
-                 voiceCompact: Bool = false, trayRows: Int = 1, trayFeedbackHeight: Double = 0, fileRows: Int = 1, fileFeedbackHeight: Double = 0,
+                 voiceCompact: Bool = false, trayRows: Int = 0, trayFeedbackHeight: Double = 0, fileRows: Int = 0, fileFeedbackHeight: Double = 0,
                  lyricsHeight: Double = 0, notesHeight: Double = 128,
                  notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80) {
         guard screen.visibleFrame.geometry.isValid else { return nil }

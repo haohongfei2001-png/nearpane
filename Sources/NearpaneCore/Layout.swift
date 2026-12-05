@@ -99,7 +99,7 @@ public enum LayoutComposer {
     public static func compose(width: Double, height: Double, pinnedCount: Int, expanded: Bool,
                                settings: DisplaySettings = .init(), content: PanelContent = .full,
                                voiceEnabled: Bool = true, trayEnabled: Bool = true, referenceHeight: Double? = nil,
-                               voiceCompact: Bool = false, trayRows: Int = 1, trayFeedbackHeight: Double = 0, fileRows: Int = 1, fileFeedbackHeight: Double = 0,
+                               voiceCompact: Bool = false, trayRows: Int = 0, trayFeedbackHeight: Double = 0, fileRows: Int = 0, fileFeedbackHeight: Double = 0,
                                lyricsHeight: Double = 0, notesHeight: Double = 128,
                                notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                                toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
@@ -112,8 +112,8 @@ public enum LayoutComposer {
         let thickness = horizontal ? h : w
         let available = horizontal ? w : h
         let feedbackHeight = trayFeedbackHeight.isFinite ? max(0, trayFeedbackHeight) : 0
-        let trayHeight = (trayRows > 1 ? 144 : WorkbenchVisualPolicy.emptyTrayHeight) + feedbackHeight
-        let fileHeight = (fileRows > 1 ? 144.0 : WorkbenchVisualPolicy.emptyTrayHeight) + max(0, fileFeedbackHeight.isFinite ? fileFeedbackHeight : 0)
+        let trayHeight = (trayRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight : (trayRows > 1 ? 144 : 76)) + feedbackHeight
+        let fileHeight = (fileRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight : (fileRows > 1 ? 144 : 76)) + max(0, fileFeedbackHeight.isFinite ? fileFeedbackHeight : 0)
         let hasTools = [.full, .compact, .toolsOnly, .voiceOnly, .trayOnly].contains(content)
         let hasAuxiliaryTools = content == .full || content == .toolsOnly
         let hasWindows = (content == .full || content == .spacesOnly) && spaceCount > 0
