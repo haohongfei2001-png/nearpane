@@ -100,27 +100,77 @@ import Testing
         next.resume()
     }
 
-    @Test func lateNativeTerminationReleasesOnlyItsOriginalFailedCapture() async throws {
+    @Test func rejectedStopWaitsForItsOriginalNativeTermination() async throws {
+        let gate = StagePreviewCaptureGate()
+        let live = try #require(gate.begin())
+        let hold = gate.suspend(), entered = Signal()
+        var terminal: (@MainActor @Sendable () -> Void)?
+        var drained: Bool?
+        gate.finish(live, stopped: false, observeStop: { terminal = $0 })
+        let waiter = Task { entered.release(); drained = await hold.drain() }
+        await entered.wait()
+        #expect(drained == nil && gate.pendingCount == 0 && !gate.permitsCapture)
+        terminal?()
+        await waiter.value
+        #expect(drained == true && gate.suspended && !gate.permitsCapture)
+        hold.resume()
+        #expect(gate.permitsCapture && !gate.sameEpoch(as: live))
+    }
+
+    @Test func lateNativeTerminationReleasesOnlyItsOriginalCaptureAndResumesOnce() async throws {
         let gate = StagePreviewCaptureGate()
         let first = try #require(gate.begin()), second = try #require(gate.begin())
-        let hold = gate.suspend()
+        let hold = gate.suspend(), entered = Signal(), owner = Signal()
         var one: (@MainActor @Sendable () -> Void)?
         var two: (@MainActor @Sendable () -> Void)?
+        var drained: Bool?, resumed = 0
+        gate.observeResume(owner: owner) { _ in resumed += 1 }
         gate.finish(first, stopped: false, observeStop: { one = $0 })
         gate.finish(second, stopped: false, observeStop: { two = $0 })
-        #expect(await hold.drain() == false)
+        let waiter = Task { entered.release(); drained = await hold.drain() }
+        await entered.wait()
         hold.resume()
         one?()
         one?()
-        #expect(!gate.permitsCapture)
+        await Task.yield()
+        #expect(drained == nil && gate.suspended && !gate.permitsCapture && resumed == 0)
+        two?()
+        await waiter.value
+        #expect(drained == true && !gate.suspended && gate.permitsCapture && resumed == 1)
+        two?()
+        #expect(resumed == 1)
+        #expect(!gate.sameEpoch(as: first))
+        withExtendedLifetime(owner) {}
+    }
+
+    @Test func nativeTerminalAfterTimeoutRestoresAdmissionWithoutChangingTheFailedDrain() async throws {
+        let gate = StagePreviewCaptureGate(drainTimeout: .milliseconds(10))
+        let live = try #require(gate.begin())
+        let hold = gate.suspend()
+        var terminal: (@MainActor @Sendable () -> Void)?
+        gate.finish(live, stopped: false, observeStop: { terminal = $0 })
+        let drained = await hold.drain()
+        #expect(!drained && !gate.permitsCapture)
+        hold.resume()
+        #expect(!gate.permitsCapture && gate.begin() == nil)
+        terminal?()
+        #expect(!drained && gate.permitsCapture && !gate.suspended)
+    }
+
+    @Test func anotherStreamsTerminalCannotResolveAnUnobservableStop() async throws {
+        let gate = StagePreviewCaptureGate()
+        let unknown = try #require(gate.begin()), observable = try #require(gate.begin())
+        let hold = gate.suspend()
+        var terminal: (@MainActor @Sendable () -> Void)?
+        gate.finish(unknown, stopped: false)
+        gate.finish(observable, stopped: false, observeStop: { terminal = $0 })
+        #expect(await hold.drain() == false)
+        hold.resume()
+        terminal?()
+        #expect(!gate.permitsCapture && gate.begin() == nil)
         let next = gate.suspend()
         #expect(await next.drain() == false)
-        two?()
-        #expect(!gate.permitsCapture)
-        #expect(await next.drain())
         next.resume()
-        #expect(gate.permitsCapture)
-        #expect(!gate.sameEpoch(as: first))
     }
 
     @Test func nestedAndEarlyReleaseCannotReopenAdmissionOverPendingWork() async throws {

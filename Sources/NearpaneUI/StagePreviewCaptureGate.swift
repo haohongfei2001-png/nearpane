@@ -32,6 +32,9 @@ import Foundation
     private struct UnconfirmedStop { let observe: StopObservation? }
     private var unconfirmed = [Ticket: UnconfirmedStop]()
     private var failedTeardown: Bool { !unconfirmed.isEmpty }
+    private var awaitingObservableStops: Bool {
+        !unconfirmed.isEmpty && unconfirmed.values.allSatisfy { $0.observe != nil }
+    }
     private let drainTimeout: Duration
     private var resumeObservers = [ObjectIdentifier: ResumeObserver]()
 
@@ -78,17 +81,23 @@ import Foundation
         return allowed
     }
 
-    /// Called only after the original framework work and, if started, its actual
-    /// stop acknowledgement. An uncertain stop remains a failed drain even when
-    /// its Swift object has gone away; it never licenses a window transaction.
+    /// Called after the original framework work and its stop request return.
+    /// An uncertain stop cannot license a window transaction. Keep its native
+    /// observer so the existing bounded drain can join the terminal witness.
     func finish(_ ticket: Ticket, stopped: Bool = true, observeStop: StopObservation? = nil) {
         guard entries.removeValue(forKey: ticket) != nil else { return }
         if !stopped {
             unconfirmed[ticket] = UnconfirmedStop(observe: observeStop)
             observeStop? { [weak self] in
-                guard let self, unconfirmed.removeValue(forKey: ticket) != nil, permitsCapture else { return }
-                epoch = UUID()
-                notifyResumeObservers()
+                guard let self, unconfirmed.removeValue(forKey: ticket) != nil else { return }
+                let wasSuspended = suspended
+                completeDrainsIfReady()
+                // Releasing the last hold already notifies its owners. With no
+                // hold, this terminal may instead end a prior failed teardown.
+                if !wasSuspended && permitsCapture {
+                    epoch = UUID()
+                    notifyResumeObservers()
+                }
             }
         }
         completeDrainsIfReady()
@@ -115,7 +124,7 @@ import Foundation
         guard holds[hold] != nil else { return false }
         let began = ProcessInfo.processInfo.systemUptime
         let result: Bool
-        if entries.isEmpty { result = !failedTeardown }
+        if entries.isEmpty && !awaitingObservableStops { result = !failedTeardown }
         else {
             // Cancellation does not abandon already issued framework work. The
             // navigation owner rechecks its cancellation/epoch after this drain.
@@ -153,7 +162,9 @@ import Foundation
     }
 
     private func completeDrainsIfReady() {
-        guard entries.isEmpty else { return }
+        // A rejected stop with a native observer is still in flight. Unknown
+        // teardown without that channel remains an immediate failed drain.
+        guard entries.isEmpty, !awaitingObservableStops else { return }
         let waiting = waiters
         waiters.removeAll()
         for timeout in timeouts.values { timeout.cancel() }
