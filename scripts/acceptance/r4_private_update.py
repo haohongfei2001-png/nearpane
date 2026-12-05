@@ -2,13 +2,19 @@
 """Stage PR 35's reviewed private Sparkle upgrade fixture for one frozen R4 ZIP."""
 
 import argparse
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import importlib
 import importlib.util
 import inspect
 import json
 import os
+import plistlib
 import re
+import shutil
+import signal
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -22,7 +28,7 @@ LOW = "build100-update-baseline.py"
 DRIVER = "prepare-private-update-fixture.py"
 SIGNER = "prepare-private-appcast.py"
 OLD_DRAFT = 462419585
-PUBLIC_101_ZIP = "f0ebc72a137aec2aea006e5e9fc8ffcde3ef89978a811096f6a9cdcba6559bcd"
+POLICY = "Sources/NearpaneCore/ApplicationUpdatePolicy.swift"
 
 
 def originals(directory):
@@ -36,32 +42,270 @@ def originals(directory):
     return result
 
 
-def inspect_inputs(directory):
+def baseline_helpers(directory, source, revision):
     originals(directory)
-    # Load the enrolled predecessor's own verifier in this process only. Never
-    # import its 101 packaging module into the R4 packaging process.
-    loader = importlib.util.spec_from_file_location("private_upgrade_baseline", directory / LOW)
+    # Reuse the reviewed atomic source restoration and private command logging;
+    # none of the historical main(), build100 recovery, or old App paths run.
+    loader = importlib.util.spec_from_file_location("private_upgrade_utilities", directory / LOW)
     low = importlib.util.module_from_spec(loader)
     loader.loader.exec_module(low)
-    source = low.SOURCE.resolve(strict=True)
+    low.SOURCE, low.SOURCE_SHA, low.PATCH_PATHS = source, revision, (POLICY,)
+    for key in ("NEARPANE_RUN_ID", "NEARPANE_PUBLIC_PRESET", "NEARPANE_FOUNDATION_ONLY",
+                "NEARPANE_P0_DIAGNOSTIC_PUBLIC_KEY", "NEARPANE_ENGINE_ARCHIVE"):
+        low.ENV.pop(key, None)
     low.pin_existing_resolution_lock(source)
     low.source_guard(source, {})
-    module = low.load_packager(source)
-    final = low.verify_final(module, low.OUTPUT)
-    require(
-        low.sha(low.OUTPUT / "Nearpane-0.0.0-101-arm64.zip") == PUBLIC_101_ZIP,
-        "Original 101 donor differs from the public release",
-    )
-    record = low.prepared_pin(module, OWNER / "build100-update-baseline-upgrade-001", low.OUTPUT, final)
-    return {
-        "source": low.SOURCE_SHA,
-        "public101ZIP": PUBLIC_101_ZIP,
-        "compiledBuild": 100,
-        "compiledHostSHA256": record["compiledHostSHA256"],
-        "preparedTreeSHA256": record["preparedAppTreeSHA256"],
-        "fixturePolicySHA256": record["fixturePolicySHA256"],
-        "scope": "INPUT_CHECK_ONLY",
-    }
+    return low
+
+
+def fixture_policy(predecessor):
+    require(type(predecessor.get("build")) is int and predecessor["build"] > 0
+            and re.fullmatch(r"[a-f0-9]{40}", predecessor.get("source", "")), "Invalid predecessor policy binding")
+    return f'''public static let feedURL: String = {{
+        guard Bundle.main.object(forInfoDictionaryKey: "NearpaneEngineeringFixture") as? Bool == true,
+              Bundle.main.object(forInfoDictionaryKey: "NearpaneEngineeringParentSourceRevision") as? String == "{predecessor['source']}",
+              Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String == "{predecessor['build']}",
+              let value = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String,
+              ApplicationUpdatePolicy.isSecureUpdateURL(URL(string: value)) else {{ return "" }}
+        return value
+    }}()'''.encode()
+
+
+def inspect_inputs(directory, source, app, archive, release=None):
+    from r4_install_upgrade import signed_app
+    release = release or importlib.import_module("public-release")
+    source, app, archive = (path.resolve(strict=True) for path in (source, app, archive))
+    require(source != SCRIPTS.parent and source.stat().st_uid == os.getuid(),
+            "Use a separate, owned checkout of the published predecessor")
+    versions = release.release_versions
+    heads, read = versions.manifests(SCRIPTS.parent, [])
+    main = heads["refs/heads/main"]
+    manifest = json.loads(read(main, "website/release.json"))
+    publication = versions.published_predecessor(SCRIPTS.parent, manifest,
+                        read(main, "website/updates/nearpane/appcast.xml"))
+    subject = signed_app(app, release)
+    require((subject["version"], subject["build"], subject["source"]) ==
+            (publication["version"], publication["build"], publication["sourceRevision"])
+            and subject["build"] < release.BUILD, "The baseline is not the actual published predecessor")
+    asset = publication["assets"].get(archive.name)
+    require(archive.name == f"Nearpane-{subject['version']}-{subject['build']}-arm64.zip"
+            and asset and release.sha(archive) == asset["sha256"] and archive.stat().st_size == asset["byteCount"],
+            "The original published predecessor ZIP changed")
+    importlib.import_module("prepare-update-appcast").verify_host_archive(archive, app)
+    low = baseline_helpers(directory, source, subject["source"])
+    lock = source / "Package.resolved"
+    return {"scope": "INPUT_CHECK_ONLY", "predecessor": subject,
+            "officialTreeSHA256": release.inventory_digest(app), "publication": publication,
+            "packageResolvedSHA256": low.sha(lock) if lock.is_file() else None,
+            "inputs": {"source": str(source), "app": str(app), "archive": str(archive)}}
+
+
+def checked_baseline(directory, prepared, release):
+    require(prepared.resolve(strict=True) == prepared and prepared.is_dir()
+            and prepared.stat().st_uid == os.getuid() and not prepared.stat().st_mode & 0o077,
+            "Invalid private prepared baseline directory")
+    record = json.loads(private_bytes(prepared / "prepared-baseline.json"))
+    inputs = record["official"]["inputs"]
+    current = inspect_inputs(directory, *(Path(inputs[key]) for key in ("source", "app", "archive")), release)
+    require(current == record["official"] and record.get("phase") == "PREPARED_UNSIGNED"
+            and record.get("doNotLaunch") is True and record.get("notAReleaseCandidate") is True
+            and record.get("sourceRevision") == current["predecessor"]["source"]
+            and record.get("fixturePolicySHA256") == hashlib.sha256(fixture_policy(current["predecessor"])).hexdigest(),
+            "Prepared predecessor binding changed")
+    app = prepared / "prepared/Nearpane.app"
+    require(release.sha(prepared / "compiled-NearpaneHost") == record["compiledHostSHA256"]
+            and release.sha(app / "Contents/MacOS/NearpaneHost") == record["preparedHostSHA256"]
+            and release.inventory_digest(app) == record["preparedAppTreeSHA256"]
+            and record.get("packageResolvedSHA256") == current["packageResolvedSHA256"],
+            "The immutable prepared engineering App changed")
+    info, prior = release.info(app), current["predecessor"]
+    require((info.get("CFBundleIdentifier"), info.get("CFBundleShortVersionString"), info.get("CFBundleVersion"),
+             info.get("NearpaneSourceRevision"), info.get("NearpaneEngineeringParentSourceRevision")) ==
+            (prior["id"], prior["version"], str(prior["build"]), prior["source"], prior["source"])
+            and info.get("NearpaneEngineeringFixture") is True and info.get("SUFeedURL") == ""
+            and info.get("NearpaneSourceState") == "engineering-private-update",
+            "Prepared App is not this feed-unbound engineering predecessor")
+    restored = json.loads(private_bytes(prepared / "source-restoration.json"))
+    require(restored.get("restored") is True and restored.get("sourceRevision") == record["sourceRevision"]
+            and not restored.get("conflictsPreserved")
+            and restored.get("originalSHA256", {}).get(POLICY) == release.sha(Path(inputs["source"]) / POLICY),
+            "Predecessor source restoration is unconfirmed")
+    verify_baseline_resources(release, app, Path(inputs["app"]))
+    return record
+
+
+@contextmanager
+def source_lock(source):
+    # Lock the owned checkout directory itself, without adding source files.
+    descriptor = os.open(source, os.O_RDONLY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(descriptor)
+
+
+def prepare_baseline(args, release):
+    official = inspect_inputs(args.helpers, args.predecessor_source, args.predecessor_app, args.predecessor_zip, release)
+    source = Path(official["inputs"]["source"])
+    donor = Path(official["inputs"]["app"])
+    run = args.output.absolute()
+    require(run == run.resolve() and not run.exists() and run.parent.is_dir()
+            and run.parent.stat().st_uid == os.getuid() and not run.parent.stat().st_mode & 0o077,
+            "Use a fresh directory under an owned private output parent")
+    if not args.execute:
+        return {**official, "compiledBuild": official["predecessor"]["build"], "destination": str(run), "appLaunches": 0}
+    require(sys.platform == "darwin", "Engineering Host preparation requires macOS")
+    with source_lock(source):
+        return compile_baseline(args, release, official, run)
+
+
+def compile_baseline(args, release, official, run):
+    source, donor = (Path(official["inputs"][key]) for key in ("source", "app"))
+    run.mkdir(mode=0o700)
+    low = baseline_helpers(args.helpers, source, official["predecessor"]["source"])
+    low.PRIVATE_RUN = run
+    source.chmod(0o700)
+    # Keep the existing source's reviewed native/dependency preparation. The
+    # input lock is pinned after resolution, before the sole policy patch.
+    engine_output = low.command(["bash", "scripts/build-window-engine.sh"], "engine-build", cwd=source, log=True)
+    engine = Path(engine_output.strip().splitlines()[-1]).resolve(strict=True)
+    require(source in engine.parents and engine.name == "libnearpane_window_engine.a"
+            and engine.parent.name == low.sha(engine), "Unbound predecessor engine archive")
+    low.ENV["NEARPANE_ENGINE_ARCHIVE"] = str(engine)
+    for script in ("prepare-domains.py", "prepare-update-runtime.py"):
+        low.command([sys.executable, "-B", source / "scripts" / script], script, cwd=source, log=True)
+    common = ["--disable-sandbox", "--scratch-path", source / ".build/app-native",
+              "--cache-path", source / ".build/cache", "--config-path", source / ".build/config",
+              "--security-path", source / ".build/security"]
+    low.command(["xcrun", "swift", "package", *common, "resolve"], "resolve-inputs", cwd=source, log=True)
+    low.pin_existing_resolution_lock(source)
+    low.source_guard(source, {})
+    official = inspect_inputs(args.helpers, source, donor, Path(official["inputs"]["archive"]), release)
+    original = {POLICY: (source / POLICY).read_bytes()}
+    modes = {POLICY: stat.S_IMODE((source / POLICY).stat().st_mode)}
+    marker = b'public static let feedURL = "https://nearpane.com/updates/nearpane/appcast.xml"'
+    policy = fixture_policy(official["predecessor"])
+    require(original[POLICY].count(marker) == 1, "Expected the predecessor's sole fixed update policy")
+    patched = {POLICY: original[POLICY].replace(marker, policy, 1)}
+    (run / "source-original-0").write_bytes(original[POLICY])
+    low.write_json(run / "engineering-source.json", {"official": official,
+        "fixturePolicySHA256": hashlib.sha256(policy).hexdigest(), "engineArchiveSHA256": low.sha(engine),
+        "originalSHA256": hashlib.sha256(original[POLICY]).hexdigest(),
+        "patchedSHA256": hashlib.sha256(patched[POLICY]).hexdigest()})
+    handlers = {sig: signal.signal(sig, low.interrupted) for sig in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        low.atomic_source_write(source / POLICY, patched[POLICY], original[POLICY], 0o600)
+        low.source_guard(source, patched)
+        build = ["xcrun", "swift", "build", "--build-system", "native", "--manifest-cache", "none",
+                 "--disable-build-manifest-caching", "--force-resolved-versions", "--product", "NearpaneHost",
+                 "-c", "release", *common]
+        low.command(build, "host-build", cwd=source, log=True)
+        low.source_guard(source, patched)
+        binary_dir = low.native_binary_directory(low.command([*build, "--show-bin-path"], "host-bin-path", cwd=source), source)
+        compiled = run / "compiled-NearpaneHost"
+        shutil.copy2(binary_dir / "NearpaneHost", compiled)
+        require(low.sha(compiled) != official["predecessor"]["host"] and b"NearpaneEngineeringFixture" in compiled.read_bytes(),
+                "Engineering Host was not compiled with the bounded predecessor policy")
+        low.command(["codesign", "--verify", "--strict", compiled], "compiled-host-signature", log=True)
+    finally:
+        try:
+            low.restore_source(source, original, patched, modes, run)
+        finally:
+            for sig, handler in handlers.items():
+                signal.signal(sig, handler)
+    require(inspect_inputs(args.helpers, source, donor, Path(official["inputs"]["archive"]), release) == official,
+            "Official predecessor or resolution lock changed during compilation")
+    app = run / "prepared/Nearpane.app"
+    app.parent.mkdir(mode=0o700)
+    low.command(["ditto", donor, app], "copy-official-resources", log=True)
+    host = app / "Contents/MacOS/NearpaneHost"
+    shutil.copy2(compiled, host)
+    load = low.command(["otool", "-l", host], "compiled-runpaths")
+    paths = set(re.findall(r"cmd LC_RPATH\s+cmdsize \d+\s+path (.+?) \(offset", load))
+    require("@executable_path/../Frameworks" in paths, "Engineering Host lacks its embedded Sparkle runpath")
+    extra = paths - {"@executable_path/../Frameworks", "/usr/lib/swift"}
+    if extra:
+        low.command(["install_name_tool", *[v for p in sorted(extra) for v in ("-delete_rpath", p)], host],
+                    "remove-development-runpaths", log=True)
+    info = release.info(app)
+    info.update(CFBundleName="Nearpane Update Test", CFBundleDisplayName="Nearpane Update Test",
+                SUFeedURL="", NearpaneSourceState="engineering-private-update", NearpaneEngineeringFixture=True,
+                NearpaneEngineeringPurpose="Private automatic-update baseline; never publish",
+                NearpaneEngineeringParentSourceRevision=official["predecessor"]["source"])
+    (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info, sort_keys=False))
+    low.command(["codesign", "--remove-signature", app], "prepare-unsigned-host", log=True)
+    verify_baseline_resources(release, app, donor)
+    record = {"phase": "PREPARED_UNSIGNED", "notAReleaseCandidate": True, "doNotLaunch": True,
+              "sourceRevision": official["predecessor"]["source"], "official": official,
+              "packageResolvedSHA256": official["packageResolvedSHA256"],
+              "fixturePolicySHA256": hashlib.sha256(policy).hexdigest(), "compiledHostSHA256": low.sha(compiled),
+              "preparedHostSHA256": low.sha(host), "preparedAppTreeSHA256": release.inventory_digest(app),
+              "feedBound": False, "appLaunches": 0}
+    low.write_json(run / "prepared-baseline.json", record)
+    return record
+
+
+def verify_baseline_resources(release, app, donor):
+    for relative in ("Contents/Resources", "Contents/Frameworks", "Contents/Helpers"):
+        require(release.file_inventory(app / relative) == release.file_inventory(donor / relative),
+                "Engineering preparation changed the official predecessor's resources: " + relative)
+
+
+def seal_baseline(work, plan, baseline, prepared, args, release):
+    prior = prepared["official"]["predecessor"]
+    source, donor = (Path(prepared["official"]["inputs"][key]) for key in ("source", "app"))
+    low = baseline_helpers(args.helpers, source, prior["source"])
+    feed = low.private_feed(work / "feed/feed-url.txt", work)
+    verify_seal_input(work, plan["bound"], feed)
+    seal_run = work / ("seal-" + os.urandom(6).hex())
+    seal_run.mkdir(mode=0o700)
+    low.PRIVATE_RUN = seal_run
+    feed_digest = hashlib.sha256(feed.encode()).hexdigest()
+    low.write_json(work / "current-seal.json", {"directory": str(seal_run), "feedSHA256": feed_digest})
+    app = seal_run / "Nearpane.app"
+    low.command(["ditto", baseline / "prepared/Nearpane.app", app], "copy-prepared-app", log=True)
+    info = release.info(app)
+    info["SUFeedURL"] = feed
+    (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info, sort_keys=False))
+    seal, distribution = release.signer(args.identity)
+    require(distribution, "The engineering predecessor still requires the original Developer ID team")
+    seal(app, prior["id"], release.PUBLIC_ENTITLEMENTS)
+    release.bundle_signature(app, prior["id"], distribution=True)
+    release.signed_binary_inventory(app, distribution=True)
+    require(release.signing.gate.entitlements(app) == release.PUBLIC_ENTITLEMENTS, "Engineering Host entitlements differ")
+    for first, second in ((donor, app), (app, donor)):
+        requirement = release.signing.gate.designated_requirement(first)
+        low.command(["codesign", "--verify", "--strict", "-R=" + requirement, second], "upgrade-signing-continuity")
+    verify_baseline_resources(release, app, donor)
+    submitted = seal_run / f"Nearpane-Engineering-{prior['build']}.pre-staple.zip"
+    low.command(["ditto", "-c", "-k", "--keepParent", "--sequesterRsrc", app, submitted], "archive-for-notary", log=True)
+    receipt = json.loads(low.command(["xcrun", "notarytool", "submit", submitted, "--keychain-profile",
+                                     args.notary_profile, "--wait", "--output-format", "json"], "app-notary", log=True))
+    receipt["archiveSHA256"] = low.sha(submitted)
+    low.write_json(seal_run / "app-notary.json", receipt)
+    require(receipt.get("status") == "Accepted", "Engineering predecessor notarization was not Accepted")
+    low.command(["xcrun", "stapler", "staple", app], "app-staple", log=True)
+    low.command(["xcrun", "stapler", "validate", app], "app-staple-validate", log=True)
+    gate = low.command(["/usr/sbin/spctl", "--assess", "--type", "execute", "--verbose=4", app], "app-gatekeeper", log=True)
+    require("accepted" in gate and "Notarized Developer ID" in gate, "Engineering predecessor did not pass Gatekeeper")
+    release.bundle_signature(app, prior["id"], distribution=True)
+    archive = seal_run / f"Nearpane-Engineering-{prior['build']}.stapled.zip"
+    low.command(["ditto", "-c", "-k", "--keepParent", "--sequesterRsrc", app, archive], "archive-stapled-app", log=True)
+    require(checked_baseline(args.helpers, baseline, release) == prepared, "Prepared or official predecessor changed while sealing")
+    result = {"scope": "PRIVATE_ENGINEERING_R4_SPARKLE", "notAReleaseCandidate": True, "doNotPublish": True,
+              "targetSource": plan["bound"]["source"], "targetZIP": plan["bound"]["sha"], "predecessor": prior,
+              "baselinePreparedSHA256": plan["baselinePreparedSHA256"], "sourceRevision": prior["source"],
+              "packageResolvedSHA256": prepared["packageResolvedSHA256"], "feedBoundInSignedInfoOnly": True,
+              "app": str(app), "version": prior["version"], "build": prior["build"], "bundleIdentifier": prior["id"],
+              "compiledHostSHA256": prepared["compiledHostSHA256"], "signedHostSHA256": low.sha(app / "Contents/MacOS/NearpaneHost"),
+              "bundleTreeSHA256": release.inventory_digest(app), "catalogSHA256": low.sha(app / "Contents/Resources/OfficialModules.json"),
+              "feedSHA256": feed_digest, "notarization": "Accepted", "notaryID": receipt["id"],
+              "staple": "VALID", "gatekeeper": "ACCEPTED_NOTARIZED_DEVELOPER_ID", "archive": str(archive),
+              "archiveSHA256": low.sha(archive), "productionOutputUnchanged": True, "appLaunches": 0, "updateAcceptance": "NOT_RUN"}
+    low.write_json(seal_run / "engineering-baseline.json", result)
+    low.write_json(work / "engineering-baseline.json", result)
+    return result
 
 
 def check_draft(meta, bound, uploaded):
@@ -151,7 +395,7 @@ def verify_seal_input(work, bound, url):
         raise ValueError("Private RSS anonymous read failed before sealing") from None
 
 
-def stage_sources(raw, bound, archive, work, version, build):
+def stage_sources(raw, bound, archive, work, version, build, tools, tools_archive):
     # plan.json is sorted. The generated scoped literals must survive the same round trip.
     bound = dict(sorted(bound.items()))
     require(
@@ -170,7 +414,12 @@ def stage_sources(raw, bound, archive, work, version, build):
     result = {}
     for name in (DRIVER, SIGNER):
         result[name] = previous.adapt(name, raw[name], build, r4_version=version).decode()
+        for old, new in (("sparkle-tools-2.10.1/bin", tools), ("Sparkle-2.10.1.tar.xz", tools_archive)):
+            result[name] = once(result[name], f'Path("/private/tmp/nearpane-auto-update-20261129/{old}")',
+                                f"Path({str(new)!r})")
     driver = result[DRIVER]
+    driver = once(driver, 'Path("/private/tmp/nearpane-auto-update-20261129/acceptance").resolve(strict=True)',
+                  f"Path({str(work)!r}).resolve(strict=True)")
     driver = once(driver, "def main():", inspect.getsource(check_draft) + "\n\ndef main():")
     driver = once(
         driver,
@@ -223,37 +472,12 @@ def stage_sources(raw, bound, archive, work, version, build):
         "    require(not args.output.exists(),",
     )
     result[SIGNER] = signer
-    low = raw[LOW].decode()
-    marker = "    preparing = args.prepare_only or args.resume_prepare"
-    low = once(
-        low,
-        marker,
-        f"""    require(args.seal_only and args.run == "upgrade-001" and args.feed_url_file is not None
-            and args.feed_url_file.resolve() == Path({str(feed / "feed-url.txt")!r}),
-            "This copy only seals the original enrolled lower build for this R4 feed")
-{marker}""",
-    )
-    low = once(low, "def main():", inspect.getsource(verify_seal_input) + "\n\ndef main():")
-    low = once(
-        low,
-        "    seal_run = run /",
-        f"    verify_seal_input(Path({str(work)!r}), {bound!r}, feed)\n    seal_run = run /",
-    )
-    low = once(
-        low,
-        '"scope": "ENGINEERING_UPDATE_100_TO_FROZEN_101_ONLY"',
-        f'"scope": "PRIVATE_ENGINEERING_R4_SPARKLE", "targetSource": {bound["source"]!r}, "targetZIP": {bound["sha"]!r}',
-    )
-    low = once(low, '    seal_run = run / ("seal-"', f'    seal_run = Path({str(work)!r}) / ("seal-"')
-    for file in ("current-seal.json", "engineering-baseline.json"):
-        low = once(low, f'write_json(run / "{file}"', f'write_json(Path({str(work)!r}) / "{file}"')
-    result[LOW] = low
     for name, source in result.items():
         compile(source, name, "exec")
     return result
 
 
-def commands(work, zip_path, bound, identity, notary_profile):
+def commands(work, zip_path, bound, identity, notary_profile, helpers=OWNER, candidate_source=SCRIPTS.parent):
     require(identity.strip() and notary_profile.strip(), "Both signing identity and notary profile are required")
     feed = [
         sys.executable,
@@ -284,17 +508,14 @@ def commands(work, zip_path, bound, identity, notary_profile):
     seal = [
         sys.executable,
         "-B",
-        str(work / LOW),
-        "--seal-only",
-        "--run",
-        "upgrade-001",
-        "--feed-url-file",
-        str(work / "feed/feed-url.txt"),
+        str(Path(__file__).resolve()),
+        "run", "--phase", "seal", "--plan", str(work / "plan.json"),
+        "--helpers", str(helpers), "--candidate", str(zip_path.parent),
+        "--candidate-source", str(candidate_source),
         "--identity",
         identity,
-        "--keychain-profile",
+        "--notary-profile",
         notary_profile,
-        "--execute",
     ]
     return feed, seal
 
@@ -315,7 +536,7 @@ def run_phase(args, release):
     work = plan_path.parent
     require(
         plan_path.name == "plan.json"
-        and work.parent == OWNER.resolve(strict=True)
+        and work.resolve(strict=True) == work
         and work.stat().st_uid == os.getuid()
         and not work.stat().st_mode & 0o077,
         "Require the enrolled private R4 directory",
@@ -336,14 +557,23 @@ def run_phase(args, release):
         and bound["size"] == archive.stat().st_size,
         "Wrong original R4 candidate/plan",
     )
+    baseline = Path(stored["baseline"])
+    prepared = checked_baseline(args.helpers, baseline, release)
+    require(release.sha(baseline / "prepared-baseline.json") == stored["baselinePreparedSHA256"]
+            and prepared["official"]["predecessor"] == stored["predecessor"], "Prepared predecessor changed after staging")
+    from r4_install_upgrade import verify_published_predecessor
+    verify_published_predecessor(stored["predecessor"], pkg)
     expected = stage_sources(
-        originals(args.helpers.resolve(strict=True)), bound, archive, work, release.VERSION, release.BUILD
+        originals(args.helpers.resolve(strict=True)), bound, archive, work, release.VERSION, release.BUILD,
+        Path(stored["sparkleTools"]["bin"]), Path(stored["sparkleTools"]["archive"])
     )
     for name, source in expected.items():
         require(private_bytes(work / name) == source.encode(), "Staged helper differs from its reviewed source")
-    feed, seal = commands(work, archive, bound, args.identity, args.notary_profile)
+    feed, seal = commands(work, archive, bound, args.identity, args.notary_profile, args.helpers, args.candidate_source)
     require(stored["feed"] == feed and stored["seal"] == seal, "Private command or signing input changed")
-    command = seal if args.phase == "seal" else feed
+    if args.phase == "seal":
+        return seal_baseline(work, stored, baseline, prepared, args, release)
+    command = feed
     if args.phase == "refresh-feed":
         command = [*feed, "--resume-feed"]
     subprocess.run(command, check=True)
@@ -378,17 +608,17 @@ def plan(args, release):
     work = args.output.absolute()
     require(
         work == work.resolve()
-        and work.parent == OWNER.resolve(strict=True)
+        and work.parent.is_dir() and work.parent.stat().st_uid == os.getuid()
+        and not work.parent.stat().st_mode & 0o077
         and not work.exists()
         and re.fullmatch("r4-sparkle-[A-Za-z0-9_-]{1,72}", work.name),
-        "Use a new r4-sparkle-* directory directly under the enrolled private acceptance root",
+        "Use a new r4-sparkle-* directory under an owned private output parent",
     )
-    subprocess.run(
-        [sys.executable, "-B", __file__, "check-inputs", "--helpers", args.helpers],
-        check=True,
-        stdout=subprocess.DEVNULL,
-    )
+    baseline = args.baseline.absolute()
+    prepared = checked_baseline(args.helpers, baseline, release)
     subject, pkg, zip_path, pinned = candidate_archive(candidate, release)
+    from r4_install_upgrade import verify_published_predecessor
+    verify_published_predecessor(prepared["official"]["predecessor"], pkg)
     name = zip_path.name
     tag = f"nearpane-engineering-r4-sparkle-{release.VERSION}-{release.BUILD}-{pkg['sourceRevision'][:12]}"
     bound = dict(
@@ -401,16 +631,21 @@ def plan(args, release):
         sha=pinned["sha256"],
     )
     helpers = stage_sources(
-        originals(args.helpers.resolve(strict=True)), bound, zip_path, work, release.VERSION, release.BUILD
+        originals(args.helpers.resolve(strict=True)), bound, zip_path, work, release.VERSION, release.BUILD,
+        args.tools.resolve(strict=True), args.tools_archive.resolve(strict=True)
     )
-    feed, seal = commands(work, zip_path, bound, args.identity, args.notary_profile)
+    feed, seal = commands(work, zip_path, bound, args.identity, args.notary_profile, args.helpers, args.candidate_source)
     proof = {
         "scope": "PRIVATE_SPARKLE_FIXTURE_ONLY",
         "qualificationGranted": False,
-        "preparedLowerBuild": 100,
+        "preparedLowerBuild": prepared["official"]["predecessor"]["build"],
+        "predecessor": prepared["official"]["predecessor"],
+        "baseline": str(baseline),
+        "baselinePreparedSHA256": release.sha(baseline / "prepared-baseline.json"),
         "bound": bound,
         "targetHostCDHash": subject["hostCDHash"],
         "originalHelpers": previous.PINS,
+        "sparkleTools": {"bin": str(args.tools.resolve(strict=True)), "archive": str(args.tools_archive.resolve(strict=True))},
         "stagedHelpers": {n: hashlib.sha256(v.encode()).hexdigest() for n, v in helpers.items()},
         "feed": feed,
         "seal": seal,
@@ -447,7 +682,7 @@ def measurement_binding(plan_path, candidate, release):
     work = plan_path.parent
     require(
         work.resolve(strict=True) == work
-        and work.parent == OWNER.resolve(strict=True)
+        and work.stat().st_uid == os.getuid() and not work.stat().st_mode & 0o077
         and plan_path.name == "plan.json",
         "Wrong private measurement plan",
     )
@@ -478,14 +713,20 @@ def measurement_binding(plan_path, candidate, release):
         and low["scope"] == "PRIVATE_ENGINEERING_R4_SPARKLE"
         and low["targetSource"] == bound["source"]
         and low["targetZIP"] == bound["sha"]
-        and low["sourceRevision"] == "51e81b81f07c683ff26b2f68cb7abdf07932e38e"
-        and low["build"] == 100
+        and low["predecessor"] == plan["predecessor"]
+        and (low["version"], low["build"], low["sourceRevision"], low["catalogSHA256"]) ==
+            tuple(plan["predecessor"][key] for key in ("version", "build", "source", "catalogSHA256"))
+        and low["build"] == plan["preparedLowerBuild"]
+        and low["baselinePreparedSHA256"] == plan["baselinePreparedSHA256"] ==
+            release.sha(Path(plan["baseline"]) / "prepared-baseline.json")
         and low["doNotPublish"] is True
         and low["notarization"] == "Accepted"
         and low["staple"] == "VALID"
         and low["gatekeeper"] == "ACCEPTED_NOTARIZED_DEVELOPER_ID",
         "Private target, prepared baseline or anonymous originals differ",
     )
+    from r4_install_upgrade import verify_published_predecessor
+    verify_published_predecessor(plan["predecessor"], real)
     feed = signed_url(work / "feed/feed-url.txt")
     require(low["feedSHA256"] == feed, "Wrong signed engineering feed")
     return {
@@ -496,6 +737,7 @@ def measurement_binding(plan_path, candidate, release):
         "targetAssetID": bound["asset"],
         "host": low["signedHostSHA256"],
         "tree": low["bundleTreeSHA256"],
+        "predecessor": plan["predecessor"],
         "feedURLSHA256": feed,
         "enclosureURLSHA256": signed_url(work / "feed/target-url.txt"),
         "feedSHA256": ready["feedSHA256"],
@@ -507,30 +749,46 @@ def main():
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="op", required=True)
-    for op in ("check-inputs", "check-candidate", "stage", "run"):
+    for op in ("check-inputs", "prepare-baseline", "check-candidate", "stage", "run"):
         a = sub.add_parser(op)
         a.add_argument("--helpers", type=Path, default=OWNER)
-        if op != "check-inputs":
+        if op in ("check-inputs", "prepare-baseline"):
+            for name in ("source", "app", "zip"):
+                a.add_argument("--predecessor-" + name, type=Path, required=True)
+        else:
             a.add_argument("--candidate", type=Path, required=True)
             a.add_argument("--candidate-source", type=Path, default=SCRIPTS.parent)
         if op in ("stage", "run"):
             a.add_argument("--identity", required=True)
             a.add_argument("--notary-profile", required=True)
         if op == "stage":
+            a.add_argument("--baseline", type=Path, required=True)
+            a.add_argument("--tools", type=Path, required=True, help="Original Sparkle sign_update/generate_keys directory")
+            a.add_argument("--tools-archive", type=Path, required=True, help="Original pinned Sparkle tools tar.xz")
             a.add_argument("--output", type=Path, required=True)
             a.add_argument("--release-id", type=int, required=True)
             a.add_argument("--asset-id", type=int, required=True)
         if op == "run":
             a.add_argument("--phase", choices=("feed", "refresh-feed", "seal"), required=True)
             a.add_argument("--plan", type=Path, required=True)
+        if op == "prepare-baseline":
+            a.add_argument("--output", type=Path, required=True)
+            a.add_argument("--execute", action="store_true", help="Compile the isolated predecessor Host; never install or launch it")
     args = p.parse_args()
-    if args.op == "check-inputs":
-        result = inspect_inputs(args.helpers.resolve(strict=True))
+    require(os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4", "Select the reviewed spaces-r4 candidate")
+    if args.op != "check-candidate":
+        args.helpers = args.helpers.resolve(strict=True)
+    if args.op in ("check-inputs", "prepare-baseline"):
+        release = importlib.import_module("public-release")
+        if args.op == "check-inputs":
+            result = inspect_inputs(args.helpers, args.predecessor_source, args.predecessor_app, args.predecessor_zip, release)
+        else:
+            result = prepare_baseline(args, release)
     else:
-        require(os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4", "Select the reviewed spaces-r4 candidate")
         from r4_install_upgrade import candidate_release_module
 
         candidate = args.candidate.resolve(strict=True)
+        args.candidate_source = args.candidate_source.resolve(strict=True)
         release = candidate_release_module(args.candidate_source, candidate)
         if args.op == "check-candidate":
             subject, pkg, archive, pinned = candidate_archive(candidate, release)

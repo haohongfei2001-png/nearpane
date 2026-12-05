@@ -47,7 +47,8 @@ class R4Assets(unittest.TestCase):
                         for i, (suffix, size, digest) in enumerate(((".dmg", 512, "2" * 64), (".zip", 256, "3" * 64)))])
         return website, feed, meta
 
-    def read_legacy(self, website, feed, meta, *, tag_source=None, public_feed=None, public_size="512", rate_limited=False):
+    def read_legacy(self, website, feed, meta, *, tag_source=None, public_feed=None, public_size="512", rate_limited=False,
+                    publication=False):
         tools = release.release_versions
         def resolve(root, pending):
             self.assertEqual(pending, [])
@@ -69,7 +70,8 @@ class R4Assets(unittest.TestCase):
                 side_effect=limited if rate_limited else None), patch.object(distribution, "open_public", side_effect=fetch), \
                 patch.object(tools.subprocess, "check_output", return_value=ref), \
                 patch.object(tools.subprocess, "run", return_value=fallback) as gh:
-            result = tools.freeze_inventory(release.ROOT, ("0.1.0", 119), resolve)
+            result = (tools.published_predecessor(release.ROOT, website, feed) if publication else
+                      tools.freeze_inventory(release.ROOT, ("0.1.0", 119), resolve))
             if rate_limited:
                 self.assertEqual(gh.call_args.args[0], ["gh", "api", "--hostname", "github.com",
                                                        "repos/" + distribution.REPO + "/releases/latest"])
@@ -111,6 +113,16 @@ class R4Assets(unittest.TestCase):
         self.read_legacy(website, feed, meta, rate_limited=True)
         with self.assertRaises(ValueError):
             self.read_legacy(website, feed, dict(meta, draft=True), rate_limited=True)
+
+    def test_publication_returns_only_verified_original_assets_for_private_baseline(self):
+        website, feed, meta = self.legacy()
+        meta["assets"].append({"name": "unrelated-public-note.txt"})
+        result = self.read_legacy(website, feed, meta, publication=True)
+        self.assertEqual((result["version"], result["build"], result["sourceRevision"]), ("0.0.3", 118, self.source))
+        self.assertEqual(result["feedSHA256"], hashlib.sha256(feed).hexdigest())
+        self.assertEqual(result["assets"]["Nearpane-0.0.3-118-arm64.zip"], dict(
+            sha256="3"*64, byteCount=256, url=meta["assets"][1]["browser_download_url"]))
+        self.assertEqual(len(result["assets"]), 2)
 
     def fixture(self, module=True):
         tag = release.MODULE_TAG if module else release.TAG

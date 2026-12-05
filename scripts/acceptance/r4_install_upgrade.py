@@ -487,6 +487,7 @@ def until(read, seconds):
 def host_child(release, private_binding=None):
     # Engineering lower-build controls are a separate Sparkle exercise. They can
     # never satisfy an original public baseline or change the target's signed feed.
+    require(isinstance(private_binding, dict), "The original private predecessor plan is required")
     metadata = release.info(APP)
     channel = release.signing.gate.update_runtime.load_channel_config()
     require(metadata["CFBundleIdentifier"] == HOST and metadata["CFBundleExecutable"] == "NearpaneHost"
@@ -503,10 +504,16 @@ def host_child(release, private_binding=None):
     cmd("xcrun", "stapler", "validate", APP)
     cmd("/usr/sbin/spctl", "--assess", "--type", "execute", APP)
     result = {"cdhash": release.arm64_cdhash(APP), "host": release.sha(APP / "Contents/MacOS/NearpaneHost"),
+            "version": metadata["CFBundleShortVersionString"], "source": metadata["NearpaneSourceRevision"],
+            "catalogSHA256": release.sha(APP / "Contents/Resources/OfficialModules.json"),
             "build": int(metadata["CFBundleVersion"]), "tree": release.inventory_digest(APP), "feed": "signedEngineeringHTTPS", "feedDigest": digest(metadata["SUFeedURL"].encode()),
             "publicKey": metadata["SUPublicEDKey"], "team": TEAM, "id": HOST}
     if private_binding is not None:
-        require(metadata.get("NearpaneEngineeringFixture") is True and result["build"] == 100
+        prior = private_binding["predecessor"]
+        require(metadata.get("NearpaneEngineeringFixture") is True
+                and metadata.get("NearpaneSourceState") == "engineering-private-update"
+                and metadata.get("NearpaneEngineeringParentSourceRevision") == prior["source"]
+                and all(result[key] == prior[key] for key in ("version", "build", "source", "catalogSHA256", "team", "id", "publicKey"))
                 and result["host"] == private_binding["host"] and result["tree"] == private_binding["tree"]
                 and result["feedDigest"] == private_binding["feedURLSHA256"], "Wrong enrolled engineering Host")
         result["privateMeasurement"] = private_binding
@@ -734,8 +741,13 @@ def verify_run(run, package, *, sparkle):
                 f"Nearpane-{expected['version']}-{expected['build']}-arm64.zip"]["sha256"]
             and sf["feedEndpoint"] == ("fixedPublic" if run["kind"] == "sparkle-public" else "signedEngineeringHTTPS"),
             "Missing actual signed Sparkle preparation, original process exit or matching update archive")
-    if (binding := prior.get("privateMeasurement")) is not None:
-        require(run["kind"] == "sparkle-engineering" and prior["build"] == 100 and binding["source"] == expected["source"]
+    binding = prior.get("privateMeasurement")
+    require(run["kind"] != "sparkle-engineering" or isinstance(binding, dict), "Missing original private predecessor plan")
+    if binding is not None:
+        verify_published_predecessor(binding["predecessor"], package)
+        require(run["kind"] == "sparkle-engineering" and binding["source"] == expected["source"]
+                and all(prior[key] == binding["predecessor"][key] for key in
+                        ("version", "build", "source", "catalogSHA256", "team", "id", "publicKey"))
                 and binding["host"] == prior["host"] and binding["tree"] == prior["tree"]
                 and binding["feedURLSHA256"] == prior["feedDigest"] and binding["feedSHA256"] == sf["feedSHA256"]
                 and binding["archiveSHA256"] == sf["archiveSHA256"], "Unrelated private Sparkle measurement")
@@ -887,10 +899,9 @@ def main():
                             "Clean installation requires an empty normal account and installation")
                 else:
                     if args.kind == "sparkle-engineering":
-                        binding = None
-                        if args.engineering_plan is not None:
-                            from r4_private_update import measurement_binding
-                            binding = measurement_binding(args.engineering_plan.absolute(),args.candidate,release)
+                        require(args.engineering_plan is not None, "The original private predecessor plan is required")
+                        from r4_private_update import measurement_binding
+                        binding = measurement_binding(args.engineering_plan.absolute(),args.candidate,release)
                         base["prior"] = host_child(release,binding)
                         require(base["prior"]["host"] == args.engineering_host_sha256 and base["prior"]["feed"] != FEED,
                                 "Expected explicitly reviewed independent engineering feed Host")

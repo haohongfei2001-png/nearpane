@@ -260,6 +260,25 @@ class UpgradeTests(unittest.TestCase):
                           ("readyHostCDHash",ident["cdhash"]),("feedSignatureVerified",False),("feedEndpoint","signedEngineeringHTTPS")):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 upgrade.verify_run(dict(signed,sparkle=dict(proof,**{key:value})),package,sparkle=True)
+        # The private path uses the actual sealed predecessor and the same
+        # complete Sparkle observations, never a privileged legacy build100.
+        official = dict(prior, version="0.0.1", build=105, catalogSHA256="a"*64)
+        package["app"]["predecessor"] = dict(version=official["version"], build=official["build"],
+            sourceRevision=official["source"], catalogSHA256=official["catalogSHA256"])
+        binding = dict(predecessor=official, source=ident["source"], host=prior["host"], tree=prior["tree"],
+                       feedURLSHA256="f"*64, feedSHA256=proof["feedSHA256"], archiveSHA256=proof["archiveSHA256"])
+        engineering = dict(official, feed="signedEngineeringHTTPS", feedDigest="f"*64, privateMeasurement=binding)
+        measured = dict(signed, kind="sparkle-engineering", prior=engineering,
+                        sparkle=dict(proof, feedEndpoint="signedEngineeringHTTPS"))
+        upgrade.verify_run(measured, package, sparkle=True)
+        for changes in (dict(privateMeasurement=None), dict(build=100), dict(source="0"*40),
+                        dict(catalogSHA256="0"*64), dict(feedDigest="0"*64)):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                upgrade.verify_run(dict(measured, prior=dict(engineering, **changes)), package, sparkle=True)
+        wrong = copy.deepcopy(package)
+        wrong["app"]["predecessor"]["sourceRevision"] = "0"*40
+        with self.assertRaisesRegex(ValueError, "current predecessor"):
+            upgrade.verify_run(measured, wrong, sparkle=True)
 
     def test_public_signed_feed_original_and_mutated(self):
         source = upgrade.ROOT / "website/updates/nearpane/appcast.xml"

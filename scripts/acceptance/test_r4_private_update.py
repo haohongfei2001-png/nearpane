@@ -2,8 +2,10 @@
 
 import copy
 import hashlib
+import importlib
 import io
 import json
+import plistlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -124,7 +126,9 @@ class PrivateFixtureTests(unittest.TestCase):
         url = "https://release-assets.githubusercontent.com/only-a-test?fixture=1"
         feed = hashlib.sha256(url.encode()).hexdigest()
         release = MagicMock()
-        release.BUILD = 106
+        release.BUILD = 121
+        predecessor = dict(version="0.0.4", build=120, source="c" * 40, catalogSHA256="a" * 64,
+                           id=upgrade.HOST, team=upgrade.TEAM, publicKey="fixture")
         release.info.return_value = {
             "CFBundleIdentifier": upgrade.HOST,
             "CFBundleExecutable": "NearpaneHost",
@@ -132,19 +136,130 @@ class PrivateFixtureTests(unittest.TestCase):
             "SURequireSignedFeed": True,
             "SUVerifyUpdateBeforeExtraction": True,
             "SUSignedFeedFailureExpirationInterval": 0,
-            "CFBundleVersion": "100",
+            "CFBundleVersion": "120",
+            "CFBundleShortVersionString": "0.0.4",
+            "NearpaneSourceRevision": predecessor["source"],
+            "NearpaneEngineeringParentSourceRevision": predecessor["source"],
+            "NearpaneSourceState": "engineering-private-update",
             "SUFeedURL": url,
             "NearpaneEngineeringFixture": True,
         }
         release.signing.gate.update_runtime.load_channel_config.return_value = {"ed25519PublicKey": "fixture"}
         release.sha.return_value = "a" * 64
         release.inventory_digest.return_value = "b" * 64
-        binding = {"feedURLSHA256": feed, "host": "a" * 64, "tree": "b" * 64}
+        binding = {"feedURLSHA256": feed, "host": "a" * 64, "tree": "b" * 64, "predecessor": predecessor}
         with patch.object(upgrade, "cmd"):
             self.assertEqual(upgrade.host_child(release, binding)["privateMeasurement"], binding)
             for bad in (None, dict(binding, host="x"), dict(binding, tree="x"), dict(binding, feedURLSHA256="x")):
                 with self.subTest(binding=bad), self.assertRaises(ValueError):
                     upgrade.host_child(release, bad)
+            for change in (dict(build=100), dict(build=118), dict(source="d" * 40), dict(catalogSHA256="x")):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    upgrade.host_child(release, dict(binding, predecessor=dict(predecessor, **change)))
+
+    def test_preparation_requires_actual_published_archive_source_and_signature(self):
+        source, app = self.work / "source", self.work / "Nearpane.app"
+        source.mkdir()
+        app.mkdir()
+        lock = source / "Package.resolved"
+        lock.write_bytes(b"the predecessor dependency lock")
+        archive = self.work / "Nearpane-0.0.3-118-arm64.zip"
+        archive.write_bytes(b"the published ZIP")
+        prior = dict(version="0.0.3", build=118, source="e" * 40)
+        release = MagicMock(BUILD=121)
+        release.sha.side_effect = private.previous.sha
+        publication = dict(version=prior["version"], build=prior["build"], sourceRevision=prior["source"],
+                           assets={archive.name: dict(sha256=private.previous.sha(archive), byteCount=archive.stat().st_size)})
+        release.release_versions.manifests.return_value = ({"refs/heads/main": "f" * 40}, lambda *args: b"{}")
+        release.release_versions.published_predecessor.side_effect = lambda *args: copy.deepcopy(publication)
+        low = MagicMock()
+        low.sha.side_effect = private.previous.sha
+        appcast = importlib.import_module("prepare-update-appcast")
+        with patch.object(upgrade, "signed_app", return_value=prior) as signed, \
+                patch.object(private, "baseline_helpers", return_value=low) as source_guard, \
+                patch.object(appcast, "verify_host_archive") as archived:
+            result = private.inspect_inputs(self.work, source, app, archive, release)
+            self.assertEqual(result["predecessor"], prior)
+            self.assertEqual(result["packageResolvedSHA256"], private.previous.sha(lock))
+            source_guard.assert_called_once_with(self.work, source, prior["source"])
+            archived.assert_called_once_with(archive, app)
+            for change in (dict(build=120), dict(sourceRevision="a" * 40)):
+                with patch.dict(publication, change), self.assertRaisesRegex(ValueError, "actual published"):
+                    private.inspect_inputs(self.work, source, app, archive, release)
+            archive.write_bytes(b"changed ZIP")
+            with self.assertRaisesRegex(ValueError, "ZIP changed"):
+                private.inspect_inputs(self.work, source, app, archive, release)
+            signed.side_effect = ValueError("Invalid Developer ID signature")
+            with self.assertRaisesRegex(ValueError, "signature"):
+                private.inspect_inputs(self.work, source, app, archive, release)
+
+    def test_prepared_baseline_binds_dependency_lock_restoration_and_original_app(self):
+        package = importlib.import_module("public-release")
+        release = MagicMock()
+        for name in ("sha", "inventory_digest", "info", "file_inventory"):
+            setattr(release, name, getattr(package, name))
+        prepared = self.work / "prepared-run"
+        prepared.mkdir(mode=0o700)
+        app = prepared / "prepared/Nearpane.app"
+        donor = self.work / "official/Nearpane.app"
+        for path in (app, donor):
+            for name in ("MacOS", "Resources", "Frameworks", "Helpers"):
+                (path / "Contents" / name).mkdir(parents=True)
+        source = self.work / "source"
+        (source / private.POLICY).parent.mkdir(parents=True)
+        (source / private.POLICY).write_bytes(b"original policy")
+        prior = dict(version="0.0.4", build=120, source="e" * 40, id=upgrade.HOST)
+        metadata = dict(CFBundleIdentifier=upgrade.HOST, CFBundleShortVersionString="0.0.4", CFBundleVersion="120",
+                        NearpaneSourceRevision=prior["source"], NearpaneEngineeringParentSourceRevision=prior["source"],
+                        NearpaneEngineeringFixture=True, SUFeedURL="", NearpaneSourceState="engineering-private-update")
+        (app / "Contents/Info.plist").write_bytes(plistlib.dumps(metadata))
+        host = app / "Contents/MacOS/NearpaneHost"
+        host.write_bytes(b"prepared engineering Host")
+        compiled = prepared / "compiled-NearpaneHost"
+        compiled.write_bytes(b"compiled engineering Host")
+        official = dict(predecessor=prior, packageResolvedSHA256="f" * 64,
+                        inputs={"source": str(source), "app": str(donor), "archive": str(self.work / "official.zip")})
+        record = dict(phase="PREPARED_UNSIGNED", doNotLaunch=True, notAReleaseCandidate=True,
+                      official=official, sourceRevision=prior["source"], packageResolvedSHA256=official["packageResolvedSHA256"],
+                      fixturePolicySHA256=hashlib.sha256(private.fixture_policy(prior)).hexdigest(),
+                      compiledHostSHA256=release.sha(compiled), preparedHostSHA256=release.sha(host),
+                      preparedAppTreeSHA256=release.inventory_digest(app))
+        restored = dict(restored=True, sourceRevision=prior["source"], conflictsPreserved=[],
+                        originalSHA256={private.POLICY: release.sha(source / private.POLICY)})
+
+        def save(name, value):
+            path = prepared / name
+            path.write_text(json.dumps(value))
+            path.chmod(0o600)
+
+        save("prepared-baseline.json", record)
+        save("source-restoration.json", restored)
+        with patch.object(private, "inspect_inputs", return_value=official) as inspect_inputs:
+            self.assertEqual(private.checked_baseline(self.work, prepared, release), record)
+            inspect_inputs.return_value = dict(official, packageResolvedSHA256="0" * 64)
+            with self.assertRaisesRegex(ValueError, "binding changed"):
+                private.checked_baseline(self.work, prepared, release)
+            inspect_inputs.return_value = official
+            save("source-restoration.json", dict(restored, restored=False))
+            with self.assertRaisesRegex(ValueError, "restoration"):
+                private.checked_baseline(self.work, prepared, release)
+            save("source-restoration.json", restored)
+            host.write_bytes(b"different engineering Host")
+            with self.assertRaisesRegex(ValueError, "immutable"):
+                private.checked_baseline(self.work, prepared, release)
+
+    def test_policy_and_seal_commands_have_no_legacy_build_or_directory(self):
+        for build in (118, 120):
+            policy = private.fixture_policy(dict(build=build, source="e" * 40)).decode()
+            self.assertIn(f'== "{build}"', policy)
+            self.assertIn('== "' + "e" * 40 + '"', policy)
+            self.assertNotIn('== "100"', policy)
+        feed, seal = private.commands(self.work, self.work / self.bound["name"], self.bound,
+                                      "identity", "notary", self.work / "helpers", self.work / "source")
+        self.assertIn("seal", seal)
+        self.assertEqual(seal[seal.index("--helpers") + 1], str(self.work / "helpers"))
+        self.assertNotIn("upgrade-001", seal)
+        self.assertNotIn(str(self.work / private.LOW), seal)
 
     def test_prepublish_website_transition_does_not_remove_105_requirement(self):
         path = self.work / "101.json"

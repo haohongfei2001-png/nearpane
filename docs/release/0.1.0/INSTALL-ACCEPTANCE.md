@@ -16,7 +16,7 @@ python3 "$runner" installed --candidate "$candidate" --candidate-source "$frozen
 
 干净安装的第一条改用 `begin --kind clean` 并省去 `--prior-dmg`。安装步骤从只读挂载的最终 DMG 复制到目的卷，在目录 ID、签名、进程、资料锁与成品指纹复核后原子交换或排他创建。覆盖时隐藏的 staging 目录保留原版，路径记录在 `install-intent.json`。遇中断，先核对该收据内两个 inode 与实际签名，再处理两份安装；程序不会自动重放一次未确认的交换。之后的 `installed` 打开、正常退出、再打开并正常退出原位置的 Host。若遇 macOS 标准首次打开确认，由现场操作者处理系统提示。各次进程出生时间、代码哈希、内核退出状态、资料索引与 generation、模块顺序、所装模块与删除标记、两个偏好作用域均进入收据。SQLite 按含原 WAL 的临时副本核对逻辑行，媒体和受保护歌词只留会话内摘要。
 
-分别对公开 0.0.0（101）和相邻的 0.0.1（105）执行覆盖验收。两条路径各用对应签名原包与该版原有资料。它的发布版本、源码、模块目录和候选中的前版迁移 pin 都须匹配。
+分别对公开 0.0.0（101）的原资料迁移和候选绑定的当前正式前版执行覆盖验收。两条路径各用对应签名原包与该版原有资料；当前前版的发布版本、源码和模块目录须与候选中的前版迁移 pin 匹配。
 
 托管安装验收使用同一签封批次的 DMG 和 Spaces ZIP。把 `package-verification.json` 存入工程验证目录，并将这两个原件放入仅供验收的 draft/prerelease，target 为冻结源码的完整提交。其 tag 格式为 `nearpane-engineering-r4-install-<version>-<build>-<源码前12位>`。记录草稿 ID、两个资产各自的 ID、DMG 的 SHA-256 和签封清单路径。
 
@@ -34,28 +34,35 @@ python3 "$runner" modules --candidate "$candidate" --candidate-source "$frozen_s
 
 ### 独立的 Sparkle 真升级
 
-公开 101、105 的直接覆盖可在新 appcast 发布前验收。独立 Sparkle 验收复用 PR #35 的工程夹具。准备程序只读核对三份历史工具的 SHA-256、已编译的工程 build 100、原公开 101 目录和同份成品的公证与签名。准备与执行均使用同一份干净 R4 源码核验原成品。
+直接覆盖与私有 Sparkle 升级可在新 appcast 发布前验收。私有通路复用 PR #35 已审核的签名 feed 和安装流程，前版由实际公开 Release、tag、固定 appcast、官方 ZIP 及已签名公证的 App 共同绑定。`prior_source` 是该前版精确提交的独立干净 checkout；`helpers` 指向三份 SHA-256 与原工具 pin 匹配的现存工具。`private_root` 为另建的 0700 私有输出目录。准备仅在独立 checkout 中临时修改更新策略、编译工程 Host 并还原源码；工程 App 保留前版真实版本/build 和全部原资源，不能作为正式前版的公开更新证据。
 
 ```sh
 export NEARPANE_PUBLIC_PRESET=spaces-r4
 private_runner=scripts/acceptance/r4_private_update.py
-python3 -B "$private_runner" check-inputs
-python3 -B "$private_runner" check-candidate --candidate "$candidate" --candidate-source "$frozen_source"
+python3.12 -B "$private_runner" check-inputs --helpers "$helpers" \
+  --predecessor-source "$prior_source" --predecessor-app "$prior_app" --predecessor-zip "$prior_zip"
+baseline="$private_root/predecessor-prepared"
+python3.12 -B "$private_runner" prepare-baseline --helpers "$helpers" \
+  --predecessor-source "$prior_source" --predecessor-app "$prior_app" --predecessor-zip "$prior_zip" \
+  --output "$baseline" --execute
+python3.12 -B "$private_runner" check-candidate --candidate "$candidate" --candidate-source "$frozen_source" --helpers "$helpers"
 ```
 
-在原仓库为此次工程验收单独准备一个保持 draft、prerelease 的 Release，target_commitish 为 108 候选完整提交，tag 为 `nearpane-engineering-r4-sparkle-0.1.0-108-<候选前12位SHA>`。起始只放这次公证的原 `Nearpane-0.1.0-108-arm64.zip`，其服务器 ID、大小与摘要将再次核对。准备程序在原有私有目录下新建 `r4-sparkle-*` 会话，原工程夹具与旧 Draft 保留。
+在原仓库为此次工程验收单独准备一个保持 draft、prerelease 的 Release，target_commitish 为 121 候选完整提交，tag 为 `nearpane-engineering-r4-sparkle-0.1.0-121-<候选前12位SHA>`。起始只放这次公证的原 `Nearpane-0.1.0-121-arm64.zip`，其服务器 ID、大小与摘要将再次核对。`stage` 必须将已准备工程前版与候选内的正式前版 pin 对齐；若正式前版已更新，重新使用新前版原件，不能沿用旧会话。
 
 ```sh
-session=/private/tmp/nearpane-auto-update-20261129/acceptance/r4-sparkle-108-run1
-python3 -B "$private_runner" stage --candidate "$candidate" --candidate-source "$frozen_source" --output "$session" \
+session="$private_root/r4-sparkle-121-run1"
+python3.12 -B "$private_runner" stage --helpers "$helpers" --baseline "$baseline" \
+  --candidate "$candidate" --candidate-source "$frozen_source" --output "$session" \
+  --tools "$sparkle_tools" --tools-archive "$sparkle_tools_archive" \
   --release-id "$new_draft_id" --asset-id "$exact_zip_id" --identity "$developer_id" --notary-profile "$notary_profile"
-python3 -B "$private_runner" run --phase feed --plan "$session/plan.json" \
+python3.12 -B "$private_runner" run --phase feed --helpers "$helpers" --plan "$session/plan.json" \
   --candidate "$candidate" --candidate-source "$frozen_source" --identity "$developer_id" --notary-profile "$notary_profile"
-python3 -B "$private_runner" run --phase seal --plan "$session/plan.json" \
+python3.12 -B "$private_runner" run --phase seal --helpers "$helpers" --plan "$session/plan.json" \
   --candidate "$candidate" --candidate-source "$frozen_source" --identity "$developer_id" --notary-profile "$notary_profile"
 ```
 
-`feed` 核对单个 ZIP 资产，按现有 Sparkle 账户为专属 XML 与原 ZIP 签名，仅将 XML 加入同一私有 Draft，匿名读回两个文件。签名临时 URL 仅保存在私有会话。若生成 XML 后尚未封装工程 Host，可用 `--phase refresh-feed` 复核原内容、刷新同一 XML 的临时地址。若 ZIP 链接过期，须另开新会话和专属 Draft。一次 `seal` 从原已编译的低 build 复制，绑定并匿名复核 RSS，签名和公证。工程包路径与其签名后 Host 摘要位于 `engineering-baseline.json`。确认该工程包位于受控测试账户/卷上的标准路径，正常退出后开始以下独立测量。
+`feed` 核对单个 ZIP 资产，按现有 Sparkle 账户为专属 XML 与原 ZIP 签名，仅将 XML 加入同一私有 Draft，匿名读回两个文件。签名临时 URL 仅保存在私有会话。若生成 XML 后尚未封装工程 Host，可用 `--phase refresh-feed` 复核原内容、刷新同一 XML 的临时地址。若 ZIP 链接过期，须另开新会话和专属 Draft。一次 `seal` 从已准备的工程前版复制，绑定并匿名复核 RSS、保持双向签名身份连续性，再签名和公证；不重编译。工程包路径与其签名后 Host 摘要位于 `engineering-baseline.json`。确认该工程包位于受控测试账户/卷上的标准路径，正常退出后开始以下独立测量。
 
 ```sh
 python3 "$runner" begin --kind sparkle-engineering --candidate "$candidate" --candidate-source "$frozen_source" \
@@ -70,6 +77,6 @@ python3 "$runner" installed --candidate "$candidate" --candidate-source "$frozen
 
 ### 发行门禁原件
 
-在 `r4_module_install_delete_and_101_upgrade` 的已哈希 evidence 清单中，`signed101Baseline`、`sameProfile`、`moduleOrderAndEnablement` 和 `deletedStaysDeleted` 的 raw 指向原 101 的同份 `installed.json`。`realDownloadAndDelete` 使用该账户的 `module-cycle.json`。`appAndWorkerHashes` 使用同一正式成品的原 worker schema 2 终态。 `signedSparkleUpgrade` 使用独立升级路径的 `installed.json`。公开 0.0.1（105）的单独升级必须由场景 JSON 用 `publishedPredecessorUpgrade` 指向列在同一哈希清单内的对应 `installed.json`。干净安装收据可作为首发继承门禁 `clean_install` 的独立原件。
+在 `r4_module_install_delete_and_101_upgrade` 的已哈希 evidence 清单中，`signed101Baseline`、`sameProfile`、`moduleOrderAndEnablement` 和 `deletedStaysDeleted` 的 raw 指向原 101 的同份 `installed.json`。`realDownloadAndDelete` 使用该账户的 `module-cycle.json`。`appAndWorkerHashes` 使用同一正式成品的原 worker schema 2 终态。 `signedSparkleUpgrade` 使用独立升级路径的 `installed.json`。当前正式前版的单独升级必须由场景 JSON 用 `publishedPredecessorUpgrade` 指向列在同一哈希清单内的对应 `installed.json`。干净安装收据可作为首发继承门禁 `clean_install` 的独立原件。
 
 此文档提供后续验收入口。正式资格取决于各条真实路径实际产生的完整收据。

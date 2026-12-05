@@ -178,6 +178,12 @@ def published_predecessor(root, manifest, feed_raw):
         require(response.status == 200 and final.scheme == "https" and final.hostname in public_assets.HOSTS
                 and response.headers.get("Content-Length") == str(download["bytes"]),
                 "Published predecessor asset is not publicly available at its declared size")
+    return {"version": version, "build": build, "sourceRevision": source,
+            "tag": tag, "releaseID": release["id"],
+            "feedSHA256": hashlib.sha256(feed_raw).hexdigest(),
+            "assets": {asset["name"]: {"sha256": asset["digest"].removeprefix("sha256:"),
+                        "byteCount": asset["size"], "url": asset["browser_download_url"]}
+                       for asset in assets if isinstance(asset, dict) and asset.get("name") in (prefix + ".dmg", prefix + ".zip")}}
 
 
 def release_inventory(root, candidate, resolve=manifests, *, website_download=None):
