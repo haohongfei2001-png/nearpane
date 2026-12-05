@@ -9,7 +9,8 @@ import Foundation
     static var acceptanceNavigation: (@MainActor ([String: Any]) -> Void)?
 
     private static let navigationPhases: Set<String> = ["navigation-selection-accepted", "navigation-dequeue",
-        "navigation-job-finished", "navigation-user-activity-end", "preview-capture-stop-pending"]
+        "navigation-job-finished", "navigation-user-activity-end", "preview-capture-stop-pending",
+        "preview-capture-suspension-timeout"]
     private static let rejectionPhases: Set<String> = ["witness-read-rejected", "host-freeze",
         "navigation-job-failed", "group-choice-activation-error"]
 

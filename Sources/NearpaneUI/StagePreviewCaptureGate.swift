@@ -10,9 +10,31 @@ import Foundation
     struct Ticket: Hashable, Sendable {
         fileprivate let id: UUID, epoch: UUID
     }
+    /// A live capture owns its stop independently of its pixel consumer. The
+    /// latter may still be awaiting a read-only directory after cancellation.
+    @MainActor final class CaptureStop {
+        private let stop: () async -> Bool
+        private let finished: (Bool) -> Void
+        private var task: Task<Void, Never>?
+        init(stop: @escaping () async -> Bool, finished: @escaping (Bool) -> Void) {
+            self.stop = stop; self.finished = finished
+        }
+        func request() {
+            guard task == nil else { return }
+            let stop = self.stop, finished = self.finished
+            task = Task { finished(await stop()) }
+        }
+        func wait() async {
+            request()
+            await task?.value
+        }
+    }
+    enum CapturePhase: String { case capture, construction, starting, streaming, membershipRead, stopping }
     private struct Entry {
         var cancel: (() -> Void)?
         var cancellationSent = false
+        var phase = CapturePhase.capture
+        var pid: Int32?, window: UInt32?
     }
     private struct Hold {
         var releaseRequested = false
@@ -81,6 +103,23 @@ import Foundation
     }
 
     func sameEpoch(as ticket: Ticket) -> Bool { permitsCapture && ticket.epoch == epoch }
+
+    func mark(_ ticket: Ticket, _ phase: CapturePhase, pid: Int32? = nil, window: UInt32? = nil) {
+        guard var entry = entries[ticket], entry.phase != .stopping || phase == .stopping else { return }
+        entry.phase = phase
+        if let pid { entry.pid = pid }
+        if let window { entry.window = window }
+        entries[ticket] = entry
+    }
+
+    private var pendingWork: [[String: Any]] {
+        entries.prefix(16).map { ticket, entry in
+            var fields: [String: Any] = ["ticket": ticket.id.uuidString, "phase": entry.phase.rawValue]
+            if let pid = entry.pid { fields["pid"] = pid }
+            if let window = entry.window { fields["window"] = window }
+            return fields
+        }
+    }
 
     /// A construction may return after suspension. Registering its cancellation
     /// at that point must cancel it immediately, never admit a late stream start.
@@ -152,7 +191,8 @@ import Foundation
                         let waiting = waiters.removeValue(forKey: hold) ?? []
                         timeouts[hold] = nil
                         IndependentStageTrace.record("preview-capture-suspension-timeout", [
-                            "hold": hold.uuidString, "pending": entries.count
+                            "hold": hold.uuidString, "pending": entries.count,
+                            "work": pendingWork, "unconfirmedStops": unconfirmed.count
                         ])
                         for continuation in waiting { continuation.resume(returning: false) }
                     }

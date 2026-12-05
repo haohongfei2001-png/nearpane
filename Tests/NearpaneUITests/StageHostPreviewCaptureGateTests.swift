@@ -95,27 +95,93 @@ import Testing
             return true
         }, finishOutput: { finishedOutput += 1 })
         let starter = Task { try await lifetime.start() }
-        gate.onCancellation(live) { starter.cancel() }
+        let captureStop = StagePreviewCaptureGate.CaptureStop(stop: { await lifetime.stop() }, finished: {
+            gate.finish(live, stopped: $0)
+        })
+        gate.onCancellation(live) { starter.cancel(); captureStop.request() }
         await starting.wait()
         let hold = gate.suspend()
         let waiter = Task { drained = await hold.drain() }
-        let stopper = Task {
-            let stopped = await lifetime.stop()
-            gate.finish(live, stopped: stopped)
-        }
         await Task.yield()
         #expect(starts == 1 && stops == 0 && drained == nil && gate.pendingCount == 1)
         completeStart.release()
         await stopping.wait()
         #expect(stops == 1 && finishedOutput == 1 && drained == nil && gate.pendingCount == 1)
         completeStop.release()
-        await stopper.value
+        await captureStop.wait()
         _ = try? await starter.value
         await waiter.value
         #expect(drained == true)
         #expect(await lifetime.stop())
         #expect(stops == 1 && finishedOutput == 1)
         hold.resume()
+    }
+
+    @Test(.timeLimit(.minutes(1))) func cancelledConsumerCannotHoldNativeStopBehindItsDirectoryRead() async throws {
+        let gate = StagePreviewCaptureGate()
+        let live = try #require(gate.begin())
+        let reading = Signal(), finishRead = Signal(), stopping = Signal(), finishStop = Signal()
+        var readsReturned = 0, published = 0, stops = 0, finishes = 0
+        let lifetime = WindowFrameStream.Lifetime(start: {}, stop: { attempted in
+            #expect(attempted)
+            stops += 1; stopping.release(); await finishStop.wait()
+            return true
+        }, finishOutput: {})
+        try await lifetime.start()
+        let captureStop = StagePreviewCaptureGate.CaptureStop(stop: { await lifetime.stop() }, finished: {
+            finishes += 1
+            gate.finish(live, stopped: $0)
+        })
+        let consumer = Task {
+            reading.release()
+            // A read-only IPC does not become completed when its caller is cancelled.
+            await finishRead.wait()
+            readsReturned += 1
+            if !Task.isCancelled && gate.current(live) { published += 1 }
+            await captureStop.wait()
+        }
+        gate.onCancellation(live) { consumer.cancel(); captureStop.request() }
+        await reading.wait()
+        let hold = gate.suspend()
+        let waiter = Task { await hold.drain() }
+        await stopping.wait()
+        #expect(readsReturned == 0 && gate.pendingCount == 1 && finishes == 0)
+        finishStop.release()
+        #expect(await waiter.value)
+        #expect(readsReturned == 0 && stops == 1 && finishes == 1 && gate.pendingCount == 0)
+        hold.resume()
+        let next = try #require(gate.begin())
+        finishRead.release()
+        await consumer.value
+        #expect(readsReturned == 1 && published == 0 && stops == 1 && finishes == 1)
+        #expect(gate.current(next) && gate.pendingCount == 1)
+        gate.finish(next)
+    }
+
+    @Test func independentStopStillRequiresTheOriginalNativeTerminalAfterRejection() async throws {
+        let gate = StagePreviewCaptureGate()
+        let live = try #require(gate.begin())
+        var stops = 0, finishes = 0, terminal: (@MainActor @Sendable () -> Void)?
+        let captureStop = StagePreviewCaptureGate.CaptureStop(stop: { stops += 1; return false }, finished: {
+            finishes += 1
+            gate.finish(live, stopped: $0, observeStop: { terminal = $0 })
+        })
+        gate.onCancellation(live) { captureStop.request() }
+        let hold = gate.suspend()
+        await captureStop.wait()
+        #expect(stops == 1 && finishes == 1 && gate.pendingCount == 0 && !gate.permitsCapture)
+        var drained: Bool?
+        let waiting = Signal()
+        let waiter = Task { waiting.release(); drained = await hold.drain() }
+        await waiting.wait()
+        #expect(drained == nil)
+        hold.resume()
+        #expect(gate.suspended && !gate.permitsCapture)
+        terminal?()
+        await waiter.value
+        #expect(drained == true && gate.permitsCapture)
+        await captureStop.wait()
+        #expect(stops == 1 && finishes == 1)
     }
 
     @Test func failedStartStillUsesOneOriginalNativeTeardown() async throws {

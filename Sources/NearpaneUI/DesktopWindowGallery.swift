@@ -320,6 +320,7 @@ struct DesktopWindowTarget: Equatable {
         var target: DesktopWindowTarget
         let incarnation: UUID, run: UUID, stream: WindowFrameStream
         let captureTicket: StagePreviewCaptureGate.Ticket
+        let captureStop: StagePreviewCaptureGate.CaptureStop
         let window: SCWindow
         let screen: SCDisplay?
         let needsMembership: Bool
@@ -335,9 +336,11 @@ struct DesktopWindowTarget: Equatable {
         var cancelled = false
         init(_ target: DesktopWindowTarget, incarnation: UUID, run: UUID, stream: WindowFrameStream,
              captureTicket: StagePreviewCaptureGate.Ticket, needsMembership: Bool,
-             app: NSRunningApplication, window: SCWindow, screen: SCDisplay?) {
+             app: NSRunningApplication, window: SCWindow, screen: SCDisplay?,
+             stopped: @escaping (Bool) -> Void) {
             self.target = target; self.incarnation = incarnation; self.run = run; self.stream = stream
             self.captureTicket = captureTicket
+            captureStop = .init(stop: { await stream.stop() }, finished: stopped)
             self.window = window; self.screen = screen
             self.needsMembership = needsMembership
             owner = DesktopPreviewOwner(key: target.key, app: app)
@@ -346,6 +349,8 @@ struct DesktopWindowTarget: Equatable {
             cancelled = true
             stream.finishOutput()
             task?.cancel()
+            StagePreviewCaptureGate.shared.mark(captureTicket, .stopping)
+            captureStop.request()
         }
     }
     @ObservationIgnored private var streams = [DesktopWindowKey: Live]()
@@ -1157,12 +1162,14 @@ struct DesktopWindowTarget: Equatable {
                         continue
                     }
                     guard let ticket = captureGate.begin(after: contentRead) else { break }
+                    captureGate.mark(ticket, .construction, pid: key.pid, window: key.number)
                     guard let pipe = await WindowFrameStream(window: window, target: target, audit: audit) else {
                         captureGate.finish(ticket); continue
                     }
                     // This construction ticket existed before the await. A Stage
                     // hold can revoke it even though no Live stream was published.
                     guard captureGate.current(ticket), currentRun() else {
+                        captureGate.mark(ticket, .stopping)
                         let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
                         continue
                     }
@@ -1178,15 +1185,24 @@ struct DesktopWindowTarget: Equatable {
                           currentlyHidden || cards[display]?[key] != nil,
                           currentlyHidden || (target.present(in: before) && target.present(in: snapshot())),
                           let app = target.liveOwner(), currentlyHidden || (offstage ? target.sharedSurface(visible: false, matchFrame: true) : target.isVisibleSurface()) else {
+                        captureGate.mark(ticket, .stopping)
                         let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
                         continue
                     }
                     let screen = content.displays.first { $0.frame.contains(window.frame) }
                     let live = Live(target, incarnation: incarnation, run: token, stream: pipe,
                                     captureTicket: ticket, needsMembership: offstage,
-                                    app: app, window: window, screen: screen)
+                                    app: app, window: window, screen: screen) { [weak self, captureGate] stopped in
+                        if let self, streams[key]?.captureTicket == ticket {
+                            streams[key]?.task = nil
+                            streams.removeValue(forKey: key)
+                            changes[target.display]?.yield(())
+                        }
+                        captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
+                    }
                     if let currentPending, !currentPending.bind(live.identity, started: live.acquired) {
-                        let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
+                        live.cancel()
+                        await live.captureStop.wait()
                         continue
                     }
                     audit?.record(key, .lifecycle, .created, epoch: pipe.epoch, sequence: 0)
@@ -1256,8 +1272,10 @@ struct DesktopWindowTarget: Equatable {
         var started = false
         if await Self.awaitDispatchTurn(current: { self.captureIsCurrent(live, allowed: allowed) }),
            admitted(live, snapshot: snapshot(), allowed: allowed) || canAwaitFirstHeldFrame(live, snapshot: snapshot(), allowed: allowed) {
+            captureGate.mark(live.captureTicket, .starting)
             do { try await pipe.start(); started = true } catch {}
         }
+        if started { captureGate.mark(live.captureTicket, .streaming) }
         capturesInFlight -= 1
         if started {
             for await update in pipe.updates {
@@ -1281,8 +1299,10 @@ struct DesktopWindowTarget: Equatable {
                 if !hidden && live.needsMembership && !publicMembership {
                     // A covered or staged window can be absent from AppKit's public current-only list.
                     // A coalesced read may already have begun before this delivery. Join a fresh one then.
+                    captureGate.mark(live.captureTicket, .membershipRead)
                     var after = await recheck?()
                     if let began = after?.native?.beganUptime, began < received, !live.cancelled { after = await recheck?() }
+                    captureGate.mark(live.captureTicket, .streaming)
                     guard await Self.awaitDispatchTurn(current: { self.captureIsCurrent(live, allowed: allowed) }),
                           let after, let began = after.native?.beganUptime, began >= received,
                           target.present(in: after), admitted(live, snapshot: snapshot(), allowed: allowed) else {
@@ -1367,14 +1387,7 @@ struct DesktopWindowTarget: Equatable {
             }
         }
         audit?.record(key, .lifecycle, .ended, epoch: pipe.epoch, sequence: live.sequence)
-        live.cancelled = true
-        pipe.finishOutput()
-        let stopped = await pipe.stop()
-        if streams[key] === live {
-            streams.removeValue(forKey: key)
-            changes[target.display]?.yield(())
-        }
-        live.task = nil
-        captureGate.finish(live.captureTicket, stopped: stopped, observeStop: pipe.whenNativeStopped)
+        live.cancel()
+        await live.captureStop.wait()
     }
 }
