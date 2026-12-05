@@ -12,6 +12,7 @@ Nearpane 是 macOS 桌面伴随式工作台。当前正式版 0.0.2（107）按 
 
 | 范围 | 当前入口 |
 | --- | --- |
+| App 图标与 Logo 品牌设计 | [2026-12-05 品牌权威](design/NEARPANE-BRAND-AUTHORITY.md) · [批准校正图](design/assets/brand-20261205/brand-reference-approved.png)；保留选定颜色与设计，仅校正左侧图形的垂直居中。 |
 | 侧栏 V2.4 与 0.0.2 体验 | [当前设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [本次发行记录](docs/release/0.0.2/README.md) · [验收范围](docs/release/0.0.2/CODEX-CONTINUATION.md) |
 | 统一主窗口、模块、仓库、设置与动态侧栏 | [设计](docs/design/2026-11-28-unified-workbench.md) · [设置](docs/design/2026-11-28-settings-convergence.md) · [原生 UI 验收](docs/verification/unified-workbench/8c884573/README.md) |
 | Spaces 独立真实窗口调度（未正式交付） | [PR #16（Spaces 引擎专项）](https://github.com/haohongfei2001-png/nearpane/pull/16) · [现行技术路线](engineering/research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) · [工程证据](engineering/verification/independent-stage/README.md) |

@@ -1,17 +1,21 @@
 # Nearpane 视觉素材版本
 
-当前图示权威为 **2026-11-15-v2**。原图、实现图、生成派生件分别记录，不能互相冒充。
+当前 **App 图标与 Logo 品牌设计权威为 2026-12-05 蓝色双部件方案**，规则见 [NEARPANE-BRAND-AUTHORITY.md](../NEARPANE-BRAND-AUTHORITY.md)。侧栏与模块界面以 [NEARPANE-VISUAL-AUTHORITY.md](../NEARPANE-VISUAL-AUTHORITY.md) 的现行修订为准。原图、授权校正图与既有打包资产分别记录。
 
 | 版本 / 文件 | 来源与用途 | 状态 |
 |---|---|---|
-| [v2 界面原图](2026-11-15-v2/interface-reference-original.png) | 用户重新上传的 1672 × 941 PNG；文字流、玻璃容器、双列微图和空间预览的视觉参考 | 原样归档，当前权威 |
-| [v2 品牌原图](2026-11-15-v2/brand-reference-original.png) | 用户重新上传的 1254 × 1254 PNG；黑色 n、橙色竖柱和 nearpane 字标 | 原样归档，品牌权威 |
-| [v2 App 图标派生件](2026-11-15-v2/app-icon-derived.png) | 由品牌原图经 imagegen 编辑取得的仅符号版，移除字标以用于小尺寸 App 图标 | 包装派生件，不替代品牌原图 |
+| [2026-12-05 品牌校正图](brand-20261205/brand-reference-approved.png) | 本轮用户选定图；仅将左侧完整彩色图形上移 12 px，保持原图颜色、曲线、比例和右侧字标 | 当前 App 图标与 Logo 设计权威 |
+| [2026-12-05 用户原图](brand-20261205/brand-reference-original.webp) | 1536 × 864 WebP，原字节归档；校验与编辑关系见 [manifest](brand-20261205/manifest.json) | 校正前来源，不以偏下的位置覆盖校正图 |
+| [v2 界面原图](2026-11-15-v2/interface-reference-original.png) | 用户重新上传的 1672 × 941 PNG；文字流、玻璃容器、双列微图和空间预览的视觉参考 | 原样归档，适用范围以现行界面权威为准 |
+| [v2 品牌原图](2026-11-15-v2/brand-reference-original.png) | 用户重新上传的 1254 × 1254 PNG；黑色 n、橙色竖柱和 nearpane 字标 | 历史品牌来源；已由 2026-12-05 蓝色方案取代设计权威地位 |
+| [v2 App 图标派生件](2026-11-15-v2/app-icon-derived.png) | 由品牌原图经 imagegen 编辑取得的仅符号版，移除字标以用于小尺寸 App 图标 | 既有打包来源，不代表当前品牌设计 |
 | [v1 历史图](nearpane-visual-authority.webp) | 旧 480 × 270 WebP；实际渲染存在明显色块和内容损坏，其原转换过程未知 | 保留历史，停用为验收基准 |
 
 [机器可核验清单](2026-11-15-v2/manifest.json) 记录每份素材的原文件名、尺寸、完整 SHA-256、派生关系和打包图标的 10 个尺寸表示。两份用户原图均逐字节复制，未经裁切、调色或重编码。旧 WebP 原件及 SHA 保留；不能声称它是新 PNG 的无损缩略图，也不能以它判断新版外观。
 
-## 实现与安装包的对应关系
+## 既有实现与安装包的对应关系（历史来源记录）
+
+以下记录解释旧资产的实现与打包来源，不将旧设计重新列为当前品牌权威，也不表示新蓝色方案已完成安装包集成。
 
 - [正式视觉规范](../NEARPANE-VISUAL-AUTHORITY.md) 继续规定默认宽高、持久 WorkRect 和按显示器独立设置。图示改进材质与层次，不授权重排真实窗口、不把图示窗口当成系统事实。
 - 主界面完整形态继续无标题、无 Logo、无 Header。App 图标用于 Finder、应用身份及现有图标级最小形态。
