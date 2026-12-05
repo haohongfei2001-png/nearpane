@@ -732,6 +732,7 @@ private struct StagePreparedHostWindow: Sendable {
     /// Limits are identical for placement and focus. Every AX primitive rechecks the original
     /// intent and actual HID counters immediately before the existing physical verification.
     package func perform(_ command: StageWindowCommand, scope: OrdinaryFocusScope, coordinatedReadback: Bool = false,
+                         expectedFocus: NativeSpaceWindow? = nil,
                          current: @escaping @MainActor () -> Bool) throws {
         guard accessPhase == .idle else { throw StageSwitchError.interrupted }
         accessPhase = .writing
@@ -748,6 +749,9 @@ private struct StagePreparedHostWindow: Sendable {
                             unwritten: (engine, command))
         }
         let first = try observation(home: home)
+        if let expectedFocus {
+            guard command.action == .focus, first.focus == expectedFocus else { throw StageSwitchError.interrupted }
+        }
         guard first.onscreen, !first.minimized, first.id == id, first.membership == command.nativeID,
               first.frame == command.before.frame, spent.insert(command.intent).inserted else { throw StageSwitchError.ownership }
         try permit()

@@ -37,6 +37,11 @@ public struct StageMetadataReadScope: Hashable, Sendable {
     func readPreparingCoordinatedDispatch(_ scope: StageGroupScope, owner: StageEngineOwner,
                                          baseline: StageWindowSample, within metadata: StageMetadataReadScope,
                                          current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample
+    /// Consume one sealed visibility result for a following FOCUS. The returned
+    /// original HID counters stay live through every write permit; no new read
+    /// sequence or worker-health result is manufactured.
+    func consumeFocusObservation(_ baseline: StageWindowSample, owner: StageEngineOwner,
+                                 within metadata: StageMetadataReadScope, current: @MainActor () -> Bool) -> [UInt32]?
     /// Read-only confirmation of one retained visible original becoming minimized.
     /// Any usable-area expansion remains a candidate until the coordinator has
     /// checked the complete transition and saved its equivalent layout basis.
@@ -55,6 +60,8 @@ public struct StageMetadataReadScope: Hashable, Sendable {
     func ordinary(_ command: StageWindowCommand, valid: @escaping @MainActor () -> Bool) async throws
     func ordinary(_ command: StageWindowCommand, coordinatedReadback: Bool,
                   valid: @escaping @MainActor () -> Bool) async throws
+    func ordinary(_ command: StageWindowCommand, coordinatedReadback: Bool, expectedFocus: NativeSpaceWindow?,
+                  valid: @escaping @MainActor () -> Bool) async throws
     func permits(_ owner: StageEngineOwner, restoring: Bool) -> Bool
     func mayManage(_ state: StageWindowState) -> Bool
     func beginRelease()
@@ -66,6 +73,13 @@ public struct StageMetadataReadScope: Hashable, Sendable {
 }
 
 public extension StageEngineWindowWitness {
+    func consumeFocusObservation(_ baseline: StageWindowSample, owner: StageEngineOwner,
+                                 within metadata: StageMetadataReadScope, current: @MainActor () -> Bool) -> [UInt32]? { nil }
+    func ordinary(_ command: StageWindowCommand, coordinatedReadback: Bool, expectedFocus: NativeSpaceWindow?,
+                  valid: @escaping @MainActor () -> Bool) async throws {
+        guard expectedFocus == nil else { throw StageSwitchError.ownership }
+        try await ordinary(command, coordinatedReadback: coordinatedReadback, valid: valid)
+    }
     func ordinary(_ command: StageWindowCommand, coordinatedReadback: Bool,
                   valid: @escaping @MainActor () -> Bool) async throws {
         try await ordinary(command, valid: valid)
@@ -279,6 +293,8 @@ package struct StageMinimizationClassificationPending: Error {
 }
 
 @MainActor package protocol StageEngineTransport: AnyObject {
+    /// Existing synchronous owner/channel state only, never a native HEALTH.
+    func ownsActiveChannel(_ owner: StageEngineOwner) -> Bool
     func observesSingleMinimizedOwner(_ window: NativeSpaceWindow, home: UInt64) -> Bool
     func observesEnrolledMinimizedOwner(_ source: StageWindowState, home: UInt64, held: StageWindowCommand.HeldOwnerPeer?) -> Bool
     func submit(_ operation: UInt32, owner: StageEngineOwner, _ c: StageWindowCommand) async throws -> StageEngineReply
@@ -298,6 +314,7 @@ package struct StageMinimizationClassificationPending: Error {
 }
 
 package extension StageEngineTransport {
+    func ownsActiveChannel(_ owner: StageEngineOwner) -> Bool { false }
     func observesSingleMinimizedOwner(_ window: NativeSpaceWindow, home: UInt64) -> Bool { false }
     func observesEnrolledMinimizedOwner(_ source: StageWindowState, home: UInt64, held: StageWindowCommand.HeldOwnerPeer?) -> Bool {
         held == nil && observesSingleMinimizedOwner(source.window, home: home)
@@ -354,22 +371,25 @@ struct UnsubmittedCornerHide: Error {
     }
 }
 
-/// Issued only by the session after a newer, complete Host observation. Ordinary
-/// visibility writes may share the activation's full worker-health boundaries;
-/// every other path checks health here. The permission remains single-use.
+/// Issued by the session from a complete Host observation. Normal FOCUS may
+/// consume the adjacent visibility result; its original sequence and input stay
+/// explicit, and the permission remains single-use.
 struct PreparedSpacesDispatch {
     let sample: StageWindowSample
     let requiresSelectionHealth: Bool
+    var reusesFocusObservation: Bool { focusInput != nil }
     fileprivate let session, token: UUID
     fileprivate let owner: StageEngineOwner
     fileprivate let command: StageWindowCommand
     fileprivate let metadata: StageMetadataReadScope?
+    fileprivate let focusInput: [UInt32]?
     fileprivate init(sample: StageWindowSample, session: UUID, token: UUID,
                      owner: StageEngineOwner, command: StageWindowCommand, metadata: StageMetadataReadScope?,
-                     requiresSelectionHealth: Bool) {
+                     requiresSelectionHealth: Bool, focusInput: [UInt32]? = nil) {
         self.sample = sample; self.session = session; self.token = token
         self.owner = owner; self.command = command; self.metadata = metadata
         self.requiresSelectionHealth = requiresSelectionHealth
+        self.focusInput = focusInput
     }
 }
 
@@ -722,9 +742,10 @@ package struct PreparedStageActivation {
         _ = try await dispatch(c, coordinatedPreflight: nil)
     }
 
-    /// Every primitive obtains one fresh complete preflight. A normal visibility
-    /// writer also independently checks its original lease, target slot and home;
-    /// unrelated slots use this activation's entry and final full health checks.
+    /// Visibility writes obtain a fresh complete preflight and independently
+    /// check their original lease, target slot and home. An adjacent FOCUS may
+    /// use their sealed result, then confirms the original focused window at its
+    /// writer. Unrelated slots retain the activation's full health boundaries.
     func prepareCoordinatedDispatch(_ c: StageWindowCommand, after baseline: StageWindowSample,
                                     within metadata: StageMetadataReadScope? = nil,
                                     openingCurrent: (@MainActor () -> Bool)? = nil) async throws -> PreparedSpacesDispatch {
@@ -743,6 +764,29 @@ package struct PreparedStageActivation {
             }
         }
         try requireCurrent()
+        if c.action == .focus, metadata == nil, !recovering, !backendFailed, !minimizationPending(),
+           c.before.visibility == .visible, c.before.hiddenSpaceID == nil,
+           preparedBackendHome?.scope == c.scope, preparedBackendHome?.nativeID == c.nativeID,
+           let focus = baseline.focus, baseline.foreignFocusScope == nil,
+           baseline.windows[focus]?.visibility == .visible, baseline.windows[focus]?.hiddenSpaceID == nil,
+           transport.ownsActiveChannel(owner), let openingCurrent, openingCurrent() {
+            let input = try await withMetadataReadScope(purpose: .focusPreparation) { preparation -> [UInt32]? in
+                guard let preparation, openingCurrent(), self.transport.ownsActiveChannel(self.owner) else { return nil }
+                return self.witness.consumeFocusObservation(baseline, owner: self.owner, within: preparation) {
+                    !self.closed && !self.frozen && !self.recovering && !Task.isCancelled &&
+                        !self.minimizationPending() && self.intentIsCurrent() && permitted() && openingCurrent()
+                }
+            }
+            if let input {
+                try requireCurrent()
+                guard input == WindowSelectionInput.counters(), transport.ownsActiveChannel(owner), openingCurrent(),
+                      !recovering, !backendFailed, !minimizationPending() else { throw StageSwitchError.interrupted }
+                let token = UUID()
+                preparedDispatch = token
+                return .init(sample: baseline, session: dispatchSession, token: token, owner: owner,
+                    command: c, metadata: nil, requiresSelectionHealth: true, focusInput: input)
+            }
+        }
         let normalVisibility = (c.action == .hide && c.before.visibility == .visible && c.before.hiddenSpaceID == nil) ||
             (c.action == .show && c.before.visibility == .stageSpace && c.before.hiddenSpaceID != nil)
         let requiresSelectionHealth = normalVisibility && !recovering && !backendFailed && !minimizationPending() &&
@@ -800,7 +844,8 @@ package struct PreparedStageActivation {
         guard pending == prepared.token, prepared.session == dispatchSession,
               prepared.owner == owner, prepared.command == c,
               owner.backend == .spaces, !c.restoring else { throw StageSwitchError.ownership }
-        return try await dispatch(c, coordinatedPreflight: prepared.sample, healthAlreadyObserved: true, within: prepared.metadata)?.sample
+        return try await dispatch(c, coordinatedPreflight: prepared.sample, healthAlreadyObserved: true,
+            within: prepared.metadata, focusInput: prepared.focusInput)?.sample
     }
 
     /// The coordinator has just read the complete baseline before recording this
@@ -834,9 +879,18 @@ package struct PreparedStageActivation {
 
     private func dispatch(_ c: StageWindowCommand, coordinatedPreflight: StageWindowSample?,
                           healthAlreadyObserved: Bool, within metadata: StageMetadataReadScope?,
-                          retirement: (intent: StageWindowMinimization, baseline: StageWindowSample)? = nil) async throws -> StageDispatchObservation? {
+                          retirement: (intent: StageWindowMinimization, baseline: StageWindowSample)? = nil,
+                          focusInput: [UInt32]? = nil) async throws -> StageDispatchObservation? {
         if coordinatedPreflight != nil {
             guard owner.backend == .spaces, !c.restoring else { throw StageSwitchError.ownership }
+        }
+        if focusInput != nil {
+            guard c.action == .focus, !recovering, !c.restoring, metadata == nil,
+                  coordinatedPreflight?.focus != nil, coordinatedPreflight?.foreignFocusScope == nil
+            else { throw StageSwitchError.ownership }
+        }
+        func focusInputCurrent() -> Bool {
+            focusInput.map { $0 == WindowSelectionInput.counters() && transport.ownsActiveChannel(owner) } ?? true
         }
         func eligible(settling: Bool = false) -> Bool {
             if let origin = c.minimizationOrigin {
@@ -850,7 +904,7 @@ package struct PreparedStageActivation {
                       !newerSelectionWaiting() else { return false }
             }
             let ownsIntent = intentIsCurrent() || (settling && newerSelectionWaiting())
-            return !closed && mayManage(c.before) &&
+            return !closed && (settling || focusInputCurrent()) && mayManage(c.before) &&
             (settling || c.restoring || !minimizationPending() ||
                 (c.action == .hide && c.before.visibility == .minimized)) &&
             (c.restoring ? c.action == .show && (recovering || (!frozen && ownsIntent)) : !frozen && ownsIntent) && witness.permits(owner,restoring:c.restoring)
@@ -940,9 +994,11 @@ package struct PreparedStageActivation {
             if case .place = c.action { coordinatedReadback = coordinatedPreflight != nil && !recovering && !c.restoring }
             else { coordinatedReadback = false }
             do {
-                try await witness.ordinary(c, coordinatedReadback: coordinatedReadback, valid:{ [weak self] in
+                try await witness.ordinary(c, coordinatedReadback: coordinatedReadback,
+                    expectedFocus: focusInput == nil ? nil : pre.focus, valid:{ [weak self] in
                     guard let self else { return false }
-                    return !self.frozen && !self.closed && !self.minimizationPending() && self.mayManage(c.before) && self.intentIsCurrent() && self.witness.permits(self.owner,restoring:false)
+                    return !self.frozen && !self.closed && !self.minimizationPending() && focusInputCurrent() &&
+                        self.mayManage(c.before) && self.intentIsCurrent() && self.witness.permits(self.owner,restoring:false)
                 })
             } catch let unwritten as UnsubmittedStageOrdinaryCommand {
                 guard unwritten.owner == owner, unwritten.command == c else { throw StageSwitchError.ownership }

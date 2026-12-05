@@ -1025,11 +1025,16 @@ public enum StageSwitchError: LocalizedError, Equatable {
             }
         }
         // Check the session directly, without capturing it in nested predicates.
-        @MainActor func validate(_ next: StageWindowSample, after sequence: UInt64? = nil) throws -> StageWindowSample {
+        @MainActor func validate(_ next: StageWindowSample, after sequence: UInt64? = nil,
+                                reusingLastForFocus: Bool = false) throws -> StageWindowSample {
             guard epoch == token, directory.hasSameWindowGroups(as: store.directory, in: scope), session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
                   next.nativeID == first.nativeID,
                   next.scope == scope, next.generation == first.generation, next.workArea == first.workArea,
-                  next.sequence > (sequence ?? last.sequence), next.windows.keys == first.windows.keys,
+                  (next.sequence > (sequence ?? last.sequence) ||
+                    (sequence == nil && reusingLastForFocus && next.sequence == last.sequence &&
+                     next.windows == last.windows && next.focus == last.focus &&
+                     next.foreignFocusScope == last.foreignFocusScope && next.frontToBack == last.frontToBack)),
+                  next.windows.keys == first.windows.keys,
                   next.windows.allSatisfy({ $0.key == $0.value.window && $0.value.lifetime == first.windows[$0.key]?.lifetime })
             else { throw StageSwitchError.interrupted }
             for member in enrolled {
@@ -1494,8 +1499,9 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 let pre: StageWindowSample
                 if let engine = session as? StageEngineSession, engine.owner.backend == .spaces {
                     let baseline = last, sealedJournal = bytes
-                    // This continuity check only permits another read. The original
-                    // append below still verifies the on-disk journal before any write.
+                    // This continuity check permits the next preflight, including
+                    // one adjacent FOCUS from the sealed visibility result. The
+                    // append below still verifies the on-disk journal before a write.
                     func openingCurrent() -> Bool {
                         let followsVisibility = ledger.pending?.entries.last.map {
                             ($0.action == .hide || $0.action == .show) && $0.after != nil
@@ -1528,7 +1534,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         within: metadata, openingCurrent: openingCurrent)
                     requiresSelectionHealth = requiresSelectionHealth || receipt.requiresSelectionHealth
                     prepared = receipt
-                    pre = try validate(receipt.sample)
+                    pre = try validate(receipt.sample, reusingLastForFocus: receipt.reusesFocusObservation)
                 } else {
                     prepared = nil
                     pre = try await read(within: metadata)

@@ -53,6 +53,8 @@ import Testing
     var secondBystanderRead: (() -> Void)?, bystanderReads = 0
     var measuredWrites = [UUID](), failReturnConfirmation = false
     var workerHealthy = true
+    var activeChannel = false, channelEnded = false
+    func ownsActiveChannel(_ owner: StageEngineOwner) -> Bool { activeChannel && !channelEnded }
     var systemClose = false, systemReturnConfirmed = true
     var obstructWhenRetired = false
     var beforeRead: (() -> Void)?
@@ -86,6 +88,7 @@ import Testing
     var effects: [(UInt32,NativeSpaceWindow)] = [], ordinaryEffects: [StageWindowAction] = [], revokes = 0, closes = 0
     var ordinaryCommands = [StageWindowCommand]()
     var coordinatedReadbacks = [UUID: Bool]()
+    var expectedFocuses = [UUID: NativeSpaceWindow]()
     var metadataEnabled = false
     var metadataActive = Set<StageMetadataReadScope>()
     var metadataOwners = [StageMetadataReadScope: StageEngineOwner]()
@@ -99,6 +102,19 @@ import Testing
     }
     var coordinatedOpenings = 0
     var onCoordinatedOpening: (@MainActor (CoordinatedOpeningProbe) async throws -> Void)?
+    var focusObservationSequence: UInt64?, focusObservationInput: [UInt32]?
+    var focusObservations = [StageWindowSample]()
+    var onFocusObservation: ((StageMetadataReadScope) -> Void)?
+    func consumeFocusObservation(_ baseline: StageWindowSample, owner: StageEngineOwner,
+                                 within metadata: StageMetadataReadScope, current: @MainActor () -> Bool) -> [UInt32]? {
+        guard metadata.purpose == .focusPreparation, hasMetadataReadScope(metadata, owner: owner),
+              focusObservationSequence == baseline.sequence, current() else { return nil }
+        focusObservationSequence = nil
+        focusObservations.append(baseline)
+        onFocusObservation?(metadata)
+        guard hasMetadataReadScope(metadata, owner: owner), current() else { return nil }
+        return focusObservationInput ?? WindowSelectionInput.counters()
+    }
     var minimizationArea: SurfaceRect?
     var minimizationReads = [StageWindowSample]()
     var minimizationCommits = 0
@@ -174,6 +190,14 @@ import Testing
         coordinatedReadbacks[c.intent] = coordinatedReadback
         try ordinary(c, valid: valid)
     }
+    func ordinary(_ c: StageWindowCommand, coordinatedReadback: Bool, expectedFocus: NativeSpaceWindow?,
+                  valid: @escaping @MainActor () -> Bool) throws {
+        if let expectedFocus {
+            expectedFocuses[c.intent] = expectedFocus
+            guard c.action == .focus, focus == expectedFocus else { throw StageSwitchError.interrupted }
+        }
+        try ordinary(c, coordinatedReadback: coordinatedReadback, valid: valid)
+    }
     func ordinary(_ c: StageWindowCommand, valid: @escaping @MainActor () -> Bool) throws {
         guard valid() else { throw StageSwitchError.interrupted }
         try beforeOrdinaryWrite?(c)
@@ -210,6 +234,7 @@ import Testing
               windows[proof.command.before.window] == proof.command.before else { throw StageSwitchError.incomplete }
     }
     func submit(_ op: UInt32, owner: StageEngineOwner, _ c: StageWindowCommand) throws -> StageEngineReply {
+        guard !channelEnded else { throw StageSwitchError.unavailable }
         if metadataEnabled { metadataEvents.append(("op\(op)", metadataActive.count == 1 ? metadataActive.first : nil)) }
         let id = c.before.window
         if op == 3, loseHideTransportAfterAdmission == false { throw CornerHideAdmissionRefused(StageSwitchError.incomplete) }
@@ -283,6 +308,7 @@ import Testing
         healthCalls += 1
         beforeHealth?()
         try await duringHealth?()
+        guard !channelEnded else { throw StageSwitchError.unavailable }
         if obstructWhenRetired && !visible.isEmpty {
             return .init(status: 2, flags: 0, intent: intent, nativeID: 0, workAreaObstructed: true)
         }
@@ -864,6 +890,122 @@ import Testing
             try await session.dispatch(command, prepared: prepared)
         }
         #expect(fixture.ordinaryEffects == [.focus])
+    }
+
+    @Test func aSealedFocusKeepsItsOriginalSequenceAndConsumesOnlyOneWritePermission() async throws {
+        let (session, fixture, baseline, command) = try await focusPreflight()
+        try await session.prepareBackend(baseline)
+        fixture.metadataEnabled = true; fixture.activeChannel = true
+        fixture.focusObservationSequence = baseline.sequence
+        var primitiveHealth = 0
+        fixture.onPrimitiveHealth = { _ in primitiveHealth += 1 }
+        let prepared = try await session.prepareCoordinatedDispatch(command, after: baseline, openingCurrent: { true })
+        #expect(prepared.reusesFocusObservation && prepared.requiresSelectionHealth)
+        #expect(prepared.sample.sequence == baseline.sequence && fixture.sequence == baseline.sequence)
+        #expect(fixture.focusObservations.count == 1 && primitiveHealth == 0 && fixture.metadataActive.isEmpty)
+        let post = try await session.dispatch(command, prepared: prepared)
+        #expect(post == nil && fixture.sequence == baseline.sequence)
+        #expect(fixture.expectedFocuses[command.intent] == baseline.focus && fixture.ordinaryEffects == [.focus])
+        await #expect(throws: StageSwitchError.ownership) { try await session.dispatch(command, prepared: prepared) }
+        #expect(fixture.ordinaryEffects == [.focus])
+    }
+
+    @Test(arguments: ["unoffered", "consumed", "scope", "unsupported"])
+    func anUnavailableFocusObservationFallsBackToFreshHealthAndPhysicalRead(_ change: String) async throws {
+        let (session, fixture, baseline, command) = try await focusPreflight()
+        try await session.prepareBackend(baseline)
+        fixture.metadataEnabled = true; fixture.activeChannel = change != "unsupported"
+        if change == "scope" || change == "consumed" { fixture.focusObservationSequence = baseline.sequence }
+        if change == "scope" {
+            fixture.onFocusObservation = { [unowned fixture] in fixture.endMetadataReadScope($0) }
+        }
+        if change == "consumed" {
+            _ = try await session.prepareCoordinatedDispatch(command, after: baseline, openingCurrent: { true })
+        }
+        var primitiveHealth = 0
+        fixture.onPrimitiveHealth = { _ in primitiveHealth += 1 }
+        let prepared = try await session.prepareCoordinatedDispatch(command, after: baseline, openingCurrent: { true })
+        #expect(!prepared.reusesFocusObservation && !prepared.requiresSelectionHealth)
+        #expect(prepared.sample.sequence == baseline.sequence + 1 && primitiveHealth == 1)
+        #expect(fixture.ordinaryEffects.isEmpty && fixture.metadataActive.isEmpty)
+    }
+
+    @Test(arguments: ["sameAppWindow", "reusedPID", "noFocus", "newIntent", "laterRead", "workerBefore", "workerAfter", "oldInput"])
+    func aSealedFocusCannotWriteAfterItsOriginalFocusInputOrChannelChanges(_ change: String) async throws {
+        let (session, fixture, baseline, command) = try await focusPreflight()
+        try await session.prepareBackend(baseline)
+        fixture.metadataEnabled = true; fixture.activeChannel = true
+        fixture.focusObservationSequence = baseline.sequence
+        if change == "workerBefore" { fixture.channelEnded = true }
+        if change == "oldInput" {
+            var input = WindowSelectionInput.counters(); input[0] &+= 1
+            fixture.focusObservationInput = input
+        }
+        if change == "workerBefore" || change == "oldInput" {
+            await #expect(throws: StageSwitchError.self) {
+                try await session.prepareCoordinatedDispatch(command, after: baseline, openingCurrent: { true })
+            }
+        } else {
+            let prepared = try await session.prepareCoordinatedDispatch(command, after: baseline, openingCurrent: { true })
+            #expect(prepared.reusesFocusObservation)
+            switch change {
+            case "sameAppWindow": fixture.focus = command.before.window
+            case "reusedPID":
+                let original = try #require(baseline.focus)
+                fixture.focus = .init(pid: original.pid, birth: original.birth + 1, number: original.number)
+            case "noFocus": fixture.focus = nil
+            case "newIntent": session.intentIsCurrent = { false }
+            case "laterRead": _ = try await session.read(fixture.scope)
+            default: fixture.channelEnded = true
+            }
+            await #expect(throws: StageSwitchError.self) { try await session.dispatch(command, prepared: prepared) }
+        }
+        #expect(fixture.ordinaryEffects.isEmpty && fixture.effects.isEmpty && fixture.metadataActive.isEmpty)
+    }
+
+    @Test func aWarmShowFocusUsesTheSealedSequenceThenTwoNewPhysicalConfirmationsAndFinalHealth() async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        try await activate(groups[0], controller, fixture)
+        fixture.activeChannel = true
+        let target = groups[1].members[0].windowHint, priorFocus = fixture.focus
+        let initialHealth = fixture.healthCalls
+        var primitiveHealth = 0, sealedShow = false, wroteFocus = false, postReadSequences = [UInt64]()
+        fixture.onPrimitiveHealth = { _ in primitiveHealth += 1 }
+        fixture.beforeMetadataEnd = { [unowned fixture] metadata in
+            guard metadata.purpose == .show else { return }
+            let entry = try? readJournal(profile).pending?.entries.last
+            sealedShow = entry?.action == .show && entry?.after != nil
+            fixture.focusObservationSequence = fixture.sequence
+            fixture.focusObservationInput = WindowSelectionInput.counters()
+        }
+        fixture.beforeOrdinaryWrite = { [unowned fixture] command in
+            guard command.action == .focus, command.before.window == target else { return }
+            wroteFocus = true
+            let entry = try readJournal(profile).pending?.entries.last
+            let originalObservation = fixture.focusObservations.last
+            let originalSequence = originalObservation?.sequence == fixture.sequence
+            let originalFocus = fixture.expectedFocuses[command.intent] == priorFocus
+            let pendingWrite = entry?.intent == command.intent && entry?.after == nil
+            #expect(sealedShow && originalSequence && originalFocus && pendingWrite && fixture.metadataActive.isEmpty)
+        }
+        fixture.beforeRead = { [unowned fixture] in
+            guard wroteFocus, let entry = try? readJournal(profile).pending?.entries.last,
+                  entry.action == .focus, entry.after == nil else { return }
+            postReadSequences.append(fixture.sequence)
+        }
+        try await activate(groups[1], controller, fixture)
+        let originalSequence = try #require(fixture.focusObservations.first?.sequence)
+        let selected = store.activeGroup(in: fixture.scope) == groups[1].id
+        let committed = try readJournal(profile).pending == nil
+        #expect(wroteFocus && selected && committed && fixture.focusObservations.count == 1)
+        #expect(postReadSequences == [originalSequence, originalSequence + 1])
+        #expect(primitiveHealth == 0 && fixture.healthCalls == initialHealth + 2 && fixture.metadataActive.isEmpty)
+        fixture.beforeMetadataEnd = nil; fixture.beforeOrdinaryWrite = nil; fixture.beforeRead = nil
+        fixture.onPrimitiveHealth = nil
+        try await controller.release()
     }
 
     @Test(arguments: [false, true])

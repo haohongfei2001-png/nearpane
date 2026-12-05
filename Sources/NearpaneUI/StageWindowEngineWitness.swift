@@ -172,6 +172,28 @@ import NearpaneOrdinaryWindowRuntime
             input: NativeSelectionPermit.inputCounters())
     }
 
+    func consumeFocusObservation(_ baseline: StageWindowSample, owner: StageEngineOwner,
+                                 within metadata: StageMetadataReadScope, current: @MainActor () -> Bool) -> [UInt32]? {
+        guard metadata.purpose == .focusPreparation, activeDirectoryReads == 0,
+              let boundary = closingDirectory, let feed,
+              boundary.state.metadata.purpose == .hide || boundary.state.metadata.purpose == .show,
+              boundary.canOpenCoordinatedRead(baseline, within: metadata, current: current()),
+              let sample = lastSample, sample.sequence == baseline.sequence,
+              sample.scope == baseline.scope, sample.generation == baseline.generation,
+              sample.nativeID == baseline.nativeID, sample.workArea == baseline.workArea,
+              sample.windows == baseline.windows, sample.focus == baseline.focus,
+              sample.foreignFocusScope == nil, sample.frontToBack == baseline.frontToBack,
+              let focus = sample.focus, sample.windows[focus]?.visibility == .visible,
+              sample.windows[focus]?.hiddenSpaceID == nil else { return nil }
+        // Consume the same producer/owner/receiver/input boundary used by the
+        // directory-only fallback. It may authorize only this original FOCUS;
+        // its physical sequence remains the already completed one.
+        closingDirectory = nil
+        guard boundary.take(matching: directoryReadState(owner: owner, within: metadata,
+            activeReads: 0, requiringPostWrite: false), from: feed) != nil, current() else { return nil }
+        return boundary.state.input
+    }
+
     func preparePictures(leavingFor target: UUID) { pendingDeparture = (target, sequence) }
     func endPicturePreparation() { pendingDeparture = nil }
 
@@ -2637,7 +2659,16 @@ import NearpaneOrdinaryWindowRuntime
 
     func ordinary(_ c: StageWindowCommand, coordinatedReadback: Bool,
                   valid: @escaping @MainActor () -> Bool) async throws {
+        try await ordinary(c, coordinatedReadback: coordinatedReadback, expectedFocus: nil, valid: valid)
+    }
+
+    func ordinary(_ c: StageWindowCommand, coordinatedReadback: Bool, expectedFocus: NativeSpaceWindow?,
+                  valid: @escaping @MainActor () -> Bool) async throws {
         discardDirectoryBoundary()
+        if let expectedFocus {
+            guard c.action == .focus, lastSample?.focus == expectedFocus, lastSample?.foreignFocusScope == nil
+            else { throw StageSwitchError.interrupted }
+        }
         guard c.scope == scope, c.generation == generation, let b = bindings[c.before.window], !b.readOnly, b.lifetime == c.before.lifetime,
               lastStates[c.before.window] == c.before, c.before.visibility == .visible, let home, let snapshot = lastSnapshot,
               let order = snapshot.scopes.first(where: { $0.displayID == display })?.records,
@@ -2646,7 +2677,8 @@ import NearpaneOrdinaryWindowRuntime
                   physicalDisplay:physical,separateSpaces:snapshot.separateSpaces), focusScope.desktop == home
         else { throw StageSwitchError.interrupted }
         guard valid() else { throw UnsubmittedStageOrdinaryCommand(owner: b.monitor.engineOwner, command: c) }
-        try b.monitor.perform(c, scope: focusScope, coordinatedReadback: coordinatedReadback, current: valid)
+        try b.monitor.perform(c, scope: focusScope, coordinatedReadback: coordinatedReadback,
+                              expectedFocus: expectedFocus, current: valid)
     }
 
     func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,

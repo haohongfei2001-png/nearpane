@@ -30,6 +30,10 @@ import NearpaneCore
         return current
     }
 
+    func ownsActiveChannel(_ requested: StageEngineOwner) -> Bool {
+        started && (try? epoch(for: requested)) != nil
+    }
+
     func observesSingleMinimizedOwner(_ window: NativeSpaceWindow, home: UInt64) -> Bool {
         (try? epoch(for: owner)) != nil && np_spaces_single_minimized_owner(window.number, window.pid, window.birth, home) == 1
     }
