@@ -1121,7 +1121,7 @@ extension TrayDomainTests {
 
 extension TrayDomainTests {
     @Test func normalClickShowsDomainReceiptAndRestartOnlyReadsTheSelectedAsset() async throws {
-        for outcome in [ReceiptOutcome.uploadStarted, .unknown, .definitiveFailure, .verifiedReady] {
+        for outcome in [ReceiptOutcome.inputTriggered, .uploadStarted, .unknown, .definitiveFailure, .verifiedReady] {
             let dir = root()
             defer { try? FileManager.default.removeItem(at: dir) }
             let db = dir.appendingPathComponent("queue.sqlite")
@@ -1155,6 +1155,7 @@ extension TrayDomainTests {
             let operation = try #require(asset.activeOperationID)
             let expected: String
             switch outcome {
+            case .inputTriggered: expected = "已提交附加"
             case .unknown: expected = "结果未知"
             case .uploadStarted: expected = "已交给草稿"
             case .verifiedReady: expected = "已附加到草稿"
@@ -1165,6 +1166,18 @@ extension TrayDomainTests {
             #expect(tray.feedbackHeight == 40)
             #expect(await transport.appends == 1)
             #expect(captures == 1)
+            if outcome == .inputTriggered {
+                let persisted = try #require(try await store.receipt(for: operation))
+                #expect(persisted.outcome == .inputTriggered && persisted.belongsToOriginalDraft)
+                #expect(!persisted.positiveReady && !persisted.safeToRetry)
+                #expect(try await store.operation(id: operation)?.phase == .unknown)
+                #expect(try await store.uploadStartReceipt(for: operation) == nil)
+                let history = try #require(try await store.historySnapshot().first { $0.record.id == image.id })
+                let entry = ScreenshotArchiveEntry(history, policy: .init(), mode: .simulation)
+                #expect(entry.attachment == ProductAttachmentPresentation.submitted)
+                #expect(tray.attachmentFeedback?.contains("结果未知") == false)
+                #expect(try await store.receipt(for: operation) == persisted)
+            }
             if outcome == .uploadStarted {
                 // The web handoff retains START while its final remote outcome
                 // remains unknown. Present the known handoff, not a false error.

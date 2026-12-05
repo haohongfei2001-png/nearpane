@@ -16,8 +16,16 @@ enum ProductPreviewProgram {
         if (!current() || bitmap.width * bitmap.height !== size[0] * size[1]) return false;
         if (converted && Math.max(bitmap.width, bitmap.height) > 2048) {
           const scale = 2048 / Math.max(bitmap.width, bitmap.height);
-          if (image.naturalWidth === Math.max(1, Math.round(bitmap.width * scale))
-              && image.naturalHeight === Math.max(1, Math.round(bitmap.height * scale))) {
+          // The composer may floor or round the minor dimension. Both are
+          // normal aspect-preserving resize results; the long edge stays 2048.
+          const matchesScaledDimension = (actual, original) => {
+            const expected = original === Math.max(bitmap.width, bitmap.height)
+              ? 2048 : original * scale;
+            return actual === Math.max(1, Math.floor(expected))
+              || actual === Math.max(1, Math.ceil(expected));
+          };
+          if (matchesScaledDimension(image.naturalWidth, bitmap.width)
+              && matchesScaledDimension(image.naturalHeight, bitmap.height)) {
             // The new card is already bound to the exact operation UUID, original
             // draft, and its own Remove control. Compare the visual content as
             // well; resampling and WebP encoding can change individual pixels.

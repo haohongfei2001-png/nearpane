@@ -1,0 +1,26 @@
+{
+  "build": 118,
+  "source": "dd7af8c80f0278f2daf4580b30a38e4019abd6d2",
+  "releaseState": "candidate",
+  "installed": true,
+  "actualAttachment": "PASS_AX_PRESS_ON_REAL_THUMBNAIL",
+  "repeatUse": "PASS_NEW_ATTEMPT_AFTER_PRIOR_117_MOUSE_OPERATIONS",
+  "archiveFeedback": "PASS_ACTUAL_RECEIPT",
+  "noMessageSent": true,
+  "priorOperationsUnchanged": true,
+  "feedbackScope": "Submitted input, not remote upload completion; prior 116/117 native mouse twice also passed. New tray mouse helper refused before events; actual product AXPress succeeded; tray feedback regression passed.",
+  "exactDMGInstallCI": 47500892781,
+  "sourceCandidateCI": 47500078210,
+  "nativeDesktopCI": {
+    "run": 47500078175,
+    "status": "FAIL",
+    "scope": "unmodified native desktop thumbnail fixture pixel readiness timeout; 117 same workflow passed"
+  },
+  "signed": true,
+  "notarized": true,
+  "gatekeeper": true,
+  "moduleRelease": 470164452,
+  "moduleReadback": true,
+  "chromeScope": "Existing Chrome runtime identity invalid; owned valid native fullscreen from 115 remains inherited, Chrome-specific rail not verified",
+  "officialHostBeforePublication": 107
+}
