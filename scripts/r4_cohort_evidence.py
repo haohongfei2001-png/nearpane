@@ -43,6 +43,13 @@ def participants(fixtures):
     return result
 
 
+def enrollment(fixtures):
+    """Frames belong to each fresh signed phase; original receiver identities persist."""
+    return sorted([dict(fixture, windows=[{key:value for key,value in member.items() if key != "frame"}
+                                         for member in fixture["windows"]]) for fixture in fixtures],
+                  key=lambda fixture: fixture["role"])
+
+
 def verify_worker_grant(worker, raw, paths, root, package, *, nonce=None, phase=None, windows=None):
     image = worker["workerExecutable"]
     if not image.startswith("/private/tmp/nearpane-r4-product."):
@@ -121,7 +128,7 @@ def verify_worker_grant(worker, raw, paths, root, package, *, nonce=None, phase=
         running_host(directory.parent/("host."+challenge), first)
         require(first["schema"] == 1 and first["purpose"] == grant["purpose"] and first["phase"] == prior_phase
                 and source not in stamps and challenge not in challenges and all(first[k] == grant[k] for k in fixed)
-                and sorted(first["fixtures"],key=lambda f:f["role"]) == sorted(grant["fixtures"],key=lambda f:f["role"]),
+                and enrollment(first["fixtures"]) == enrollment(grant["fixtures"]),
                 "Host restart changed the first enrolled cohort")
         stamps.add(source)
         challenges.add(challenge)

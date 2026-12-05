@@ -137,6 +137,18 @@ import Foundation
     /// Across Host launches the signed cohort retains the original enrollment, even if a PID or profile path is reused.
     static func continuesEnrollment(_ current: Request, from original: Request) -> Bool {
         func ordered(_ request: Request) -> [Fixture] { request.fixtures.sorted { $0.role < $1.role } }
+        func sameOriginal(_ left: Fixture, _ right: Fixture) -> Bool {
+            guard left.role == right.role, left.pid == right.pid, left.birth == right.birth,
+                  left.executable == right.executable, left.cdhash == right.cdhash, left.directory == right.directory,
+                  left.windows.count == right.windows.count else { return false }
+            // A completed phase may have laid out the same original window.
+            // Each new signed request still proves its own current frame below.
+            return zip(left.windows, right.windows).allSatisfy { pair in
+                pair.0.index == pair.1.index && pair.0.number == pair.1.number
+            }
+        }
+        let sameFixtures = current.fixtures.count == original.fixtures.count &&
+            zip(ordered(current), ordered(original)).allSatisfy { sameOriginal($0.0, $0.1) }
         return current.phase != original.phase && current.nonce == original.nonce && current.challenge != original.challenge
             && (current.hostPID != original.hostPID || current.hostBirth != original.hostBirth)
             && current.evidenceID == original.evidenceID && current.bootID == original.bootID
@@ -144,7 +156,7 @@ import Foundation
             && current.sourceRevision == original.sourceRevision && current.controllerSHA256 == original.controllerSHA256
             && current.profile == original.profile && current.profileDevice == original.profileDevice
             && current.profileInode == original.profileInode && current.scope == original.scope && current.home == original.home
-            && ordered(current) == ordered(original)
+            && sameFixtures
     }
 
     private static func transcript(_ phase: Phase, for request: Request) -> URL {

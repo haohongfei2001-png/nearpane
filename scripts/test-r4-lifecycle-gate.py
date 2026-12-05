@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import uuid
 
 from r4_lifecycle_gate import verify_lifecycle
@@ -125,6 +126,67 @@ class LifecycleGateTests(unittest.TestCase):
         self.assertEqual(verified, [203,103,303])
     def test_complete_three_hosts_and_three_physical_returns(self):
         self.check()
+
+    def add_returned_phase_baseline(self):
+        topology = [dict(display=str(uuid.uuid4()), spaces=[dict(id=11,kind=0,current=1,uuid=str(uuid.uuid4()))])]
+        actual = self.after["observations"][0]["windows"]
+        enrolled = [dict(pid=r["pid"],birth=r["birth"],number=r["number"],frame=list(r["expectedFrame"]),
+                         executable=f'/fixture/{r["pid"]}',directory=f'/fixture/{r["pid"]}/data',index=i if i<2 else 0)
+                    for i,r in enumerate(actual)]
+        def baseline(rows, inventory):
+            observations = copy.deepcopy(actual)
+            for sample, target in zip(observations, rows):
+                sample["expectedFrame"] = sample["observedFrame"] = list(target["frame"])
+            sample = dict(verified=True,originalInventoryRestored=True,originalManagedTopologyRestored=True,
+                          inventoryBefore=inventory,inventoryAfter=inventory,managedBefore=topology,managedAfter=topology,
+                          windows=observations)
+            return dict(nonce=self.nonce,status="FOREIGN_BASELINE_OBSERVED",engineCreated=False,cleanup=True,
+                        qualificationGranted=False,foreignProcesses=True,R4ProductPath="NOT_RUN",
+                        windowWrites=0,setupAXWrites=0,fixtureFocusCommands=0,ordinaryHome=11,enrolledWindows=rows,
+                        originalSpaceInventory=inventory,originalManagedDesktopTopology=topology,
+                        baselineFinalObservations=[copy.deepcopy(sample) for _ in range(2)])
+        initial = copy.deepcopy(enrolled)
+        initial[2]["frame"] = [400,100,200,300]
+        self.crash["initialBaseline"] = baseline(initial, [11])
+        self.crash["normalReturnBaseline"] = baseline(enrolled, [11,44])
+        for read in [self.after, self.crash["heldPhysicalReadback"], self.last, *self.prior["physicalReadbacks"]]:
+            for sample in read["observations"]:
+                sample["observedSpaceInventory"] = sorted(set(sample["observedSpaceInventory"]) | {44})
+        self.full.update(fixtureLayout="automatic",automaticLayoutReadbackRequired=True,
+                         shutdownLayoutBaseline=dict(confirmed=True,source="twoCurrentPhysicalReads",
+                                                     windows=[dict(r,home=11) for r in enrolled]))
+        rows = [dict(pid=r["pid"],number=r["number"],frame=r["frame"],home=11,space=11,
+                     frameRequired=True,framePreserved=True,homeRequired=True,visibilityMatched=True,onScreen=True)
+                for r in enrolled]
+        self.full["shutdownReturnReadback"] = dict(confirmed=True,observations=[dict(windows=copy.deepcopy(rows)) for _ in range(2)])
+
+    def test_each_signed_phase_uses_its_real_layout_after_complete_normal_return(self):
+        self.add_returned_phase_baseline()
+        frozen = copy.deepcopy(self.crash["initialBaseline"])
+        with patch("r4_lifecycle_gate.verify_worker_grant") as grants:
+            self.check()
+        frames = {c.kwargs["phase"]:c.kwargs["windows"][(40,90,62)][0] for c in grants.call_args_list}
+        self.assertEqual(frames,dict(product=(400,100,200,300),hostCrash=(100,100,200,300),restartLifecycle=(100,100,200,300)))
+        self.assertEqual(self.crash["initialBaseline"], frozen)
+
+    def test_new_baseline_does_not_hide_identity_topology_or_physical_return_failures(self):
+        self.add_returned_phase_baseline()
+        boundary = self.crash["normalReturnBaseline"]
+        row = boundary["baselineFinalObservations"][1]["windows"][2]
+        physical = self.full["shutdownReturnReadback"]["observations"][1]["windows"][2]
+        for obj, field, value in ((boundary,"originalSpaceInventory",[11,44,45]),
+                (boundary,"originalManagedDesktopTopology",[]),
+                (boundary["enrolledWindows"][2],"birth",91),
+                (boundary["enrolledWindows"][2],"executable","/other"),
+                (row,"geometryPreserved",False),(row,"observedFrame",[400,100,200,300]),
+                (physical,"onScreen",False),(physical,"frame",[400,100,200,300]),
+                (self.prior,"confirmed",False)):
+            with self.subTest(field=field):
+                saved=copy.deepcopy(obj[field]); obj[field]=value
+                with self.assertRaises(ValueError): self.check()
+                obj[field]=saved
+        del self.crash["initialBaseline"]
+        with self.assertRaises(ValueError): self.check()
     def test_rejects_wrong_identity_inventory_and_false_absence(self):
         row = self.after["observations"][0]
         for obj, field, value in ((self.crash,"helperSignalSent",True),

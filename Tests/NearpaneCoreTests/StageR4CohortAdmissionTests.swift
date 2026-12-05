@@ -85,7 +85,7 @@ import Testing
     @Test func newHostMustKeepTheOriginalCohortAndProfile() throws {
         let original = request()
         let frozen = try #require(JSONSerialization.jsonObject(with:JSONEncoder().encode(original)) as? [String:Any])
-        for change in ["freshHost","sameHost","sameChallenge","replacedProfile","otherBoot","otherScope","newFixture","otherSource"] {
+        for change in ["freshHost","returnedLayout","sameHost","sameChallenge","replacedProfile","otherBoot","otherScope","newFixture","otherSource"] {
             var fields = frozen
             fields["phase"] = "hostCrash"
             fields["hostBirth"] = change == "sameHost" ? original.hostBirth : original.hostBirth + 100
@@ -99,8 +99,15 @@ import Testing
                 fixtures[0]["birth"] = 123
                 fields["fixtures"] = fixtures
             }
+            if change == "returnedLayout" {
+                var fixtures = try #require(fields["fixtures"] as? [[String:Any]])
+                var members = try #require(fixtures[0]["windows"] as? [[String:Any]])
+                members[0]["frame"] = ["x":0,"y":31,"width":778,"height":678]
+                fixtures[0]["windows"] = members
+                fields["fixtures"] = fixtures
+            }
             let current = try JSONDecoder().decode(Cohort.Request.self,from:JSONSerialization.data(withJSONObject:fields))
-            #expect(Cohort.continuesEnrollment(current,from:original) == (change == "freshHost"), "\(change)")
+            #expect(Cohort.continuesEnrollment(current,from:original) == (["freshHost","returnedLayout"].contains(change)), "\(change)")
         }
     }
 

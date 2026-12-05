@@ -1,13 +1,71 @@
+import copy
 import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from host_crash import full_product_handoff, restart_same_profile, run_host_crash
+from host_crash import full_product_handoff, returned_phase_baseline, restart_same_profile, run_host_crash
 
 
 class CrashContinuityTests(unittest.TestCase):
+    @staticmethod
+    def normal_return():
+        windows = [dict(pid=41 if i<2 else 42, birth=61 if i<2 else 62, number=10+i,
+                        executable="/fixture/A" if i<2 else "/fixture/B", frame=[20+200*i,30,180,160]) for i in range(3)]
+        topology = [dict(display="original-display", spaces=[dict(id=7, kind=0, current=1, uuid="original-home")])]
+        original = dict(nonce="original", ordinaryHome=7, enrolledWindows=windows,
+                        originalSpaceInventory=[1,7], originalManagedDesktopTopology=topology)
+        actual = copy.deepcopy(original)
+        actual["originalSpaceInventory"] = [1,7,44]
+        actual["enrolledWindows"][2]["frame"] = [0,31,778,678]
+        actual["baselineFinalObservations"] = [dict(originalManagedTopologyRestored=True,
+            managedBefore=copy.deepcopy(topology), managedAfter=copy.deepcopy(topology)) for _ in range(2)]
+        rows = [dict(row, home=7) for row in actual["enrolledWindows"]]
+        observed = [dict(pid=w["pid"],number=w["number"],home=7,space=7,frame=w["frame"],onScreen=True,
+                         frameRequired=True,framePreserved=True,homeRequired=True,visibilityMatched=True) for w in rows]
+        product = dict(nonce="original", fixtureLayout="automatic", productScenario="full", automaticLayoutReadbackRequired=True,
+            shutdownLayoutBaseline=dict(source="twoCurrentPhysicalReads",confirmed=True,windows=rows),
+            shutdownReturnReadback=dict(confirmed=True,observations=[dict(windows=copy.deepcopy(observed)) for _ in range(2)]))
+        return original, product, actual
+
+    def test_next_owner_uses_returned_layout_and_complete_current_inventory_without_rewriting_initial_raw(self):
+        original, product, actual = self.normal_return()
+        untouched = copy.deepcopy(original)
+        returned = returned_phase_baseline(original, product, actual)
+        self.assertEqual(returned["originalSpaceInventory"], [1,7,44])
+        self.assertEqual(returned["enrolledWindows"][2]["frame"], [0,31,778,678])
+        self.assertEqual(original, untouched)
+
+    def test_return_boundary_rejects_changed_home_identity_topology_or_physical_frame(self):
+        original, product, actual = self.normal_return()
+        for patch in (dict(ordinaryHome=1), dict(originalManagedDesktopTopology=None),
+                      dict(baselineFinalObservations=actual["baselineFinalObservations"][:1])):
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                returned_phase_baseline(original, product, dict(actual, **patch))
+        for key, value in (("birth",99), ("executable","/other"), ("frame",[1,31,700,678])):
+            changed = copy.deepcopy(actual); changed["enrolledWindows"][2][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                returned_phase_baseline(original, product, changed)
+        changed = copy.deepcopy(actual)
+        changed["baselineFinalObservations"][1]["managedAfter"][0]["spaces"][0]["uuid"] = "replacement"
+        with self.assertRaises(ValueError): returned_phase_baseline(original, product, changed)
+        for field, value in (("space",44), ("onScreen",False), ("frame",[0,31,700,678])):
+            changed = copy.deepcopy(product)
+            changed["shutdownReturnReadback"]["observations"][1]["windows"][2][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                returned_phase_baseline(original, changed, actual)
+
+    def test_unreleased_empty_worker_space_prevents_baseline_advance_and_next_host(self):
+        with tempfile.TemporaryDirectory() as name, patch("host_crash.subprocess.Popen") as spawn, \
+                patch("host_crash.observe_foreign_baseline") as observe, \
+                patch("host_crash.completed_profile", return_value={"confirmed":False,"failures":["workerTerminalNotReleased"]}):
+            root = Path(name)
+            result = run_host_crash(root/"Host", "Controller", {"profile":str(root/"profile")}, {}, root/"crash", {}, {}, ())
+            spawn.assert_not_called(); observe.assert_not_called()
+            self.assertFalse(result["hostKilled"])
+            self.assertEqual(result["sameProfileRestart"], "NOT_RUN")
+
     def test_full_handoff_requires_original_identity_complete_return_and_successful_exit(self):
         config = {"profile": "/accepted/profile", "nonce": "once", "iterations": 1,
                   "fixtures": [{"windows": [{"number": 11}, {"number": 12}]}, {"windows": [{"number": 13}]}]}

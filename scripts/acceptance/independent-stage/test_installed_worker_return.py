@@ -37,6 +37,12 @@ class InstalledWorkerReturnTests(unittest.TestCase):
             failures, rows = returned()
             self.assertEqual(failures, [])
             self.assertEqual(rows[0]["measuredWorkerSHA256"], seal)
+            # A window can already be home while an empty owned Space still
+            # prevents engine destruction; owned=0 alone cannot advance a phase.
+            for patch in (dict(engineDestroyed=False), dict(pendingDrained=False), dict(flags=128), dict(status=2)):
+                (home / record["diagnostic"]).write_text(json.dumps(dict(terminal, **patch)) + "\n")
+                self.assertTrue(returned()[0])
+            (home / record["diagnostic"]).write_text(json.dumps(terminal) + "\n")
             _, _, measured, _ = retained_profile(profile, dict(hostPID=601, hostBirth=121), Path(PUBLIC_HOST_EXECUTABLE), root)
             self.assertEqual(measured, record["worker"])
             for changes in (dict(worker=dict(record["worker"], executable=str(root / "NearpaneSpacesEngine"))),

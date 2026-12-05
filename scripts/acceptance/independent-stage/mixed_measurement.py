@@ -12,7 +12,7 @@ def measurement_home_layout(configuration, product):
         return configuration
     try:
         baseline = product["shutdownLayoutBaseline"]
-        if (product.get("fixtureLayout") != "automatic" or product.get("productScenario") != "mixedSelection"
+        if (product.get("fixtureLayout") != "automatic" or product.get("productScenario") not in ("mixedSelection", "full")
                 or product.get("nonce") != configuration["nonce"] or configuration["mode"] != "home"
                 or baseline["confirmed"] is not True or baseline["source"] != "twoCurrentPhysicalReads"):
             return None

@@ -18,7 +18,7 @@ import uuid
 
 from evaluate import attach_lifecycle
 from host_crash import (completed_profile, confirm_home_and_workers, full_product_handoff,
-                        independent_readback, readback_configuration, run_host_crash)
+                        independent_readback, observe_foreign_baseline, readback_configuration, run_host_crash)
 from operator_desktops import empty_pair, exclusive_activity, identify_pair, receipt, snapshot, twice, verified
 from operator_mixed import hardware, quiet_enrollment
 from physical_gestures import quiet_authority
@@ -177,12 +177,7 @@ def grants_for(fixtures, engine):
 
 
 def baseline(folder, config, controller, env, home):
-    folder.mkdir(mode=0o700)
-    path = folder/"config.json"
-    write(path, dict(config, output=str(folder), engineScenario="mixedSelectionBaseline"))
-    with (folder/"controller.log").open("x") as log:
-        subprocess.run([controller,path], env=env, stdout=log, stderr=log, check=True, timeout=35)
-    read = json.loads(raw_file(folder/"engine-result.json", limit=1048576))
+    read = observe_foreign_baseline(controller, config, folder, env)
     require(read["nonce"] == config["nonce"] and read["status"] == "FOREIGN_BASELINE_OBSERVED" and read["cleanup"] is True
             and read["qualificationGranted"] is False and read["ordinaryHome"] == home and read["originalSpaceInventory"]
             and read["targetEnvironment"] == {"kernelBuild":"26A428","sipEnabled":True,"exactTarget":True}
@@ -248,6 +243,20 @@ class PhaseLauncher:
         self.hid, self.release, self.history = hid, release, []
         self.observer, self.on_launch = observer, on_launch
 
+    def adopt_returned_baseline(self, observed):
+        # Called only after the normal Host's complete worker/WAL return and
+        # independent physical readbacks. The original files remain intact.
+        require(len(self.history) == 1 and self.history[0]["phase"] == "product"
+                and observed["nonce"] == self.original["nonce"]
+                and observed["ordinaryHome"] == self.original["ordinaryHome"]
+                and observed["originalManagedDesktopTopology"] == self.original["originalManagedDesktopTopology"],
+                "returned baseline is not the original product phase")
+        key = lambda r: tuple(r[k] for k in ("pid", "birth", "number", "executable", "directory", "index"))
+        require(len(observed["enrolledWindows"]) == 3
+                and {key(r) for r in observed["enrolledWindows"]} == {key(r) for r in self.original["enrolledWindows"]},
+                "returned baseline substituted an original fixture")
+        self.original = observed
+
     def __call__(self, config, stdout, stderr):
         phase = config["purpose"]
         require(len(self.history) < len(PHASES) and phase == PHASES[len(self.history)], "out-of-order phase")
@@ -303,6 +312,7 @@ class PhaseLauncher:
                             and self.release.arm64_cdhash(Path(fixture["executable"])) == fixture["cdhash"], "foreign owner changed")
                 read = baseline(folder/label, config, self.tools["Controller"]["binary"], self.env, expected["home"])
                 require(read["originalSpaceInventory"] == self.original["originalSpaceInventory"]
+                        and read["originalManagedDesktopTopology"] == self.original["originalManagedDesktopTopology"]
                         and grants_for(config["fixtures"], read) == original_fixtures, "original three windows did not return")
                 validate_scenario(config,self.plan,self.observer,self.hid)
                 validate_request(raw, expected)

@@ -1,4 +1,5 @@
 import base64
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -96,8 +97,13 @@ class CohortRawEvidence(unittest.TestCase):
 
     def test_restart_requires_original_signed_product_and_crash_enrollment(self):
         product = json.loads((self.root/self.folder/"r4-cohort-request.json").read_bytes())
-        def add_phase(phase,pid,inode):
+        def add_phase(phase,pid,inode,frame=None):
             grant = dict(product,phase=phase,hostPID=pid,challenge=str(uuid.uuid4()),profileInode=inode)
+            if frame is not None:
+                grant["fixtures"] = copy.deepcopy(product["fixtures"])
+                for fixture in grant["fixtures"]:
+                    for member in fixture["windows"]:
+                        member["frame"] = dict(zip(("x","y","width","height"), frame))
             folder = "host."+grant["challenge"]
             config = json.loads((self.root/self.folder/"config.json").read_bytes())
             config["purpose"] = phase
@@ -115,7 +121,15 @@ class CohortRawEvidence(unittest.TestCase):
         add_phase("restartLifecycle",125,8)
         self.worker["hostPID"] = 125
         self.assertEqual(self.review(phase="restartLifecycle")["profileInode"],8)
-        add_phase("hostCrash",126,9)
+        returned_frame = (0,31,778,678)
+        add_phase("hostCrash",126,8,returned_frame)
+        add_phase("restartLifecycle",127,8,returned_frame)
+        self.worker["hostPID"] = 127
+        returned = {key:(returned_frame, value[1], value[2]) for key,value in self.windows.items()}
+        self.assertEqual(self.review(phase="restartLifecycle", windows=returned)["profileInode"],8)
+        with self.assertRaises(ValueError):
+            self.review(phase="restartLifecycle")  # The new grant still requires its own actual frame.
+        add_phase("hostCrash",128,9)
         with self.assertRaises(ValueError):
             self.review(phase="restartLifecycle")
 

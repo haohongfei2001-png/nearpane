@@ -96,6 +96,9 @@ class MixedMeasurementTests(unittest.TestCase):
             self.assertIsNone(measurement_home_layout(configuration, altered))
         self.assertIsNone(measurement_home_layout(configuration, dict(product, nonce="another")))
         self.assertIs(measurement_home_layout(configuration, {"fixtureLayout": "naturalSize"}), configuration)
+        full = measurement_home_layout(configuration, dict(product, productScenario="full"))
+        self.assertEqual(full["windows"], result["windows"])
+        self.assertEqual(full["originalSpaceInventory"], configuration["originalSpaceInventory"])
 
     def test_natural_fixture_rule_is_explicit_for_latency_and_scoped_for_native_handoff(self):
         self.assertEqual(run.measurement_fixture_layout("mixedSelection"), "automatic")

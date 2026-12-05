@@ -57,6 +57,24 @@ static NSArray<NSNumber *> *allSpaces(void) {
     if(n<=0)return nil;NSMutableArray *rows=[NSMutableArray array];for(int i=0;i<n;i++)[rows addObject:@(ids[i])];
     return [rows sortedArrayUsingSelector:@selector(compare:)];
 }
+static NSArray *managedDesktopTopology(void) {
+    NPStageDesktop desktops[512];int count=np_stage_desktops(connection,desktops,512);
+    if(count<=0||count>512)return nil;
+    NSMutableDictionary *displays=[NSMutableDictionary dictionary];NSMutableSet *numbers=[NSMutableSet set];
+    uint8_t emptyUUID[16]={0};
+    for(int i=0;i<count;i++) {
+        NPStageDesktop *row=&desktops[i];NSString *display=[[NSUUID alloc]initWithUUIDBytes:row->display].UUIDString;
+        if(!row->id||[numbers containsObject:@(row->id)])return nil;
+        [numbers addObject:@(row->id)];
+        if(!displays[display])displays[display]=[NSMutableArray array];
+        id uuid=memcmp(row->uuid,emptyUUID,16)?[[NSUUID alloc]initWithUUIDBytes:row->uuid].UUIDString:NSNull.null;
+        [displays[display] addObject:@{@"id":@(row->id),@"kind":@(row->kind),@"current":@(row->current),@"uuid":uuid}];
+    }
+    NSMutableArray *result=[NSMutableArray array];
+    for(NSString *display in [[displays allKeys] sortedArrayUsingSelector:@selector(compare:)])
+        [result addObject:@{@"display":display,@"spaces":displays[display]}];
+    return result;
+}
 static BOOL ownerMatches(NSDictionary *target) {
     int32_t pid=[target[@"pid"] intValue];
     char path[PROC_PIDPATHINFO_MAXSIZE]={0};
@@ -562,7 +580,7 @@ static int runScenario(NSString *configuration) {
             @"exactTarget":[NSNumber numberWithBool:np_stage_target_build()==1],@"accessibility":[NSNumber numberWithBool:AXIsProcessTrusted()],@"controllerPID":@(getpid())});
         emit(@{@"event":@"readOnlyConsoleContext",@"context":contextSnapshot()});
         NSString *status=@"BLOCKED",*reason=@"ordinaryDesktopUnavailable";BOOL clean=YES,all=NO;
-        NSArray *originalSpaces=nil;NPReceipt receipt={0};
+        NSArray *originalSpaces=nil,*originalManagedTopology=nil;NPReceipt receipt={0};
         BOOL yellowFocus=[config[@"engineScenario"] isEqual:@"yellow-focus"];
         BOOL canaryFocus=[config[@"engineScenario"] isEqual:@"canaryFrontmost"];
         BOOL lifecycleBaseline=[config[@"engineScenario"] isEqual:@"productLifecycleBaseline"];
@@ -577,6 +595,7 @@ static int runScenario(NSString *configuration) {
         connection=np_stage_connection();NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),homes=0;
         for(int i=0;i<n;i++)if(desktops[i].current&&!desktops[i].kind){home=desktops[i];homes++;}
         originalSpaces=allSpaces();
+        originalManagedTopology=managedDesktopTopology();
         NSMutableArray *desktopRows=[NSMutableArray array];
         for(int i=0;i<n;i++)[desktopRows addObject:@{@"id":@(desktops[i].id),@"kind":@(desktops[i].kind),@"current":@(desktops[i].current)}];
         emit(@{@"event":@"ordinaryDesktopPreflight",@"connection":@(connection),@"desktopReadCount":@(n),
@@ -584,6 +603,7 @@ static int runScenario(NSString *configuration) {
             @"spaceInventory":originalSpaces?:@[]});
         if(homes!=1&&!fixtureScopedBaseline){reason=@"ordinaryCurrentDesktopCountNotOne";goto finish;}
         if(!originalSpaces){reason=@"windowServerSpaceInventoryUnreadable";goto finish;}
+        if(baselineOnly&&!originalManagedTopology){reason=@"managedDesktopTopologyUnreadable";goto finish;}
         {
             CFPropertyListRef raw=CFPreferencesCopyAppValue(CFSTR("GloballyEnabled"),CFSTR("com.apple.WindowManager"));
             BOOL enabled=raw&&[(__bridge id)raw respondsToSelector:@selector(boolValue)]&&[(__bridge id)raw boolValue];if(raw)CFRelease(raw);
@@ -776,12 +796,17 @@ static int runScenario(NSString *configuration) {
         if(originalSpaces) {
             double deadline=NSProcessInfo.processInfo.systemUptime+2.5;
             do {
+                NSArray *managedBefore=baselineOnly?managedDesktopTopology():nil;
                 NSArray *before=allSpaces();NSMutableArray *windows=[NSMutableArray array];BOOL windowsHome=YES;
                 for(NSDictionary *target in targets){NSDictionary *row=observe(target,home.id,YES);[windows addObject:row];windowsHome=[row[@"verified"] boolValue]&&windowsHome;}
                 NSArray *after=allSpaces();BOOL inventoryRestored=[before isEqual:originalSpaces]&&[after isEqual:originalSpaces];
-                BOOL verified=inventoryRestored&&windowsHome;
-                NSDictionary *sample=@{@"inventoryBefore":before?:NSNull.null,@"inventoryAfter":after?:NSNull.null,
-                    @"originalInventoryRestored":@(inventoryRestored),@"windows":windows,@"verified":@(verified)};
+                NSArray *managedAfter=baselineOnly?managedDesktopTopology():nil;
+                BOOL managedRestored=!baselineOnly||([managedBefore isEqual:originalManagedTopology]&&[managedAfter isEqual:originalManagedTopology]);
+                BOOL verified=inventoryRestored&&windowsHome&&managedRestored;
+                NSMutableDictionary *sample=[@{@"inventoryBefore":before?:NSNull.null,@"inventoryAfter":after?:NSNull.null,
+                    @"originalInventoryRestored":@(inventoryRestored),@"windows":windows,@"verified":@(verified)} mutableCopy];
+                if(baselineOnly)[sample addEntriesFromDictionary:@{@"managedBefore":managedBefore?:NSNull.null,
+                    @"managedAfter":managedAfter?:NSNull.null,@"originalManagedTopologyRestored":@(managedRestored)}];
                 lastRestorationSample=sample;
                 if(verified)[finalObservations addObject:sample];else [finalObservations removeAllObjects];
                 if(finalObservations.count==2)break;
@@ -818,6 +843,7 @@ static int runScenario(NSString *configuration) {
             @"setupAXWrites":@(setupAXWrites),@"fixtureFocusCommands":@(fixtureFocusCommands),
             @"foreignProcesses":[NSNumber numberWithBool:targets.count==3],
             @"enrolledWindows":targets,@"originalSpaceInventory":originalSpaces?:@[],@"ordinaryHome":@(home.id),
+            @"originalManagedDesktopTopology":originalManagedTopology?:NSNull.null,
             @"targetEnvironment":@{ @"kernelBuild":@(build),@"sipEnabled":sip<0?NSNull.null:[NSNumber numberWithBool:sip==1],
                 @"exactTarget":[NSNumber numberWithBool:np_stage_target_build()==1]},
             @"R4ProductPath":@"NOT_RUN",@"missionControl":@"NOT_RUN",@"desktopGestures":@"NOT_RUN",@"fullScreenSplitView":@"NOT_RUN",

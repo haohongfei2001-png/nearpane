@@ -1,11 +1,13 @@
 """Crash the disposable Host, then verify recovery and real R4 reuse of its unchanged profile."""
 import hashlib
 import json
+import math
 from pathlib import Path
 import subprocess
 import time
 
-from evaluate import full_singleton_series
+from evaluate import full_singleton_series, lifecycle_baseline_verified
+from mixed_measurement import measurement_home_layout
 from physical_gestures import quiet_authority
 from profile_return import digest, installed_worker_binding, profile_return, worker_returns
 
@@ -37,6 +39,63 @@ def readback_configuration(engine, checkpoint, executable, mode, worker=None):
             **({"host": {"pid": checkpoint["hostPID"], "birth": checkpoint["hostBirth"],
                          "executable": str(executable)}} if mode == "held" else {}),
             **({"worker": worker} if worker is not None else {})}
+
+
+def observe_foreign_baseline(controller, config, directory, env):
+    """The existing Controller takes two read-only home snapshots; no fixture write or new owner."""
+    directory.mkdir(mode=0o700)
+    request = dict(config, output=str(directory), engineScenario="productLifecycleBaseline")
+    path = directory / "config.json"
+    atomic(path, request)
+    with (directory / "controller.log").open("x") as log:
+        subprocess.run([controller, path], env=env, stdout=log, stderr=log, check=True, timeout=35)
+    observed = json.loads((directory / "engine-result.json").read_bytes())
+    if not lifecycle_baseline_verified(observed, request):
+        raise ValueError("returnedForeignBaselineUnconfirmed")
+    return observed
+
+
+def returned_phase_baseline(original, product, observed):
+    """Advance only system inventory and the real returned layout, preserving the initial originals."""
+    expected = measurement_home_layout(readback_configuration(original, {}, "", "home"), product)
+    topology = original.get("originalManagedDesktopTopology")
+    if (expected is None or not topology or observed.get("nonce") != original["nonce"]
+            or observed.get("ordinaryHome") != original["ordinaryHome"]
+            or observed.get("originalManagedDesktopTopology") != topology):
+        raise ValueError("returnedManagedTopologyOrLayoutChanged")
+    samples = observed.get("baselineFinalObservations", [])
+    if len(samples) != 2 or any(sample.get("originalManagedTopologyRestored") is not True
+            or sample.get("managedBefore") != topology or sample.get("managedAfter") != topology for sample in samples):
+        raise ValueError("returnedManagedTopologyNotDoubleRead")
+    identity = lambda row: (row["pid"], row["birth"], row["number"], row["executable"])
+    wanted = {identity(row): row for row in expected["windows"]}
+    actual = observed.get("enrolledWindows", [])
+    if len(actual) != len(wanted) or {identity(row) for row in actual} != set(wanted):
+        raise ValueError("returnedOriginalWindowIdentityChanged")
+    for row in actual:
+        frame, before = row["frame"], wanted[identity(row)]["frame"]
+        if len(frame) != 4 or any(type(v) not in (int, float) or not math.isfinite(v) or abs(v-b) > 1
+                                 for v, b in zip(frame, before)):
+            raise ValueError("returnedCurrentLayoutChanged")
+    # The Host's return flag alone is insufficient. Retain and compare its
+    # actual pair with the independent Controller's pair before adopting it.
+    returned = product.get("shutdownReturnReadback", {})
+    pair = returned.get("observations", [])
+    if returned.get("confirmed") is not True or len(pair) != 2:
+        raise ValueError("normalProductReturnNotDoubleRead")
+    by_window = {(row["pid"], row["number"]): row for row in expected["windows"]}
+    for sample in pair:
+        rows = sample.get("windows", [])
+        if len(rows) != len(by_window) or {(r["pid"], r["number"]) for r in rows} != set(by_window):
+            raise ValueError("normalProductReturnIdentityChanged")
+        for row in rows:
+            target = by_window[(row["pid"], row["number"])]
+            if (any(row.get(k) is not True for k in ("frameRequired", "framePreserved", "homeRequired", "visibilityMatched", "onScreen"))
+                    or row.get("home") != target["home"] or row.get("space") != target["home"]
+                    or len(row.get("frame", [])) != 4 or any(type(v) not in (int, float) or not math.isfinite(v)
+                        or abs(v-b) > 1 for v, b in zip(row["frame"], target["frame"]))):
+                raise ValueError("normalProductPhysicalReturnChanged")
+    return observed
 
 
 def retained_profile(profile, checkpoint, executable, directory):
@@ -285,9 +344,20 @@ def run_host_crash(executable, controller, original_config, engine, directory, e
         result["normalProfileReturn"] = prior
         if not prior["confirmed"]:
             raise ValueError("normalProductJournalOrWorkerReturnUnconfirmed")
-        if not confirm_home_and_workers(controller, readback_configuration(engine, {}, executable, "home"), prior,
+        # RELEASE/destroy cannot finish with a live slot: Rust cleanup checks
+        # the complete physical inventory after destroying each owned Space,
+        # including empty slots. Verify every exact worker's terminal and exit
+        # before carrying the returned system baseline into the next owner.
+        observed = observe_foreign_baseline(controller, config, directory / "normal-return-baseline", env)
+        returned = returned_phase_baseline(engine, original_product, observed)
+        result["initialBaseline"] = engine
+        result["normalReturnBaseline"] = returned
+        if not confirm_home_and_workers(controller, readback_configuration(returned, {}, executable, "home"), prior,
                                         directory, "after-normal", env):
             raise ValueError("normalProductOriginalSpacesOrPhysicalReturnUnconfirmed")
+        engine = returned
+        if signed_launcher is not None:
+            signed_launcher.adopt_returned_baseline(engine)
         with (directory / "host.log").open("x") as stdout, (directory / "host.stderr.log").open("x") as stderr:
             child, phase_output = launch_phase(executable, config, directory / "config.json", env, stdout, stderr, signed_launcher)
             ready_path = phase_output / "host-crash-ready.json"

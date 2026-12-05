@@ -174,6 +174,86 @@ def verify_worker_archive(worker, paths, root, package, verify_installed_worker,
     return raw
 
 
+def phase_window_baselines(full, crash, inventory, windows):
+    """Frames and unmanaged system Spaces belong to a phase, not the original window identity."""
+    initial, returned = crash.get("initialBaseline"), crash.get("normalReturnBaseline")
+    if initial is None and returned is None:
+        return windows  # Historical receipts used the same geometry and inventory in every phase.
+
+    def baseline(raw):
+        require(isinstance(raw, dict) and raw.get("nonce") == full["nonce"]
+                and raw.get("status") == "FOREIGN_BASELINE_OBSERVED" and raw.get("engineCreated") is False
+                and raw.get("cleanup") is True and raw.get("qualificationGranted") is False
+                and raw.get("foreignProcesses") is True and raw.get("R4ProductPath") == "NOT_RUN"
+                and all(type(raw.get(k)) is int and raw[k] == 0 for k in ("windowWrites", "setupAXWrites", "fixtureFocusCommands")),
+                "missing original read-only phase baseline")
+        spaces, home, topology = raw["originalSpaceInventory"], raw["ordinaryHome"], raw["originalManagedDesktopTopology"]
+        require(isinstance(spaces, list) and spaces and all(type(s) is int and s > 0 for s in spaces)
+                and len(set(spaces)) == len(spaces) and type(home) is int and home in spaces
+                and isinstance(topology, list) and topology, "phase baseline inventory unavailable")
+        expected, identities = {}, {}
+        for row in raw["enrolledWindows"]:
+            key, frame = (*stamp(row), row["number"]), row["frame"]
+            require(type(key[2]) is int and key[2] > 0 and key not in expected and len(frame) == 4
+                    and all(type(v) in (int, float) and math.isfinite(v) for v in frame) and min(frame[2:]) > 0,
+                    "phase baseline window identity or geometry unavailable")
+            expected[key] = (tuple(frame), home, True)
+            identities[key] = (row["executable"], row["directory"], row["index"])
+        require(len(expected) == 3 and len({k[2] for k in expected}) == 3 and len({k[:2] for k in expected}) == 2,
+                "incomplete phase baseline roster")
+        pair = raw["baselineFinalObservations"]
+        require(len(pair) == 2, "phase baseline was not read twice")
+        for sample in pair:
+            require(sample.get("verified") is True and sample.get("originalInventoryRestored") is True
+                    and sample.get("originalManagedTopologyRestored") is True
+                    and sample["inventoryBefore"] == sample["inventoryAfter"] == spaces
+                    and sample["managedBefore"] == sample["managedAfter"] == topology,
+                    "phase baseline topology was not restored")
+            rows = sample["windows"]
+            require(len(rows) == 3 and {(*stamp(r), r["number"]) for r in rows} == set(expected),
+                    "phase baseline physical roster changed")
+            for row in rows:
+                frame = expected[(*stamp(row), row["number"])][0]
+                require(all(row.get(k) is True for k in ("verified", "identityMatches", "foreignProcess", "geometryPreserved", "spaceContainsWindow"))
+                        and row["windowSpaceCount"] == 1 and row["expectedSpace"] == row["windowSpace"] == home
+                        and row["expectedOnScreen"] is True and row["onScreen"] == 1
+                        and tuple(row["expectedFrame"]) == frame and len(row["observedFrame"]) == 4
+                        and all(type(v) in (int, float) and math.isfinite(v) and abs(v-b) <= 1
+                                for v,b in zip(row["observedFrame"], frame)), "phase baseline physical read disagrees")
+        return spaces, home, topology, expected, identities
+
+    _, first_home, first_topology, first, first_ids = baseline(initial)
+    current_spaces, current_home, current_topology, current, current_ids = baseline(returned)
+    require(first_home == current_home and first_topology == current_topology and first_ids == current_ids
+            and current_spaces == inventory and current == windows, "original phase identity, home or managed topology changed")
+    layout = full.get("shutdownLayoutBaseline", {})
+    if full.get("automaticLayoutReadbackRequired") is True:
+        require(full.get("fixtureLayout") == "automatic" and layout.get("confirmed") is True
+                and layout.get("source") == "twoCurrentPhysicalReads", "normal product current layout unconfirmed")
+        rows = layout["windows"]
+        require(len(rows) == 3 and {(*stamp(r), r["number"]) for r in rows} == set(current),
+                "normal product current layout changed identity")
+        for row in rows:
+            key = (*stamp(row), row["number"])
+            require(row["executable"] == current_ids[key][0] and row["home"] == current_home
+                    and len(row["frame"]) == 4 and all(type(v) in (int, float) and math.isfinite(v) and abs(v-b) <= 1
+                        for v,b in zip(row["frame"], current[key][0])), "normal product measured layout changed")
+    else:
+        require(first == current, "unmeasured frame change between phases")
+    by_number = {(pid, number): value for (pid, birth, number), value in current.items()}
+    for sample in full["shutdownReturnReadback"]["observations"]:
+        rows = sample["windows"]
+        require(len(rows) == 3 and {(r["pid"], r["number"]) for r in rows} == set(by_number),
+                "normal product physical return changed identity")
+        for row in rows:
+            frame, home, _ = by_number[(row["pid"], row["number"])]
+            require(all(row.get(k) is True for k in ("frameRequired", "framePreserved", "homeRequired", "visibilityMatched", "onScreen"))
+                    and row["home"] == row["space"] == home and len(row["frame"]) == 4
+                    and all(type(v) in (int, float) and math.isfinite(v) and abs(v-b) <= 1 for v,b in zip(row["frame"], frame)),
+                    "normal product physical return disagrees with the next phase")
+    return first
+
+
 def verify_lifecycle(facts, root, paths, package, verify_worker):
     def raw(fact):
         return json.loads((root / facts[fact]["raw"]).read_bytes())
@@ -217,6 +297,7 @@ def verify_lifecycle(facts, root, paths, package, verify_worker):
     require(terminal["confirmed"] is True and terminal["errors"] == [] and len(terminal["workers"]) == 1, "crash terminal unavailable")
     original = terminal["workers"][0]
     inventory, windows = check_readback(after, nonce, original, "home")
+    initial_windows = phase_window_baselines(full, crash, inventory, windows)
     original_lifecycle = verify_worker_archive(original, paths, root, package, verify_worker, nonce=nonce, phase="hostCrash", windows=windows)
     ledger = json.loads(archived_path(root, paths, "ledger-before-crash.json", retained["ledgerSHA256"]).read_bytes())
     require(ledger["owner"] == original_lifecycle["owner"] and isinstance(ledger["owned"], list) and ledger["owned"],
@@ -257,7 +338,7 @@ def verify_lifecycle(facts, root, paths, package, verify_worker):
                 and all(wal.get(k) in (None, []) for k in ("activeScopes", "releases")), "unreturned WAL or active scope")
         for worker, read in zip(workers, reads):
             verify_worker_archive(worker, paths, root, package, verify_worker, nonce=nonce,
-                                  phase="restartLifecycle" if exited else "product", windows=windows)
+                                  phase="restartLifecycle" if exited else "product", windows=windows if exited else initial_windows)
             require(uuid.UUID(worker["bootID"]) == boot and stamp(worker, "hostPID", "hostBirth") == host
                     and worker in proof["workers"]
                     and all(authority["files"][Path(worker[field]).name]["sha256"] == worker[digest]
