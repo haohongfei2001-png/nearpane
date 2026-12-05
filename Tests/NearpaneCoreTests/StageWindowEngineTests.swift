@@ -489,6 +489,43 @@ import Testing
         #expect(session.isFrozen && fixture.effects.isEmpty)
     }
 
+    @Test(arguments: ["beforeScope", "afterDrain", "duringRead", "unchanged"])
+    func supersededIdleReadDrainsBeforeYieldingToAFreshForegroundProof(_ boundary: String) async throws {
+        let (fixture, session) = try await warmFixture()
+        let originalOwner = session.owner, sequence = fixture.sequence, health = fixture.healthCalls
+        fixture.metadataEnabled = true
+        var current = boundary != "beforeScope", caught: StageSwitchError?
+        if boundary == "afterDrain" { fixture.afterMetadataBegin = { current = false } }
+        if boundary == "duringRead" { fixture.duringRead = { await Task.yield(); current = false } }
+        do { _ = try await session.read(fixture.scope, current: { current }) }
+        catch { caught = error as? StageSwitchError }
+        // The protocol's opaque adapter finishes an already-started read before
+        // rejecting its result; that real sequence is not rolled back.
+        let reads: UInt64 = boundary == "duringRead" || boundary == "unchanged" ? 1 : 0
+        #expect(caught == (boundary == "unchanged" ? nil : .interrupted))
+        #expect(fixture.sequence == sequence + reads && fixture.healthCalls == health)
+        #expect(fixture.metadataActive.isEmpty && !session.isFrozen && !session.backendFailed)
+        #expect(session.owner == originalOwner && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+        #expect(fixture.metadataEvents.map(\.phase) == (boundary == "beforeScope" ? [] :
+            (reads == 0 ? ["begin", "end"] : ["begin", "read", "end"])))
+
+        fixture.afterMetadataBegin = nil; fixture.duringRead = nil
+        let next = try #require(try await session.prepareWarmSelection(fixture.scope))
+        #expect(next.sample.sequence == sequence + reads + 1 && fixture.healthCalls == health + 1)
+        #expect(fixture.metadataActive.isEmpty && session.owner == originalOwner)
+    }
+
+    @Test func aSupersededIdleReadStillReportsItsActualPhysicalFailure() async throws {
+        let (fixture, session) = try await warmFixture()
+        fixture.metadataEnabled = true
+        var current = true
+        fixture.duringRead = { current = false; throw StageSwitchError.ownership }
+        await #expect(throws: StageSwitchError.ownership) {
+            try await session.read(fixture.scope, current: { current })
+        }
+        #expect(fixture.metadataActive.isEmpty && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+    }
+
     @Test func warmSelectionRechecksInputAndPermissionAfterHealthAndRead() async throws {
         for duringHealth in [true, false] {
             let (fixture, session) = try await warmFixture()

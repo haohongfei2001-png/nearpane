@@ -32,6 +32,8 @@ public struct StageMetadataReadScope: Hashable, Sendable {
                          currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext?
     func read(_ scope: StageGroupScope, owner: StageEngineOwner) async throws -> StageWindowSample
     func read(_ scope: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?) async throws -> StageWindowSample
+    func read(_ scope: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?,
+              current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample
     func readPreparingHeldSelection(_ scope: StageGroupScope, owner: StageEngineOwner,
                                     current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample
     func readPreparingCoordinatedDispatch(_ scope: StageGroupScope, owner: StageEngineOwner,
@@ -110,6 +112,13 @@ public extension StageEngineWindowWitness {
                          currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext? { nil }
     func read(_ scope: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?) async throws -> StageWindowSample {
         try await read(scope, owner: owner)
+    }
+    func read(_ scope: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?,
+              current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
+        guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+        let sample = try await read(scope, owner: owner, within: metadata)
+        guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+        return sample
     }
     func readPreparingHeldSelection(_ scope: StageGroupScope, owner: StageEngineOwner,
                                     current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
@@ -542,6 +551,16 @@ package struct PreparedStageActivation {
         try await read(scope, within: nil)
     }
 
+    /// A superseded idle reader still drains its already-admitted metadata
+    /// producer, but starts no further proof. The foreground choice reads anew.
+    package func read(_ scope: StageGroupScope, current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
+        guard !Task.isCancelled, !closed, !frozen, current() else { throw StageSwitchError.interrupted }
+        return try await withMetadataReadScope(purpose: .witness) { metadata in
+            guard !Task.isCancelled, !self.closed, !self.frozen, current() else { throw StageSwitchError.interrupted }
+            return try await self.read(scope, within: metadata, current: current)
+        }
+    }
+
     public func automaticLayout(for windows: [NativeSpaceWindow], in scope: StageGroupScope,
                                 currentWorkArea: SurfaceRect) throws -> StageGroupLayoutContext? {
         guard !closed, !frozen, owner.backend == .spaces, witness.permits(owner, restoring: false) else {
@@ -562,13 +581,17 @@ package struct PreparedStageActivation {
 
     func read(_ scope: StageGroupScope, within metadata: StageMetadataReadScope?,
               heldPreparationCurrent: (@MainActor () -> Bool)? = nil,
-              coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
+              coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil,
+              current: (@MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
         preparedDispatch = nil
         preparedActivation = nil
         defer { preparedDispatch = nil; preparedActivation = nil }
         guard !closed else { throw StageSwitchError.unavailable }
         let sample: StageWindowSample
-        if let coordinatedOpening {
+        if let current {
+            guard heldPreparationCurrent == nil, coordinatedOpening == nil else { throw StageSwitchError.interrupted }
+            sample = try await witness.read(scope, owner: owner, within: metadata, current: current)
+        } else if let coordinatedOpening {
             guard heldPreparationCurrent == nil, let metadata else { throw StageSwitchError.interrupted }
             sample = try await witness.readPreparingCoordinatedDispatch(scope, owner: owner,
                 baseline: coordinatedOpening.baseline, within: metadata, current: coordinatedOpening.current)
@@ -576,6 +599,7 @@ package struct PreparedStageActivation {
             guard metadata == nil else { throw StageSwitchError.interrupted }
             sample = try await witness.readPreparingHeldSelection(scope, owner: owner, current: heldPreparationCurrent)
         } else { sample = try await witness.read(scope, owner: owner, within: metadata) }
+        guard current?() != false else { throw StageSwitchError.interrupted }
         let area = sample.workArea
         guard sample.scope == scope, sample.generation == owner.generation, (sample.nativeID ?? 0) > 0, area.width > 0, area.height > 0,
               [area.x,area.y,area.width,area.height].allSatisfy(\.isFinite),

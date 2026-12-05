@@ -1984,6 +1984,11 @@ import NearpaneOrdinaryWindowRuntime
         try await read(requested, owner: owner, candidate: nil, within: metadata)
     }
 
+    func read(_ requested: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?,
+              current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
+        try await read(requested, owner: owner, candidate: nil, within: metadata, current: current)
+    }
+
     private func minimizationProofIsCurrent(_ proof: MinimizationReadProof) -> Bool {
         minimizationProof === proof && !Task.isCancelled && topology == proof.acceptedFingerprint &&
             bindings == proof.bindings && claims == proof.claims && Set(leases.keys) == proof.leases &&
@@ -2190,7 +2195,9 @@ import NearpaneOrdinaryWindowRuntime
                       within supplied: StageMetadataReadScope? = nil,
                       heldPreparationCurrent: (@MainActor () -> Bool)? = nil,
                       coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil,
-                      transition: MinimizationReadProof? = nil) async throws -> StageWindowSample {
+                      transition: MinimizationReadProof? = nil,
+                      current: (@MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
+        guard current?() != false else { throw StageSwitchError.interrupted }
         selectionContinuation = nil; departureObservation = nil
         // An attempt consumes the offer even if acquiring its read scope fails.
         let preparedDirectory = initialDirectory
@@ -2217,9 +2224,10 @@ import NearpaneOrdinaryWindowRuntime
         defer { if supplied == nil, let metadata { endMetadataReadScope(metadata) } }
         return try await withTaskCancellationHandler {
             try await Self.readWithFullDirectoryFallback { allowingBoundDirectory, fallbackMS in
+                guard current?() != false else { throw StageSwitchError.interrupted }
                 return try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
                     within: metadata, heldPreparationCurrent: heldPreparationCurrent,
-                    coordinatedOpening: coordinatedOpening, transition: transition,
+                    coordinatedOpening: coordinatedOpening, transition: transition, current: current,
                     initialDirectory: allowingBoundDirectory ? preparedDirectory : nil,
                     allowingBoundDirectory: allowingBoundDirectory, fallbackMS: fallbackMS)
             } invalidating: { discardDirectoryBoundary() }
@@ -2234,8 +2242,10 @@ import NearpaneOrdinaryWindowRuntime
                               heldPreparationCurrent: (@MainActor () -> Bool)?,
                               coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)?,
                               transition: MinimizationReadProof?,
+                              current: (@MainActor () -> Bool)?,
                               initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?,
                               allowingBoundDirectory: Bool, fallbackMS: Double) async throws -> StageWindowSample {
+        guard current?() != false else { throw StageSwitchError.interrupted }
         let readStarted = ProcessInfo.processInfo.systemUptime
         let presentationInput = NativeSelectionPermit.inputCounters()
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
@@ -2471,7 +2481,8 @@ import NearpaneOrdinaryWindowRuntime
             guard let boundState, let metadata, boundRequest != nil,
                   directoryReadState(owner: owner, within: metadata, requiringPostWrite: false) == boundState,
                   pendingDeparture?.target == departingTarget, pendingDeparture?.after == departingSequence,
-                  heldPreparationCurrent?() != false, coordinatedOpening?.current() != false else { return false }
+                  heldPreparationCurrent?() != false, coordinatedOpening?.current() != false,
+                  current?() != false else { return false }
             return true
         }
         let openingRead: DesktopSnapshot?
@@ -2489,6 +2500,7 @@ import NearpaneOrdinaryWindowRuntime
                 await feed.readAfterAction(staging: staging, within: metadata)
             } onCancel: { cancellation.cancel() }
         } else { openingRead = await feed.readAfterAction(within: metadata) }
+        guard current?() != false else { throw StageSwitchError.interrupted }
         guard var first = openingRead else { throw StageSwitchError.unavailable }
         if boundRequest != nil && !boundContextCurrent() { try requireFullDirectory() }
         if let pending = idleCatalogUnavailable(first) {
@@ -2510,6 +2522,7 @@ import NearpaneOrdinaryWindowRuntime
                 return value
             }
             guard checked(!Task.isCancelled, "cancelled"), checked(metadata.map(feed.hasMetadataReadScope) != false, "metadata-scope"),
+                  checked(current?() != false, "read-intent"),
                   checked(transition.map(minimizationProofIsCurrent) != false, "minimization-transition"),
                   checked(bindings == expectedBindings, "bindings"),
                   checked(claims == expectedClaims, "claims"), checked(Set(leases.keys) == expectedLeases, "leases"),
@@ -2836,6 +2849,7 @@ import NearpaneOrdinaryWindowRuntime
             else { try requireFullDirectory() }
             boundClosing = fresh; closingRead = fresh.snapshot
         } else { closingRead = await feed.readAfterAction(within: metadata) }
+        guard current?() != false else { throw StageSwitchError.interrupted }
         guard let last = closingRead else { throw StageSwitchError.interrupted }
         if boundRequest != nil && !boundContextCurrent() { try requireFullDirectory() }
         // A closing directory miss cannot conceal a physical change. The only
@@ -2900,6 +2914,7 @@ import NearpaneOrdinaryWindowRuntime
                 foreign = try Self.foreignFocus(focus, outside: scope, first: first, last: last) { try access.currentSurface($0, home: $1) }
             }
         }
+        guard current?() != false else { throw StageSwitchError.interrupted }
         sequence += 1
         let stacking = last.windows.sorted { ($0.metadata?.frontToBack ?? .max) < ($1.metadata?.frontToBack ?? .max) }
             .compactMap(DesktopWindowKey.init).map { NativeSpaceWindow(pid: $0.pid, birth: $0.birth, number: $0.number) }

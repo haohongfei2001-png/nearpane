@@ -2296,15 +2296,16 @@ import NearpaneOrdinaryWindowRuntime
                                 witness: witness, verifying: true)
                     }
                     beganOrdinaryRead = true
-                    guard let sample = try await Self.readIdleGroup(scope: scope,
-                        current: {
-                            if navigation.idleGeneration != idle || navigation.ownershipEpoch != navigationEpoch {
-                                idleReadSuperseded = true
-                            }
-                            return self.isVerifyingIdleGroup
-                        },
+                    @MainActor func idleReadCurrent() -> Bool {
+                        if navigation.idleGeneration != idle || navigation.ownershipEpoch != navigationEpoch {
+                            idleReadSuperseded = true
+                        }
+                        return self.isVerifyingIdleGroup
+                    }
+                    guard let sample = try await Self.readIdleGroup(scope: scope, current: idleReadCurrent,
                         retains: { self.retainsIdleOwnerDuringIncompleteCatalog($0) },
-                        readDirectory: { await feed.readAfterAction() }, read: { try await session.read(scope) }) else { return }
+                        readDirectory: { await feed.readAfterAction() },
+                        read: { try await session.read(scope, current: idleReadCurrent) }) else { return }
                     guard engine.coordinator.observesActiveGroup(sample, owner: session.owner, mayManage: session.mayManage,
                         requiringActiveFocus: !(wallpaperReturnedWithoutFocus && sample.focus == nil)) else {
                         throw StageSwitchError.ownership
