@@ -10,7 +10,11 @@ assert(['HOLD', 'READY_FOR_PUBLIC_READBACK', 'GO'].includes(manifest.status));
 const repository = 'https://github.com/haohongfei2001-png/nearpane';
 // These immutable, previously published products remain available while a new
 // release is on HOLD. They must never substitute for the current download CTA.
-const historicalReleases = [{ version: '0.0.1', build: 105 }, { version: '0.0.0', build: 101 }];
+const historicalReleases = [
+  { version: '0.0.2', build: 107 },
+  { version: '0.0.1', build: 105 },
+  { version: '0.0.0', build: 101 }
+];
 
 async function assertRelease(page, expected) {
   const ctas = await page.$$eval('a[data-download-link]', links => links.map(link => ({
