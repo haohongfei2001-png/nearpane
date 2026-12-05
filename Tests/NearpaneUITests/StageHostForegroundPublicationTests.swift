@@ -162,7 +162,7 @@ import Testing
 @MainActor struct StageHostForegroundPublicationTests {
     @Test(.timeLimit(.minutes(1)), arguments: ["same", "partial", "producer", "pending", "failedProducer",
         "intent", "feedEpoch", "jobEnded", "session", "age", "scopeEnded", "recovery", "cancel"])
-    func aColdPreparedDirectoryIsConsumedOnceOnlyByItsUnchangedForegroundChoice(_ change: String) async throws {
+    func aPreparedDirectoryIsConsumedOnceOnlyByItsUnchangedForegroundChoice(_ change: String) async throws {
         let race = ForegroundPublicationRace()
         let metadata = StageMetadataReadScope(purpose: change == "recovery" ? .restoreShow : .witness)
         defer { race.feed.endMetadataReadScope(metadata); race.close() }

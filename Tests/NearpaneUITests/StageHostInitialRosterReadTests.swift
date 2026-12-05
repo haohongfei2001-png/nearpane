@@ -57,6 +57,40 @@ import Testing
         #expect(accepted == (change == "same"))
     }
 
+    @Test(arguments: ["same", "sequence", "generation", "scope", "home", "workArea", "lifetime",
+        "missingBinding", "extraBinding", "reusedPID", "session", "topology", "incomplete"])
+    func anOwnedPreparedDirectoryKeepsEveryOriginalBindingAndTheSameHome(_ change: String) throws {
+        let value = fixture.snapshot([fixture.window(53)], complete: change != "incomplete", accessibility: .partial)
+        let generation = UUID(), visible = NativeSpaceWindow(pid: 614, birth: 3400, number: 53)
+        let hidden = NativeSpaceWindow(pid: 614, birth: 3400, number: 55), firstLife = UUID(), secondLife = UUID()
+        var lifetimes = [visible: firstLife, hidden: secondLife]
+        var area = try #require(value.displays.first?.usable)
+        switch change {
+        case "workArea": area.width -= 1
+        case "lifetime": lifetimes[visible] = UUID()
+        case "missingBinding": lifetimes[hidden] = nil
+        case "extraBinding": lifetimes[.init(pid: 614, birth: 3400, number: 56)] = UUID()
+        case "reusedPID":
+            lifetimes[visible] = nil
+            lifetimes[.init(pid: visible.pid, birth: visible.birth + 1, number: visible.number)] = firstLife
+        default: break
+        }
+        let baseline = StageWindowSample(
+            scope: change == "scope" ? .init(display: scope.display, nativeSpace: UUID()) : scope,
+            generation: change == "generation" ? UUID() : generation, sequence: change == "sequence" ? 0 : 7,
+            workArea: area, windows: [
+                visible: .init(window: visible, lifetime: firstLife, frame: fixture.rect, visibility: .visible),
+                hidden: .init(window: hidden, lifetime: secondLife, frame: fixture.rect, visibility: .stageSpace, hiddenSpaceID: 80)
+            ], focus: visible, nativeID: change == "home" ? 5 : 4)
+        // A held original need not be an ordinary directory row. Its new AX/CG
+        // and forward/reverse membership reads still belong to the Witness.
+        let accepted = StageWindowEngineWitness.acceptsPreparedOwnedDirectory(value, display: fixture.display,
+            scope: scope, session: change == "session" ? UUID() : value.sessionID,
+            topology: change == "topology" ? "changed" : value.topologyFingerprint,
+            generation: generation, baseline: baseline, lifetimes: lifetimes)
+        #expect(accepted == (change == "same"))
+    }
+
     private func opening(_ first: DesktopSnapshot,
                          state: @MainActor () -> StageWindowEngineWitness.InitialReadState = { .init() },
                          current: @MainActor () -> Bool = { true },

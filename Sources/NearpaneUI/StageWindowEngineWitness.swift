@@ -248,6 +248,41 @@ import NearpaneOrdinaryWindowRuntime
     func matches(_ scope: StageGroupScope) -> Bool { self.scope == scope }
     func state(of id: NativeSpaceWindow) -> StageWindowState? { lastStates[id] }
 
+    /// A visible group's selection has already obtained a complete current
+    /// directory. An existing owner can consume it once as its next opening;
+    /// no physical observation, binding or write authority is carried forward.
+    func prepareOwnedSelectionDirectory(_ snapshot: DesktopSnapshot, owner: StageEngineOwner,
+                                        current: @escaping @MainActor () -> Bool) {
+        // A newly configured Witness still owns its separate cold offer.
+        guard self.owner == .spaces, sequence > 0 else { return }
+        initialDirectory = nil
+        guard let feed, owner.backend == .spaces, owner.generation == generation,
+              activeDirectoryReads == 0, metadataScopes.isEmpty, releaseInput == nil, minimizationProof == nil,
+              let previous = lastSnapshot, let baseline = lastSample, let originalHome = home,
+              originalHome.record == String(baseline.nativeID ?? 0), originalHome.uuid == scope.nativeSpace,
+              originalHome.display == display,
+              baseline.sequence == sequence, baseline.windows == lastStates,
+              enrolledTopology == snapshot.scopes, snapshot.displays == acceptedDisplays,
+              snapshot.separateSpaces == acceptedSeparateSpaces,
+              Self.acceptsPreparedOwnedDirectory(snapshot, display: display, scope: scope, session: session,
+                  topology: topology, generation: generation, baseline: baseline,
+                  lifetimes: bindings.mapValues(\.lifetime)) else { return }
+        let originals = bindings, held = claims, leased = leases.mapValues { ObjectIdentifier($0) }
+        let input = NativeSelectionPermit.inputCounters()
+        initialDirectory = feed.prepareInitialDirectory(snapshot) { [weak self] in
+            guard let self else { return false }
+            return !Task.isCancelled && self.owner == .spaces && owner.generation == self.generation &&
+                self.sequence == baseline.sequence && self.lastSample?.sequence == baseline.sequence &&
+                self.lastSnapshot == previous && self.lastStates == baseline.windows &&
+                self.bindings == originals && self.claims == held && self.leases.mapValues({ ObjectIdentifier($0) }) == leased &&
+                self.home == originalHome && self.enrolledTopology == snapshot.scopes &&
+                self.topology == snapshot.topologyFingerprint && self.acceptedDisplays == snapshot.displays &&
+                self.acceptedSeparateSpaces == snapshot.separateSpaces &&
+                self.releaseInput == nil && self.minimizationProof == nil &&
+                NativeSelectionPermit.inputCounters() == input && current()
+        }
+    }
+
     static func minimizationBaselineHasVisibleTarget(_ sample: StageWindowSample, intent: StageWindowMinimization) -> Bool {
         intent.source.usesIdleBaseline && visibleMinimizationTarget(sample, window: intent.window, lifetime: intent.lifetime)
     }
@@ -619,6 +654,18 @@ import NearpaneOrdinaryWindowRuntime
                                                 session: UUID, topology: String, state: InitialReadState) -> Bool {
         state.allowsRetry && homeCatalog(snapshot, display: display, space: scope.nativeSpace,
                                         session: session, topology: topology) != nil
+    }
+
+    static func acceptsPreparedOwnedDirectory(_ snapshot: DesktopSnapshot, display: String, scope: StageGroupScope,
+                                              session: UUID, topology: String, generation: UUID,
+                                              baseline: StageWindowSample, lifetimes: [NativeSpaceWindow: UUID]) -> Bool {
+        guard baseline.sequence > 0, baseline.generation == generation, baseline.scope == scope,
+              !lifetimes.isEmpty, Set(lifetimes.keys) == Set(baseline.windows.keys),
+              baseline.windows.allSatisfy({ lifetimes[$0.key] == $0.value.lifetime && $0.key == $0.value.window }),
+              let catalog = homeCatalog(snapshot, display: display, space: scope.nativeSpace,
+                  session: session, topology: topology), UInt64(catalog.current.id) == baseline.nativeID,
+              catalog.display.usable == baseline.workArea else { return false }
+        return true
     }
 
     struct InitialOpeningCandidate {
@@ -1787,6 +1834,16 @@ import NearpaneOrdinaryWindowRuntime
                state: .init(sequence: sequence, bindings: bindings.count, claims: claims.count,
                             enrolled: self.owner != nil || home != nil || enrolledTopology != nil,
                             specialized: releaseInput != nil)) {
+            preparedOpening = offered
+        } else if !initialAttempt, activeDirectoryReads == 1, owner.backend == .spaces, self.owner == .spaces,
+                  candidate == nil, measured == nil, transition == nil, minimizationProof == nil,
+                  heldPreparationCurrent == nil, coordinatedOpening == nil, releaseInput == nil,
+                  let metadata, metadata.purpose == .witness, metadataScopes[metadata] == owner,
+                  let baseline = lastSample, baseline.sequence == sequence, baseline.windows == lastStates,
+                  let offered = initialDirectory?(metadata),
+                  Self.acceptsPreparedOwnedDirectory(offered, display: display, scope: scope, session: session,
+                      topology: topology, generation: generation, baseline: baseline,
+                      lifetimes: bindings.mapValues(\.lifetime)) {
             preparedOpening = offered
         } else { preparedOpening = nil }
         let openingRead: DesktopSnapshot?

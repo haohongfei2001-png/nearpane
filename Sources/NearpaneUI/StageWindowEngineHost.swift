@@ -1657,6 +1657,9 @@ import NearpaneOrdinaryWindowRuntime
             witness?.preparePictures(leavingFor:group)
             defer { witness?.endPicturePreparation() }
             let activatedSession = engine.session
+            if let activatedSession {
+                witness?.prepareOwnedSelectionDirectory(raw, owner: activatedSession.owner, current: permitted)
+            }
             let navigation = NativeSidebarNavigation.shared
             let request = navigation.generation
             try await engine.activate(group, member: selection == .member ? saved.id : nil, in: scope, consent: true,

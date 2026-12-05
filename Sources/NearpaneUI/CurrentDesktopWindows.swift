@@ -801,9 +801,9 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     @ObservationIgnored private var directoryBoundary: ClosingDirectory?
     @ObservationIgnored var directoryBoundaryClock: (@MainActor () -> TimeInterval)?
 
-    /// The completed cold preparation can supply the first Witness directory,
+    /// The completed selection preparation can supply the first Witness directory,
     /// once, in the same foreground choice. This retains no physical observation
-    /// or write permission; that new Witness still binds and reads every target
+    /// or write permission; that Witness still binds or reads every target
     /// and obtains a fresh closing directory. An intervening producer, action or
     /// reservation revocation simply sends the caller down its fresh-read path.
     func prepareInitialDirectory(_ value: DesktopSnapshot, current: @escaping @MainActor () -> Bool)
