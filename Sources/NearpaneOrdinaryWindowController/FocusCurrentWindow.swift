@@ -186,7 +186,9 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
         }
         phase = "main-window-wait"
         let mainIsTarget = waitFor(0.35, phase: "main-window") { exact(kAXMainWindowAttribute) }
-        try validate()
+        // A bound forced raise still has a complete post-grant read before
+        // either remaining setter. This checkpoint itself only observes state.
+        try validateFocusAfterActivation(scope: scope, requireRaise: requireRaise) { try validate() }
         // Admission binds this window. A sibling on a different Space neither authorizes
         // the selected window nor prevents selecting it after its desktop is current.
         try require(mainIsTarget && exact(kAXMainWindowAttribute) &&

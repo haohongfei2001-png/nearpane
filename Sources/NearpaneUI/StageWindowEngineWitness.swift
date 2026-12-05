@@ -286,7 +286,22 @@ import NearpaneOrdinaryWindowRuntime
               focus == (settling && command.action == .focus ? command.before.window : value.focus)
         else { throw StageSwitchError.interrupted }
         let actual = try await binding.monitor.observationAsync(home: home)
-        guard continuationIsCurrent(value, settling: settling), actual.id.pid == expected.window.pid,
+        return try finishSelectionPrimitive(actual, command: command, in: value,
+            expected: expected, focus: focus, settling: settling)
+    }
+
+    /// Consumes a real original-window observation once. A focus writer already
+    /// owns this final read; visibility commands obtain it after their terminal
+    /// worker reply. Neither route constructs a whole-group sample.
+    private func finishSelectionPrimitive(_ actual: StageWindowPhysicalObservation, command: StageWindowCommand,
+        in value: SelectionContinuation, expected: StageWindowState, focus: NativeSpaceWindow?, settling: Bool) throws -> StageWindowPhysicalObservation {
+        guard continuationIsCurrent(value, settling: settling), command.scope == scope, command.generation == generation,
+              command.nativeID == value.baseline.nativeID, !command.restoring,
+              value.states[command.before.window] == command.before, mayManage(command.before),
+              expected.window == command.before.window, expected.lifetime == command.before.lifetime,
+              settling ? (value.pending == command && value.written) : (value.pending == nil && expected == command.before),
+              focus == (settling && command.action == .focus ? command.before.window : value.focus),
+              actual.id.pid == expected.window.pid,
               actual.id.launch == expected.window.birth, actual.id.number == expected.window.number,
               Self.continuationFrameMatches(actual.frame, expected: expected.frame, command: command, settling: settling),
               actual.focus == focus, !actual.minimized,
@@ -312,16 +327,20 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func focusSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
-        expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws {
+        expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws -> StageWindowPhysicalObservation {
         guard let value = selectionContinuation, value.token == token, value.owner == owner,
               value.pending == command, value.written, value.states[command.before.window] == command.before,
               command.action == .focus, continuationIsCurrent(value, settling: false), value.focus == expectedFocus else {
             throw StageSwitchError.interrupted
         }
         let (binding, focusScope) = try ordinaryReceiver(command, continuedState: command.before)
-        try binding.monitor.perform(command, scope: focusScope, expectedFocus: expectedFocus, current: {
+        let actual = try binding.monitor.perform(command, scope: focusScope, expectedFocus: expectedFocus, current: {
             valid() && self.continuationIsCurrent(value, settling: false, readEnvironment: false)
         })
+        // Sealing this completed write grants no next write. A newer choice or
+        // input is handled by the coordinator's existing prefix settlement.
+        return try finishSelectionPrimitive(actual, command: command, in: value,
+            expected: command.before, focus: command.before.window, settling: true)
     }
 
     func armOrdinaryDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
@@ -2031,6 +2050,9 @@ import NearpaneOrdinaryWindowRuntime
     func endMetadataReadScope(_ metadata: StageMetadataReadScope) {
         guard let owner = metadataScopes[metadata] else { return }
         let boundary = closingDirectory
+        // A closing retained by a read-only settlement pair belongs only to
+        // this reservation. Crossing into another scope still requires the
+        // original write's postWriteScope below.
         let handingOff = boundary?.state.metadata == metadata &&
             boundary?.prepareHandoff(matching: directoryReadState(owner: owner, within: metadata, activeReads: 0,
                 requiringPostWrite: metadata.purpose != .witness)) == true
@@ -2105,6 +2127,13 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
 
+    static func permitsSameScopeOpening(_ boundary: ClosingDirectory?, state: DirectoryReadState?) -> Bool {
+        guard let boundary, let state, !boundary.awaitingNextScope, boundary.inheritedMetadata == nil,
+              state.metadata.purpose == .hide || state.metadata.purpose == .show,
+              boundary.state == state else { return false }
+        return true
+    }
+
     private func read(_ requested: StageGroupScope, owner: StageEngineOwner,
                       candidate: (NativeSpaceWindow, Binding)?, measured: (NativeSpaceWindow, SurfaceRect)? = nil,
                       within supplied: StageMetadataReadScope? = nil,
@@ -2121,7 +2150,11 @@ import NearpaneOrdinaryWindowRuntime
             supplied.map { closingDirectory?.canOpenCoordinatedRead(opening.baseline, within: $0,
                 current: opening.current()) == true } == true
         } == true
-        if supplied == nil || (supplied != postWriteScope?.metadata && !receivingBoundary) || candidate != nil || measured != nil ||
+        let sameScopeBoundary = supplied.map {
+            Self.permitsSameScopeOpening(closingDirectory, state: directoryReadState(owner: owner,
+                within: $0, activeReads: 0, requiringPostWrite: false))
+        } == true
+        if supplied == nil || (supplied != postWriteScope?.metadata && !receivingBoundary && !sameScopeBoundary) || candidate != nil || measured != nil ||
             transition != nil || heldPreparationCurrent != nil || (coordinatedOpening != nil && !receivingCoordinatedBoundary) {
             discardDirectoryBoundary()
         }
@@ -2172,8 +2205,10 @@ import NearpaneOrdinaryWindowRuntime
             heldPreparationCurrent == nil && (coordinatedOpening == nil || coordinatedBoundary) && releaseInput == nil
         let sharedOpening: DesktopSnapshot?
         if allowsBoundary, let boundary, let metadata, let feed {
+            let sameScopeBoundary = Self.permitsSameScopeOpening(boundary,
+                state: directoryReadState(owner: owner, within: metadata, requiringPostWrite: false))
             sharedOpening = boundary.take(matching: directoryReadState(owner: owner, within: metadata,
-                requiringPostWrite: boundary.inheritedMetadata != metadata), from: feed)
+                requiringPostWrite: !sameScopeBoundary && boundary.inheritedMetadata != metadata), from: feed)
         } else {
             feed?.discardClosingDirectory()
             sharedOpening = nil
@@ -2855,8 +2890,14 @@ import NearpaneOrdinaryWindowRuntime
         let selectionClosing = !initialAttempt && candidate == nil && measured == nil && transition == nil &&
             coordinatedOpening == nil && releaseInput == nil && metadata?.purpose == .witness &&
             heldPreparationCurrent?() != false
+        // Continuation settlement opens a fresh read-only visibility scope.
+        // Its first complete D1-P1-D2 can supply D2 to the adjacent P2-D3 in
+        // that same scope, without borrowing the earlier HIDE's write permit.
+        let readOnlyClosing = allowsBoundary && coordinatedOpening == nil && feed.hasCurrentR4Selection &&
+            metadata.map { ($0.purpose == .hide || $0.purpose == .show) && postWriteScope?.metadata != $0 } == true
         if allowsBoundary || selectionClosing, let metadata,
-           let state = directoryReadState(owner: owner, within: metadata, requiringPostWrite: !selectionClosing),
+           let state = directoryReadState(owner: owner, within: metadata,
+                requiringPostWrite: !selectionClosing && !readOnlyClosing),
            let token = feed.retainClosingDirectory(last, within: metadata, boundRead: boundClosing) {
             closingDirectory = .init(token: token, state: state)
         }

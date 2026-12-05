@@ -127,12 +127,18 @@ struct TargetedCurrentFocusTests {
     @Test func aBoundForcedRaiseReadsAfterItsFreshGrantRatherThanBeforeIt() throws {
         var events = [String]()
         try validateFocusAfterActivation(scope: scope, requireRaise: true) { events.append("earlyRead") }
+        events.append("mainWindow")
+        try CurrentFocusScope.authorizeStep(input: { [0, 0, 0, 0, 0] },
+            permit: { events.append("activationGrant") }, revalidate: { events.append("activationRead") })
+        events.append("activate")
+        try validateFocusAfterActivation(scope: scope, requireRaise: true) { events.append("earlyRead") }
         // These stand for the intervening read-only foreground/focus observations.
         events.append("frontAndFocus")
         try CurrentFocusScope.authorizeStep(input: { [0, 0, 0, 0, 0] },
             permit: { events.append("grant") }, revalidate: { events.append("freshRead") })
         events.append("raise")
-        #expect(events == ["frontAndFocus", "grant", "freshRead", "raise"])
+        #expect(events == ["mainWindow", "activationGrant", "activationRead", "activate",
+                           "frontAndFocus", "grant", "freshRead", "raise"])
     }
 
     @Test(arguments: ["ordinary", "ordinaryWithoutRaise", "boundWithoutRaise"])

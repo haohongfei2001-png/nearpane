@@ -656,6 +656,11 @@ import Testing
             var unchanged = state; unchanged.metadata = successor
             #expect(!rejected.receiveHandoff(within: successor, matching: unchanged))
         }
+        // A completed read can open the next physical pass in its unchanged
+        // reservation. It does not turn into an inherited write/preflight
+        // boundary, and every original-state mutation still requires a fresh D1.
+        #expect(StageWindowEngineWitness.permitsSameScopeOpening(boundary, state: current) ==
+            (!betweenPrimitives && change == "same"))
         #expect((boundary.take(matching: current, from: harness.feed) == sample) == (change == "same"))
         #expect(!boundary.canOpenCoordinatedRead(baseline, within: successor ?? metadata, current: true))
         #expect(boundary.take(matching: state, from: harness.feed) == nil)

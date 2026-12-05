@@ -785,11 +785,13 @@ private struct StagePreparedHostWindow: Sendable {
 
     /// Limits are identical for placement and focus. Every AX primitive rechecks the original
     /// intent and actual HID counters immediately before the existing physical verification.
+    @discardableResult
     package func perform(_ command: StageWindowCommand, scope: OrdinaryFocusScope, coordinatedReadback: Bool = false,
                          expectedFocus: NativeSpaceWindow? = nil,
-                         current: @escaping @MainActor () -> Bool) throws {
-        _ = try perform(command, scope: scope, coordinatedReadback: coordinatedReadback, expectedFocus: expectedFocus,
-                        deferringVisibleFocus: false, current: current)
+                         current: @escaping @MainActor () -> Bool) throws -> StageWindowPhysicalObservation {
+        guard let observed = try perform(command, scope: scope, coordinatedReadback: coordinatedReadback, expectedFocus: expectedFocus,
+                                         deferringVisibleFocus: false, current: current) else { throw StageSwitchError.incomplete }
+        return observed
     }
 
     /// A visible-member click can return to ordinary group selection only before
@@ -799,7 +801,7 @@ private struct StagePreparedHostWindow: Sendable {
                                     expectedFocus: NativeSpaceWindow, current: @escaping @MainActor () -> Bool) throws -> Bool {
         guard command.action == .focus else { throw StageSwitchError.ownership }
         return try perform(command, scope: scope, coordinatedReadback: false, expectedFocus: expectedFocus,
-                           deferringVisibleFocus: true, current: current)
+                           deferringVisibleFocus: true, current: current) != nil
     }
 
     static func matchesVisibleFocus(_ observed: StageWindowPhysicalObservation, command: StageWindowCommand,
@@ -810,7 +812,7 @@ private struct StagePreparedHostWindow: Sendable {
 
     private func perform(_ command: StageWindowCommand, scope: OrdinaryFocusScope, coordinatedReadback: Bool,
                          expectedFocus: NativeSpaceWindow?, deferringVisibleFocus: Bool,
-                         current: @escaping @MainActor () -> Bool) throws -> Bool {
+                         current: @escaping @MainActor () -> Bool) throws -> StageWindowPhysicalObservation? {
         guard accessPhase == .idle else { throw StageSwitchError.interrupted }
         accessPhase = .writing
         defer { accessPhase = .idle }
@@ -829,10 +831,10 @@ private struct StagePreparedHostWindow: Sendable {
         do { first = try observation(home: home) }
         catch {
             guard deferringVisibleFocus, !Task.isCancelled, current() else { throw error }
-            return false
+            return nil
         }
         if deferringVisibleFocus,
-           !Self.matchesVisibleFocus(first, command: command, id: id, expectedFocus: expectedFocus) { return false }
+           !Self.matchesVisibleFocus(first, command: command, id: id, expectedFocus: expectedFocus) { return nil }
         if let expectedFocus {
             guard command.action == .focus, first.focus == expectedFocus else { throw StageSwitchError.interrupted }
         }
@@ -889,6 +891,6 @@ private struct StagePreparedHostWindow: Sendable {
         case .place: guard let placedFrame, last.frame == placedFrame else { throw StageSwitchError.incomplete }
         default: throw StageSwitchError.ownership
         }
-        return true
+        return last
     }
 }

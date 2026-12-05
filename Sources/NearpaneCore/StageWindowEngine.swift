@@ -78,7 +78,7 @@ public struct StageMetadataReadScope: Hashable, Sendable {
     func observeSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
         expected: StageWindowState, focus: NativeSpaceWindow?, settling: Bool) async throws -> StageWindowPhysicalObservation
     func focusSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
-        expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws
+        expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws -> StageWindowPhysicalObservation
     func confirmsSystemReturn(_ window: StageWindowReturn) async -> Bool
 }
 
@@ -90,7 +90,9 @@ public extension StageEngineWindowWitness {
         throw StageSwitchError.unavailable
     }
     func focusSelectionPrimitive(_ command: StageWindowCommand, token: UUID, owner: StageEngineOwner,
-        expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws { throw StageSwitchError.unavailable }
+        expectedFocus: NativeSpaceWindow?, valid: @escaping @MainActor () -> Bool) async throws -> StageWindowPhysicalObservation {
+        throw StageSwitchError.unavailable
+    }
     func revalidateVisibilityObservation(_ baseline: StageWindowSample, owner: StageEngineOwner,
         within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) async throws -> [UInt32]? { nil }
     func consumeFocusObservation(_ baseline: StageWindowSample, owner: StageEngineOwner,
@@ -1097,10 +1099,17 @@ package struct PreparedStageActivation {
         else { pre = try await read(c.scope, within: metadata) }
         guard pre.scope == c.scope, pre.generation == c.generation, pre.nativeID == c.nativeID,
               (continuation?.windows ?? pre.windows)[c.before.window] == c.before else { throw StageSwitchError.interrupted }
-        func primitiveResult(_ after: StageWindowState, focus: NativeSpaceWindow?) async throws -> StageEngineDispatchResult {
+        func primitiveResult(_ after: StageWindowState, focus: NativeSpaceWindow?,
+                             completedFocus: StageWindowPhysicalObservation? = nil) async throws -> StageEngineDispatchResult {
             guard let continuation, eligible(settling: true) else { throw StageSwitchError.interrupted }
-            let actual = try await witness.observeSelectionPrimitive(c, token: continuation.token, owner: owner,
-                expected: after, focus: focus, settling: true)
+            let actual: StageWindowPhysicalObservation
+            if let completedFocus {
+                guard c.action == .focus else { throw StageSwitchError.ownership }
+                actual = completedFocus
+            } else {
+                actual = try await witness.observeSelectionPrimitive(c, token: continuation.token, owner: owner,
+                    expected: after, focus: focus, settling: true)
+            }
             guard eligible(settling: true) else { throw StageSwitchError.interrupted }
             let observed = StageWindowState(window: after.window, lifetime: after.lifetime, frame: actual.frame,
                 visibility: after.visibility, hiddenSpaceID: after.hiddenSpaceID)
@@ -1182,8 +1191,9 @@ package struct PreparedStageActivation {
                 }
                 if let continuation {
                     guard c.action == .focus else { throw StageSwitchError.ownership }
-                    try await witness.focusSelectionPrimitive(c, token: continuation.token, owner: owner,
+                    let actual = try await witness.focusSelectionPrimitive(c, token: continuation.token, owner: owner,
                         expectedFocus: continuation.focus, valid: valid)
+                    return try await primitiveResult(c.before, focus: c.before.window, completedFocus: actual)
                 } else {
                     try await witness.ordinary(c, coordinatedReadback: coordinatedReadback,
                         expectedFocus: focusInput == nil ? nil : pre.focus, valid: valid)
@@ -1196,7 +1206,6 @@ package struct PreparedStageActivation {
                 try requireUnsentIntent()
                 throw StageSwitchError.interrupted
             }
-            if continuation != nil { return try await primitiveResult(c.before, focus: c.before.window) }
         case .hide, .show:
             let hiding = c.action == .hide
             if hiding {
