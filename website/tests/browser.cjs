@@ -82,9 +82,10 @@ async function assertRelease(page, expected) {
       assert(await page.$('#notebook'), 'The continuous notebook needs a first-class product section');
       assert.match(await page.$eval('#notebook', el => el.innerText), /一本本子。/);
       assert.match(await page.$eval('#notebook', el => el.innerText), /全文搜索/);
-      assert.equal(await page.$$('.notebook-paper .notebook-day').then(items => items.length), 2,
-        'The notebook presentation must show one continuous paper with natural date separators');
-      assert(await page.$eval('.main-nav a[href="#notebook"]', el => el.textContent.includes('随手记')));
+      assert.equal(await page.$$('.notebook-paper .notebook-day, .notebook-paper .notebook-task, .notebook-paper button, .notebook-paper input').then(items => items.length), 0,
+        'The sidebar notebook shows only writing, with no dates, tasks or search controls');
+      assert.match(await page.$eval('.notebook-copy', el => el.innerText), /全文搜索.*仓库/);
+      assert(await page.$eval('.main-nav a[href="#notebook"]', el => el.textContent.includes('记事本')));
       await assertRelease(page, manifest);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const heroSpaces = await page.evaluate(() => document.querySelectorAll('.space-row').length);
