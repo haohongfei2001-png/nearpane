@@ -65,6 +65,7 @@ import Testing
     var loseHideTransportAfterAdmission: Bool?
     var afterPrepare: ((StageWindowCommand) -> Void)?
     var beforeWrite: ((StageWindowCommand) -> Void)?
+    var beforeOrdinaryWrite: ((StageWindowCommand) throws -> Void)?
     var onPrimitiveHealth: ((StageWindowCommand) -> Void)?
     var beforeHealth: (() -> Void)?
     var duringHealth: (@MainActor () async throws -> Void)?
@@ -175,6 +176,7 @@ import Testing
     }
     func ordinary(_ c: StageWindowCommand, valid: @escaping @MainActor () -> Bool) throws {
         guard valid() else { throw StageSwitchError.interrupted }
+        try beforeOrdinaryWrite?(c)
         ordinaryEffects.append(c.action)
         ordinaryCommands.append(c)
         switch c.action {
@@ -1634,6 +1636,100 @@ import Testing
         try await controller.release()
         let returned = try readJournal(profile)
         #expect(!controller.coordinator.requiresRecovery && returned.owned.isEmpty && returned.pending == nil)
+    }
+
+    @Test func aNewerChoiceDuringAnUnwrittenPlacementKeepsTheOwnerAndReachesItsGroup() async throws {
+        let (profile, store, _, fixture, groups) = try setup()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        fixture.automaticLayoutArea = fixture.displayArea
+        fixture.metadataEnabled = true
+        fixture.focus = groups[0].members[0].windowHint
+        let controller = try await spacesController(profile, store, fixture)
+        let session = try #require(controller.session)
+        let owner = session.owner
+        var queued = false, settlementSequences = [UInt64](), observed: StageWindowCommand?
+        fixture.beforeOrdinaryWrite = { command in
+            guard case .place = command.action else { return }
+            // A real next click can arrive while the original writer pumps its
+            // read-only preflight. No primitive has entered in this case.
+            observed = command; queued = true
+            throw UnsubmittedStageOrdinaryCommand(owner: owner, command: command)
+        }
+        fixture.beforeRead = { [unowned fixture] in
+            if queued { settlementSequences.append(fixture.sequence + 1) }
+        }
+        await #expect(throws: StageSwitchError.superseded) {
+            try await controller.activate(groups[0].id, member: nil, in: fixture.scope, consent: true,
+                                          current: { !queued }, newerChoice: { queued })
+        }
+        let unwritten = try #require(observed)
+        let journal = try readJournal(profile)
+        #expect(unwritten.action == .place(fixture.displayArea) && fixture.ordinaryEffects.isEmpty)
+        #expect(settlementSequences.count == 4 && Set(settlementSequences).count == 4)
+        #expect(settlementSequences == settlementSequences.sorted())
+        #expect(journal.pending == nil && journal.owned.count == 2 && !controller.coordinator.requiresRecovery)
+        #expect(controller.session === session && session.qualifiedHiddenState != nil && fixture.revokes == 0)
+        #expect(store.activeGroup(in: fixture.scope) == nil && fixture.metadataActive.isEmpty)
+        fixture.beforeOrdinaryWrite = nil; fixture.beforeRead = nil
+        try await activate(groups[2], controller, fixture)
+        #expect(store.activeGroup(in: fixture.scope) == groups[2].id && fixture.focus == groups[2].members[0].windowHint)
+        #expect(fixture.windows[groups[2].members[0].windowHint]?.frame == fixture.displayArea)
+        try await controller.release()
+        let returned = try readJournal(profile)
+        #expect(returned.pending == nil && returned.owned.isEmpty && !controller.coordinator.requiresRecovery)
+    }
+
+    @Test(arguments: ["primitive", "input", "authority", "owner", "command", "identity"])
+    func anUnwrittenReceiptCannotHideAnActualWriteOrChangedAuthority(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        fixture.automaticLayoutArea = fixture.displayArea
+        fixture.focus = groups[0].members[0].windowHint
+        let controller = try await spacesController(profile, store, fixture)
+        let owner = try #require(controller.session).owner
+        var current = true, queued = false, attempted: StageWindowCommand?, settlementReads = 0
+        fixture.beforeOrdinaryWrite = { [unowned fixture] command in
+            guard case .place = command.action else { return }
+            attempted = command; current = false; queued = change != "input"
+            if change == "primitive" {
+                // The first native step may have changed geometry even though
+                // the full requested placement never finished. Its error stays
+                // on the existing recovery path and supplies no zero-step proof.
+                fixture.windows[command.before.window]?.frame.width -= 2
+                fixture.ordinaryEffects.append(command.action)
+                throw StageSwitchError.interrupted
+            }
+            if change == "authority" { fixture.health = false }
+            let receiptOwner = change == "owner"
+                ? StageEngineOwner(spacesCandidate: self.environment, generation: UUID(), evidence: UUID()) : owner
+            let receiptCommand = change == "command"
+                ? StageWindowCommand(intent: UUID(), group: command.group, member: command.member,
+                    generation: command.generation, scope: command.scope, nativeID: command.nativeID,
+                    action: command.action, before: command.before, restoring: command.restoring,
+                    restoreFrame: command.restoreFrame) : command
+            throw UnsubmittedStageOrdinaryCommand(owner: receiptOwner, command: receiptCommand)
+        }
+        fixture.beforeRead = { [unowned fixture] in
+            guard change == "identity", let command = attempted else { return }
+            settlementReads += 1
+            guard settlementReads == 2, let original = fixture.windows[command.before.window] else { return }
+            fixture.windows[original.window] = .init(window: original.window, lifetime: UUID(), frame: original.frame,
+                                                     visibility: original.visibility, hiddenSpaceID: original.hiddenSpaceID)
+        }
+        var failure: StageSwitchError?
+        do {
+            try await controller.activate(groups[0].id, member: nil, in: fixture.scope, consent: true,
+                                          current: { current }, newerChoice: { queued })
+        } catch { failure = error as? StageSwitchError }
+        let command = try #require(attempted)
+        let pending = try #require(try readJournal(profile).pending)
+        let last = try #require(pending.entries.last)
+        #expect(failure != nil && failure != .superseded)
+        #expect(last.intent == command.intent && last.after == nil && last.undoIntent == nil)
+        #expect(controller.coordinator.requiresRecovery && controller.session?.isFrozen == true)
+        #expect(store.activeGroup(in: fixture.scope) == nil)
+        if change == "identity" { #expect(settlementReads == 2) }
+        fixture.beforeOrdinaryWrite = nil; fixture.beforeRead = nil
     }
 
     @Test func aNewerSpacesChoiceStillSettlesBothPhysicalConfirmationsBeforeYielding() async throws {

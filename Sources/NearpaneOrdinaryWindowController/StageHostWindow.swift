@@ -383,6 +383,7 @@ private struct StagePreparedHostWindow: Sendable {
     package let id: ManagedWindowID
     private let access: StageHostAccess, owner: OrdinaryOwnerIdentity, bundle: String, monitor: WindowMonitor
     private let home: OrdinaryDesktopIdentity, engine: StageEngineOwner, lifetime: UUID?
+    package var engineOwner: StageEngineOwner { engine }
     private var creation: CreatedWindowWatch?
     private var spent = Set<UUID>()
     private let retainedElement: AXUIElement
@@ -397,8 +398,12 @@ private struct StagePreparedHostWindow: Sendable {
         let deadline: TimeInterval, originalInput: [UInt32]
         private(set) var steps = 0
         init(now: TimeInterval, input: [UInt32]) { deadline = now + 5; originalInput = input }
-        func check(now: TimeInterval, input: [UInt32], current: Bool) throws {
+        func check(now: TimeInterval, input: [UInt32], current: Bool,
+                   unwritten: (owner: StageEngineOwner, command: StageWindowCommand)? = nil) throws {
             guard current, now < deadline, !originalInput.isEmpty, input == originalInput, steps < 8 else {
+                if !current, steps == 0, let unwritten {
+                    throw UnsubmittedStageOrdinaryCommand(owner: unwritten.owner, command: unwritten.command)
+                }
                 throw StageSwitchError.interrupted
             }
         }
@@ -739,7 +744,8 @@ private struct StagePreparedHostWindow: Sendable {
         let deadline = fence.deadline
         func permit() throws {
             try access.check()
-            try fence.check(now: ProcessInfo.processInfo.systemUptime, input: WindowSelectionInput.counters(), current: current())
+            try fence.check(now: ProcessInfo.processInfo.systemUptime, input: WindowSelectionInput.counters(), current: current(),
+                            unwritten: (engine, command))
         }
         let first = try observation(home: home)
         guard first.onscreen, !first.minimized, first.id == id, first.membership == command.nativeID,

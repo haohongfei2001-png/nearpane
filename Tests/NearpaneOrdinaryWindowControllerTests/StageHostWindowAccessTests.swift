@@ -232,6 +232,35 @@ private final class OriginalApplicationLookup: OrdinaryApplicationReference {
         }
     }
 
+    @Test func onlyAnOriginalWriterWithZeroEnteredPrimitivesCanAttestAnUnwrittenCommand() throws {
+        let epoch = UUID(), scope = StageGroupScope(display: UUID(), nativeSpace: UUID())
+        let environment = StageEngineEnvironment(osBuild: "fixture", engineRevision: "fixture", hostCDHash: "fixture",
+            hardware: "fixture", topology: "fixture", windowClass: "ordinary", sipEnabled: true)
+        let owner = StageEngineOwner(spacesCandidate: environment, generation: epoch, evidence: UUID())
+        let state = StageWindowState(window: .init(pid: 12, birth: 24, number: 9), lifetime: UUID(),
+                                    frame: .init(x: 20, y: 20, width: 400, height: 300), visibility: .visible)
+        for action in [StageWindowAction.focus, .place(state.frame)] {
+            let command = StageWindowCommand(intent: UUID(), group: UUID(), member: UUID(), generation: epoch,
+                scope: scope, nativeID: 8, action: action, before: state, restoring: false, restoreFrame: nil)
+            var fence = StageHostWindow.PrimitiveFence(now: 20, input: [2, 3, 4, 5, 6])
+            var proof: UnsubmittedStageOrdinaryCommand?
+            do {
+                try fence.check(now: 21, input: fence.originalInput, current: false, unwritten: (owner, command))
+            } catch let unwritten as UnsubmittedStageOrdinaryCommand { proof = unwritten }
+            #expect(proof?.owner == owner && proof?.command == command && fence.steps == 0)
+            #expect(throws: StageSwitchError.interrupted) {
+                try fence.check(now: 21, input: [2, 3, 5, 5, 6], current: true, unwritten: (owner, command))
+            }
+            #expect(throws: StageSwitchError.interrupted) {
+                try fence.check(now: 25, input: fence.originalInput, current: true, unwritten: (owner, command))
+            }
+            fence.next()
+            #expect(throws: StageSwitchError.interrupted) {
+                try fence.check(now: 21, input: fence.originalInput, current: false, unwritten: (owner, command))
+            }
+        }
+    }
+
     @Test func physicalInputRevocationDeadlineAndPrimitiveLimitEachEndTheIntent() throws {
         var fence = StageHostWindow.PrimitiveFence(now: 20, input: [2, 3, 4, 5, 6])
         try fence.check(now: 21, input: fence.originalInput, current: true)

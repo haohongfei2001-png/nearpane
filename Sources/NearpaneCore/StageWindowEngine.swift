@@ -335,6 +335,17 @@ struct SupersededBeforeStageWrite: Error {
     }
 }
 
+/// The original ordinary writer stopped before entering its first AX primitive.
+/// This is not a supersession permit: only the live session may combine it with
+/// an exact queued successor and the coordinator's existing physical settlement.
+package struct UnsubmittedStageOrdinaryCommand: Error {
+    package let owner: StageEngineOwner
+    package let command: StageWindowCommand
+    package init(owner: StageEngineOwner, command: StageWindowCommand) {
+        self.owner = owner; self.command = command
+    }
+}
+
 /// Only the session that completed both sides of a Corner withdrawal can create this receipt.
 struct UnsubmittedCornerHide: Error {
     let owner: StageEngineOwner, command: StageWindowCommand, yieldedFocus: NativeSpaceWindow?
@@ -914,10 +925,19 @@ package struct PreparedStageActivation {
             let coordinatedReadback: Bool
             if case .place = c.action { coordinatedReadback = coordinatedPreflight != nil && !recovering && !c.restoring }
             else { coordinatedReadback = false }
-            try await witness.ordinary(c, coordinatedReadback: coordinatedReadback, valid:{ [weak self] in
-                guard let self else { return false }
-                return !self.frozen && !self.closed && !self.minimizationPending() && self.mayManage(c.before) && self.intentIsCurrent() && self.witness.permits(self.owner,restoring:false)
-            })
+            do {
+                try await witness.ordinary(c, coordinatedReadback: coordinatedReadback, valid:{ [weak self] in
+                    guard let self else { return false }
+                    return !self.frozen && !self.closed && !self.minimizationPending() && self.mayManage(c.before) && self.intentIsCurrent() && self.witness.permits(self.owner,restoring:false)
+                })
+            } catch let unwritten as UnsubmittedStageOrdinaryCommand {
+                guard unwritten.owner == owner, unwritten.command == c else { throw StageSwitchError.ownership }
+                guard owner.backend == .spaces, !recovering, !c.restoring else { throw StageSwitchError.interrupted }
+                // Reuse the original before-writer handoff. It still requires
+                // a live queued intent; an unrelated revocation remains a refusal.
+                try requireUnsentIntent()
+                throw StageSwitchError.interrupted
+            }
         case .hide, .show:
             let hiding = c.action == .hide
             if hiding {

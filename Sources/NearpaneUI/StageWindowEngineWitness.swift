@@ -2615,8 +2615,9 @@ import NearpaneOrdinaryWindowRuntime
               let order = snapshot.scopes.first(where: { $0.displayID == display })?.records,
               let physical = snapshot.displays.first(where: { $0.id == display }),
               let focusScope = OrdinaryFocusScope(display:display,topology:snapshot.topologyFingerprint,order:order,
-                  physicalDisplay:physical,separateSpaces:snapshot.separateSpaces), focusScope.desktop == home, valid()
+                  physicalDisplay:physical,separateSpaces:snapshot.separateSpaces), focusScope.desktop == home
         else { throw StageSwitchError.interrupted }
+        guard valid() else { throw UnsubmittedStageOrdinaryCommand(owner: b.monitor.engineOwner, command: c) }
         try b.monitor.perform(c, scope: focusScope, coordinatedReadback: coordinatedReadback, current: valid)
     }
 
