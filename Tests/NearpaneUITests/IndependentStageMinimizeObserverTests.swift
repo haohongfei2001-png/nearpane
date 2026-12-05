@@ -16,6 +16,20 @@ struct IndependentStageMinimizeObserverTests {
             existing: old, seen: seen) == (change == "new"))
     }
 
+    @MainActor @Test(arguments: ["nonordinary", "ordinary", "unavailable", "identityChangedBeforeRead", "identityChangedDuringRead"])
+    func onlyAnExplicitNonordinaryRoleFromTheSameOriginalDismissesCreation(_ change: String) {
+        enum ReadFailure: Error { case unavailable }
+        var current = change != "identityChangedBeforeRead", reads = 0
+        let dismissed = IndependentStageMinimizeObserver.confirmsNonordinaryCreation(current: { current }) {
+            reads += 1
+            if change == "unavailable" { throw ReadFailure.unavailable }
+            if change == "identityChangedDuringRead" { current = false }
+            return change == "ordinary"
+        }
+        #expect(dismissed == (change == "nonordinary"))
+        #expect(reads == (change == "identityChangedBeforeRead" ? 0 : 1))
+    }
+
     @MainActor @Test(arguments: ["current", "detachedBeforeRead", "detachedDuringRead", "notFullScreen"])
     func environmentHandoffNeedsARealFullScreenReadFromTheStillRetainedOriginal(_ change: String) {
         let original = AXUIElementCreateApplication(window.pid)

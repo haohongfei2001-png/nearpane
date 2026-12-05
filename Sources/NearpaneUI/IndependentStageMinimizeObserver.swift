@@ -193,6 +193,13 @@ struct IndependentStageMinimizeOrder {
         return true
     }
 
+    /// Only a positive role read of the still-retained original can dismiss an
+    /// arrival. An unavailable role or changed identity keeps the normal path.
+    static func confirmsNonordinaryCreation(current: () -> Bool, read: () throws -> Bool) -> Bool {
+        guard current(), (try? read()) == false, current() else { return false }
+        return true
+    }
+
     /// A cue for read-only full-state revalidation, never a write permit. The
     /// caller captured its owner/navigation/input context before this await.
     enum TransitionProbe: Equatable, Sendable { case minimized, unavailable, rejected }
@@ -539,12 +546,24 @@ struct IndependentStageMinimizeOrder {
                 var pid: pid_t = 0
                 let key = DesktopWindowKey(pid: original.pid, birth: original.birth, number: Self.number(element))
                 if AXUIElementGetPid(element, &pid) == .success, pid == key.pid,
-                   (try? OrdinaryProcessImage.read(pid))?.launch == key.birth,
+                   let image = try? OrdinaryProcessImage.read(pid), image.launch == key.birth,
                    Self.acceptsCreatedWindow(key, registered: registration.keys,
                        existing: registration.existingNumbers, seen: registration.createdNumbers) {
                     registration.createdNumbers.insert(key.number)
-                    windowCreated?(.init(key: key, element: element, received: ProcessInfo.processInfo.systemUptime,
-                                         registration: registration))
+                    let created = CreatedWindow(key: key, element: element,
+                        received: ProcessInfo.processInfo.systemUptime, registration: registration)
+                    let nonordinary = AXUIElementSetMessagingTimeout(element, 0.06) == .success &&
+                        Self.confirmsNonordinaryCreation(current: {
+                            var observedPID: pid_t = 0
+                            return self.retains(created) &&
+                                AXUIElementGetPid(element, &observedPID) == .success && observedPID == key.pid &&
+                                Self.number(element) == key.number && (try? OrdinaryProcessImage.read(key.pid)) == image
+                        }, read: { try StageHostAccess.role(element) })
+                    if nonordinary {
+                        Self.trace("created-window-notice-nonordinary", ["key": Self.keyFacts(key)])
+                    } else {
+                        windowCreated?(created)
+                    }
                 }
             } else if event == kAXFocusedWindowChangedNotification {
                 let focus = try? FrontFocus()

@@ -269,7 +269,7 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
         return last
     }
 
-    nonisolated fileprivate static func role(_ element: AXUIElement) throws -> Bool {
+    nonisolated package static func role(_ element: AXUIElement) throws -> Bool {
         guard let role = attribute(element, kAXRoleAttribute) as? String else { throw StageSwitchError.incomplete }
         guard role == kAXWindowRole else { return false }
         guard let subrole = attribute(element, kAXSubroleAttribute) as? String else { throw StageSwitchError.incomplete }
