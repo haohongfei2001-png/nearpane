@@ -135,9 +135,10 @@ import Testing
     }
     func finish(_ token: UUID) { holds[token]?.open() }
     func action(after: Bool = true, staging: CurrentDesktopWindows.InitialDirectoryStaging? = nil,
-                within scope: StageMetadataReadScope? = nil) -> Task<DesktopSnapshot?, Never> {
+                within scope: StageMetadataReadScope? = nil,
+                afterSelection boundary: NativeSidebarNavigation.R4InitialReadBoundary? = nil) -> Task<DesktopSnapshot?, Never> {
         let task = Task {
-            if after { return await feed.readAfterAction(staging: staging, within: scope) }
+            if after { return await feed.readAfterAction(staging: staging, within: scope, afterSelection: boundary) }
             return await feed.readNow()
         }
         actions.append(task)
@@ -160,6 +161,50 @@ import Testing
 }
 
 @MainActor struct StageHostForegroundPublicationTests {
+    @Test(.timeLimit(.minutes(1)), arguments: ["same", "initialComplete", "superseded", "age", "producer", "scopeEnded"])
+    func aPostInputObserverMayOpenOneWitnessWithoutAcquiringForegroundPublicationRights(_ change: String) async throws {
+        let race = ForegroundPublicationRace()
+        let metadata = StageMetadataReadScope(purpose: .witness)
+        defer { race.feed.endMetadataReadScope(metadata); race.close() }
+        race.feed.observeManagement(true)
+        let request = try await race.nextRequest(after: 0)
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        let boundary = try #require(race.navigation.initialR4ReadBoundary(for: job))
+        let sample = race.sample(request)
+        let finished = try #require(sample.native).endedUptime
+        race.feed.directoryBoundaryClock = { finished + 0.001 }
+        var entered = false
+        race.feed.didBeginAfterActionRead = { _, _ in entered = true; race.signal() }
+        let action = race.action(afterSelection: boundary)
+        try await race.until { entered }
+        race.deliver(request, sample)
+        #expect(await action.value == sample)
+        // Its real creator is still the observer. Only the explicit post-input
+        // offer can be consumed; it does not change latestSelectionRead.
+        #expect(race.feed.prepareInitialDirectory(sample, current: { true }) == nil)
+        let prepared = race.feed.prepareInitialDirectory(sample, afterSelection: boundary, current: { true })
+        let offer = try #require(prepared)
+        try await race.feed.acquireMetadataReadScope(metadata, current: { true })
+        switch change {
+        case "initialComplete":
+            #expect(race.navigation.completeInitialObservation(for: job, in: boundary.stamp.epoch))
+        case "superseded": _ = try race.submit()
+        case "age":
+            race.feed.directoryBoundaryClock = { finished + 0.101 }
+        case "producer":
+            let next = race.action(within: metadata)
+            let newer = try await race.nextRequest(after: sample.revision)
+            race.deliver(newer, race.sample(newer))
+            _ = await next.value
+        case "scopeEnded": race.feed.endMetadataReadScope(metadata)
+        default: break
+        }
+        #expect(offer(metadata) == (change == "same" ? sample : nil))
+        #expect(offer(metadata) == nil)
+        #expect(race.feed.prepareInitialDirectory(sample, current: { true }) == nil)
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: ["same", "partial", "producer", "pending", "failedProducer",
         "intent", "feedEpoch", "jobEnded", "session", "age", "scopeEnded", "recovery", "cancel"])
     func aPreparedDirectoryIsConsumedOnceOnlyByItsUnchangedForegroundChoice(_ change: String) async throws {

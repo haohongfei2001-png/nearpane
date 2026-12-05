@@ -649,6 +649,7 @@ import NearpaneOrdinaryWindowRuntime
     /// directory. An existing owner can consume it once as its next opening;
     /// no physical observation, binding or write authority is carried forward.
     func prepareOwnedSelectionDirectory(_ snapshot: DesktopSnapshot, owner: StageEngineOwner,
+                                        afterSelection boundary: NativeSidebarNavigation.R4InitialReadBoundary? = nil,
                                         current: @escaping @MainActor () -> Bool) {
         // A newly configured Witness still owns its separate cold offer.
         guard self.owner == .spaces, sequence > 0 else { return }
@@ -666,7 +667,7 @@ import NearpaneOrdinaryWindowRuntime
                   lifetimes: bindings.mapValues(\.lifetime)) else { return }
         let originals = bindings, held = claims, leased = leases.mapValues { ObjectIdentifier($0) }
         let input = NativeSelectionPermit.inputCounters()
-        initialDirectory = feed.prepareInitialDirectory(snapshot) { [weak self] in
+        initialDirectory = feed.prepareInitialDirectory(snapshot, afterSelection: boundary) { [weak self] in
             guard let self else { return false }
             return !Task.isCancelled && self.owner == .spaces && owner.generation == self.generation &&
                 self.sequence == baseline.sequence && self.lastSample?.sequence == baseline.sequence &&
@@ -2402,7 +2403,7 @@ import NearpaneOrdinaryWindowRuntime
             preparedOpening = offered
         } else if !initialAttempt, activeDirectoryReads == 1, owner.backend == .spaces, self.owner == .spaces,
                   candidate == nil, measured == nil, transition == nil, minimizationProof == nil,
-                  heldPreparationCurrent == nil, coordinatedOpening == nil, releaseInput == nil,
+                  heldPreparationCurrent?() != false, coordinatedOpening == nil, releaseInput == nil,
                   let metadata, metadata.purpose == .witness, metadataScopes[metadata] == owner,
                   let baseline = lastSample, baseline.sequence == sequence, baseline.windows == lastStates,
                   let offered = initialDirectory?(metadata),

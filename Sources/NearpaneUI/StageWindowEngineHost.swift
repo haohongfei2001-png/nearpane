@@ -3017,12 +3017,13 @@ import NearpaneOrdinaryWindowRuntime
     /// One fresh directory for an already proved idle retention. This supplies
     /// no window or write authority; the unchanged warm proof follows it.
     static func readRetainedHeldCatalog(_ retained: DesktopSnapshot?, scope: StageGroupScope,
+        after boundary: NativeSidebarNavigation.R4InitialReadBoundary? = nil,
         current: @MainActor () -> Bool, read: @MainActor () async -> DesktopSnapshot?) async throws -> DesktopSnapshot? {
         guard let retained else { return nil }
         guard !Task.isCancelled, current(), retained.native?.catalogComplete == false else { throw StageSwitchError.interrupted }
         let displays = retained.displays.filter { UUID(uuidString: $0.id) == scope.display }
         guard displays.count == 1, let display = displays.first else { throw StageSwitchError.interrupted }
-        let began = Date(), uptime = ProcessInfo.processInfo.systemUptime
+        let began = boundary?.afterDate ?? Date(), uptime = boundary?.afterUptime ?? ProcessInfo.processInfo.systemUptime
         guard let fresh = await read(), !Task.isCancelled, current(),
               fresh.sessionID == retained.sessionID, fresh.revision > retained.revision,
               fresh.sampledFrom > began, fresh.native.map({ $0.beganUptime > uptime }) == true,
@@ -3042,8 +3043,10 @@ import NearpaneOrdinaryWindowRuntime
         retainedIdleCatalog = nil // One opportunity, including cancellation or a failed native read.
         guard let retained, feed.managementSnapshot == retained.snapshot else { return }
         let navigation = NativeSidebarNavigation.shared
+        let boundary = navigation.initialR4ReadBoundary(for: selectionToken)
         @MainActor func sameOwnerAndIntent() -> Bool {
             !Task.isCancelled && current() && navigation.isCurrent(selectionToken) &&
+                boundary.map({ navigation.isCurrentInitialR4ReadBoundary($0) }) != false &&
                 navigation.ownershipEpoch == retained.navigationEpoch && self.feed === feed &&
                 self.revision == retained.revision && self.engine === engine && engine.session === session &&
                 session.owner == retained.owner && ObjectIdentifier(session) == retained.session &&
@@ -3053,10 +3056,13 @@ import NearpaneOrdinaryWindowRuntime
         }
         guard sameOwnerAndIntent(), witness.retainsEnvironmentDuringIncompleteCatalog(retained.snapshot, owner: session.owner)
         else { throw StageSwitchError.interrupted }
-        let fresh = try await Self.readRetainedHeldCatalog(retained.snapshot, scope: witness.scope,
-            current: sameOwnerAndIntent, read: { await feed.readAfterAction() })
+        let fresh = try await Self.readRetainedHeldCatalog(retained.snapshot, scope: witness.scope, after: boundary,
+            current: sameOwnerAndIntent, read: { await feed.readAfterAction(afterSelection: boundary) })
         guard let fresh, sameOwnerAndIntent(), feed.managementSnapshot == fresh, feed.revision == fresh.revision
         else { throw StageSwitchError.interrupted }
+        // This same post-input full directory can open the ensuing warm
+        // D–original-windows–D proof. Its physical pass and closing remain new.
+        witness.prepareOwnedSelectionDirectory(fresh, owner: session.owner, afterSelection: boundary, current: current)
     }
 
     /// The row represents an explicitly owned, independently read group. Its pixel stream and drag source

@@ -834,27 +834,50 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// or write permission; that Witness still binds or reads every target
     /// and obtains a fresh closing directory. An intervening producer, action or
     /// reservation revocation simply sends the caller down its fresh-read path.
-    func prepareInitialDirectory(_ value: DesktopSnapshot, current: @escaping @MainActor () -> Bool)
+    func prepareInitialDirectory(_ value: DesktopSnapshot,
+        afterSelection selectionBoundary: NativeSidebarNavigation.R4InitialReadBoundary? = nil,
+        current: @escaping @MainActor () -> Bool)
         -> (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)? {
-        guard metadataReservation == nil, let identity = latestReadIdentity, identity.producer != nil,
-              let producer = latestSelectionRead, producer.identity == identity,
-              navigation.isActiveR4DisplayStamp(producer.stamp),
-              initialDirectoryIsCurrent(value, identity: identity), current() else { return nil }
+        guard metadataReservation == nil, let identity = latestReadIdentity, identity.producer != nil else { return nil }
+        let stamp: NativeSidebarNavigation.R4DisplayStamp
+        if let selectionBoundary {
+            // A joined observer keeps its original producer and presentation
+            // rights. Only its actual post-input metadata may open this proof.
+            guard initialSelectionDirectoryIsCurrent(value, after: selectionBoundary) else { return nil }
+            stamp = selectionBoundary.stamp
+        } else {
+            guard let producer = latestSelectionRead, producer.identity == identity else { return nil }
+            stamp = producer.stamp
+        }
+        guard navigation.isActiveR4DisplayStamp(stamp),
+              initialDirectoryIsCurrent(value, identity: identity, allowingFinishingObserver: selectionBoundary != nil),
+              current() else { return nil }
         var consumed = false
         return { [weak self] metadata in
             guard !consumed else { return nil }
             consumed = true
             guard let self, metadata.purpose == .witness, self.hasMetadataReadScope(metadata),
-                  self.navigation.isActiveR4DisplayStamp(producer.stamp),
+                  self.navigation.isActiveR4DisplayStamp(stamp),
+                  selectionBoundary.map({ self.initialSelectionDirectoryIsCurrent(value, after: $0) }) != false,
                   self.initialDirectoryIsCurrent(value, identity: identity), current() else { return nil }
             return value
         }
     }
 
-    private func initialDirectoryIsCurrent(_ value: DesktopSnapshot, identity: ReadIdentity) -> Bool {
+    private func initialSelectionDirectoryIsCurrent(_ value: DesktopSnapshot,
+        after boundary: NativeSidebarNavigation.R4InitialReadBoundary) -> Bool {
+        let now = directoryBoundaryClock?() ?? ProcessInfo.processInfo.systemUptime
+        guard navigation.isCurrentInitialR4ReadBoundary(boundary), let native = value.native,
+              value.sampledFrom > boundary.afterDate, native.beganUptime > boundary.afterUptime,
+              now >= native.endedUptime, now - native.endedUptime <= 0.1 else { return false }
+        return true
+    }
+
+    private func initialDirectoryIsCurrent(_ value: DesktopSnapshot, identity: ReadIdentity,
+                                            allowingFinishingObserver: Bool = false) -> Bool {
         let now = directoryBoundaryClock?() ?? ProcessInfo.processInfo.systemUptime
         return !Task.isCancelled && events != nil && observationRequested && sessionAvailable() &&
-            pending == nil && admittedObserver == nil && managementPendingReadID == nil &&
+            pending == nil && (allowingFinishingObserver || admittedObserver == nil) && managementPendingReadID == nil &&
             identity.epoch == epoch && identity.revision == revision && identity == latestReadIdentity &&
             managementSnapshot == value && value.sessionID == session && value.revision == revision &&
             value.isStructurallyValid && value.topologyConsistent && value.native?.catalogComplete == true &&
@@ -1640,35 +1663,46 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
 
     /// A gesture cannot use a coalesced inventory that started before its input or before its AX write.
     func readAfterAction(staging: InitialDirectoryStaging? = nil,
-                         within metadata: StageMetadataReadScope? = nil) async -> DesktopSnapshot? {
+                         within metadata: StageMetadataReadScope? = nil,
+                         afterSelection selectionBoundary: NativeSidebarNavigation.R4InitialReadBoundary? = nil) async -> DesktopSnapshot? {
         directoryBoundary = nil
         let enteringEpoch = epoch
+        func selectionIsCurrent() -> Bool {
+            selectionBoundary.map { navigation.isCurrentInitialR4ReadBoundary($0) } ?? true
+        }
+        guard selectionBoundary == nil || (staging == nil && metadata == nil), selectionIsCurrent() else { return nil }
         while metadata == nil && metadataReservation != nil {
-            guard !Task.isCancelled, enteringEpoch == epoch else { return nil }
+            guard !Task.isCancelled, enteringEpoch == epoch, selectionIsCurrent() else { return nil }
             await waitForMetadataChange("after-action")
         }
-        guard enteringEpoch == epoch, metadata.map(hasMetadataReadScope) != false else { return nil }
-        let boundary = revision, expected = epoch, afterDate = Date(), started = ProcessInfo.processInfo.systemUptime
+        guard enteringEpoch == epoch, metadata.map(hasMetadataReadScope) != false, selectionIsCurrent() else { return nil }
+        let boundary = revision, expected = epoch, started = ProcessInfo.processInfo.systemUptime
+        let afterDate = selectionBoundary?.afterDate ?? Date(), afterUptime = selectionBoundary?.afterUptime ?? started
         var registeredStaging: InitialDirectoryStaging?
         if let staging, !staging.registered, initialStage == nil {
             staging.registered = true
             registeredStaging = staging
             initialStage = .init(token: staging, epoch: expected, boundaryRevision: boundary,
-                                 date: afterDate, uptime: started)
+                                 date: afterDate, uptime: afterUptime)
         }
         var priorMS: Double = 0, freshMS: Double = 0, receivedRevision: UInt64 = 0
         var freshRequestedUptime: TimeInterval?
         var step = "waiting-prior", completed = false, hadPrior = false, reusedPrior = false
         var priorResult: DesktopSnapshot?
+        var priorIdentity: ReadIdentity?
         defer {
             if let registeredStaging, initialStage?.token.id == registeredStaging.id { initialStage = nil }
             var facts: [String: Any] = ["step": step, "completed": completed,
                 "durationMS": (ProcessInfo.processInfo.systemUptime - started) * 1000,
                 "priorWaitMS": priorMS, "freshReadMS": freshMS, "hadPrior": hadPrior,
-                "reusedPrior": reusedPrior, "boundaryDate": afterDate.timeIntervalSince1970, "boundaryUptime": started,
+                "reusedPrior": reusedPrior, "boundaryDate": afterDate.timeIntervalSince1970, "boundaryUptime": afterUptime,
                 "boundaryRevision": boundary, "receivedRevision": receivedRevision, "revision": revision,
                 "epochMatches": epoch == expected, "cancelled": Task.isCancelled, "pendingRead": pending != nil]
             if let freshRequestedUptime { facts["freshRequestedUptime"] = freshRequestedUptime }
+            if let selectionBoundary {
+                facts["selectionBoundaryJob"] = selectionBoundary.stamp.job.uuidString
+                facts["selectionAcceptedUptime"] = selectionBoundary.uptime
+            }
             if let priorResult {
                 facts["priorRevision"] = priorResult.revision
                 facts["priorSampledFrom"] = priorResult.sampledFrom.timeIntervalSince1970
@@ -1676,16 +1710,17 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             }
             IndependentStageTrace.record("after-action-directory-read", facts)
         }
-        didBeginAfterActionRead?(afterDate, started)
+        didBeginAfterActionRead?(afterDate, afterUptime)
         if let prior = pending {
             hadPrior = true
+            priorIdentity = .init(epoch: expected, revision: prior.revision, producer: prior.id)
             let began = ProcessInfo.processInfo.systemUptime
             priorResult = (await prior.task.value)?.snapshot
             priorMS = (ProcessInfo.processInfo.systemUptime - began) * 1000
             if pending?.id == prior.id { pending = nil; metadataChanged() }
         }
         step = "epoch-after-prior"
-        guard epoch == expected else { return nil }
+        guard epoch == expected, selectionIsCurrent() else { return nil }
         step = "observation-after-prior"
         guard !Task.isCancelled, observationRequested, events != nil else { return nil }
         guard metadata.map(hasMetadataReadScope) != false else { return nil }
@@ -1695,7 +1730,10 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         if let priorResult, priorResult.sessionID == session, priorResult.revision == boundary,
            priorResult.isStructurallyValid, let native = priorResult.native,
            native.catalogComplete == true, !native.windowLimitReached,
-           priorResult.sampledFrom > afterDate, native.beganUptime > started {
+           priorResult.sampledFrom > afterDate, native.beganUptime > afterUptime,
+           selectionBoundary.map({ initialSelectionDirectoryIsCurrent(priorResult, after: $0) &&
+               revision == boundary && latestReadIdentity == priorIdentity &&
+               managementPendingReadID == nil && managementSnapshot == priorResult }) != false {
             step = "session-after-prior"
             guard sessionAvailable() else {
                 revokeManagementObservation()
@@ -1709,7 +1747,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 sidebarWindows = .init()
                 return nil
             }
-            guard !Task.isCancelled else { return nil }
+            guard !Task.isCancelled, selectionIsCurrent() else { return nil }
             if priorResult.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) {
                 receivedRevision = priorResult.revision
                 reusedPrior = true; step = "complete"; completed = true
@@ -1718,6 +1756,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
         step = "fresh-read"
         if let beforeFreshAfterActionRead { await beforeFreshAfterActionRead() }
+        guard selectionIsCurrent() else { return nil }
         let began = ProcessInfo.processInfo.systemUptime
         freshRequestedUptime = began
         let result = (await readOutcome(staging: registeredStaging, within: metadata))?.snapshot
@@ -1728,7 +1767,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         step = "fresh-read-revision"
         guard fresh.revision > boundary else { return nil }
         step = "epoch-after-fresh"
-        guard epoch == expected, metadata.map(hasMetadataReadScope) != false else { return nil }
+        guard epoch == expected, metadata.map(hasMetadataReadScope) != false, selectionIsCurrent() else { return nil }
         step = "complete"; completed = true
         return fresh
     }

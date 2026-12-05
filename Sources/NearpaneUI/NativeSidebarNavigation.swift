@@ -265,6 +265,7 @@ struct CrossSpaceFocusContinuity {
         let token: UUID, epoch: UUID, selection: Bool, stage: Bool
         let needsInitialObservation: Bool
         let holdsObserverAdmissionUntilCompletion: Bool
+        let initialReadBoundary: R4InitialReadBoundary?
         let activity: SidebarUserActivity?
         let completion: JobCompletion?
         let run: Work
@@ -274,11 +275,23 @@ struct CrossSpaceFocusContinuity {
         let stage: Bool
         var waiting: Bool
         let holdsObserverAdmissionUntilCompletion: Bool
+        var initialReadBoundary: R4InitialReadBoundary?
     }
     /// Identifies an actual protected R4 job, including its superseded tail.
     /// It can admit display updates only; it never grants a window operation.
     struct R4DisplayStamp: Equatable {
         let job: UUID, epoch: UUID
+    }
+    /// The actual input boundary, usable only while this same protected job is
+    /// preparing its first observation. It never authorizes a post-write read.
+    struct R4InitialReadBoundary: Equatable {
+        let stamp: R4DisplayStamp
+        let date: Date, uptime: TimeInterval
+        let input: [UInt32]
+        let captureDrainedDate: Date?
+        let captureDrainedUptime: TimeInterval?
+        var afterDate: Date { max(date, captureDrainedDate ?? date) }
+        var afterUptime: TimeInterval { max(uptime, captureDrainedUptime ?? uptime) }
     }
     private struct R4DisplayCompletion {
         let stamp: R4DisplayStamp
@@ -338,6 +351,19 @@ struct CrossSpaceFocusContinuity {
 
     func isActiveR4DisplayStamp(_ stamp: R4DisplayStamp) -> Bool {
         activeR4DisplayStamp == stamp
+    }
+
+    func initialR4ReadBoundary(for job: UUID) -> R4InitialReadBoundary? {
+        guard let active = activeObservationJob, active.waiting, active.token == job,
+              active.stage, active.holdsObserverAdmissionUntilCompletion,
+              isCurrent(job), let boundary = active.initialReadBoundary,
+              isActiveR4DisplayStamp(boundary.stamp), boundary.input == NativeSelectionPermit.inputCounters()
+        else { return nil }
+        return boundary
+    }
+
+    func isCurrentInitialR4ReadBoundary(_ boundary: R4InitialReadBoundary) -> Bool {
+        initialR4ReadBoundary(for: boundary.stamp.job) == boundary
     }
 
     /// Called only at an explicit foreground read's existing successful boundary.
@@ -458,6 +484,10 @@ struct CrossSpaceFocusContinuity {
         activeSelection?.revoke()
         generation = UUID(); issue = nil
         if userActivity { lastAcceptedUserRequest = generation }
+        let initialReadBoundary = selection && stage && needsInitialObservation && holdsObserverAdmissionUntilCompletion
+            ? R4InitialReadBoundary(stamp: .init(job: generation, epoch: ownershipEpoch), date: Date(),
+                uptime: ProcessInfo.processInfo.systemUptime, input: NativeSelectionPermit.inputCounters(),
+                captureDrainedDate: nil, captureDrainedUptime: nil) : nil
         IndependentStageTrace.record("navigation-selection-accepted", [
             "job": generation.uuidString, "stage": stage, "selection": selection,
             "epoch": ownershipEpoch.uuidString, "pending": pending.count, "running": running,
@@ -469,6 +499,7 @@ struct CrossSpaceFocusContinuity {
         let submitted = Job(token: generation, epoch: ownershipEpoch, selection: selection, stage: stage,
                             needsInitialObservation: needsInitialObservation,
                             holdsObserverAdmissionUntilCompletion: stage && needsInitialObservation && holdsObserverAdmissionUntilCompletion,
+                            initialReadBoundary: initialReadBoundary,
                             activity: activity,
                             completion: completion, run: work)
         pending.append(submitted)
@@ -479,7 +510,8 @@ struct CrossSpaceFocusContinuity {
             while !pending.isEmpty {
                 let job = pending.removeFirst()
                 activeObservationJob = .init(token: job.token, epoch: job.epoch, stage: job.stage, waiting: job.needsInitialObservation,
-                    holdsObserverAdmissionUntilCompletion: job.holdsObserverAdmissionUntilCompletion)
+                    holdsObserverAdmissionUntilCompletion: job.holdsObserverAdmissionUntilCompletion,
+                    initialReadBoundary: nil)
                 if !blocksObserverAdmission { finishObserverWaits(true) }
                 runningUserActivity = job.activity
                 var result: Outcome = .failure(StageSwitchError.interrupted)
@@ -508,7 +540,7 @@ struct CrossSpaceFocusContinuity {
                       job.stage || !stageOwnsWindowDispatch() else { continue }
                 var executionStep = "capture-admission"
                 do {
-                    var captureDrain: Task<Bool, Never>?
+                    var captureDrain: Task<(confirmed: Bool, date: Date, uptime: TimeInterval), Never>?
                     if job.stage, let beginStageCaptureSuspension {
                         let suspension = beginStageCaptureSuspension()
                         captureSuspension = suspension
@@ -524,10 +556,11 @@ struct CrossSpaceFocusContinuity {
                         captureDrain = Task {
                             defer { finishDrain?() }
                             let drained = await suspension.drain()
+                            let date = Date(), uptime = ProcessInfo.processInfo.systemUptime
                             IndependentStageTrace.record("navigation-preview-drain-ended", [
                                 "job": job.token.uuidString, "drained": drained,
                                 "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000])
-                            return drained && !Task.isCancelled
+                            return (drained && !Task.isCancelled, date, uptime)
                         }
                     }
                     if let confirmDispatch {
@@ -539,6 +572,7 @@ struct CrossSpaceFocusContinuity {
                         guard confirmed, dispatchAvailable, job.epoch == ownershipEpoch,
                               !job.selection || isCurrent(job.token), job.stage || !stageOwnsWindowDispatch() else { continue }
                     }
+                    var captureBoundary: (date: Date, uptime: TimeInterval)?
                     if let captureDrain {
                         executionStep = "capture-drain"
                         let drained = await captureDrain.value
@@ -548,7 +582,15 @@ struct CrossSpaceFocusContinuity {
                         // original create/start/stop work has actually completed.
                         guard !Task.isCancelled, dispatchAvailable, job.epoch == ownershipEpoch,
                               !job.selection || isCurrent(job.token) else { throw StageSwitchError.interrupted }
-                        guard drained else { throw StageSwitchError.unavailable }
+                        guard drained.confirmed else { throw StageSwitchError.unavailable }
+                        captureBoundary = (drained.date, drained.uptime)
+                    }
+                    if let input = job.initialReadBoundary, var active = activeObservationJob,
+                       active.token == job.token, active.epoch == job.epoch {
+                        active.initialReadBoundary = .init(stamp: input.stamp, date: input.date, uptime: input.uptime,
+                            input: input.input, captureDrainedDate: captureBoundary?.date,
+                            captureDrainedUptime: captureBoundary?.uptime)
+                        activeObservationJob = active
                     }
                     executionStep = "selection"
                     try await job.run(job.token)
