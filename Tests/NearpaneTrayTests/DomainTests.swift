@@ -68,6 +68,27 @@ private actor Transport: AttachmentAdapter {
     }
 }
 
+/// Exercise the ordinary browser's independent input boundary without issuing
+/// native events. The receipt can be uncertain after the one input returned.
+private struct OrdinaryFileInput: IndependentFileInputAdapter {
+    let transport: Transport
+    let id = "simulation"
+    func captureTarget() async throws -> TargetLease { try await transport.captureTarget() }
+    func validate(_ target: TargetLease) async throws -> Bool { try await transport.validate(target) }
+    func append(_ request: TransferRequest) async throws -> TransferReceipt { try await transport.append(request) }
+    func reconcile(_ request: TransferRequest) async throws -> TransferReceipt { try await transport.reconcile(request) }
+    func append(_ request: TransferRequest,
+                onInputConfirmed: @escaping @Sendable (TransferReceipt) async -> Void) async throws -> TransferReceipt {
+        try await append(request)
+    }
+    func append(_ request: TransferRequest,
+                onInputExecutionReturned: @escaping @Sendable () async -> Void) async throws -> TransferReceipt {
+        let receipt = try await append(request)
+        await onInputExecutionReturned()
+        return receipt
+    }
+}
+
 /// The browser adapter returns from the click before its bounded observation completes.
 private actor GatedFileInput: IndependentFileInputAdapter {
     nonisolated let id = "simulation"
@@ -1120,6 +1141,53 @@ extension TrayDomainTests {
 }
 
 extension TrayDomainTests {
+    @Test(arguments: [ReceiptOutcome.inputTriggered, .unknown, .definitiveFailure, .verifiedReady])
+    func aNewUserClickCanReuseAnyFinishedOrdinaryInput(_ outcome: ReceiptOutcome) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let image = ImportedAsset(sourceKey: "reusable", fileName: "one.png", sha256: String(repeating: "a", count: 64),
+            byteCount: 7, pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let first = try await store.importAsset(image)
+        let media = dir.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        try Data("fixture".utf8).write(to: media.appendingPathComponent(image.fileName))
+        // A removed product-level switch is not a persistent permission denial.
+        try await store.saveCheckpoint(Data([0]), for: "nearpane-draft-attachments-enabled-v1")
+        let transport = Transport()
+        await transport.configure(outcome)
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            let owner = TrayOwner(store: store, root: dir, adapter: OrdinaryFileInput(transport: transport),
+                policy: .init(), captureEntry: true,
+                pin: { Task { try await transport.captureTarget() } },
+                permission: { _, _ in .unavailable }, permissionAtInput: true, notify: changed, report: report)
+            owner.resolvesAttachmentTargetsOnClick = true
+            owner.permissionSessionForClick = { "test" }
+            return owner
+        }
+        try tray.start(); await tray.connect()
+        #expect(await tray.refreshAttachmentAccess())
+        #expect(tray.automationPermissionStatus.contains("暂不可核实") && tray.mayAttach)
+        let press = try #require(tray.beginPress(first))
+        await tray.finishPress(press)
+        let afterFirst = try #require(try await store.asset(id: image.id))
+        let previous = try #require(afterFirst.activeOperationID)
+        if outcome == .definitiveFailure {
+            #expect(afterFirst.visibility == .visible && tray.visibleIDs.contains(image.id))
+            #expect(afterFirst.visibilityReason == .userRestored)
+        }
+        #expect(await transport.appends == 1)
+        await transport.configure(.verifiedReady)
+        let nextRow = try #require(tray.warehouseRows.first { $0.id == image.id })
+        let next = try #require(tray.beginPress(nextRow))
+        await tray.finishPress(next)
+        let afterNext = try #require(try await store.asset(id: image.id))
+        #expect(await transport.appends == 2)
+        #expect(afterNext.activeOperationID != previous)
+        #expect(afterNext.sequence == first.sequence && afterNext.image == first.image)
+        #expect(try Data(contentsOf: media.appendingPathComponent(image.fileName)) == Data("fixture".utf8))
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test func normalClickShowsDomainReceiptAndRestartOnlyReadsTheSelectedAsset() async throws {
         for outcome in [ReceiptOutcome.inputTriggered, .uploadStarted, .unknown, .definitiveFailure, .verifiedReady] {
             let dir = root()
@@ -1156,14 +1224,18 @@ extension TrayDomainTests {
             let expected: String
             switch outcome {
             case .inputTriggered: expected = "已提交附加"
-            case .unknown: expected = "结果未知"
+            case .unknown: expected = "暂未确认结果"
             case .uploadStarted: expected = "已交给草稿"
             case .verifiedReady: expected = "已附加到草稿"
-            default: expected = "附加失败"
+            default: expected = "未能附加"
             }
             #expect(tray.attachmentFeedback?.contains(expected) == true)
-            #expect(tray.boardFeedback == tray.attachmentFeedback)
-            #expect(tray.feedbackHeight == 40)
+            if outcome == .unknown || outcome == .definitiveFailure {
+                #expect(tray.boardFeedback == tray.attachmentFeedback)
+            } else {
+                #expect(tray.boardFeedback == nil)
+            }
+            #expect(tray.feedbackHeight == 0)
             #expect(await transport.appends == 1)
             #expect(captures == 1)
             if outcome == .inputTriggered {
@@ -1246,7 +1318,7 @@ extension TrayDomainTests {
             while await !adapter.waiting, ContinuousClock.now < deadline { await Task.yield() }
             try #require(await adapter.waiting)
             await tray.refresh()
-            #expect(tray.boardFeedback != nil)
+            #expect(tray.attachmentFeedback != nil && tray.boardFeedback == nil)
         } else {
             while releasePin == nil, ContinuousClock.now < deadline { await Task.yield() }
             try #require(releasePin != nil)
@@ -1285,7 +1357,7 @@ extension TrayDomainTests {
             while await tray.updateRequiresTrayToFinish(), ContinuousClock.now < drainDeadline { await Task.yield() }
             #expect(await !tray.updateRequiresTrayToFinish())
             await tray.refresh()
-            #expect(tray.attachmentFeedback?.contains("结果未知") == true)
+            #expect(tray.attachmentFeedback?.contains("暂未确认结果") == true)
             let operation = try #require(try await store.asset(id: row.id)?.activeOperationID)
             #expect(try await store.operation(id: operation)?.phase == .unknown)
             #expect(await adapter.attempts == 1)
@@ -1396,7 +1468,7 @@ extension TrayDomainTests {
     }
 
     @Test(arguments: [false, true])
-    func anExplicitClickRequestsMissingAccessButNeverReplaysAfterThePrompt(initiallyDisabled: Bool) async throws {
+    func anExplicitClickContinuesOnceAfterTheSystemGrantsAccess(initiallyDisabled: Bool) async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -1437,24 +1509,15 @@ extension TrayDomainTests {
         let clicked = try #require(tray.beginPress(row))
         await tray.finishPress(clicked)
         let deadline = ContinuousClock.now + .seconds(2)
-        while (!tray.mayAttach || tray.issue?.contains("已就绪") != true), ContinuousClock.now < deadline {
+        while await transport.appends == 0, ContinuousClock.now < deadline {
             await Task.yield()
         }
-        try #require(tray.mayAttach && tray.issue?.contains("已就绪") == true)
-        #expect(requests == [true])
-        #expect(pins == (initiallyDisabled ? 0 : 1))
-        #expect(try await store.asset(id: image.id)?.activeOperationID == nil)
-        #expect(await transport.appends == 0)
-        #expect(tray.visibleIDs == [image.id])
-
-        // The original press is finished. Only this new physical choice can
-        // resolve a destination and start one attachment operation.
-        let freshRow = try #require(tray.rows.first)
-        let fresh = try #require(tray.beginPress(freshRow))
-        await tray.finishPress(fresh)
+        try #require(tray.mayAttach)
+        #expect(requests.filter { $0 } == [true])
         #expect(pins == (initiallyDisabled ? 1 : 2))
         #expect(await transport.appends == 1)
         #expect(try await store.asset(id: image.id)?.activeOperationID != nil)
+        #expect(tray.visibleIDs.isEmpty)
         tray.stop(); await tray.finishStopping()
     }
 

@@ -86,11 +86,13 @@
 @@ -759,0 +815 @@
 +            activeMediaInputs.removeValue(forKey: op.id)
 @@ -788,0 +845 @@
-+            try restoreUnsubmittedDisplay(op)
++            try restoreFailedSelectionDisplay(op)
 @@ -805,0 +863 @@
-+            try restoreUnsubmittedDisplay(op)
-@@ -1251,0 +1310,8 @@
-+    private func restoreUnsubmittedDisplay(_ op: TransferOperation) throws {
++            try restoreFailedSelectionDisplay(op)
+@@ -1059,0 +1118 @@
++            if phase == .failed { try restoreFailedSelectionDisplay(op) }
+@@ -1251,0 +1311,8 @@
++    private func restoreFailedSelectionDisplay(_ op: TransferOperation) throws {
 +        guard try checkpoint(for: "nearpane-selection-display-v1:" + op.id.uuidString) == Data([1]),
 +              let record = try asset(id: op.assetID), record.activeOperationID == op.id,
 +              record.visibility == .swallowed, record.visibilityReason == .traySelection,

@@ -222,12 +222,13 @@ struct TrayAttachmentDiagnosisTests {
             let next = try #require(fixture.tray.beginPress(nextRow))
             #expect(oldDiagnosis.isCancelled)
             await fixture.tray.finishPress(next)
-            let feedback = try #require(fixture.tray.boardFeedback)
+            let feedback = try #require(fixture.tray.attachmentFeedback)
             #expect(feedback.contains("已附加到草稿"))
+            #expect(fixture.tray.boardFeedback == nil && fixture.tray.feedbackHeight == 0)
             #expect(await fixture.transport.appends == 1)
             fixture.input.probe.complete(.javaScriptDisabled)
             await oldDiagnosis.value
-            #expect(fixture.tray.boardFeedback == feedback)
+            #expect(fixture.tray.attachmentFeedback == feedback && fixture.tray.boardFeedback == nil)
             #expect(fixture.input.probe.calls == 1, "Successful attachment must not run its captured diagnostic")
         }
     }
