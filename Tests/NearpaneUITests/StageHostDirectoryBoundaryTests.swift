@@ -209,10 +209,10 @@ import Testing
         #expect(next.revision > partial.revision && next.native?.boundWindows == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["initial-show", "focus-hide", "show-focus", "second-post"])
+    @Test(.timeLimit(.minutes(1)), arguments: ["initial-show", "focus-hide", "show-focus", "second-post", "second-witness"])
     func aPrivateClosingKeepsTheExistingPrimitiveAndFinalPairReuse(_ route: String) async throws {
         let harness = DirectoryBoundaryFeed()
-        let purpose: StageMetadataReadScope.Purpose = route == "initial-show" ? .witness :
+        let purpose: StageMetadataReadScope.Purpose = route == "initial-show" || route == "second-witness" ? .witness :
             route == "focus-hide" ? .focusConfirmation : route == "show-focus" ? .show : .hide
         let scope = StageMetadataReadScope(purpose: purpose)
         var successor: StageMetadataReadScope?
@@ -230,7 +230,7 @@ import Testing
         #expect(harness.feed.retainClosingDirectory(sample, within: scope) == nil)
         let token = try #require(harness.feed.retainClosingDirectory(sample, within: scope, boundRead: read))
         let consumer: StageMetadataReadScope
-        if route == "second-post" { consumer = scope }
+        if route == "second-post" || route == "second-witness" { consumer = scope }
         else {
             let next = StageMetadataReadScope(purpose: route == "show-focus" ? .focusPreparation :
                 route == "initial-show" ? .show : .hide)
@@ -409,7 +409,7 @@ import Testing
         #expect(harness.reads == before + 1 && freshClosing.revision > closing.revision)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["newChoice", "producer", "writer", "sameScope"])
+    @Test(.timeLimit(.minutes(1)), arguments: ["newChoice", "producer", "writer"])
     func anInitialWitnessOfferCannotSurviveAnotherChoiceProducerOrWrite(_ change: String) async throws {
         let harness = DirectoryBoundaryFeed(), first = StageMetadataReadScope(purpose: .witness)
         let next = StageMetadataReadScope(purpose: .show)
@@ -417,10 +417,6 @@ import Testing
         try await harness.start(first, selection: true)
         let closing = try await harness.sample(first)
         let token = try #require(harness.feed.retainClosingDirectory(closing, within: first))
-        if change == "sameScope" {
-            #expect(harness.feed.consumeClosingDirectory(token, within: first) == nil)
-            return
-        }
         #expect(harness.feed.endMetadataReadScope(first, handingOff: token))
         try await harness.feed.acquireMetadataReadScope(next, current: { true })
         switch change {
@@ -582,15 +578,16 @@ import Testing
         #expect(harness.feed.consumeClosingDirectory(token, within: next) == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["same", "input", "lifetime", "receiver", "readOnly", "claim", "lease", "sequence", "scope", "owner", "topology", "snapshot", "state", "home", "metadata", "arrivalEpoch", "arrivalWatch", "pendingArrival", "writeRevision"], ["sameScope", "nextVisibility", "nextFocus", "initialVisibility"])
+    @Test(.timeLimit(.minutes(1)), arguments: ["same", "input", "lifetime", "receiver", "readOnly", "claim", "lease", "sequence", "scope", "owner", "topology", "snapshot", "state", "home", "metadata", "arrivalEpoch", "arrivalWatch", "pendingArrival", "writeRevision"], ["sameScope", "sameWitness", "nextVisibility", "nextFocus", "initialVisibility"])
     func onlyTheUnchangedWholeWitnessMayConsumeTheBoundary(_ change: String, _ handoff: String) async throws {
-        let betweenPrimitives = handoff != "sameScope"
+        let betweenPrimitives = handoff != "sameScope" && handoff != "sameWitness"
         final class Identity {}
         let receiver = Identity(), lease = Identity(), replacement = Identity()
-        let harness = DirectoryBoundaryFeed(), metadata = StageMetadataReadScope(purpose: handoff == "initialVisibility" ? .witness : .hide)
+        let harness = DirectoryBoundaryFeed(), metadata = StageMetadataReadScope(purpose:
+            handoff == "initialVisibility" || handoff == "sameWitness" ? .witness : .hide)
         var successor: StageMetadataReadScope?
         defer { if let successor { harness.feed.endMetadataReadScope(successor) }; harness.finish(metadata) }
-        try await harness.start(metadata, selection: betweenPrimitives)
+        try await harness.start(metadata, selection: betweenPrimitives || handoff == "sameWitness")
         let sample = try await harness.sample(metadata)
         let token = try #require(harness.feed.retainClosingDirectory(sample, within: metadata))
         let generation = UUID(), window = NativeSpaceWindow(pid: 614, birth: 3400, number: 53), lifetime = UUID()

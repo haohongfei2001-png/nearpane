@@ -883,7 +883,6 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
 
     func hasClosingDirectory(_ token: DirectoryBoundary, within metadata: StageMetadataReadScope) -> Bool {
         guard let closing = directoryBoundary, closing.token == token, closing.metadata == metadata,
-              metadata.purpose != .witness,
               !closing.awaitingNextScope, !closing.inherited || directorySelectionIsCurrent(closing),
               directoryBoundaryIsCurrent(closing, within: metadata) else { return false }
         return true

@@ -772,7 +772,10 @@ private struct StagePreparedHostWindow: Sendable {
         try access.check()
         try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
         var pid: pid_t = 0
-        guard AXUIElementGetPid(original, &pid) == .success, pid == id.pid,
+        // A notification can use a shorter read budget. Bind its exact receiver
+        // with the ordinary window policy, independently of AXWindows wrappers.
+        guard AXUIElementSetMessagingTimeout(original, 0.18) == .success,
+              AXUIElementGetPid(original, &pid) == .success, pid == id.pid,
               number(original) == n else { throw StageSwitchError.ownership }
         let matches = try windows(id.pid).filter { number($0) == n }
         guard matches.count == 1, CFEqual(matches[0], original) else { throw StageSwitchError.ownership }

@@ -2138,7 +2138,7 @@ import NearpaneOrdinaryWindowRuntime
 
     static func permitsSameScopeOpening(_ boundary: ClosingDirectory?, state: DirectoryReadState?) -> Bool {
         guard let boundary, let state, !boundary.awaitingNextScope, boundary.inheritedMetadata == nil,
-              state.metadata.purpose == .hide || state.metadata.purpose == .show,
+              state.metadata.purpose == .hide || state.metadata.purpose == .show || state.metadata.purpose == .witness,
               boundary.state == state else { return false }
         return true
     }
