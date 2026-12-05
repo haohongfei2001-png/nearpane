@@ -41,6 +41,35 @@ struct OwnerIdentityTests {
         #expect(probe.samples == 4)
     }
 
+    @Test func testAnAlreadyReadApplicationStillNeedsFreshOwnerEvidence() throws {
+        let app = App(), owner = OrdinaryOwnerIdentity()
+        var probes = 0, signatures = 0, suppliedObjects = 0
+        func verify(_ launch: UInt64 = 200, endingLaunch: UInt64 = 200) throws {
+            let initialProbes = probes
+            try owner.verify(101, launch: 200, bundle: "net.example.test", kernel: { pid in
+                probes += 1
+                return OrdinaryProcessImage(pid: pid,
+                    launch: probes == initialProbes + 1 ? launch : endingLaunch,
+                    executable: URL(fileURLWithPath: "/ordinary.app/Contents/MacOS/ordinary"),
+                    device: 1, inode: 1)
+            }, signing: { _ in signatures += 1; return Data([1]) }, find: { pid in
+                suppliedObjects += 1
+                return pid == app.processIdentifier ? app : nil
+            })
+        }
+        try verify()
+        #expect(probes == 2 && signatures == 1 && suppliedObjects == 1)
+        // The original app object is retained, but a later observation must
+        // again prove the live process and signature, including its closing image.
+        try verify()
+        #expect(probes == 4 && signatures == 2 && suppliedObjects == 1)
+        #expect(throws: Refusal.self) { try verify(201) }
+        #expect(throws: Refusal.self) { try verify(endingLaunch: 201) }
+        app.isTerminated = true
+        #expect(throws: Refusal.self) { try verify() }
+        #expect(suppliedObjects == 1)
+    }
+
     @Test func testFailedFirstLookupCannotBind() {
         let probe = Probe()
         probe.allowLookup = false

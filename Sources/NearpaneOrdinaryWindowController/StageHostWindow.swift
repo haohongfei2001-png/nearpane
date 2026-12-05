@@ -301,12 +301,16 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
         diagnostic?("application", nil, nil)
         let app = try originalApplication(window, retrying: { diagnostic?("application-retry", nil, nil) })
         diagnostic?("application-bundle", nil, nil)
-        guard let bundle = app.bundleIdentifier else {
+        guard app.processIdentifier == window.pid, let bundle = app.bundleIdentifier else {
             throw StageSwitchError.ownership
         }
         let owner = OrdinaryOwnerIdentity()
         diagnostic?("owner-before-list", nil, nil)
-        try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle)
+        // This invocation already obtained the original AppKit application.
+        // Bind that same object between verify's fresh kernel/signature reads;
+        // another PID lookup can transiently omit it without new identity evidence.
+        try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle,
+                       find: { $0 == window.pid ? app : nil })
         diagnostic?("window-list", nil, nil)
         let listed = try windows(window.pid)
         let found: [AXUIElement]

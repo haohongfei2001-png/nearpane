@@ -19,7 +19,8 @@ package func number(_ e: AXUIElement) -> UInt32? {
     return n > 0 ? n : nil
 }
 
-package func checkOwner(_ owner: OrdinaryOwnerIdentity, pid: Int32, launch: UInt64, bundle: String) throws {
+package func checkOwner(_ owner: OrdinaryOwnerIdentity, pid: Int32, launch: UInt64, bundle: String,
+    find: (pid_t) -> (any OrdinaryApplicationReference)? = { NSRunningApplication(processIdentifier: $0) }) throws {
     try require(AXIsProcessTrusted(), "窗口助手没有现有辅助功能权限。")
     let console = CGSessionCopyCurrentDictionary() as? [String: Any]
     try require(console?[kCGSessionOnConsoleKey as String] as? Bool == true &&
@@ -27,7 +28,7 @@ package func checkOwner(_ owner: OrdinaryOwnerIdentity, pid: Int32, launch: UInt
     try require(pid > 1 && pid != getpid() && pid != getppid(), "所选进程不在普通窗口管理范围。")
     try require(!bundle.hasPrefix("com.holdsnow.nearpane") && !bundle.hasPrefix("org.nearpane."),
                 "Nearpane 自身窗口不能加入管理。")
-    try owner.verify(pid, launch: launch, bundle: bundle)
+    try owner.verify(pid, launch: launch, bundle: bundle, find: find)
 }
 
 package func windows(_ pid: Int32) throws -> [AXUIElement] {
