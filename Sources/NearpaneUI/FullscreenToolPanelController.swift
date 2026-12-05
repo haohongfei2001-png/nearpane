@@ -441,7 +441,7 @@ private struct FullscreenToolPanelView: View {
 
     private func openControl(_ tool: FullscreenToolKind) -> some View {
         let identity: (String, String) = switch tool {
-        case .capture: ("camera", "截图与文件板")
+        case .capture: ("camera", "截图板")
         case .lyrics: ("music.note", "音乐板")
         case .voice: ("waveform", "语音板")
         case .notes: ("square.and.pencil", "记事本")
