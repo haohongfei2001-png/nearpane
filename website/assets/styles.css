@@ -23,7 +23,7 @@
 .space-row:hover{background:transparent}
 .space-row.is-selected{background:transparent;box-shadow:0 0 0 2px #a59be9}
 .space-visual{display:block;width:100%;height:100%;min-height:0;overflow:hidden}
-.space-visual img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:5px;user-select:none;-webkit-user-drag:none}
+.space-visual img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;border-radius:2px;user-select:none;-webkit-user-drag:none}
 @media(max-width:690px){.space-row{min-height:49px;padding:0}.space-visual img{object-fit:cover}}
 
 
