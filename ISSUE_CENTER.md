@@ -45,6 +45,7 @@
 - **发行隔离：** 0.0.6 正在进行的签名/公证/发行候选保持独立；本分支不修改候选产物、发行资产、签名更新源或用户安装版本。0.0.7 不创建正式 Tag、不发行。
 - **首个工作组：** NP-SIDEBAR-MINIMIZE-001 与 NP-AVOIDANCE-001。两者共享宿主窗口生命周期，但产品语义独立；先查明窗口呈现、折叠、全屏观察与避让协调的共同根因，再分别验证。
 - **并行边界：** Beta Spaces PR #16 保持独立，不将其调度引擎或实验性行为引入 Stable。
+- **0.0.6 实际候选只读核对（2026-12-06）：** 授权 Mac 当前安装并运行的是 `0.0.6 (124)`；Info.plist 的 `NearpaneSourceRevision` 为 `ea247b1d752d645fb076d4e87725418352ad0b8a`，本机 release source checkout 同一 SHA 且 clean；安装包可执行文件 SHA-256 与候选包一致（`d89ca51d...`），Developer ID Team ID 为 `ZB9D4T66QB`。已安装 App 的 codesign、Gatekeeper 和 stapler 验证通过。**发行候选尚未完成：** Host ZIP 与 LyricTile ZIP 的 notary submissions 显示 Accepted；当前 DMG submission `0015ea80-93b7-4a46-9688-186a47b9cded` 仍为 In Progress，当前候选 DMG 本身尚无 stapled ticket，`spctl` 判为 Unnotarized Developer ID。finalization 日志记录 installer 与最终签名/公证候选不一致；实际 ZIP SHA-256 `b90ce0b1...` 与 package-verification/notary 记录的 `82b334fc...` 不一致。故 0.0.6 发布边界继续冻结，不得覆盖、重新打包、重新签署或替换；上述异常留在 0.0.6 原发行流程处理，本分支不介入。
 
 ### Stable 0.0.7 首批源码进展（2026-12-06）
 
@@ -198,7 +199,7 @@
 ### NP-SIDEBAR-MINIMIZE-001 — 侧栏最小化必须转换为可见小竖条，不得隐藏消失
 
 - **优先级：** P1
-- **状态：** 待验证（Stable 0.0.7；实现已提交 085073d4，等待 macOS CI 与真实窗口回归）
+- **状态：** 待验证（Stable 0.0.7；实现已提交 085073d4，四边回归测试已提交 1b706ce1，等待 macOS CI 与真实窗口回归）
 - **问题：** AI 开发过程将 Nearpane 侧栏的「最小化」错误理解为隐藏窗口、隐藏应用或让侧栏从桌面消失，偏离原有产品设计。最小化不是关闭或隐藏，而是把完整侧栏收起为原先设计的小型纵向竖条。
 - **正确产品语义：**
   1. **普通桌面主动最小化：** 用户执行 Nearpane 侧栏自身的最小化/收起操作后，完整侧栏原位变为贴边的小型纵向竖条。竖条保持可见、可点击；点击后原位展开同一完整侧栏，再次收起回到竖条。
