@@ -20,7 +20,7 @@ struct PanelGlassEditor: View {
                 })) {
                     Text("默认").tag(false)
                     Text("自定").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 200)
+                }.pickerStyle(.segmented).labelsHidden()
                     .accessibilityIdentifier("glass-mode")
             }
             if let transparency = saved.overallTransparency {

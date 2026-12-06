@@ -99,7 +99,7 @@ public struct SettingsView: View {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable().frame(width: 24, height: 24).accessibilityHidden(true)
                 Text("Nearpane").font(.system(size: 15, weight: .semibold))
-            }.padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 20)
+            }.padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 16)
             VStack(spacing: 4) {
                 ForEach(MainWindowSection.allCases) { section in
                     navigationButton(section.title, symbol: section.symbol, selected: navigation.section == section,
@@ -107,7 +107,7 @@ public struct SettingsView: View {
                 }
             }.padding(.horizontal, 10)
             Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1)
-                .padding(.horizontal, 18).padding(.vertical, 18)
+                .padding(.horizontal, 18).padding(.vertical, 12)
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
                     switch navigation.section {
@@ -120,7 +120,7 @@ public struct SettingsView: View {
                         if profileImport != nil && !host.isPublicRelease { navigationGroup(pages: [.data]) }
                         if !settingsModules.isEmpty {
                             Text("模块设置").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-                                .padding(.horizontal, 10).padding(.top, 20).padding(.bottom, 7)
+                                .padding(.horizontal, 10).padding(.top, 12).padding(.bottom, 4)
                             ForEach(settingsModules) { manifest in
                                 navigationButton(ModulePresentation.title(manifest), symbol: manifest.symbol,
                                     selected: navigation.moduleID == manifest.id,

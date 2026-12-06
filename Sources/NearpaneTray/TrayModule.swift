@@ -323,6 +323,9 @@ public final class TrayModule: HostModule {
         return inputActive || self.owner !== owner || busy()
     }
     public private(set) var collectionEnabled = false
+    public var collectionSourceDirectory: URL? {
+        collectionEnabled ? collection?.sourceDirectory : nil
+    }
 
     @ObservationIgnored var captureLocation: @MainActor () -> any CaptureLocationProviding = { SystemCaptureLocationProvider() }
     @ObservationIgnored private var collectionAttempt = UUID()

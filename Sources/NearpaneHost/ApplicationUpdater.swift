@@ -389,6 +389,16 @@ extension ApplicationUpdater: SPUUpdaterDelegate {
 
 struct ApplicationUpdateSettings: View {
     @ObservedObject var updater: ApplicationUpdater
+    #if canImport(Sparkle)
+    @ObservedObject private var driver: EmbeddedUpdateUserDriver
+    #endif
+
+    init(updater: ApplicationUpdater) {
+        self.updater = updater
+        #if canImport(Sparkle)
+        driver = updater.userDriver
+        #endif
+    }
 
     var body: some View {
         if updater.manualUpdates {
@@ -427,7 +437,9 @@ struct ApplicationUpdateSettings: View {
                         .accessibilityIdentifier("np.update.continue")
                 }
                 #if canImport(Sparkle)
-                EmbeddedUpdateProgress(driver: updater.userDriver).disabled(updater.installationDeferred)
+                if EmbeddedUpdateProgress.hasContent(driver) {
+                    EmbeddedUpdateProgress(driver: driver).disabled(updater.installationDeferred)
+                }
                 #endif
                 if !updater.installationDeferred && !updater.sessionInProgress {
                     Button(updater.offeredVersion == nil ? "检查更新…" : "查看更新…") { updater.check() }

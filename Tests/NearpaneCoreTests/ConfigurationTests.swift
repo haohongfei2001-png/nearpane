@@ -174,14 +174,14 @@ struct ConfigurationTests {
         #expect(try Data(contentsOf: url) == corrupt)
     }
 
-    @Test func testSaveFailureDoesNotTerminateHostOrEraseInMemoryConfiguration() async {
+    @Test func testSaveFailureDoesNotTerminateHostOrChangeEffectiveConfiguration() async {
         let host = HostSession(store: FailingSaveStore())
         await host.start()
-        host.setPlacement(edge: .left, displayID: "missing-display")
+        let before = host.configuration
+        #expect(!host.setPlacement(edge: .left, displayID: "missing-display"))
         #expect(host.configurationSaveFailed)
         #expect(host.isRunning)
-        #expect(host.configuration.preferredDisplayID == "missing-display")
-        #expect(host.configuration.edge == .left)
+        #expect(host.configuration == before)
         host.stop()
     }
 }

@@ -384,6 +384,9 @@ enum UnifiedWorkbenchAcceptance {
         let role: String
         let identifier: String
         let label: String
+        let title: String
+        let value: String
+        let titleElementText: String
         let enabled: Bool
         let enabledKnown: Bool
         let bridge: String
@@ -456,16 +459,24 @@ enum UnifiedWorkbenchAcceptance {
             let identifier = node?.accessibilityIdentifier()
                 ?? objectValue(object, "accessibilityIdentifier") as? String
                 ?? legacyValue(object, "AXIdentifier") as? String ?? ""
-            let label = node?.accessibilityLabel()
-                ?? objectValue(object, "accessibilityLabel") as? String
-                ?? legacyValue(object, "AXDescription") as? String
-                ?? legacyValue(object, "AXTitle") as? String ?? ""
+            let label = accessibilityText(object, selector: "accessibilityLabel", legacy: "AXDescription")
+            let title = accessibilityText(object, selector: "accessibilityTitle", legacy: "AXTitle")
+            let value = accessibilityText(object, selector: "accessibilityValue", legacy: "AXValue")
+            let titleElement = node?.accessibilityTitleUIElement()
+                ?? objectValue(object, "accessibilityTitleUIElement") ?? legacyValue(object, "AXTitleUIElement")
+            let titleElementText = titleElement.map { element in
+                [accessibilityText(element as AnyObject, selector: "accessibilityLabel", legacy: "AXDescription"),
+                 accessibilityText(element as AnyObject, selector: "accessibilityTitle", legacy: "AXTitle"),
+                 accessibilityText(element as AnyObject, selector: "accessibilityValue", legacy: "AXValue")]
+                    .first(where: { !$0.isEmpty }) ?? ""
+            } ?? ""
             let enabled = node?.isAccessibilityEnabled()
                 ?? booleanValue(object, "isAccessibilityEnabled")
                 ?? legacyValue(object, "AXEnabled") as? Bool
             let index = result.count
             result.append(.init(object: object, parent: parent, role: role, identifier: identifier,
-                                label: String(label.prefix(120)), enabled: enabled ?? false, enabledKnown: enabled != nil,
+                                label: label, title: title, value: value, titleElementText: titleElementText,
+                                enabled: enabled ?? false, enabledKnown: enabled != nil,
                                 bridge: node != nil ? "NSAccessibilityProtocol" : "public selectors with typed BOOL bridge",
                                 relation: relation))
             if let view = object as? NSView {
@@ -541,9 +552,44 @@ enum UnifiedWorkbenchAcceptance {
         accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
     }
 
+    /// Grouped Form can vend an AppKit control with a separate title element,
+    /// without forwarding the SwiftUI identifier. Resolve only its public name
+    /// and role; an ambiguous name never falls back to order or coordinates.
+    private static func matchingControlNodes(_ identifier: String, named titles: [String], roles: Set<String>,
+                                             rows: [AccessibilityNode]) -> [Int] {
+        var exact = Set<Int>()
+        for index in rows.indices where rows[index].identifier == identifier {
+            var candidate: Int? = index
+            var depth = 0
+            while let current = candidate, !roles.contains(rows[current].role), depth < 8 {
+                candidate = rows[current].parent; depth += 1
+            }
+            if let candidate, roles.contains(rows[candidate].role) { exact.insert(candidate) }
+        }
+        if !exact.isEmpty { return exact.sorted() }
+        let names = Set(titles.filter { !$0.isEmpty })
+        guard !names.isEmpty else { return [] }
+        let named = rows.indices.filter { index in
+            let row = rows[index]
+            return roles.contains(row.role)
+                && !names.isDisjoint(with: [row.label, row.title, row.titleElementText])
+        }
+        return named.count == 1 ? named : []
+    }
+
+    static func containsAccessibilityControl(_ identifier: String, named titles: [String], roles: Set<String>,
+                                              in window: NSWindow) -> Bool {
+        let rows = accessibilityNodes(in: window, includeHitTests: true)
+        return matchingControlNodes(identifier, named: titles, roles: roles, rows: rows).contains { index in
+            guard let frame = accessibilityFrame(rows[index].object), frame.width > 1, frame.height > 1 else { return false }
+            return window.isVisible && window.frame.contains(frame)
+        }
+    }
+
     static func nativeAccessibilityDiagnostics(in window: NSWindow) -> [[String: Any]] {
         accessibilityNodes(in: window, includeHitTests: true).prefix(300).map { row in
             ["identifier": row.identifier, "role": row.role, "label": row.label,
+             "title": row.title, "value": row.value, "titleElementText": row.titleElementText,
              "class": String(describing: type(of: row.object)),
              "frame": accessibilityFrame(row.object).map(NSStringFromRect) ?? "unavailable"]
         }
@@ -564,16 +610,11 @@ enum UnifiedWorkbenchAcceptance {
 
     /// Read the frame of the actual semantic control reached from this window's
     /// accessibility tree. No layout, scroll or model state is changed here.
-    static func nativeControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {
+    static func nativeControlFrame(_ identifier: String, in window: NSWindow, named titles: [String] = [],
+                                   roles: Set<String> = ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"]) -> NSRect? {
         let rows = accessibilityNodes(in: window, includeHitTests: true)
-        let interactive = Set(["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"])
-        for (index, row) in rows.enumerated() where row.identifier == identifier {
-            var candidate: Int? = index
-            var depth = 0
-            while let current = candidate, !interactive.contains(rows[current].role), depth < 8 {
-                candidate = rows[current].parent; depth += 1
-            }
-            guard let candidate, interactive.contains(rows[candidate].role), rows[candidate].enabled,
+        for candidate in matchingControlNodes(identifier, named: titles, roles: roles, rows: rows) {
+            guard rows[candidate].enabled,
                   let frame = accessibilityFrame(rows[candidate].object),
                   frame.origin.x.isFinite, frame.origin.y.isFinite,
                   frame.width.isFinite, frame.height.isFinite, frame.width > 1, frame.height > 1 else { continue }
@@ -661,6 +702,14 @@ enum UnifiedWorkbenchAcceptance {
         return object.perform(selector)?.takeUnretainedValue()
     }
 
+    private static func accessibilityText(_ object: AnyObject, selector: String, legacy: String) -> String {
+        for raw in [objectValue(object, selector), legacyValue(object, legacy)] {
+            let text = raw as? String ?? (raw as? NSAttributedString)?.string ?? (raw as? NSNumber)?.stringValue ?? ""
+            if !text.isEmpty { return String(text.prefix(200)) }
+        }
+        return ""
+    }
+
     private static func legacyValue(_ value: AnyObject, _ attribute: String) -> Any? {
         guard let object = value as? NSObject else { return nil }
         let selector = NSSelectorFromString("accessibilityAttributeValue:")
@@ -668,37 +717,29 @@ enum UnifiedWorkbenchAcceptance {
         return object.perform(selector, with: attribute)?.takeUnretainedValue()
     }
 
-    static func press(_ identifier: String, in window: NSWindow, diagnostics output: URL) async throws -> Bool {
+    static func press(_ identifier: String, in window: NSWindow, diagnostics output: URL,
+                      named titles: [String] = [], roles: Set<String> = []) async throws -> Bool {
         var rows: [AccessibilityNode] = []
         var actions: [[String: Any]] = []
         var dispatched = false
         var includeHitTests = false
-        let interactive = Set(["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"])
+        let interactive: Set<String> = roles.isEmpty
+            ? ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"] : roles
         for attempt in 0..<20 {
             window.contentView?.layoutSubtreeIfNeeded()
             if attempt > 0 && !rows.contains(where: { $0.identifier == identifier }) { includeHitTests = true }
             rows = accessibilityNodes(in: window, includeHitTests: includeHitTests)
             var attempted = Set<ObjectIdentifier>()
-            for (index, match) in rows.enumerated() where match.identifier == identifier {
-                // An identifier can be attached to a SwiftUI label. Only its real
-                // interactive ancestor may receive the action; never press text.
-                var candidate: Int? = index
-                var depth = 0
-                while let current = candidate, !interactive.contains(rows[current].role), depth < 8 {
-                    candidate = rows[current].parent; depth += 1
-                }
-                guard let candidate, interactive.contains(rows[candidate].role) else {
-                    if attempt == 0 {
-                        actions.append(["matchedNode": index, "role": match.role, "identifier": match.identifier,
-                                        "method": "no interactive ancestor", "returned": false])
-                    }
-                    continue
-                }
+            for candidate in matchingControlNodes(identifier, named: titles, roles: interactive, rows: rows) {
                 let target = rows[candidate]
                 guard attempted.insert(ObjectIdentifier(target.object)).inserted else { continue }
+                if !titles.isEmpty {
+                    guard let frame = accessibilityFrame(target.object), frame.width > 1, frame.height > 1,
+                          window.isVisible, window.frame.contains(frame) else { continue }
+                }
                 guard target.enabled else {
                     if attempt == 0 {
-                        actions.append(["matchedNode": index, "pressedNode": candidate, "role": target.role,
+                        actions.append(["pressedNode": candidate, "role": target.role,
                                         "identifier": target.identifier, "enabled": target.enabled, "enabledKnown": target.enabledKnown,
                                         "method": "native enabled state is false or unavailable", "returned": false])
                     }
@@ -713,23 +754,27 @@ enum UnifiedWorkbenchAcceptance {
                 } else {
                     result = false; method = "typed accessibility press unavailable"
                 }
-                actions.append(["attempt": attempt, "matchedNode": index, "pressedNode": candidate,
+                actions.append(["attempt": attempt, "pressedNode": candidate,
                                 "role": target.role, "identifier": target.identifier,
-                                "label": target.label, "method": method, "returned": result])
+                                "label": target.label, "title": target.title, "titleElementText": target.titleElementText,
+                                "method": method, "returned": result])
                 if result { dispatched = true; break }
             }
             if dispatched { try await Task.sleep(for: .milliseconds(180)); break }
             try await Task.sleep(for: .milliseconds(100))
         }
-        try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: dispatched, in: window, to: output)
+        try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: dispatched, in: window, to: output,
+                                          titles: titles, roles: roles)
         return dispatched
     }
 
     private static func writeAccessibilityDiagnostics(_ identifier: String, rows: [AccessibilityNode],
                                                      actions: [[String: Any]], dispatched: Bool,
-                                                     in window: NSWindow, to output: URL) throws {
+                                                     in window: NSWindow, to output: URL,
+                                                     titles: [String] = [], roles: Set<String> = []) throws {
         let dump: [String: Any] = [
             "identifier": identifier, "actionDispatched": dispatched, "actions": actions,
+            "requestedTitles": titles, "requestedRoles": roles.sorted(),
             "windowNumber": window.windowNumber, "windowVisible": window.isVisible, "targetWindowScoped": true,
             "nodeCount": rows.count, "truncated": rows.count > 400,
             "matchingNodes": rows.enumerated().filter { $0.element.identifier == identifier }.map { $0.offset },
@@ -737,9 +782,11 @@ enum UnifiedWorkbenchAcceptance {
                 ["node": index, "parent": row.parent ?? -1,
                  "class": String(reflecting: Swift.type(of: row.object)), "bridge": row.bridge, "relation": row.relation,
                  "role": row.role, "identifier": row.identifier, "label": row.label,
+                 "title": row.title, "value": row.value, "titleElementText": row.titleElementText,
                  "enabled": row.enabled, "enabledKnown": row.enabledKnown,
                  "availablePublicSelectors": ["isAccessibilityEnabled", "accessibilityPerformPress", "accessibilityChildren",
-                    "accessibilityContents", "accessibilityVisibleChildren", "accessibilityChildrenInNavigationOrder", "accessibilityParent", "accessibilityWindow"]
+                    "accessibilityContents", "accessibilityVisibleChildren", "accessibilityChildrenInNavigationOrder", "accessibilityParent", "accessibilityWindow",
+                    "accessibilityTitle", "accessibilityValue", "accessibilityTitleUIElement"]
                     .filter { (row.object as? NSObject)?.responds(to: NSSelectorFromString($0)) == true }]
             }
         ]

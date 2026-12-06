@@ -44,7 +44,9 @@ enum SettingsExperienceAcceptance {
                 .write(to: output.appendingPathComponent(name + "-accessibility.json"), options: .atomic)
         }
         func input(_ id: String, _ name: String, expected: () -> Bool, fallback: (() -> Void)? = nil) async throws {
-            let sent = try await UnifiedWorkbenchAcceptance.press(id, in: window, diagnostics: output)
+            let identity = controlIdentity(id)
+            let sent = try await UnifiedWorkbenchAcceptance.press(id, in: window, diagnostics: output,
+                named: identity?.titles ?? [], roles: identity?.roles ?? [])
             let passed = sent && expected()
             checks.append(["check": name, "passed": passed, "identifier": id,
                 "actionDispatched": sent, "evidenceKind": "native-accessibility",
@@ -55,7 +57,14 @@ enum SettingsExperienceAcceptance {
             }
         }
         func visible(_ id: String, _ name: String) {
-            check(name, UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window),
+            let present: Bool
+            if let identity = controlIdentity(id) {
+                present = UnifiedWorkbenchAcceptance.containsAccessibilityControl(id, named: identity.titles,
+                    roles: identity.roles, in: window)
+            } else {
+                present = UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
+            }
+            check(name, present,
                   "The native page exposes its actual content control: " + id)
         }
         func receipt(_ status: String, error: String? = nil) {
@@ -162,7 +171,10 @@ enum SettingsExperienceAcceptance {
             visible("screenshot-library-copy", "archive-selection-survives-settings")
             let returnedRows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
             check("same-screenshot-after-return", sampleTitle?.hasPrefix("截图 ") == true
-                  && returnedRows.contains { ($0["label"] as? String) == sampleTitle },
+                  && returnedRows.contains { row in
+                      row["role"] as? String == "AXStaticText"
+                          && ["label", "title", "value"].contains { (row[$0] as? String) == sampleTitle }
+                  },
                   "The selected screenshot's visible sequence label survives archive session teardown and recreation.")
 
             navigation.showModule(BuiltinCatalog.files)
@@ -210,12 +222,32 @@ enum SettingsExperienceAcceptance {
         }
     }
 
+    /// These names are the production controls' visible titles or explicit AX
+    /// labels. Each lookup runs on its selected settings page and requires a
+    /// unique control of the declared role when Form omits the SwiftUI ID.
+    private static func controlIdentity(_ identifier: String) -> (titles: [String], roles: Set<String>)? {
+        let toggle: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch"]
+        switch identifier {
+        case "settings-login-item": return (["登录时打开 Nearpane"], toggle)
+        case "settings-menu-bar-icon": return (["显示 Nearpane 图标"], toggle)
+        case "nearpane-accent": return (["强调色"], ["AXPopUpButton"])
+        case "sidebar-position": return (["停靠位置"], ["AXRadioGroup"])
+        case "sidebar-width": return (["侧栏宽度", "宽度"], ["AXSlider"])
+        case "np.fullscreen.enabled": return (["显示小竖栏"], toggle)
+        case "settings-tray-mode": return (["默认截图方式"], ["AXPopUpButton"])
+        case "settings-tray-duration", "settings-file-duration": return (["自动收起"], ["AXPopUpButton"])
+        case "nearpane-lyrics-translation": return (["显示翻译"], toggle)
+        default: return nil
+        }
+    }
+
     /// Match the existing semantic slider to its visible AppKit control. The
     /// public accessibility action follows the normal control target/binding.
     private static func incrementSidebarWidth(in window: NSWindow) -> Bool {
         guard let content = window.contentView,
-              let frame = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window)
-                .first(where: { $0.identifier == "sidebar-width" && $0.role == "AXSlider" })?.frame,
+              let identity = controlIdentity("sidebar-width"),
+              let frame = UnifiedWorkbenchAcceptance.nativeControlFrame("sidebar-width", in: window,
+                  named: identity.titles, roles: identity.roles),
               window.frame.contains(frame) else { return false }
         var pending = [content]
         while let view = pending.popLast() {

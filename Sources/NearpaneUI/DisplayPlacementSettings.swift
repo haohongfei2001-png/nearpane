@@ -106,19 +106,20 @@ struct SidebarThicknessSetting: View {
         let settings = host.configuration.displays[screen.id] ?? .init()
         let horizontal = (settings.edge ?? host.configuration.edge).isHorizontal
         let extent = horizontal ? screen.visibleFrame.height : screen.visibleFrame.width
-        VStack(alignment: .leading, spacing: 8) {
-            Slider(value: Binding(get: {
-                horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings)
-            }, set: { value in
-                guard stillCurrent(screen) else { return }
-                var next = host.configuration.displays[screen.id] ?? .init()
-                next.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
-                next.measures[.reservedWidth] = nil
-                host.setDisplaySettings(next, id: screen.id)
-            }), in: horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent), step: 10) {
-                Text(horizontal ? "高度" : "宽度")
-            }.accessibilityLabel(horizontal ? "侧栏高度" : "侧栏宽度").accessibilityIdentifier("sidebar-width")
-            HStack { Text("紧凑"); Spacer(); Text("宽松") }.font(.caption).foregroundStyle(.secondary)
+        LabeledContent(horizontal ? "高度" : "宽度") {
+            VStack(alignment: .leading, spacing: 8) {
+                Slider(value: Binding(get: {
+                    horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings)
+                }, set: { value in
+                    guard stillCurrent(screen) else { return }
+                    var next = host.configuration.displays[screen.id] ?? .init()
+                    next.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
+                    next.measures[.reservedWidth] = nil
+                    host.setDisplaySettings(next, id: screen.id)
+                }), in: horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent), step: 10)
+                    .accessibilityLabel(horizontal ? "侧栏高度" : "侧栏宽度").accessibilityIdentifier("sidebar-width")
+                HStack { Text("紧凑"); Spacer(); Text("宽松") }.font(.caption).foregroundStyle(.secondary)
+            }.frame(maxWidth: 360)
         }
     }
 }

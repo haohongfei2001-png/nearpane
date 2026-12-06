@@ -9,7 +9,7 @@ struct TrayBehaviorSettings: View {
 
     var body: some View {
         Form {
-            Section("截图") {
+            Section {
                 Picker("默认截图方式", selection: Binding(get: { module.defaultCapture }, set: { module.setDefaultCapture($0) })) {
                     Text("窗口").tag(TrayCapture.window)
                     Text("区域").tag(TrayCapture.region)
@@ -30,12 +30,22 @@ struct TrayBehaviorSettings: View {
                 }
             }
             Section("收录系统截图") {
-                if module.collectionEnabled {
-                    LabeledContent("保存文件夹", value: "已连接")
+                if let directory = module.collectionSourceDirectory {
+                    LabeledContent("来源文件夹") {
+                        Button {
+                            NSWorkspace.shared.activateFileViewerSelecting([directory])
+                        } label: {
+                            Label(directory.lastPathComponent, systemImage: "folder")
+                                .lineLimit(1).truncationMode(.middle)
+                        }
+                        .buttonStyle(.link)
+                        .help(directory.path)
+                        .accessibilityIdentifier("settings-tray-collection-source")
+                    }
                     Button("停止收录") { module.stopCollecting() }
                         .accessibilityIdentifier("settings-tray-stop-collection")
                 } else {
-                    Button("选择截图保存文件夹…", action: chooseFolder)
+                    Button("选择系统截图文件夹…", action: chooseFolder)
                         .disabled(!module.active || !module.connected)
                         .accessibilityIdentifier("settings-tray-collection-folder")
                     if module.hasSavedCollection && module.active && module.connected {
@@ -80,7 +90,7 @@ struct FileBehaviorSettings: View {
     let module: FileTrayModule
     var body: some View {
         Form {
-            Section("文件板") {
+            Section {
                 Picker("自动收起", selection: Binding(get: { module.fileDisplaySeconds }, set: { module.setFileDisplaySeconds($0) })) {
                     ForEach([60.0, 300, 600, 1800], id: \.self) { seconds in
                         Text("\(Int(seconds / 60)) 分钟后").tag(Optional(seconds))
