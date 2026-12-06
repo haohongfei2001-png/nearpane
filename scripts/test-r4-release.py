@@ -136,7 +136,7 @@ class SuccessorTests(unittest.TestCase):
                 retry.assert_not_called()
 
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 124, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 125, "nearpane-v0.1.0"))
         self.assertIn("beta_download_readback", release.REQUIRED_CHECKS)
         self.assertNotIn("website_download_readback", release.REQUIRED_CHECKS)
         self.assertEqual(len(release.MODULES), 3)
