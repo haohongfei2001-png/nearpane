@@ -2760,7 +2760,11 @@ import NearpaneOrdinaryWindowRuntime
                     // Every original receiver performs the same fresh owner, AX,
                     // CG, global-focus and bidirectional membership checks. Only
                     // independent receivers' read-only waits can overlap.
-                    let observed = try await binding.monitor.observationAsync(home: desktop)
+                    // A new binding supplies identity only. This is its first
+                    // physical observation; only a previously observed original
+                    // may use the retained minimized-without-description path.
+                    let observed = try await binding.monitor.observationAsync(home: desktop,
+                        allowMinimizedWithoutDescription: heldStates[key]?.lifetime == binding.lifetime)
                     phase = "after"
                     let after: (allowed: Bool, rejection: [String: Any]?)
                     if batchesPhysicalSession, let current = unchangedWithinPhysicalBatch() { after = current }

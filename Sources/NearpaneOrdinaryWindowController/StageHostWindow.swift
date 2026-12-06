@@ -391,7 +391,8 @@ private struct StageHostPhysicalReadResult: Sendable {
 private actor StageHostPhysicalReader {
     private let original: StageOriginalAXReceiver
     init(_ original: StageOriginalAXReceiver) { self.original = original }
-    func read(_ id: ManagedWindowID, home: OrdinaryDesktopIdentity, tracing: Bool) -> StageHostPhysicalReadResult {
+    func read(_ id: ManagedWindowID, home: OrdinaryDesktopIdentity, allowMinimizedWithoutDescription: Bool,
+              tracing: Bool) -> StageHostPhysicalReadResult {
         let entered = tracing ? ProcessInfo.processInfo.systemUptime : nil
         var began: TimeInterval?, ended: TimeInterval?
         let outcome = Result<StageWindowPhysicalObservation, Error> {
@@ -399,7 +400,7 @@ private actor StageHostPhysicalReader {
             if tracing { began = ProcessInfo.processInfo.systemUptime }
             defer { if tracing { ended = ProcessInfo.processInfo.systemUptime } }
             return try StageWindowPhysicalReader.read(id, original: original.element, home: home,
-                retainedStandardWindow: true, allowMinimizedWithoutDescription: true)
+                retainedStandardWindow: true, allowMinimizedWithoutDescription: allowMinimizedWithoutDescription)
         }
         return .init(outcome: outcome, actorEnteredUptime: entered,
             nativeBeganUptime: began, nativeEndedUptime: ended,
@@ -413,7 +414,6 @@ private struct StagePreparedHostWindow: Sendable {
     // atomic. The mutable OrdinaryOwnerIdentity remains local to each actor.
     let application: NSRunningApplication
     let image: OrdinaryProcessImage, digest: Data
-    let observation: StageWindowPhysicalObservation
 }
 
 @MainActor package final class StageHostWindow {
@@ -457,6 +457,9 @@ private struct StagePreparedHostWindow: Sendable {
         switch command.action { case .focus, .place: return true; default: return false }
     }
 
+    /// Retain the exact original receiver and owner. The sole Witness caller
+    /// then observes every binding together before publishing its first sample;
+    /// taking and discarding another full physical sample here repeats that work.
     package static func bind(_ window: NativeSpaceWindow, lifetime: UUID, home: OrdinaryDesktopIdentity,
                              engine: StageEngineOwner, access: StageHostAccess) async throws -> StageHostWindow {
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
@@ -474,8 +477,6 @@ private struct StagePreparedHostWindow: Sendable {
                 phase = "preparation-role"
                 guard try StageHostAccess.role(element) else { throw StageSwitchError.ownership }
                 let id = ManagedWindowID(pid: window.pid, launch: window.birth, number: window.number, element: UUID())
-                phase = "preparation-physical"
-                let observed = try StageWindowPhysicalReader.read(id, original: element, home: home, retainedStandardWindow: true)
                 phase = "preparation-owner-after"
                 try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle)
                 phase = "preparation-access-after"
@@ -486,7 +487,7 @@ private struct StagePreparedHostWindow: Sendable {
                     throw StageSwitchError.ownership
                 }
                 return StagePreparedHostWindow(id: id, original: .init(element: element), bundle: bundle,
-                    application: application, image: identity.image, digest: identity.digest, observation: observed)
+                    application: application, image: identity.image, digest: identity.digest)
             } catch {
                 traceBindingFailure(window, phase: phase, error: error)
                 throw error
@@ -495,8 +496,7 @@ private struct StagePreparedHostWindow: Sendable {
         var phase = "handoff-identity", completed = false
         defer { if !completed { traceBindingFailure(window, phase: phase, error: nil) } }
         guard !Task.isCancelled, prepared.id.pid == window.pid, prepared.id.launch == window.birth,
-              prepared.id.number == window.number, prepared.observation.id == prepared.id,
-              prepared.observation.membership == UInt64(home.record) else { throw StageSwitchError.interrupted }
+              prepared.id.number == window.number else { throw StageSwitchError.interrupted }
         phase = "handoff-access"
         try access.check()
         // Create this actor's mutable owner using the already verified AppKit
@@ -588,7 +588,8 @@ private struct StagePreparedHostWindow: Sendable {
     /// Keep native AX/CG/Space IPC off the UI executor without sharing mutable
     /// observer or process-binding state. The same original AX receiver is used
     /// for every read, including while its owner's AXWindows list is empty.
-    package func observationAsync(home: OrdinaryDesktopIdentity) async throws -> StageWindowPhysicalObservation {
+    package func observationAsync(home: OrdinaryDesktopIdentity, allowMinimizedWithoutDescription: Bool = true)
+        async throws -> StageWindowPhysicalObservation {
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         let began = tracing ? ProcessInfo.processInfo.systemUptime : 0
         var phase = "entry", rejection: String?, checks = [String: Bool](), completed = false
@@ -653,7 +654,8 @@ private struct StagePreparedHostWindow: Sendable {
         defer { accessPhase = .idle }
         enter("physical-await")
         if tracing { submittedUptime = ProcessInfo.processInfo.systemUptime }
-        let read = await physicalReader.read(id, home: home, tracing: tracing)
+        let read = await physicalReader.read(id, home: home,
+            allowMinimizedWithoutDescription: allowMinimizedWithoutDescription, tracing: tracing)
         if tracing {
             resumedUptime = ProcessInfo.processInfo.systemUptime
             physicalRead = read
