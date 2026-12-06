@@ -632,6 +632,36 @@ import NearpaneOrdinaryWindowRuntime
             return state.visibility == .parked && state.hiddenSpaceID == nil && claim.member == departure.nativeID
         }
     }
+
+    /// A returned card can use its own held pixels until the live stream delivers.
+    /// The latest complete read already checked the retained AX receiver; drawing
+    /// must not rebind it or issue another physical read.
+    func confirmsReturnedPicture(_ member: StageGroupDeparture.Member, of departure: StageGroupDeparture,
+                                 group: StageGroupDirectory.Group, owner: StageEngineOwner) -> Bool {
+        guard releaseInput == nil, departures[departure.group] == departure,
+              retainedMemberIdentity(member.before.window, owner: owner)?.lifetime == member.before.lifetime,
+              let sample = lastSample, sample.sequence == sequence, sample.windows == lastStates,
+              let snapshot = lastSnapshot, departure.matches(snapshot),
+              snapshot.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else { return false }
+        return Self.confirmsReturnedPictureState(member, of: departure, group: group, owner: owner,
+            in: sample, claim: claims[member.before.window])
+    }
+
+    static func confirmsReturnedPictureState(_ member: StageGroupDeparture.Member, of departure: StageGroupDeparture,
+                                            group: StageGroupDirectory.Group, owner: StageEngineOwner,
+                                            in sample: StageWindowSample, claim: VisibilityClaim?) -> Bool {
+        guard owner.backend == .spaces, owner.generation == departure.generation,
+              group.id == departure.group, group.nativeSpace == departure.scope.nativeSpace,
+              departure.members.contains(member),
+              group.members.contains(where: { $0.id == member.id && $0.windowHint == member.before.window }),
+              sample.generation == departure.generation, sample.scope == departure.scope,
+              sample.nativeID == departure.nativeID, claim == nil,
+              let state = sample.windows[member.before.window] else { return false }
+        // Restoration can legitimately resize or move the same original. Its
+        // old frame describes the saved pixels, not today's layout or a permit.
+        return state.window == member.before.window && state.lifetime == member.before.lifetime &&
+            state.visibility == .visible && state.hiddenSpaceID == nil
+    }
     private struct ArrivalWatch {
         let token: UUID, monitor: StageHostWindow
         let baseline: StageGroupStore.ArrivalBaseline
@@ -1739,6 +1769,7 @@ import NearpaneOrdinaryWindowRuntime
                         metrics: (([String: Any]) -> Void)? = nil,
                         transitionTopology: String? = nil,
                         candidate: NativeSpaceWindow? = nil, boundWindows: Set<NativeSpaceWindow>? = nil,
+                        classifyingAtInitialBinding: Bool = false,
                         current: @MainActor () -> Bool) async throws -> (NativeSpaceCatalog,Set<NativeSpaceWindow>) {
         var candidateCount = 0, retainedCount = 0, roleReadCount = 0, candidateEnumerationCompleted = false
         var roleReadTotalMS: Double = 0, roleReadMaxMS: Double = 0
@@ -1763,6 +1794,11 @@ import NearpaneOrdinaryWindowRuntime
             // An already retained standard window can be unlisted after our same-desktop action.
             // Its original AX object and current physical state are still verified in the binding loop.
             if bindings[key] != nil { retainedCount += 1; keys.insert(key); continue }
+            // The empty-owner opening binds these exact authorized originals
+            // immediately below. That binding performs the same fresh role and
+            // identity checks once; this is not yet a published ordinary roster.
+            if classifyingAtInitialBinding, originalOwner == nil, originalBindings.isEmpty,
+               authorizedLifetimes[key] != nil { keys.insert(key); continue }
             let ordinary: Bool
             do {
                 let began = metrics == nil ? 0 : ProcessInfo.processInfo.systemUptime
@@ -2761,11 +2797,15 @@ import NearpaneOrdinaryWindowRuntime
             directoryReady = ProcessInfo.processInfo.systemUptime
         }
         step = "opening-roster"
-        let (opening,keys) = try await roster(first, access: access, rejected: {
+        let classifyingAtInitialBinding = initialAttempt && candidate == nil && measured == nil &&
+            self.owner == nil && bindings.isEmpty
+        let (opening, openingKeys) = try await roster(first, access: access, rejected: {
             rosterRejection = $0; rejectedRoster = first
         }, metrics: tracing ? { openingRosterMetrics = $0 } : nil,
            transitionTopology: transition?.topology.fingerprint, candidate: candidate?.0,
-           boundWindows: boundRequest.map(Set.init), current: unchanged)
+           boundWindows: boundRequest.map(Set.init), classifyingAtInitialBinding: classifyingAtInitialBinding,
+           current: unchanged)
+        var keys = openingKeys
         step = "opening-scope"
         let initial = enrolledTopology ?? first.scopes
         guard unchanged(), first.scopes == initial else { throw StageSwitchError.interrupted }
@@ -2778,12 +2818,22 @@ import NearpaneOrdinaryWindowRuntime
                 step = "initial-window-binding"; reading = key
                 let k = DesktopWindowKey(pid:key.pid,birth:key.birth,number:key.number)
                 guard let life = feed.groupLifetime(of:k), unchanged(), permits(owner,restoring:false) else { throw StageSwitchError.interrupted }
-                let monitor = try await DesktopWindowSelection.bindStage(k, lifetime: life, home: desktop, owner: owner, access: access)
-                guard unchanged(), permits(owner,restoring:false),
-                      monitor.id.pid == key.pid, monitor.id.launch == key.birth, monitor.id.number == key.number,
-                      feed.groupLifetime(of:k) == life else { throw StageSwitchError.ownership }
+                let monitor: StageHostWindow?
+                if classifyingAtInitialBinding, authorizedLifetimes[key] != nil {
+                    monitor = try await DesktopWindowSelection.bindStageIfOrdinary(k, lifetime: life,
+                        home: desktop, owner: owner, access: access)
+                } else {
+                    monitor = try await DesktopWindowSelection.bindStage(k, lifetime: life,
+                        home: desktop, owner: owner, access: access)
+                }
+                guard unchanged(), permits(owner,restoring:false), feed.groupLifetime(of:k) == life
+                else { throw StageSwitchError.ownership }
+                guard let monitor else { keys.remove(key); continue }
+                guard monitor.id.pid == key.pid, monitor.id.launch == key.birth, monitor.id.number == key.number
+                else { throw StageSwitchError.ownership }
                 enrolling[key] = .init(lifetime:life,monitor:monitor,readOnly:authorizedLifetimes[key] != life)
             }
+            guard !keys.isEmpty else { throw StageSwitchError.incomplete }
             bindings = enrolling; self.owner = owner.backend; home = desktop; enrolledTopology = initial
             expectedBindings = bindings; expectedOwner = self.owner; expectedHome = home
         }

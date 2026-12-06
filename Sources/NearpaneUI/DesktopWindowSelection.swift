@@ -129,6 +129,12 @@ extension DesktopWindowTarget {
                                  home: home, engine: owner, access: access)
     }
 
+    static func bindStageIfOrdinary(_ key: DesktopWindowKey, lifetime: UUID, home: OrdinaryDesktopIdentity,
+                                    owner: StageEngineOwner, access: StageHostAccess) async throws -> StageHostWindow? {
+        try await StageHostWindow.bindIfOrdinary(.init(pid: key.pid, birth: key.birth, number: key.number), lifetime: lifetime,
+                                               home: home, engine: owner, access: access)
+    }
+
     static func bind(_ key: DesktopWindowKey) async throws -> OrdinaryWindowAX {
         guard let owner = NSRunningApplication(processIdentifier: key.pid), let bundle = owner.bundleIdentifier else {
             throw OrdinaryWindowFailure("所选窗口的应用已退出。")

@@ -198,6 +198,45 @@ import Testing
         #expect(try read([]) { _ in true }.isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func aNonordinaryAuthorizedOriginalExcludesItsWholeGroupWithoutRemovingSavedMembers(isSelectedTarget: Bool) throws {
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        let originals = [UInt32(80), 81, 82].map { number in
+            StageGroupWindow(display: scope.display, identity: .init(pid: 614, birth: 3400, number: number),
+                lifetime: UUID(), nativeSpace: scope.nativeSpace)
+        }
+        let store = StageGroupStore(profile: nil)
+        try store.observe(originals)
+        try store.join(originals[2], to: originals[1])
+        let saved = store.directory
+        let selected = try #require(store.groups(in: scope).first { $0.members.contains { $0.windowHint == target } })
+        let nonordinary = isSelectedTarget ? originals[0].identity : originals[1].identity
+        let authorized = Set(originals.map(\.identity))
+        let rows = originals.map { window(number: $0.identity.number) }
+        let ordinary = try StageWindowEngineWitness.scopedRoster(rows, on: fixture.display, current: "4",
+            authorized: authorized, retained: [], claimed: []) { $0 != nonordinary }
+        let participating = store.participatingGroups(in: scope) { key in
+            ordinary.contains(key) ? originals.first { $0.identity == key }?.lifetime : nil
+        }
+        #expect(participating.count == 1)
+        #expect(participating.contains { $0.id == selected.id } == !isSelectedTarget)
+        #expect(participating[0].members.count == (isSelectedTarget ? 2 : 1))
+        #expect(store.directory == saved)
+    }
+
+    @Test func anAuthorizedIdentityFailureCannotBecomeANonordinaryExclusion() {
+        let other = NativeSpaceWindow(pid: 614, birth: 3400, number: 81)
+        for failure in [StageSwitchError.ownership, .incomplete] {
+            #expect(throws: failure) {
+                try StageWindowEngineWitness.scopedRoster([window(), window(number: other.number)],
+                    on: fixture.display, current: "4", authorized: [target, other], retained: [], claimed: []) { key in
+                        if key == other { throw failure }
+                        return true
+                    }
+            }
+        }
+    }
+
     @Test func unmanagedLocalFocusKeepsItsExactKeyWithoutRequiringAnOrdinaryOrWritableRole() throws {
         let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
         let first = fixture.snapshot([window()])

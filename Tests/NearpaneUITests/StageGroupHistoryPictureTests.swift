@@ -199,6 +199,74 @@ import Testing
         #expect(permits(parked, claim: otherCorner) == false)
     }
 
+    func spacesPictureOwner(_ generation: UUID) -> StageEngineOwner {
+        let environment = StageEngineEnvironment(osBuild: "fixture", engineRevision: String(repeating: "1", count: 40),
+            hostCDHash: String(repeating: "2", count: 40), hardware: "fixture", topology: "one-screen",
+            windowClass: "ordinary-standard", sipEnabled: true)
+        return .init(spacesCandidate: environment, generation: generation, evidence: UUID())
+    }
+
+    @Test func returnedOriginalKeepsHeldPixelsAcrossNewAppearanceAndRestoreSize() throws {
+        let picture = try #require(departure()), member = try #require(picture.members.first)
+        let saved = try still(member, in: picture), cache = Cache(maxCount: 2, maxBytes: 400_000)
+        cache.store(saved, for: .held(member.key), cost: try #require(PreviewPixelBudget.charge(saved.capture.image)))
+        let group = StageGroupDirectory.Group(id: picture.group, members: picture.members.map {
+            .init(id: $0.id, windowHint: $0.before.window)
+        }, nativeSpace: scope.nativeSpace)
+        var restored = member.before
+        restored.frame = .init(x: 5, y: 5, width: 180, height: 90)
+        let sample = StageWindowSample(scope: scope, generation: generation, sequence: 3, workArea: area,
+            windows: [restored.window: restored], focus: restored.window, nativeID: 4)
+        let confirmed = StageWindowEngineWitness.confirmsReturnedPictureState(member, of: picture, group: group,
+            owner: spacesPictureOwner(generation), in: sample, claim: nil)
+        #expect(confirmed && restored.frame != member.before.frame)
+
+        let newAppearance = UUID()
+        // The hidden-card rule still rejects a different appearance. Only the
+        // returned-original proof links this visible card to its saved pixels.
+        #expect(DesktopWindowGallery.heldPixels(member, departure: picture, snapshot: snapshot(3), cache: cache,
+            appearance: newAppearance, now: 101) { _ in true } == nil)
+        let returned = DesktopWindowGallery.heldPixels(member, departure: picture, snapshot: snapshot(3), cache: cache,
+            appearance: member.appearance, now: 101) { _ in confirmed }
+        #expect(returned === saved.capture.image)
+        #expect(cache.count == 1 && cache.peek(.current(member.key)) == nil)
+        #expect(cache.peek(.held(member.key))?.lifetime == member.appearance)
+    }
+
+    @Test func returnedHistoryRejectsChangedOriginalOwnerGroupAndUnreturnedState() throws {
+        let picture = try #require(departure()), member = try #require(picture.members.first)
+        let group = StageGroupDirectory.Group(id: picture.group, members: picture.members.map {
+            .init(id: $0.id, windowHint: $0.before.window)
+        }, nativeSpace: scope.nativeSpace)
+        @MainActor func accepted(_ state: StageWindowState, roster: StageGroupDirectory.Group? = nil,
+                                ownerGeneration: UUID? = nil, claim: StageWindowEngineWitness.VisibilityClaim? = nil,
+                                home: UInt64 = 4) -> Bool {
+            let sample = StageWindowSample(scope: scope, generation: generation, sequence: 3, workArea: area,
+                windows: [state.window: state], focus: state.window, nativeID: home)
+            return StageWindowEngineWitness.confirmsReturnedPictureState(member, of: picture, group: roster ?? group,
+                owner: spacesPictureOwner(ownerGeneration ?? generation), in: sample, claim: claim)
+        }
+        let original = member.before
+        #expect(accepted(original))
+        #expect(!accepted(.init(window: original.window, lifetime: UUID(), frame: original.frame, visibility: .visible)))
+        let reusedNumber = NativeSpaceWindow(pid: original.window.pid, birth: original.window.birth + 1,
+                                           number: original.window.number)
+        #expect(!accepted(.init(window: reusedNumber, lifetime: original.lifetime, frame: original.frame, visibility: .visible)))
+        #expect(!accepted(original, ownerGeneration: UUID()))
+        #expect(!accepted(original, roster: .init(id: UUID(), members: group.members, nativeSpace: scope.nativeSpace)))
+        var replacedMember = group
+        replacedMember.members[0] = .init(id: UUID(), windowHint: original.window)
+        #expect(!accepted(original, roster: replacedMember))
+        var hidden = original
+        hidden.visibility = .stageSpace; hidden.hiddenSpaceID = 99
+        #expect(!accepted(hidden))
+        var minimized = original
+        minimized.visibility = .minimized
+        #expect(!accepted(minimized))
+        #expect(!accepted(original, claim: .init(backend: .spaces, frame: original.frame, member: 99)))
+        #expect(!accepted(original, home: 5))
+    }
+
     @Test func selectedHistoricalWindowMustStillBeTheSameParkedIncarnationOnTheSameDesktop() throws {
         let group = try #require(departure())
         let rear = try #require(group.members.first), stamp = group.stamp(for: rear)

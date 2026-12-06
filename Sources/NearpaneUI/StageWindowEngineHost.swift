@@ -2249,6 +2249,24 @@ import NearpaneOrdinaryWindowRuntime
         return witness.confirmsHistoricalMember(member, of:departure)
     }
 
+    /// Presentation only: a returned original may have a new sidebar appearance
+    /// before its live capture starts. Its retained held image grants no action.
+    func returnedHistoryImage(for key: DesktopWindowKey, group id: UUID, snapshot: DesktopSnapshot,
+                              gallery: DesktopWindowGallery?, permitted: Bool) -> CGImage? {
+        guard permitted, !releasing, !terminationOwnsLane,
+              let session = engine?.session, session.hasActiveSpacesChannel,
+              let witness, let feed, let gallery,
+              let departure = witness.departures[id],
+              let member = departure.members.first(where: { $0.key == key }),
+              let group = feed.groups.groups(in: departure.scope).first(where: { $0.id == id }),
+              let current = group.members.first(where: { $0.id == member.id && $0.windowHint == member.before.window }),
+              feed.groups.isBound(current, to: member.before.lifetime),
+              feed.groupLifetime(of: key) == member.before.lifetime else { return nil }
+        return gallery.returnedImage(member, departure: departure, snapshot: snapshot, permitted: permitted) {
+            witness.confirmsReturnedPicture(member, of: departure, group: group, owner: session.owner)
+        }
+    }
+
     func refreshHeld(feed: CurrentDesktopWindows) {
         if wallpaperPaused { verifyWallpaperReturn(); return }
         drainMinimized()

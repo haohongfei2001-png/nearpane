@@ -890,11 +890,26 @@ struct DesktopWindowTarget: Equatable {
 
     func heldImage(_ member: StageGroupDeparture.Member, departure: StageGroupDeparture,
                    snapshot: DesktopSnapshot, permitted: Bool, confirmOwner: () -> Bool) -> CGImage? {
+        retainedImage(member, departure: departure, snapshot: snapshot, permitted: permitted,
+            appearance: lifetime(member.key), confirmOriginal: confirmOwner)
+    }
+
+    /// The owner links the visible original to its saved departure. Keep the
+    /// stored appearance on those historical pixels; never relabel a live frame.
+    func returnedImage(_ member: StageGroupDeparture.Member, departure: StageGroupDeparture,
+                       snapshot: DesktopSnapshot, permitted: Bool, confirmOriginal: () -> Bool) -> CGImage? {
+        retainedImage(member, departure: departure, snapshot: snapshot, permitted: permitted,
+            appearance: member.appearance, confirmOriginal: confirmOriginal)
+    }
+
+    private func retainedImage(_ member: StageGroupDeparture.Member, departure: StageGroupDeparture,
+                               snapshot: DesktopSnapshot, permitted: Bool, appearance: UUID?,
+                               confirmOriginal: () -> Bool) -> CGImage? {
         let key = member.key, now = ProcessInfo.processInfo.systemUptime
         guard permitted, permitsWindow(key), snapshot.nativeIsFresh(now:.now,uptime:now),
               WindowContentPreview.sessionAvailable(), WindowPermissionProbe.screen.allowed() else { return nil }
-        return Self.heldPixels(member, departure:departure, snapshot:snapshot, cache:stills, appearance:lifetime(key), now:now) { still in
-            guard still.signedOwner?.stillSigned(as:key) == true && confirmOwner() else { return false }
+        return Self.heldPixels(member, departure:departure, snapshot:snapshot, cache:stills, appearance:appearance, now:now) { still in
+            guard confirmOriginal(), still.signedOwner?.stillSigned(as:key) == true else { return false }
             let access = still.target.lastFrameAccess()
             if access == .surfaceMismatch || access == .sharingDenied { discardRevokedPictures(key) }
             return access == .allowed

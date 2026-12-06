@@ -935,7 +935,11 @@ struct DesktopSurface: View {
                         describe: { cardDescription(window, within: screen, size: pictureSize, index: row.index, source: $0) },
                         select: { chooseCurrent() },
                         selectable: target != nil, groupHistory:{
-                            group.flatMap { gallery?.observedImage(row.id,group:$0.id,snapshot:snapshot,permitted:permitted) }
+                            group.flatMap {
+                                feed?.stageEngine.returnedHistoryImage(for: row.id, group: $0.id, snapshot: snapshot,
+                                    gallery: gallery, permitted: permitted) ??
+                                    gallery?.observedImage(row.id,group:$0.id,snapshot:snapshot,permitted:permitted)
+                            }
                         }, spacePreview: SpacePreviewPresentation(displayFrame: screen.frame,
                             windowFrame: SpacePreviewGeometry.frame(of: window, on: screen), size: previewSize, settings: settings.glass,
                             selected: group.map { value in

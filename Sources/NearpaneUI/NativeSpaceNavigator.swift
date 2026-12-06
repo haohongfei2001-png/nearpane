@@ -201,7 +201,9 @@ struct NativeWindowGroupCard: View {
                     Color.clear
                     if let target {
                         WindowPanePicture(gallery:gallery,target:target,permitted:permitted,icon:icon,groupHistory:{
-                            gallery?.observedImage(member.key,group:id,snapshot:snapshot,permitted:permitted)
+                            feed.stageEngine.returnedHistoryImage(for: member.key, group: id, snapshot: snapshot,
+                                gallery: gallery, permitted: permitted) ??
+                                gallery?.observedImage(member.key,group:id,snapshot:snapshot,permitted:permitted)
                         }, showsHistoryBadge: false)
                     } else if let icon, min(pictureWidth, pictureHeight) > 11 {
                         Image(nsImage: icon).resizable().scaledToFit()

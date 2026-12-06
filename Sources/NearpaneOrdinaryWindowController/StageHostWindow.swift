@@ -467,9 +467,19 @@ private struct StagePreparedHostWindow: Sendable {
     /// taking and discarding another full physical sample here repeats that work.
     package static func bind(_ window: NativeSpaceWindow, lifetime: UUID, home: OrdinaryDesktopIdentity,
                              engine: StageEngineOwner, access: StageHostAccess) async throws -> StageHostWindow {
+        guard let bound = try await bindIfOrdinary(window, lifetime: lifetime, home: home, engine: engine, access: access)
+        else { throw StageSwitchError.ownership }
+        return bound
+    }
+
+    /// Initial enrollment classifies and retains each original in one read.
+    /// Only a positively identified nonordinary role is excluded; an unreadable
+    /// or changed original still fails the entire read.
+    package static func bindIfOrdinary(_ window: NativeSpaceWindow, lifetime: UUID, home: OrdinaryDesktopIdentity,
+                                       engine: StageEngineOwner, access: StageHostAccess) async throws -> StageHostWindow? {
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         try access.check()
-        let prepared = try await Task.detached(priority: .userInitiated) {
+        let prepared = try await Task.detached(priority: .userInitiated) { () throws -> StagePreparedHostWindow? in
             var phase = "preparation-cancellation"
             do {
                 try Task.checkCancellation()
@@ -480,10 +490,18 @@ private struct StagePreparedHostWindow: Sendable {
                 } : nil
                 let (owner, bundle, element) = try StageHostAccess.original(window, diagnostic: originalDiagnostic)
                 phase = "preparation-role"
-                guard try StageHostAccess.role(element) else { throw StageSwitchError.ownership }
+                let ordinary = try StageHostAccess.role(element)
                 let id = ManagedWindowID(pid: window.pid, launch: window.birth, number: window.number, element: UUID())
                 phase = "preparation-owner-after"
                 try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle)
+                if !ordinary {
+                    // Preserve role(of:)'s final original-number check even when
+                    // this optional participant has no ordinary-window binding.
+                    phase = "preparation-final-number"
+                    guard number(element) == window.number else { throw StageSwitchError.ownership }
+                    try access.check()
+                    return nil
+                }
                 phase = "preparation-access-after"
                 try access.check()
                 phase = "preparation-retained-application"
@@ -498,6 +516,11 @@ private struct StagePreparedHostWindow: Sendable {
                 throw error
             }
         }.value
+        guard let prepared else {
+            guard !Task.isCancelled else { throw StageSwitchError.interrupted }
+            try access.check()
+            return nil
+        }
         var phase = "handoff-identity", completed = false
         defer { if !completed { traceBindingFailure(window, phase: phase, error: nil) } }
         guard !Task.isCancelled, prepared.id.pid == window.pid, prepared.id.launch == window.birth,
