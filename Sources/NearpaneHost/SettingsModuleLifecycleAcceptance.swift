@@ -152,11 +152,6 @@ enum SettingsModuleLifecycleAcceptance {
             guard let field = nativeSearchField(id, in: window) else { return nil }
             return field.currentEditor()?.string ?? field.stringValue
         }
-        func showsText(_ text: String) -> Bool {
-            UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).contains { row in
-                ["label", "title", "value"].contains { (row[$0] as? String)?.contains(text) == true }
-            }
-        }
         func action(_ id: String, _ name: String, expected: () -> Bool) async throws {
             if id.hasPrefix("module-") { try await revealControl(id, in: window) }
             let result = try await UnifiedWorkbenchAcceptance.performSettingsAction(id, in: window,
@@ -257,29 +252,74 @@ enum SettingsModuleLifecycleAcceptance {
                 enabled(id) && host.registry.states[id] == .resident
             }
             try await openArchive(page)
-            let restored = await waitUntil {
-                has(content) && (search.isEmpty || fieldValue(search) == "Lifecycle")
+            var restoredNodes: [Facts] = []
+            var bookmarkRestored = false
+            var contentRestored = false
+            var contentCheck = ""
+            var contentFacts: Facts = [:]
+            func observeRestoration() -> Bool {
+                restoredNodes = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+                func contains(_ identifier: String) -> Bool {
+                    restoredNodes.contains { $0["identifier"] as? String == identifier }
+                }
+                func containsText(_ text: String) -> Bool {
+                    restoredNodes.contains { row in
+                        ["label", "title", "value"].contains { (row[$0] as? String)?.contains(text) == true }
+                    }
+                }
+                let contentPresent = searchPlaceholders[content] != nil
+                    ? nativeSearchField(content, in: window) != nil : contains(content)
+                bookmarkRestored = contentPresent && (search.isEmpty || fieldValue(search) == "Lifecycle")
+                if id == BuiltinCatalog.memo {
+                    let hit = contains("notebook-search-hit-" + note.uuidString)
+                    let text = containsText("Lifecycle note — preserve this exact saved text.")
+                    contentCheck = "notebook-bookmark-search-result-retained"
+                    contentRestored = hit && text
+                    contentFacts = ["originalSearchResultPresent": hit, "originalTextPresent": text]
+                } else if id == BuiltinCatalog.tasks {
+                    let editors = taskEditorObservations(in: window)
+                    let target = editors.filter { $0["identifier"] as? String == "task-board-editor-" + task.uuidString
+                        && $0["visible"] as? Bool == true }
+                    let originalText = target.count == 1 && target[0]["value"] as? String == "Lifecycle task — preserve completion and text."
+                    let unrelatedAbsent = !editors.contains { $0["identifier"] as? String == "task-board-editor-" + otherTask.uuidString
+                        && $0["visible"] as? Bool == true }
+                    contentCheck = "task-content-preserved"
+                    contentRestored = originalText && unrelatedAbsent
+                    contentFacts = ["originalEditorVisibleCount": target.count, "originalEditorTextMatches": originalText,
+                        "unrelatedEditorNotVisible": unrelatedAbsent, "nativeEditors": editors]
+                } else if id == BuiltinCatalog.files {
+                    let target = containsText("Lifecycle-document.txt")
+                    let unrelatedAbsent = !containsText("Unrelated-document.txt")
+                    contentCheck = "saved-file-visible-after-reenable"
+                    contentRestored = target && unrelatedAbsent
+                    contentFacts = ["originalFileVisible": target, "unrelatedFileFiltered": unrelatedAbsent]
+                } else {
+                    let selected = selectedScreenshot != nil && restoredNodes.contains { row in
+                        ["label", "title", "value"].contains { row[$0] as? String == selectedScreenshot }
+                    }
+                    contentCheck = "same-screenshot-bookmark-after-reenable"
+                    contentRestored = selected
+                    contentFacts = ["selectedTitle": selectedScreenshot ?? "unavailable", "selectedTitleRestored": selected]
+                }
+                return bookmarkRestored && contentRestored
             }
-            try require("warehouse-content-and-bookmark-restored-" + id, restored)
-            if id == BuiltinCatalog.memo {
-                try require("notebook-bookmark-search-result-retained", has("notebook-search-hit-" + note.uuidString)
-                    && showsText("Lifecycle note — preserve this exact saved text."))
-            } else if id == BuiltinCatalog.tasks {
-                try require("task-content-preserved", has("task-board-editor-" + task.uuidString)
-                    && showsText("Lifecycle task — preserve completion and text.")
-                    && !has("task-board-editor-" + otherTask.uuidString))
-            } else if id == BuiltinCatalog.files {
-                try require("saved-file-visible-after-reenable", showsText("Lifecycle-document.txt") && !showsText("Unrelated-document.txt"))
-            } else if id == BuiltinCatalog.screenshots {
-                let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
-                try require("same-screenshot-bookmark-after-reenable", selectedScreenshot != nil && rows.contains { row in
-                    ["label", "title", "value"].contains { row[$0] as? String == selectedScreenshot }
-                }, ["selectedTitle": selectedScreenshot ?? "unavailable"])
-            }
+            // Native fields can restore before SwiftUI's lazy rows and filtered
+            // results. Require the entire observable result within the same bound.
+            _ = await waitUntil { observeRestoration() }
+            try await image("lifecycle-" + page + "-restored")
+            _ = observeRestoration()
+            let diagnosticName = "lifecycle-" + page + "-restored-accessibility.json"
+            let restoration: Facts = ["moduleID": id, "page": page, "bookmarkRestored": bookmarkRestored,
+                "searchValue": search.isEmpty ? "not applicable" : fieldValue(search) ?? "unavailable",
+                "contentCheck": contentCheck, "contentRestored": contentRestored,
+                "content": contentFacts, "nodes": restoredNodes]
+            try JSONSerialization.data(withJSONObject: restoration, options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent(diagnosticName), options: .atomic)
+            try require("warehouse-content-and-bookmark-restored-" + id, bookmarkRestored, ["diagnostics": diagnosticName])
+            try require(contentCheck, contentRestored, contentFacts.merging(["diagnostics": diagnosticName]) { _, new in new })
             try require("all-module-payload-bytes-preserved-" + id,
                 try userPayloads(in: session.support, files: files) == payloads
                     && modules.quickNotesVerificationState == originalNotes)
-            try await image("lifecycle-" + page + "-restored")
         }
         try require("lyrics-has-no-separate-warehouse", !has("settings-nav-lyrics"),
             ["detail": "Music has its existing settings/current-song details, not a persistent warehouse page."])
@@ -417,6 +457,26 @@ enum SettingsModuleLifecycleAcceptance {
 
     private static let searchPlaceholders = ["notebook-search": "搜索记事本",
         "tasks-search": "搜索待办", "file-archive-search": "搜索文件"]
+
+    /// Keep retained lazy-row objects in diagnostics, but distinguish them from
+    /// actual visible editors using the native view's hidden state and clipping.
+    private static func taskEditorObservations(in window: NSWindow) -> [Facts] {
+        guard let content = window.contentView else { return [] }
+        var pending = [content]
+        var observations: [Facts] = []
+        while let view = pending.popLast() {
+            pending.append(contentsOf: view.subviews)
+            guard let editor = view as? NSTextView, editor.window === window,
+                  let identifier = editor.accessibilityIdentifier(), identifier.hasPrefix("task-board-editor-") else { continue }
+            let frame = window.convertToScreen(editor.convert(editor.bounds, to: nil))
+            let clipped = editor.visibleRect.intersection(editor.bounds)
+            let visible = window.isVisible && !editor.isHiddenOrHasHiddenAncestor
+                && clipped.width > 1 && clipped.height > 1 && window.frame.intersects(frame)
+            observations.append(["identifier": identifier, "value": editor.string, "frame": NSStringFromRect(frame),
+                "visibleRect": NSStringFromRect(clipped), "hidden": editor.isHiddenOrHasHiddenAncestor, "visible": visible])
+        }
+        return observations
+    }
 
     /// Plain SwiftUI TextField can expose a real NSTextField / AXTextField with
     /// no accessibility identifier. Match its exact public placeholder instead;

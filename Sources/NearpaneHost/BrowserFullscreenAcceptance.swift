@@ -92,7 +92,7 @@ import NearpaneUI
             "version": Bundle(url: browserURL)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"]
         let root = AXUIElementCreateApplication(target.pid)
         AXUIElementSetMessagingTimeout(root, 0.2)
-        var element: AXUIElement?
+        var opening: (element: AXUIElement, frame: CGRect, number: CGWindowID)?
         var openingRead: [String: Any] = [:]
         let openingDeadline = ContinuousClock.now.advanced(by: .seconds(15))
         while ContinuousClock.now < openingDeadline, !browser.isTerminated {
@@ -110,35 +110,40 @@ import NearpaneUI
                     "fullscreenBoolean": (fullscreenValue as? Bool).map { $0 as Any } ?? NSNull(),
                     "fullscreenValueType": fullscreenValue.map { CFGetTypeID($0) } ?? 0,
                     "frameReadable": ordinaryFrame != nil]
-                if read == .success, fullscreenValue as? Bool == false, ordinaryFrame != nil {
-                    element = candidate
-                    break
+                if read == .success, fullscreenValue as? Bool == false, let ordinaryFrame {
+                    let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                        kCGNullWindowID) as? [[String: Any]]
+                    let matches = (rows ?? []).filter { row in
+                        guard (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid,
+                              (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+                              let raw = row[kCGWindowBounds as String] as? NSDictionary,
+                              let cg = CGRect(dictionaryRepresentation: raw) else { return false }
+                        return near(cg, ordinaryFrame)
+                    }
+                    openingRead["ordinaryFrame"] = NSStringFromRect(ordinaryFrame)
+                    openingRead["windowServerReadAvailable"] = rows != nil
+                    openingRead["matchingWindowCount"] = matches.count
+                    if matches.count == 1,
+                       let number = (matches[0][kCGWindowNumber as String] as? NSNumber)?.uint32Value {
+                        opening = (candidate, ordinaryFrame, number)
+                        break
+                    }
                 }
             }
             try await Task.sleep(for: .milliseconds(150))
         }
         receipt["openingRead"] = openingRead
-        guard let element else {
-            save("NOT_RUN", reason: "The owned browser local page did not finish exposing an ordinary native AX window within the opening interval")
+        guard let opening else {
+            save("NOT_RUN", reason: "The owned browser local page did not expose matching ordinary AX and WindowServer geometry within the opening interval")
             return
         }
+        // Use the matching opening observation. An unused AXFullScreen setter
+        // capability query followed by an immediate duplicate frame read could
+        // time out during browser startup after a valid frame was already read.
+        // The live state waits below continue to require fresh AX/CG agreement.
+        let element = opening.element, original = opening.frame, number = opening.number
         AXUIElementSetMessagingTimeout(element, 0.2)
-        var settable = DarwinBoolean(false)
-        let settableResult = AXUIElementIsAttributeSettable(element, "AXFullScreen" as CFString, &settable)
-        receipt["fullscreenAttribute"] = ["settableQueryAXError": settableResult.rawValue, "settable": settable.boolValue]
-        guard let original = frame(element),
-              let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
-            save("NOT_RUN", reason: "Browser AX/WindowServer geometry is unavailable"); return
-        }
-        let matches = rows.filter { row in
-            guard (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid,
-                  (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
-                  let raw = row[kCGWindowBounds as String] as? NSDictionary,
-                  let cg = CGRect(dictionaryRepresentation: raw) else { return false }
-            return near(cg, original)
-        }
-        guard matches.count == 1, let number = (matches[0][kCGWindowNumber as String] as? NSNumber)?.uint32Value,
-              let display = NSScreen.screens.first(where: { screen in
+        guard let display = NSScreen.screens.first(where: { screen in
                   guard let n = screen.deviceDescription[.init("NSScreenNumber")] as? NSNumber else { return false }
                   return CGDisplayBounds(n.uint32Value).contains(original)
               }), let displayNumber = display.deviceDescription[.init("NSScreenNumber")] as? NSNumber,

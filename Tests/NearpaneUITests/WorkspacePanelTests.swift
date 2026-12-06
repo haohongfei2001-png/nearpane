@@ -207,6 +207,7 @@ import Testing
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .hidden && !controller.hasPlacement)
         panels.request(screen.id)
+        try await waitForConfiguration { host.configuration.displays[screen.id]?.spacesDismissed == false }
         panels.update(screens: [screen])
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .spacesOnly && controller.hasPlacement)
@@ -214,8 +215,10 @@ import Testing
         panels.dismiss(screen.id)
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .hidden && !controller.hasPlacement)
+        try await waitForConfiguration { host.configuration.displays[screen.id]?.spacesDismissed == true }
         #expect(host.configuration.displays[screen.id]?.spacesDismissed == true)
         panels.request(screen.id)
+        try await waitForConfiguration { host.configuration.displays[screen.id]?.spacesDismissed == false }
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .spacesOnly && controller.hasPlacement)
         #expect(try workArea() == original)
@@ -383,6 +386,7 @@ import Testing
             previousMove = try #require((panel.window as? EdgePanel)?.floatMoved)
         }
         previousMove?(.init(x: 3, y: 5))
+        try await waitForConfiguration { host.configuration.displays["side"]?.floatingPosition?.x == 3 }
         #expect(host.configuration.displays["side"]?.floatingPosition?.x == 3)
     }
 
@@ -624,5 +628,14 @@ import Testing
         #expect(committed.sizeForm(width: ready.width, height: ready.height, content: .full, voice: true, tray: true) == .full)
         panel.toggleTemporaryExpansion()
         #expect(!panel.temporarilyExpanded && panel.requestedFrame == ready && store.value.displays[screen.id] == committed)
+    }
+
+    /// Native input callbacks enqueue persistence. Wait for the committed value,
+    /// including a Task that has not entered the Host save queue yet.
+    private func waitForConfiguration(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while !condition(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
     }
 }
