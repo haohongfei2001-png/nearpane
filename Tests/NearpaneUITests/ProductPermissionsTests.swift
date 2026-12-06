@@ -167,4 +167,25 @@ struct ProductPermissionsTests {
         await action.value
         #expect(requests == 0)
     }
+
+    @Test func moduleDisabledDuringInitialReadDoesNotOpenAnObsoleteGuide() async throws {
+        var enabled = true, shown = false, opened = 0
+        var resume: CheckedContinuation<Void, Never>?
+        let permissions = ProductPermissions(read: { _ in
+            await withCheckedContinuation { resume = $0 }
+            return .notGranted
+        }, request: { _ in }, open: { _ in }, initialGuideWasShown: { shown },
+            markInitialGuideShown: { shown = true })
+        permissions.openGuidance = { opened += 1 }
+        permissions.start { enabled ? [capture] : [] }
+        defer { permissions.stop() }
+        for _ in 0..<100 where resume == nil { await Task.yield() }
+        let complete = try #require(resume)
+        enabled = false
+        permissions.scheduleRefresh()
+        complete.resume()
+        await permissions.refresh()
+        #expect(shown && permissions.requirements.isEmpty)
+        #expect(!permissions.isGuidancePresented && opened == 0)
+    }
 }

@@ -7,11 +7,11 @@ struct DesktopFullscreenObservationTests {
 
     func window(full: Bool?, number: UInt32 = 7, axNumber: UInt32? = 7, z: Int = 0,
                 frame: SurfaceRect? = nil, axFrame: SurfaceRect? = nil,
-                confidence: IdentityConfidence = .geometryOnly) -> WindowObservation {
+                confidence: IdentityConfidence = .geometryOnly, element: UUID = UUID()) -> WindowObservation {
         let display = fixture.portrait
         let bounds = frame ?? display.frame
         let metadata = ObservedWindowMetadata(number: number, pid: 120, launchMicroseconds: 995,
-            element: UUID(), globalFrame: bounds, frontToBack: z, minimized: false, fullScreen: full,
+            element: element, globalFrame: bounds, frontToBack: z, minimized: false, fullScreen: full,
             axFrame: axFrame ?? bounds, isOnscreen: true, axStandardWindowNumber: axNumber)
         return .init(id: "sample-\(number)", displayID: display.id,
             bounds: .init(x: bounds.x - display.frame.x, y: bounds.y - display.frame.y, width: bounds.width, height: bounds.height),
@@ -60,9 +60,11 @@ struct DesktopFullscreenObservationTests {
         let together = fixture.sample([left, right])
         #expect(observe(together) == .native(window: anchor))
         #expect(ManagedWindowID(left) == nil && ManagedWindowID(right) == nil)
-        var otherFocused = together
-        otherFocused.windows[0].metadata?.frontToBack = 1
-        otherFocused.windows[1].metadata?.frontToBack = 0
+        let otherFocused = fixture.sample([
+            window(full: true, z: 1, frame: left.metadata?.globalFrame, element: element),
+            window(full: true, number: 9, axNumber: 9, z: 0, frame: right.metadata?.globalFrame,
+                   element: try #require(right.metadata?.element))
+        ])
         #expect(observe(otherFocused) == .native(window: anchor))
         #expect(observe(fixture.sample([left])) == .unknown)
         for flag in [false, nil] as [Bool?] {

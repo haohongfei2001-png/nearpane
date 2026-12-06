@@ -5,6 +5,7 @@ import ApplicationServices
 /// not move windows, intercept input or require a Spaces engine.
 @MainActor final class PublicBoundaryObservation {
     private final class Destination { weak var owner: PublicBoundaryObservation? }
+    private struct Notice: Sendable { let observer: ObjectIdentifier, name: String }
     private final class Registration: @unchecked Sendable {
         let observer: AXObserver
         // Retain window elements for the lifetime of their registrations.
@@ -82,12 +83,26 @@ import ApplicationServices
         changed?()
     }
 
+    private nonisolated static func makeObserver(_ pid: pid_t) -> AXObserver? {
+        // Sources are attached only to the main run loop. Match the existing
+        // minimize observers: enter MainActor synchronously with a value-only
+        // notice, rather than transferring CF callback arguments through Task.
+        // Keeping the C callback separate also avoids Swift 6.3's region-analysis
+        // crash while compiling the background registration/return path.
+        let callback: AXObserverCallback = { observer, _, name, _ in
+            let notice = Notice(observer: ObjectIdentifier(observer), name: name as String)
+            MainActor.assumeIsolated {
+                PublicBoundaryObservation.destinations[notice.observer]?.owner?.received(
+                    observer: notice.observer, name: notice.name)
+            }
+        }
+        var result: AXObserver?
+        guard AXObserverCreate(pid, callback, &result) == .success else { return nil }
+        return result
+    }
+
     private nonisolated static func registration(_ pid: pid_t) -> Registration? {
-        var observer: AXObserver?
-        guard AXObserverCreate(pid, { observer, _, name, _ in
-            let id = ObjectIdentifier(observer), name = name as String
-            Task { @MainActor in Self.destinations[id]?.owner?.received(observer: id, name: name) }
-        }, &observer) == .success, let observer else { return nil }
+        guard let observer = makeObserver(pid) else { return nil }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.12)
         for name in [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification,
@@ -101,7 +116,8 @@ import ApplicationServices
             windows = elements
             for element in elements {
                 AXUIElementSetMessagingTimeout(element, 0.12)
-                for name in [kAXMovedNotification, kAXResizedNotification, kAXUIElementDestroyedNotification,
+                for name in [kAXWindowMovedNotification, kAXWindowResizedNotification,
+                             kAXMovedNotification, kAXResizedNotification, kAXUIElementDestroyedNotification,
                              kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification] {
                     _ = AXObserverAddNotification(observer, element, name as CFString, nil)
                 }

@@ -356,6 +356,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private var elementGenerations: [String: (element: AXUIElement, generation: UUID)] = [:]
     private var observationRound: UInt64 = 0
     private var desktopReading: MissionControlVisibilityProbe.Reading?
+    // A confirmed application clamp should not trigger another identical resize
+    // on every notification or fallback poll. Real geometry/reservation changes
+    // reconsider it; transient AX failures never enter this cache.
     private var refusedAdjustments: [String: (frame: SurfaceRect, target: SurfaceRect)] = [:]
     private var needsFollowup = false
 
@@ -481,7 +484,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 do {
                     if try adjust(window, to: target) { previous[window.id] = target; refusedAdjustments.removeValue(forKey: window.id) }
                 } catch WindowWriteError.refused {
-                    if let actual = frame(window.element) { refusedAdjustments[window.id] = (actual, target) }
+                    if let actual = frame(window.element) {
+                        refusedAdjustments[window.id] = (actual, target)
+                    }
                     unavailable += 1; issue = WindowWriteError.refused.localizedDescription
                 } catch { unavailable += 1; issue = error.localizedDescription }
             }
@@ -1014,14 +1019,17 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         if current.width != rect.width || current.height != rect.height {
             if adjustment && !preference.permits(currentPreferenceRevision) { throw WindowWriteError.desktopUnavailable }
             guard ordinary(element, forRecovery: true), ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
-            guard AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, s) == .success else { throw WindowWriteError.refused }
+            // A busy/unresponsive AX server is retryable. Only a successful
+            // setter followed by a different AX/CG-confirmed frame establishes
+            // an application clamp. Later geometry changes reconsider it.
+            guard AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, s) == .success else { throw WindowWriteError.inaccessible }
         }
         guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
         guard let afterSize = frame(element) else { throw WindowWriteError.inaccessible }
         if afterSize.x != rect.x || afterSize.y != rect.y {
             if adjustment && !preference.permits(currentPreferenceRevision) { throw WindowWriteError.desktopUnavailable }
             guard ordinary(element, forRecovery: true), ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
-            guard AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, p) == .success else { throw WindowWriteError.refused }
+            guard AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, p) == .success else { throw WindowWriteError.inaccessible }
         }
     }
 }

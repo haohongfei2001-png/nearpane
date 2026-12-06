@@ -369,18 +369,28 @@ import SwiftUI
     private func findRecoveryCopy() {
         guard let data = try? Data(contentsOf: recoveryFile),
               var recovered = try? JSONDecoder().decode(Contents.self, from: data) else { return }
-        _ = applyJournal(to: &recovered)
-        guard (try? recovered.validate()) != nil else { return }
+        guard applyJournal(to: &recovered) != nil,
+              (try? recovered.validate()) != nil else { return }
         recoverableContents = recovered
         recoveryAvailable = true
     }
 
-    @discardableResult private func applyJournal(to target: inout Contents) -> Bool {
+    @discardableResult private func applyJournal(to target: inout Contents) -> Bool? {
         var applied = false
         // Replay the former full-body journal first. A v5 snapshot already
         // contains those entries; timestamps make interrupted upgrades idempotent.
         for source in [legacyJournalFile, journalFile] {
-            guard let data = try? Data(contentsOf: source), !data.isEmpty else { continue }
+            guard FileManager.default.fileExists(atPath: source.path) else { continue }
+            let data: Data
+            do { data = try Data(contentsOf: source) }
+            catch {
+                // An unreadable log may contain newer text than the checkpoint.
+                // Never treat a read error as an empty log and then clear it.
+                readable = false
+                issue = "暂时无法读取增量保存的正文，原文件和恢复副本均已保留。"
+                return nil
+            }
+            guard !data.isEmpty else { continue }
             let result = NotebookPersistence.replay(data, into: &target)
             applied = applied || result.applied
             if result.invalid {
@@ -404,8 +414,7 @@ import SwiftUI
 
     private func replayJournalIfNeeded() {
         var replayed = contents
-        let applied = applyJournal(to: &replayed)
-        guard applied || journalNeedsCheckpoint else { return }
+        guard let applied = applyJournal(to: &replayed), applied || journalNeedsCheckpoint else { return }
         do {
             try replayed.validate()
             contents = replayed

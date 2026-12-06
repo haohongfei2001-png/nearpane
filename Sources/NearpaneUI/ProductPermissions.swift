@@ -181,6 +181,9 @@ public final class ProductPermissions {
 
     public func scheduleRefresh() {
         guard source != nil else { return }
+        // A module/target change can arrive while the OS read is suspended.
+        // Do not present that old requirement before the coalesced fresh read.
+        generation &+= 1
         refreshAgain = true
         guard refreshTask == nil else { return }
         let currentLifecycle = lifecycle
@@ -201,7 +204,6 @@ public final class ProductPermissions {
 
     private func readSnapshot() async {
         guard let source else { return }
-        generation &+= 1
         let current = generation
         // Deduplicate real grants (for example browser automation shared by
         // screenshot and file boards), retaining every consumer's explanation.
@@ -214,7 +216,10 @@ public final class ProductPermissions {
             } else { next.append(item) }
         }
         var snapshot: [ProductPermission: ProductPermissionState] = [:]
-        for item in next { snapshot[item.id] = await read(item.id) }
+        for item in next {
+            guard sourceIsCurrent(current), !Task.isCancelled else { return }
+            snapshot[item.id] = await read(item.id)
+        }
         guard sourceIsCurrent(current), !Task.isCancelled else { return }
         let previous = states
         let hadSnapshot = hasSnapshot

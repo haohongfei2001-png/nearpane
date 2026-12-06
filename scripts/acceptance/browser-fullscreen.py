@@ -39,12 +39,18 @@ def stop_owned(child):
     if child.poll() is None:
         # Each child starts a fresh process group. This only closes the owned
         # browser profile / candidate, including its own helper subprocesses.
-        os.killpg(child.pid, signal.SIGTERM)
+        try:
+            os.killpg(child.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
         try:
             child.wait(timeout=8)
         except subprocess.TimeoutExpired:
             forced = True
-            os.killpg(child.pid, signal.SIGKILL)
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
             child.wait(timeout=5)
     return {"started": True, "exitCode": child.returncode, "forced": forced}
 

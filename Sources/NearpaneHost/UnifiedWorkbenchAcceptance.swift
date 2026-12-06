@@ -149,8 +149,8 @@ enum UnifiedWorkbenchAcceptance {
                           detail: "The production main-window opener reused its NSWindow and window number.")
             }
             if let menu {
-                for (selector, expected) in [("showModules", "modules"), ("showLibrary", "screenshotArchive"),
-                                             ("showGeneralSettings", "general"), ("showWindowManagement", "windowManagement"),
+                for (selector, expected) in [("openMainWindow", "general"),
+                                             ("showGeneralSettings", "general"),
                                              ("checkForUpdates", "app")] {
                     guard let item = menu.items.first(where: { $0.action.map(NSStringFromSelector) == selector }),
                           let action = item.action else { throw Failure("Native menu route missing: " + selector) }

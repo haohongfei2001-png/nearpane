@@ -137,7 +137,8 @@ final class TrayOwner {
         }
         let owner = TrayOwner(store: library.store, root: root, adapter: adapter, policy: policy.receiptPolicy,
                          captureEntry: prefs.builtInScreenshotEnabled, defaultMode: prefs.defaultMode,
-                         ownership: library.lock, magnetEnabled: ArrivalMotionPreferences(url: root.appendingPathComponent("arrival-motion-settings.json")).mode == .magnet, pin: pin,
+                         ownership: library.lock, magnetEnabled: ArrivalMotionPreferences(url: root.appendingPathComponent("arrival-motion-settings.json")).mode == .magnet,
+                         screenCaptureAccess: { CGPreflightScreenCaptureAccess() }, pin: pin,
                          permission: attachmentPermission(executorAvailable: executor != nil, mayPrompt: testSession == nil,
                             checker: NativeAutomationPermissionChecker(browsers: productAttachments ? AttachmentBrowser.allCases : [.chrome])),
                          permissionAtInput: native != nil && bound == nil,
@@ -145,9 +146,6 @@ final class TrayOwner {
         if let bound {
             owner.mayObserveTestClaim = { bound.hasClaim }
             owner.checkAsset = { try bound.checkAsset($0) }
-        }
-        if testSession != nil {
-            owner.hasCapturePermission = { CGPreflightScreenCaptureAccess() }
         }
         if let liveWeb, let native, let liveProgram, let focus {
             owner.webAdapter = liveWeb
