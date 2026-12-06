@@ -1,20 +1,27 @@
-name: Stable 0.0.6 development
+name: Stable development
 on:
   push:
-    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration]
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience]
     paths:
       - 'Sources/**'
       - 'Tests/**'
       - 'Dependencies/**'
+      - 'Products/**'
+      - 'Engine/**'
       - 'Resources/**'
       - 'Package.swift'
       - 'scripts/**'
+      - '!scripts/acceptance/stage-manager-coexistence.py'
+      - '!scripts/acceptance/stage-manager-control.swift'
+      - 'services/feedback/**'
       - '.github/workflows/stable-006-development.yml'
+      - '.github/workflows/quick-notes.yml'
+      - '.github/workflows/public-release-000.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: stable-006-development-${{ github.ref }}
+  group: stable-development-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   native:
@@ -40,36 +47,52 @@ jobs:
             stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
             public000-v1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Verify affected host and module behavior
+      - name: Verify shared host and module behavior
         env:
-          NEARPANE_VISUAL_V2_SAMPLE_DIR: build/stable-006/native-test-images
+          NEARPANE_VISUAL_V2_SAMPLE_DIR: build/stable-development/native-test-images
         run: |
-          mkdir -p build/stable-006
+          mkdir -p build/stable-development
           set -o pipefail
-          bash scripts/test.sh --no-parallel --filter 'NearpaneHostTests|NearpaneTrayTests|Notebook|QuickNotes|Fullscreen|PublicBoundary|DisplayPresentation|IntegratedHostTests|ModuleLifecycle|OfficialModulesTests|ProductPermission|ManagedWindowBoundary|LayoutTests|PanelSizingTests|SettingsExperienceTests|SettingsPreferencePersistenceTests|SettingsPlacementPersistenceTests|MainWindowNavigationTests|PanelGlassSettingsTests|ConfigurationTests' 2>&1 | tee build/stable-006/tests.log
+          # One source suite covers the shared changes; native scenarios below
+          # exercise Stable. The separate desktop workflow retains eight-window
+          # Spaces/SCStream qualification without making it a Stable dependency.
+          bash scripts/test.sh --no-parallel 2>&1 | tee build/stable-development/tests.log
       - name: Preserve test failures before the independent application build
         if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-stable-006-test-failure-${{ github.sha }}
+          name: Nearpane-stable-test-failure-${{ github.sha }}
           path: |
-            build/stable-006/tests.log
-            build/stable-006/native-test-images
+            build/stable-development/tests.log
+            build/stable-development/native-test-images
           retention-days: 7
           if-no-files-found: ignore
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: '24'
+      - name: Verify feedback protocol and durable migration compatibility
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          node --experimental-sqlite --test services/feedback/*.test.mjs 2>&1 | tee build/stable-development/feedback-tests.log
       - name: Build an isolated development candidate
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
-          bash scripts/build-app.sh debug 2>&1 | tee build/stable-006/build.log
-          python3 scripts/verify-packages.py build/debug/Nearpane.app > build/stable-006/package.json
-          git rev-parse HEAD > build/stable-006/source-revision.txt
+          bash scripts/build-app.sh debug 2>&1 | tee build/stable-development/build.log
+          python3 scripts/verify-packages.py build/debug/Nearpane.app > build/stable-development/package.json
+          git rev-parse HEAD > build/stable-development/source-revision.txt
       - name: Assemble the Stable preset for isolated native use
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: |
           set -o pipefail
-          python3 scripts/public-release.py prepare build/debug/Nearpane.app build/stable-006/package --identity - 2>&1 | tee build/stable-006/prepare.log
-          ditto -c -k --keepParent build/stable-006/package/Nearpane.app build/stable-006/Nearpane-Stable-development-only.zip
+          python3 scripts/public-release.py prepare build/debug/Nearpane.app build/stable-development/package --identity - 2>&1 | tee build/stable-development/prepare.log
+          ditto -c -k --keepParent build/stable-development/package/Nearpane.app build/stable-development/Nearpane-Stable-development-only.zip
+      - name: Exercise the retained main window and module navigation
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 5
+        run: python3 -B scripts/acceptance/unified-workbench/run.py build/debug/Nearpane.app
       - name: Verify native notebook editing, recovery and normal exit
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
@@ -80,45 +103,53 @@ jobs:
         run: |
           # This fixture uses linked screenshot/music domains and the real native
           # fullscreen reader. It does not claim signed module-install validation.
-          python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --empty-desktop --output build/stable-006/fullscreen-native
+          python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --empty-desktop --output build/stable-development/fullscreen-native
       - name: Exercise ordinary window avoidance and restoration
-        if: ${{ !cancelled() && hashFiles('build/stable-006/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
         run: |
           python3 - <<'PY'
           import pathlib, plistlib, subprocess
-          app = pathlib.Path('build/stable-006/package/Nearpane.app')
+          app = pathlib.Path('build/stable-development/package/Nearpane.app')
           info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
           subprocess.run(['python3', '-B', 'scripts/acceptance/public-boundary-107.py', str(app),
               '--version', info['CFBundleShortVersionString'], '--build', info['CFBundleVersion'],
               '--expected-source', subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
               '--engineering-candidate', '--temporarily-hide-other-apps',
-              '--output', 'build/stable-006/boundary-native'], check=True)
+              '--output', 'build/stable-development/boundary-native'], check=True)
           PY
       - name: Exercise a real browser native fullscreen window
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 5
-        run: python3 -B scripts/acceptance/browser-fullscreen.py build/debug/Nearpane.app --output build/stable-006/fullscreen-browser
+        run: python3 -B scripts/acceptance/browser-fullscreen.py build/debug/Nearpane.app --output build/stable-development/fullscreen-browser
       - name: Exercise integrated settings and permission management
-        if: ${{ !cancelled() && github.ref == 'refs/heads/feature/stable-006-integration' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
         run: python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
+      - name: Observe Stage Manager with the real panel on the cloud desktop
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 5
+        # Observation only: screenshots must establish actual thumbnail clearance.
+        # Missing cloud Accessibility or a disabled system switch is NOT_RUN.
+        run: python3 -B scripts/acceptance/stage-manager-coexistence.py
       - name: Preserve scoped diagnostics and development candidate
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-stable-006-development-${{ github.sha }}
+          name: Nearpane-stable-development-${{ github.sha }}
           path: |
-            build/stable-006/*.log
-            build/stable-006/*.json
-            build/stable-006/*.txt
-            build/stable-006/*development-only.zip
-            build/stable-006/package/*.json
-            build/stable-006/fullscreen-native
-            build/stable-006/boundary-native
-            build/stable-006/fullscreen-browser
-            build/stable-006/native-test-images
+            build/stable-development/*.log
+            build/stable-development/*.json
+            build/stable-development/*.txt
+            build/stable-development/*development-only.zip
+            build/stable-development/package/*.json
+            build/stable-development/fullscreen-native
+            build/stable-development/boundary-native
+            build/stable-development/fullscreen-browser
+            build/stable-development/native-test-images
+            build/stable-development/stage-manager
             build/quick-notes-evidence
+            build/unified-workbench-evidence
             build/stable-settings-evidence
           retention-days: 14
           if-no-files-found: warn

@@ -152,8 +152,8 @@ private actor Attempts {
             for _ in 0..<100 where read.waiting == nil { try await Task.sleep(for: .milliseconds(2)) }
             try #require(read.waiting != nil)
             switch operation {
-            case 0: #expect(host.handle(.setEnabled(BuiltinCatalog.desktop, false)) == .accepted)
-            case 1: host.setSurfaceHidden(true)
+            case 0: #expect(await host.handle(.setEnabled(BuiltinCatalog.desktop, false)) == .accepted)
+            case 1: await host.setSurfaceHidden(true)
             default: host.stop()
             }
             read.finish()
@@ -171,10 +171,10 @@ private actor Attempts {
         host.setDesktopPause(.inactiveSession, paused: true)
         host.setDesktopPause(.inactiveSession, paused: true)
         #expect(reader.discards == 1)
-        host.setExperimentalSpaceObservation(true)
-        host.setExperimentalSpaceObservation(false)
-        host.setSurfaceHidden(true)
-        #expect(host.handle(.setEnabled(BuiltinCatalog.desktop, false)) == .accepted)
+        await host.setExperimentalSpaceObservation(true)
+        await host.setExperimentalSpaceObservation(false)
+        await host.setSurfaceHidden(true)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.desktop, false)) == .accepted)
         host.stop()
         #expect(reader.discards == 5)
     }

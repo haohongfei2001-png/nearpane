@@ -313,7 +313,7 @@ import RiftletCapture
                          "pixelBounds": [x0, y0, x1 - x0, y1 - y0], "visualReviewRequired": true])
         }
         do {
-            for pref in host.registry.preferences { host.handle(.setEnabled(pref.id, [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics].contains(pref.id))) }
+            for pref in host.registry.preferences { await host.handle(.setEnabled(pref.id, [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics].contains(pref.id))) }
             await modules.tray.connect()
             modules.tray.setDefaultCapture(.window); modules.tray.setScreenshotDisplaySeconds(120)
             mainWindow.orderOut(nil)

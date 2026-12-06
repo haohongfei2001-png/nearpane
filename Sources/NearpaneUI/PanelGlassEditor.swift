@@ -7,6 +7,7 @@ struct PanelGlassEditor: View {
     let apply: (PanelGlassSettings) -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduced
+    @State private var draftTransparency: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -24,11 +25,16 @@ struct PanelGlassEditor: View {
                     .accessibilityIdentifier("glass-mode")
             }
             if let transparency = saved.overallTransparency {
-                Slider(value: Binding(get: { min(100, max(0, transparency)) }, set: { value in
-                    var next = PanelGlassSettings()
-                    next.overallTransparency = value
-                    apply(next)
-                }), in: 0...100, step: 5)
+                Slider(value: Binding(get: { draftTransparency ?? min(100, max(0, transparency)) },
+                    set: { draftTransparency = $0 }), in: 0...100, step: 5,
+                    onEditingChanged: { editing in
+                        guard !editing else { draftTransparency = transparency; return }
+                        let value = draftTransparency ?? transparency
+                        draftTransparency = nil
+                        var next = PanelGlassSettings()
+                        next.overallTransparency = value
+                        apply(next)
+                    })
                     .accessibilityLabel("侧栏透明度").accessibilityIdentifier("glass-overall")
                 HStack { Text("更清晰"); Spacer(); Text("更通透") }
                     .font(.caption).foregroundStyle(.secondary)

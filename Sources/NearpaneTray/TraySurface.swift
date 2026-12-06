@@ -9,14 +9,16 @@ private typealias ViewState<T> = State<T>
 public struct TraySurface: View {
     let module: TrayModule
     let left: Bool
+    let edge: SurfaceEdge
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var displayScale
     @Namespace private var morph
     let settings: DisplaySettings
     public init(_ module: TrayModule, left: Bool) { self.init(module,left:left,settings:.init()) }
-    public init(_ module: TrayModule, left: Bool, settings: DisplaySettings) {
+    public init(_ module: TrayModule, left: Bool, settings: DisplaySettings, edge: SurfaceEdge? = nil) {
         self.module = module; self.left = left; self.settings = settings
+        self.edge = edge ?? settings.edge ?? (left ? .left : .right)
     }
 
     public var body: some View {
@@ -27,8 +29,9 @@ public struct TraySurface: View {
             let gap = settings.points(.columnGap, in: outer.size.width)
             let rowGap = settings.points(.rowGap, in: viewport.height)
             let slots = module.slots
+            let columns = edge.isHorizontal ? 1 : 2
             let width = TrayLayout.warehouseCellWidth(viewport: outer.size.width, padding: pad,
-                                                      gap: gap, displayScale: displayScale)
+                                                      gap: gap, displayScale: displayScale, columns: columns)
             // Pressure clips/reduces visible rows; it never scales the actual
             // thumbnail or the mode/cancel hit targets down to fit the viewport.
             let cell = CGSize(width: width, height: 63)
@@ -37,7 +40,7 @@ public struct TraySurface: View {
                 TrayWarehouseScroll(module: module, slots: slots, viewport: viewport, cell: cell,
                                     columnGap: gap, rowGap: rowGap, padding: pad,
                                     compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
-                                    captureActive: module.captureSessionActive) { slot, itemSize in
+                                    captureActive: module.captureSessionActive, columns: columns) { slot, itemSize in
                     AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
                 }
                 .frame(width: viewport.width, height: viewport.height)

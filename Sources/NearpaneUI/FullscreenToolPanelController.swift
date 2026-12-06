@@ -360,14 +360,7 @@ private struct FullscreenToolPanelView: View {
         false
         #endif
     }
-    private var collapseGlyph: String {
-        switch state.edge {
-        case .left: "chevron.left"
-        case .right: "chevron.right"
-        case .top: "chevron.up"
-        case .bottom: "chevron.down"
-        }
-    }
+    private var collapseGlyph: String { state.edge.sidebarCollapseGlyph }
 
     var body: some View {
         Group {
@@ -381,27 +374,10 @@ private struct FullscreenToolPanelView: View {
                 .accessibilityLabel("全屏工具板")
                 .accessibilityIdentifier("np.fullscreen.workspace")
             } else {
-                let horizontal = state.edge.isHorizontal
-                let layout = horizontal ? AnyLayout(HStackLayout(spacing: FullscreenRailMetrics.gap))
-                    : AnyLayout(VStackLayout(spacing: FullscreenRailMetrics.gap))
-                ScrollViewReader { reader in
-                    ScrollView(horizontal ? .horizontal : .vertical) {
-                        layout {
-                            ForEach(state.tools, id: \.rawValue) { tool in railControl(tool).id(tool.rawValue) }
-                        }.padding(FullscreenRailMetrics.padding)
-                    }
-                    .scrollIndicators(.hidden)
-                    .scrollDisabled(activeCapture)
-                    .onChange(of: activeCapture, initial: true) { _, active in
-                        if active { DispatchQueue.main.async { reader.scrollTo(FullscreenToolKind.capture.rawValue, anchor: .center) } }
-                    }
-                }
-                .background { SurfaceGlass(radius: FullscreenRailMetrics.cornerRadius, settings: settings.glass) }
-                .accessibilityElement(children: .contain).accessibilityLabel("全屏精简侧栏")
-                .accessibilityIdentifier("np.fullscreen.rail")
-                #if canImport(NearpaneTray)
-                .trayCaptureControlLevel(active: activeCapture)
-                #endif
+                SidebarToolRail(tools: state.tools, edge: state.edge, modules: domains,
+                    settings: settings, identifierPrefix: "np.fullscreen.open.", permit: permit, open: open)
+                    .accessibilityElement(children: .contain).accessibilityLabel("全屏精简侧栏")
+                    .accessibilityIdentifier("np.fullscreen.rail")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -429,38 +405,9 @@ private struct FullscreenToolPanelView: View {
             .frame(height: FullscreenWorkspaceLayout.headerHeight)
     }
 
-    @ViewBuilder private func railControl(_ tool: FullscreenToolKind) -> some View {
-        #if canImport(NearpaneTray)
-        if tool == .capture, activeCapture {
-            TrayCaptureCancelControl(module: domains.tray, size: FullscreenRailMetrics.controlSide, permitsAction: permit)
-        } else { openControl(tool) }
-        #else
-        openControl(tool)
-        #endif
-    }
-
-    private func openControl(_ tool: FullscreenToolKind) -> some View {
-        let identity: (String, String) = switch tool {
-        case .capture: ("camera", "截图板")
-        case .lyrics: ("music.note", "音乐板")
-        case .voice: ("waveform", "语音板")
-        case .notes: ("square.and.pencil", "记事本")
-        case .tasks: ("checklist", "待办板")
-        case .files: ("doc.on.doc", "文件板")
-        case .clock: ("clock", "时钟")
-        case .workspace: ("rectangle.stack", "工具板")
-        }
-        return Button { if permit() { open(tool) } } label: {
-            Image(systemName: identity.0).font(.system(size: 16, weight: .regular))
-                .frame(width: FullscreenRailMetrics.controlSide, height: FullscreenRailMetrics.controlSide)
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }.buttonStyle(FullscreenRailButtonStyle())
-            .help("展开" + identity.1).accessibilityLabel("展开" + identity.1)
-            .accessibilityIdentifier("np.fullscreen.open." + tool.rawValue)
-    }
 }
 
-private struct FullscreenRailButtonStyle: ButtonStyle {
+struct FullscreenRailButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.background {
             RoundedRectangle(cornerRadius: 10, style: .continuous)

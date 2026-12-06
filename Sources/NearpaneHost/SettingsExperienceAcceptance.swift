@@ -68,12 +68,19 @@ enum SettingsExperienceAcceptance {
                       "The native page exposes its actual content control: " + id)
             }
         }
+        func contentVisible(_ id: String) -> Bool {
+            if let identity = controlIdentity(id) {
+                return UnifiedWorkbenchAcceptance.nativeControlObservations(id, named: identity.titles,
+                    roles: identity.roles, in: window).contains { $0["visible"] as? Bool == true }
+            }
+            return UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
+        }
         func receipt(_ status: String, error: String? = nil) {
             var value: [String: Any] = ["schema": 1, "status": status,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "platform": ProcessInfo.processInfo.operatingSystemVersionString,
-                "scope": "Production native settings window, Stable catalog, disposable data, native AX actions and durable preferences",
-                "excluded": "Release signing, installation, system permission grants, real players, screenshots and window avoidance",
+                "scope": "Production native settings window, linked Stable domains, disposable data, native AX actions and durable preferences",
+                "excluded": "Official release signature qualification, network downloads, system permission grants, real players, screenshots and window avoidance",
                 "publicReleaseHost": host.isPublicRelease,
                 "checks": checks, "screenshots": pictures]
             if let error { value["error"] = error }
@@ -85,6 +92,23 @@ enum SettingsExperienceAcceptance {
         do {
             check("stable-catalog", host.isPublicRelease && Set(host.registry.manifests.map(\.id)).isSubset(of: PublicReleasePreset.hostModuleIDs),
                   "This fixture uses the Stable product catalog and does not qualify or display Beta modules.")
+            // New Stable profiles intentionally leave these modules disabled.
+            // Exercise their pages only after the normal Host action enables
+            // the fixture's linked domains; production defaults stay intact.
+            for id in [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.tasks] {
+                let result = await host.handle(.setEnabled(id, true))
+                let ready = result == .accepted
+                    && host.registry.preferences.contains { $0.id == id && $0.enabled }
+                    && host.registry.states[id] == .resident
+                check("fixture-module-enabled-" + id, ready,
+                      "The normal Host enable action must accept the request and start this fixture module before its settings or archive is exercised.")
+                guard ready else { throw Failure("Settings fixture could not enable module: " + id) }
+            }
+            await modules.tray.connect()
+            check("fixture-screenshot-library-connected", modules.tray.connected,
+                  "The explicitly enabled screenshot domain connects to the generated archive before navigation.")
+            guard modules.tray.connected else { throw Failure("Settings fixture screenshot archive did not connect.") }
+            await Task.yield()
             check("single-window-initial", window.isVisible && singleWindow(), "The production retained main window is visible.")
             navigation.showGeneral()
             try await picture("01-general-light")
@@ -93,7 +117,7 @@ enum SettingsExperienceAcceptance {
             try await input("settings-menu-bar-icon", "menu-icon-preference", expected: {
                 host.configuration.showsMenuBarIcon != originalMenu
             })
-            let savedGeneral = try FileConfigurationStore(url: configFile).load()
+            let savedGeneral = try await FileConfigurationStore(url: configFile).load()
             check("menu-icon-saved", savedGeneral.showsMenuBarIcon == host.configuration.showsMenuBarIcon && savedGeneral.showsMenuBarIcon != originalMenu,
                   "The actual switch result was read back from the isolated on-disk configuration.")
             try await picture("02-general-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
@@ -121,7 +145,7 @@ enum SettingsExperienceAcceptance {
                     })
                 let widthAfter = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
                     settings: host.configuration.displays[screen.id] ?? DisplaySettings())
-                let widthSaved = try FileConfigurationStore(url: configFile).load()
+                let widthSaved = try await FileConfigurationStore(url: configFile).load()
                 let savedWidth = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
                     settings: widthSaved.displays[screen.id] ?? DisplaySettings())
                 checks.append(widthAction.diagnostic.merging(["check": "native-width-increment-and-save",
@@ -134,7 +158,7 @@ enum SettingsExperienceAcceptance {
                 try await input("np.fullscreen.enabled", "fullscreen-preference", expected: {
                     (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled != before
                 })
-                let saved = try FileConfigurationStore(url: configFile).load()
+                let saved = try await FileConfigurationStore(url: configFile).load()
                 check("fullscreen-preference-saved", saved.displays[screen.id]?.fullscreenTools.enabled == !before,
                       "The display-local preference persists; no real fullscreen or avoidance claim is made.")
             } else { check("display-available", false, "No native display was available for the position page.") }
@@ -199,6 +223,29 @@ enum SettingsExperienceAcceptance {
             check("tasks-open-their-content", navigation.selectedPageIdentifier == "tasksArchive",
                   "Tasks retain a separate content destination.")
 
+            // Repeat native navigation without screenshot delays. The end point
+            // is the destination's rendered control, not just its navigation enum.
+            // Timing starts at the native action and excludes AX target discovery,
+            // screenshots and diagnostic file writes; the observation polls at 50 ms.
+            navigation.showGeneral()
+            let destinations = [("dimensions", "nearpane-accent"), ("displays", "sidebar-position"),
+                                ("permissions", "settings-permission-accessibility"), ("app", "np.update.status"),
+                                ("general", "settings-login-item")]
+            for round in 1...2 {
+                for (page, content) in destinations {
+                    let action = try await UnifiedWorkbenchAcceptance.performSettingsAction("settings-nav-" + page,
+                        in: window, diagnostics: output, expecting: {
+                            navigation.selectedPageIdentifier == page && contentVisible(content)
+                        })
+                    let responsive = action.actionDurationMilliseconds.map { $0 < 1000 } == true
+                        && action.resultLatencyMilliseconds.map { $0 < 1000 } == true
+                    checks.append(action.diagnostic.merging(["check": "responsive-navigation-\(round)-\(page)",
+                        "passed": action.passed && responsive, "destination": page, "contentControl": content,
+                        "responseBudgetMilliseconds": 1000,
+                        "detail": "A real native navigation action reaches its rendered destination without a one-second stall. The raw timings describe this runner; they do not establish frame-rate performance on other Macs."]) { _, new in new })
+                }
+            }
+
             navigation.showModule(BuiltinCatalog.files)
             let page = navigation.selectedPageIdentifier
             let module = navigation.moduleID
@@ -217,6 +264,10 @@ enum SettingsExperienceAcceptance {
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.desktop, in: window)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
             check("consumer-navigation", noDeveloperNavigation, "Stable settings have no diagnostics, Spaces or voice destination.")
+            let lifecycle = try await SettingsModuleLifecycleAcceptance.run(session: session, host: host,
+                modules: modules, navigation: navigation, window: window, output: output)
+            checks.append(contentsOf: lifecycle.checks)
+            pictures.append(contentsOf: lifecycle.pictures)
             let passed = checks.allSatisfy { $0["passed"] as? Bool == true }
             receipt(passed ? "PASS" : "FAIL")
             if !passed { throw Failure("One or more native settings checks failed; original diagnostics and images were preserved.") }

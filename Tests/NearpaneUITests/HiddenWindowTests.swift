@@ -22,7 +22,7 @@ struct HiddenWindowTests {
         #expect(!controller.hasPlacement)
         controller.presentIfNeeded()
         #expect(controller.window?.isVisible == false)
-        host.setSurfaceHidden(true)
+        await host.setSurfaceHidden(true)
         host.stop()
         await host.start()
         #expect(host.configuration.surfaceHidden)
@@ -57,7 +57,7 @@ struct HiddenWindowTests {
         _ = NSApplication.shared
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()
-        host.setPlacement(edge: .right, displayID: "portrait")
+        await host.setPlacement(edge: .right, displayID: "portrait")
         let controller = EdgeWindowController(host: host)
         let main = ScreenGeometry(id: "main", frame: .init(width: 1440, height: 900), visibleFrame: .init(y: 40, width: 1440, height: 830))
         let portrait = ScreenGeometry(id: "portrait", frame: .init(x: -1080, width: 1080, height: 1920),

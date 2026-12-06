@@ -70,8 +70,8 @@ private final class PassiveWorkWindow: NSWindow {
         return screen
     }
 
-    func observe(_ host: HostSession) {
-        host.setExperimentalSpaceObservation(false)
+    func observe(_ host: HostSession) async {
+        await host.setExperimentalSpaceObservation(false)
         let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self, weak host] _ in
             MainActor.assumeIsolated { if let self, let host { self.record(host) } }
         }
@@ -101,7 +101,7 @@ private final class PassiveWorkWindow: NSWindow {
             Task { [weak self, weak host] in
                 try? await Task.sleep(for: .seconds(4))
                 guard self?.timer != nil, self?.approvedScreen != nil else { return }
-                host?.setExperimentalSpaceObservation(true)
+                await host?.setExperimentalSpaceObservation(true)
             }
         }
     }

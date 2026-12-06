@@ -5,6 +5,7 @@ import CryptoKit
 import Foundation
 import ImageIO
 import ScreenCaptureKit
+import SwiftUI
 import NearpaneCore
 import NearpaneUI
 import RiftletCore
@@ -298,8 +299,16 @@ import RiftletCore
                 "captureSelection": modules.tray.captureSelection.map { String(describing: $0) } ?? "idle",
                 "trayIssue": modules.tray.issue ?? "none",
                 "ordinaryPanelVisible": primary.window?.isVisible ?? false,
+                "surfaceMinimized": host.configuration.surfaceMinimized,
+                "surfaceHidden": host.configuration.surfaceHidden,
                 "emptyDesktopProofPresent": host.bus.desktop?.native?.emptyDesktopDisplayIDs != nil,
                 "emptyDesktopDisplayIDs": host.bus.desktop?.native?.emptyDesktopDisplayIDs ?? []]
+            if let window = primary.window {
+                let boards = window.contentView?.subviews.first { $0 is NSHostingView<EdgeSurfaceView> }
+                value["ordinaryPanel"] = ["number": window.windowNumber, "frame": NSStringFromRect(window.frame),
+                    "mountedBoardsPresent": boards != nil, "mountedBoardsHidden": boards?.isHidden ?? false,
+                    "nodes": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)]
+            }
             if let snapshot = host.bus.desktop {
                 // Only diagnostic predicates and process/window numbers. Never
                 // persist foreign titles, application paths, or window content.
@@ -384,7 +393,7 @@ import RiftletCore
                 "nativeUI": "Production DisplayPanels + FullscreenToolPanelController + EdgeSurfaceView; no classified fixture snapshot",
                 "assistiveAccessibilityEnvironmentEnabled": NativeVerificationAccessibility.isEnabled,
                 "accessibilityScope": "Public SwiftUI accessibilityEnabled on this DEBUG nonce-bound fixture for native control discovery; normal product defaults and system permissions are unchanged",
-                "input": "CGEvent through the desktop; native local monitor verifies down/up and current control hit",
+                "input": "CGEvent through the desktop; local monitor verifies same-window down/current control hit and up. An explicitly witnessed native NSButton result also accepts AppKit tracking consuming up, with posted up and released left button recorded separately",
                 "playbackScope": "Authored paused lyric fixture checks model/selection continuity; no actual player or remote lyric claim",
                 "captureScope": "Real screenshot selection/mode changes and cancellation; no screenshot is intentionally committed",
                 "displayScope": "Real connected display geometry; all four edges on the owned target display. Physical display rotation and hotplug are not simulated or claimed",
@@ -485,12 +494,12 @@ import RiftletCore
             image["nativeFrame"] = NSStringFromRect(window.frame)
             pictures.append(image)
         }
-        func configure(_ edge: SurfaceEdge, enabled: Bool = true) throws {
+        func configure(_ edge: SurfaceEdge, enabled: Bool = true) async throws {
             guard let id = targetIdentity?.display else { throw Failure("No target display") }
             var settings = host.panelPresentationSettings(on: id)
             settings.edge = edge; settings.fullscreenTools.enabled = enabled
             settings.fullscreenTools.corner = .topRight
-            host.setDisplaySettings(settings, id: id)
+            await host.setDisplaySettings(settings, id: id)
             refresh()
             try require("saved-" + edge.rawValue + "-fullscreen-" + String(enabled),
                 host.configuration.displays[id]?.edge == edge && host.configuration.displays[id]?.fullscreenTools.enabled == enabled)
@@ -580,7 +589,7 @@ import RiftletCore
             try require("physical-input-authorized", CGPreflightPostEventAccess())
             try require("real-provider-no-injected-classification", panels.fixtureFullscreen == nil)
             for preference in host.registry.preferences {
-                _ = host.handle(.setEnabled(preference.id,
+                _ = await host.handle(.setEnabled(preference.id,
                     [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics].contains(preference.id)))
             }
             await modules.tray.connect()
@@ -591,7 +600,7 @@ import RiftletCore
             let baseline = Continuity(modules)
             let originalAssets = try await store.assets(includeUsed: true).map(\.id).sorted { $0.uuidString < $1.uuidString }
             let originalVisible = modules.tray.visibleIDs
-            try configure(.right)
+            try await configure(.right)
             mainWindow.orderOut(nil)
             try await targetCommand("front", finalPhase: "ordinary")
             try await waitFor("ordinary-desktop-before-fullscreen", refreshProvider: true) {
@@ -599,6 +608,73 @@ import RiftletCore
             }
             try require("ordinary-native-observation", ordinaryObserved(), detail: evidence())
             if let window = primary.window { try await picture("01-ordinary-before-fullscreen", window) }
+
+            guard let ordinaryWindow = primary.window,
+                  let mountedBoards = ordinaryWindow.contentView?.subviews.first(where: { $0 is NSHostingView<EdgeSurfaceView> }) else {
+                throw Failure("The ordinary sidebar has no retained module surface")
+            }
+            let preferencesBeforeMinimize = host.registry.preferences
+            let statesBeforeMinimize = host.registry.states
+            let settingsBeforeMinimize = host.configuration.displays
+            // This fixture owns its DisplayPanels rather than the app delegate's
+            // menu target. Invoke that same production command explicitly; the
+            // subsequent open/close operations must be physical control hits.
+            await panels.toggleSidebarMinimization()
+            try await waitFor("ordinary-minimized-visible-rail", refreshProvider: true) {
+                ordinaryObserved() && fullscreenPanel() == nil && primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
+                    host.configuration.surfaceMinimized && !host.configuration.surfaceHidden && mountedBoards.isHidden
+            }
+            let minimizedFrame = ordinaryWindow.frame
+            try require("ordinary-minimize-command-keeps-visible-44pt-rail",
+                abs(minimizedFrame.width - 44) <= 0.5 && abs(minimizedFrame.height - 82) <= 0.5 && mountedBoards.isHidden,
+                detail: ["entry": "Production DisplayPanels.toggleSidebarMinimization; same command used by the menu",
+                    "nativeMenuInvoked": false, "windowNumber": ordinaryWindow.windowNumber,
+                    "frame": NSStringFromRect(minimizedFrame)])
+            // Preserve minimized state and pixels before requiring an inspectable
+            // AX control for the physical click below.
+            try JSONSerialization.data(withJSONObject: evidence(), options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent("01a-ordinary-minimized-state.json"), options: .atomic)
+            try await picture("01a-ordinary-minimized-rail", ordinaryWindow)
+            for cycle in 1...2 {
+                try await click("nearpane-open-panel", in: ordinaryWindow)
+                try await waitFor("ordinary-rail-expanded-\(cycle)") {
+                    primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
+                        !mountedBoards.isHidden && physicalControlFrame("nearpane-close-panel", in: ordinaryWindow) != nil
+                }
+                try require("ordinary-rail-physical-click-retains-sidebar-\(cycle)",
+                    ordinaryObserved() && fullscreenPanel() == nil && mountedBoards.superview === ordinaryWindow.contentView &&
+                    ordinaryWindow.frame.width > 44 && host.configuration.surfaceMinimized && !host.configuration.surfaceHidden,
+                    detail: ["input": "Observed CGEvent mouse-down/up on the actual rail control",
+                        "windowNumber": ordinaryWindow.windowNumber, "frame": NSStringFromRect(ordinaryWindow.frame)])
+                try continuity("ordinary-rail-expansion-retains-domains-\(cycle)", baseline: baseline)
+                if cycle == 1 { try await picture("01b-ordinary-click-expanded", ordinaryWindow) }
+                try await click("nearpane-close-panel", in: ordinaryWindow, nativeControlResult: {
+                    ordinaryObserved() && fullscreenPanel() == nil && primary.window === ordinaryWindow &&
+                        ordinaryWindow.isVisible && ordinaryWindow.frame == minimizedFrame &&
+                        mountedBoards.superview === ordinaryWindow.contentView && mountedBoards.isHidden &&
+                        host.configuration.surfaceMinimized && !host.configuration.surfaceHidden
+                })
+                try await waitFor("ordinary-rail-refolded-\(cycle)") {
+                    primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
+                        mountedBoards.isHidden && ordinaryWindow.frame == minimizedFrame &&
+                        UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: ordinaryWindow) != nil
+                }
+                try require("ordinary-physical-close-restores-same-rail-\(cycle)",
+                    mountedBoards.superview === ordinaryWindow.contentView && host.configuration.surfaceMinimized,
+                    detail: ["windowNumber": ordinaryWindow.windowNumber, "frame": NSStringFromRect(ordinaryWindow.frame)])
+            }
+            try await picture("01c-ordinary-click-refolded", ordinaryWindow)
+            await panels.toggleSidebarMinimization()
+            try await waitFor("ordinary-minimization-command-restored") {
+                !host.configuration.surfaceMinimized && !mountedBoards.isHidden &&
+                    primary.window === ordinaryWindow && ordinaryWindow.isVisible && fullscreenPanel() == nil
+            }
+            let retainedAssets = try await store.assets(includeUsed: true).map(\.id).sorted { $0.uuidString < $1.uuidString }
+            try require("ordinary-minimization-keeps-preferences-and-content",
+                host.registry.preferences == preferencesBeforeMinimize && host.registry.states == statesBeforeMinimize &&
+                host.configuration.displays == settingsBeforeMinimize && retainedAssets == originalAssets &&
+                modules.tray.visibleIDs == originalVisible && modules.tray.captureSelection == nil && modules.tray.defaultCapture == .window)
+            try continuity("ordinary-minimization-restores-original-domains", baseline: baseline)
 
             try await targetCommand("enter", finalPhase: "fullscreen")
             var window = try await verifyRail(.right, "02-right-rail")
@@ -688,7 +764,7 @@ import RiftletCore
             _ = try await verifyRail(.right, "11-right-collapsed")
 
             for (index, edge) in [SurfaceEdge.left, .top, .bottom].enumerated() {
-                try configure(edge)
+                try await configure(edge)
                 let prefix = String(format: "%02d", index + 12) + "-" + edge.rawValue
                 let sameWindow = try await verifyRail(edge, prefix + "-rail")
                 try require(prefix + "-same-native-window", sameWindow === window)
@@ -701,14 +777,14 @@ import RiftletCore
                 _ = try await verifyRail(edge, prefix + "-returned")
             }
 
-            try configure(.right, enabled: false)
+            try await configure(.right, enabled: false)
             try await waitFor("fullscreen-opt-out", refreshProvider: true) {
                 nativeTargetObserved() && fullscreenPanel() == nil && primary.window?.isVisible != true
             }
             try require("opt-out-hides-tools-without-reserving-fullscreen", nativeTargetObserved() &&
                 fullscreenPanel() == nil && primary.window?.isVisible != true, detail: evidence())
             try continuity("opt-out-keeps-domains", baseline: baseline)
-            try configure(.right)
+            try await configure(.right)
             _ = try await verifyRail(.right, "15-reenabled-default-collapsed")
             let retainedTarget = try readTarget()
             try require("fullscreen-application-keeps-its-entire-native-frame", retainedTarget.nativeFullscreen &&
@@ -798,6 +874,7 @@ import RiftletCore
             }
             if emptyDesktop["status"] as? String == "RUNNING" { emptyDesktop["status"] = "FAIL" }
             if let window = fullscreenPanel() { try? await picture("failed-fullscreen-state", window) }
+            else if let window = primary.window, window.isVisible { try? await picture("failed-ordinary-state", window) }
             if (try? readTarget().phase) == "ordinary-hidden" {
                 try? await targetCommand("show", finalPhase: "ordinary")
             } else { try? await targetCommand("exit", finalPhase: "ordinary") }
@@ -807,28 +884,68 @@ import RiftletCore
         }
     }
 
+    /// AppKit may expose the identifier on NSButton and its AXButton role on
+    /// NSButtonCell. Read the unique native control without changing AX roles.
+    private static func physicalControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {
+        if let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window) { return frame }
+        guard let button = physicalButton(identifier, in: window) else { return nil }
+        return window.convertToScreen(button.convert(button.bounds, to: nil))
+    }
+
+    private static func physicalButton(_ identifier: String, in window: NSWindow) -> NSButton? {
+        guard window.isVisible, let content = window.contentView else { return nil }
+        var pending = [content]
+        var buttons: [NSButton] = []
+        while let view = pending.popLast() {
+            pending.append(contentsOf: view.subviews)
+            guard let button = view as? NSButton, button.window === window,
+                  button.accessibilityIdentifier() == identifier, button.isEnabled,
+                  !button.isHiddenOrHasHiddenAncestor else { continue }
+            let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+            let visible = button.visibleRect.intersection(button.bounds)
+            guard frame.origin.x.isFinite, frame.origin.y.isFinite, frame.width.isFinite, frame.height.isFinite,
+                  frame.width > 1, frame.height > 1, visible.width > 1, visible.height > 1,
+                  window.frame.contains(frame) else { continue }
+            buttons.append(button)
+        }
+        return buttons.count == 1 ? buttons[0] : nil
+    }
+
     static func click(_ identifier: String, in window: NSWindow,
-                              afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
+                      nativeControlResult: (@MainActor () -> Bool)? = nil,
+                      afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
         func same(_ a: CGRect, _ b: CGRect) -> Bool {
             abs(a.minX - b.minX) <= 0.5 && abs(a.minY - b.minY) <= 0.5 &&
                 abs(a.width - b.width) <= 0.5 && abs(a.height - b.height) <= 0.5
         }
         while ContinuousClock.now < deadline {
-            guard window.isVisible, let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
+            guard window.isVisible, let frame = physicalControlFrame(identifier, in: window),
                   frame.width >= 20, frame.height >= 20, window.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame) else {
                 try await Task.sleep(for: .milliseconds(40)); continue
             }
             let before = window.frame, point = NSPoint(x: frame.midX, y: frame.midY)
             guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else { throw Failure("Pointer did not reach " + identifier) }
             try await Task.sleep(for: .milliseconds(60))
-            guard let current = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
+            guard let current = physicalControlFrame(identifier, in: window),
                   same(frame, current), same(before, window.frame),
                   hypot(NSEvent.mouseLocation.x - point.x, NSEvent.mouseLocation.y - point.y) <= 1 else { continue }
+            let nativeButton = nativeControlResult == nil ? nil : physicalButton(identifier, in: window)
+            let nativeResultBeforeInput = nativeControlResult?()
+            if nativeControlResult != nil {
+                guard let nativeButton, !nativeButton.isContinuous else {
+                    throw Failure("The tracking result requires a unique noncontinuous native button: " + identifier)
+                }
+                guard nativeResultBeforeInput == false else {
+                    throw Failure("The native button result was already satisfied before input: " + identifier)
+                }
+            }
             let expectedWindowNumber = window.windowNumber
             let started = ProcessInfo.processInfo.systemUptime
             var downPostedAt: TimeInterval?, upPostedAt: TimeInterval?
             var downReceived = false, upReceived = false, expectedHit = false
+            var nativeResultObserved = false
+            var leftButtonReleased: Bool?
             var deliveryFailure: String?
             var events: [[String: Any]] = []
             func diagnostic(_ status: String) -> String {
@@ -838,6 +955,13 @@ import RiftletCore
                     "windowFrameBeforePost": NSStringFromRect(before),
                     "mouseDownPostedMS": downPostedAt.map { ($0 - started) * 1_000 } as Any? ?? NSNull(),
                     "mouseUpPostedMS": upPostedAt.map { ($0 - started) * 1_000 } as Any? ?? NSNull(),
+                    "postedMouseUp": upPostedAt != nil, "localMouseDownObserved": downReceived,
+                    "localMouseUpObserved": upReceived, "sameControlDownHit": expectedHit,
+                    "nativeTrackingResultRequested": nativeControlResult != nil,
+                    "nativeResultSatisfiedBeforeInput": nativeResultBeforeInput as Any? ?? NSNull(),
+                    "nativeTrackingResultObserved": nativeResultObserved,
+                    "leftButtonReleased": leftButtonReleased as Any? ?? NSNull(),
+                    "completionWitness": upReceived ? "localMouseUp" : (nativeResultObserved ? "nativeControlResult" : "none"),
                     "elapsedMS": (ProcessInfo.processInfo.systemUptime - started) * 1_000, "events": events
                 ]
                 guard let data = try? JSONSerialization.data(withJSONObject: detail, options: [.sortedKeys]),
@@ -850,7 +974,7 @@ import RiftletCore
                     guard isDown ? !downReceived : !upReceived else { return }
                     let received = ProcessInfo.processInfo.systemUptime
                     let screenPoint = event.window?.convertPoint(toScreen: event.locationInWindow)
-                    let liveFrame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window)
+                    let liveFrame = physicalControlFrame(identifier, in: window)
                     let sameWindow = event.windowNumber == expectedWindowNumber
                     events.append([
                         "type": isDown ? "mouseDown" : "mouseUp", "windowNumber": event.windowNumber,
@@ -897,9 +1021,22 @@ import RiftletCore
             try post(.leftMouseUp); released = true
             try await afterMouseUp?()
             while !upReceived && ContinuousClock.now < deadline {
+                // NSButton tracks its mouse-up inside a nested AppKit loop,
+                // which NSEvent's local monitor is documented not to observe.
+                // Only an explicit, newly reached product result can witness
+                // that path; posting alone never proves a completed click.
+                if let nativeControlResult, nativeButton != nil, upPostedAt != nil {
+                    leftButtonReleased = !CGEventSource.buttonState(.combinedSessionState, button: .left)
+                    if leftButtonReleased == true, nativeControlResult() {
+                        nativeResultObserved = true
+                        break
+                    }
+                }
                 try await Task.sleep(for: .milliseconds(10))
             }
-            guard upReceived else { throw Failure("Physical mouse-up was not delivered: " + diagnostic("FAIL")) }
+            guard upReceived || nativeResultObserved else {
+                throw Failure("Physical mouse-up had no delivery or native-control result witness: " + diagnostic("FAIL"))
+            }
             if let deliveryFailure { throw Failure(deliveryFailure + ": " + diagnostic("FAIL")) }
             succeeded = true
             return

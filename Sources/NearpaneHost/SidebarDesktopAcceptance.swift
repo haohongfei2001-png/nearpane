@@ -242,12 +242,12 @@ import SaytileKit
                 let enabled = Set(scene.modules + (scene.independentTasks ? [BuiltinCatalog.tasks] : [])
                     + (scene.count > 0 ? [BuiltinCatalog.desktop] : []))
                 for preference in host.registry.preferences where preference.enabled != enabled.contains(preference.id) {
-                    host.handle(.setEnabled(preference.id, enabled.contains(preference.id)))
+                    await host.handle(.setEnabled(preference.id, enabled.contains(preference.id)))
                 }
                 guard host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.tasks && $0.enabled }) == scene.independentTasks else {
                     throw Failure("The independent task board did not follow the requested scene state.")
                 }
-                for module in full + [BuiltinCatalog.tasks, BuiltinCatalog.desktop] { _ = host.moveModule(module, before: nil) }
+                for module in full + [BuiltinCatalog.tasks, BuiltinCatalog.desktop] { _ = await host.moveModule(module, before: nil) }
                 await modules.voice.waitForTransition()
                 let activeVoice = scene.name != "09a-horizontal-paused-voice"
                 guard await modules.setDesktopVisualVoice(active: activeVoice) else {

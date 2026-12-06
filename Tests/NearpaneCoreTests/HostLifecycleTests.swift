@@ -9,14 +9,14 @@ struct HostLifecycleTests {
         let store = MemoryConfigurationStore()
         let host = HostSession(store: store)
         await host.start()
-        host.handle(.setEnabled(BuiltinCatalog.calendar, true))
+        await host.handle(.setEnabled(BuiltinCatalog.calendar, true))
         let key = PermissionKey(moduleID: BuiltinCatalog.calendar, permission: .calendarRead)
         host.permissions.setDecision(.granted, for: key)
-        host.handle(.module(BuiltinCatalog.calendar, .refresh))
+        await host.handle(.module(BuiltinCatalog.calendar, .refresh))
         var oldDeliveries = 0
         _ = host.bus.subscribe(moduleIDs: [BuiltinCatalog.voice]) { _ in oldDeliveries += 1 }
         host.stop()
-        try store.save(.init())
+        try await store.save(.init())
         await host.start()
         #expect(host.registry.states[BuiltinCatalog.calendar] == .disabled)
         #expect(host.permissions.decision(for: key) == .notRequested)
@@ -30,11 +30,11 @@ struct HostLifecycleTests {
         let host = HostSession(store: store)
         await host.start(); await host.start()
         #expect(host.diagnostics.records.filter { $0.code == .hostStarted }.count == 1)
-        host.handle(.setEnabled(BuiltinCatalog.notes, true))
-        host.handle(.setEnabled(BuiltinCatalog.clock, true))
-        host.handle(.move(BuiltinCatalog.clock, -1))
-        host.handle(.setPinned(BuiltinCatalog.clock, false))
-        host.handle(.expand(BuiltinCatalog.notes))
+        await host.handle(.setEnabled(BuiltinCatalog.notes, true))
+        await host.handle(.setEnabled(BuiltinCatalog.clock, true))
+        await host.handle(.move(BuiltinCatalog.clock, -1))
+        await host.handle(.setPinned(BuiltinCatalog.clock, false))
+        await host.handle(.expand(BuiltinCatalog.notes))
         let old = try #require(host.bus.moduleSnapshots[BuiltinCatalog.notes])
         host.stop(); host.stop()
         #expect(!(host.isRunning))
@@ -51,7 +51,7 @@ struct HostLifecycleTests {
 
     @Test func testStoppedHostRejectsActions() async {
         let host = HostSession(store: MemoryConfigurationStore())
-        #expect(host.handle(.setEnabled(BuiltinCatalog.notes, true)) == .rejected(.hostStopped))
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.notes, true)) == .rejected(.hostStopped))
     }
 
     @Test func testProviderFailureDoesNotStopModulesAndRetainsLastKnownSnapshot() async {
@@ -112,7 +112,7 @@ struct HostLifecycleTests {
         let host = HostSession(store: MemoryConfigurationStore(), provider: provider)
         let start = Task { await host.start() }
         try await provider.awaitRequests(1)
-        host.handle(.setEnabled(BuiltinCatalog.desktop, false))
+        await host.handle(.setEnabled(BuiltinCatalog.desktop, false))
         provider.complete(index: 0, revision: 1)
         await start.value
         #expect(host.bus.desktop == nil)

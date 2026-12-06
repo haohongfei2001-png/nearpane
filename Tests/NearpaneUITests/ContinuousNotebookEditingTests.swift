@@ -41,6 +41,16 @@ import Testing
         #expect(reopened.taskRecords.map(\.id) == [task.id])
     }
 
+    @Test func openingAnEmptyNotebookDoesNotCreateADatedWritingSession() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("empty-notebook-open-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.activate())
+        #expect(notebook.continuousText.isEmpty)
+        #expect(notebook.days.isEmpty)
+        #expect(notebook.notebookRecords.isEmpty)
+    }
+
     @Test func midnightAddsMetadataWithoutChangingVisibleTextOrPreviousDate() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

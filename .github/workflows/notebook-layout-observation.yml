@@ -1,0 +1,51 @@
+name: Notebook date layout observation
+on:
+  push:
+    branches: [feature/stable-007-core-experience]
+    paths:
+      - 'engineering/notebook-layout-observation.swift'
+      - '.github/workflows/notebook-layout-observation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: notebook-layout-observation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  observe:
+    runs-on: macos-26
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile only the standalone AppKit observation
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/notebook-layout"
+          swiftc -swift-version 6 -parse-as-library engineering/notebook-layout-observation.swift -o "$RUNNER_TEMP/notebook-layout-probe" 2>&1 | tee "$RUNNER_TEMP/notebook-layout/compile.log"
+      - name: Observe each mechanism in a separate disposable process
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          output = root / 'notebook-layout'
+          statuses = []
+          for mode in ['stock', 'control-glyph-only', 'control-zero', 'control-original', 'control-reserved', 'paragraph-ranges', 'container-width']:
+              with (output / (mode + '.log')).open('w') as log:
+                  try:
+                      result = subprocess.run([str(root / 'notebook-layout-probe'), str(output), mode], stdout=log, stderr=subprocess.STDOUT, timeout=25)
+                      status = {'mechanism': mode, 'exitCode': result.returncode}
+                  except subprocess.TimeoutExpired:
+                      status = {'mechanism': mode, 'timedOut': True}
+              statuses.append(status)
+              print(json.dumps(status))
+          (output / 'process-status.json').write_text(json.dumps({'observationOnly': True, 'processes': statuses}, indent=2))
+          PY
+      - name: Preserve original layout mappings, process outcomes and native PNGs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-notebook-layout-observation-${{ github.sha }}
+          path: ${{ runner.temp }}/notebook-layout/
+          retention-days: 7

@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nearpane-feedback-delivery",
+  "account_id": "b10365c5c641bd88cb1b9f35a4172d37",
+  "main": "delivery.mjs",
+  "compatibility_date": "2026-10-29",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  },
+  "vars": {
+    "DELIVERY_ENABLED": "false",
+    "GITHUB_REPOSITORY": "haohongfei2001-png/Nearpane-Feedback"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "riftlet-feedback",
+      "database_id": "4167f4a2-5dfd-422d-86ca-077176fc8600"
+    }
+  ]
+}

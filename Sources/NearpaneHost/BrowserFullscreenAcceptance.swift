@@ -6,7 +6,8 @@ import NearpaneCore
 import NearpaneUI
 
 /// An actual installed browser with a new profile and a local, nonce-titled page.
-/// The production desktop reader classifies its real AX/WindowServer window;
+/// The production boundary service first avoids its ordinary window at all four
+/// edges. The desktop reader then classifies real native fullscreen transitions;
 /// this fixture never supplies a fullscreen observation to the product.
 @MainActor enum BrowserFullscreenAcceptance {
     private struct Target: Decodable {
@@ -50,7 +51,7 @@ import NearpaneUI
         var checks: [[String: Any]] = [], states: [[String: Any]] = [], menuRequests: [[String: Any]] = []
         var receipt: [String: Any] = ["schema": 1, "status": "RUNNING", "nonce": nonce,
             "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
-            "scope": "Actual installed browser native fullscreen; production reader and panel geometry, control input, same-window lifecycle and foreground continuity",
+            "scope": "Actual installed browser ordinary four-edge avoidance/restoration, followed by native fullscreen; production boundary worker, reader, panel geometry, live control input and same-window lifecycle",
             "profile": "Executable-bound disposable Host profile and separate temporary browser profile",
             "classificationInjected": false, "browserContent": "Nonce-titled local page without external resources",
             "systemScope": "One real connected display; no fabricated hotplug, gesture, paired Split View or browser upload claim",
@@ -91,38 +92,58 @@ import NearpaneUI
             "version": Bundle(url: browserURL)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"]
         let root = AXUIElementCreateApplication(target.pid)
         AXUIElementSetMessagingTimeout(root, 0.2)
-        var element: AXUIElement?
+        var opening: (element: AXUIElement, frame: CGRect, number: CGWindowID)?
+        var openingRead: [String: Any] = [:]
         let openingDeadline = ContinuousClock.now.advanced(by: .seconds(15))
         while ContinuousClock.now < openingDeadline, !browser.isTerminated {
             let candidates = (attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter {
                 (attribute($0, kAXTitleAttribute) as? String)?.contains(target.pageTitle) == true &&
                     attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole
             }
-            if candidates.count == 1 { element = candidates[0]; break }
+            if candidates.count == 1 {
+                let candidate = candidates[0]
+                AXUIElementSetMessagingTimeout(candidate, 0.2)
+                var fullscreenValue: CFTypeRef?
+                let read = AXUIElementCopyAttributeValue(candidate, "AXFullScreen" as CFString, &fullscreenValue)
+                let ordinaryFrame = frame(candidate)
+                openingRead = ["fullscreenAXError": read.rawValue,
+                    "fullscreenBoolean": (fullscreenValue as? Bool).map { $0 as Any } ?? NSNull(),
+                    "fullscreenValueType": fullscreenValue.map { CFGetTypeID($0) } ?? 0,
+                    "frameReadable": ordinaryFrame != nil]
+                if read == .success, fullscreenValue as? Bool == false, let ordinaryFrame {
+                    let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                        kCGNullWindowID) as? [[String: Any]]
+                    let matches = (rows ?? []).filter { row in
+                        guard (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid,
+                              (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+                              let raw = row[kCGWindowBounds as String] as? NSDictionary,
+                              let cg = CGRect(dictionaryRepresentation: raw) else { return false }
+                        return near(cg, ordinaryFrame)
+                    }
+                    openingRead["ordinaryFrame"] = NSStringFromRect(ordinaryFrame)
+                    openingRead["windowServerReadAvailable"] = rows != nil
+                    openingRead["matchingWindowCount"] = matches.count
+                    if matches.count == 1,
+                       let number = (matches[0][kCGWindowNumber as String] as? NSNumber)?.uint32Value {
+                        opening = (candidate, ordinaryFrame, number)
+                        break
+                    }
+                }
+            }
             try await Task.sleep(for: .milliseconds(150))
         }
-        guard let element else { save("NOT_RUN", reason: "The owned browser local page did not expose its native window"); return }
-        AXUIElementSetMessagingTimeout(element, 0.2)
-        var settable = DarwinBoolean(false)
-        let settableResult = AXUIElementIsAttributeSettable(element, "AXFullScreen" as CFString, &settable)
-        receipt["fullscreenAttribute"] = ["settableQueryAXError": settableResult.rawValue, "settable": settable.boolValue]
-        guard attribute(element, "AXFullScreen") as? Bool == false else {
-            save("NOT_RUN", reason: "The owned browser did not expose an ordinary readable native AXFullScreen window")
+        receipt["openingRead"] = openingRead
+        guard let opening else {
+            save("NOT_RUN", reason: "The owned browser local page did not expose matching ordinary AX and WindowServer geometry within the opening interval")
             return
         }
-        guard let original = frame(element),
-              let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
-            save("NOT_RUN", reason: "Browser AX/WindowServer geometry is unavailable"); return
-        }
-        let matches = rows.filter { row in
-            guard (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid,
-                  (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
-                  let raw = row[kCGWindowBounds as String] as? NSDictionary,
-                  let cg = CGRect(dictionaryRepresentation: raw) else { return false }
-            return near(cg, original)
-        }
-        guard matches.count == 1, let number = (matches[0][kCGWindowNumber as String] as? NSNumber)?.uint32Value,
-              let display = NSScreen.screens.first(where: { screen in
+        // Use the matching opening observation. An unused AXFullScreen setter
+        // capability query followed by an immediate duplicate frame read could
+        // time out during browser startup after a valid frame was already read.
+        // The live state waits below continue to require fresh AX/CG agreement.
+        let element = opening.element, original = opening.frame, number = opening.number
+        AXUIElementSetMessagingTimeout(element, 0.2)
+        guard let display = NSScreen.screens.first(where: { screen in
                   guard let n = screen.deviceDescription[.init("NSScreenNumber")] as? NSNumber else { return false }
                   return CGDisplayBounds(n.uint32Value).contains(original)
               }), let displayNumber = display.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
@@ -277,6 +298,84 @@ import NearpaneUI
             request["pressAXError"] = result.rawValue
             request["pressReturnedSuccess"] = result == .success
         }
+        let boundarySupport = output.appendingPathComponent("ordinary-boundary", isDirectory: true)
+        let boundary = PublicBoundaryAvoidance(support: boundarySupport)
+        var boundaryFinished = false
+        var ordinaryStates: [[String: Any]] = []
+        func observeOrdinaryEdges() async throws {
+            // This is initial placement of the independently owned local-page
+            // window, before avoidance starts. Every restoration below must be
+            // performed by the production worker, never by this fixture.
+            let visible = display.visibleFrame
+            let desktopTop = NSScreen.screens.first?.frame.maxY ?? display.frame.maxY
+            let seeded = CGRect(x: visible.minX, y: desktopTop - visible.maxY,
+                                width: visible.width, height: visible.height)
+            var position = seeded.origin, size = seeded.size
+            guard let positionValue = AXValueCreate(.cgPoint, &position), let sizeValue = AXValueCreate(.cgSize, &size) else {
+                throw Failure("Unable to prepare the owned browser's initial ordinary geometry")
+            }
+            // Move first: AppKit constrains a size request to the space left
+            // at the window's current origin. Resizing at the old inset origin
+            // would clip the requested work-area size before the move.
+            let positionResult = AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, positionValue)
+            let sizeResult = AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
+            receipt["ordinaryInitialPlacement"] = ["requested": NSStringFromRect(seeded),
+                "sizeAXError": sizeResult.rawValue, "positionAXError": positionResult.rawValue,
+                "purpose": "Initial fixture placement only; no manual restoration"]
+            try await wait("ordinary-initial-placement") {
+                browserState().map { !$0.fullscreen && near($0.frame, seeded) } == true
+            }
+            guard let baseline = browserState()?.frame else { throw Failure("Owned browser baseline is unavailable") }
+            boundary.setEnabled(false)
+            boundary.start(host: host)
+            for edge in [SurfaceEdge.left, .top, .bottom, .right] {
+                var next = host.panelPresentationSettings(on: displayID)
+                next.edge = edge
+                await host.setDisplaySettings(next, id: displayID)
+                let screens = SystemScreens.geometry()
+                guard let reservation = try PublicBoundaryPolicy.reservations(configuration: host.configuration, screens: screens)
+                    .first(where: { $0.displayID == displayID }) else {
+                    throw Failure("No actual ordinary reservation exists for " + edge.rawValue)
+                }
+                let work = reservation.ordinary
+                let allowed = CGRect(x: work.x, y: work.y, width: work.width, height: work.height)
+                boundary.configurationChanged(screens: screens)
+                boundary.setEnabled(true)
+                try await wait("ordinary-avoid-" + edge.rawValue) {
+                    boundary.enabled && boundary.managedCount > 0 && browserState().map {
+                        !$0.fullscreen && !near($0.frame, baseline) && allowed.insetBy(dx: -2, dy: -2).contains($0.frame)
+                    } == true
+                }
+                guard let applied = browserState()?.frame else { throw Failure("Owned browser adjusted frame is unavailable") }
+                let journalURL = boundarySupport.appendingPathComponent("PublicBoundary/recovery.json")
+                let journal = try JSONSerialization.jsonObject(with: Data(contentsOf: journalURL)) as? [String: Any]
+                let records = (journal?["windows"] as? [[String: Any]] ?? []).filter {
+                    ($0["pid"] as? NSNumber)?.int32Value == target.pid && ($0["window"] as? NSNumber)?.uint32Value == number
+                }
+                func recordFrame(_ name: String) -> CGRect? {
+                    guard records.count == 1, let value = records[0][name] as? [String: Double],
+                          let x = value["x"], let y = value["y"], let width = value["width"], let height = value["height"] else { return nil }
+                    return CGRect(x: x, y: y, width: width, height: height)
+                }
+                try require("real-browser-ordinary-" + edge.rawValue + "-avoids-reserved-edge",
+                    recordFrame("original").map { near($0, baseline) } == true &&
+                    recordFrame("applied").map { near($0, applied) } == true)
+                ordinaryStates.append(["edge": edge.rawValue, "original": NSStringFromRect(baseline),
+                    "ordinaryWorkArea": NSStringFromRect(allowed), "applied": NSStringFromRect(applied),
+                    "productionRecoveryRecord": records[0]])
+                receipt["ordinaryBoundary"] = ordinaryStates
+                boundary.setEnabled(false)
+                try await wait("ordinary-restore-" + edge.rawValue) {
+                    !boundary.enabled && boundary.pendingRecoveryCount == 0 && boundary.managedCount == 0 &&
+                        browserState().map { !$0.fullscreen && near($0.frame, baseline) } == true
+                }
+                try require("real-browser-ordinary-" + edge.rawValue + "-disable-restores-original",
+                    browserState().map { near($0.frame, baseline) } == true)
+            }
+            boundaryFinished = await boundary.finish()
+            try require("ordinary-avoidance-stopped-before-native-fullscreen", boundaryFinished)
+            receipt["ordinaryBoundaryManualRestoration"] = false
+        }
         host.presentationChanged = refresh; panels.refresh = refresh
         defer {
             // The runner closes its own disposable browser process on failure;
@@ -287,15 +386,16 @@ import NearpaneUI
         do {
             // Only the built-in Stable notebook participates. No R4 engine,
             // player, microphone, external attachment or module download starts.
-            for preference in host.registry.preferences { _ = host.handle(.setEnabled(preference.id, preference.id == BuiltinCatalog.memo)) }
+            for preference in host.registry.preferences { _ = await host.handle(.setEnabled(preference.id, preference.id == BuiltinCatalog.memo)) }
             var settings = host.panelPresentationSettings(on: displayID)
             settings.edge = .right; settings.fullscreenTools.enabled = true; settings.fullscreenTools.corner = .topRight
-            host.setDisplaySettings(settings, id: displayID)
+            await host.setDisplaySettings(settings, id: displayID)
             mainWindow.orderOut(nil)
             _ = browser.activate(options: .activateIgnoringOtherApps)
             try await wait("ordinary") { if case .ordinary = observation() { return browserState()?.fullscreen == false && primary.window?.isVisible == true && focusRetained() }; return false }
             let ordinaryNumber = primary.window?.windowNumber
             try require("real-browser-ordinary-before-entry", panels.fixtureFullscreen == nil && panel() == nil)
+            try await observeOrdinaryEdges()
             try await requestNativeFullscreen(true)
             try await wait("compact-rail") { ownsNativePresentation() && browserState()?.fullscreen == true && panel().map {
                 UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: $0) } == true }
@@ -313,9 +413,9 @@ import NearpaneUI
             try await ExperienceV24Acceptance.click("np.fullscreen.close", in: surface)
             try await wait("collapsed") { panel() === surface && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: surface) }
             try require("real-close-input-restores-the-same-rail", surface.windowNumber == railNumber && panels.isSidebarMinimized && focusRetained())
-            panels.toggleSidebarMinimization()
+            await panels.toggleSidebarMinimization()
             try await wait("menu-expanded") { panel() === surface && !panels.isSidebarMinimized }
-            panels.toggleSidebarMinimization()
+            await panels.toggleSidebarMinimization()
             try await wait("menu-collapsed") { panel() === surface && panels.isSidebarMinimized }
             try require("menu-actions-reuse-panel-without-resizing-browser", surface.windowNumber == railNumber && focusRetained() &&
                 browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
@@ -326,6 +426,10 @@ import NearpaneUI
             receipt["normalNativeExitObserved"] = true
             save("PASS")
         } catch {
+            if !boundaryFinished {
+                boundaryFinished = await boundary.finish()
+                receipt["ordinaryBoundaryFailureRecoveryCompleted"] = boundaryFinished
+            }
             let reason = error.localizedDescription
             save("FAIL", reason: reason)
             if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true", CGPreflightScreenCaptureAccess() {

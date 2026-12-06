@@ -1,9 +1,15 @@
 import Foundation
 
+struct NotebookTextUndo: Sendable {
+    var undo: @MainActor @Sendable (String) -> Void
+    var redo: @MainActor @Sendable (String) -> Void
+}
+
 struct NotebookTextAcceptance: Sendable {
     /// Nil means the accepted edit changed the displayed block boundary (for
     /// example, midnight writing); refresh from the model on the next update.
     var revision: UInt64?
+    var undo: NotebookTextUndo? = nil
 }
 
 /// Native text edits use UTF-16, the same coordinates as NSTextView. Keeping the
@@ -11,6 +17,7 @@ struct NotebookTextAcceptance: Sendable {
 struct NotebookTextChange: Sendable {
     var range: NSRange
     var replacement: String
+    var isUndoRedo = false
 
     func isValid(in text: String) -> Bool {
         let value = text as NSString
@@ -39,13 +46,15 @@ struct NotebookJournalEntry: Codable, Sendable {
     let location: Int?
     let length: Int?
     let replacement: String?
+    let writingSession: SidebarNotebook.WritingSession?
 
     init(blockID: UUID, change: NotebookTextChange, previousUpdatedAt: Date,
-         previousLength: Int, updatedAt: Date) {
+         previousLength: Int, updatedAt: Date, writingSession: SidebarNotebook.WritingSession? = nil) {
         schemaVersion = 2
         self.blockID = blockID
         self.body = nil
         self.updatedAt = updatedAt
+        self.writingSession = writingSession
         self.previousUpdatedAt = previousUpdatedAt
         self.previousLength = previousLength
         location = change.range.location
@@ -266,7 +275,8 @@ final class NotebookPersistence: @unchecked Sendable {
         var result = ReplayResult()
         for line in bytes.split(separator: 0x0A) where !line.isEmpty {
             guard let entry = try? JSONDecoder().decode(NotebookJournalEntry.self, from: Data(line)),
-                  entry.updatedAt.timeIntervalSinceReferenceDate.isFinite else {
+                  entry.updatedAt.timeIntervalSinceReferenceDate.isFinite,
+                  entry.writingSession?.isValid != false else {
                 result.invalid = true
                 continue
             }
@@ -276,6 +286,7 @@ final class NotebookPersistence: @unchecked Sendable {
                 continue
             }
             guard let location = contents.locationForSidebar(entry.blockID) else { continue }
+            var appliedEntry = false
             contents.mutateForSidebar(location) { block in
                 guard entry.updatedAt > block.updatedAt else { return }
                 if let body = entry.body {
@@ -289,7 +300,9 @@ final class NotebookPersistence: @unchecked Sendable {
                 } else { result.invalid = true; return }
                 block.updatedAt = entry.updatedAt
                 result.applied = true
+                appliedEntry = true
             }
+            if appliedEntry, let session = entry.writingSession { contents.writingSession = session }
         }
         return result
     }

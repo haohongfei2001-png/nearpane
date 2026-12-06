@@ -31,6 +31,14 @@ import NearpaneUI
 
         func state() -> QuickNotesVerificationState { modules.quickNotesVerificationState }
 
+        func enableTaskRepository() async throws {
+            let result = await host.handle(.setEnabled(BuiltinCatalog.tasks, true))
+            guard result == .accepted,
+                  host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.tasks && $0.enabled }) else {
+                throw Failure("The isolated acceptance profile could not enable the independent task module.")
+            }
+        }
+
         func waitForAutomaticSaving() async throws {
             // Observe the ordinary background writer; do not call a graceful
             // flush or create a snapshot before the separate SIGKILL process.
@@ -87,7 +95,9 @@ import NearpaneUI
         switch mode {
         case "ui":
             _ = host // The app lifecycle starts the Host before this native acceptance hook.
-            let firstID = try require(modules.quickNotesEnsureCurrentWritingBlock(), "No writable paragraph was created.")
+            try await enableTaskRepository()
+            try check("empty-notebook-has-no-date-placeholder", state().records.filter { $0.kind == "note" }.isEmpty,
+                "Opening an unused notebook must not manufacture a dated record.")
             navigation.showNotebookLibrary()
             let main = openMainWindow() ?? window
             main.makeKeyAndOrderFront(nil)
@@ -96,11 +106,13 @@ import NearpaneUI
 
             let firstText = "Nearpane 连续记事本原生输入\n第一段正文保留在当天时间轴中。\n中文输入法与连续换行必须正常工作。"
             let typed = try await UnifiedWorkbenchAcceptance.replaceText(firstText,
-                identifier: "notebook-editor-" + firstID.uuidString, in: main, diagnostics: output)
+                identifier: "notebook-editor-document", in: main, diagnostics: output)
+            let firstID = try require(state().records.first(where: { $0.kind == "note" })?.id,
+                "The first actual native edit did not create its dated content.")
             try check("native-text-input", typed && state().records.first(where: { $0.id == firstID })?.body == firstText,
                 "Real mouse-focused NSTextView received native insertText and persisted the resulting text.", evidence: "AppKit-NSTextView-input")
             guard typed else { throw Failure("Native text input did not reach the timeline editor.") }
-            let editorID = "notebook-editor-" + firstID.uuidString
+            let editorID = "notebook-editor-document"
             let marked = try UnifiedWorkbenchAcceptance.beginMarkedText("zhong", identifier: editorID, in: main, diagnostics: output)
             try check("native-marked-text", marked, "The production NSTextView retains a live marked-text composition.", evidence: "NSTextInputClient")
             let committed = try await UnifiedWorkbenchAcceptance.commitMarkedText("中", identifier: editorID, in: main, diagnostics: output)
@@ -133,13 +145,13 @@ import NearpaneUI
             let tailID = firstID
             let tailText = firstText + "中\n处理独立待办后继续书写。"
             let typedTail = try await UnifiedWorkbenchAcceptance.replaceText(tailText,
-                identifier: "notebook-editor-" + tailID.uuidString, in: main, diagnostics: output)
+                identifier: "notebook-editor-document", in: main, diagnostics: output)
             try check("continue-after-task", typedTail && state().records.first(where: { $0.id == tailID })?.body == tailText,
                 "Writing resumes in the same notebook paragraph after using the independent task repository.", evidence: "AppKit-NSTextView-input")
             guard typedTail else { throw Failure("Could not continue writing after the task.") }
 
             let today = try await UnifiedWorkbenchAcceptance.press("notebook-jump-today", in: main, diagnostics: output)
-            try check("return-to-today", today, "The main reader can return to the current date.", evidence: "native-accessibility-press")
+            try check("return-to-latest", today, "The main reader returns to the writing position without creating an empty dated paragraph.", evidence: "native-accessibility-press")
 
             let notes = state().records.filter { $0.kind == "note" }
             let tasks = state().records.filter { $0.kind == "task" }
@@ -174,6 +186,7 @@ import NearpaneUI
             receiptWritten = true
 
         case "crash-write":
+            try await enableTaskRepository()
             let firstID = try require(modules.quickNotesEnsureCurrentWritingBlock(), "Crash fixture paragraph unavailable.")
             navigation.showNotebookLibrary(recordID: firstID)
             let main = openMainWindow() ?? window
@@ -181,7 +194,7 @@ import NearpaneUI
             NSApp.activate(ignoringOtherApps: true)
             try await Task.sleep(for: .milliseconds(350))
             let firstText = "SIGKILL 增量恢复正文：第一段。"
-            let typed = try await UnifiedWorkbenchAcceptance.replaceText(firstText, identifier: "notebook-editor-" + firstID.uuidString, in: main, diagnostics: output)
+            let typed = try await UnifiedWorkbenchAcceptance.replaceText(firstText, identifier: "notebook-editor-document", in: main, diagnostics: output)
             try check("crash-write-paragraph", typed && state().records.first(where: { $0.id == firstID })?.body == firstText,
                 "Actual AppKit input is synchronised before the crash.", evidence: "AppKit-NSTextView-input")
             navigation.showNotebookLibrary("tasks")
@@ -200,7 +213,7 @@ import NearpaneUI
             try await Task.sleep(for: .milliseconds(150))
             let tailID = firstID
             let tailText = firstText + "\nSIGKILL 前最后输入的文字，必须由增量日志恢复。"
-            let tailTyped = try await UnifiedWorkbenchAcceptance.replaceText(tailText, identifier: "notebook-editor-" + tailID.uuidString, in: main, diagnostics: output)
+            let tailTyped = try await UnifiedWorkbenchAcceptance.replaceText(tailText, identifier: "notebook-editor-document", in: main, diagnostics: output)
             try check("crash-write-tail", tailTyped && state().records.first(where: { $0.id == tailID })?.body == tailText,
                 "The final native edit is synchronised before the crash marker is written.", evidence: "AppKit-NSTextView-input")
             try await waitForAutomaticSaving()
@@ -257,7 +270,7 @@ import NearpaneUI
             let primary = notebookDirectory.appendingPathComponent("sidebar-notebook.json")
             let bytes = try Data(contentsOf: primary)
             let object = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
-            try check("schema-five-primary", object?["schemaVersion"] as? Int == 5 &&
+            try check("schema-six-primary", object?["schemaVersion"] as? Int == 6 &&
                 object?["records"] == nil && object?["notebookID"] != nil,
                 "The migrated primary preserves notebook dates and the separate task collection.")
             writeReceipt("PASS")

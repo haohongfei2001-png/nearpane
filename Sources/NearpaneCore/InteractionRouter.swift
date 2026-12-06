@@ -44,6 +44,7 @@ public enum HostAction: Sendable {
 public enum ActionRejection: String, Sendable {
     case userIntentRequired, unknownModule, unsupported, moduleUnavailable, permissionRequired
     case moduleFailed, snapshotUnavailable, staleSnapshot, identityUnknown, hostStopped
+    case configurationWriteFailed
 }
 public enum ActionResult: Equatable, Sendable {
     case accepted

@@ -144,7 +144,7 @@ public enum LayoutComposer {
                     ? (voiceCompact ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : WorkbenchVisualPolicy.horizontalVoiceWidth)
                     : 144
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
-                length = horizontal ? 216 : trayHeight
+                length = horizontal ? WorkbenchVisualPolicy.horizontalScreenshotWidth : trayHeight
             case BuiltinCatalog.files where hasAuxiliaryTools: length = horizontal ? 216 : fileHeight
             case BuiltinCatalog.tasks where hasAuxiliaryTools: length = horizontal ? 224 : 160
             case BuiltinCatalog.lyrics where hasAuxiliaryTools:
@@ -190,7 +190,7 @@ public enum LayoutComposer {
             reduce(BuiltinCatalog.memo, to: horizontal ? 160 : notesMinimum)
             reduce(BuiltinCatalog.tasks, to: horizontal ? 160 : 88)
             reduce(BuiltinCatalog.files, to: horizontal ? 160 : min(fileHeight, 76))
-            reduce(BuiltinCatalog.screenshots, to: horizontal ? 160 : min(trayHeight, 76 + feedbackHeight))
+            if !horizontal { reduce(BuiltinCatalog.screenshots, to: min(trayHeight, 76 + feedbackHeight)) }
             if !horizontal { reduce(BuiltinCatalog.lyrics, to: 160) }
             let tools = lengths.filter { $0.key != BuiltinCatalog.desktop }.values.reduce(0, +)
             // On normal displays only Spaces scrolls. A physically tiny viewport
@@ -205,7 +205,10 @@ public enum LayoutComposer {
             // The warehouse's latest end must end before its historical rows.
             // Giving it the horizontal bar's full thickness exposes expired
             // images below a compact entry row without any user scrolling.
-            let compactHeight = id == BuiltinCatalog.screenshots ? trayHeight : fileHeight
+            let compactHeight = id == BuiltinCatalog.screenshots
+                ? (horizontal ? WorkbenchVisualPolicy.horizontalScreenshotHeight(rows: trayRows,
+                    available: max(0, h - feedbackHeight)) + feedbackHeight : trayHeight)
+                : fileHeight
             let cardHeight = horizontal && [BuiltinCatalog.screenshots, BuiltinCatalog.files].contains(id)
                 ? min(h, compactHeight) : h
             frames[id] = horizontal

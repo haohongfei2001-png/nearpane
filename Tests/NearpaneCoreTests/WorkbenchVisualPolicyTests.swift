@@ -80,7 +80,7 @@ struct WorkbenchVisualPolicyTests {
         var next = DisplaySettings()
         next.edge = .bottom
         next.measures[.panelHeight] = .init(224)
-        host.setDisplaySettings(next, id: "new-screen")
+        await host.setDisplaySettings(next, id: "new-screen")
         #expect(host.configuration.displays["new-screen"]?.measures[.panelHeight] == .init(224))
         #expect(host.configuration.displays["new-screen"]?.retiredVisualOverrides[.panelHeight] == nil)
     }
@@ -138,7 +138,7 @@ struct WorkbenchVisualPolicyTests {
         #expect(host.configuration.clockTimeZoneID == original.clockTimeZoneID)
         #expect(host.configuration.displays["saved-display"]?.measures[.voiceHeight] == nil)
         #expect(host.configuration.displays["saved-display"]?.retiredVisualOverrides[.voiceHeight] == .init(280))
-        host.setAccent(.orange)
+        await host.setAccent(.orange)
         #expect(store.value.displays["saved-display"]?.retiredVisualOverrides[.voiceHeight] == .init(280))
         #expect(store.value.modules == original.modules)
     }

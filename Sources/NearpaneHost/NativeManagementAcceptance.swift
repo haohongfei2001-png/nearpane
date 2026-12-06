@@ -83,7 +83,7 @@ private final class PassiveManagementPanel: NSPanel {
         let id = panel.windowNumber
         try JSONEncoder().encode(id).write(to: directory.appendingPathComponent("management-panel-" + epoch + ".json"), options: .withoutOverwriting)
         let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
+            Task { @MainActor in
                 guard let self else { return }
                 guard NSScreen.screens.count == expectedCount, SystemScreens.geometry().last?.id == display,
                       NSScreen.screens.last?.visibleFrame.contains(self.panel.frame) == true, !self.panel.isKeyWindow, !self.panel.isMainWindow
@@ -117,16 +117,16 @@ private final class PassiveManagementPanel: NSPanel {
                 case "exclude-sample-app" where idleReview:
                     var rules = host.workspacePreferencesDraft
                     rules.excludedApps.insert("net.example.standard-documents")
-                    guard host.setWorkspacePreferences(rules) else { self.stop(); NSApp.terminate(nil); return }
+                    guard await host.setWorkspacePreferences(rules) else { self.stop(); NSApp.terminate(nil); return }
                 case "enable","disable","pause","resume","retry","open","close","adopt","pair 62 original":
                     manager.send(req.action)
-                case "hide","show": host.setSurfaceHidden(req.action == "hide")
+                case "hide","show": await host.setSurfaceHidden(req.action == "hide")
                 case "docked", "floating":
                     guard let main = SystemScreens.geometry().first?.id, single || main != display else { return }
-                    if !single { host.setPlacement(edge: host.configuration.edge, displayID: main) }
+                    if !single { await host.setPlacement(edge: host.configuration.edge, displayID: main) }
                     var settings = host.configuration.displays[display] ?? .init()
                     settings.placement = req.action == "floating" ? .floating : .docked
-                    host.setDisplaySettings(settings, id: display)
+                    await host.setDisplaySettings(settings, id: display)
                 case "icon" where trial, "normal-size" where trial:
                     var settings = host.configuration.displays[display] ?? .init()
                     for key: DisplayMetric in [.panelWidth, .panelHeight] {
@@ -136,16 +136,16 @@ private final class PassiveManagementPanel: NSPanel {
                     if settings.measures[.reservedWidth] == nil {
                         settings.measures[.reservedWidth] = originalSizes.measures[.reservedWidth] ?? originalSizes.measures[.panelWidth] ?? DisplayMetric.panelWidth.factory
                     }
-                    host.setDisplaySettings(settings, id: display)
+                    await host.setDisplaySettings(settings, id: display)
                 case "tight-reserve", "reset-reserve":
                     var settings = host.configuration.displays[display] ?? .init()
                     settings.measures[.reservedWidth] = req.action == "tight-reserve" ? Measure(95, .percent) : nil
-                    host.setDisplaySettings(settings, id: display)
+                    await host.setDisplaySettings(settings, id: display)
                 case "exclude-last", "include-last":
                     if let id = manager.windows.last {
                         var prefs = host.configuration.workspaces
                         prefs.windows[id] = req.action == "exclude-last" ? .exclude : nil
-                        host.setWorkspacePreferences(prefs)
+                        await host.setWorkspacePreferences(prefs)
                     }
                 case "quit": NSApp.terminate(nil)
                 default: break

@@ -10,6 +10,18 @@ public enum WorkbenchVisualPolicy {
     public static let outerEdgeInset = 6.0
     public static let menuBarGap = 4.0
     public static let emptyTrayHeight = 52.0
+    /// A horizontal workbench contains a vertical, single-column screenshot
+    /// board. Keep a normal 114 x 63 pt cell with the existing 6 pt padding.
+    public static let horizontalScreenshotWidth = 126.0
+
+    public static func horizontalScreenshotHeight(rows: Int, available: Double) -> Double {
+        guard rows > 0 else { return min(available, emptyTrayHeight) }
+        // The row count comes from the two-column domain projection. Limit the
+        // viewport to complete normal-sized cells; the same native sequence
+        // scrolls to any remaining screenshots without clipping a half row.
+        let count = min(max(1, rows * 2), max(1, Int((max(0, available) - 6) / 69)))
+        return min(available, Double(count) * 69 + 6)
+    }
     /// Two readable feedback lines, with their own space below the warehouse.
     public static let trayFeedbackHeight = 40.0
     public static let spacesSeparation = 12.0

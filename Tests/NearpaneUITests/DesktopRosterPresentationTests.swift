@@ -112,7 +112,7 @@ import NearpaneCore
         await host.start()
         // This roster fixture supplies no notebook domain. Keep its original,
         // explicitly varied voice/tray/clock combinations independent of presets.
-        host.handle(.setEnabled(BuiltinCatalog.memo, false))
+        await host.handle(.setEnabled(BuiltinCatalog.memo, false))
         let controller = EdgeWindowController(host: host)
         defer { controller.close(); host.stop() }
         let frame = SurfaceRect(width: 1800, height: 1440)
@@ -121,17 +121,17 @@ import NearpaneCore
         settings.measures[.panelWidth] = Measure(220)
         settings.measures[.panelHeight] = Measure(frame.height)
         settings.glass.overallTransparency = 100
-        host.setDisplaySettings(settings, id: screen.id)
+        await host.setDisplaySettings(settings, id: screen.id)
         let clock = BuiltinCatalog.clock
         let window = try #require(controller.window)
         let surface = try #require(window.contentView)
         for (voice, tray, pinClock, primary, count) in [(true,true,true,true,6), (true,true,false,true,6),
                 (true,false,false,true,1), (false,false,true,true,1), (false,false,true,false,1), (false,false,false,true,1),
                 (true,true,true,true,18)] {
-            host.handle(.setEnabled(BuiltinCatalog.voice, voice))
-            host.handle(.setEnabled(BuiltinCatalog.screenshots, tray))
-            host.handle(.setEnabled(clock, pinClock))
-            host.handle(.setPinned(clock, pinClock))
+            await host.handle(.setEnabled(BuiltinCatalog.voice, voice))
+            await host.handle(.setEnabled(BuiltinCatalog.screenshots, tray))
+            await host.handle(.setEnabled(clock, pinClock))
+            await host.handle(.setPinned(clock, pinClock))
             let now = Date(), up = ProcessInfo.processInfo.systemUptime
             let windows = (1...count).map { n in
                 let r = SurfaceRect(x: Double(4 * n), y: 20, width: 1640, height: n.isMultiple(of: 2) ? 560 : 720)

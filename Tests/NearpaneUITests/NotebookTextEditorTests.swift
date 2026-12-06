@@ -137,4 +137,49 @@ import Testing
         #expect(SidebarNotebook(directory: root).continuousText == editor.string)
     }
 
+    @Test func oneNativeUndoGroupRestoresDateStructureAfterCrossDateEditAndFurtherTyping() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-grouped-undo-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let now = Date()
+        let first = SidebarNotebook.Record(body: "AB", createdAt: now.addingTimeInterval(-172_800))
+        let middle = SidebarNotebook.Record(body: "CD", createdAt: now.addingTimeInterval(-86_400), joinsPrevious: true)
+        let last = SidebarNotebook.Record(body: "EF", createdAt: now, joinsPrevious: true)
+        #expect(notebook.edit { $0.records = [first, middle, last] })
+        let coordinator = NotebookTextEditor(text: Binding(get: { notebook.continuousText },
+            set: { _ = notebook.updateContinuousText($0, asynchronously: true) }),
+            identifier: "notebook-grouped-undo", revision: notebook.textRevision,
+            onTextEdit: { notebook.acceptContinuousEdit($0, text: $1) }).makeCoordinator()
+        let editor = NotebookTextEditor.TextView(frame: NSRect(x: 0, y: 0, width: 400, height: 240))
+        editor.isRichText = false
+        editor.allowsUndo = true
+        editor.string = notebook.continuousText
+        editor.delegate = coordinator
+        let window = NSWindow(contentRect: editor.frame, styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = editor
+        window.makeKeyAndOrderFront(nil)
+        try #require(window.makeFirstResponder(editor))
+        let history = try #require(editor.undoManager)
+        history.groupsByEvent = false
+        history.beginUndoGrouping()
+        editor.insertText("X", replacementRange: NSRange(location: 1, length: 4))
+        editor.insertText("Y", replacementRange: NSRange(location: 3, length: 0))
+        history.endUndoGrouping()
+        #expect(editor.string == "AXFY" && notebook.continuousText == "AXFY")
+        history.undo()
+        #expect(editor.string == "ABCDEF" && notebook.continuousText == "ABCDEF")
+        #expect(notebook.notebookRecords.map(\.id) == [first.id, middle.id, last.id])
+        #expect(notebook.notebookRecords.map(\.body) == ["AB", "CD", "EF"])
+        #expect(notebook.record(middle.id)?.createdAt == middle.createdAt)
+        history.redo()
+        #expect(editor.string == "AXFY" && notebook.continuousText == "AXFY")
+        #expect(notebook.notebookRecords.map(\.id) == [first.id, last.id])
+        #expect(notebook.notebookRecords.map(\.body) == ["AX", "FY"])
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == "AXFY")
+    }
+
 }

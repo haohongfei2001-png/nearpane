@@ -243,7 +243,7 @@ import Testing
         let primary = root.appendingPathComponent("sidebar-notebook.json")
         let converted = try Data(contentsOf: primary)
         let object = try #require(JSONSerialization.jsonObject(with: converted) as? [String: Any])
-        #expect(object["schemaVersion"] as? Int == 5)
+        #expect(object["schemaVersion"] as? Int == 6)
         let reopened = SidebarNotebook(directory: root)
         #expect(reopened.contents.undatedBlocks.map(\.id) == migrated.contents.undatedBlocks.map(\.id))
         #expect(reopened.contents.calculation == migrated.contents.calculation)
@@ -335,7 +335,7 @@ import Testing
         #expect(decoded.days[0].blocks[0].timeZoneIdentifier == "America/Los_Angeles")
     }
 
-    @Test func changingTimeZoneWithoutChangingTheDateCreatesANewCapturedDaySection() throws {
+    @Test func changingTimeZoneWithoutChangingTheDateKeepsOneDateMarker() throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let now = Date()
@@ -349,12 +349,11 @@ import Testing
         try JSONEncoder().encode(contents).write(to: root.appendingPathComponent("sidebar-notebook.json"))
         let notebook = SidebarNotebook(directory: root)
         #expect(notebook.updateSidebarBody(old.id, body: "原时区的正文，新时区继续写"))
-        #expect(notebook.record(old.id)?.body == "原时区的正文")
+        #expect(notebook.record(old.id)?.body == "原时区的正文，新时区继续写")
         let today = notebook.days.filter { $0.dateKey == key }
-        #expect(today.count == 2)
-        #expect(today.map(\.timeZoneIdentifier).contains(alternateZone))
-        #expect(today.map(\.timeZoneIdentifier).contains(TimeZone.current.identifier))
-        #expect(today[1].blocks.last?.body == "，新时区继续写")
+        #expect(today.count == 1)
+        #expect(today[0].timeZoneIdentifier == alternateZone)
+        #expect(notebook.contents.writingSession?.timeZoneIdentifier == TimeZone.current.identifier)
     }
 
     @Test func travelAcrossDateLineKeepsCapturedLocalDatesAndChronologicalOrder() throws {

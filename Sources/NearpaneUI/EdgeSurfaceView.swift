@@ -84,7 +84,7 @@ public struct EdgeSurfaceView: View {
                 // A fitted sidebar stays aligned with its material while its
                 // child trays scroll. Oversized sidebars still scroll normally.
                 .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
-                .scrollIndicators(overflows ? .automatic : .hidden)
+                .scrollIndicators(.hidden)
                 .scrollDisabled(protectsFullscreenCapture)
                 .coordinateSpace(name: "nearpane-module-scroll")
                 .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] value in
@@ -122,6 +122,7 @@ public struct EdgeSurfaceView: View {
                 #endif
             }
         }
+        .scrollIndicators(.hidden)
         .productAccent(host.configuration.accent)
         .nativeVerificationAccessibility()
     }
@@ -181,7 +182,7 @@ public struct EdgeSurfaceView: View {
                 desktop(horizontal: layout.isHorizontal, cardSize: layout.spaceCardSize).place(in: layout.windowArea)
             }
             if display?.secondary != true, let rect = layout.expanded, let id = host.registry.expandedID {
-                Color.clear.contentShape(Rectangle()).onTapGesture { host.handle(.collapse) }.place(in: layout.windowArea)
+                Color.clear.contentShape(Rectangle()).onTapGesture { Task { await host.handle(.collapse) } }.place(in: layout.windowArea)
                 expandedModule(id, width: width).place(in: rect)
             }
         }
@@ -265,7 +266,7 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var screenshots: some View {
         #if canImport(NearpaneTray)
         if let tray = modules?.tray, host.registry.states[BuiltinCatalog.screenshots] == .resident {
-            TraySurface(tray, left: selectedEdge == .left, settings: settings)
+            TraySurface(tray, left: selectedEdge == .left, settings: settings, edge: selectedEdge)
         } else { unavailableTray }
         #else
         unavailableTray
@@ -290,7 +291,7 @@ public struct EdgeSurfaceView: View {
             HStack(spacing: 4) {
                 ForEach(host.registry.pinnedModules) { module in
                     Button {
-                        host.handle(host.registry.expandedID == module.id ? .collapse : .expand(module.id))
+                        Task { await host.handle(host.registry.expandedID == module.id ? .collapse : .expand(module.id)) }
                     } label: {
                         let minimumWidth = max(settings.points(.railButtonWidth,in:width), settings.points(.hitSize,in:width))
                         let railHeight = min(height, max(26, settings.points(.hitSize,in:width)))
@@ -330,7 +331,7 @@ public struct EdgeSurfaceView: View {
             HStack {
                 Text(manifest?.name ?? "Sample").font(.callout)
                 Spacer()
-                Button { host.handle(.collapse) } label: { Image(systemName: "xmark") }
+                Button { Task { await host.handle(.collapse) } } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("关闭模块").accessibilityIdentifier("nearpane-module-close")
             }
             ScrollView {
@@ -340,12 +341,13 @@ public struct EdgeSurfaceView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(projection?.message ?? "Module unavailable.").font(.callout)
                         Text("Sample refreshes: \(projection?.refreshCount ?? 0)").font(.caption).monospacedDigit()
-                        Button("Refresh sample") { host.handle(.module(id, .refresh)) }
+                        Button("Refresh sample") { Task { await host.handle(.module(id, .refresh)) } }
                         Text("This is a Host lifecycle sample. Module data remains owned by its future adapter.")
                             .font(.caption2).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
                     }
                 }
             }
+            .scrollIndicators(.hidden)
             Spacer(minLength: 0)
         }
         .padding(settings.points(.modulePadding,in:width))
@@ -379,60 +381,19 @@ struct FoldedSurfaceButton: View {
     let modules: EmbeddedModules?
     let display: SurfaceDisplay
     let open: () -> Void
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    private static let appIcon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
-
-    private var symbols: [String] {
-        var result: [String] = []
-        if !display.secondary {
-            #if canImport(NearpaneVoice)
-            if let voice = modules?.voice, voice.active {
-                switch voice.capture {
-                case .speaking: result.append("waveform")
-                case .listening: result.append("mic")
-                default: result.append("pause")
-                }
-            }
-            if let tray = modules?.tray, tray.connected {
-                result.append(tray.visibleIDs.isEmpty ? "photo" : "photo.stack")
-            }
-            #endif
-        }
-        if !display.secondary, (modules?.lyricsHeight ?? 0) > 0 { result.append("music.note") }
-        if display.content == .full || display.content == .spacesOnly { result.append("rectangle.3.group") }
-        return result
-    }
 
     var body: some View {
-        GeometryReader { g in
-            let horizontal = g.size.width >= g.size.height
-            let axis = horizontal ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
-            let available = max(g.size.width, g.size.height) - PanelSizeMetrics.glassInset * 2
-            let count = display.sizeForm == .compact ? max(0, Int((available + 4) / (PanelSizeMetrics.iconSide + 4)) - 1) : 0
-            Button(action: open) {
-                axis {
-                    Image(nsImage: Self.appIcon).resizable().scaledToFit()
-                        .frame(width: PanelSizeMetrics.iconSide, height: PanelSizeMetrics.iconSide)
-                    ForEach(Array(symbols.prefix(count)), id: \.self) { symbol in
-                        Image(systemName: symbol).font(.caption).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                            .frame(width: PanelSizeMetrics.iconSide, height: PanelSizeMetrics.iconSide)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+        let settings = host.panelPresentationSettings(on: display.id ?? "")
+        SidebarToolRail(tools: SidebarRailTools.available(host: host, modules: modules, display: display),
+            edge: settings.edge ?? host.configuration.edge, modules: modules, settings: settings,
+            identifierPrefix: "np.sidebar.open.", firstEntryIdentifier: "nearpane-open-panel") { tool in
+                display.revealModuleID = tool.moduleID
+                open()
             }
-            .buttonStyle(.plain)
-            .background {
-                SurfaceGlassPalette(dark: scheme == .dark, increasedContrast: contrast == .increased,
-                                    reduceTransparency: reduceTransparency,
-                                    settings: host.panelPresentationSettings(on: display.id ?? "").glass).folded
-            }
-            .help("展开 Nearpane")
-            .accessibilityLabel("展开 Nearpane")
-            .accessibilityIdentifier("nearpane-open-panel")
-        }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("精简侧栏")
+            .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+            .productAccent(host.configuration.accent)
+            .nativeVerificationAccessibility()
     }
 }

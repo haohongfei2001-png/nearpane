@@ -211,6 +211,31 @@ struct ProductPermissionsTests {
         #expect(permissions.requirements.isEmpty)
     }
 
+    @Test func repeatedWindowAndPageExposureReusesTheSamePermissionSnapshot() async {
+        var reads = 0
+        let permissions = ProductPermissions(read: { _ in reads += 1; return .notGranted },
+            request: { _ in }, open: { _ in })
+        permissions.start { [] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        permissions.setManagementRequirements { [capture] }
+        await permissions.refresh()
+        let baseline = reads
+        for _ in 0..<5 { permissions.setManagementRequirements { [capture] } }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(reads == baseline)
+        #expect(permissions.requirements == [capture])
+
+        let changed = ProductPermissionRequirement(.accessibility, title: "辅助功能", purpose: "全屏工具")
+        permissions.setManagementRequirements { [capture, changed] }
+        await permissions.refresh()
+        #expect(permissions.requirements == [capture, changed])
+        #expect(reads > baseline)
+        permissions.setManagementRequirements(nil)
+        await permissions.refresh()
+        #expect(permissions.requirements.isEmpty)
+    }
+
     @Test func earlierManagementReadDoesNotConsumeLaterRuntimeAutomationGuidance() async {
         let target = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加", modules: [BuiltinCatalog.screenshots])
         var running = false, opened = 0

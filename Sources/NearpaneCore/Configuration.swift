@@ -27,8 +27,10 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
     public var version = schemaVersion
     public var edge: SurfaceEdge = .right
     public var preferredDisplayID: String?
-    /// Missing in early v1 configurations, which always opened visible.
+    /// Transient withdrawal is distinct from the user's persistent 44 pt rail state.
     public var surfaceHidden: Bool = false
+    /// The sidebar remains visible as its edge rail when minimized.
+    public var surfaceMinimized: Bool = false
     public var showsMenuBarIcon = true
     public var overviewShortcut: OverviewShortcutChoice = .nearpane
     public var candidateTrayConnected = true
@@ -49,7 +51,11 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
         edge = try c.decode(SurfaceEdge.self, forKey: .edge)
         preferredDisplayID = try c.decodeIfPresent(String.self, forKey: .preferredDisplayID)
         candidateTrayConnected = try c.decodeIfPresent(Bool.self, forKey: .candidateTrayConnected) ?? true
-        surfaceHidden = try c.decodeIfPresent(Bool.self, forKey: .surfaceHidden) ?? false
+        let legacyHidden = try c.decodeIfPresent(Bool.self, forKey: .surfaceHidden) ?? false
+        // Before the rail state existed, the status-menu "minimize" action wrote
+        // surfaceHidden. Migrate that persisted user intent to the visible rail.
+        surfaceMinimized = try c.decodeIfPresent(Bool.self, forKey: .surfaceMinimized) ?? legacyHidden
+        surfaceHidden = c.contains(.surfaceMinimized) ? legacyHidden : false
         showsMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showsMenuBarIcon) ?? true
         overviewShortcut = try c.decodeIfPresent(OverviewShortcutChoice.self, forKey: .overviewShortcut) ?? .nearpane
         showsWindowThumbnails = try c.decodeIfPresent(Bool.self, forKey: .showsWindowThumbnails) ?? true
@@ -92,14 +98,14 @@ public enum ConfigurationError: Error { case unsupportedVersion, invalid }
 
 @MainActor
 public protocol ConfigurationStore {
-    func load() throws -> HostConfiguration
-    func save(_ configuration: HostConfiguration) throws
-    func saveClock(_ configuration: HostConfiguration) throws
+    func load() async throws -> HostConfiguration
+    func save(_ configuration: HostConfiguration) async throws
+    func saveClock(_ configuration: HostConfiguration) async throws
     var clockNeedsAttention: Bool { get }
 }
 extension ConfigurationStore {
     public var clockNeedsAttention: Bool { false }
-    public func saveClock(_ configuration: HostConfiguration) throws { try save(configuration) }
+    public func saveClock(_ configuration: HostConfiguration) async throws { try await save(configuration) }
 }
 
 @MainActor
@@ -108,24 +114,63 @@ public final class FileConfigurationStore: ConfigurationStore {
     private let clockFile: URL?
     public private(set) var clockNeedsAttention = false
     private var inlineClock: String?
+    private let beforeWrite: (@Sendable () throws -> Void)?
     public init(url: URL, activeProfile: Bool = false) {
         self.url = url
         clockFile = activeProfile ? url.deletingLastPathComponent().appendingPathComponent("clock-time-zone.v1.json") : nil
+        beforeWrite = nil
+    }
+    // Fault/latency injection uses the same actor and real atomic writer.
+    init(url: URL, activeProfile: Bool = false, beforeWrite: @escaping @Sendable () throws -> Void) {
+        self.url = url
+        clockFile = activeProfile ? url.deletingLastPathComponent().appendingPathComponent("clock-time-zone.v1.json") : nil
+        self.beforeWrite = beforeWrite
     }
 
-    public func load() throws -> HostConfiguration {
+    public func load() async throws -> HostConfiguration {
+        let loaded = try await ConfigurationFileIO.shared.load(url: url, clockFile: clockFile)
+        inlineClock = loaded.inlineClock
+        clockNeedsAttention = loaded.clockNeedsAttention
+        return loaded.configuration
+    }
+
+    public func saveClock(_ configuration: HostConfiguration) async throws {
+        guard let clockFile else { try await save(configuration); return }
+        try await ConfigurationFileIO.shared.saveClock(configuration.clockTimeZoneID, to: clockFile,
+                                                       needsAttention: clockNeedsAttention)
+        clockNeedsAttention = false
+    }
+
+    public func save(_ configuration: HostConfiguration) async throws {
+        try await ConfigurationFileIO.shared.save(configuration, to: url,
+            clockNeedsAttention: clockNeedsAttention, inlineClock: inlineClock, beforeWrite: beforeWrite)
+    }
+}
+
+/// Every configuration store uses this one executor, including startup migration
+/// and clock recovery. Encoding and filesystem calls never run on MainActor, and
+/// writes to the same path cannot overlap through a second store instance.
+private actor ConfigurationFileIO {
+    static let shared = ConfigurationFileIO()
+    struct Loaded: Sendable {
+        var configuration: HostConfiguration
+        var inlineClock: String?
+        var clockNeedsAttention: Bool
+    }
+
+    func load(url: URL, clockFile: URL?) throws -> Loaded {
         let handle: FileHandle
         do { handle = try FileHandle(forReadingFrom: url) }
         catch let error as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code) {
-            return HostConfiguration()
+            return Loaded(configuration: .init(), inlineClock: nil, clockNeedsAttention: false)
         }
         defer { try? handle.close() }
         let limit = 128 * 1024
         let data = try handle.read(upToCount: limit + 1) ?? Data()
         guard data.count <= limit else { throw ConfigurationError.invalid }
         var configuration = try JSONDecoder().decode(HostConfiguration.self, from: data).validated()
-        inlineClock = configuration.clockTimeZoneID
-        clockNeedsAttention = false
+        let inlineClock = configuration.clockTimeZoneID
+        var clockNeedsAttention = false
         if let clockFile {
             do { configuration.clockTimeZoneID = try readClock(at: clockFile, configuration: configuration) }
             catch {
@@ -133,7 +178,7 @@ public final class FileConfigurationStore: ConfigurationStore {
                 configuration.clockTimeZoneID = nil
             }
         }
-        return configuration
+        return Loaded(configuration: configuration, inlineClock: inlineClock, clockNeedsAttention: clockNeedsAttention)
     }
 
     private func readClock(at file: URL, configuration: HostConfiguration) throws -> String? {
@@ -142,7 +187,7 @@ public final class FileConfigurationStore: ConfigurationStore {
         let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else {
             guard errno == ENOENT else { throw CocoaError(.fileReadNoPermission) }
-            if configuration.clockTimeZoneID != nil { try saveClock(configuration) }
+            if configuration.clockTimeZoneID != nil { try saveClock(configuration.clockTimeZoneID, to: file, needsAttention: false) }
             return configuration.clockTimeZoneID
         }
         let reader = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -157,12 +202,10 @@ public final class FileConfigurationStore: ConfigurationStore {
         return zone
     }
 
-    public func saveClock(_ configuration: HostConfiguration) throws {
-        guard let clockFile else { try save(configuration); return }
-        let zone = configuration.clockTimeZoneID
+    func saveClock(_ zone: String?, to clockFile: URL, needsAttention: Bool) throws {
         guard zone.map(TimeZone.knownTimeZoneIdentifiers.contains) ?? true else { throw ConfigurationError.invalid }
         try ProfileLease.checkPath(clockFile)
-        if clockNeedsAttention {
+        if needsAttention {
             var info = stat()
             if lstat(clockFile.path, &info) == 0 {
                 guard info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid() else { throw ConfigurationError.invalid }
@@ -181,10 +224,11 @@ public final class FileConfigurationStore: ConfigurationStore {
         // A single atomic replacement is the entire clock change. JSON null records a clear even
         // if an older Host still has an inline value. No authority or other settings live here.
         try JSONEncoder().encode(zone).write(to: clockFile, options: .atomic)
-        clockNeedsAttention = false
     }
 
-    public func save(_ configuration: HostConfiguration) throws {
+    func save(_ configuration: HostConfiguration, to url: URL,
+              clockNeedsAttention: Bool, inlineClock: String?, beforeWrite: (@Sendable () throws -> Void)?) throws {
+        try beforeWrite?()
         var value = try configuration.validated()
         if clockNeedsAttention { value.clockTimeZoneID = inlineClock }
         let encoder = JSONEncoder()
@@ -200,6 +244,6 @@ public final class FileConfigurationStore: ConfigurationStore {
 public final class MemoryConfigurationStore: ConfigurationStore {
     public private(set) var value: HostConfiguration
     public init(_ value: HostConfiguration = HostConfiguration()) { self.value = value }
-    public func load() throws -> HostConfiguration { try value.validated() }
-    public func save(_ configuration: HostConfiguration) throws { value = try configuration.validated() }
+    public func load() async throws -> HostConfiguration { try value.validated() }
+    public func save(_ configuration: HostConfiguration) async throws { value = try configuration.validated() }
 }

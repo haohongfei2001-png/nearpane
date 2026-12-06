@@ -115,7 +115,7 @@ struct SidebarVisualV2LayoutTests {
         #expect(value.voice == .init(width: 192, height: 192))
         #expect(value.frame(for: BuiltinCatalog.memo)?.width == 176)
         #expect(value.collapsedTools.isEmpty)
-        #expect(value.contentWidth == 920)
+        #expect(value.contentWidth == 830)
         #expect(value.windowArea.width == 0)
         let last = try #require(value.frame(for: BuiltinCatalog.clock))
         #expect(value.contentWidth == last.x + last.width)
@@ -135,7 +135,7 @@ struct SidebarVisualV2LayoutTests {
         }
     }
 
-    @Test func horizontalToolsOnlyYieldEightPointsBeforeClippingTheLastTool() throws {
+    @Test func horizontalToolsKeepNormalScreenshotWidthWhileReadingBoardsYield() throws {
         let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock]
         // Current paper Notes with a short draft and one unfinished task.
         func compose(_ width: Double) -> SurfaceLayout {
@@ -143,18 +143,18 @@ struct SidebarVisualV2LayoutTests {
                 content: .toolsOnly, voiceCompact: false, trayRows: 2, lyricsHeight: 192, notesHeight: 172.5,
                 toolOrder: order, edge: .bottom, spaceCount: 0)
         }
-        let natural = compose(1888), fitted = compose(992), overflowing = compose(880)
-        #expect(natural.contentWidth == 1000 && natural.voice.width == 240)
-        #expect(fitted.contentWidth == 992 && fitted.voice.width == 232)
+        let natural = compose(1888), fitted = compose(902), overflowing = compose(790)
+        #expect(natural.contentWidth == 910 && natural.voice.width == 240)
+        #expect(fitted.contentWidth == 902 && fitted.voice.width == 232)
         #expect(fitted.frame(for: BuiltinCatalog.memo)?.width == 208)
         let clock = try #require(fitted.frame(for: BuiltinCatalog.clock))
-        #expect(clock.x + clock.width == 992)
+        #expect(clock.x + clock.width == 902)
         #expect(overflowing.voice.width == 192)
         #expect(overflowing.frame(for: BuiltinCatalog.memo)?.width == 160)
-        #expect(overflowing.contentWidth == 904)
+        #expect(overflowing.contentWidth == 814)
         for value in [natural, fitted, overflowing] {
             #expect(value.collapsedTools.isEmpty)
-            #expect(value.screenshots.width == 216)
+            #expect(value.screenshots.width == 126)
             #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
             #expect(value.frame(for: BuiltinCatalog.clock)?.width == 80)
             #expect(value.windowArea.width == 0)
@@ -170,27 +170,19 @@ struct SidebarVisualV2LayoutTests {
                 toolOrder: order, edge: .bottom, spaceCount: count)
             if let card { #expect(value.spaceCardSize == card) }
             card = value.spaceCardSize
-            if count <= 2 {
+            if count <= 3 {
                 #expect(value.voice.width == 192)
-                #expect(value.screenshots.width == 216)
+                #expect(value.screenshots.width == 126)
                 #expect(value.frame(for: BuiltinCatalog.memo)?.width == 176)
                 #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
                 #expect(value.windowArea.width == Double(count) * value.spaceCardSize.width + Double(count - 1) * 8)
                 #expect(value.collapsedTools.isEmpty)
-            } else if count == 3 {
-                #expect(value.voice.width == 192)
-                #expect(value.screenshots.width >= 160 && value.screenshots.width < 216)
-                #expect(value.frame(for: BuiltinCatalog.memo)?.width == 160)
-                #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
-                #expect(value.windowArea.width == 3 * value.spaceCardSize.width + 16)
-                #expect(value.collapsedTools.isEmpty)
-                #expect(abs(value.contentWidth - 1888) < 0.0001)
             } else {
                 #expect(value.voice.width == 192)
-                #expect(value.screenshots.width == 160)
+                #expect(value.screenshots.width == 126)
                 #expect(value.frame(for: BuiltinCatalog.memo)?.width == 160)
                 #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
-                #expect(value.windowArea.width == 1028)
+                #expect(value.windowArea.width == 1062)
                 #expect(value.contentWidth == 1888)
                 #expect(value.collapsedTools.isEmpty)
             }
@@ -228,8 +220,10 @@ struct SidebarVisualV2LayoutTests {
     }
 
     @Test func horizontalWarehouseFitsItsLatestRowsAtEitherEdgeWithoutStretchingIntoHistory() throws {
+        let cases: [(Double, [Double])] = [(36, [36, 36, 36]), (96, [52, 75, 75]),
+                                          (192, [52, 144, 144]), (280, [52, 144, 213])]
         for edge in [SurfaceEdge.top, .bottom] {
-            for thickness in [36.0, 96, 192, 280] {
+            for (thickness, heights) in cases {
                 for rows in [0, 1, 2] {
                     for withMusic in [false, true] {
                         let order = [BuiltinCatalog.screenshots] + (withMusic ? [BuiltinCatalog.lyrics] : [])
@@ -237,8 +231,8 @@ struct SidebarVisualV2LayoutTests {
                             content: .toolsOnly, voiceEnabled: false, trayRows: rows,
                             lyricsHeight: withMusic ? 192 : 0, toolOrder: order, edge: edge, spaceCount: 0)
                         let tray = value.screenshots
-                        let expectedHeight = min(thickness, rows == 0 ? 52 : (rows == 1 ? 76 : 144))
-                        #expect(tray.width == 216 && tray.height == expectedHeight)
+                        let expectedHeight = heights[rows]
+                        #expect(tray.width == 126 && tray.height == expectedHeight)
                         #expect(edge == .top ? tray.y == 0 : tray.y + tray.height == thickness)
                         #expect(tray.y >= 0 && tray.y + tray.height <= thickness)
                         // Only the card viewport changes; panel thickness and
@@ -249,7 +243,7 @@ struct SidebarVisualV2LayoutTests {
                             #expect(music.height == thickness && music.width == 224 && music.y == 0)
                             #expect(music.x - (tray.x + tray.width) == WorkbenchVisualPolicy.moduleGap)
                         } else {
-                            #expect(value.additionalTools.isEmpty && value.contentWidth == 216 && tray.x == 0)
+                            #expect(value.additionalTools.isEmpty && value.contentWidth == 126 && tray.x == 0)
                         }
                     }
                 }
@@ -268,8 +262,8 @@ struct SidebarVisualV2LayoutTests {
                         toolOrder: [BuiltinCatalog.screenshots] + (withMusic ? [BuiltinCatalog.lyrics] : []),
                         edge: edge, spaceCount: 0)
                     let tray = value.screenshots
-                    #expect(tray.height == (rows == 0 ? 92 : (rows == 1 ? 116 : 184)))
-                    #expect(tray.width == (horizontal ? 216 : 240))
+                    #expect(tray.height == (rows == 0 ? 92 : (horizontal ? 184 : (rows == 1 ? 116 : 184))))
+                    #expect(tray.width == (horizontal ? 126 : 240))
                     #expect(edge == .bottom ? tray.y + tray.height == 192 : tray.y == 0)
                     if withMusic {
                         let music = try #require(value.frame(for: BuiltinCatalog.lyrics))
@@ -286,7 +280,7 @@ struct SidebarVisualV2LayoutTests {
         let horizontal = LayoutComposer.compose(width: 900, height: 160, pinnedCount: 0, expanded: false,
             content: .trayOnly, voiceEnabled: false, trayRows: 2, trayFeedbackHeight: 40,
             toolOrder: [BuiltinCatalog.screenshots], edge: .top, spaceCount: 0)
-        #expect(horizontal.screenshots.height == 160 && horizontal.screenshots.width == 216)
+        #expect(horizontal.screenshots.height == 115 && horizontal.screenshots.width == 126)
     }
 
     @Test func portraitSecondaryUsesPortraitCanvasesAndScrollsAlongItsEdge() {

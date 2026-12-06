@@ -21,9 +21,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   host:
-    # The 0.0.x experience releases include only music and screenshots/files. Their dedicated
-    # native workflows cover the changed Host surfaces; notes remain unreleased.
-    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' }}
+    # Active Stable experience branches have their own native workflow. In 0.0.7
+    # it includes notebook editing/recovery, avoiding a second full build here.
+    # Manual dispatch still runs this complete suite, including Spaces previews.
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' && github.head_ref != 'feature/stable-007-core-experience' }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:

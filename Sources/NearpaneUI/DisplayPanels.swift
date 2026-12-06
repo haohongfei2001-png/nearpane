@@ -15,6 +15,8 @@ import NearpaneCore
     private var missionControl: MissionControlVisibility
     private let missionControlReader: MissionControlVisibilityReader?
     private var stageMonitor: Timer?
+    private var nativeStageThumbnailRead: Task<Void, Never>?
+    private var nativeStageThumbnailFrames: [CGRect] = []
     private var wallpaperMonitor: WallpaperRevealMonitor?
     private var wallpaperHeld = false
     private var wallpaperAwaitingOrdinary = false
@@ -34,12 +36,18 @@ import NearpaneCore
     }
     public var missionControlDispatchState: String { missionControl.rawValue }
     public var isSidebarMinimized: Bool {
-        host.configuration.surfaceHidden || (fullscreen.isVisible && fullscreen.isCollapsed)
+        if fullscreen.isVisible { return fullscreen.isCollapsed }
+        return host.configuration.surfaceHidden || host.configuration.surfaceMinimized
     }
 
-    public func toggleSidebarMinimization() {
-        if host.configuration.surfaceHidden { host.setSurfaceHidden(false) }
-        else if !fullscreen.toggleMinimization() { host.setSurfaceHidden(true) }
+    public func toggleSidebarMinimization() async {
+        if host.configuration.surfaceHidden {
+            await host.setSurfaceHidden(false)
+        } else if fullscreen.isVisible {
+            _ = fullscreen.toggleMinimization()
+        } else {
+            _ = await host.toggleSurfaceMinimized()
+        }
         refresh?()
     }
     /// Fixed reason only, including incomplete reads on other macOS builds.
@@ -120,6 +128,7 @@ import NearpaneCore
         }
         pointer.windowPreviews?.currentDesktop?.splitPresentationChanged = { [weak self] in self?.refresh?() }
         primary.usePointer(pointer)
+        primary.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id) }
         #if canImport(NearpaneLyricsModule)
         domains?.lyrics?.heightDidChange = { [weak self] in self?.refresh?() }
         #endif
@@ -279,6 +288,7 @@ import NearpaneCore
 
     private func pollSystemOwnership() {
         guard !stopped, let missionControlReader else { return }
+        pollNativeStageThumbnails()
         setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
         guard !suspended else { return }
         wallpaperMonitor?.poll()
@@ -327,6 +337,43 @@ import NearpaneCore
             setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
             if let started { acceptMissionControl(value, requestedAt: started) }
         }
+    }
+
+    /// Reuse the existing system monitor. Geometry reads run independently of a
+    /// slow Dock observation, and only while the system switcher is actually on.
+    private func pollNativeStageThumbnails() {
+        guard !suspended, StageManagerPreference.read() == true else {
+            nativeStageThumbnailRead?.cancel()
+            nativeStageThumbnailRead = nil
+            setNativeStageThumbnailFrames([])
+            return
+        }
+        guard nativeStageThumbnailRead == nil, let screen = NSScreen.screens.first else { return }
+        let menuBarScreenTop = screen.frame.maxY
+        nativeStageThumbnailRead = Task { [weak self] in
+            let frames = await Task.detached(priority: .utility) {
+                StageManagerThumbnailObservation.read(menuBarScreenTop: menuBarScreenTop)
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            nativeStageThumbnailRead = nil
+            guard !stopped, !suspended, StageManagerPreference.read() == true else { return }
+            setNativeStageThumbnailFrames(frames)
+        }
+    }
+
+    func setNativeStageThumbnailFrames(_ frames: [CGRect]) {
+        guard nativeStageThumbnailFrames != frames else { return }
+        nativeStageThumbnailFrames = frames
+        primary.nativeStageThumbnailFrames = frames
+        for panel in secondary.values { panel.nativeStageThumbnailFrames = frames }
+        refresh?()
+    }
+
+    private func publishPanelPlacement(_ frame: CGRect, on display: String) {
+        guard !stopped, !suspended, !withdrawingForTermination else { return }
+        domains?.boundary?.updatePresentationFrame(
+            .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
+            on: display, screens: SystemScreens.geometry())
     }
 
     private func publishOwnership(previous: Bool) {
@@ -394,10 +441,7 @@ import NearpaneCore
         setDismissed(true, on: display)
     }
     private func setDismissed(_ value: Bool, on display: String) {
-        var settings = host.configuration.displays[display] ?? .init()
-        guard settings.spacesDismissed != value else { return }
-        settings.spacesDismissed = value
-        host.setDisplaySettings(settings, id: display)
+        Task { await host.updateDisplaySettings(id: display) { $0.spacesDismissed = value } }
     }
     public func setSuspended(_ value: Bool) {
         guard value != suspended else { return }
@@ -495,6 +539,7 @@ import NearpaneCore
         guard let main = plans.first(where: \.primary) else {
             stopObservingClicks()
             primary.removePlacement(); fullscreen.hide()
+            domains?.boundary?.setPresentationFrames([:], screens: screens)
             return
         }
         // Withdraw or move the unique domain panel before its old display presents a Space-only panel.
@@ -517,12 +562,25 @@ import NearpaneCore
                 // Secondary surfaces receive only navigation, never the domain
                 // instances owned by the unique primary workbench.
                 controller = EdgeWindowController(host: host, openManagement: openManagement)
+                controller.nativeStageThumbnailFrames = nativeStageThumbnailFrames
+                controller.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id) }
                 if displayID != nil { controller.window?.ignoresMouseEvents = true }
                 controller.usePointer(pointer)
                 secondary[plan.id] = controller
             }
             place(controller, on: screen, plan: plan)
         }
+        var presentationFrames = [String: SurfaceRect]()
+        if !nativeStageThumbnailFrames.isEmpty, primary.hasPlacement,
+           primary.window?.isVisible == true, let frame = primary.window?.frame {
+            presentationFrames[main.id] = .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
+        }
+        for (id, panel) in secondary where !nativeStageThumbnailFrames.isEmpty && panel.hasPlacement && panel.window?.isVisible == true {
+            if let frame = panel.window?.frame {
+                presentationFrames[id] = .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
+            }
+        }
+        domains?.boundary?.setPresentationFrames(presentationFrames, screens: screens)
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {
@@ -600,6 +658,7 @@ import NearpaneCore
         if let occlusionMonitor { NotificationCenter.default.removeObserver(occlusionMonitor); self.occlusionMonitor = nil }
         if let spaceMonitor { NSWorkspace.shared.notificationCenter.removeObserver(spaceMonitor); self.spaceMonitor = nil }
         stageMonitor?.invalidate(); stageMonitor = nil
+        nativeStageThumbnailRead?.cancel(); nativeStageThumbnailRead = nil
         wallpaperMonitor?.stop(); wallpaperMonitor = nil
         pointer.windowPreviews?.currentDesktop?.configureSplitObservation(allowed: false, fullscreenHint: false)
         pendingSpaceOpenings.removeAll()

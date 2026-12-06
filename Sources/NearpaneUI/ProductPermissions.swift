@@ -69,6 +69,7 @@ public final class ProductPermissions {
     @ObservationIgnored private let markInitialGuideShown: () -> Void
     @ObservationIgnored private var source: (() -> [ProductPermissionRequirement])?
     @ObservationIgnored private var managementSource: (() -> [ProductPermissionRequirement])?
+    @ObservationIgnored private var managementRequirements: [ProductPermissionRequirement]?
     @ObservationIgnored private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var followup: Task<Void, Never>?
@@ -140,8 +141,13 @@ public final class ProductPermissions {
     /// starting them or turning those rows into an automatic permission guide.
     /// The Host clears this source when that page or its window is withdrawn.
     public func setManagementRequirements(_ requirements: (() -> [ProductPermissionRequirement])?) {
-        guard requirements != nil || managementSource != nil else { return }
+        let next = requirements?()
         managementSource = requirements
+        // Both the retained window and its page report exposure. Replacing an
+        // equivalent source must not restart an in-flight OS query or redraw
+        // the permission form a second time.
+        guard managementRequirements != next else { return }
+        managementRequirements = next
         dismissGuidance()
         scheduleRefresh()
     }
@@ -151,6 +157,7 @@ public final class ProductPermissions {
         lifecycle = UUID()
         source = nil
         managementSource = nil
+        managementRequirements = nil
         refreshTask?.cancel(); refreshTask = nil
         followup?.cancel(); followup = nil
         for (center, token) in observers { center.removeObserver(token) }
@@ -247,7 +254,9 @@ public final class ProductPermissions {
         // Deduplicate real grants required by more than one capability,
         // retaining every consumer without introducing another consent.
         var next: [ProductPermissionRequirement] = []
-        for item in runtime + (managementSource?() ?? []) + Array(authorizationRequirements.values) {
+        let management = managementSource?()
+        managementRequirements = management
+        for item in runtime + (management ?? []) + Array(authorizationRequirements.values) {
             if let index = next.firstIndex(where: { $0.id == item.id }) {
                 let previous = next[index]
                 next[index] = .init(previous.id, title: previous.title, purpose: previous.purpose,
@@ -266,8 +275,8 @@ public final class ProductPermissions {
         hasSnapshot = true
         runtimeRequirementIDs = runtimeIDs
         guidanceKeys.formIntersection(runtimeIDs)
-        requirements = next
-        states = snapshot
+        if requirements != next { requirements = next }
+        if states != snapshot { states = snapshot }
         requested.formIntersection(Set(snapshot.keys))
         requested.subtract(Set(snapshot.filter { $0.value == .granted }.map(\.key)))
         authorizationRequirements = authorizationRequirements.filter { requested.contains($0.key) }
@@ -355,8 +364,15 @@ public final class ProductPermissions {
 
     static func systemState(_ permission: ProductPermission) async -> ProductPermissionState {
         switch permission {
-        case .accessibility: return AXIsProcessTrusted() ? .granted : .notGranted
-        case .screenCapture: return CGPreflightScreenCaptureAccess() ? .granted : .notGranted
+        case .accessibility, .screenCapture:
+            return await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .utility).async {
+                    // These synchronous TCC reads can involve another process.
+                    // An async caller alone does not move them off MainActor.
+                    let allowed = permission == .accessibility ? AXIsProcessTrusted() : CGPreflightScreenCaptureAccess()
+                    continuation.resume(returning: allowed ? .granted : .notGranted)
+                }
+            }
         case .automation(let bundle):
             guard NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains(where: { !$0.isTerminated }) else {
                 return .targetNotRunning

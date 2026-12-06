@@ -12,6 +12,7 @@ struct DisplayPlacementSettings: View {
     let placementChanged: () -> Void
     var openPermissions: (() -> Void)? = nil
     var boundary: PublicBoundaryAvoidance? = nil
+    var permissions: ProductPermissions? = nil
     @ViewState private var chosen = ""
 
     var body: some View {
@@ -19,9 +20,11 @@ struct DisplayPlacementSettings: View {
             if screens.count > 1 || host.configuration.preferredDisplayID != nil {
                 Section("显示器") {
                     Picker("侧栏显示在", selection: Binding(get: { host.configuration.preferredDisplayID ?? "" }, set: { id in
-                        if host.setPlacement(edge: host.configuration.edge, displayID: id.isEmpty ? nil : id) {
-                            chosen = ""
-                            placementChanged()
+                        Task {
+                            if await host.setPlacement(edge: host.configuration.edge, displayID: id.isEmpty ? nil : id) {
+                                chosen = ""
+                                placementChanged()
+                            }
                         }
                     })) {
                         Text("主显示器").tag("")
@@ -55,7 +58,8 @@ struct DisplayPlacementSettings: View {
                 }
                 if screen.id == primaryID {
                     if let boundary { PublicBoundarySettings(boundary: boundary, openPermissions: openPermissions) }
-                    FullscreenToolPreferencesView(host: host, display: screen.id, openPermissions: openPermissions)
+                    FullscreenToolPreferencesView(host: host, display: screen.id,
+                        openPermissions: openPermissions, permissions: permissions)
                 } else if !host.isPublicRelease && host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.desktop && $0.enabled }) {
                     Section("空间调度") {
                         Picker("显示方式", selection: Binding(get: { settings.policy }, set: { value in update(screen) { $0.policy = value } })) {
@@ -89,11 +93,9 @@ struct DisplayPlacementSettings: View {
         if !host.isPublicRelease, let selected = screens.first(where: { $0.id == chosen }) { return selected }
         return screens.first(where: { $0.id == primaryID })
     }
-    private func update(_ screen: ScreenGeometry, _ change: (inout DisplaySettings) -> Void) {
+    private func update(_ screen: ScreenGeometry, _ change: @escaping @MainActor (inout DisplaySettings) -> Void) {
         guard stillCurrent(screen) else { return }
-        var next = host.configuration.displays[screen.id] ?? .init()
-        change(&next)
-        host.setDisplaySettings(next, id: screen.id)
+        Task { await host.updateDisplaySettings(id: screen.id, change) }
     }
 }
 
@@ -101,6 +103,7 @@ struct SidebarThicknessSetting: View {
     let host: HostSession
     let screen: ScreenGeometry
     let stillCurrent: (ScreenGeometry) -> Bool
+    @State private var draftValue: Double?
 
     var body: some View {
         let settings = host.configuration.displays[screen.id] ?? .init()
@@ -109,14 +112,24 @@ struct SidebarThicknessSetting: View {
         LabeledContent(horizontal ? "高度" : "宽度") {
             VStack(alignment: .leading, spacing: 8) {
                 Slider(value: Binding(get: {
-                    horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings)
-                }, set: { value in
-                    guard stillCurrent(screen) else { return }
-                    var next = host.configuration.displays[screen.id] ?? .init()
-                    next.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
-                    next.measures[.reservedWidth] = nil
-                    host.setDisplaySettings(next, id: screen.id)
-                }), in: horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent), step: 10)
+                    draftValue ?? (horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings))
+                }, set: { draftValue = $0 }),
+                    in: horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent),
+                    step: 10, onEditingChanged: { editing in
+                        guard !editing else {
+                            draftValue = horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings)
+                            return
+                        }
+                        let value = draftValue ?? (horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings))
+                        draftValue = nil
+                        guard stillCurrent(screen) else { return }
+                        Task {
+                            await host.updateDisplaySettings(id: screen.id) {
+                                $0.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
+                                $0.measures[.reservedWidth] = nil
+                            }
+                        }
+                    })
                     .accessibilityLabel(horizontal ? "侧栏高度" : "侧栏宽度").accessibilityIdentifier("sidebar-width")
                 HStack { Text("紧凑"); Spacer(); Text("宽松") }.font(.caption).foregroundStyle(.secondary)
             }.frame(maxWidth: 360)

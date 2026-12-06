@@ -54,7 +54,7 @@ struct QuickNotesCard: View {
                     identifier: "quick-notes-editor",
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
                     foreground: SidebarTextColor.primary, startsAtEnd: true,
-                    revision: notebook.textRevision,
+                    revision: notebook.textRevision, position: notebook.editingPosition,
                     onTextEdit: { notebook.acceptContinuousEdit($0, text: $1) })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)
@@ -62,7 +62,6 @@ struct QuickNotesCard: View {
                     .accessibilityIdentifier("quick-notes-timeline")
                     .onAppear {
                         _ = notebook.activate()
-                        _ = notebook.ensureCurrentWritingBlock()
                     }
             } else {
                 ScrollView { NotebookSaveStatus(notebook: notebook).padding(QuickNotesMetrics.inset) }

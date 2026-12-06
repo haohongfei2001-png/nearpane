@@ -20,11 +20,11 @@ struct ClockDetails: View {
                 }
             }
             Menu("时区") {
-                Button("仅本地时间") { host.setClockTimeZone(nil) }
+                Button("仅本地时间") { Task { await host.setClockTimeZone(nil) } }
                 ForEach(Self.regions.keys.sorted(), id: \.self) { region in
                     Menu(region) {
                         ForEach(Self.regions[region] ?? [], id: \.self) { id in
-                            Button(id.replacingOccurrences(of: "_", with: " ")) { host.setClockTimeZone(id) }
+                            Button(id.replacingOccurrences(of: "_", with: " ")) { Task { await host.setClockTimeZone(id) } }
                         }
                     }
                 }

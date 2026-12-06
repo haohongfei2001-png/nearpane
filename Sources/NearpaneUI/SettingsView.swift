@@ -73,6 +73,7 @@ public struct SettingsView: View {
                 .background(Color(nsColor: .windowBackgroundColor))
             }
         }
+        .scrollIndicators(.hidden)
         .onAppear(perform: recoverUnavailableDestination)
         .onChange(of: navigation.page) { _, _ in recoverUnavailableDestination() }
         .onChange(of: availablePages) { _, _ in recoverUnavailableDestination() }
@@ -82,13 +83,17 @@ public struct SettingsView: View {
         }
         .onChange(of: host.configuration.displays.mapValues { $0.fullscreenTools.enabled }) { previous, current in
             // Saving width or appearance can materialize an existing default.
-            if current.contains(where: { !(previous[$0.key] ?? DisplaySettings().fullscreenTools.enabled) && $0.value }) {
+            let defaultEnabled = DisplaySettings().fullscreenTools.enabled
+            let changed = Set(previous.keys).union(current.keys).filter {
+                (previous[$0] ?? defaultEnabled) != (current[$0] ?? defaultEnabled)
+            }
+            guard !changed.isEmpty else { return }
+            if changed.contains(where: { current[$0] ?? defaultEnabled }) {
                 domains?.permissions.guide(.accessibility)
             } else {
                 domains?.permissions.scheduleRefresh()
             }
         }
-        .refreshWindowPermissions()
         .productAccent(host.configuration.accent)
 
         .background(Color(nsColor: .windowBackgroundColor))
@@ -96,13 +101,7 @@ public struct SettingsView: View {
     }
 
     private func recoverUnavailableDestination() {
-        guard !availablePages.contains(navigation.page) else { return }
-        if navigation.section == .library || navigation.page == .data,
-           let archive = [SettingsPage.screenshotArchive, .memoArchive, .fileArchive].first(where: { availablePages.contains($0) }) {
-            navigation.page = archive
-        } else {
-            navigation.page = availablePages.contains(.general) ? .general : .modules
-        }
+        navigation.recoverUnavailableDestination(availablePages: availablePages)
     }
 
     private var sidebar: some View {
@@ -143,14 +142,15 @@ public struct SettingsView: View {
                         }
                     }
                 }.padding(.horizontal, 10)
-            }.accessibilityLabel("Nearpane 页面导航")
+            }.scrollIndicators(.hidden).accessibilityLabel("Nearpane 页面导航")
         }
     }
 
     private var settingsModules: [ModuleManifest] {
         let configurable = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics, BuiltinCatalog.clock])
         return host.registry.preferences.compactMap { preference in
-            host.registry.manifests.first { $0.id == preference.id && configurable.contains($0.id) }
+            guard preference.enabled else { return nil }
+            return host.registry.manifests.first { $0.id == preference.id && configurable.contains($0.id) }
         }.filter { manifest in
             switch manifest.id {
             case BuiltinCatalog.voice: return availablePages.contains(.voice)
@@ -273,12 +273,16 @@ public struct SettingsView: View {
                 }
             }
             switch page {
-            case .voice, .tray, .files, .voiceArchive, .screenshotArchive, .fileArchive: return hasDomains
-            case .memoArchive, .wordArchive: return domains != nil
-            case .tasksArchive: return domains != nil
+            case .voice, .voiceArchive: return hasDomains && moduleEnabled(BuiltinCatalog.voice)
+            case .tray, .screenshotArchive: return hasDomains && moduleEnabled(BuiltinCatalog.screenshots)
+            case .files, .fileArchive: return hasDomains && moduleEnabled(BuiltinCatalog.files)
+            case .memoArchive, .wordArchive: return domains != nil && moduleEnabled(BuiltinCatalog.memo)
+            case .tasksArchive: return domains != nil && moduleEnabled(BuiltinCatalog.tasks)
+            case .module: return navigation.moduleID.map(moduleEnabled) ?? false
+            case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
             case .lyrics:
                 #if canImport(NearpaneLyricsModule)
-                return domains?.lyrics != nil
+                return domains?.lyrics != nil && moduleEnabled(BuiltinCatalog.lyrics)
                 #else
                 return false
                 #endif
@@ -288,6 +292,10 @@ public struct SettingsView: View {
             default: return true
             }
         }
+    }
+
+    private func moduleEnabled(_ id: String) -> Bool {
+        host.registry.preferences.contains { $0.id == id && $0.enabled }
     }
 
     private var hasDomains: Bool {
@@ -400,7 +408,7 @@ public struct SettingsView: View {
                         HStack {
                             Text(state).font(.callout).foregroundStyle(.secondary)
                             if host.registry.states[id] == .degraded {
-                                Button("重新启动") { moduleSwitches.setEnabled(id, true, host: host, modules: domains) }
+                                Button("重新启动") { Task { await moduleSwitches.setEnabled(id, true, host: host, modules: domains) } }
                             }
                         }
                     }
@@ -408,7 +416,7 @@ public struct SettingsView: View {
                        let preference = host.registry.preferences.first(where: { $0.id == id }) {
                         Toggle("显示在侧栏", isOn: Binding(get: {
                             host.registry.preferences.first(where: { $0.id == id })?.pinned == true
-                        }, set: { host.handle(.setPinned(id, $0)) }))
+                        }, set: { value in Task { await host.handle(.setPinned(id, value)) } }))
                         .toggleStyle(.switch).controlSize(.small).disabled(!preference.enabled)
                     }
                     if id == BuiltinCatalog.clock { ClockDetails(host: host) }
@@ -420,6 +428,7 @@ public struct SettingsView: View {
                     Button("外观与布局", action: navigation.showAppearance).font(.callout)
                 }.padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.hidden)
         }
     }
 
@@ -446,13 +455,14 @@ public struct SettingsView: View {
                 }
             }.padding(.horizontal, 28).padding(.bottom, 24)
         }
+        .scrollIndicators(.hidden)
     }
 
     private var desktopOptions: some View {
         Form {
             DesktopItemsSettingsSection()
             Picker("窗口总览快捷键", selection: Binding(get: { host.configuration.overviewShortcut }, set: { choice in
-                if host.setOverviewShortcut(choice) { DesktopOverviewShortcut.shared.configure(choice) }
+                Task { if await host.setOverviewShortcut(choice) { DesktopOverviewShortcut.shared.configure(host.configuration.overviewShortcut) } }
             })) {
                 Text("Nearpane　⌃⌥⌘↑").tag(OverviewShortcutChoice.nearpane)
                 Text("使用 ⌃↑").tag(OverviewShortcutChoice.controlUp)
@@ -466,8 +476,9 @@ public struct SettingsView: View {
             }
             let enabled = host.registry.preferences.first(where: { $0.id == BuiltinCatalog.desktop })?.enabled == true
             Toggle("显示当前桌面的窗口缩略图", isOn: Binding(get: { host.configuration.showsWindowThumbnails }, set: { show in
-                host.setWindowThumbnails(show)
-                if !show { domains?.windowPreviews.gallery.clear() }
+                Task {
+                    if await host.setWindowThumbnails(show), !host.configuration.showsWindowThumbnails { domains?.windowPreviews.gallery.clear() }
+                }
             })).disabled(!enabled)
             Text("本屏窗口按比例显示，组合卡保留组内窗口的相对位置。点击成员可将该窗口置前。")
                 .font(.caption).foregroundStyle(.secondary)
@@ -484,7 +495,7 @@ public struct SettingsView: View {
         DisplayPlacementSettings(host: host, screens: screens,
             request: requestSecondary, dismiss: dismissSpaces,
             stillCurrent: inventory.contains, placementChanged: placementChanged, openPermissions: navigation.showPermissions,
-            boundary: domains?.boundary)
+            boundary: domains?.boundary, permissions: domains?.permissions)
     }
 
     private var mockSettings: some View {
@@ -527,5 +538,6 @@ public struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(16)
         }
+        .scrollIndicators(.hidden)
     }
 }

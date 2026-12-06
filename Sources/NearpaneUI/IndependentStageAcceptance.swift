@@ -119,7 +119,7 @@ import Security
         configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.desktop) }
         let host = modules.makeHost(store: MemoryConfigurationStore(configuration), provider: NativeDesktopProvider.packaged())
         await host.start()
-        host.setSurfaceHidden(false)
+        await host.setSurfaceHidden(false)
         let controller = EdgeWindowController(host: host, modules: modules)
         let panels = DisplayPanels(host: host, primary: controller, domains: modules)
         modules.workRect?.independentStageSnapshot = { [weak modules] in modules?.windowPreviews.currentDesktop?.snapshot }
@@ -135,6 +135,7 @@ import Security
         var startedWrites = false
         var lifecycleCreated: Target?
         var lifecycleCreationUnresolved = false
+        var restorePictures: Bool?
         scenario: do {
             guard let feed = modules.windowPreviews.currentDesktop else { throw Failure(reason: "packagedOverviewReaderUnavailable") }
             // Let the existing focus request settle before proving the live R4
@@ -151,7 +152,7 @@ import Security
                    let screen = SystemScreens.geometry().first,
                    await panels.confirmWindowDispatch(), panels.windowDispatchEligible,
                    SystemScreens.geometry().contains(where: { $0.id == screen.id }) {
-                    host.setSurfaceHidden(false)
+                    await host.setSurfaceHidden(false)
                     panels.request(screen.id)
                     panels.update(screens: SystemScreens.geometry())
                     r4RequestedDisplay = screen.id
@@ -366,15 +367,12 @@ import Security
                 let scope = StageGroupScope(display: display, nativeSpace: nativeSpace)
                 let gallery = modules.windowPreviews.gallery
                 let originalPictures = host.configuration.showsWindowThumbnails
-                defer {
-                    host.setWindowThumbnails(originalPictures)
-                    if !originalPictures { gallery.clear() }
-                }
+                restorePictures = originalPictures
                 try await selectR4(0, group: firstGroup, visible: [originals[0].window.number], phase: "lifecycleBeforeCreate")
                 report["foreignWindowReadback"] = true
                 // Use the same image preference and clear operation as Settings.
                 // The ordinary directory and real R4 buttons remain enabled.
-                host.setWindowThumbnails(false)
+                await host.setWindowThumbnails(false)
                 gallery.clear()
                 let drainDeadline = ContinuousClock.now.advanced(by: .seconds(3))
                 while (gallery.activeStreamCount != 0 || gallery.capturesInFlight != 0 ||
@@ -443,7 +441,7 @@ import Security
                     gallery.capturesInFlight == 0 && gallery.activeCaptureLoops == 0 && gallery.cacheCount == 0
                 let enabledAt = ProcessInfo.processInfo.systemUptime
                 let timely = enabledAt >= coldSelectionStart && enabledAt - coldSelectionStart < 5
-                host.setWindowThumbnails(true)
+                await host.setWindowThumbnails(true)
                 let coldImage = noEarlierCapture && timely && coldSpace != nil ?
                     await waitForColdHeldPicture(created, in: feed, scope: scope, gallery: gallery, seconds: 6) : nil
                 let coldAfter = coldImage != nil ? await waitForState(targets, visible: [originals[0].window.number],
@@ -759,6 +757,10 @@ import Security
             }
         }
         report["dispatchAttempted"] = startedWrites
+        if let restorePictures {
+            await host.setWindowThumbnails(restorePictures)
+            if !restorePictures { modules.windowPreviews.gallery.clear() }
+        }
         report["statusBeforeCleanup"] = report["status"]
         report["reasonBeforeCleanup"] = report["reason"]
         report["windowPreviewMetrics"] = modules.windowPreviewMetrics
