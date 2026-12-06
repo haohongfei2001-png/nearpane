@@ -648,28 +648,15 @@ struct DesktopSurface: View {
                 "entryDisposition": entryRejection ?? "current"])
             guard currentAtEntry else { throw StageSwitchError.interrupted }
             guard feed.stageEngine.routesGroupChoice else { throw StageSwitchError.unavailable }
-            let selectionSnapshot = try await feed.stageEngine.prepareDisplaySelection(member, in: feed, current: valid) ?? snapshot
+            _ = try await feed.stageEngine.prepareDisplaySelection(member, in: feed, current: valid)
             guard valid() else { throw StageSwitchError.interrupted }
             if intent == .member, try feed.stageEngine.focusVisibleMember(member, group: intended, appearance: lifetime,
                                                                           in: feed, current: valid) {
                 IndependentStageTrace.record("group-visible-member-focus-confirmed", ["job": token.uuidString, "window": member.key.number])
                 return
             }
-            if let cold = feed.stageEngine.coldOpeningCurrent() {
-                let originalCurrent: @MainActor () -> Bool = {
-                    if let original = member.originalWindow, let location = member.location {
-                        return feed.tracks(original, at: location)
-                    }
-                    return true
-                }
-                if originalCurrent() {
-                    let focused = try await DesktopWindowSelection.focusVisibleColdMember(member, in: selectionSnapshot,
-                        current: { valid() && cold() && originalCurrent() }, timing: .init(id: token))
-                    if focused { IndependentStageTrace.record("group-cold-focus-confirmed", ["job": token.uuidString, "window": member.key.number]) }
-                }
-            }
-            // The first R4 directory starts after any early focus/raise. Its
-            // opening, canary and rollback baseline therefore keep that choice.
+            // The group transaction owns exact focus. Its fresh opening directory,
+            // canary and rollback baseline retain the user's focus before this choice.
             let fresh = try await feed.prepareGroupSelection(member, group: intended, appearance: lifetime, current: valid)
             guard valid() else { throw StageSwitchError.interrupted }
             if fresh.native?.catalogComplete == true {

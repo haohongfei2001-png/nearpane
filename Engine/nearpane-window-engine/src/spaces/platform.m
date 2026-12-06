@@ -826,11 +826,10 @@ int32_t np_stage_confirm_minimized_focus(void *focus,uint32_t n,int32_t pid,uint
         // The original visibility debt was settled at home. A subsequent
         // self-hide or reactivation changes that result before move/clear.
         if(n!=source->request.window||pid!=source->request.pid||started!=source->request.birth||
-           source->application.processIdentifier!=pid||source->application.terminated||
-           source->application.active||source->application.hidden)return 0;
+           source->application.processIdentifier!=pid||source->application.terminated)return 0;
         AXUIElementRef app=(__bridge AXUIElementRef)source->applicationAX;
         if(!ownerScopeMatches(source->scope,app,(__bridge AXUIElementRef)source->originalAX,NO,YES)||
-           !ownerAXHiddenMatches(app,pid,NO)||source->application.hidden||source->application.active||
+           !ownerAXHiddenMatches(app,pid,NO)||
            originalOwnerProcess(pid,started)!=1)return ownerScopeRejected(n,"returned-owner-visibility",0);
         focus=(__bridge void *)proof->receiver;
     }

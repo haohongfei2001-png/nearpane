@@ -128,18 +128,15 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
     int before=originalOwnerProcess(r->pid,r->birth);
     if(before!=1)return before==0&&!preparing?2:0; // 2 is the original process positively gone.
     if(token->application.processIdentifier!=r->pid||token->application.terminated)return 0;
-    BOOL hidden=token->application.hidden;
-    if(hidden&&(preparing||!token->mayHaveDispatched||!token->hideAttempted||token->externalReturnObserved||token->otherReceiverObserved))return 0;
     AXUIElementRef app=(__bridge AXUIElementRef)token->applicationAX,original=(__bridge AXUIElementRef)token->originalAX;
     CFTypeRef raw=NULL;
     if(!original)return 0;
     AXError hiddenRead=kAXErrorSuccess;
     int axHidden=ownerAXHiddenState(app,r->pid,&hiddenRead);
-    if(axHidden!=(hidden?1:0)){
-        // AppKit and AX acknowledge our one hide/unhide independently. This
-        // incomplete read grants no write or receiver; the live transaction may
-        // only reread it within its existing deadline, using the same originals.
-        if((axHidden<0&&hiddenRead!=kAXErrorCannotComplete)||preparing||releasing||
+    if(axHidden<0){
+        // An unavailable AX read grants no write or receiver. Only this already
+        // dispatched transaction may reread within its existing deadline.
+        if(hiddenRead!=kAXErrorCannotComplete||preparing||releasing||
            !token->durable||!token->mayHaveDispatched||!token->hideAttempted||
            token->externalReturnObserved||token->otherReceiverObserved)return 0;
         uint32_t counts[5];np_stage_input_counts(counts);
@@ -163,10 +160,14 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
            (receiver&&NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=front))return 0;
         if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
             "{\"event\":\"spacesOwnerVisibilityPending\",\"ticket\":%llu,\"appKitHidden\":%s,\"axHidden\":%d,\"axError\":%d,\"afterUnhide\":%s,\"uptime\":%.9f}\n",
-            (unsigned long long)token->ticket,hidden?"true":"false",axHidden,hiddenRead,
+            (unsigned long long)token->ticket,token->application.hidden?"true":"false",axHidden,hiddenRead,
             token->unhideAttempted?"true":"false",NSProcessInfo.processInfo.systemUptime);
         return 8;
     }
+    // NSRunningApplication.hidden/active are main-run-loop caches. They cannot
+    // veto a fresh read from this retained, PID-checked application AX object.
+    BOOL hidden=axHidden==1;
+    if(hidden&&(preparing||!token->mayHaveDispatched||!token->hideAttempted||token->externalReturnObserved||token->otherReceiverObserved))return 0;
     if(!ownerScopeMatches(token->scope,app,original,hidden,NO)||
        np_stage_check_bound_minimized((__bridge void *)token->originalAX,r->window,r->pid,r->birth,0)!=1||
        np_stage_is_minimized((__bridge void *)token->originalAX)!=1||!ownerReturnAtHome(token))return 0;
@@ -178,7 +179,7 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
     if(externallyReturned&&!releasing)return 0;
     if(preparing||(waitingForHide&&!externallyReturned)){
         uint32_t input[5];np_stage_input_counts(input);
-        if(memcmp(input,expectedHID,sizeof(input))||!token->application.active||
+        if(memcmp(input,expectedHID,sizeof(input))||
            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=r->pid)return 0;
         raw=NULL;AXError focus=AXUIElementCopyAttributeValue(app,kAXFocusedWindowAttribute,&raw);
         CFArrayRef names=NULL;
@@ -187,8 +188,12 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
             CFArrayContainsValue(names,CFRangeMake(0,CFArrayGetCount(names)),kAXFocusedWindowAttribute);
         if(names)CFRelease(names);
         if(raw)CFRelease(raw);
+        CFTypeRef active=NULL;
+        AXError activeRead=AXUIElementCopyAttributeValue(app,kAXFrontmostAttribute,&active);
+        BOOL originalFront=ownerHiddenValue(activeRead,active,YES);
+        if(active)CFRelease(active);
         np_stage_input_counts(input);
-        if(!noFocus||memcmp(input,expectedHID,sizeof(input))||!token->application.active||
+        if(!noFocus||!originalFront||memcmp(input,expectedHID,sizeof(input))||
            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=r->pid)return 0;
     }
     NSArray *receiver=token->returnFocus;
@@ -206,7 +211,7 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
                NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==currentFront)token->otherReceiverObserved=YES;
             return 0;
         }
-        if(token->application.active||currentFront==r->pid)return 0;
+        if(currentFront==r->pid)return 0;
         if(!receiver&&(!hidden||token->unhideAttempted))return 0;
         BOOL afterUnhide=classifyFinderGap&&!token->finderFrontmostGapAttempted&&!preparing&&!releasing&&!hidden&&
             token->unhideAttempted&&token->hideAttempted&&
@@ -225,11 +230,11 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
         }
         if(!returnReceiverOnOriginalDesktop(token,receiver))return 0;
         np_stage_input_counts(counts);
-        if(memcmp(counts,expectedHID,sizeof(counts))||token->application.active||
+        if(memcmp(counts,expectedHID,sizeof(counts))||
            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=currentFront||
            originalOwnerProcess(currentFront,[receiver[1] unsignedLongLongValue])!=1)return 0;
     }
-    if(originalOwnerProcess(r->pid,r->birth)!=1||token->application.hidden!=hidden)return 0;
+    if(originalOwnerProcess(r->pid,r->birth)!=1||!ownerAXHiddenMatches(app,r->pid,hidden))return 0;
     if(finderFrontmostGap)return 7; // Incomplete observation, never a visibility or focus confirmation.
     if(hidden&&!token->returnFocus)token->returnFocus=receiver;
     // A dispatched hide may still arrive. The original visible state cannot

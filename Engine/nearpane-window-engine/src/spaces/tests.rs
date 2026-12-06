@@ -3434,7 +3434,7 @@ fn pending_owner_visibility_cannot_outlive_its_deadline_or_a_changed_identity() 
         state.sys.owner_prepare_durable = true;
         state.sys.windows.get_mut(&1).unwrap().3 = true;
         let mut reads = if after_unhide { vec![3, 3] } else { vec![] };
-        // 8 is only a disagreement between the two visibility readers. A later
+        // 8 is an unavailable AX visibility read after our own write. A later
         // invalid original/receiver remains 0 and cannot extend that permission.
         reads.extend(if changed_identity { vec![8, 0] } else { vec![8; 20] });
         *state.sys.owner_return_reads.borrow_mut() = reads.into();

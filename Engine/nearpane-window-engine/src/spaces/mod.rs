@@ -1574,8 +1574,8 @@ impl<P: Platform> State<P> {
         self.seal_original_owner_return(r, ticket, a)?;
         let debt = self.owner_return.as_mut().ok_or(unknown(Why::RestoreFirst))?;
         self.sys.hide_original_owner(&debt.token, a)?;
-        // Only the same dispatched operation may wait for AppKit and AX to
-        // agree. Identity, input and receiver changes still stop this ticket.
+        // Only the same dispatched operation may wait for its fresh AX state.
+        // Identity, input and receiver changes still stop this ticket.
         let deadline = self.sys.now() + Duration::from_millis(450);
         loop {
             self.sys.wait(Duration::from_millis(25));

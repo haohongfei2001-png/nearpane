@@ -3434,7 +3434,11 @@ import Testing
             let startingSequence = fixture.sequence, startingCommands = fixture.ordinaryCommands.count
             var postSequences = [UInt64](), sealedBeforePlacement = false, finalHealthReads = 0
             func placements() -> [StageWindowCommand] {
-                fixture.ordinaryCommands.dropFirst(startingCommands).filter { if case .place = $0.action { return true }; return false }
+                fixture.ordinaryCommands.dropFirst(startingCommands).filter {
+                    guard $0.before.window == target else { return false }
+                    if case .place = $0.action { return true }
+                    return false
+                }
             }
             fixture.beforeOrdinaryWrite = { command in
                 guard case .place = command.action else { return }
@@ -3471,9 +3475,12 @@ import Testing
             var manuallyArranged = actualFrame; manuallyArranged.width -= 20
             fixture.windows[target]?.frame = manuallyArranged
             let completedPlacements = placements().count
+            // In the cold route the other group still needs its own first layout.
+            // Only this target must retain its manual frame without another PLACE.
             try await activate(groups[1], controller, fixture)
             try await activate(groups[0], controller, fixture)
-            #expect(placements().count == completedPlacements && fixture.windows[target]?.frame == manuallyArranged)
+            #expect(placements().count == completedPlacements)
+            #expect(fixture.windows[target]?.frame == manuallyArranged)
             try await controller.release()
             return
         }
