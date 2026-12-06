@@ -1,9 +1,15 @@
 import Foundation
 
+struct NotebookTextUndo: Sendable {
+    var undo: @MainActor @Sendable (String) -> Void
+    var redo: @MainActor @Sendable (String) -> Void
+}
+
 struct NotebookTextAcceptance: Sendable {
     /// Nil means the accepted edit changed the displayed block boundary (for
     /// example, midnight writing); refresh from the model on the next update.
     var revision: UInt64?
+    var undo: NotebookTextUndo? = nil
 }
 
 /// Native text edits use UTF-16, the same coordinates as NSTextView. Keeping the
@@ -11,6 +17,7 @@ struct NotebookTextAcceptance: Sendable {
 struct NotebookTextChange: Sendable {
     var range: NSRange
     var replacement: String
+    var isUndoRedo = false
 
     func isValid(in text: String) -> Bool {
         let value = text as NSString

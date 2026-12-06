@@ -82,4 +82,28 @@ import Testing
         #expect(reopened.updateContinuousText("原文续写清晨", at: start.addingTimeInterval(3_000), timeZone: utc))
         #expect(reopened.days.map(\.dateKey) == ["2026-12-06", "2026-12-07"])
     }
+    @Test func sessionKeepsItsCapturedZoneAndTravelNeverInsertsNewTextIntoEarlierDays() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let east = try #require(TimeZone(identifier: "Pacific/Kiritimati"))
+        let west = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let start = instant("2026-12-06T10:30:00Z")
+        #expect(notebook.updateContinuousText("甲", at: start, timeZone: east))
+        #expect(notebook.days.map(\.dateKey) == ["2026-12-07"])
+        #expect(notebook.days[0].timeZoneIdentifier == east.identifier)
+        #expect(notebook.updateContinuousText("甲续", at: start.addingTimeInterval(1_200), timeZone: west))
+        #expect(notebook.days.count == 1 && notebook.days[0].dateKey == "2026-12-07")
+        #expect(notebook.contents.writingSession?.timeZoneIdentifier == east.identifier)
+        #expect(notebook.updateContinuousText("甲续乙", at: start.addingTimeInterval(3_900), timeZone: west))
+        #expect(notebook.updateContinuousText("甲续乙丙", at: start.addingTimeInterval(6_600), timeZone: east))
+        #expect(notebook.continuousText == "甲续乙丙")
+        #expect(notebook.days.map(\.dateKey) == ["2026-12-07", "2026-12-06", "2026-12-07"])
+        #expect(notebook.notebookRecords.map(\.body) == ["甲续", "乙", "丙"])
+        #expect(Set(notebook.days.map(\.id)).count == 3)
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.readable && reopened.continuousText == "甲续乙丙")
+        #expect(reopened.days.map(\.dateKey) == notebook.days.map(\.dateKey))
+    }
+
 }

@@ -11,6 +11,7 @@ on:
       - 'Resources/**'
       - 'Package.swift'
       - 'scripts/**'
+      - 'services/feedback/**'
       - '.github/workflows/stable-006-development.yml'
       - '.github/workflows/quick-notes.yml'
       - '.github/workflows/public-release-000.yml'
@@ -64,6 +65,15 @@ jobs:
             build/stable-development/native-test-images
           retention-days: 7
           if-no-files-found: ignore
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: '24'
+      - name: Verify feedback protocol and durable migration compatibility
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          node --experimental-sqlite --test services/feedback/*.test.mjs 2>&1 | tee build/stable-development/feedback-tests.log
       - name: Build an isolated development candidate
         if: ${{ !cancelled() }}
         run: |
@@ -114,6 +124,12 @@ jobs:
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
         run: python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
+      - name: Observe Stage Manager with the real panel on the cloud desktop
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 5
+        # Observation only: screenshots must establish actual thumbnail clearance.
+        # Missing cloud Accessibility or a disabled system switch is NOT_RUN.
+        run: python3 -B scripts/acceptance/stage-manager-coexistence.py
       - name: Preserve scoped diagnostics and development candidate
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -129,6 +145,7 @@ jobs:
             build/stable-development/boundary-native
             build/stable-development/fullscreen-browser
             build/stable-development/native-test-images
+            build/stable-development/stage-manager
             build/quick-notes-evidence
             build/unified-workbench-evidence
             build/stable-settings-evidence

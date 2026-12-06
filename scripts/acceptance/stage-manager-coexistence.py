@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Observe real Stage Manager with the production panel on a disposable cloud Mac.
+
+An observation is not a product PASS: desktop images must establish actual
+thumbnail clearance. System Settings is restored in finally; no defaults/TCC or
+private WindowServer API is used. The production application is not replaced.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class NotRun(Exception):
+    pass
+
+
+def write(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "build/stable-development/stage-manager")
+    args = parser.parse_args()
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    receipt = dict(schema=1, status="NOT_RUN", scope="Real Stage Manager public-API A/B experiment",
+                   thumbnailClearance="REQUIRES_VISUAL_REVIEW", productionBehaviorChanged=False)
+    helper = None
+    original = None
+    children = []
+    stage = None
+    failed = False
+
+    def control(target):
+        result = subprocess.run([str(helper), "stage", target], capture_output=True, text=True, timeout=30)
+        if result.stderr:
+            with (output / "system-settings.log").open("a") as log:
+                log.write(result.stderr)
+        return json.loads(result.stdout.strip().splitlines()[-1])
+
+    try:
+        if sys.platform != "darwin" or os.environ.get("GITHUB_ACTIONS") != "true":
+            receipt["reason"] = "Requires the disposable macOS GitHub Actions desktop"
+            return 0
+        stage = Path(tempfile.mkdtemp(prefix="nearpane-stage-coexistence-"))
+        helper = stage / "StageProbe"
+        with (output / "build.log").open("wb") as log:
+            subprocess.run(["xcrun", "swiftc", "-swift-version", "5", str(ROOT / "scripts/acceptance/stage-manager-control.swift"),
+                            "-o", str(helper)], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=90)
+        setup = control("on")
+        write(output / "setup.json", setup)
+        original = setup.get("original")
+        if setup.get("status") != "OK":
+            if setup.get("status") == "NOT_RUN":
+                raise NotRun(setup.get("reason", "System Stage Manager is unavailable"))
+            raise RuntimeError(setup.get("reason", "Stage Manager setup failed"))
+        targets = []
+        for label in ("A", "B"):
+            app = stage / ("Stage fixture " + label + ".app")
+            binary = app / "Contents/MacOS/StageProbe"
+            binary.parent.mkdir(parents=True)
+            shutil.copyfile(helper, binary)
+            binary.chmod(0o755)
+            (app / "Contents/Info.plist").write_bytes(plistlib.dumps(dict(
+                CFBundleIdentifier="com.holdsnow.nearpane.stage-probe." + label.lower(),
+                CFBundleExecutable="StageProbe", CFBundleName="Stage fixture " + label, CFBundlePackageType="APPL")))
+            subprocess.run(["codesign", "--force", "--sign", "-", str(app)], check=True, capture_output=True)
+            ready = stage / (label + ".json")
+            log = (output / ("target-" + label + ".log")).open("wb")
+            child = subprocess.Popen([str(binary), "window", "Nearpane Stage " + label, str(ready)],
+                                     stdout=log, stderr=subprocess.STDOUT)
+            children.append((child, log))
+            end = time.monotonic() + 10
+            while not ready.exists() and child.poll() is None and time.monotonic() < end:
+                time.sleep(0.1)
+            if not ready.exists():
+                raise RuntimeError("Disposable target " + label + " did not create a window")
+            target = json.loads(ready.read_text())
+            target["label"] = label
+            targets.append(target)
+        write(output / "targets.json", targets)
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        environment = dict(os.environ, NEARPANE_STAGE_MANAGER_NATIVE="1", NEARPANE_STAGE_MANAGER_OUTPUT=str(output),
+                           NEARPANE_STAGE_MANAGER_SOURCE=revision)
+        with (output / "native-test.log").open("wb") as log:
+            result = subprocess.run(["bash", "scripts/test.sh", "--skip-build", "--no-parallel",
+                                     "--filter", "StageManagerCoexistenceTests"], cwd=ROOT, env=environment,
+                                    stdout=log, stderr=subprocess.STDOUT, timeout=120)
+        if result.returncode != 0 or not (output / "native-observations.json").exists():
+            raise RuntimeError("The production-panel observation fixture failed; see native-test.log")
+        receipt.update(status="OBSERVED", sourceCommit=revision,
+                       reason="Review native desktop images before choosing a production collection behavior")
+    except NotRun as error:
+        receipt.update(status="NOT_RUN", reason=str(error))
+    except Exception as error:
+        receipt.update(status="FAIL", reason=str(error))
+        failed = True
+    finally:
+        for child, log in children:
+            if child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait(timeout=5)
+            log.close()
+        if helper is not None and original is not None:
+            try:
+                restored = control("on" if original else "off")
+                write(output / "restored.json", restored)
+                receipt["restored"] = restored.get("status") == "OK" and restored.get("current") is original
+                if not receipt["restored"]:
+                    receipt.update(status="FAIL", restorationError=restored)
+                    failed = True
+            except Exception as error:
+                receipt.update(status="FAIL", restored=False, restorationError=str(error))
+                failed = True
+        if stage is not None:
+            shutil.rmtree(stage, ignore_errors=True)
+        write(output / "runner-receipt.json", receipt)
+        print(json.dumps(receipt, ensure_ascii=False))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

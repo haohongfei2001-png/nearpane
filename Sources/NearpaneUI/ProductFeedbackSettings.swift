@@ -8,7 +8,9 @@ private typealias ViewState<Value> = State<Value>
 
 @MainActor
 public final class ProductFeedbackController: ObservableObject {
-    public static let repository = "haohongfei2001-png/Riftlet-Feedback"
+    // The existing route remains a compatibility alias until the new receiver
+    // is deployed against the same ledger. Do not send a frozen outbox record
+    // to a new database or rewrite its body during the service migration.
     public static let endpoint = URL(string: "https://riftlet-feedback-receiver.haohongfei2001.workers.dev/v1/feedback")!
 
     @Published public var expanded = false
@@ -239,7 +241,7 @@ public struct ProductFeedbackSettings: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("发送到 Nearpane 的私有反馈记录，与 Riftlet 共用反馈中心并按产品和模块区分。无需 GitHub 账号。")
+            Text("发送到 Nearpane 的私有反馈中心，无需 GitHub 账号。")
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Picker("类型", selection: Binding(get: { controller.content.kind }, set: { value in controller.edit { $0.kind = value } })) {

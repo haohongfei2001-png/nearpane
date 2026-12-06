@@ -115,7 +115,7 @@ struct SidebarVisualV2LayoutTests {
         #expect(value.voice == .init(width: 192, height: 192))
         #expect(value.frame(for: BuiltinCatalog.memo)?.width == 176)
         #expect(value.collapsedTools.isEmpty)
-        #expect(value.contentWidth == 920)
+        #expect(value.contentWidth == 830)
         #expect(value.windowArea.width == 0)
         let last = try #require(value.frame(for: BuiltinCatalog.clock))
         #expect(value.contentWidth == last.x + last.width)

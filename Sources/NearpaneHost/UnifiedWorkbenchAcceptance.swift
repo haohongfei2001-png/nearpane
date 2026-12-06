@@ -840,6 +840,8 @@ enum UnifiedWorkbenchAcceptance {
         let reportedSuccess: Bool?
         let expectedBeforeAction: Bool
         let observedExpectedResult: Bool
+        let actionDurationMilliseconds: Double?
+        let resultLatencyMilliseconds: Double?
 
         var passed: Bool { invoked && !expectedBeforeAction && observedExpectedResult }
         var diagnostic: [String: Any] {
@@ -848,6 +850,8 @@ enum UnifiedWorkbenchAcceptance {
                 "observedExpectedResult": observedExpectedResult]
             if let reportedSuccess { value["actionReportedSuccess"] = reportedSuccess }
             else { value["actionReportedSuccess"] = NSNull() }
+            if let actionDurationMilliseconds { value["actionDurationMilliseconds"] = actionDurationMilliseconds }
+            if let resultLatencyMilliseconds { value["resultLatencyMilliseconds"] = resultLatencyMilliseconds }
             return value
         }
     }
@@ -867,6 +871,8 @@ enum UnifiedWorkbenchAcceptance {
         var invoked = false
         var reported: Bool?
         var before = expected()
+        var actionStarted: TimeInterval?
+        var actionDuration: Double?
         for attempt in 0..<20 {
             window.contentView?.layoutSubtreeIfNeeded()
             rows = accessibilityNodes(in: window, includeHitTests: true)
@@ -878,6 +884,7 @@ enum UnifiedWorkbenchAcceptance {
                 before = expected()
                 guard !before else { break }
                 let method: String
+                let started = ProcessInfo.processInfo.systemUptime
                 if let node = target.object as? any NSAccessibilityProtocol {
                     switch action {
                     case .press: reported = node.accessibilityPerformPress()
@@ -890,6 +897,8 @@ enum UnifiedWorkbenchAcceptance {
                 }
                 if let reported {
                     invoked = true
+                    actionStarted = started
+                    actionDuration = (ProcessInfo.processInfo.systemUptime - started) * 1000
                     actions.append(["attempt": attempt, "actedNode": match.index, "match": match.diagnostic,
                         "role": target.role, "class": String(reflecting: Swift.type(of: target.object)),
                         "valueBefore": target.value, "expectedBeforeAction": before,
@@ -908,7 +917,9 @@ enum UnifiedWorkbenchAcceptance {
             }
         }
         let observation = SettingsActionObservation(invoked: invoked, reportedSuccess: reported,
-            expectedBeforeAction: before, observedExpectedResult: observed)
+            expectedBeforeAction: before, observedExpectedResult: observed,
+            actionDurationMilliseconds: actionDuration,
+            resultLatencyMilliseconds: actionStarted.map { (ProcessInfo.processInfo.systemUptime - $0) * 1000 })
         try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: invoked,
             in: window, to: output, titles: titles, roles: roles, observation: observation)
         return observation

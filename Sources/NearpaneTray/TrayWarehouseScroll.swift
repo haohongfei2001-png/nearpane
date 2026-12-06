@@ -196,7 +196,13 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             RunLoop.main.add(timer, forMode: .common)
         }
         private func unfold() {
-            guard !unfolded, let value, value.hasOverflow, !value.captureActive, let scroll else { return }
+            guard !unfolded, let value, !value.captureActive, let scroll else { return }
+            guard !value.slots.isEmpty, value.slots != [.camera] else { return }
+            // A single-column board can scroll within its current images even
+            // when there are no older records to unfold. Keep that native
+            // position through resizing, remounting and capture cancellation.
+            let viewportOverflow = geometry.map { $0.contentHeight > scroll.contentView.bounds.height + 0.5 } ?? false
+            guard value.hasOverflow || viewportOverflow else { return }
             unfolded = true
             module?.recordScrollOffset(1, browsing: true)
             // The camera stays at the same end. The next native wheel event
@@ -235,6 +241,17 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 suspendedAnchor = nil
             }
             var anchor = next.module.warehouseScrollAnchor
+            if (next.slots.isEmpty || next.slots == [.camera]),
+               unfolded || anchor != nil || suspendedAnchor != nil {
+                // Disconnecting or deleting the final image resets the board.
+                // In particular, a cancelled capture must not revive its saved
+                // browsing state after the underlying collection was cleared.
+                unfolded = false
+                suspendedAnchor = nil
+                next.module.warehouseScrollAnchor = nil
+                next.module.recordScrollOffset(0, browsing: false)
+                anchor = nil
+            }
             if enteringCapture {
                 suspendedAnchor = anchor
                 unfolded = false

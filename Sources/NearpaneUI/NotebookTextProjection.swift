@@ -70,6 +70,11 @@ struct NotebookTextProjection {
     }
 }
 
+struct NotebookStructuralEdit: Sendable {
+    var before: [SidebarNotebook.Record]
+    var after: [SidebarNotebook.Record]
+}
+
 extension SidebarNotebook {
     var continuousProjection: NotebookTextProjection {
         // Register document observation even when the projection is cached.
@@ -82,6 +87,19 @@ extension SidebarNotebook {
 
     var continuousText: String { continuousProjection.text }
 
+    var documentDateMarkers: [NotebookTextEditor.DateMarker] {
+        var previous: String?
+        var markers: [NotebookTextEditor.DateMarker] = []
+        for section in continuousProjection.sections {
+            guard let value = record(section.id), !value.body.isEmpty else { continue }
+            let title = value.localDayKey ?? "日期不详"
+            guard title != previous else { continue }
+            markers.append(.init(offset: section.bodyRange.location, title: title))
+            previous = title
+        }
+        return markers
+    }
+
     @discardableResult func updateContinuousText(_ text: String, asynchronously: Bool = false,
         at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
         guard text != continuousText else { return true }
@@ -91,13 +109,21 @@ extension SidebarNotebook {
     /// The native editor already knows the affected range. Returning its accepted
     /// revision lets SwiftUI avoid comparing or resetting its own text echo.
     func acceptContinuousEdit(_ change: NotebookTextChange, text: String) -> NotebookTextAcceptance? {
-        applyContinuousEdit(change, text: text, asynchronously: true) ? .init(revision: textRevision) : nil
+        guard applyContinuousEdit(change, text: text, asynchronously: true) else { return nil }
+        var acceptance = NotebookTextAcceptance(revision: textRevision)
+        if !change.isUndoRedo, let structure = lastStructuralEdit {
+            acceptance.undo = NotebookTextUndo(
+                undo: { [weak self] text in self?.restoreContinuousUndo(structure.before, text: text) },
+                redo: { [weak self] text in self?.restoreContinuousUndo(structure.after, text: text) })
+        }
+        return acceptance
     }
 
     @discardableResult func applyContinuousEdit(_ change: NotebookTextChange, text: String,
                                                 asynchronously: Bool = true,
                                                 at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
         guard readable else { return false }
+        lastStructuralEdit = nil
         let projection = continuousProjection
         guard change.isValid(in: projection.text),
               (text as NSString).length == (projection.text as NSString).length - change.range.length +
@@ -109,14 +135,17 @@ extension SidebarNotebook {
         // edit creates it, and a new date is added only after editing inactivity.
         let previous = projection.sections.last.flatMap { record($0.id) }
         let appends = change.range.length == 0 && change.range.location == old.length
-        if projection.sections.isEmpty || (appends && previous?.localDayKey != session.localDayKey) {
+        if projection.sections.isEmpty || (!change.isUndoRedo && appends && previous?.localDayKey != session.localDayKey) {
             let item = Record(body: change.replacement, createdAt: now, updatedAt: now,
                 localDayKey: session.localDayKey, timeZoneIdentifier: session.timeZoneIdentifier,
                 joinsPrevious: true)
-            return edit(asynchronously: asynchronously) { data in
+            let before = notebookRecords
+            let saved = edit(asynchronously: asynchronously) { data in
                 data.writingSession = session
                 data.appendForSidebar(item, at: session.startedAt)
             }
+            lastStructuralEdit = .init(before: before, after: notebookRecords)
+            return saved
         }
 
         guard let first = projection.sections.lastIndex(where: { $0.bodyRange.location <= change.range.location }),
@@ -152,9 +181,12 @@ extension SidebarNotebook {
         values[last].updatedAt = now
         values[last].joinsPrevious = true
         if last > first + 1 { values.removeSubrange((first + 1)..<last) }
-        return edit(asynchronously: asynchronously) {
+        let before = notebookRecords
+        let saved = edit(asynchronously: asynchronously) {
             $0.records = values + $0.taskRecords
             $0.writingSession = session
         }
+        lastStructuralEdit = .init(before: before, after: notebookRecords)
+        return saved
     }
 }

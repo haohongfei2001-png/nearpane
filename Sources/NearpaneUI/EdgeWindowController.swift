@@ -270,11 +270,37 @@ public final class EdgeWindowController: NSWindowController {
         var r = layout.frame, referenceHeight = layout.referenceHeight
         if layout.form == .full && !userMinimized { temporarilyExpanded = false }
         if userMinimized && !temporarilyExpanded {
-            r = minimizedRailFrame(from: r, on: screen, settings: config)
+            guard let rail = minimizedRailFrame(from: r, on: screen, settings: config) else {
+                hasPlacement = false; hide(); return
+            }
+            r = rail
         }
         display.sizeForm = form
         var usesDefaultExpandedRim = false
-        if temporarilyExpanded {
+        if temporarilyExpanded && userMinimized && layout.form == .full {
+            // User minimization restores the natural boards, adding only the
+            // close row. The grow-to-fit fallback below is for constrained
+            // compact/icon layouts, not an already usable workbench.
+            let closeHeight = FullscreenRailMetrics.thickness
+            switch config.edge ?? host.configuration.edge {
+            case .top:
+                let top = r.y + r.height
+                r.height = min(r.height + closeHeight, top - screen.visibleFrame.y)
+                r.y = top - r.height
+            case .bottom:
+                r.height = min(r.height + closeHeight,
+                               screen.visibleFrame.y + screen.visibleFrame.height - r.y)
+            case .left, .right:
+                // Let the existing placement policy retain the configured
+                // top/center/bottom anchor and its work-area margins.
+                let fraction = min(1, (r.height + closeHeight) / max(1, layout.referenceHeight))
+                if let frame = config.panel(on: screen, fallbackEdge: host.configuration.edge,
+                                            heightFraction: fraction, floating: floating) {
+                    r = frame
+                }
+            }
+            referenceHeight = max(1, r.height - closeHeight)
+        } else if temporarilyExpanded {
             // Grow the existing panel on its own display. The override never enters the
             // configuration store, layout journal, workspace provider or management service.
             let factory = DisplaySettings()
@@ -329,7 +355,7 @@ public final class EdgeWindowController: NSWindowController {
                     }
                 }
                 r = opening.frame
-                referenceHeight = max(1, r.height - PanelSizeMetrics.minimumSide)
+                referenceHeight = max(1, r.height - FullscreenRailMetrics.thickness)
             }
         }
         display.usesDefaultExpandedRim = usesDefaultExpandedRim
@@ -362,7 +388,7 @@ public final class EdgeWindowController: NSWindowController {
         // This borderless panel fills its frame with the material. Read the frame
         // AppKit accepted; the backing view may still be unlaid-out while hidden.
         // A settings change can also update the corner without resizing the panel.
-        let radius = folded ? CGFloat(DisplayMetric.cornerRadius.factory.value)
+        let radius = folded ? CGFloat(FullscreenRailMetrics.cornerRadius)
             : SurfaceCardGeometry.shellRadius(settings: config, size: window?.frame.size ?? frame.size)
         window?.hasShadow = folded
         if surface.layer?.cornerRadius != radius { surface.layer?.cornerRadius = radius }
@@ -383,24 +409,28 @@ public final class EdgeWindowController: NSWindowController {
     }
 
     private func minimizedRailFrame(from frame: SurfaceRect, on screen: ScreenGeometry,
-                                    settings: DisplaySettings) -> SurfaceRect {
+                                    settings: DisplaySettings) -> SurfaceRect? {
         let safe = screen.visibleFrame
         let edge = settings.edge ?? host.configuration.edge
+        let count = SidebarRailTools.available(host: host, modules: modules, display: display).count
+        guard count > 0 else { return nil }
         // Product rail geometry is fixed at 44 pt; minimumSide is a separate
         // content-layout threshold and must not shrink the minimized affordance.
         let thickness = min(44.0, edge.isHorizontal ? safe.height : safe.width)
         let inset = settings.edgeInset(in: edge.isHorizontal ? safe.height : safe.width)
+        let length = min(FullscreenRailMetrics.naturalLength(count: count),
+                         max(0, (edge.isHorizontal ? safe.width : safe.height) - 2 * inset))
         switch edge {
         case .left:
-            return .init(x: safe.x + inset, y: frame.y, width: thickness, height: frame.height)
+            return .init(x: safe.x + inset, y: frame.y + frame.height - length, width: thickness, height: length)
         case .right:
-            return .init(x: safe.x + safe.width - inset - thickness, y: frame.y,
-                         width: thickness, height: frame.height)
+            return .init(x: safe.x + safe.width - inset - thickness, y: frame.y + frame.height - length,
+                         width: thickness, height: length)
         case .top:
-            return .init(x: frame.x, y: safe.y + safe.height - inset - thickness,
-                         width: frame.width, height: thickness)
+            return .init(x: frame.x + frame.width - length, y: safe.y + safe.height - inset - thickness,
+                         width: length, height: thickness)
         case .bottom:
-            return .init(x: frame.x, y: safe.y + inset, width: frame.width, height: thickness)
+            return .init(x: frame.x + frame.width - length, y: safe.y + inset, width: length, height: thickness)
         }
     }
 
@@ -422,7 +452,7 @@ public final class EdgeWindowController: NSWindowController {
 
     @objc func toggleTemporaryExpansion() {
         guard presentationAllowed, !host.configuration.surfaceHidden, !captureSuppressed,
-              hasPlacement, let placement, display.sizeForm != .full else { return }
+              hasPlacement, let placement, temporarilyExpanded || display.sizeForm != .full else { return }
         temporarilyExpanded.toggle()
         place(on: placement.screen, primary: placement.primary, content: placement.content)
     }
@@ -452,14 +482,15 @@ public final class EdgeWindowController: NSWindowController {
             close.translatesAutoresizingMaskIntoConstraints = false
             surface.addSubview(close)
             NSLayoutConstraint.activate([
-                close.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
-                close.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
-                close.widthAnchor.constraint(equalToConstant: PanelSizeMetrics.minimumSide),
-                close.heightAnchor.constraint(equalToConstant: PanelSizeMetrics.minimumSide)
+                close.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -FullscreenRailMetrics.padding),
+                close.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -FullscreenRailMetrics.padding),
+                close.widthAnchor.constraint(equalToConstant: FullscreenRailMetrics.controlSide),
+                close.heightAnchor.constraint(equalToConstant: FullscreenRailMetrics.controlSide)
             ])
             closeExpansion = close
         }
         if shouldFold != folded {
+            if shouldFold { display.revealModuleID = nil }
             if shouldFold, let window, window.isKeyWindow {
                 window.makeFirstResponder(nil)
                 NSApp.deactivate()
@@ -471,7 +502,7 @@ public final class EdgeWindowController: NSWindowController {
         contentView.isHidden = shouldFold
         foldedView?.isHidden = !shouldFold
         closeExpansion?.isHidden = !temporarilyExpanded
-        contentBottom.constant = temporarilyExpanded ? -PanelSizeMetrics.minimumSide : 0
+        contentBottom.constant = temporarilyExpanded ? -FullscreenRailMetrics.thickness : 0
     }
 
     private func updateInteraction(hidden: Bool) {

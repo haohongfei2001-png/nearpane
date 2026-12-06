@@ -114,7 +114,7 @@ extension SidebarNotebook {
     }
 
     struct Day: Codable, Identifiable, Equatable, Sendable {
-        var id: String { dateKey + "@" + timeZoneIdentifier }
+        var id: String { blocks.first?.id.uuidString ?? dateKey + "@" + timeZoneIdentifier }
         var dateKey: String
         var timeZoneIdentifier: String
         var firstEntryAt: Date
@@ -285,8 +285,8 @@ extension SidebarNotebook {
                 days.removeAll { $0.blocks.isEmpty }
                 migratedFromLegacy = true
             }
-            // A v5 checkpoint must be durable before the first v2 delta is
-            // appended. Preserve the prior snapshot before this format upgrade.
+            // A v6 checkpoint must be durable before deltas include session
+            // metadata. Preserve the prior snapshot before this format upgrade.
             if version < 6 { migratedFromLegacy = true }
             try validate()
         }
@@ -328,14 +328,13 @@ extension SidebarNotebook {
             value.localDayKey = key
             value.timeZoneIdentifier = zone.identifier
             if value.kind == .task { taskRecords.append(value); return }
-            if let index = days.firstIndex(where: { $0.dateKey == key && $0.timeZoneIdentifier == zone.identifier }) {
+            if let index = days.indices.last,
+               days[index].dateKey == key && days[index].timeZoneIdentifier == zone.identifier {
                 days[index].blocks.append(value)
-                if instant < days[index].firstEntryAt { days[index].firstEntryAt = instant }
             } else {
                 days.append(Day(dateKey: key, timeZoneIdentifier: zone.identifier,
                                 firstEntryAt: instant, blocks: [value]))
             }
-            days.sort { $0.firstEntryAt < $1.firstEntryAt }
         }
 
         private mutating func replaceBlocks(_ values: [Record]) {
@@ -405,8 +404,6 @@ extension SidebarNotebook {
                       day.firstEntryAt.timeIntervalSinceReferenceDate.isFinite &&
                       !day.blocks.isEmpty && day.blocks.allSatisfy({ $0.kind == .note && $0.dateOrigin != .unknownLegacyDate })
                   }),
-                  Set(days.map { $0.dateKey + "@" + $0.timeZoneIdentifier }).count == days.count,
-                  days.map(\.firstEntryAt) == days.map(\.firstEntryAt).sorted(),
                   days.allSatisfy({ day in
                       TimeZone(identifier: day.timeZoneIdentifier) != nil &&
                       day.blocks.allSatisfy({
@@ -596,8 +593,8 @@ extension SidebarNotebook.Contents {
     mutating func appendForSidebarInternal(_ item: SidebarNotebook.Record, at date: Date) {
         var copy = self
         let now = date
-        let key = Self.dayKeyForSidebar(date)
-        let zone = TimeZone.current
+        let zone = item.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current
+        let key = item.localDayKey ?? SidebarNotebook.localDayKey(for: date, timeZone: zone)
         var stored = item
         stored.localDayKey = key
         stored.timeZoneIdentifier = zone.identifier
@@ -606,13 +603,14 @@ extension SidebarNotebook.Contents {
             self = copy
             return
         }
-        if let index = copy.days.firstIndex(where: { $0.dateKey == key && $0.timeZoneIdentifier == zone.identifier }) {
+        // A notebook is append-ordered, including travel or clock changes.
+        // Returning to an earlier local date must not insert text into history.
+        if let index = copy.days.indices.last,
+           copy.days[index].dateKey == key && copy.days[index].timeZoneIdentifier == zone.identifier {
             copy.days[index].blocks.append(copyDateOrigin(stored))
-            if now < copy.days[index].firstEntryAt { copy.days[index].firstEntryAt = now }
         } else {
             copy.days.append(.init(dateKey: key, timeZoneIdentifier: zone.identifier,
                                    firstEntryAt: now, blocks: [copyDateOrigin(stored)]))
-            copy.days.sort { $0.firstEntryAt < $1.firstEntryAt }
         }
         self = copy
     }

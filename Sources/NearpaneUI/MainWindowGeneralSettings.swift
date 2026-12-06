@@ -9,7 +9,8 @@ private typealias ViewState<Value> = State<Value>
 struct MainWindowGeneralSettings: View {
     let host: HostSession
     let menuVisibilityChanged: (Bool) -> Void
-    @ViewState private var loginStatus = SMAppService.mainApp.status
+    @ViewState private var loginStatus: SMAppService.Status?
+    @ViewState private var loginRefresh = 0
     @ViewState private var loginChanging = false
     @ViewState private var loginIssue: String?
 
@@ -17,7 +18,7 @@ struct MainWindowGeneralSettings: View {
         Form {
             Section("启动") {
                 Toggle("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
-                    .disabled(loginChanging || loginStatus == .notFound)
+                    .disabled(loginChanging || loginStatus == nil || loginStatus == .notFound)
                     .accessibilityIdentifier("settings-login-item")
                 if loginStatus == .requiresApproval {
                     Button("在系统设置中允许…") { SMAppService.openSystemSettingsLoginItems() }
@@ -38,22 +39,37 @@ struct MainWindowGeneralSettings: View {
             }
         }
         .formStyle(.grouped).toggleStyle(.switch).controlSize(.small)
-        .onAppear { loginStatus = SMAppService.mainApp.status }
+        .task(id: loginRefresh) {
+            guard !loginChanging else { return }
+            let status = await Self.readLoginStatus()
+            guard !Task.isCancelled, !loginChanging else { return }
+            loginStatus = status
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            loginStatus = SMAppService.mainApp.status
+            loginRefresh &+= 1
         }
     }
 
     private func updateLogin(_ enabled: Bool) {
         guard !loginChanging else { return }
         loginChanging = true
+        loginRefresh &+= 1
         loginIssue = nil
         Task { @MainActor in
-            defer { loginChanging = false; loginStatus = SMAppService.mainApp.status }
             do {
-                if enabled { try SMAppService.mainApp.register() }
+                if enabled { try await Task.detached(priority: .userInitiated) { try SMAppService.mainApp.register() }.value }
                 else { try await SMAppService.mainApp.unregister() }
             } catch { loginIssue = "未能更改登录启动，请重试。" }
+            loginStatus = await Self.readLoginStatus()
+            loginChanging = false
+        }
+    }
+
+    private static func readLoginStatus() async -> SMAppService.Status {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                continuation.resume(returning: SMAppService.mainApp.status)
+            }
         }
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 struct FullscreenToolPreferencesView: View {
     let host: HostSession, display: String
     var openPermissions: (() -> Void)? = nil
-    private let access = WindowOverviewAccess.shared
+    var permissions: ProductPermissions? = nil
 
     private var enabled: Binding<Bool> {
         Binding(get: {
@@ -20,7 +20,7 @@ struct FullscreenToolPreferencesView: View {
         Section("全屏时") {
             Toggle("显示小竖栏", isOn: enabled)
                 .toggleStyle(.switch).accessibilityIdentifier("np.fullscreen.enabled")
-            if enabled.wrappedValue && !access.grants.contains(.focus) {
+            if enabled.wrappedValue && permissions?.state(for: .accessibility).needsAuthorization == true {
                 HStack {
                     Text("需要辅助功能权限").foregroundStyle(.secondary)
                         .accessibilityIdentifier("np.fullscreen.permission-needed")
@@ -31,6 +31,6 @@ struct FullscreenToolPreferencesView: View {
                     }
                 }
             }
-        }.refreshWindowPermissions()
+        }
     }
 }

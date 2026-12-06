@@ -12,6 +12,7 @@ struct DisplayPlacementSettings: View {
     let placementChanged: () -> Void
     var openPermissions: (() -> Void)? = nil
     var boundary: PublicBoundaryAvoidance? = nil
+    var permissions: ProductPermissions? = nil
     @ViewState private var chosen = ""
 
     var body: some View {
@@ -55,7 +56,8 @@ struct DisplayPlacementSettings: View {
                 }
                 if screen.id == primaryID {
                     if let boundary { PublicBoundarySettings(boundary: boundary, openPermissions: openPermissions) }
-                    FullscreenToolPreferencesView(host: host, display: screen.id, openPermissions: openPermissions)
+                    FullscreenToolPreferencesView(host: host, display: screen.id,
+                        openPermissions: openPermissions, permissions: permissions)
                 } else if !host.isPublicRelease && host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.desktop && $0.enabled }) {
                     Section("空间调度") {
                         Picker("显示方式", selection: Binding(get: { settings.policy }, set: { value in update(screen) { $0.policy = value } })) {

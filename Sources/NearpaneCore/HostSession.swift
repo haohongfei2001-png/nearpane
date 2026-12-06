@@ -188,9 +188,18 @@ public final class HostSession {
     public func setDisplaySettings(_ value: DisplaySettings, id: String) {
         let value = value.applyingWorkbenchVisualPolicy()
         guard configuration.displays[id] != value else { return }
+        let previous = (configuration.displays[id] ?? .init()).applyingWorkbenchVisualPolicy()
+        var withoutGlassChange = value
+        withoutGlassChange.glass = previous.glass
+        let glassOnly = withoutGlassChange == previous
         var next = configuration
         next.displays[id] = value
-        persistSettings(next)
+        // A material change needs only the existing display-local presenter.
+        // Geometry, fullscreen policy and module changes still take the normal
+        // presentation path, and neither callback runs before durable success.
+        if persistSettings(next, updatePresentation: !glassOnly), glassOnly {
+            glassPreviewChanged?(id)
+        }
     }
 
     public private(set) var clockNeedsAttention = false

@@ -68,6 +68,13 @@ enum SettingsExperienceAcceptance {
                       "The native page exposes its actual content control: " + id)
             }
         }
+        func contentVisible(_ id: String) -> Bool {
+            if let identity = controlIdentity(id) {
+                return UnifiedWorkbenchAcceptance.nativeControlObservations(id, named: identity.titles,
+                    roles: identity.roles, in: window).contains { $0["visible"] as? Bool == true }
+            }
+            return UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
+        }
         func receipt(_ status: String, error: String? = nil) {
             var value: [String: Any] = ["schema": 1, "status": status,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
@@ -198,6 +205,29 @@ enum SettingsExperienceAcceptance {
             try await picture("16-task-library")
             check("tasks-open-their-content", navigation.selectedPageIdentifier == "tasksArchive",
                   "Tasks retain a separate content destination.")
+
+            // Repeat native navigation without screenshot delays. The end point
+            // is the destination's rendered control, not just its navigation enum.
+            // Timing starts at the native action and excludes AX target discovery,
+            // screenshots and diagnostic file writes; the observation polls at 50 ms.
+            navigation.showGeneral()
+            let destinations = [("dimensions", "nearpane-accent"), ("displays", "sidebar-position"),
+                                ("permissions", "settings-permission-accessibility"), ("app", "np.update.status"),
+                                ("general", "settings-login-item")]
+            for round in 1...2 {
+                for (page, content) in destinations {
+                    let action = try await UnifiedWorkbenchAcceptance.performSettingsAction("settings-nav-" + page,
+                        in: window, diagnostics: output, expecting: {
+                            navigation.selectedPageIdentifier == page && contentVisible(content)
+                        })
+                    let responsive = action.actionDurationMilliseconds.map { $0 < 1000 } == true
+                        && action.resultLatencyMilliseconds.map { $0 < 1000 } == true
+                    checks.append(action.diagnostic.merging(["check": "responsive-navigation-\(round)-\(page)",
+                        "passed": action.passed && responsive, "destination": page, "contentControl": content,
+                        "responseBudgetMilliseconds": 1000,
+                        "detail": "A real native navigation action reaches its rendered destination without a one-second stall. The raw timings describe this runner; they do not establish frame-rate performance on other Macs."]) { _, new in new })
+                }
+            }
 
             navigation.showModule(BuiltinCatalog.files)
             let page = navigation.selectedPageIdentifier

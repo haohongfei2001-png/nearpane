@@ -122,10 +122,10 @@ struct FullscreenToolSettingsTests {
             #expect(screen.visibleFrame.geometry.intersection(expanded.geometry) == expanded.geometry)
             if edge.isHorizontal {
                 #expect(rail.width == 82 && rail.height == 44)
-                // The original tray's two-row viewport stays 144pt, so a taller
-                // horizontal bar cannot expose historical images without scrolling.
-                #expect(workspace.content.screenshots.height == 144)
-                #expect(workspace.content.screenshots.y == (edge == .bottom ? 80 : 0))
+                // Three complete single-column cells fit this 224pt bar. The
+                // remaining sequence stays reachable through native scrolling.
+                #expect(workspace.content.screenshots.width == 126 && workspace.content.screenshots.height == 213)
+                #expect(workspace.content.screenshots.y == (edge == .bottom ? 11 : 0))
                 #expect(workspace.content.additionalTools[BuiltinCatalog.lyrics]?.height == 224)
                 #expect(workspace.content.additionalTools[BuiltinCatalog.lyrics]!.x > workspace.content.screenshots.x)
                 let last = workspace.content.additionalTools[BuiltinCatalog.lyrics]!

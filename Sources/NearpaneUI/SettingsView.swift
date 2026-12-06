@@ -82,13 +82,17 @@ public struct SettingsView: View {
         }
         .onChange(of: host.configuration.displays.mapValues { $0.fullscreenTools.enabled }) { previous, current in
             // Saving width or appearance can materialize an existing default.
-            if current.contains(where: { !(previous[$0.key] ?? DisplaySettings().fullscreenTools.enabled) && $0.value }) {
+            let defaultEnabled = DisplaySettings().fullscreenTools.enabled
+            let changed = Set(previous.keys).union(current.keys).filter {
+                (previous[$0] ?? defaultEnabled) != (current[$0] ?? defaultEnabled)
+            }
+            guard !changed.isEmpty else { return }
+            if changed.contains(where: { current[$0] ?? defaultEnabled }) {
                 domains?.permissions.guide(.accessibility)
             } else {
                 domains?.permissions.scheduleRefresh()
             }
         }
-        .refreshWindowPermissions()
         .productAccent(host.configuration.accent)
 
         .background(Color(nsColor: .windowBackgroundColor))
@@ -489,7 +493,7 @@ public struct SettingsView: View {
         DisplayPlacementSettings(host: host, screens: screens,
             request: requestSecondary, dismiss: dismissSpaces,
             stillCurrent: inventory.contains, placementChanged: placementChanged, openPermissions: navigation.showPermissions,
-            boundary: domains?.boundary)
+            boundary: domains?.boundary, permissions: domains?.permissions)
     }
 
     private var mockSettings: some View {

@@ -380,60 +380,18 @@ struct FoldedSurfaceButton: View {
     let modules: EmbeddedModules?
     let display: SurfaceDisplay
     let open: () -> Void
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    private static let appIcon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
-
-    private var symbols: [String] {
-        var result: [String] = []
-        if !display.secondary {
-            #if canImport(NearpaneVoice)
-            if let voice = modules?.voice, voice.active {
-                switch voice.capture {
-                case .speaking: result.append("waveform")
-                case .listening: result.append("mic")
-                default: result.append("pause")
-                }
-            }
-            if let tray = modules?.tray, tray.connected {
-                result.append(tray.visibleIDs.isEmpty ? "photo" : "photo.stack")
-            }
-            #endif
-        }
-        if !display.secondary, (modules?.lyricsHeight ?? 0) > 0 { result.append("music.note") }
-        if display.content == .full || display.content == .spacesOnly { result.append("rectangle.3.group") }
-        return result
-    }
 
     var body: some View {
-        GeometryReader { g in
-            let horizontal = g.size.width >= g.size.height
-            let axis = horizontal ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
-            let available = max(g.size.width, g.size.height) - PanelSizeMetrics.glassInset * 2
-            let count = display.sizeForm == .compact ? max(0, Int((available + 4) / (PanelSizeMetrics.iconSide + 4)) - 1) : 0
-            Button(action: open) {
-                axis {
-                    Image(nsImage: Self.appIcon).resizable().scaledToFit()
-                        .frame(width: PanelSizeMetrics.iconSide, height: PanelSizeMetrics.iconSide)
-                    ForEach(Array(symbols.prefix(count)), id: \.self) { symbol in
-                        Image(systemName: symbol).font(.caption).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                            .frame(width: PanelSizeMetrics.iconSide, height: PanelSizeMetrics.iconSide)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+        let settings = host.panelPresentationSettings(on: display.id ?? "")
+        SidebarToolRail(tools: SidebarRailTools.available(host: host, modules: modules, display: display),
+            edge: settings.edge ?? host.configuration.edge, modules: modules, settings: settings,
+            identifierPrefix: "np.sidebar.open.", firstEntryIdentifier: "nearpane-open-panel") { tool in
+                display.revealModuleID = tool.moduleID
+                open()
             }
-            .buttonStyle(.plain)
-            .background {
-                SurfaceGlassPalette(dark: scheme == .dark, increasedContrast: contrast == .increased,
-                                    reduceTransparency: reduceTransparency,
-                                    settings: host.panelPresentationSettings(on: display.id ?? "").glass).folded
-            }
-            .help("展开 Nearpane")
-            .accessibilityLabel("展开 Nearpane")
-            .accessibilityIdentifier("nearpane-open-panel")
-        }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("精简侧栏")
+            .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+            .productAccent(host.configuration.accent)
     }
 }

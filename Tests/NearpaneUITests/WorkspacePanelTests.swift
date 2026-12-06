@@ -17,6 +17,7 @@ import Testing
         let screen = ScreenGeometry(id: "primary", frame: rect, visibleFrame: rect)
         controller.place(on: screen, primary: screen.id, content: .full)
         let originalWindow = controller.window
+        let originalContent = try #require(originalWindow?.contentView?.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
         #expect(controller.requestedFrame?.width == 240)
         panels.toggleSidebarMinimization()
         #expect(host.configuration.surfaceMinimized && !host.configuration.surfaceHidden)
@@ -24,14 +25,76 @@ import Testing
         controller.place(on: screen, primary: screen.id, content: .full)
         #expect(controller.window === originalWindow)
         #expect(controller.requestedFrame?.width == 44)
+        let railHeight = try #require(controller.requestedFrame?.height)
+        #expect(railHeight <= 120)
         controller.presentIfNeeded()
         #expect(controller.window?.isVisible == true)
-        controller.toggleTemporaryExpansion()
-        #expect(controller.temporarilyExpanded)
-        controller.place(on: screen, primary: screen.id, content: .full)
-        #expect(controller.window === originalWindow)
-        #expect((controller.requestedFrame?.width ?? 0) > 44)
-        #expect(host.configuration.surfaceMinimized)
+        let rail = try #require(originalWindow?.contentView?.subviews.compactMap { $0 as? NSHostingView<FoldedSurfaceButton> }.first)
+        for _ in 0..<2 {
+            // Use the same request and callback as the retained module entry.
+            // A later click on the same tool must be a new reveal request.
+            #expect(rail.rootView.display.revealModuleID == nil)
+            rail.rootView.display.revealModuleID = BuiltinCatalog.memo
+            rail.rootView.open()
+            #expect(controller.temporarilyExpanded && !originalContent.isHidden)
+            controller.place(on: screen, primary: screen.id, content: .full)
+            #expect(controller.window === originalWindow && originalContent.superview === originalWindow?.contentView)
+            #expect((controller.requestedFrame?.width ?? 0) > 44)
+            #expect(host.configuration.surfaceMinimized && rail.rootView.display.revealModuleID == BuiltinCatalog.memo)
+            controller.toggleTemporaryExpansion()
+            #expect(!controller.temporarilyExpanded && originalContent.isHidden)
+            #expect(controller.window === originalWindow && rail.rootView.display.revealModuleID == nil)
+            #expect(controller.requestedFrame?.width == 44 && controller.requestedFrame?.height == railHeight)
+        }
+    }
+
+    @Test func minimizedExpansionKeepsNaturalLengthAndConfiguredAnchorsOnEveryEdge() async throws {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        defer { host.stop() }
+        for preference in host.registry.preferences where preference.enabled && preference.id != BuiltinCatalog.screenshots {
+            #expect(host.handle(.setEnabled(preference.id, false)) == .accepted)
+        }
+        let rect = SurfaceRect(x: -400, y: 30, width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "natural-rail", frame: rect, visibleFrame: rect)
+        let safe = NSRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height)
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close() }
+        for edge in SurfaceEdge.allCases {
+            let anchors = edge.isHorizontal ? [PanelAnchor.top] : PanelAnchor.allCases
+            for anchor in anchors {
+                var settings = DisplaySettings()
+                settings.edge = edge; settings.anchor = anchor
+                host.setDisplaySettings(settings, id: screen.id)
+                #expect(host.setSurfaceMinimized(false))
+                controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+                let natural = try #require(controller.requestedFrame)
+                #expect(host.setSurfaceMinimized(true))
+                controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+                controller.toggleTemporaryExpansion()
+                let opened = try #require(controller.requestedFrame)
+                #expect(controller.temporarilyExpanded && opened.width == natural.width)
+                #expect(abs(opened.height - natural.height - CGFloat(FullscreenRailMetrics.thickness)) < 0.01)
+                #expect(safe.contains(opened))
+                switch edge {
+                case .top: #expect(opened.maxY == natural.maxY)
+                case .bottom: #expect(opened.minY == natural.minY)
+                case .left, .right:
+                    switch anchor {
+                    case .top: #expect(abs(opened.maxY - natural.maxY) < 0.01)
+                    case .center: #expect(abs(opened.midY - natural.midY) < 0.01)
+                    case .bottom: #expect(abs(opened.minY - natural.minY) < 0.01)
+                    }
+                    let margins = try #require(settings.panel(on: screen, fallbackEdge: edge))
+                    #expect(Double(opened.minY) >= margins.y && Double(opened.maxY) <= margins.y + margins.height)
+                }
+                // Observation-driven refits must not add another close row.
+                controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+                #expect(controller.requestedFrame == opened)
+                controller.toggleTemporaryExpansion()
+                #expect(!controller.temporarilyExpanded)
+            }
+        }
     }
 
     @Test func minimizedRailKeepsFortyFourPointThicknessOnEveryEdge() async throws {

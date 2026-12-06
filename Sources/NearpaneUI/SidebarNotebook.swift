@@ -57,6 +57,8 @@ import SwiftUI
     private var taskLocations: [UUID: Int] = [:]
     private var blockRecords: [UUID: Record] = [:]
     @ObservationIgnored var continuousProjectionCache: NotebookTextProjection?
+    @ObservationIgnored let editingPosition = NotebookTextEditor.Position()
+    @ObservationIgnored var lastStructuralEdit: NotebookStructuralEdit?
     private(set) var contents = Contents()
     private(set) var issue: String?
     private(set) var readable = true
@@ -115,9 +117,9 @@ import SwiftUI
         guard readable else { return nil }
         let now = Date()
         let today = Self.localDayKey(for: now)
-        if let last = contents.days.last(where: {
-            $0.dateKey == today && $0.timeZoneIdentifier == TimeZone.current.identifier
-        })?.blocks.last, last.kind == .note { return last.id }
+        if let day = contents.days.last, day.dateKey == today,
+           day.timeZoneIdentifier == TimeZone.current.identifier,
+           let last = day.blocks.last, last.kind == .note { return last.id }
         let item = Record(body: "", createdAt: now, updatedAt: now, joinsPrevious: true)
         contents.appendForSidebar(item, at: now)
         rebuildBlockIndex()
@@ -263,6 +265,26 @@ import SwiftUI
         let result = persistence.append(entry, sequence: sequence)
         completeSave(result)
         return result.error == nil
+    }
+
+    /// Called by the native undo group's companion action after AppKit has
+    /// finished all character edits. Its final text may include ordinary edits
+    /// made before/after the structural change within the same undo group.
+    func restoreContinuousUndo(_ records: [Record], text: String) {
+        guard readable else { return }
+        contents.records = records + contents.taskRecords
+        rebuildBlockIndex()
+        hasUnpersistedBlocks = true
+        hasUnsavedChanges = true
+        let projection = continuousProjection
+        if projection.text == text {
+            let session = writingSessionForEdit(at: Date(), timeZone: .current)
+            _ = edit(asynchronously: true) { $0.writingSession = session }
+        } else {
+            var change = projection.difference(from: text)
+            change.isUndoRedo = true
+            _ = applyContinuousEdit(change, text: text, asynchronously: true)
+        }
     }
 
     /// Save completion is tied to the queued operation, not to a delay or a UI
