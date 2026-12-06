@@ -57,15 +57,17 @@ enum SettingsExperienceAcceptance {
             }
         }
         func visible(_ id: String, _ name: String) {
-            let present: Bool
             if let identity = controlIdentity(id) {
-                present = UnifiedWorkbenchAcceptance.containsAccessibilityControl(id, named: identity.titles,
+                let observations = UnifiedWorkbenchAcceptance.nativeControlObservations(id, named: identity.titles,
                     roles: identity.roles, in: window)
+                checks.append(["check": name, "passed": observations.contains { $0["visible"] as? Bool == true },
+                    "identifier": id, "requestedTitles": identity.titles, "requestedRoles": identity.roles.sorted(),
+                    "controlMatches": observations,
+                    "detail": "The visible native control is identified by its ID or unique public title and role; the exact match route is recorded."])
             } else {
-                present = UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
+                check(name, UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window),
+                      "The native page exposes its actual content control: " + id)
             }
-            check(name, present,
-                  "The native page exposes its actual content control: " + id)
         }
         func receipt(_ status: String, error: String? = nil) {
             var value: [String: Any] = ["schema": 1, "status": status,
@@ -113,7 +115,8 @@ enum SettingsExperienceAcceptance {
             if let screen = SystemScreens.geometry().first(where: { $0.id == host.configuration.preferredDisplayID }) ?? SystemScreens.geometry().first {
                 let widthBefore = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
                     settings: host.configuration.displays[screen.id] ?? DisplaySettings())
-                let widthAction = incrementSidebarWidth(in: window)
+                let widthAction = try UnifiedWorkbenchAcceptance.increment("sidebar-width", in: window, diagnostics: output,
+                    named: controlIdentity("sidebar-width")?.titles ?? [])
                 try await Task.sleep(for: .milliseconds(180))
                 let widthAfter = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
                     settings: host.configuration.displays[screen.id] ?? DisplaySettings())
@@ -123,7 +126,7 @@ enum SettingsExperienceAcceptance {
                 checks.append(["check": "native-width-increment-and-save",
                     "passed": widthAction && widthAfter > widthBefore && savedWidth == widthAfter,
                     "identifier": "sidebar-width", "actionDispatched": widthAction,
-                    "evidenceKind": "NSSlider.accessibilityPerformIncrement",
+                    "evidenceKind": "Native AXSlider.accessibilityPerformIncrement",
                     "widthBefore": widthBefore, "widthAfter": widthAfter, "widthSaved": savedWidth,
                     "detail": "The actual visible slider increments its bound value; effective Host width and disk configuration must both change. No model setter is called by this test."])
                 let before = (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled
@@ -241,26 +244,5 @@ enum SettingsExperienceAcceptance {
         }
     }
 
-    /// Match the existing semantic slider to its visible AppKit control. The
-    /// public accessibility action follows the normal control target/binding.
-    private static func incrementSidebarWidth(in window: NSWindow) -> Bool {
-        guard let content = window.contentView,
-              let identity = controlIdentity("sidebar-width"),
-              let frame = UnifiedWorkbenchAcceptance.nativeControlFrame("sidebar-width", in: window,
-                  named: identity.titles, roles: identity.roles),
-              window.frame.contains(frame) else { return false }
-        var pending = [content]
-        while let view = pending.popLast() {
-            pending.append(contentsOf: view.subviews)
-            guard let slider = view as? NSSlider, slider.window === window,
-                  slider.isEnabled, !slider.isHiddenOrHasHiddenAncestor else { continue }
-            let visible = slider.visibleRect.intersection(slider.bounds)
-            guard visible.width > 1, visible.height > 1 else { continue }
-            let nativeFrame = window.convertToScreen(slider.convert(visible, to: nil))
-            guard frame.intersects(nativeFrame) else { continue }
-            return slider.accessibilityPerformIncrement()
-        }
-        return false
-    }
 }
 #endif

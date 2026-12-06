@@ -46,7 +46,7 @@ jobs:
         run: |
           mkdir -p build/stable-settings-evidence
           set -o pipefail
-          bash scripts/test.sh --no-parallel --filter 'SettingsExperienceTests|SettingsPreferencePersistenceTests|SettingsPlacementPersistenceTests|MainWindowNavigationTests|PanelGlassSettingsTests|FullscreenToolSettingsTests|StableNotebookIntegrationTests|ConfigurationTests' 2>&1 | tee build/stable-settings-evidence/tests.log
+          bash scripts/test.sh --no-parallel --filter 'SettingsExperienceTests|SettingsPreferencePersistenceTests|SettingsPlacementPersistenceTests|MainWindowNavigationTests|PanelGlassSettingsTests|FullscreenToolSettingsTests|StableNotebookIntegrationTests|ConfigurationTests|arrivalsExpiryAndHeightChangesPreserveTheActualHistoricalImageOffset|restartRestoresOnlyTheSelectedSystemFolderAndStopRevokesConsent|liveDirectoryChangePausesUntilOriginalPickerGrantCanBeRechecked|unsupportedScreenshotReportsTheFileIssueAndKeepsTheDirectoryWatch' 2>&1 | tee build/stable-settings-evidence/tests.log
       - name: Build an isolated native candidate
         run: |
           set -o pipefail

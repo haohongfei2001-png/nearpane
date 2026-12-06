@@ -263,12 +263,14 @@ public final class TrayModule: HostModule {
     public private(set) var captureSelection: TrayCapture?
     public private(set) var defaultCapture: TrayCapture = .window
     private var storedGeneralIssue: String?
+    @ObservationIgnored private var generalIssueIsCollection = false
     private var backgroundAttachmentIssue: String?
     private var presentsGeneralIssue = true
     private var generalIssue: String? {
         get { storedGeneralIssue }
         set {
             storedGeneralIssue = newValue
+            generalIssueIsCollection = false
             // A later file/attachment action owns the visible feedback, even
             // when it reports the same message as its previous attempt.
             if newValue != nil { captureIssue = nil; presentsGeneralIssue = true }
@@ -342,7 +344,7 @@ public final class TrayModule: HostModule {
         do {
             let paused = try await owner.store.capturePaused()
             guard !paused || (productAttachments && restoring == nil) else {
-                generalIssue = "截图收录已暂停。选择当前系统截图目录即可继续；已有截图保留。"; return
+                reportCollectionIssue("截图收录已暂停。选择当前系统截图目录即可继续；已有截图保留。"); return
             }
             guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
             let currentSource: URL
@@ -357,7 +359,7 @@ public final class TrayModule: HostModule {
             let current = try TrayCollection(owner: owner, selected: selected, provider: provider, consent: consent) { [weak self] notice in
                 guard let self, self.collectionAttempt == ticket else { return }
                 self.haltCollection()
-                self.generalIssue = notice
+                self.reportCollectionIssue(notice)
             }
             collection = current
             // Restoring a saved choice preserves its pause. Selecting a source
@@ -371,12 +373,12 @@ public final class TrayModule: HostModule {
                 try consent.save(in: owner.root)
             }
             hasSavedCollection = consent != nil
-            collectionEnabled = true; generalIssue = nil
+            collectionEnabled = true; clearCollectionIssue()
         } catch {
             if self.owner === owner, collectionAttempt == ticket {
                 haltCollection()
-                generalIssue = (error as? CaptureFolderFailure)?.localizedDescription
-                    ?? CaptureDiagnostic.classify(error, context: failureContext).userMessage
+                reportCollectionIssue((error as? CaptureFolderFailure)?.localizedDescription
+                    ?? CaptureDiagnostic.classify(error, context: failureContext).userMessage)
             }
         }
     }
@@ -390,8 +392,8 @@ public final class TrayModule: HostModule {
             await collect(from: selected, provider: captureLocation(), restoring: consent)
         } catch {
             hasSavedCollection = true
-            generalIssue = (error as? CaptureFolderFailure)?.localizedDescription
-                ?? "原截图目录暂时无法核对。可在目录恢复后重新检查，或选择新目录。"
+            reportCollectionIssue((error as? CaptureFolderFailure)?.localizedDescription
+                ?? "原截图目录暂时无法核对。可在目录恢复后重新检查，或选择新目录。")
         }
     }
 
@@ -403,9 +405,20 @@ public final class TrayModule: HostModule {
     /// Explicit stop forgets the picker grant. Closing the Host only stops this watch.
     public func stopCollecting() {
         haltCollection()
-        guard productAttachments, let owner else { return }
-        do { try CaptureFolderConsent.forget(in: owner.root); hasSavedCollection = false }
-        catch { generalIssue = "本次收录已停止，但未能移除保存的目录授权。" }
+        guard productAttachments, let owner else { clearCollectionIssue(); return }
+        do {
+            try CaptureFolderConsent.forget(in: owner.root)
+            hasSavedCollection = false
+            clearCollectionIssue()
+        } catch { reportCollectionIssue("本次收录已停止，但未能移除保存的目录授权。") }
+    }
+    private func reportCollectionIssue(_ message: String) {
+        generalIssue = message
+        generalIssueIsCollection = true
+    }
+    private func clearCollectionIssue() {
+        // A subsequent file, capture or preference failure owns its feedback.
+        if generalIssueIsCollection { generalIssue = nil }
     }
     private func haltCollection() {
         collectionAttempt = UUID()
