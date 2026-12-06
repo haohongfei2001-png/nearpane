@@ -64,13 +64,21 @@ import SwiftUI
         isUsingBoard = true
     }
     func finishBoardUse() { isUsingBoard = false }
-    // Shared storage never couples the two boards' interaction lifecycles.
-    private(set) var isUsingTasksBoard = false
-    func markTasksBoardInUse() {
-        guard readable else { return }
-        isUsingTasksBoard = true
+    // A task's live native editor owns this short interaction. Completing a
+    // checkbox is not an editing session, and an old editor cannot end a new one.
+    private var taskEditorID: ObjectIdentifier?
+    var isUsingTasksBoard: Bool { taskEditorID != nil }
+    func markTasksBoardInUse(_ editor: NSTextView) {
+        guard readable, let window = editor.window, window.isKeyWindow,
+              window.firstResponder === editor else { return }
+        let identity = ObjectIdentifier(editor)
+        if taskEditorID != identity { taskEditorID = identity }
     }
-    func finishTasksBoardUse() { isUsingTasksBoard = false }
+    func finishTasksBoardUse(_ editor: NSTextView) {
+        guard taskEditorID == ObjectIdentifier(editor) else { return }
+        taskEditorID = nil
+    }
+    func finishTasksBoardUse() { taskEditorID = nil }
     init(directory: URL, migrateOnLoad: Bool = true) {
         self.migrateOnLoad = migrateOnLoad
         file = directory.appendingPathComponent("sidebar-notebook.json")

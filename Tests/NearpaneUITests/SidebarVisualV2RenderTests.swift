@@ -131,6 +131,26 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test func nativeTaskCompletionDoesNotStartPersistentEditingSession() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-toggle-usage-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let notebook = modules.notebook
+        let task = try #require(notebook.appendTaskBlock(body: "处理待办"))
+        let identifier = "task-board-toggle-" + task.uuidString
+        let (panel, _) = try await mounted(TaskBoardCard(notebook: notebook),
+            size: CGSize(width: 240, height: 88), publishAccessibility: true)
+        defer { panel.close() }
+        let nodes = try await accessibility(in: panel, requiring: [identifier])
+        let toggle = try #require(nodes.first { $0.accessibilityIdentifier() == identifier })
+        notebook.markBoardInUse()
+        #expect(toggle.accessibilityPerformPress())
+        #expect(notebook.record(task)?.isCompleted == true)
+        #expect(!notebook.isUsingTasksBoard && notebook.isUsingBoard)
+        #expect(!modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
+        #expect(SidebarNotebook(directory: root).record(task)?.isCompleted == true)
+    }
+
     @Test(arguments: ["tiled", "overlapping", "fillsContent", "unplacedMember"])
     func liveGroupMemberAXHitsPrecedeTheGroupBackground(layout: String) async throws {
         let displayID = UUID().uuidString, space = UUID()
@@ -183,6 +203,8 @@ struct SidebarVisualV2RenderTests {
         let memberIDs = choices.prefix(2).map { "native-space-window:\(displayID):4:\($0.member.key.pid):\($0.member.key.number)" }
         let menuID = "native-group-unplaced:" + group.id.uuidString
         let windows = layout == "unplacedMember" ? observedWindows(unplaced: true) : enrolledWindows
+        #expect(StageGroupMemberChoice.rows(windows, source: source, lifetime: feed.lifetime(of:), name: { _ in "窗口" }).count == choices.count)
+        #expect(windows.filter { SpacePreviewGeometry.frame(of: $0, on: display) == nil }.count == (layout == "unplacedMember" ? 1 : 0))
         var selected = [UInt32](), groupSelections = 0, placements = 0
         let card = NativeWindowGroupCard(destination: source, display: display, feed: feed, badges: [:], gallery: nil,
             permitted: false, workArea: screen, select: { member, _ in selected.append(member.key.number) },
@@ -191,8 +213,15 @@ struct SidebarVisualV2RenderTests {
         let (panel, hosting) = try await mounted(card, size: CGSize(width: 240, height: 184), publishAccessibility: true)
         defer { panel.close() }
         let nodes = try await accessibility(in: panel, requiring: Set(memberIDs + [groupID] + (layout == "unplacedMember" ? [menuID] : [])))
+        let nativeMenus = nativeViews(in: hosting).compactMap { view -> String? in
+            guard let control = view as? NSControl else { return nil }
+            let role = control.accessibilityRole()
+            guard control is NSPopUpButton || role == .popUpButton || role == .menuButton else { return nil }
+            return "\(type(of: control)) id=\(control.accessibilityIdentifier() ?? "none") role=\(role?.rawValue ?? "none") frame=\(control.accessibilityFrame()) hidden=\(control.isHiddenOrHasHiddenAncestor) originalWindow=\(control.window === panel)"
+        }
         func node(_ identifier: String) throws -> V2AccessibilityNode {
-            try #require(nodes.first { $0.accessibilityIdentifier() == identifier })
+            try #require(nodes.first { $0.accessibilityIdentifier() == identifier },
+                "Missing \(identifier); discovered IDs: \(nodes.compactMap { $0.accessibilityIdentifier() }.sorted()); native menus: \(nativeMenus)")
         }
         func hit(_ point: CGPoint) throws -> V2AccessibilityNode {
             var cursor = hosting.accessibilityHitTest(point) as AnyObject?

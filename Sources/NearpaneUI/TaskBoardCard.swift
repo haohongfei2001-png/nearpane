@@ -33,7 +33,6 @@ struct TaskBoardCard: View {
                     Spacer()
                     Button {
                         NotebookTextEditor.finishMarkedText()
-                        notebook.markTasksBoardInUse()
                         addedTaskID = notebook.appendTaskBlock()
                     } label: {
                         Image(systemName: "plus").font(.system(size: 13))
@@ -51,7 +50,6 @@ struct TaskBoardCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task-board")
         .contentShape(Rectangle())
-        .simultaneousGesture(TapGesture().onEnded { notebook.markTasksBoardInUse() })
         .onAppear { _ = notebook.activate() }
     }
 }
@@ -66,7 +64,6 @@ struct TaskBoardRow: View {
         HStack(alignment: .top, spacing: 6) {
             Button {
                 NotebookTextEditor.finishMarkedText()
-                notebook.markTasksBoardInUse()
                 _ = notebook.setCompleted(task.id, completed: !task.isCompleted)
             } label: {
                 Image(systemName: task.isCompleted ? "checkmark.circle" : "circle")
@@ -79,11 +76,14 @@ struct TaskBoardRow: View {
             NotebookTextEditor(
                 text: Binding(get: { notebook.record(task.id)?.body ?? "" },
                               set: {
-                                  notebook.markTasksBoardInUse()
                                   _ = notebook.updateRecord(task.id, body: $0)
                               }),
                 identifier: "task-board-editor-" + task.id.uuidString,
-                fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest)
+                fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest,
+                onFocusChanged: { editing, editor in
+                    if editing { notebook.markTasksBoardInUse(editor) }
+                    else { notebook.finishTasksBoardUse(editor) }
+                })
                 .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 30)))
                 .opacity(task.isCompleted ? 0.5 : 1)
         }

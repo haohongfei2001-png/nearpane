@@ -134,11 +134,12 @@ import Testing
         let modules = EmbeddedModules(support: root, testSession: root)
         let notebook = modules.notebook
         let task = try #require(notebook.appendTaskBlock(body: "独立待办"))
+        let nextTask = try #require(notebook.appendTaskBlock(body: "另一待办"))
         let taskFactory = try #require(modules.factories[BuiltinCatalog.tasks])
         let memoFactory = try #require(modules.factories[BuiltinCatalog.memo])
         let taskModule = taskFactory(), memoModule = memoFactory()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 230),
-            styleMask: .borderless, backing: .buffered, defer: false)
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
         let hosting = NSHostingView(rootView: TaskBoardCard(notebook: notebook).frame(width: 260, height: 230))
@@ -146,18 +147,21 @@ import Testing
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
-        func editor(in view: NSView) -> NSTextView? {
+        func editor(_ id: UUID, in view: NSView) -> NSTextView? {
             if let text = view as? NSTextView,
-               text.accessibilityIdentifier() == "task-board-editor-" + task.uuidString { return text }
-            return view.subviews.lazy.compactMap { editor(in: $0) }.first
+               text.accessibilityIdentifier() == "task-board-editor-" + id.uuidString { return text }
+            return view.subviews.lazy.compactMap { editor(id, in: $0) }.first
         }
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-        while editor(in: hosting) == nil && ContinuousClock.now < deadline {
+        while (editor(task, in: hosting) == nil || editor(nextTask, in: hosting) == nil) && ContinuousClock.now < deadline {
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
             try await Task.sleep(for: .milliseconds(20))
         }
-        let textView = try #require(editor(in: hosting))
+        let textView = try #require(editor(task, in: hosting))
+        let nextEditor = try #require(editor(nextTask, in: hosting))
+        window.makeKeyAndOrderFront(nil)
+        try #require(window.isKeyWindow)
         #expect(!notebook.isUsingTasksBoard && !notebook.isUsingBoard)
         window.makeFirstResponder(textView)
         #expect(!notebook.isUsingTasksBoard && !notebook.isUsingBoard)
@@ -167,11 +171,43 @@ import Testing
         #expect(modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
         #expect(!modules.sidebarUsage.activeTools.contains(BuiltinCatalog.memo))
 
+        #expect(window.makeFirstResponder(nil))
+        #expect(!notebook.isUsingTasksBoard)
+        #expect(window.makeFirstResponder(nextEditor))
+        #expect(!notebook.isUsingTasksBoard)
+        nextEditor.insertText("继续", replacementRange: NSRange(location: (nextEditor.string as NSString).length, length: 0))
+        #expect(notebook.isUsingTasksBoard)
+        // A delayed edit/end from the original editor must not steal or clear
+        // the new editor's session. Its actual text update still persists.
+        textView.insertText("补记", replacementRange: NSRange(location: (textView.string as NSString).length, length: 0))
+        #expect(window.firstResponder === nextEditor)
+        let oldCoordinator = try #require(textView.delegate as? NotebookTextEditor.Coordinator)
+        oldCoordinator.textDidEndEditing(Notification(name: NSText.didEndEditingNotification, object: textView))
+        #expect(notebook.isUsingTasksBoard)
+
         notebook.markBoardInUse()
         memoModule.suspend()
         #expect(notebook.isUsingBoard && notebook.isUsingTasksBoard)
         memoModule.stop()
         #expect(!notebook.isUsingBoard && notebook.isUsingTasksBoard)
+
+        let otherWindow = NSWindow(contentRect: NSRect(x: 300, y: 0, width: 160, height: 100),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        otherWindow.isReleasedWhenClosed = false
+        defer { otherWindow.close() }
+        otherWindow.makeKeyAndOrderFront(nil)
+        try #require(otherWindow.isKeyWindow && !window.isKeyWindow)
+        #expect(!notebook.isUsingTasksBoard)
+        // AppKit may retain this editor as its inactive window's responder.
+        // A late commit must save text without reopening the active-board state.
+        #expect(window.firstResponder === nextEditor)
+        nextEditor.insertText("补记", replacementRange: NSRange(location: (nextEditor.string as NSString).length, length: 0))
+        #expect(!notebook.isUsingTasksBoard)
+        window.makeKeyAndOrderFront(nil)
+        #expect(!notebook.isUsingTasksBoard)
+        #expect(window.makeFirstResponder(nextEditor))
+        nextEditor.insertText("处理", replacementRange: NSRange(location: (nextEditor.string as NSString).length, length: 0))
+        #expect(notebook.isUsingTasksBoard)
         taskModule.suspend()
         #expect(modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
         taskModule.stop()
@@ -179,7 +215,8 @@ import Testing
         #expect(!modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
         try taskModule.resume()
         #expect(!notebook.isUsingTasksBoard)
-        #expect(SidebarNotebook(directory: root).record(task)?.body == "独立待办继续处理")
+        #expect(SidebarNotebook(directory: root).record(task)?.body == "独立待办继续处理补记")
+        #expect(SidebarNotebook(directory: root).record(nextTask)?.body == "另一待办继续补记处理")
     }
 
     @Test func mainReaderUsesTheSameTimelineWithSearchAndDateNavigation() async throws {
