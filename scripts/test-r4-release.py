@@ -331,7 +331,9 @@ class SuccessorTests(unittest.TestCase):
 
     def test_predecessor_host_keeps_signature_source_and_original_catalog_binding(self):
         with tempfile.TemporaryDirectory() as temporary:
-            app = Path(temporary) / "Nearpane.app"
+            # macOS can return /var rather than its /private/var backing path.
+            # The donor fixture must obey the same canonical-path contract as a real bundle.
+            app = Path(temporary).resolve() / "Nearpane.app"
             catalog = app / "Contents/Resources/OfficialModules.json"
             catalog.parent.mkdir(parents=True)
             raw = json.dumps(self.predecessor_catalog("0.0.3", 118)).encode()

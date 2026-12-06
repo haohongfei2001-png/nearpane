@@ -114,7 +114,11 @@ package enum SpacesWorkerLifecycle {
         if record.schema == 2 {
             // The original install may have been updated or removed after return.
             // This receipt observes an exited owner. It cannot launch a replacement.
-            guard record.host.executable == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+            let components = record.host.executable.split(separator: "/", omittingEmptySubsequences: false)
+            guard components.count >= 5,
+                  components.dropFirst().allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
+                  components.suffix(3).elementsEqual(["Contents", "MacOS", "NearpaneHost"]),
+                  components[components.count - 4].lowercased().hasSuffix(".app"),
                   let seal = record.installedWorkerSHA256, seal.utf8.count == 64,
                   seal.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
             else { return false }

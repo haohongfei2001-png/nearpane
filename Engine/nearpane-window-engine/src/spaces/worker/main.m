@@ -102,6 +102,14 @@ static BOOL releaseParentMatches(NSDictionary *metadata) {
         [abi isEqual:@(NP_ENGINE_ABI)];
 }
 
+static NSString *hostBundlePath(NSString *host) {
+    NSString *root=host.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+    if(!host.isAbsolutePath || ![root.pathExtension.lowercaseString isEqual:@"app"] ||
+       [host.pathComponents containsObject:@"."] || [host.pathComponents containsObject:@".."] ||
+       ![host isEqual:[root stringByAppendingPathComponent:@"Contents/MacOS/NearpaneHost"]])return nil;
+    return root;
+}
+
 static BOOL workerLocationMatches(NSString *own,NSString *host) {
     if(![own.lastPathComponent isEqual:@"NearpaneSpacesEngine"] ||
        ![own.stringByDeletingLastPathComponent.lastPathComponent isEqual:@"Helpers"])return NO;
@@ -109,7 +117,8 @@ static BOOL workerLocationMatches(NSString *own,NSString *host) {
     if([host isEqual:[contents stringByAppendingPathComponent:@"MacOS/NearpaneHost"]]) {
         return parentMatches(@"identifier \"com.holdsnow.nearpane.independent-stage-candidate\"");
     }
-    if(![host isEqual:@"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"] ||
+    NSString *root=hostBundlePath(host);
+    if(!root ||
        !parentMatches(@"anchor apple generic and identifier \"com.holdsnow.nearpane.alpha\" and "
                       @"certificate leaf[subject.OU] = \"ZB9D4T66QB\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"))return NO;
     // The signed parent opened a private log in the same profile as its WAL.
@@ -119,8 +128,12 @@ static BOOL workerLocationMatches(NSString *own,NSString *host) {
     if(fstat(STDERR_FILENO,&info) || !S_ISREG(info.st_mode) || info.st_uid!=getuid() ||
        info.st_nlink!=1 || (info.st_mode&077) || fcntl(STDERR_FILENO,F_GETPATH,diagnostic)<0)return NO;
     if(!profileOwnsWorker(own,[NSString stringWithUTF8String:diagnostic],lifecycleNonce))return NO;
-    NSBundle *app=[NSBundle bundleWithPath:@"/Applications/Nearpane.app"];
-    return releaseParentMatches(app.infoDictionary);
+    // Bind the metadata to this kernel-observed parent, wherever its signed
+    // bundle is installed. Foundation may spell /private/tmp as /tmp.
+    NSBundle *app=[NSBundle bundleWithPath:root];
+    const char *declared=app.executablePath.fileSystemRepresentation;
+    char executable[PATH_MAX]={0};
+    return declared && realpath(declared,executable) && [host isEqual:@(executable)] && releaseParentMatches(app.infoDictionary);
 }
 
 static BOOL privatePipesAndParent(void) {
@@ -303,6 +316,17 @@ static int protocolSelfTest(NSString *expectedVersion,NSString *expectedBuild) {
     if(!profileOwnsWorker(path,log,@"test") || profileOwnsWorker(path,log,@"other") ||
        profileOwnsWorker(path,@"/other/Nearpane/spaces-worker-test.jsonl",@"test") ||
        profileOwnsWorker([path stringByAppendingString:@".copy"],log,@"test"))return 8;
+    for(NSString *root in @[@"/Applications/Nearpane.app",@"/Applications/Nearpane Beta.app",
+        @"/Users/test/Applications/Nearpane.app",@"/private/tmp/Nearpane.app"]) {
+        if(![hostBundlePath([root stringByAppendingPathComponent:@"Contents/MacOS/NearpaneHost"]) isEqual:root])return 23;
+    }
+    for(NSString *host in @[@"Nearpane.app/Contents/MacOS/NearpaneHost",
+        @"/Applications/Nearpane.app/Contents/Helpers/NearpaneHost",
+        @"/Applications/Nearpane.app/Contents/MacOS/OtherHost",
+        @"/Applications/Nearpane/Contents/MacOS/NearpaneHost",
+        @"/Applications/../Nearpane.app/Contents/MacOS/NearpaneHost"]) {
+        if(hostBundlePath(host))return 24;
+    }
     NSDictionary *release=@{@"CFBundleIdentifier":@"com.holdsnow.nearpane.alpha",
         @"NearpaneReleasePreset":expectedVersion,@"CFBundleShortVersionString":expectedVersion,
         @"CFBundleVersion":expectedBuild,@"NearpaneStageEngineABI":@(NP_ENGINE_ABI)};

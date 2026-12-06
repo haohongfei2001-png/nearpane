@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import CReadOnlySpaces
 import Darwin
 import NearpaneCore
@@ -1916,13 +1917,13 @@ import Security
                 if currentDesktop()?.id == adjacent.id { inboundIssued = sendControlArrow(adjacent.forward ? 123 : 124) }
                 let back = await waitDesktop(before.id, seconds: 5)
                 let returned = back ? await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 8) : nil
-                report["nativeDesktopSwitch"] = yielded != nil && returned != nil ? "PASS" : "FAIL"
+                report["nativeDesktopSwitch"] = !outboundIssued ? "BLOCKED" : (yielded != nil && returned != nil ? "PASS" : "FAIL")
                 record("nativeDesktopSwitch", ["source": before.id, "destination": adjacent.id,
                     "outboundInputIssued": outboundIssued, "arrivedAtDestination": arrived,
                     "inboundInputIssued": inboundIssued, "returnedToSource": back,
-                    "reason": !arrived ? "nativeDesktopEntryUnconfirmed" :
+                    "reason": !outboundIssued ? "nativeDesktopShortcutUnavailable" : (!arrived ? "nativeDesktopEntryUnconfirmed" :
                         (yielded == nil ? "originalWindowReturnUnconfirmed" :
-                            (returned == nil ? "focusedGroupResumeUnconfirmed" : "nativeDesktopRoundTripConfirmed")),
+                            (returned == nil ? "focusedGroupResumeUnconfirmed" : "nativeDesktopRoundTripConfirmed"))),
                     "sourceWindowMembershipPreserved": yielded != nil, "focusedGroupAutomaticallyResumed": returned != nil,
                     "focusedWindow": returned?.window ?? 0, "resumeObservations": returned?.observations ?? [],
                     "input": "existing Control-arrow system shortcut; physical trackpad gesture not asserted"])
@@ -1952,12 +1953,12 @@ import Security
                 // generic overview. Both original-window return and focused
                 // group resumption still require their own two physical reads.
                 let roundTrip = exposed && yielded != nil && returned != nil
-                report["appExpose"] = roundTrip ? (subtypeConfirmed ? "PASS" : "UNKNOWN") : "FAIL"
+                report["appExpose"] = !issued ? "BLOCKED" : (roundTrip ? (subtypeConfirmed ? "PASS" : "UNKNOWN") : "FAIL")
                 record("appExpose", ["inputIssued": issued, "nativeOverviewObserved": exposed, "realWindowsReturned": yielded != nil,
-                    "reason": !exposed ? "appExposeEntryUnconfirmed" :
+                    "reason": !issued ? "appExposeShortcutUnavailable" : (!exposed ? "appExposeEntryUnconfirmed" :
                         (!subtypeConfirmed ? "appExposeSubtypeUnconfirmed" :
                             (yielded == nil ? "originalWindowReturnUnconfirmed" :
-                                (returned == nil ? "focusedGroupResumeUnconfirmed" : "nativeAppExposeRoundTripConfirmed"))),
+                                (returned == nil ? "focusedGroupResumeUnconfirmed" : "nativeAppExposeRoundTripConfirmed")))),
                     "appExposeSubtypeConfirmed": subtypeConfirmed,
                     "overviewReading": overviewReading, "dockOverviewTree": overviewTree, "entryObservations": yielded ?? [],
                     "focusedGroupAutomaticallyResumed": returned != nil, "focusedWindow": returned?.window ?? 0,
@@ -2442,7 +2443,10 @@ import Security
         guard let bounds = targetBounds() else { return nil }
         for y in [0.25, 0.5, 0.75, 0.15, 0.85] {
             for x in [0.25, 0.5, 0.75, 0.15, 0.85] {
-                let point = CGPoint(x: bounds.minX + bounds.width * x, y: bounds.minY + bounds.height * y)
+                // Cursor readback uses a representable logical screen point;
+                // a fractional grid candidate must not fail its own exact hover.
+                let point = CGPoint(x: (bounds.minX + bounds.width * x).rounded(),
+                                    y: (bounds.minY + bounds.height * y).rounded())
                 if WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: physicalWindow(at: point)) { return point }
             }
         }
@@ -3312,10 +3316,24 @@ import Security
     }
 
     private static func sendControlArrow(_ code: CGKeyCode) -> Bool {
-        guard let source = CGEventSource(stateID: .privateState),
+        // Use the enabled native shortcut's actual modifiers. Some macOS
+        // configurations reserve Control + Function + arrow; replacing those
+        // flags with Control alone never enters the system action under test.
+        var raw: Unmanaged<CFArray>?
+        guard CopySymbolicHotKeys(&raw) == noErr,
+              let rows = raw?.takeRetainedValue() as? [[String: Any]],
+              let modifiers = rows.compactMap({ row -> UInt32? in
+                  guard row["kHISymbolicHotKeyEnabled"] as? Bool == true,
+                        (row["kHISymbolicHotKeyCode"] as? NSNumber)?.uint16Value == code,
+                        let flags = (row["kHISymbolicHotKeyModifiers"] as? NSNumber)?.uint32Value,
+                        flags & ~UInt32(kEventKeyModifierFnMask) == UInt32(controlKey) else { return nil }
+                  return flags
+              }).first,
+              let source = CGEventSource(stateID: .privateState),
               let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true),
               let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false) else { return false }
-        down.flags = .maskControl; up.flags = .maskControl
+        let flags: CGEventFlags = modifiers & UInt32(kEventKeyModifierFnMask) == 0 ? .maskControl : [.maskControl, .maskSecondaryFn]
+        down.flags = flags; up.flags = flags
         down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
         return true
     }

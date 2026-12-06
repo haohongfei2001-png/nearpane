@@ -241,14 +241,18 @@ private final class OriginalApplicationLookup: OrdinaryApplicationReference {
             identifier: "net.example.nearpane-sidebar-observer", workspace: nil, acceptance: nil))
     }
 
-    @Test func hostNeedsTheCanonicalKernelExecutableAndTheApprovedSigningDigest() {
+    @Test func hostUsesItsActualBundleAndApprovedSigningDigestAtAnyInstallLocation() {
         let app = "/Applications/Nearpane.app", digest = String(repeating: "a", count: 40)
         let exe = app + "/Contents/MacOS/NearpaneHost", id = "com.holdsnow.nearpane.alpha"
-        #expect(StageHostAccess.matches(bundle: id, root: app, executable: exe, expected: digest, actual: digest))
+        for root in [app, "/Applications/Nearpane Beta.app", "/Users/test/Applications/Nearpane.app", "/private/tmp/Nearpane.app"] {
+            #expect(StageHostAccess.matches(bundle: id, root: root, executable: root + "/Contents/MacOS/NearpaneHost", expected: digest, actual: digest))
+        }
         for (bundle, root, binary, hash) in [
             (id, app, app + "/Contents/Helpers/NearpaneOrdinaryWindowController", digest),
             ("net.example.nearpane.hosted-window-switch", app, exe, digest),
-            (id, "/tmp/Nearpane.app", exe, digest), (id, app, exe, String(repeating: "b", count: 40))
+            (id, "/tmp/Nearpane.app", exe, digest), (id, app, exe, String(repeating: "b", count: 40)),
+            (id, "/Applications/Nearpane", "/Applications/Nearpane/Contents/MacOS/NearpaneHost", digest),
+            (id, "Nearpane.app", "Nearpane.app/Contents/MacOS/NearpaneHost", digest)
         ] {
             #expect(!StageHostAccess.matches(bundle: bundle, root: root, executable: binary, expected: digest, actual: hash))
         }

@@ -1962,9 +1962,11 @@ import NearpaneOrdinaryWindowRuntime
             let preparedDirectory = initialDirectory
             initialDirectory = nil
             SpacesWorkerLifecycle.trace("group-choice-make-enter")
-            guard returnedWitnesses[scope]?.returnedMembersAreBound(in: feed) != false else {
-                SpacesWorkerLifecycle.trace("group-choice-returned-binding-rejected"); return nil
-            }
+            // The controller reaches make only after the previous owner returned
+            // every obligation. This explicit choice already rebound the current
+            // windows; its new witness must not depend on the old read-only
+            // witness's appearance or usable-area topology. chooseReturned keeps
+            // those original-identity checks when resuming that old selection.
             var restoreRejection: [String: Any]?
             let restore: @MainActor () -> Bool = { [weak self] in
                 restoreRejection = nil

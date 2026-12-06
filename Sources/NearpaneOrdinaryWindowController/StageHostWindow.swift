@@ -14,14 +14,13 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
 /// This route has no command-line or IPC entrance. A fixture, helper or differently signed
 /// executable cannot use it to issue a Stage command under the installed Host's identity.
 @MainActor package final class StageHostAccess {
-    static let app = "/Applications/Nearpane.app"
-    static let executable = app + "/Contents/MacOS/NearpaneHost"
     private let image: OrdinaryProcessImage
 
     static func matches(bundle: String?, root: String, executable: String, expected: String, actual: String) -> Bool {
-        let installed = bundle == "com.holdsnow.nearpane.alpha" && root == app && executable == Self.executable
-        let candidate = IndependentStagePolicy.candidateRequested && bundle == IndependentStagePolicy.candidateBundleID &&
-            executable == root + "/Contents/MacOS/NearpaneHost"
+        guard root.hasPrefix("/"), URL(fileURLWithPath: root).pathExtension.lowercased() == "app",
+              executable == root + "/Contents/MacOS/NearpaneHost" else { return false }
+        let installed = bundle == "com.holdsnow.nearpane.alpha"
+        let candidate = IndependentStagePolicy.candidateRequested && bundle == IndependentStagePolicy.candidateBundleID
         return (installed || candidate) && expected.count == 40 && expected.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) } && actual == expected
     }
 
@@ -31,7 +30,8 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
 
     package init(expectedCDHash: String) throws {
         let before = try OrdinaryProcessImage.read(getpid()), digest = try Self.signing()
-        guard Self.matches(bundle: Bundle.main.bundleIdentifier, root: Bundle.main.bundleURL.resolvingSymlinksInPath().path,
+        guard Bundle.main.executableURL?.resolvingSymlinksInPath() == before.executable,
+              Self.matches(bundle: Bundle.main.bundleIdentifier, root: Bundle.main.bundleURL.resolvingSymlinksInPath().path,
                   executable: before.executable.path, expected: expectedCDHash, actual: digest),
               try OrdinaryProcessImage.read(getpid()) == before, AXIsProcessTrusted() else { throw StageSwitchError.unavailable }
         self.image = before

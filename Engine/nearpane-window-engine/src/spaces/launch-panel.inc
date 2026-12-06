@@ -89,7 +89,13 @@ static void launchSchedulingExit(NPSpacesMainCall *call,unsigned op,double enque
 
 static BOOL signedInstalledHost(void) {
     char path[PROC_PIDPATHINFO_MAXSIZE]={0};
-    if (proc_pidpath(getpid(),path,sizeof(path))<=0 || strcmp(path,"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost")) return NO;
+    if (proc_pidpath(getpid(),path,sizeof(path))<=0) return NO;
+    NSBundle *bundle=NSBundle.mainBundle;
+    NSString *root=bundle.bundlePath.stringByResolvingSymlinksInPath;
+    NSString *actual=[@(path) stringByResolvingSymlinksInPath];
+    if(![root.pathExtension.lowercaseString isEqual:@"app"] ||
+       ![actual isEqual:[root stringByAppendingPathComponent:@"Contents/MacOS/NearpaneHost"]] ||
+       ![actual isEqual:bundle.executablePath.stringByResolvingSymlinksInPath])return NO;
     SecCodeRef code=NULL;SecRequirementRef req=NULL;
     if (SecCodeCopySelf(kSecCSDefaultFlags,&code)!=errSecSuccess) return NO;
     OSStatus rc=SecRequirementCreateWithString(CFSTR("anchor apple generic and identifier \"com.holdsnow.nearpane.alpha\" and certificate leaf[subject.OU] = \"ZB9D4T66QB\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"),

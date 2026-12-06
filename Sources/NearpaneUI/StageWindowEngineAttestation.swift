@@ -85,7 +85,14 @@ package enum StageWindowEngineAttestation {
         // a new cache, and each worker still validates its actual signed parent.
         // Failed reads are retried; live permissions and displays stay uncached.
         if let processIdentity { return processIdentity }
-        guard measured("bundle-path", { Bundle.main.bundleURL.resolvingSymlinksInPath().path == "/Applications/Nearpane.app" || IndependentStagePolicy.candidateRequested }),
+        let bundle = Bundle.main, root = bundle.bundleURL.resolvingSymlinksInPath()
+        let executable = root.appendingPathComponent("Contents/MacOS/NearpaneHost")
+        guard measured("bundle-path", {
+            root.pathExtension.lowercased() == "app" &&
+                (bundle.bundleIdentifier == "com.holdsnow.nearpane.alpha" || IndependentStagePolicy.candidateRequested) &&
+                bundle.executableURL?.resolvingSymlinksInPath() == executable &&
+                (try? OrdinaryProcessImage.read(getpid()))?.executable == executable
+        }),
               let revision = measured("source-revision", { Bundle.main.object(forInfoDictionaryKey:"NearpaneSourceRevision") as? String }),
               let build = measured("os-build", { systemString("kern.osversion") }),
               let hardware = measured("hardware", { systemString("hw.model") }),

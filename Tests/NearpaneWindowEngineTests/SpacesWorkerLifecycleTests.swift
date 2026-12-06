@@ -115,13 +115,42 @@ struct SpacesWorkerLifecycleTests {
                   worker: .init(pid: prior.worker.pid, birth: prior.worker.birth, executable: worker.isEmpty ? path : worker),
                   diagnostic: prior.diagnostic, installedWorkerSHA256: digest)
         }
-        #expect(Lifecycle.valid(installed(digest: seal), owner: owner, profile: profile))
+        for host in ["/Applications/Nearpane.app/Contents/MacOS/NearpaneHost", prior.host.executable,
+                     "/Users/test/Applications/Nearpane Beta.app/Contents/MacOS/NearpaneHost"] {
+            #expect(Lifecycle.valid(installed(host, digest: seal), owner: owner, profile: profile))
+        }
         #expect(!Lifecycle.valid(installed(digest: seal), owner: owner, profile: profile.deletingLastPathComponent()))
-        #expect(!Lifecycle.valid(installed(prior.host.executable, digest: seal), owner: owner, profile: profile))
+        for host in ["/Applications/Nearpane.app/Contents/Helpers/NearpaneHost",
+                     "/Applications/Nearpane.app/Contents/MacOS/OtherHost", "/Applications/Nearpane/Contents/MacOS/NearpaneHost",
+                     "/Applications/../Nearpane.app/Contents/MacOS/NearpaneHost", "Nearpane.app/Contents/MacOS/NearpaneHost"] {
+            #expect(!Lifecycle.valid(installed(host, digest: seal), owner: owner, profile: profile))
+        }
         #expect(!Lifecycle.valid(installed(worker: prior.worker.executable, digest: seal), owner: owner, profile: profile))
         #expect(!Lifecycle.valid(installed(), owner: owner, profile: profile))
         #expect(!Lifecycle.valid(installed(digest: seal.uppercased()), owner: owner, profile: profile))
         #expect(!Lifecycle.valid(installed(digest: seal, schema: 1), owner: owner, profile: profile))
+    }
+
+    @Test func verifiedColdReturnDoesNotRequireTheFormerAppToRemainInstalled() throws {
+        let profile = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let owner = owner(), prior = record(owner: owner, boot: try #require(Lifecycle.bootID()))
+        let host = profile.appendingPathComponent("Removed Beta.app/Contents/MacOS/NearpaneHost")
+        #expect(!FileManager.default.fileExists(atPath: host.path))
+        let original = Lifecycle.Record(schema: 2, owner: owner, nonce: prior.nonce, bootID: prior.bootID,
+            host: .init(pid: prior.host.pid, birth: prior.host.birth, executable: host.path),
+            worker: .init(pid: prior.worker.pid, birth: prior.worker.birth, executable: Lifecycle.installedWorker(in: profile).path),
+            diagnostic: prior.diagnostic, installedWorkerSHA256: String(repeating: "a", count: 64))
+        let association = Lifecycle.location(owner: owner, profile: profile), log = profile.appendingPathComponent(original.diagnostic)
+        try JSONEncoder().encode(original).write(to: association)
+        #expect(chmod(association.path, 0o600) == 0)
+        #expect(Lifecycle.completed(owner: owner, profile: profile) == nil)
+        try terminal(original).write(to: log)
+        #expect(chmod(log.path, 0o600) == 0)
+        #expect(Lifecycle.completed(owner: owner, profile: profile)?.previousBoot == false)
+        try terminal(original, replacing: ["parentBirth": original.host.birth + 1]).write(to: log)
+        #expect(Lifecycle.completed(owner: owner, profile: profile) == nil)
     }
 
     @Test func coldTerminalCannotDisposeOfTheOriginalOwnersVisibilityMarker() throws {
