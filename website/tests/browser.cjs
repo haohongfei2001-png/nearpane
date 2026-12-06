@@ -89,12 +89,24 @@ async function assertRelease(page, expected) {
       assert(await page.$eval('.main-nav a[href="#notebook"]', el => el.textContent.includes('记事本')));
       await assertRelease(page, manifest);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const panel = await page.$eval('.hero-panel-image', img => ({src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth === 555 && img.naturalHeight === 810}));
-      assert.equal(panel.src, 'assets/r2-original-product-panel.webp');
-      assert(panel.loaded, 'The approved original R2 panel must load at its native 555×810 resolution');
-      const panelRatio = await page.$eval('.hero-panel-image', img => img.getBoundingClientRect().height / img.getBoundingClientRect().width);
-      assert(Math.abs(panelRatio - 810/555) < 0.02, 'The original R2 panel aspect ratio must remain intact');
-      assert(await page.$eval('.hero-machine-r2 .mac-surface', el => getComputedStyle(el).display === 'none'), 'The reconstructed substitute must not be displayed alongside the original panel');
+      const heroSpaces = await page.evaluate(() => [...document.querySelectorAll('.space-row')].map(row => ({
+        mode: [...row.querySelector('.space-visual').classList].find(name => name.startsWith('mode-')),
+        selected: row.classList.contains('is-selected'),
+        pressed: row.getAttribute('aria-pressed')
+      })));
+      assert.equal(heroSpaces.length, 4, 'The original R2 hero must retain its four workspace rows');
+      assert.deepEqual(heroSpaces.map(row => row.mode), ['mode-study', 'mode-write', 'mode-design', 'mode-build']);
+      assert.equal(heroSpaces.filter(row => row.selected).length, 1, 'Exactly one original R2 workspace must be selected');
+      assert.equal(await page.$eval('.hero-machine .mac-surface', el => getComputedStyle(el).display !== 'none'), true,
+        'The original live HTML/CSS hero composition must be rendered; no screenshot overlay substitution');
+      assert.equal(await page.$('.hero-panel-image'), null, 'Do not replace the original R2 hero with a flattened screenshot');
+      await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
+      report.screenshots.push(viewport.name + '-hero.png');
+      await page.click('#try-space');
+      assert.equal(await page.$eval('.space-row[data-space="1"]', el => el.classList.contains('is-selected')), true,
+        'The original R2 workspace switching interaction must remain functional');
+      await page.click('.space-row[data-space="0"]');
+      assert.equal(await page.$eval('.space-row[data-space="0"]', el => el.classList.contains('is-selected')), true);
       const localAnchors = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(link => link.getAttribute('href')).filter(href => href.length > 1));
       assert(await page.evaluate(anchors => anchors.every(id => document.getElementById(id.slice(1))), localAnchors), 'All in-page navigation targets must exist');
       const heroImageRequests = [];
