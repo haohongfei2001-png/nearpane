@@ -164,6 +164,8 @@ def main():
     lane = parser.add_mutually_exclusive_group()
     lane.add_argument("--split-lane", choices=("native-split-host", "native-split-cancel"))
     lane.add_argument("--rapid-selection", action="store_true")
+    parser.add_argument("--trace-policy", choices=("production", "diagnostic"), default="production",
+                        help="Mixed-selection tracing; split and rapid lanes retain diagnostic tracing")
     args = parser.parse_args()
     os.umask(0o077)
     out = args.output.resolve()
@@ -215,7 +217,7 @@ def main():
             summary["externalControllerArchiveSHA256"] = digest(archive)
             summary["runtime"] = runtime_checks(out / "runtime", env, archive, app, iterations, revision,
                                                 host_sampling=False, product_scenario=scenario,
-                                                trace_policy="diagnostic" if args.split_lane or args.rapid_selection else "production")
+                                                trace_policy="diagnostic" if args.split_lane or args.rapid_selection else args.trace_policy)
             if args.rapid_selection:
                 runtime = summary["runtime"]
                 children = runtime.get("fixtureCleanup", [])

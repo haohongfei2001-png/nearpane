@@ -30,6 +30,11 @@ on:
         description: 'On mixed-selection only, read the complete Space inventory at ScreenCaptureKit boundaries'
         type: boolean
         default: false
+      mixed_trace_policy:
+        description: 'Mixed-selection tracing: production timings or native failure diagnosis'
+        type: choice
+        options: [production, diagnostic]
+        default: production
       mixed_donor:
         description: 'Optional Release donor for mixed/rapid selection, exact rapid takeover, native split or lifecycle replay: runID@40-character SHA'
         type: string
@@ -441,6 +446,7 @@ jobs:
       NEARPANE_R4_FEEDBACK_FRAMES: ${{ inputs.native_lane == 'mixed-selection-timing' && '0' || '1' }}
       NEARPANE_R4_FEEDBACK_SPACE_DIAGNOSTICS: ${{ inputs.capture_space_reads && '1' || '0' }}
       NEARPANE_RUN_ID: mixed-${{ github.run_id }}-${{ github.run_attempt }}
+      MIXED_TRACE_POLICY: ${{ inputs.mixed_trace_policy || 'production' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -453,13 +459,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MIXED_DONOR: ${{ inputs.mixed_donor }}
-        run: python3 -B scripts/acceptance/independent-stage/mixed_donor.py "$RUNNER_TEMP/mixed-selection" "$MIXED_DONOR"
+        run: python3 -B scripts/acceptance/independent-stage/mixed_donor.py "$RUNNER_TEMP/mixed-selection" "$MIXED_DONOR" --trace-policy "$MIXED_TRACE_POLICY"
       - name: Measure the real merged group and its two members
         if: ${{ !inputs.mixed_donor }}
         run: |
           python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/mixed-selection" --scope runtime \
             --product-host "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
-            --product-scenario mixedSelection --iterations 3 --no-host-sampling --trace-policy production
+            --product-scenario mixedSelection --iterations 3 --no-host-sampling --trace-policy "$MIXED_TRACE_POLICY"
       - name: Preserve selection, return and original failure evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
