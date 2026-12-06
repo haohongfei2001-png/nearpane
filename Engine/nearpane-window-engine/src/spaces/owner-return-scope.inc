@@ -104,6 +104,25 @@ static BOOL ownerScopeMatches(NPOriginalOwnerScope *scope,AXUIElementRef app,AXU
         if((NSUInteger)count!=scope->spaces.count)return NO;
         for(int i=0;i<count;i++)if(inventory[i]!=[scope->spaces[(NSUInteger)i] unsignedLongLongValue])return NO;
     }
+    if(hidden){
+        // This intermediate observation can only undo this worker's own hide.
+        // The global CG/AppKit description union may be incomplete during that
+        // transition. Keep the retained AX originals and parked peer's exact
+        // membership; the complete owner census below still precedes the hide
+        // and follows the unhide, before any window move or minimization clear.
+        if(moved)return NO;
+        if(!scope->peer)return YES;
+        uint64_t forward[NP_STAGE_SURFACE_SPACES],reverse[8192];
+        if(np_stage_membership(scope->connection,scope->peer,forward,NP_STAGE_SURFACE_SPACES)!=1||
+           forward[0]!=scope->parking)return NO;
+        int peers=np_stage_occupants(scope->connection,scope->parking,reverse,8192),matches=0;
+        if(peers<0)return NO;
+        for(int i=0;i<peers;i++){
+            if(reverse[i]==scope->source)return NO;
+            if(reverse[i]==scope->peer)matches++;
+        }
+        return matches==1;
+    }
     NSDictionary *current=ownerScopeCapture(scope,moved);
     if(!current)return NO;
     return [scope->baseline isEqual:current] || ownerScopeRejected(scope->source,"changed-nontarget-footprint",0);

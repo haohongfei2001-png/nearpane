@@ -3411,6 +3411,8 @@ fn original_handoff_requires_the_measured_external_receiver_before_clearing_mini
         *state.sys.owner_return_reads.borrow_mut()=reads.into();
         let mut r=request(1,HIDE_MINIMIZED,2);
         r.epoch=1; r.timeout_ms=3000;
+        let original_moves=state.sys.moved.len();
+        let original_spaces=state.sys.next;
         let result=state.run(&r,&guard);
         assert_eq!(state.sys.owner_hides.get(),hides);
         assert_eq!(state.sys.owner_unhides.get(),unhides);
@@ -3420,6 +3422,11 @@ fn original_handoff_requires_the_measured_external_receiver_before_clearing_mini
         if retired {
             assert_eq!(result.minimization_handoff,Some(MinimizedHandoffEndpoint::finder_desktop(800,1200)));
             assert!(result.native_id!=10&&!state.owes_owner_visibility());
+        } else {
+            // Observing our own hide is only enough to undo it. A failed full
+            // return/receiver proof still cannot create a slot or move a window.
+            assert_eq!(state.sys.moved.len(),original_moves);
+            assert_eq!(state.sys.next,original_spaces);
         }
     }
 }
