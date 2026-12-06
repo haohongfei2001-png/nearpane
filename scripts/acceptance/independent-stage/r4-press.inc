@@ -943,9 +943,8 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                     if(framed && r4SameFrame(axFrame,frame)) {
                         report[@"panelFrame"]=r4Frame(frame);
                         NSMutableDictionary *tree=[NSMutableDictionary dictionary];
-                        NSSet<NSString *> *expected=selectedIdentifier?[NSSet setWithObject:selectedIdentifier]:identifiers;
                         NSMutableArray *offscreen=[NSMutableArray array];
-                        NSArray *buttons=r4Buttons(panel,host,expected,frame,deadline,tree,offscreen);report[@"tree"]=tree;
+                        NSArray *buttons=r4Buttons(panel,host,identifiers,frame,deadline,tree,offscreen);report[@"tree"]=tree;
                         if(buttons)buttons=[buttons arrayByAddingObjectsFromArray:offscreen];
                         NSMutableArray *groups=[NSMutableArray array];
                         for(NSDictionary *button in buttons) {
@@ -954,9 +953,11 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                         }
                         if(groups.count==1)selected=groups.firstObject;
                         else if(groups.count==0 && buttons.count==1)selected=buttons.firstObject;
-                        if(selected && !selectedIdentifier) {
-                            // Pin the first completely discovered semantic target;
-                            // another allowed presentation is not a retry target.
+                        if(selected) {
+                            // The immutable request names the same original choice's
+                            // allowed presentations. A window can become a held card
+                            // before any press; bind the actual complete discovery,
+                            // then recheck this exact element/identifier before pressing.
                             selectedIdentifier=[selected[@"identifier"] copy];
                             report[@"selectedIdentifier"]=selectedIdentifier;
                         }
@@ -998,7 +999,7 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                     selected=nil;
                     // SwiftUI can discard the discovered card before its scroll
                     // preparation read. No AXPress has been sent. Reacquire the
-                    // same pinned identifier through the complete loop below;
+                    // same request's target through the complete loop below;
                     // keep its original parent, input checks and deadline.
                     BOOL rediscoverControl=[report[@"issued"] isEqual:@NO] &&
                         [step[@"reason"] isEqual:@"scrollTargetChanged"] &&
@@ -1011,7 +1012,7 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                        ![step[@"rediscoverForWheel"] isEqual:@YES] && !rediscoverControl) {
                         report[@"reason"]=step[@"reason"] ?: @"scrollUnconfirmed";break;
                     }
-                    // Re-enumerate the exact pinned semantic target. No retained
+                    // Re-enumerate the original request's allowed target. No retained
                     // offscreen element can reach the single press below.
                     pump(.06);continue;
                 }
@@ -1086,7 +1087,7 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                     if(!validButton || !sameParent) {
                         // A pre-press attribute read can be incomplete or refer to
                         // an invalid AX object. No action has been sent: rediscover
-                        // the exact identifier/panel within the original budget.
+                        // the original request's target/panel within the original budget.
                         // Never retry an attempted AXPress or changed parent/context.
                         int roleError=[last[@"roleRead"] intValue],idError=[last[@"identifierRead"] intValue];
                         BOOL transientRead=(roleError==kAXErrorInvalidUIElement || roleError==kAXErrorCannotComplete ||

@@ -1778,9 +1778,38 @@ import Security
             record("groupSplit", ["entry": "IndependentStageGroupEditing.enqueue: production context-menu handler and navigation queue",
                 "member": detached.id.uuidString, "observations": split, "pointerGestureClaimed": false])
             guard let firstGroup = groupIDs[targets[0].window.number] else { throw Failure(reason: "splitFirstGroupMissing") }
-            try await selectR4(0, group: firstGroup, visible: [targets[0].window.number], phase: "returnAfterSplit")
+            let observesIdleResources = productScenario == .mixedSelection && cohort == nil &&
+                ProcessInfo.processInfo.environment["NEARPANE_R4_OBSERVED_IDLE"] == "1"
+            try await selectR4(0, group: firstGroup, visible: [targets[0].window.number], phase: "returnAfterSplit",
+                               requireSettlement: observesIdleResources)
             report["groupMergeSplit"] = "PASS"
             if productScenario == .mixedSelection {
+                if observesIdleResources {
+                    // The final selection above has settled. Keep the normal Host
+                    // observers and fixture apps alive while the external runner
+                    // takes 61 kernel-only samples; this is observed, not pure idle.
+                    let navigation = NativeSidebarNavigation.shared
+                    let selection = navigation.generation, epoch = navigation.ownershipEpoch
+                    let userRequest = navigation.lastAcceptedUserRequest
+                    let inputs = actualInputs, started = ProcessInfo.processInfo.systemUptime
+                    var idle: [String: Any] = ["status": "READY", "nonce": config.nonce.uuidString.lowercased(),
+                        "hostPID": getpid(), "hostBirth": hostImage.launch,
+                        "selection": selection.uuidString, "ownershipEpoch": epoch.uuidString,
+                        "actualR4Inputs": inputs, "startedUptime": started, "reservedSeconds": 65,
+                        "pureIdle": false, "qualificationGranted": false]
+                    let data = try JSONSerialization.data(withJSONObject: idle, options: [.prettyPrinted, .sortedKeys])
+                    try data.write(to: output.appendingPathComponent("resource-idle-ready.json"), options: .atomic)
+                    // Five seconds only accommodate the external sampler's start
+                    // and completion; its measured interval remains at least 60s.
+                    try await Task.sleep(for: .seconds(65))
+                    idle["endedUptime"] = ProcessInfo.processInfo.systemUptime
+                    idle["sameAcceptedInput"] = navigation.lastAcceptedUserRequest == userRequest && actualInputs == inputs
+                    idle["endingSelection"] = navigation.generation.uuidString
+                    idle["endingOwnershipEpoch"] = navigation.ownershipEpoch.uuidString
+                    idle["status"] = "INTERVAL_COMPLETE"
+                    report["observedIdle"] = idle
+                    record("observedIdle", idle)
+                }
                 mixedReturned = true
                 report["status"] = "MIXED_SELECTION_PENDING_RETURN"
                 report["reason"] = "measuredRealPairAndSingletonAwaitingReturn"
@@ -2498,13 +2527,34 @@ import Security
             guard bounds.contains(point), !frame.contains(point) else { continue }
             if WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: physicalWindow(at: point)) { return point }
         }
+        // The workbench can cover that whole side margin while leaving a narrow
+        // gap at the display edge. Its middle is still a candidate only: the
+        // same physical-window and AX proof must confirm actual blank desktop.
+        for x in [bounds.minX + 2, bounds.maxX - 2] {
+            for fraction in [0.25, 0.5, 0.75] {
+                let point = CGPoint(x: x.rounded(), y: (bounds.minY + bounds.height * fraction).rounded())
+                guard bounds.contains(point), !frame.contains(point) else { continue }
+                if WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: physicalWindow(at: point)) { return point }
+            }
+        }
         return nil
     }
 
     private static func exerciseDesktopReveal(_ targets: [Target], nonce: UUID, feed: CurrentDesktopWindows,
                                               panels: DisplayPanels, helper: String?, output: URL,
                                               cohort: SignedStageProductCohort?) async -> [String: Any] {
-        guard let active = targets.first, let helper, let point = blankDesktopPoint(beside: active.frame), currentDesktop()?.id == active.home else {
+        guard let active = targets.first else {
+            return ["status": "BLOCKED", "reason": "nativeDesktopOriginalWindowUnavailable", "inputIssued": false]
+        }
+        guard let helper else {
+            return ["status": "BLOCKED", "reason": "nativeDesktopHelperUnavailable", "inputIssued": false]
+        }
+        let desktop = currentDesktop()
+        guard desktop?.id == active.home else {
+            return ["status": "BLOCKED", "reason": "nativeDesktopHomeUnavailable", "inputIssued": false,
+                "expectedHome": active.home, "observedHome": desktop?.id as Any? ?? NSNull()]
+        }
+        guard let point = blankDesktopPoint(beside: active.frame) else {
             return ["status": "BLOCKED", "reason": "nativeBlankDesktopClickUnavailable", "inputIssued": false]
         }
         let activePoint = CGPoint(x: active.frame.midX, y: active.frame.midY)

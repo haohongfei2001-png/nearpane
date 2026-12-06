@@ -9,10 +9,75 @@ import unittest
 from unittest.mock import patch
 
 from run import (sampled_owner_surfaces, stable_owner_scope, yellow_run_returned, original_dock_observed, parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
-                 observe_directory_task, runtime_checks, selection_preparation_start)
+                 observe_directory_task, runtime_checks, selection_preparation_start, footprint_sample, summarize_footprint,
+                 finish_observed_idle, idle_spaces_worker)
 
 
 class LifecycleRunnerTests(unittest.TestCase):
+    def test_resource_reader_keeps_legacy_columns_and_binds_actual_pid_birth_parent(self):
+        raw = b"21 20 1700 9 4096 100 200"
+        row = footprint_sample(raw, 21, 1_700_000_009, 20, 0, 100, 100.01)
+        self.assertEqual((row["cpuUserNs"], row["cpuSystemNs"]), (100, 200))
+        self.assertNotIn("reapedChildUserNs", row)
+        expanded = footprint_sample(raw + b" 300 400", 21, 1_700_000_009, 20, 0, 100, 100.01, children=True)
+        self.assertEqual((expanded["reapedChildUserNs"], expanded["reapedChildSystemNs"]), (300, 400))
+        for values in ((raw, 22, 1_700_000_009, 20), (raw, 21, 1_700_000_010, 20),
+                       (raw, 21, 1_700_000_009, 19), (raw + b" 300 400", 21, 1_700_000_009, 20)):
+            with self.assertRaises(ValueError):
+                footprint_sample(*values, 0, 100, 100.01)
+
+    def test_resource_interval_uses_cumulative_nanoseconds_without_capping_multicore_cpu(self):
+        rows = [footprint_sample(f"21 20 1700 9 {4096+i} {i*2_000_000_000} {i*500_000_000} {i*250_000_000} 0".encode(),
+                                 21, 1_700_000_009, 20, i, 100+i, 100.125+i, children=True) for i in range(61)]
+        result = summarize_footprint(rows)
+        self.assertEqual((result["elapsedSeconds"], result["cpuTotalDeltaNs"], result["oneCoreCPUPercent"]),
+                         (60, 150_000_000_000, 250))
+        self.assertEqual((result["reapedChildOneCoreCPUPercent"], result["peakPhysicalFootprint"]), (25, 4156))
+        for changed in (rows[:-1], rows[:-1] + [dict(rows[-1], readEnd=159.99)],
+                        rows[:-1] + [dict(rows[-1], reapedChildUserNs=0)]):
+            with self.assertRaises(ValueError):
+                summarize_footprint(changed)
+
+    def test_resource_interval_requires_the_original_host_completion_without_changing_product_result(self):
+        ready = dict(nonce="original", hostPID=21, hostBirth=99, selection="selection", ownershipEpoch="epoch",
+                     actualR4Inputs=15, startedUptime=100)
+        sampled = dict(status="SAMPLES_RECORDED", ready=ready, firstReadStart=100.1, lastReadEnd=160.2)
+        interval = dict(ready, status="INTERVAL_COMPLETE", sameAcceptedInput=True, endedUptime=165)
+        product = dict(status="MIXED_SELECTION_HOST_RETURNED", nonce="original", hostPID=21, hostBirth=99,
+                       observedIdle=interval)
+        self.assertEqual(finish_observed_idle(sampled, product)["status"], "OBSERVED")
+        for changed in (dict(interval, sameAcceptedInput=False), dict(interval, endedUptime=159), dict(interval, hostBirth=100)):
+            self.assertEqual(finish_observed_idle(sampled, dict(product, observedIdle=changed))["status"], "INCOMPLETE")
+        self.assertEqual((product["status"], sampled["status"]), ("MIXED_SELECTION_HOST_RETURNED", "SAMPLES_RECORDED"))
+
+    def test_resource_worker_comes_only_from_the_current_wal_and_same_host(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); support = root / "profile/Nearpane"; support.mkdir(parents=True)
+            owner = dict(backend="spaces", generation="12345678-1234-1234-1234-123456789012")
+            (support / "stage-visibility-v1.json").write_text(json.dumps(dict(owner=owner)))
+            path = support / ("spaces-lifecycle-" + owner["generation"] + ".json")
+            record = dict(owner=owner, host=dict(pid=21, birth=99, executable=str(root / "Host")),
+                          worker=dict(pid=22, birth=100))
+            path.write_text(json.dumps(record))
+            worker, omission = idle_spaces_worker(root, root / "Host", dict(hostPID=21, hostBirth=99))
+            self.assertEqual((worker["pid"], worker["birth"], worker["parentPID"], omission), (22, 100, 21, None))
+            self.assertIsNone(idle_spaces_worker(root, root / "Host", dict(hostPID=21, hostBirth=101))[0])
+
+    def test_resource_opt_in_rejects_diagnostic_capture_before_starting_native_tools(self):
+        env = dict(NEARPANE_R4_OBSERVED_IDLE="1")
+        with tempfile.TemporaryDirectory() as directory, patch("run.build") as build:
+            for values, policy in ((env, "diagnostic"), (dict(env, NEARPANE_R4_FEEDBACK_FRAMES="1"), "production")):
+                with self.assertRaisesRegex(ValueError, "observed idle"):
+                    runtime_checks(Path(directory) / "runtime", values, Path(directory) / "engine.a", "host", 3, "source",
+                                   product_scenario="mixedSelection", trace_policy=policy, host_sampling=False)
+            build.assert_not_called()
+            build.side_effect = ValueError("stop at original fixture setup")
+            custom = dict(env, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="xcode-27", GITHUB_REPOSITORY="runner/checkout")
+            result = runtime_checks(Path(directory) / "permitted", custom, Path(directory) / "engine.a", "host", 3, "source",
+                                    product_scenario="mixedSelection", trace_policy="production", host_sampling=False)
+            self.assertEqual(result["phase"], "runtimeToolsBuild")
+            build.assert_called_once()
+
     def test_owner_surface_report_keeps_a_cg_only_surface_unknown(self):
         def sample(pid, birth, doc):
             cg = dict(complete=True, openingCount=44, describedCount=44, closingCount=44,
@@ -554,6 +619,7 @@ class LifecycleRunnerTests(unittest.TestCase):
                 return {"status": "PASS"}
             self.assertEqual(name, "product")
             product_sampling.append(kwargs["sample_host"])
+            self.assertIsNone(kwargs["idle_resources"])
             return execute(command, out, name, env, *args, **kwargs)
 
         with tempfile.TemporaryDirectory() as directory:

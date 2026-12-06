@@ -177,43 +177,20 @@ struct SidebarVisualV2RenderTests {
         let content = try #require(panel.contentView)
         let rail = try #require(nativeViews(in: content).compactMap { $0 as? NSHostingView<FoldedSurfaceButton> }.first)
         #expect(!rail.isHidden && rail.window === panel && rail.bounds.size == CGSize(width: 44, height: 44))
-        // Inspect the original production root with this suite's existing local
-        // assistive-technology environment. The real controller keeps the OS
-        // environment; restoring it below uses its own native mouse route.
+        // Mount the same production root in this suite's local assistive
+        // environment. Its original open closure still restores the existing
+        // controller and business instances; this tests the native AX action.
         let (semanticPanel, _) = try await mounted(rail.rootView, size: rail.bounds.size, publishAccessibility: true)
         defer { semanticPanel.close() }
         let identifier = "nearpane-open-panel-" + BuiltinCatalog.memo
         let nodes = try await accessibility(in: semanticPanel, requiring: [identifier])
         let restore = try #require(nodes.first { $0.accessibilityIdentifier() == identifier })
         #expect(restore.accessibilityFrame().size == CGSize(width: 32, height: 32))
-        semanticPanel.close()
-        let point = rail.convert(CGPoint(x: rail.bounds.midX, y: rail.bounds.midY), to: nil)
-        try #require(content.hitTest(content.convert(point, from: nil)) != nil)
-        let eventNumber = 731
-        func mouse(_ type: NSEvent.EventType) throws -> NSEvent {
-            try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
-                context: nil, eventNumber: eventNumber, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
-        }
-        // Use the application's real event route, including its currentEvent.
-        // Calling NSWindow.sendEvent directly leaves the down outside that
-        // route while AppKit/SwiftUI tracking reads the application event queue.
-        // Both events remain local to this original panel; tracking can consume
-        // the queued up, otherwise the application dispatches that same up below.
-        let down = try mouse(.leftMouseDown)
-        let up = try mouse(.leftMouseUp)
-        NSApp.postEvent(up, atStart: true)
-        NSApp.postEvent(down, atStart: true)
-        let queuedDown = try #require(NSApp.nextEvent(matching: .leftMouseDown,
-            until: .distantPast, inMode: .default, dequeue: true))
-        try #require(queuedDown.windowNumber == panel.windowNumber && queuedDown.eventNumber == eventNumber)
-        NSApp.sendEvent(queuedDown)
-        if let pending = NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: false),
-           pending.windowNumber == panel.windowNumber, pending.eventNumber == eventNumber,
-           let delivered = NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true) {
-            NSApp.sendEvent(delivered)
-        }
+        // Physical pointer behavior belongs to the native UI acceptance, not
+        // a nested NSApplication event loop inside the Swift Testing process.
+        #expect(restore.accessibilityPerformPress())
         await Task.yield()
+        semanticPanel.close()
         #expect(!host.sidebarMinimized && panel.isVisible && controller.window === panel)
         #expect(panel.frame.size == originalSize)
         #expect(mountedContent.allSatisfy { $0.superview === panel.contentView })

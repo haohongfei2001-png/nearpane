@@ -177,7 +177,157 @@ def observe_capture_markers(reader, partial, report):
     return partial
 
 
-def execute(command, out, name, env, timeout=900, reap_children=(), sample_host=None, feedback_observer=None):
+def footprint_sample(raw, pid, birth, parent, index, started, ended, children=False):
+    fields = raw.split()
+    if len(fields) != (9 if children else 7) or not all(value.isdigit() for value in fields):
+        raise ValueError("unexpected kernel footprint columns")
+    actual_pid, actual_parent, seconds, micros, footprint, user, system = map(int, fields[:7])
+    if (actual_pid != pid or actual_parent != parent or micros >= 1_000_000
+            or seconds * 1_000_000 + micros != birth or footprint <= 0
+            or not number(started) or not number(ended) or ended < started):
+        raise ValueError("kernel resource sample changed original Host identity or interval")
+    row = dict(index=index, readStart=started, readEnd=ended, pid=actual_pid, parentPID=actual_parent,
+               birthSec=seconds, birthUsec=micros, physicalFootprint=footprint, cpuUserNs=user, cpuSystemNs=system)
+    if children:
+        row.update(reapedChildUserNs=int(fields[7]), reapedChildSystemNs=int(fields[8]))
+    return row
+
+
+def summarize_footprint(rows):
+    if len(rows) != 61 or [row["index"] for row in rows] != list(range(61)):
+        raise ValueError("observed-idle requires all 61 original samples")
+    for before, after in zip(rows, rows[1:]):
+        cpu_keys = ("cpuUserNs", "cpuSystemNs", "reapedChildUserNs", "reapedChildSystemNs") if "reapedChildUserNs" in before else ("cpuUserNs", "cpuSystemNs")
+        if (after["readStart"] <= before["readEnd"]
+                or any(after.get(key, -1) < before[key] for key in cpu_keys)
+                or any(before[key] != after[key] for key in ("pid", "parentPID", "birthSec", "birthUsec"))):
+            raise ValueError("resource counters, sample order or Host generation changed")
+    elapsed = rows[-1]["readEnd"] - rows[0]["readEnd"]
+    if elapsed < 60:
+        raise ValueError("resource interval shorter than 60 seconds")
+    user = rows[-1]["cpuUserNs"] - rows[0]["cpuUserNs"]
+    system = rows[-1]["cpuSystemNs"] - rows[0]["cpuSystemNs"]
+    result = dict(samples=len(rows), elapsedSeconds=elapsed, cpuUserDeltaNs=user, cpuSystemDeltaNs=system,
+                cpuTotalDeltaNs=user + system, oneCoreCPUPercent=100 * (user + system) / (elapsed * 1_000_000_000),
+                firstReadStart=rows[0]["readStart"], lastReadEnd=rows[-1]["readEnd"],
+                openingPhysicalFootprint=rows[0]["physicalFootprint"], closingPhysicalFootprint=rows[-1]["physicalFootprint"],
+                minimumPhysicalFootprint=min(row["physicalFootprint"] for row in rows),
+                peakPhysicalFootprint=max(row["physicalFootprint"] for row in rows))
+    if "reapedChildUserNs" in rows[0]:
+        child_user = rows[-1]["reapedChildUserNs"] - rows[0]["reapedChildUserNs"]
+        child_system = rows[-1]["reapedChildSystemNs"] - rows[0]["reapedChildSystemNs"]
+        result.update(reapedChildUserDeltaNs=child_user, reapedChildSystemDeltaNs=child_system,
+                      reapedChildOneCoreCPUPercent=100 * (child_user + child_system) / (elapsed * 1_000_000_000))
+    return result
+
+
+def idle_spaces_worker(folder, executable, ready):
+    """Reuse the current WAL's one immutable worker association; never enumerate other processes."""
+    support = folder / "profile/Nearpane"
+    ledger = json_object(support / "stage-visibility-v1.json") or {}
+    owner = ledger.get("owner") or {}
+    try:
+        generation = str(uuid.UUID(owner["generation"]))
+        path = support / ("spaces-lifecycle-" + generation + ".json")
+        record = json_object(path) or {}
+        host, worker = record.get("host") or {}, record.get("worker") or {}
+        if (not isinstance(host, dict) or not isinstance(worker, dict)
+                or owner.get("backend") != "spaces" or record.get("owner") != owner
+                or host.get("pid") != ready["hostPID"] or host.get("birth") != ready["hostBirth"]
+                or host.get("executable") != str(Path(executable).resolve())
+                or any(type(worker.get(key)) is not int or worker[key] <= 0 for key in ("pid", "birth"))
+                or worker["pid"] == ready["hostPID"]):
+            raise ValueError("current worker association did not match original Host")
+        return dict(role="SpacesWorker", pid=worker["pid"], birth=worker["birth"], parentPID=ready["hostPID"],
+                    lifecycle=str(path.relative_to(folder)), originalLifecycle=record), None
+    except (KeyError, ValueError, TypeError):
+        return None, "current Spaces worker association unavailable; Host-only sampling"
+
+
+def sample_observed_idle(tool, running, executable, folder, nonce, ready):
+    rows, worker_rows = [], []
+    result = dict(status="INCOMPLETE", scope="observed-idle; normal Host observers and fixture processes remain active",
+                  pureIdle=False, qualificationGranted=False, requestedSeconds=60, requestedHz=1,
+                  hostPID=running.pid, ready=ready, raw="host-footprint.log", samplesFile="host-footprint.jsonl",
+                  metricOwner="Host", excludedCosts=["unreapedOtherHelpers", "shortLivedChildMemory", "WindowServer"],
+                  childCPUScope="Cumulative CPU of children reaped during the interval; may include their earlier lifetime CPU and excludes children still live at the end",
+                  wholeApplicationEnergyValidated=False)
+    try:
+        birth, started = ready.get("hostBirth"), ready.get("startedUptime")
+        if (ready.get("status") != "READY" or ready.get("nonce") != nonce or ready.get("hostPID") != running.pid
+                or type(birth) is not int or birth <= 0 or not number(started) or ready.get("reservedSeconds") != 65
+                or ready.get("pureIdle") is not False or ready.get("qualificationGranted") is not False):
+            raise ValueError("original mixed Host did not begin the observed-idle interval")
+        result["hostBirth"] = birth
+        worker, omission = idle_spaces_worker(folder, executable, ready)
+        result["coveredProcesses"] = [dict(role="Host", pid=running.pid, birth=birth, parentPID=os.getpid())]
+        if worker:
+            result["coveredProcesses"].append(worker)
+        else:
+            result["spacesWorkerOmission"] = omission
+        pids = [str(process["pid"]) for process in result["coveredProcesses"]]
+        with (folder / "host-footprint.log").open("xb") as raw, (folder / "host-footprint.stderr.log").open("xb") as errors, \
+                (folder / "host-footprint.jsonl").open("x") as journal:
+            for index in range(61):
+                # Schedule from the first completed read, so the last sample is
+                # at least 60s later without accumulating one subprocess delay per tick.
+                if rows:
+                    time.sleep(max(0, rows[0]["readEnd"] + index - time.monotonic()))
+                if running.poll() is not None or time.monotonic() + 1.5 >= started + 65:
+                    raise ValueError("original Host exited or observed-idle interval ended")
+                began = time.monotonic()
+                read = subprocess.run([str(tool), "--children", *pids], capture_output=True, timeout=1.5)
+                ended = time.monotonic()
+                raw.write(read.stdout); raw.flush()
+                errors.write(read.stderr); errors.flush()
+                if read.returncode != 0:
+                    raise ValueError("kernel footprint reader failed")
+                lines = read.stdout.splitlines()
+                if len(lines) != len(pids):
+                    raise ValueError("kernel reader did not return exactly the original covered processes")
+                row = footprint_sample(lines[0], running.pid, birth, os.getpid(), index, began, ended, children=True)
+                if began < started:
+                    raise ValueError("resource read preceded original Host idle interval")
+                rows.append(row)
+                observation = dict(row)
+                if worker:
+                    worker_row = footprint_sample(lines[1], worker["pid"], worker["birth"], running.pid, index, began, ended, children=True)
+                    worker_rows.append(worker_row)
+                    observation["spacesWorker"] = worker_row
+                journal.write(json.dumps(observation) + "\n"); journal.flush()
+        result.update(summarize_footprint(rows), status="SAMPLES_RECORDED")
+        result["coveredCPUAccountingPercent"] = result["oneCoreCPUPercent"] + result["reapedChildOneCoreCPUPercent"]
+        if worker_rows:
+            result["spacesWorker"] = summarize_footprint(worker_rows)
+            # This exact worker remains a live child at both kernel boundaries,
+            # so its own CPU is not also in the Host's reaped-child counters.
+            result["coveredCPUAccountingPercent"] += result["spacesWorker"]["oneCoreCPUPercent"]
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        result["reason"] = str(error)
+    result["samples"] = len(rows)
+    result["spacesWorkerSamples"] = len(worker_rows)
+    atomic(folder / "resource-idle-summary.json", result)
+    return result
+
+
+def finish_observed_idle(sampled, product):
+    result = dict(sampled or {"status": "NOT_RUN", "reason": "mixedSettlementNotReached"})
+    ready, interval = result.get("ready") or {}, product.get("observedIdle") or {}
+    if result["status"] == "SAMPLES_RECORDED":
+        same = (interval.get("status") == "INTERVAL_COMPLETE" and interval.get("sameAcceptedInput") is True
+                and all(interval.get(key) == ready.get(key) for key in
+                        ("nonce", "hostPID", "hostBirth", "selection", "ownershipEpoch", "actualR4Inputs", "startedUptime"))
+                and product.get("nonce") == ready.get("nonce") and product.get("hostPID") == ready.get("hostPID")
+                and product.get("hostBirth") == ready.get("hostBirth")
+                and number(interval.get("endedUptime")) and interval["endedUptime"] >= result["lastReadEnd"]
+                and result["firstReadStart"] >= ready["startedUptime"])
+        result.update(status="OBSERVED" if same else "INCOMPLETE", hostInterval=interval)
+        if not same:
+            result["reason"] = "original Host or its accepted input changed during sampling"
+    return result
+
+
+def execute(command, out, name, env, timeout=900, reap_children=(), sample_host=None, feedback_observer=None, idle_resources=None):
     with ExitStack() as sampling_files, (out / (name + ".log")).open("x") as stdout, (out / (name + ".stderr.log")).open("x") as stderr:
         samplers, sampler_readers, pending_tasks = {}, {}, {}
         sample_reports = {stem: {"status": "NOT_RUN", "reason": reason, "diagnosticOnly": True}
@@ -186,6 +336,7 @@ def execute(command, out, name, env, timeout=900, reap_children=(), sample_host=
         actual_press = selection_start = None
         log_partial = ""
         late_sample_attempted = False
+        resource_report = None
         trace_reader = sampling_files.enter_context((out / (name + ".stderr.log")).open(errors="replace")) if sample_host is not None else None
 
         def update_capture(stem):
@@ -225,7 +376,7 @@ def execute(command, out, name, env, timeout=900, reap_children=(), sample_host=
                 report.update(status="BLOCKED", reason=type(error).__name__ + ": " + str(error))
 
         try:
-            if reap_children or sample_host is not None or feedback_observer is not None:
+            if reap_children or sample_host is not None or feedback_observer is not None or idle_resources is not None:
                 # The lifecycle Host must observe a positively exited fixture
                 # generation. Reap only these direct children so a zombie cannot
                 # masquerade as a still-live AX owner while the Host is running.
@@ -237,6 +388,11 @@ def execute(command, out, name, env, timeout=900, reap_children=(), sample_host=
                     while running.poll() is None and time.monotonic() < deadline:
                         for child in reap_children:
                             child.poll()
+                        if idle_resources is not None and resource_report is None:
+                            tool, folder, nonce = idle_resources
+                            ready = json_object(folder / "resource-idle-ready.json")
+                            if ready is not None:
+                                resource_report = sample_observed_idle(tool, running, command[0], folder, nonce, ready)
                         if sample_host is not None:
                             if actual_press is None:
                                 actual_press = confirmed_r4_press(sample_host, running.pid, request_observed)
@@ -334,6 +490,8 @@ def execute(command, out, name, env, timeout=900, reap_children=(), sample_host=
                     sample_reports["host-selection-preparation-main-thread"].update(actual_press)
                 for stem, sample_report in sample_reports.items():
                     atomic(sample_host / (stem + "-sample.json"), sample_report)
+    if idle_resources is not None:
+        report["observedIdleResources"] = resource_report
     report.update(log=name + ".log", stderr=name + ".stderr.log")
     atomic(out / (name + ".json"), report)
     print(name, report["status"], flush=True)
@@ -899,6 +1057,11 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
         raise ValueError("unknownTracePolicy")
+    observed_idle = env.get("NEARPANE_R4_OBSERVED_IDLE") == "1"
+    if observed_idle and (product_scenario != "mixedSelection" or trace_policy != "production" or host_sampling
+            or not host or operator_workspace is not None or yellow_focus
+            or env.get("NEARPANE_R4_FEEDBACK_FRAMES") == "1" or env.get("NEARPANE_R4_FEEDBACK_SPACE_DIAGNOSTICS") == "1"):
+        raise ValueError("observed idle requires the production mixed run without sampling or feedback capture")
     out.mkdir()
     env = dict(env)
     for name in TRACE_VARIABLES:
@@ -1176,15 +1339,29 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 executable = frozen_product.verify(host) if frozen_product is not None else candidate_copy(host, product_dir, revision)
                 product_env = dict(env, NEARPANE_SPACES_CANDIDATE_PIDS=",".join(str(p.pid) for _, p in children))
                 feedback_observer = feedback_capture.prepare(product_dir, product_env)
+                idle_resources = None
+                if observed_idle:
+                    tool = product_dir / "footprint"
+                    built = execute(["xcrun", "clang", "-O2", HERE.parent / "native-spaces/footprint.c", "-o", tool],
+                                    product_dir, "build-footprint", product_env, 30)
+                    if built.get("status") != "PASS":
+                        raise RuntimeError("existing kernel footprint reader could not be built")
+                    idle_resources = (tool, product_dir, nonce)
                 if operator_workspace is not None:
                     operator_workspace.before_host(engine, executable)
                 product_launch_attempted = True
                 product_process = execute([executable, "--independent-spaces-candidate", "--independent-stage-acceptance",
-                                           product_dir / "config.json"], out, "product", product_env, 240 + iterations * 20,
-                                          sample_host=product_dir if host_sampling else None, feedback_observer=feedback_observer)
+                                           product_dir / "config.json"], out, "product", product_env, 240 + iterations * 20 + (70 if observed_idle else 0),
+                                          sample_host=product_dir if host_sampling else None, feedback_observer=feedback_observer,
+                                          idle_resources=idle_resources)
                 receipt = product_dir / "product-result.json"
                 product = json.loads(receipt.read_text()) if receipt.exists() else {
                     "status": "UNKNOWN", "reason": "productTerminalReceiptMissing", "process": product_process, "cleanup": False}
+                if observed_idle:
+                    resources = finish_observed_idle(product_process.get("observedIdleResources"), product)
+                    resources["sourceRevision"] = revision
+                    product["observedIdleResources"] = resources
+                    atomic(product_dir / "resource-idle-summary.json", resources)
                 timing = summarize_selection_timing(product, read_navigation_trace(out / "product.stderr.log"), feedback_capture.read(product_dir))
                 atomic(product_dir / "selection-timing.json", timing)
                 product["selectionTiming"] = timing
@@ -1526,6 +1703,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     and product.get("independentHomeAfterHost", {}).get("status") == "INDEPENDENT_READBACK_PASS")
         result.update(engine="NOT_RUN", R4ProductPath="MIXED_SELECTION_COMPLETE" if verified else "INCOMPLETE",
                       overall="INCOMPLETE", qualificationGranted=False)
+        if observed_idle:
+            result["observedIdleResources"] = (product or {}).get("observedIdleResources", {
+                "status": "NOT_RUN", "reason": "mixedSettlementNotReached", "pureIdle": False, "qualificationGranted": False})
         atomic(out / "mixed-selection-timing.json", {"status": result["R4ProductPath"], "qualificationGranted": False,
                "allFixtureAndDesktopCleanupConfirmed": bool(all_returned), "observation": (product or {}).get("mixedTiming"),
                "originalHomeAfterHost": (product or {}).get("independentHomeAfterHost")})
@@ -1810,6 +1990,8 @@ def main():
             runtime_failed |= runtime.get("R4ProductPath") != "NATURAL_SIBLING_OBSERVED"
         elif a.product_scenario == "mixedSelection":
             runtime_failed |= runtime.get("R4ProductPath") != "MIXED_SELECTION_COMPLETE"
+            if env.get("NEARPANE_R4_OBSERVED_IDLE") == "1":
+                runtime_failed |= runtime.get("observedIdleResources", {}).get("status") != "OBSERVED"
         elif a.product_scenario == "rapidSelection":
             children = runtime.get("fixtureCleanup", [])
             runtime_failed |= (runtime.get("R4ProductPath") != "RAPID_SELECTION_COMPLETE"

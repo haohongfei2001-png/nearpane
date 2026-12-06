@@ -756,7 +756,7 @@ jobs:
           python3 -B lifecycle_measurement.py "$RUNNER_TEMP/independent-runtime/summary.json"
       - name: Confirm native return before independent mixed selections
         id: native_cleanup
-        if: ${{ !cancelled() && matrix.lane == 'product-lifecycle' && !inputs.mixed_donor && steps.candidate.outcome == 'success' && (steps.product_runtime.outcome == 'success' || (steps.product_runtime.outcome == 'failure' && steps.product_runtime.outputs.completed_with_failure == 'true')) }}
+        if: ${{ !cancelled() && (matrix.lane == 'product-lifecycle' || (matrix.lane == 'full' && github.event_name == 'push' && contains(github.event.head_commit.message, '[measure-production]'))) && !inputs.mixed_donor && steps.candidate.outcome == 'success' && (steps.product_runtime.outcome == 'success' || (steps.product_runtime.outcome == 'failure' && steps.product_runtime.outputs.completed_with_failure == 'true')) }}
         working-directory: scripts/acceptance/independent-stage
         run: |
           python3 -B - <<'PY'
@@ -771,9 +771,13 @@ jobs:
               raise SystemExit('Original windows, workers or desktop were not positively returned')
           PY
       - name: Measure mixed selections on the same Release after verified native cleanup
-        if: ${{ !cancelled() && matrix.lane == 'product-lifecycle' && !inputs.mixed_donor && steps.candidate.outcome == 'success' && steps.native_cleanup.outcome == 'success' }}
+        if: ${{ !cancelled() && (matrix.lane == 'product-lifecycle' || (matrix.lane == 'full' && github.event_name == 'push' && contains(github.event.head_commit.message, '[measure-production]'))) && !inputs.mixed_donor && steps.candidate.outcome == 'success' && steps.native_cleanup.outcome == 'success' }}
+        # Supplemental failures stay visible; the original product receipts are
+        # retained separately and are never replaced by this measurement.
         env:
-          NEARPANE_R4_FEEDBACK_FRAMES: "1"
+          NEARPANE_R4_FEEDBACK_FRAMES: ${{ matrix.lane == 'full' && '0' || '1' }}
+          NEARPANE_R4_FEEDBACK_SPACE_DIAGNOSTICS: "0"
+          NEARPANE_R4_OBSERVED_IDLE: ${{ matrix.lane == 'full' && '1' || '0' }}
           MEASURED_APP: ${{ steps.candidate.outputs.app }}
         run: |
           python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/lifecycle-mixed" --scope runtime \

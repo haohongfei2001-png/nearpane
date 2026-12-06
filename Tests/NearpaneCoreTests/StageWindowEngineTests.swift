@@ -3639,6 +3639,12 @@ import Testing
         fixture.beforeRead = { [unowned fixture] in
             guard placements().count == 1 else { return }
             postReads += 1
+            // A throwing writer has no completed PLACE confirmation scope or
+            // after-image. Its recovery read must not inject another failure.
+            if change == "partialWriter" {
+                #expect((try? readJournal(profile))?.pending?.entries.last?.after == nil)
+                return
+            }
             guard postReads == (continuing ? 1 : 2) else { return }
             #expect(fixture.metadataActive.first?.purpose == (continuing ? .witness : .placementConfirmation))
             #expect(((try? readJournal(profile))?.pending?.entries.last?.after != nil) == continuing)
