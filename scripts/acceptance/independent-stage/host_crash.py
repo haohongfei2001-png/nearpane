@@ -180,13 +180,55 @@ def profile_identity(profile):
     return {"path": str(path.resolve()), "device": stamp.st_dev, "inode": stamp.st_ino}
 
 
-def completed_profile(config, product, executable):
+def unstarted_restart_return(config, product, request):
+    """A failed, unissued restart input may still have returned all original windows."""
+    try:
+        returned = product["shutdownReturnReadback"]
+        pair = returned["observations"]
+        originals = request["windows"]
+        expected = {(row["pid"], row["number"]): row for row in originals}
+        if (product.get("purpose") != "restartLifecycle" or product.get("nonce") != config["nonce"]
+                or request.get("nonce") != config["nonce"] or request.get("mode") != "home"
+                or product.get("qualificationGranted") is not False
+                or not profile_matches(product.get("profile"), config["profile"])
+                or type(product.get("hostPID")) is not int or product["hostPID"] <= 1
+                or type(product.get("hostBirth")) is not int or product["hostBirth"] <= 0
+                or type(product.get("actualR4Inputs")) is not int or product["actualR4Inputs"] != 0
+                or (product.get("lastExternalR4Press") or {}).get("issued") is not False
+                or product.get("cleanup") is not True or product.get("stageWindowShutdown", {}).get("released") is not True
+                or returned.get("confirmed") is not True or len(pair) != 2
+                or len(expected) != len(originals) or len(expected) != 3):
+            return False
+        last_end = 0
+        for sample in pair:
+            start, end = sample["readStart"], sample["readEnd"]
+            rows = sample["windows"]
+            if (any(type(v) not in (int, float) or not math.isfinite(v) for v in (start, end))
+                    or start <= last_end or end < start or len(rows) != len(expected)
+                    or {(r["pid"], r["number"]) for r in rows} != set(expected)):
+                return False
+            last_end = end
+            for row in rows:
+                original = expected[(row["pid"], row["number"])]
+                if (any(row.get(k) is not True for k in ("frameRequired", "framePreserved", "homeRequired", "visibilityMatched", "onScreen"))
+                        or row["home"] != original["home"] or row["space"] != original["home"]
+                        or original["expectedSpace"] != original["home"] or original["expectedOnScreen"] is not True
+                        or len(row["frame"]) != 4 or len(original["frame"]) != 4
+                        or any(type(v) not in (int, float) or not math.isfinite(v)
+                            or abs(v-b) > 1 for v, b in zip(row["frame"], original["frame"]))):
+                    return False
+        return True
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def completed_profile(config, product, executable, *, allow_no_host_worker=False):
     profile = Path(config["profile"])
     directory = profile.parent
     proof = profile_return(directory, [profile])
     host_workers = [w for w in proof["workers"] if (w["hostPID"], w["hostBirth"], w["hostExecutable"]) ==
                     (product.get("hostPID"), product.get("hostBirth"), str(Path(executable).resolve()))]
-    if len(proof["ledgers"]) != 1 or not host_workers or profile.is_symlink():
+    if len(proof["ledgers"]) != 1 or (not host_workers and not allow_no_host_worker) or profile.is_symlink():
         proof["failures"].append("originalProfileLedgerOrWorkerMissing")
     proof["confirmed"] = not proof["failures"]
     support = (directory.resolve() / proof["ledgers"][0]["path"]).parent if len(proof["ledgers"]) == 1 else None
@@ -210,7 +252,7 @@ def completed_profile(config, product, executable):
     return proof
 
 
-def confirm_home_and_workers(controller, request, proof, directory, name, env):
+def confirm_home_and_workers(controller, request, proof, directory, name, env, *, allow_no_host_worker=False):
     """Read original managed desktops and windows, plus each exact Host worker's exit."""
     if not proof["confirmed"]:
         return False
@@ -221,9 +263,20 @@ def confirm_home_and_workers(controller, request, proof, directory, name, env):
             return False
         with (directory / (name + "-released-wal.json")).open("xb") as saved:
             saved.write(data)
+    workers = proof["matchingHostWorkers"]
+    if not workers and allow_no_host_worker:
+        # No restart input was issued and no new worker was created. Still take
+        # the independent final window/Space reads and kernel exit check for the
+        # exact original crashed worker whose journal was just verified.
+        original = request.get("worker", {})
+        workers = [row for row in proof["workers"] if
+                   (row["pid"], row["birth"], row["workerExecutable"]) ==
+                   (original.get("pid"), original.get("birth"), original.get("executable"))]
+        if len(workers) != 1:
+            return False
     reads = []
     proof["physicalReadbacks"] = []
-    for index, row in enumerate(proof["matchingHostWorkers"]):
+    for index, row in enumerate(workers):
         worker = {"pid": row["pid"], "birth": row["birth"], "executable": row["workerExecutable"]}
         if not worker["executable"]:
             return False
@@ -303,6 +356,8 @@ def restart_same_profile(executable, controller, config, engine, checkpoint, wor
                       sameProfileSelection="PASS" if selected else "UNKNOWN", actualR4Inputs=product.get("actualR4Inputs", 0))
         if selected and product.get("status") == "PRODUCT_LIFECYCLE_PASS" and child.returncode == 0:
             result.update(status="PASS", reason="sameRestartedHostSelectedAndRanLifecycle")
+        else:
+            result["reason"] = "sameRestartedHostSelectionOrLifecycleUnconfirmed"
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         result.update(status="UNKNOWN", reason=type(error).__name__ + ": " + str(error))
     finally:
@@ -325,8 +380,11 @@ def restart_same_profile(executable, controller, config, engine, checkpoint, wor
                 request["exitedWindow"] = single["windows"][0]["number"]
             elif result["status"] == "PASS":
                 result.update(status="UNKNOWN", reason="directFixtureExitUnconfirmed")
-            persisted = completed_profile(config, product, executable)
-            observed = confirm_home_and_workers(controller, request, persisted, directory, "after-restart", env)
+            unstarted = (child is not None and child.poll() is not None and product.get("hostPID") == child.pid
+                         and unstarted_restart_return(config, product, request))
+            persisted = completed_profile(config, product, executable, allow_no_host_worker=unstarted)
+            observed = confirm_home_and_workers(controller, request, persisted, directory, "after-restart", env,
+                                                allow_no_host_worker=unstarted)
             clean = child is not None and child.poll() is not None and observed and product.get("cleanup") is True
             result.update(afterReadback="INDEPENDENT_READBACK_PASS" if observed else "UNKNOWN",
                           profileReturn=persisted, cleanup=clean)

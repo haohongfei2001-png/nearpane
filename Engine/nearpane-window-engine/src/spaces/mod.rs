@@ -25,9 +25,10 @@ const AX_OBSERVATION_BUDGET: Duration = Duration::from_millis(650);
 // unresponsive. Only that transport result permits this total read-only budget;
 // it is measured from the original tick, never extended after each failed read.
 const AX_UNAVAILABLE_RECOVERY_BUDGET: Duration = Duration::from_millis(1000);
-// An active AppKit deminiaturization includes the system animation and two full
-// settled observations. It is distinct from passive AX health and Space move ack.
-const MINIMIZE_COMPLETION_BUDGET: Duration = Duration::from_millis(1000);
+// An active AppKit deminiaturization includes the system animation, at most one
+// original sibling focus return, and two complete post-action observations.
+// This fixed upper bound never restarts; the original ticket can expire sooner.
+const MINIMIZE_COMPLETION_BUDGET: Duration = Duration::from_millis(2000);
 
 // Stable values for the bounded ABI receipt; no window title or private data.
 #[repr(u32)]

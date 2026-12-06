@@ -91,10 +91,10 @@ import NearpaneCore
             member: command.member, lifetime: command.before.lifetime, generation: command.generation,
             window: command.before.window, nativeID: command.nativeID ?? 0,
             frame: command.before.frame, target: command.restoreFrame)
-        // The ticket starts when enqueued: an in-flight passive health read can
-        // use 1000 ms before this command starts. Active deminiaturization then
-        // needs its own 1000 ms plus the 120 ms Space ack and AX/readback work.
-        // These share one deadline; this upper bound adds no fixed wait.
+        // The ticket starts when enqueued. Pending native reads, owner handoff,
+        // Space acknowledgement and up to 2000 ms of active deminiaturization
+        // share this original total deadline; neither bound adds a fixed wait
+        // or extends a revoked ticket.
         let timeout: UInt32 = nativeOperation == UInt32(NP_HIDE_MINIMIZED) ? 3_000 : 2_000
         // Capture before submit can enqueue the native ticket. This deadline is
         // conservatively earlier than that ticket's own start + timeout, not a

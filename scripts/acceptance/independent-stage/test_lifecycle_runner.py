@@ -364,10 +364,12 @@ class LifecycleRunnerTests(unittest.TestCase):
                          privateCounterBefore=0, privateCounterAfter=1,
                          originalHIDInput=[1, 2, 3, 4, 5], hidBefore=[1, 2, 3, 4, 5], hidAfter=[1, 2, 3, 4, 5],
                          reason="wheelObservedRequiresRediscovery")
+            visible = dict(reason="targetAlreadyInViewport", viewport=[778, 351, 240, 353],
+                           targetFrame=[778, 520, 240, 184])
             # Even positive evidence of our one private wheel event only proves
             # scrolling preparation. It is not a real visible-card AXPress.
             for preparation in ([replaced_control], scrolls[:1], scrolls, scrolls + [replaced_control],
-                                scrolls + [wheel],
+                                scrolls + [wheel], scrolls + [wheel, visible],
                                 scrolls + [dict(wheel, privateEventObserved=False, privateCounterAfter=0)],
                                 scrolls + [dict(wheel, privateEventObserved=False, hidAfter=[1, 2, 3, 4, 6])]):
                 result.write_text(json.dumps(dict(valid, status="BLOCKED", issued=False,
@@ -382,7 +384,7 @@ class LifecycleRunnerTests(unittest.TestCase):
             result.write_text(json.dumps(dict(valid, **prepared, status="BLOCKED", issued=False)))
             self.assertIsNone(confirmed_r4_press(output, 123, seen))
             valid.update(prepared)
-            valid["scrollPreparation"] = scrolls + [replaced_control, wheel]
+            valid["scrollPreparation"] = scrolls + [replaced_control, wheel, visible]
             for field, value in [("status", "BLOCKED"), ("issued", False), ("axError", -25200), ("nonce", "other"),
                                  ("axError", -25204), ("inputUptime", float("nan")), ("uptime", 11)]:
                 result.write_text(json.dumps(dict(valid, **{field: value})))

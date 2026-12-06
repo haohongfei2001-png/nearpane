@@ -996,25 +996,30 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                     }
                     NSMutableDictionary *step=[@{@"identifier":selectedIdentifier} mutableCopy];[scrolls addObject:step];
                     BOOL scrolled=r4ScrollButton(selected,panel,host,currentPanel,config,deadline,scrollState,step);
-                    selected=nil;
-                    // SwiftUI can discard the discovered card before its scroll
-                    // preparation read. No AXPress has been sent. Reacquire the
-                    // same request's target through the complete loop below;
-                    // keep its original parent, input checks and deadline.
-                    BOOL rediscoverControl=[report[@"issued"] isEqual:@NO] &&
-                        [step[@"reason"] isEqual:@"scrollTargetChanged"] &&
-                        [step[@"target"][@"batchRead"] isEqual:@(kAXErrorInvalidUIElement)];
-                    if(rediscoverControl) {
-                        step[@"rediscoverForControl"]=@YES;
-                        report[@"prePressRediscoveries"]=@([report[@"prePressRediscoveries"] unsignedIntegerValue]+1);
+                    // No scroll was needed: this same uniquely discovered button
+                    // now has a fresh, complete viewport proof. Keep it for the
+                    // final mutable checks instead of traversing the tree again.
+                    if(!scrolled || ![step[@"reason"] isEqual:@"targetAlreadyInViewport"]) {
+                        selected=nil;
+                        // SwiftUI can discard the discovered card before its scroll
+                        // preparation read. No AXPress has been sent. Reacquire the
+                        // same request's target through the complete loop below;
+                        // keep its original parent, input checks and deadline.
+                        BOOL rediscoverControl=[report[@"issued"] isEqual:@NO] &&
+                            [step[@"reason"] isEqual:@"scrollTargetChanged"] &&
+                            [step[@"target"][@"batchRead"] isEqual:@(kAXErrorInvalidUIElement)];
+                        if(rediscoverControl) {
+                            step[@"rediscoverForControl"]=@YES;
+                            report[@"prePressRediscoveries"]=@([report[@"prePressRediscoveries"] unsignedIntegerValue]+1);
+                        }
+                        if(!scrolled && ![step[@"rediscoverForScrollbar"] isEqual:@YES] &&
+                           ![step[@"rediscoverForWheel"] isEqual:@YES] && !rediscoverControl) {
+                            report[@"reason"]=step[@"reason"] ?: @"scrollUnconfirmed";break;
+                        }
+                        // Actual scroll input requires a new complete discovery;
+                        // its old offscreen element cannot reach the press below.
+                        pump(.06);continue;
                     }
-                    if(!scrolled && ![step[@"rediscoverForScrollbar"] isEqual:@YES] &&
-                       ![step[@"rediscoverForWheel"] isEqual:@YES] && !rediscoverControl) {
-                        report[@"reason"]=step[@"reason"] ?: @"scrollUnconfirmed";break;
-                    }
-                    // Re-enumerate the original request's allowed target. No retained
-                    // offscreen element can reach the single press below.
-                    pump(.06);continue;
                 }
                 if (selected && armFrames) {
                     // Keep the ordinary discovery deadline. Read the actual original control and reacquire it

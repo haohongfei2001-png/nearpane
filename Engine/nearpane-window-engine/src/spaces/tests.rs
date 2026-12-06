@@ -2547,6 +2547,43 @@ fn yellow_returns_an_exact_original_sibling_once_and_demands_two_post_action_pro
         assert_eq!(state.sys.windows[&1].1, 10);
     }
 }
+
+#[test]
+fn late_yellow_animation_still_needs_both_proofs_after_its_single_sibling_return() {
+    use SiblingFocus::{Receiver, MinimizedOriginal as Hidden};
+    for final_focus in [Some(Receiver), None] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        let mut hide = request(1, HIDE_MINIMIZED, 3);
+        let mut sibling = request(3, READBACK, 3);
+        hide.epoch = 1; hide.timeout_ms = 3000;
+        sibling.epoch = hide.epoch; sibling.timeout_ms = hide.timeout_ms;
+        assert_eq!(state.run(&sibling, &guard).status, PASS);
+        state.sys.windows.get_mut(&1).unwrap().3 = true;
+        state.sys.unminimize_observation_delay = Duration::from_millis(950);
+        state.sys.unminimize_observation_unavailable = true;
+        state.sys.unminimize_extra_space = Some((200, Duration::from_millis(950)));
+        state.sys.unminimize_read_cost = Duration::from_millis(20);
+        state.sys.sibling_action_cost = Duration::from_millis(12);
+        state.sys.sibling_reads = RefCell::new(VecDeque::from([
+            Some(Receiver), Some(Receiver), Some(Hidden), Some(Receiver), final_focus,
+        ]));
+        let writes = state.sys.moved.len();
+        let result = state.run_with_sibling(&hide, &guard, Some(&MinimizedSibling { request: sibling, hid: [7;5] }));
+        assert_eq!(result.status == PASS, final_focus.is_some(), "a pre-raise view cannot replace the second post-raise proof");
+        let elapsed = state.sys.now() - state.sys.unminimize_started.unwrap().1;
+        assert!(elapsed > Duration::from_secs(1) && elapsed < MINIMIZE_COMPLETION_BUDGET);
+        assert!(state.sys.unminimize_animated_reads.get() > 0);
+        assert!(state.sys.sibling_reads.borrow().is_empty());
+        assert_eq!(state.sys.sibling_attempts.get(), 1);
+        assert_eq!(state.sys.moved.len(), writes + 1);
+        assert_eq!(state.sys.minimize_writes.len(), 1);
+        assert_eq!(state.sys.windows[&3].1, 10);
+        assert_eq!(state.run(&launch_request(RELEASE_SPACES), &guard).status, PASS);
+        assert_eq!(state.sys.windows[&1].1, 10);
+    }
+}
+
 #[test]
 fn yellow_sibling_must_be_the_exact_remembered_lease_and_correlated_read_descriptor() {
     let (mut state, guard) = setup();
@@ -2697,7 +2734,7 @@ fn unreadable_yellow_completion_retains_ownership_and_stops_at_its_observation_b
     let (mut state, guard) = setup();
     assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
     state.sys.windows.get_mut(&1).unwrap().3 = true;
-    state.sys.unminimize_observation_delay = Duration::from_secs(1);
+    state.sys.unminimize_observation_delay = MINIMIZE_COMPLETION_BUDGET;
     state.sys.unminimize_observation_unavailable = true;
     let writes = state.sys.moved.len();
     let result = state.run(&request(1, HIDE_MINIMIZED, 2), &guard);

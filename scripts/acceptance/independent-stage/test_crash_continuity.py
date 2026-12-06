@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from host_crash import full_product_handoff, independent_readback, readback_configuration, returned_phase_baseline, restart_same_profile, run_host_crash
+from host_crash import completed_profile, full_product_handoff, independent_readback, readback_configuration, returned_phase_baseline, restart_same_profile, run_host_crash
 
 
 class CrashContinuityTests(unittest.TestCase):
@@ -149,7 +149,7 @@ class CrashContinuityTests(unittest.TestCase):
                 process = Mock(pid=123, returncode=0)
                 process.poll.return_value = 0
                 return process
-            def observation(_controller, request, *_):
+            def observation(_controller, request, *_, **_options):
                 home.update(request)
                 return request.get("exitedWindow") == 2
             with patch("host_crash.subprocess.Popen", side_effect=spawn) as process, \
@@ -177,6 +177,61 @@ class CrashContinuityTests(unittest.TestCase):
         result, children, _ = self.resumed(original_changed=True)
         self.assertEqual(children, 0)
         self.assertFalse(result["originalLedgerUnchanged"])
+
+    def test_unissued_restart_requires_real_return_but_never_qualifies_missing_lifecycle(self):
+        for defect in (None, "oldWorkerPending", "oldWorkerIdentity", "hostPair", "externalReturn", "issued", "acceptedInput"):
+            with self.subTest(defect=defect), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                profile, phase = root / "product/profile", root / "product-crash"
+                support = profile / "Nearpane"
+                support.mkdir(parents=True); phase.mkdir()
+                ledger = support / "stage-visibility-v1.json"
+                ledger.write_bytes(b'{}'); (support / "host-configuration.json").write_bytes(b'{}')
+                _, returned, engine = self.normal_return()
+                returned = copy.deepcopy(returned)
+                for i, sample in enumerate(returned["shutdownReturnReadback"]["observations"]):
+                    sample.update(readStart=10+i, readEnd=10.1+i)
+                if defect == "hostPair":
+                    returned["shutdownReturnReadback"]["observations"][1]["windows"][0]["space"] = 99
+                config = dict(nonce="original", profile=str(profile), output=str(phase), fixtures=[
+                    dict(pid=41, birth=61, windows=[dict(number=10), dict(number=11)]),
+                    dict(pid=42, birth=62, windows=[dict(number=12)])])
+                worker = dict(pid=201, birth=301, executable="/original/worker")
+                old = dict(pid=201, birth=301, workerExecutable=worker["executable"],
+                           hostPID=100, hostBirth=40, hostExecutable=str(root / "Host"))
+                if defect == "oldWorkerIdentity": old["birth"] += 1
+                proof = dict(confirmed=defect != "oldWorkerPending",
+                    failures=["workerTerminalNotReleased"] if defect == "oldWorkerPending" else [], workers=[old],
+                    ledgers=[dict(path="profile/Nearpane/stage-visibility-v1.json", sha256="original-ledger")])
+                def spawn(args, **kwargs):
+                    actual = json.loads(Path(args[-1]).read_text())
+                    product = dict(returned, **actual, hostPID=123, hostBirth=45, qualificationGranted=False,
+                        status="FAIL", reason="realExternalR4ButtonNotAccepted", cleanup=True,
+                        actualR4Inputs=1 if defect == "acceptedInput" else 0,
+                        lastExternalR4Press=dict(issued=defect == "issued"),
+                        stageWindowShutdown=dict(released=True), events=[])
+                    (phase / "product-result.json").write_text(json.dumps(product))
+                    child = Mock(pid=123, returncode=0); child.poll.return_value = 0
+                    return child
+                fixture = Mock(pid=42); fixture.poll.return_value = None
+                observed = dict(status="UNKNOWN" if defect == "externalReturn" else "INDEPENDENT_READBACK_PASS",
+                                cleanup=defect != "externalReturn")
+                with patch("host_crash.subprocess.Popen", side_effect=spawn), \
+                     patch("host_crash.profile_return", side_effect=lambda *_: copy.deepcopy(proof)), \
+                     patch("host_crash.independent_readback", return_value=observed) as outside:
+                    self.assertFalse(completed_profile(config, dict(hostPID=123, hostBirth=45), root / "Host")["confirmed"])
+                    result = restart_same_profile(root / "Host", "Controller", config, engine, {}, worker,
+                                                  ledger, b'{}', phase, {}, (fixture,))
+                self.assertEqual(result["status"], "UNKNOWN")
+                self.assertEqual(result["sameProfileSelection"], "UNKNOWN")
+                self.assertEqual(result["cleanup"], defect is None)
+                self.assertEqual(result["profileReturn"]["matchingHostWorkers"], [])
+                if defect in (None, "externalReturn"):
+                    self.assertEqual(outside.call_count, 1)
+                    self.assertEqual(outside.call_args.args[1]["worker"], worker)
+                    self.assertEqual(len(outside.call_args.args[1]["windows"]), 3)
+                else:
+                    outside.assert_not_called()
 
 
 if __name__ == "__main__":
