@@ -73,6 +73,7 @@ import os
             var epoch: UInt64 = 0
             var issued: UInt64 = 0
             var published: UInt64?
+            var publishedFrame: Frame?
         }
         private let delivery = OSAllocatedUnfairLock(initialState: Delivery())
         private struct Terminal {
@@ -103,8 +104,46 @@ import os
         }
         func published(_ frame: Frame) {
             delivery.withLock {
-                if $0.epoch == frame.epoch { $0.published = frame.sequence }
+                if $0.epoch == frame.epoch {
+                    $0.published = frame.sequence
+                    $0.publishedFrame = frame.sequence == $0.issued ? frame : nil
+                }
             }
+        }
+
+        /// ScreenCaptureKit may report a complete damaged frame even when every
+        /// pixel is unchanged. Compare the original BGRA buffers on this output's
+        /// serial queue before scheduling any UI or native-window work. Retaining
+        /// one published sample keeps that buffer immutable; no decoded copy is
+        /// needed, and allocator padding never participates in the comparison.
+        private func repeatsPublishedPixels(_ sample: CMSampleBuffer) -> Bool {
+            let prior = delivery.withLock { state in
+                state.published == state.issued ? state.publishedFrame : nil
+            }
+            guard let prior, sample.isValid, prior.sample.isValid,
+                  let current = sample.imageBuffer, let original = prior.sample.imageBuffer,
+                  CVPixelBufferGetPixelFormatType(current) == kCVPixelFormatType_32BGRA,
+                  CVPixelBufferGetPixelFormatType(original) == kCVPixelFormatType_32BGRA,
+                  !CVPixelBufferIsPlanar(current), !CVPixelBufferIsPlanar(original),
+                  CVPixelBufferGetWidth(current) == width, CVPixelBufferGetHeight(current) == height,
+                  CVPixelBufferGetWidth(original) == width, CVPixelBufferGetHeight(original) == height,
+                  width > 0, height > 0, width <= Int.max / 4 else { return false }
+            let visibleBytes = width * 4
+            let currentStride = CVPixelBufferGetBytesPerRow(current)
+            let originalStride = CVPixelBufferGetBytesPerRow(original)
+            guard visibleBytes <= currentStride, visibleBytes <= originalStride,
+                  CVPixelBufferLockBaseAddress(current, .readOnly) == kCVReturnSuccess else { return false }
+            defer { CVPixelBufferUnlockBaseAddress(current, .readOnly) }
+            if current === original { return true }
+            guard CVPixelBufferLockBaseAddress(original, .readOnly) == kCVReturnSuccess else { return false }
+            defer { CVPixelBufferUnlockBaseAddress(original, .readOnly) }
+            guard let currentBytes = CVPixelBufferGetBaseAddress(current),
+                  let originalBytes = CVPixelBufferGetBaseAddress(original) else { return false }
+            for row in 0..<height {
+                if memcmp(currentBytes.advanced(by: row * currentStride),
+                          originalBytes.advanced(by: row * originalStride), visibleBytes) != 0 { return false }
+            }
+            return true
         }
         private let diagnostic: OutputAudit?
         private func unavailable(_ reason: PreviewPipelineAudit.Reason, now: TimeInterval? = nil) {
@@ -131,7 +170,8 @@ import os
         func receive(_ sample: CMSampleBuffer, status: SCFrameStatus, now: TimeInterval, hasDamage: Bool? = nil) {
             switch status {
             case .complete, .started:
-                if status == .complete, hasDamage == false, delivery.withLock({ $0.published == $0.issued }) {
+                if status == .complete,
+                   (hasDamage == false && delivery.withLock({ $0.published == $0.issued })) || repeatsPublishedPixels(sample) {
                     idle(now)
                     return
                 }
@@ -139,6 +179,10 @@ import os
                       CVPixelBufferGetHeight(pixel) == height else { unavailable(.invalidBuffer, now: now); return }
                 let (epoch, sequence) = delivery.withLock {
                     $0.issued &+= 1
+                    // A changed frame makes the old pixel comparison ineligible.
+                    // Release its native buffer instead of occupying a third
+                    // pool slot beside the consumer and newest queued sample.
+                    $0.publishedFrame = nil
                     return ($0.epoch, $0.issued)
                 }
                 let frame = Frame(sample: sample, received: now, epoch: epoch, sequence: sequence)

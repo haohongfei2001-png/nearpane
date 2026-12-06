@@ -253,7 +253,9 @@ import Testing
                                            number: original.window.number)
         #expect(!accepted(.init(window: reusedNumber, lifetime: original.lifetime, frame: original.frame, visibility: .visible)))
         #expect(!accepted(original, ownerGeneration: UUID()))
-        #expect(!accepted(original, roster: .init(id: UUID(), members: group.members, nativeSpace: scope.nativeSpace)))
+        let changedGroupAccepted = accepted(original,
+            roster: .init(id: UUID(), members: group.members, nativeSpace: scope.nativeSpace))
+        #expect(!changedGroupAccepted)
         var replacedMember = group
         replacedMember.members[0] = .init(id: UUID(), windowHint: original.window)
         #expect(!accepted(original, roster: replacedMember))
@@ -263,7 +265,8 @@ import Testing
         var minimized = original
         minimized.visibility = .minimized
         #expect(!accepted(minimized))
-        #expect(!accepted(original, claim: .init(backend: .spaces, frame: original.frame, member: 99)))
+        let claimedOriginalAccepted = accepted(original, claim: .init(backend: .spaces, frame: original.frame, member: 99))
+        #expect(!claimedOriginalAccepted)
         #expect(!accepted(original, home: 5))
     }
 

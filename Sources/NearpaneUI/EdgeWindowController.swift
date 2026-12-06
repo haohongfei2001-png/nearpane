@@ -222,19 +222,23 @@ public final class EdgeWindowController: NSWindowController {
         (window as? EdgePanel)?.cardPointer.cancel()
     }
 
-    private func endPlacementInteractions() {
+    private func cancelPlacementGestures() {
         placementGeneration += 1
         if let panel = window as? EdgePanel {
             panel.cardPointer.cancel()
             panel.cancelFloatingDrag()
             panel.floatBounds = nil
             panel.floatMoved = nil
-            if panel.isKeyWindow {
-                panel.makeFirstResponder(nil)
-                panel.orderOut(nil)
-            }
         }
         host.cancelWorkspaceGesture()
+    }
+
+    private func endPlacementInteractions() {
+        cancelPlacementGestures()
+        if let panel = window as? EdgePanel, panel.isKeyWindow {
+            panel.makeFirstResponder(nil)
+            panel.orderOut(nil)
+        }
         updateInteraction(hidden: true)
     }
 
@@ -252,7 +256,17 @@ public final class EdgeWindowController: NSWindowController {
     }
     public func place(on screen: ScreenGeometry, primary: String, content: PanelContent) {
         if let placement, placement.screen != screen || placement.primary != primary {
-            endPlacementInteractions()
+            let sameDisplay = placement.primary == primary && placement.screen.id == screen.id &&
+                placement.screen.frame == screen.frame && placement.screen.backingScale == screen.backingScale &&
+                placement.screen.rotationDegrees == screen.rotationDegrees
+            if sameDisplay {
+                // Dock/menu-bar reflow changes the usable area without hiding
+                // this panel. Cancel old hit geometry, but keep its editor and
+                // previews alive; a false hidden edge erases held-window pixels.
+                cancelPlacementGestures()
+            } else {
+                endPlacementInteractions()
+            }
         }
         var config = host.panelPresentationSettings(on: screen.id)
         if display.id != screen.id || display.primaryID != primary || content == .hidden

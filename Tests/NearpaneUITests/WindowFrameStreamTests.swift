@@ -11,16 +11,18 @@ import Testing
 
 @MainActor struct WindowFrameStreamTests {
     // Synthetic pixels exercise the native sample handoff without enumerating or capturing the user's windows.
-    private func sample(_ blue: UInt8, green: UInt8 = 0, red: UInt8 = 0, colorSpace: CGColorSpace? = nil) throws -> CMSampleBuffer {
+    private func sample(_ blue: UInt8, green: UInt8 = 0, red: UInt8 = 0, colorSpace: CGColorSpace? = nil,
+                        padding: UInt8 = 0, width: Int = 4, pixelFormat: OSType = kCVPixelFormatType_32BGRA) throws -> CMSampleBuffer {
         var storage: CVPixelBuffer?
-        #expect(CVPixelBufferCreate(nil, 4, 4, kCVPixelFormatType_32BGRA,
+        #expect(CVPixelBufferCreate(nil, width, 4, pixelFormat,
             [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &storage) == kCVReturnSuccess)
         let pixel = try #require(storage)
         CVPixelBufferLockBaseAddress(pixel, [])
         let base = try #require(CVPixelBufferGetBaseAddress(pixel))
+        memset(base, Int32(padding), CVPixelBufferGetBytesPerRow(pixel) * 4)
         for y in 0..<4 {
             let row = base.advanced(by: y * CVPixelBufferGetBytesPerRow(pixel)).assumingMemoryBound(to: UInt8.self)
-            for x in 0..<4 {
+            for x in 0..<width {
                 row[x * 4] = blue; row[x * 4 + 1] = green; row[x * 4 + 2] = red; row[x * 4 + 3] = 255
             }
         }
@@ -208,6 +210,58 @@ import Testing
         guard case let .frame(resumed)? = await next.next() else { Issue.record("Resume needs a new baseline"); return }
         #expect(resumed.epoch != last.epoch)
         #expect(resumed.repeats(decoded))
+    }
+
+    @Test func identicalPublishedPixelsIgnoreDamageAndPaddingButNeverPendingChangesOrNewEpochs() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        var next = updates.makeAsyncIterator()
+        let original = try sample(38, padding: 0)
+        let repeated = try sample(38, padding: 211)
+        let changed = try sample(38, padding: 97)
+        // A change to only the last visible alpha byte is still a new picture.
+        let pixel = try #require(changed.imageBuffer)
+        #expect(CVPixelBufferLockBaseAddress(pixel, []) == kCVReturnSuccess)
+        let bytes = try #require(CVPixelBufferGetBaseAddress(pixel)).assumingMemoryBound(to: UInt8.self)
+        bytes[3 * CVPixelBufferGetBytesPerRow(pixel) + 3 * 4 + 3] = 254
+        CVPixelBufferUnlockBaseAddress(pixel, [])
+        output.receive(original, status: .started, now: 1)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing first pixels"); return }
+        output.published(first)
+        // Damage metadata is a hint. Different allocator padding changes no pixels.
+        output.receive(repeated, status: .complete, now: 5, hasDamage: true)
+        guard case .idle(first.epoch)? = await next.next() else { Issue.record("Identical pixels caused another publication"); return }
+        output.receive(changed, status: .complete, now: 6, hasDamage: true)
+        guard case let .frame(edit)? = await next.next() else { Issue.record("The one-byte edit was lost"); return }
+        #expect(edit.sequence == first.sequence + 1)
+        // The edit is still being consumed. Returning to the prior bytes must
+        // replace that pending edit, not be mistaken for an unchanged heartbeat.
+        output.receive(repeated, status: .complete, now: 10)
+        guard case let .frame(restored)? = await next.next() else { Issue.record("The final change back was suppressed"); return }
+        #expect(restored.sequence == edit.sequence + 1 && restored.received == 10)
+        output.published(restored)
+        output.receive(original, status: .complete, now: 14)
+        guard case .idle(restored.epoch)? = await next.next() else { Issue.record("Missing unchanged-pixel heartbeat"); return }
+        output.receive(original, status: .suspended, now: 15)
+        output.receive(repeated, status: .complete, now: 16, hasDamage: true)
+        guard case let .frame(resumed)? = await next.next() else { Issue.record("A new epoch needs its own first frame"); return }
+        #expect(resumed.epoch != restored.epoch && resumed.sequence == 1)
+    }
+
+    @Test func aChangedPixelFormatOrBufferSizeCannotBorrowThePublishedPixelProof() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        var next = updates.makeAsyncIterator()
+        output.receive(try sample(38), status: .started, now: 1)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing first pixels"); return }
+        output.published(first)
+        output.receive(try sample(38, pixelFormat: kCVPixelFormatType_32ARGB), status: .complete, now: 5, hasDamage: true)
+        guard case .frame? = await next.next() else { Issue.record("Different pixel interpretation was suppressed"); return }
+        output.receive(try sample(38, width: 8), status: .complete, now: 6, hasDamage: true)
+        guard case .unavailable? = await next.next() else { Issue.record("An incompatible buffer must invalidate its epoch"); return }
+        #expect(output.epoch != first.epoch)
     }
 
     @Test func budgetHandoffsServeNewCardsWithoutRepeatedlyPreemptingTheViewport() {

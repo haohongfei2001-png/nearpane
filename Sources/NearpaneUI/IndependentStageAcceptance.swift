@@ -462,7 +462,7 @@ import Security
             $0.id == BuiltinCatalog.desktop || (pressureEdge != nil && $0.id == BuiltinCatalog.files) ||
             (companionRequested && IndependentStageModuleAcceptance.moduleIDs.contains($0.id))) }
         let store: any ConfigurationStore
-        if (cohort != nil || [.full, .nativeSplitHost, .physicalGestures].contains(productScenario)) && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
+        if (cohort != nil || [.full, .mixedSelection, .nativeSplitHost, .physicalGestures].contains(productScenario)) && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
             let file = support.appendingPathComponent("host-configuration.json")
             let persisted = FileConfigurationStore(url: file)
             do {

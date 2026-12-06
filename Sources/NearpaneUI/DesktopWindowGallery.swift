@@ -1337,11 +1337,17 @@ struct DesktopWindowTarget: Equatable {
         if started { captureGate.mark(live.captureTicket, .streaming) }
         capturesInFlight -= 1
         if started {
-            for await update in pipe.updates {
+            updates: for await update in pipe.updates {
                 if case .unavailable = update {
                     continue
                 }
-                guard await awaitFrameAdmission(live, snapshot: snapshot, allowed: allowed) else { break }
+                // Receiving or decoding an already-owned buffer does not publish
+                // pixels. Yield to navigation here using only its current lease;
+                // the native owner/surface proof belongs after the possible
+                // membership await and conversion, immediately before publishing.
+                guard await Self.awaitDispatchTurn(current: {
+                    self.captureIsCurrent(live, allowed: allowed)
+                }) else { break }
                 let target = live.target
                 let received: TimeInterval, epoch: UInt64
                 switch update {
@@ -1364,7 +1370,7 @@ struct DesktopWindowTarget: Equatable {
                     captureGate.mark(live.captureTicket, .streaming)
                     guard await Self.awaitDispatchTurn(current: { self.captureIsCurrent(live, allowed: allowed) }),
                           let after, let began = after.native?.beganUptime, began >= received,
-                          target.present(in: after), admitted(live, snapshot: snapshot(), allowed: allowed) else {
+                          target.present(in: after) else {
                         audit?.record(key, .membership, .membershipUnconfirmed, epoch: epoch, sequence: live.sequence); continue
                     }
                     audit?.record(key, .membership, .freshMembership, epoch: epoch, sequence: live.sequence)
@@ -1383,6 +1389,7 @@ struct DesktopWindowTarget: Equatable {
                     capture = Capture(image: image, logicalSize: pipe.logicalSize)
                 case .idle:
                     // Refresh live evidence without assigning the same bitmap to an observable card.
+                    guard await awaitFrameAdmission(live, snapshot: snapshot, allowed: allowed) else { break updates }
                     guard live.sequence > 0, live.publishedEpoch == epoch, let last = stills.peek(.current(key)), last.use == .current,
                           last.lifetime == live.incarnation, last.target.samePicture(as: target),
                           pipe.epoch == epoch, !publicMembership || target.inPublicActiveList() else { continue }
@@ -1406,8 +1413,10 @@ struct DesktopWindowTarget: Equatable {
                 let finalSnapshot = snapshot()
                 let finalPending = pendingPicture(live, snapshot: finalSnapshot, bounded: false)
                 let finalHidden = pendingPicture(live, snapshot: finalSnapshot)?.confirmsHidden() == true
-                let currentSurface = !finalHidden && target.present(in: finalSnapshot) &&
-                    target.pictureEligibility(needsMembership: live.needsMembership, owner: live.owner, audit: audit) == .allowed
+                // The completed admission above already read this original's
+                // owner, sharing, frame and required public membership. Nothing
+                // awaits between that proof and storing the pixels below.
+                let currentSurface = !finalHidden && target.samePicture(as: live.target) && target.present(in: finalSnapshot)
                 guard finalHidden || currentSurface else { continue }
                 live.sequence &+= 1
                 live.publishedEpoch = epoch
@@ -1435,10 +1444,12 @@ struct DesktopWindowTarget: Equatable {
                         pendingHeld.removeValue(forKey: key)
                     }
                 }
-                if case let .frame(frame) = update { pipe.published(frame) }
+                let stored = stills.peek(finalHidden ? .held(key) : .current(key))
+                let accepted = stored?.use == .current && stored?.capture.image === capture.image
+                // Only pixels actually retained for this card may suppress later
+                // identical deliveries. A rejected cache write still needs them.
+                if accepted, case let .frame(frame) = update { pipe.published(frame) }
                 if let audit {
-                    let stored = stills.peek(finalHidden ? .held(key) : .current(key))
-                    let accepted = stored?.use == .current && stored?.capture.image === capture.image
                     audit.record(key, .cache, accepted ? (finalHidden ? .allowed : .current) : .notStored, epoch: epoch, sequence: live.sequence)
                 }
                 let measurement = MeasuredSize(target: target, incarnation: live.incarnation, size: capture.logicalSize)

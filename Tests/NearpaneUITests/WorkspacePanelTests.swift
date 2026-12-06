@@ -6,6 +6,40 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct WorkspacePanelTests {
+    @Test func sameDisplayUsableAreaReflowKeepsPreviewVisibilityUntilRealWithdrawal() async throws {
+        _ = NSApplication.shared
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        let preview = WindowContentPreview(), pointer = WorkspacePointerRegistry()
+        pointer.windowPreviews = preview
+        let panel = EdgeWindowController(host: host)
+        panel.usePointer(pointer)
+        defer { panel.removePlacement(); panel.close(); host.stop() }
+        let id = UUID().uuidString, frame = SurfaceRect(width: 1024, height: 768)
+        func screen(_ usableHeight: Double, id: String) -> ScreenGeometry {
+            .init(id: id, frame: frame,
+                  visibleFrame: .init(y: 737 - usableHeight, width: 1024, height: usableHeight))
+        }
+        panel.place(on: screen(679, id: id), primary: id, content: .full)
+        // Exercise the live preview lifecycle without ordering a test panel
+        // over another AppKit test's windows or taking the user's focus.
+        preview.setVisible(true, on: id)
+        let generation = try #require(preview.visibilityGeneration[id])
+        for usableHeight in [680.0, 679.0] {
+            panel.place(on: screen(usableHeight, id: id), primary: id, content: .full)
+            #expect(preview.visibleDisplays.contains(id))
+            #expect(preview.visibilityGeneration[id] == generation)
+        }
+        panel.removePlacement()
+        #expect(!preview.visibleDisplays.contains(id))
+        panel.place(on: screen(679, id: id), primary: id, content: .full)
+        preview.setVisible(true, on: id)
+        let other = UUID().uuidString
+        panel.place(on: screen(679, id: other), primary: other, content: .full)
+        #expect(!preview.visibleDisplays.contains(id))
+        #expect(panel.window?.isVisible == false)
+    }
+
     @Test func compactLiveVoiceAndTrayKeepTheirControlsWhenTheSwitcherYields() throws {
         let rect = SurfaceRect(width: 1470, height: 923)
         let screen = ScreenGeometry(id: "primary", frame: rect, visibleFrame: rect)

@@ -622,8 +622,11 @@ struct TrayWarehouseTests {
         second.update(height: 120, captureActive: false)
         #expect(tray.browsingWarehouse && abs(second.scroll.contentView.bounds.minY - offset) <= 0.5)
         #expect(tray.warehouseScrollAnchor == saved)
-        try second.wheel(-3); second.sample(second.latestOffset)
-        serviceNativeScroll(for: 0.3)
+        // Let the native return finish without racing its animation with a direct clip change.
+        try second.wheel(-Int32(ceil(second.latestOffset + 1)))
+        _ = serviceNativeScroll(until: {
+            !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
+        })
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         second.close()
         let third = NativeWarehouse(tray, columns: columns)
