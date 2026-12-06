@@ -308,6 +308,16 @@ class LifecycleRunnerTests(unittest.TestCase):
                 result.write_text(json.dumps(dict(valid, status="BLOCKED", issued=False,
                                                   scrollPreparation=preparation)))
                 self.assertIsNone(confirmed_r4_press(output, 123, seen))
+            retained_panel = dict(prePressPanelReadRetries=2,
+                                  prePressIncompleteReads=[dict(sameOriginalPanelAndControl=True,
+                                      panelIdentity=dict(ownerMatches=True, canonicalNumberRead=-25204))])
+            # Retrying an unreadable number is still only preparation, even if
+            # the retained panel subsequently becomes readable and matches.
+            for matches in (False, True):
+                result.write_text(json.dumps(dict(valid, **retained_panel, status="BLOCKED", issued=False,
+                    prePressContext=dict(retainedAXPanelIdentity=matches))))
+                self.assertIsNone(confirmed_r4_press(output, 123, seen))
+            valid.update(retained_panel)
             valid["scrollPreparation"] = scrolls + [replaced_control, wheel]
             for field, value in [("status", "BLOCKED"), ("issued", False), ("axError", -25200), ("nonce", "other"),
                                  ("axError", -25204), ("inputUptime", float("nan")), ("uptime", 11)]:

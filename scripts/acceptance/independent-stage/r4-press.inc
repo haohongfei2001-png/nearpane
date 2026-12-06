@@ -260,12 +260,22 @@ static NSArray *r4Buttons(AXUIElementRef panel,NSDictionary *host,NSSet<NSString
     NSMutableArray *queue=[NSMutableArray arrayWithObject:(__bridge id)panel],*matches=[NSMutableArray array],*rows=[NSMutableArray array];
     CFMutableSetRef visited=CFSetCreateMutable(NULL,0,&kCFTypeSetCallBacks);BOOL complete=YES;NSUInteger count=0;
     while(queue.count) {
-        if(count>=768 || NSProcessInfo.processInfo.systemUptime>=deadline){complete=NO;break;}
+        if(count>=768 || NSProcessInfo.processInfo.systemUptime>=deadline) {
+            complete=NO;report[@"discoveryStopped"]=count>=768?@"nodeLimit":@"deadline";break;
+        }
         id object=queue.lastObject;[queue removeLastObject];
-        if(!r4Element(object)){complete=NO;continue;}
+        if(!r4Element(object)) {
+            complete=NO;if(!report[@"firstIncompleteRead"])report[@"firstIncompleteRead"]=@{@"reason":@"invalidElement",@"visited":@(count)};
+            continue;
+        }
         AXUIElementRef node=(__bridge AXUIElementRef)object;
         if(CFSetContainsValue(visited,node))continue;CFSetAddValue(visited,node);count++;
-        pid_t pid=0;if(AXUIElementGetPid(node,&pid)!=kAXErrorSuccess || pid!=[host[@"pid"] intValue]){complete=NO;continue;}
+        pid_t pid=0;AXError ownerRead=AXUIElementGetPid(node,&pid);
+        if(ownerRead!=kAXErrorSuccess || pid!=[host[@"pid"] intValue]) {
+            complete=NO;if(!report[@"firstIncompleteRead"])report[@"firstIncompleteRead"]=@{@"reason":@"ownerUnreadableOrChanged",
+                @"visited":@(count),@"ownerRead":@(ownerRead),@"ownerMatches":@(ownerRead==kAXErrorSuccess && pid==[host[@"pid"] intValue])};
+            continue;
+        }
         NSMutableDictionary *row=[NSMutableDictionary dictionary];
         if(r4Button(node,panel,host,identifiers,frame,YES,row))
             [matches addObject:@{@"element":object,@"identifier":row[@"identifier"]}];
@@ -273,11 +283,17 @@ static NSArray *r4Buttons(AXUIElementRef panel,NSDictionary *host,NSSet<NSString
             [offscreen addObject:@{@"element":object,@"identifier":row[@"identifier"],@"offscreen":@YES}];
         if(rows.count<48)[rows addObject:row];
         AXError error=kAXErrorFailure;id children=r4Attribute(node,kAXChildrenAttribute,&error);
+        row[@"childrenRead"]=@(error);row[@"childrenCount"]=[children isKindOfClass:NSArray.class]?@([children count]):NSNull.null;
         if(error==kAXErrorAttributeUnsupported || error==kAXErrorNoValue)continue;
-        if(error!=kAXErrorSuccess || ![children isKindOfClass:NSArray.class] || [children count]>128){complete=NO;continue;}
+        if(error!=kAXErrorSuccess || ![children isKindOfClass:NSArray.class] || [children count]>128) {
+            complete=NO;if(!report[@"firstIncompleteRead"])report[@"firstIncompleteRead"]=@{@"reason":@"childrenUnreadableOrInvalid",
+                @"visited":@(count),@"childrenRead":@(error),@"childrenCount":row[@"childrenCount"]};
+            continue;
+        }
         [queue addObjectsFromArray:children];
     }
     CFRelease(visited);report[@"visited"]=@(count);report[@"complete"]=@(complete);report[@"nodes"]=rows;
+    report[@"remainingNodes"]=@(queue.count);
     report[@"matchingButtons"]=@(matches.count);
     if(offscreen)report[@"offscreenMatchingButtons"]=@(offscreen.count);
     return complete?matches:nil;
@@ -1004,7 +1020,26 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                                               configIdentity.device,configIdentity.inode)))contextFailure=@"configurationBytesChangedOrUnreadable";
                     else if(!r4ContextCheck(context,@"parentSignatureAndIdentity",r4HostSignature(host,output,nonce)))contextFailure=@"parentSignatureOrIdentityUnconfirmed";
                     else if(!r4ContextCheck(context,@"onScreenCGPanel",r4CGPanel(host,&freshFrame)))contextFailure=@"onScreenCGPanelUnconfirmed";
-                    else if(!r4ContextCheck(context,@"retainedAXPanelIdentity",r4MapsToPanel(panel,host,reader,panelIdentity)))contextFailure=@"retainedAXPanelIdentityUnconfirmed";
+                    else {
+                        BOOL mapped=r4MapsToPanel(panel,host,reader,panelIdentity),retried=NO;
+                        // Complete discovery already established this unique control.
+                        // A busy original panel is not a changed tree. Retain both
+                        // AX objects and repeat only its unreadable number, before
+                        // the ordinary final mutable-button and input checks.
+                        while(!mapped && [report[@"issued"] isEqual:@NO] &&
+                              [panelIdentity[@"ownerMatches"] isEqual:@YES] &&
+                              [panelIdentity[@"canonicalNumberRead"] isEqual:@(kAXErrorCannotComplete)] &&
+                              NSProcessInfo.processInfo.systemUptime<deadline) {
+                            NSMutableArray *failures=report[@"prePressIncompleteReads"];
+                            if(!failures){failures=[NSMutableArray array];report[@"prePressIncompleteReads"]=failures;}
+                            if(failures.count<8)[failures addObject:@{@"uptime":@(NSProcessInfo.processInfo.systemUptime),
+                                @"panelIdentity":[panelIdentity copy],@"sameOriginalPanelAndControl":@YES}];
+                            report[@"prePressPanelReadRetries"]=@([report[@"prePressPanelReadRetries"] unsignedIntegerValue]+1);
+                            retried=YES;mapped=r4MapsToPanel(panel,host,reader,panelIdentity);
+                        }
+                        if(!r4ContextCheck(context,@"retainedAXPanelIdentity",mapped))contextFailure=@"retainedAXPanelIdentityUnconfirmed";
+                        else if(retried && !r4ContextCheck(context,@"onScreenCGPanel",r4CGPanel(host,&freshFrame)))contextFailure=@"onScreenCGPanelUnconfirmed";
+                    }
                     if(!CGRectIsNull(freshFrame)) {
                         report[@"prePressPanelFrame"]=r4Frame(freshFrame);
                         // Semantic AXPress uses the same object, not an old point.
@@ -1018,7 +1053,7 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                         BOOL incomplete=[contextFailure isEqual:@"retainedAXPanelIdentityUnconfirmed"] &&
                             [panelIdentity[@"ownerMatches"] isEqual:@YES] &&
                             (numberError==kAXErrorCannotComplete || numberError==kAXErrorInvalidUIElement);
-                        if(!incomplete)break;
+                        if(!incomplete || NSProcessInfo.processInfo.systemUptime>=deadline)break;
                         // No action was issued. Repeat complete discovery only for
                         // an explicitly incomplete read, within the same deadline.
                         // A positively different panel number remains a rejection.
