@@ -14,8 +14,10 @@ struct NotebookLibraryView: View {
     let kind: NotebookLibraryKind
     var navigation: SettingsNavigation?
     @ViewState private var query = ""
-    @ViewState private var selectedDate = Date()
+    @ViewState private var selectedDate: Date?
     @ViewState private var targetBlockID: UUID?
+    @ViewState private var handledLinkRevision: UInt64?
+    @ViewState private var focusRevision: UInt64 = 0
     @ViewState private var pendingRemoval: UUID?
 
     private struct SearchHit: Identifiable {
@@ -46,7 +48,8 @@ struct NotebookLibraryView: View {
         }
         .padding(.horizontal, 28)
         .padding(.bottom, 24)
-        .onAppear(perform: applyNavigation)
+        .onAppear(perform: restoreNavigation)
+        .onDisappear(perform: rememberNavigation)
         .onChange(of: navigation?.notebookNavigationRevision) { _, _ in applyNavigation() }
     }
 
@@ -69,7 +72,13 @@ struct NotebookLibraryView: View {
                 .padding(10)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
 
-                DatePicker("定位日期", selection: $selectedDate, displayedComponents: .date)
+                DatePicker("定位日期", selection: Binding(
+                    get: { selectedDate ?? Date() },
+                    set: { date in
+                        selectedDate = date
+                        targetBlockID = nil
+                        focusRevision &+= 1
+                    }), displayedComponents: .date)
                     .labelsHidden()
                     .datePickerStyle(.compact)
                     .accessibilityIdentifier("notebook-date-jump")
@@ -77,6 +86,7 @@ struct NotebookLibraryView: View {
                     NotebookTextEditor.finishMarkedText()
                     selectedDate = Date()
                     targetBlockID = notebook.ensureCurrentWritingBlock()
+                    focusRevision &+= 1
                 }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("notebook-jump-today")
@@ -109,22 +119,14 @@ struct NotebookLibraryView: View {
                     _ = notebook.activate()
                     _ = notebook.ensureCurrentWritingBlock()
                     DispatchQueue.main.async {
-                        if let targetBlockID { proxy.scrollTo(targetBlockID, anchor: .center) }
-                        else if let id = notebook.days.last?.blocks.last?.id { proxy.scrollTo(id, anchor: .bottom) }
+                        scrollToSelection(proxy)
                     }
                 }
-                .onChange(of: targetBlockID) { _, id in
-                    guard let id else { return }
-                    withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(id, anchor: .center) }
-                }
-                .onChange(of: selectedDate) { _, date in
-                    let key = Self.dayKey(date)
-                    if let day = notebook.days.first(where: { $0.dateKey == key }) {
-                        withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo("day-" + day.id, anchor: .top) }
-                    }
+                .onChange(of: focusRevision) { _, _ in
+                    withAnimation(.easeOut(duration: 0.18)) { scrollToSelection(proxy) }
                 }
                 .onChange(of: notebook.days.last?.blocks.last?.id) { _, id in
-                    guard targetBlockID == nil, let id else { return }
+                    guard targetBlockID == nil, selectedDate == nil, let id else { return }
                     withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id, anchor: .bottom) }
                 }
             }
@@ -148,6 +150,7 @@ struct NotebookLibraryView: View {
                                 if let key = hit.dateKey {
                                     selectedDate = Self.date(from: key) ?? selectedDate
                                 }
+                                focusRevision &+= 1
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(hit.dateKey ?? "日期不详")
@@ -202,11 +205,13 @@ struct NotebookLibraryView: View {
         NotebookTextEditor(
             text: Binding(get: { notebook.record(block.id)?.body ?? "" },
                           set: {
-                              if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0) }
-                              else { _ = notebook.updateRecord(block.id, body: $0) }
+                              if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0, asynchronously: true) }
+                              else { _ = notebook.journalUpdateRecord(block.id, body: $0, asynchronously: true) }
                           }),
             identifier: "notebook-editor-" + block.id.uuidString,
-            fontSize: 15, lineSpacing: 3, foreground: SidebarTextColor.primary)
+            fontSize: 15, lineSpacing: 3, foreground: SidebarTextColor.primary,
+            revision: notebook.textRevision,
+            onTextEdit: { change, text in notebook.acceptRecordEdit(block.id, change: change, body: text) })
             .frame(height: max(38, min(420, SidebarNotebook.editorHeight(block.body, width: width))))
     }
 
@@ -223,17 +228,26 @@ struct NotebookLibraryView: View {
                 .buttonStyle(.borderless).accessibilityLabel("添加待办")
                 .accessibilityIdentifier("tasks-add")
             }
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(notebook.taskRecords.filter { query.isEmpty || $0.body.localizedStandardContains(query) }) { task in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
-                            TaskBoardRow(notebook: notebook, task: task, width: 700)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        ForEach(notebook.taskRecords.filter { query.isEmpty || $0.body.localizedStandardContains(query) }) { task in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
+                                TaskBoardRow(notebook: notebook, task: task, width: 700)
+                            }
+                            .id(task.id)
                         }
                     }
+                    .frame(maxWidth: 760, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .center)
                 }
-                .frame(maxWidth: 760, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .center)
+                .onAppear {
+                    DispatchQueue.main.async { scrollToSelection(proxy) }
+                }
+                .onChange(of: focusRevision) { _, _ in
+                    withAnimation(.easeOut(duration: 0.18)) { scrollToSelection(proxy) }
+                }
             }
             if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
         }
@@ -298,10 +312,48 @@ struct NotebookLibraryView: View {
         notebook.days.last(where: { $0.dateKey == Self.dayKey(Date()) })?.blocks.last?.id
     }
 
-    private func applyNavigation() {
+    private var archivePage: SettingsPage { kind == .tasks ? .tasksArchive : .memoArchive }
+
+    private func restoreNavigation() {
         guard kind != .vocabulary else { return }
-        if let id = navigation?.selectedNotebookRecordID, notebook.record(id) != nil {
-            targetBlockID = id
+        if let bookmark = navigation?.notebookBookmark(for: archivePage) {
+            query = bookmark.query
+            selectedDate = bookmark.selectedDate
+            targetBlockID = bookmark.targetBlockID
+            handledLinkRevision = bookmark.handledLinkRevision
+        }
+        applyNavigation()
+    }
+
+    private func rememberNavigation() {
+        guard kind != .vocabulary else { return }
+        navigation?.rememberNotebookBookmark(.init(query: query, selectedDate: selectedDate,
+            targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision), for: archivePage)
+    }
+
+    private func applyNavigation() {
+        guard kind != .vocabulary, let navigation, navigation.page == archivePage,
+              let revision = navigation.notebookLinkRevision, revision != handledLinkRevision,
+              let id = navigation.selectedNotebookRecordID, let record = notebook.record(id) else { return }
+        query = ""
+        targetBlockID = id
+        selectedDate = record.localDayKey.flatMap { Self.date(from: $0) }
+        handledLinkRevision = revision
+        focusRevision &+= 1
+    }
+
+    private func scrollToSelection(_ proxy: ScrollViewProxy) {
+        if let targetBlockID, notebook.record(targetBlockID) != nil {
+            proxy.scrollTo(targetBlockID, anchor: .center)
+        } else if kind == .notes {
+            if let selectedDate {
+                let key = Self.dayKey(selectedDate)
+                if let day = notebook.days.first(where: { $0.dateKey == key }) {
+                    proxy.scrollTo("day-" + day.id, anchor: .top)
+                }
+            } else if let id = notebook.days.last?.blocks.last?.id {
+                proxy.scrollTo(id, anchor: .bottom)
+            }
         }
     }
 

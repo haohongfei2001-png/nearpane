@@ -1,0 +1,347 @@
+#if DEBUG && canImport(RiftletCore) && canImport(NearpaneLyricsModule)
+import AppKit
+import ApplicationServices
+import Foundation
+import NearpaneCore
+import NearpaneUI
+
+/// An actual installed browser with a new profile and a local, nonce-titled page.
+/// The production desktop reader classifies its real AX/WindowServer window;
+/// this fixture never supplies a fullscreen observation to the product.
+@MainActor enum BrowserFullscreenAcceptance {
+    private struct Target: Decodable {
+        let nonce, bundleIdentifier, bundlePath, executablePath, pageTitle, sourceCommit: String
+        let pid: Int32
+    }
+    private struct Failure: LocalizedError {
+        let errorDescription: String?
+        init(_ text: String) { errorDescription = text }
+    }
+
+    private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+    }
+    private static func frame(_ element: AXUIElement) -> CGRect? {
+        guard let p = attribute(element, kAXPositionAttribute), let s = attribute(element, kAXSizeAttribute),
+              CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID() else { return nil }
+        var point = CGPoint.zero, size = CGSize.zero
+        guard AXValueGetValue(p as! AXValue, .cgPoint, &point), AXValueGetValue(s as! AXValue, .cgSize, &size),
+              [point.x, point.y, size.width, size.height].allSatisfy(\.isFinite), size.width > 1, size.height > 1 else { return nil }
+        return CGRect(origin: point, size: size)
+    }
+    private static func near(_ a: CGRect, _ b: CGRect) -> Bool {
+        max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.width - b.width), abs(a.height - b.height)) <= 2
+    }
+    private static func actionNames(_ element: AXUIElement) -> [String] {
+        var names: CFArray?
+        guard AXUIElementCopyActionNames(element, &names) == .success else { return [] }
+        return names as? [String] ?? []
+    }
+
+    static func run(session: NativeAcceptanceSession, host: HostSession, modules: EmbeddedModules,
+                    mainWindow: NSWindow) async throws {
+        let nonce = session.directory.lastPathComponent
+        guard ProcessInfo.processInfo.environment["NEARPANE_BROWSER_FULLSCREEN"] == nonce else {
+            throw Failure("Browser fullscreen session is not bound to this executable")
+        }
+        let output = session.directory.appendingPathComponent("browser-fullscreen")
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var checks: [[String: Any]] = [], states: [[String: Any]] = [], menuRequests: [[String: Any]] = []
+        var receipt: [String: Any] = ["schema": 1, "status": "RUNNING", "nonce": nonce,
+            "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
+            "scope": "Actual installed browser native fullscreen; production reader and panel geometry, control input, same-window lifecycle and foreground continuity",
+            "profile": "Executable-bound disposable Host profile and separate temporary browser profile",
+            "classificationInjected": false, "browserContent": "Nonce-titled local page without external resources",
+            "systemScope": "One real connected display; no fabricated hotplug, gesture, paired Split View or browser upload claim",
+            "captureScope": "Geometry and live input; optional failure-only WindowServer image when existing capture access is available",
+            "fullscreenInput": "One AXPress on the observed current native View menu command per transition; no AXFullScreen setter or fallback toggle"]
+        func save(_ status: String, reason: String? = nil) {
+            receipt["status"] = status; receipt["checks"] = checks; receipt["states"] = states
+            receipt["nativeMenuRequests"] = menuRequests
+            if let reason { receipt["reason"] = reason }
+            if let data = try? JSONSerialization.data(withJSONObject: receipt, options: [.sortedKeys, .prettyPrinted]) {
+                try? data.write(to: output.appendingPathComponent("receipt.json"), options: .atomic)
+            }
+        }
+        let console = CGSessionCopyCurrentDictionary() as? [String: Any]
+        let permissions: [String: Bool] = ["accessibility": AXIsProcessTrusted(), "postEvent": CGPreflightPostEventAccess(),
+            "unlockedConsole": console?[kCGSessionOnConsoleKey as String] as? Bool == true &&
+                console?["CGSSessionScreenIsLocked"] as? Bool != true]
+        receipt["preflight"] = permissions
+        guard permissions.values.allSatisfy({ $0 }) else {
+            save("NOT_RUN", reason: "Existing Accessibility, PostEvent and an unlocked console are required; no permission was requested or changed")
+            return
+        }
+        let target = try JSONDecoder().decode(Target.self,
+            from: Data(contentsOf: session.directory.appendingPathComponent("browser-target.json")))
+        let browserURL = URL(fileURLWithPath: target.bundlePath).resolvingSymlinksInPath()
+        guard target.nonce == nonce, target.sourceCommit == receipt["sourceCommit"] as? String,
+              ["com.google.Chrome", "org.chromium.Chromium", "com.microsoft.edgemac"].contains(target.bundleIdentifier),
+              target.pageTitle == "Nearpane Browser " + nonce, target.pid > 1,
+              let browser = NSRunningApplication(processIdentifier: target.pid), !browser.isTerminated,
+              browser.bundleIdentifier == target.bundleIdentifier, browser.activationPolicy == .regular,
+              browser.bundleURL?.resolvingSymlinksInPath() == browserURL,
+              browser.executableURL?.resolvingSymlinksInPath().path == target.executablePath,
+              Bundle(url: browserURL)?.executableURL?.resolvingSymlinksInPath().path == target.executablePath else {
+            save("NOT_RUN", reason: "The runner's independent browser process could not be identified")
+            return
+        }
+        receipt["browser"] = ["pid": target.pid, "bundleIdentifier": target.bundleIdentifier,
+            "version": Bundle(url: browserURL)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"]
+        let root = AXUIElementCreateApplication(target.pid)
+        AXUIElementSetMessagingTimeout(root, 0.2)
+        var element: AXUIElement?
+        let openingDeadline = ContinuousClock.now.advanced(by: .seconds(15))
+        while ContinuousClock.now < openingDeadline, !browser.isTerminated {
+            let candidates = (attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter {
+                (attribute($0, kAXTitleAttribute) as? String)?.contains(target.pageTitle) == true &&
+                    attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole
+            }
+            if candidates.count == 1 { element = candidates[0]; break }
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        guard let element else { save("NOT_RUN", reason: "The owned browser local page did not expose its native window"); return }
+        AXUIElementSetMessagingTimeout(element, 0.2)
+        var settable = DarwinBoolean(false)
+        let settableResult = AXUIElementIsAttributeSettable(element, "AXFullScreen" as CFString, &settable)
+        receipt["fullscreenAttribute"] = ["settableQueryAXError": settableResult.rawValue, "settable": settable.boolValue]
+        guard attribute(element, "AXFullScreen") as? Bool == false else {
+            save("NOT_RUN", reason: "The owned browser did not expose an ordinary readable native AXFullScreen window")
+            return
+        }
+        guard let original = frame(element),
+              let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            save("NOT_RUN", reason: "Browser AX/WindowServer geometry is unavailable"); return
+        }
+        let matches = rows.filter { row in
+            guard (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid,
+                  (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+                  let raw = row[kCGWindowBounds as String] as? NSDictionary,
+                  let cg = CGRect(dictionaryRepresentation: raw) else { return false }
+            return near(cg, original)
+        }
+        guard matches.count == 1, let number = (matches[0][kCGWindowNumber as String] as? NSNumber)?.uint32Value,
+              let display = NSScreen.screens.first(where: { screen in
+                  guard let n = screen.deviceDescription[.init("NSScreenNumber")] as? NSNumber else { return false }
+                  return CGDisplayBounds(n.uint32Value).contains(original)
+              }), let displayNumber = display.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(displayNumber.uint32Value)?.takeRetainedValue() else {
+            save("NOT_RUN", reason: "The owned browser has no unique window on one actual display"); return
+        }
+        let displayID = CFUUIDCreateString(nil, uuid) as String
+        receipt["window"] = number; receipt["display"] = displayID
+        let primary = EdgeWindowController(host: host, modules: modules)
+        let panels = DisplayPanels(host: host, primary: primary, domains: modules)
+        let priorRefresh = host.presentationChanged, pointer = NSEvent.mouseLocation
+        func refresh() { panels.update(screens: SystemScreens.geometry(), presentingOnly: displayID) }
+        func panel() -> NSWindow? { NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" } }
+        func observation() -> DesktopFullscreenObservation {
+            host.bus.desktop?.fullscreenObservation(for: displayID, now: Date(), uptime: ProcessInfo.processInfo.systemUptime) ?? .unknown
+        }
+        func ownsNativePresentation() -> Bool {
+            guard case let .native(window) = observation() else { return false }
+            return window.pid == target.pid && window.number == number
+        }
+        func browserState() -> (fullscreen: Bool, frame: CGRect)? {
+            guard !browser.isTerminated, browser.executableURL?.resolvingSymlinksInPath().path == target.executablePath,
+                  (attribute(element, kAXTitleAttribute) as? String)?.contains(target.pageTitle) == true,
+                  let fullscreen = attribute(element, "AXFullScreen") as? Bool, let ax = frame(element),
+                  let live = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]],
+                  live.count == 1, (live[0][kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid,
+                  live[0][kCGWindowIsOnscreen as String] as? Bool == true,
+                  let raw = live[0][kCGWindowBounds as String] as? NSDictionary,
+                  let cg = CGRect(dictionaryRepresentation: raw), near(ax, cg) else { return nil }
+            return (fullscreen, cg)
+        }
+        func evidence(_ name: String) {
+            var row: [String: Any] = ["name": name, "frontPID": NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0,
+                "hostActive": NSApp.isActive, "hostKey": NSApp.keyWindow != nil, "ordinaryVisible": primary.window?.isVisible ?? false,
+                "observation": String(describing: observation()), "windowCount": NSApp.windows.filter {
+                    $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }.count]
+            if let current = browserState() { row["nativeFullscreen"] = current.fullscreen; row["browserFrame"] = NSStringFromRect(current.frame) }
+            if let current = panel() { row["panelNumber"] = current.windowNumber; row["panelFrame"] = NSStringFromRect(current.frame) }
+            if let snapshot = host.bus.desktop {
+                row["reader"] = ["revision": snapshot.revision, "freshness": snapshot.freshness.rawValue,
+                    "structurallyValid": snapshot.isStructurallyValid, "topologyConsistent": snapshot.topologyConsistent,
+                    "accessibility": snapshot.native?.accessibility.rawValue ?? "missing"]
+            }
+            states.append(row)
+        }
+        func require(_ name: String, _ condition: Bool) throws {
+            checks.append(["name": name, "passed": condition]); evidence(name)
+            if !condition { throw Failure(name) }
+        }
+        func wait(_ name: String, _ predicate: () -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(18))
+            while ContinuousClock.now < deadline {
+                await host.refreshDesktop(); refresh()
+                if predicate() { return }
+                try await Task.sleep(for: .milliseconds(180))
+            }
+            evidence("timeout-" + name); throw Failure("Native browser state did not complete: " + name)
+        }
+        func focusRetained() -> Bool {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == target.pid && !NSApp.isActive && NSApp.keyWindow == nil
+        }
+        func requestNativeFullscreen(_ fullscreen: Bool) async throws {
+            let expectedTitle = fullscreen ? "Enter Full Screen" : "Exit Full Screen"
+            var request: [String: Any] = ["desiredFullscreen": fullscreen, "expectedMenuTitle": expectedTitle,
+                "fullscreenPressCount": 0]
+            defer {
+                menuRequests.append(request)
+                save("RUNNING")
+            }
+            guard browserState()?.fullscreen == !fullscreen, focusRetained(),
+                  let rawMenuBar = attribute(root, kAXMenuBarAttribute),
+                  CFGetTypeID(rawMenuBar) == AXUIElementGetTypeID() else {
+                throw Failure("The owned browser is not in the expected state for its native menu command")
+            }
+            let menuBar = rawMenuBar as! AXUIElement
+            let topItems = attribute(menuBar, kAXChildrenAttribute) as? [AXUIElement] ?? []
+            request["menuBarTitles"] = topItems.compactMap { attribute($0, kAXTitleAttribute) as? String }
+            let viewItems = topItems.filter { attribute($0, kAXTitleAttribute) as? String == "View" }
+            guard viewItems.count == 1 else { throw Failure("The running browser has no unique native View menu") }
+            let viewMenu = viewItems[0]
+            AXUIElementSetMessagingTimeout(viewMenu, 0.5)
+            request["openViewMenuAXError"] = AXUIElementPerformAction(viewMenu, kAXPressAction as CFString).rawValue
+            var selected: AXUIElement?
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while ContinuousClock.now < deadline {
+                let children = attribute(viewMenu, kAXChildrenAttribute) as? [AXUIElement] ?? []
+                let items = children.flatMap { child -> [AXUIElement] in
+                    attribute(child, kAXRoleAttribute) as? String == kAXMenuRole
+                        ? (attribute(child, kAXChildrenAttribute) as? [AXUIElement] ?? []) : [child]
+                }
+                request["viewMenuTitles"] = items.compactMap { attribute($0, kAXTitleAttribute) as? String }
+                let matches = items.filter { attribute($0, kAXTitleAttribute) as? String == expectedTitle }
+                var unique: [AXUIElement] = []
+                for item in matches where !unique.contains(where: { CFEqual($0, item) }) { unique.append(item) }
+                request["duplicateElementReferences"] = matches.count - unique.count
+                let candidates = unique.map { item -> (element: AXUIElement, evidence: [String: Any], available: Bool, standardShortcut: Bool) in
+                    let actions = actionNames(item)
+                    let enabled = attribute(item, kAXEnabledAttribute) as? Bool
+                    let hidden = attribute(item, "AXHidden") as? Bool
+                    let visible = attribute(item, "AXVisible") as? Bool
+                    let key = attribute(item, kAXMenuItemCmdCharAttribute) as? String
+                    let modifiers = (attribute(item, kAXMenuItemCmdModifiersAttribute) as? NSNumber)?.intValue
+                    let basicModifiers = modifiers.map { $0 & 0x0F }
+                    var row: [String: Any] = ["title": expectedTitle, "actions": actions]
+                    row["role"] = attribute(item, kAXRoleAttribute) as? String
+                    row["enabled"] = enabled; row["hidden"] = hidden; row["visible"] = visible
+                    row["commandCharacter"] = key; row["commandModifiers"] = modifiers
+                    row["basicCommandModifiers"] = basicModifiers
+                    row["additionalModifierBits"] = modifiers.map { $0 & ~0x0F }
+                    row["commandVirtualKey"] = attribute(item, kAXMenuItemCmdVirtualKeyAttribute) as? NSNumber
+                    row["commandGlyph"] = attribute(item, kAXMenuItemCmdGlyphAttribute) as? NSNumber
+                    if let rect = frame(item) { row["frame"] = NSStringFromRect(rect) }
+                    if let rawParent = attribute(item, kAXParentAttribute), CFGetTypeID(rawParent) == AXUIElementGetTypeID() {
+                        let parent = rawParent as! AXUIElement
+                        row["parentRole"] = attribute(parent, kAXRoleAttribute) as? String
+                        row["parentTitle"] = attribute(parent, kAXTitleAttribute) as? String
+                    }
+                    // The four standard AX modifier bits are Shift, Option,
+                    // Control and NoCommand. Newer macOS also reports additional
+                    // bits (the observed commands were 0x14 and 0x18). Preserve
+                    // those raw flags while selecting Control with Command,
+                    // rather than mistaking extra bits for a different shortcut.
+                    return (item, row, enabled == true && hidden != true && visible != false && actions.contains(kAXPressAction),
+                            key?.lowercased() == "f" && basicModifiers == 4)
+                }
+                request["fullscreenCandidates"] = candidates.map { $0.evidence }
+                let available = candidates.filter { $0.available }
+                let nativeShortcut = available.filter { $0.standardShortcut }
+                if nativeShortcut.count == 1 {
+                    selected = nativeShortcut[0].element
+                    request["selectionReason"] = "Unique available native Control+Command+F command"
+                    break
+                }
+                if available.count == 1 {
+                    selected = available[0].element
+                    request["selectionReason"] = "Only available fullscreen command after AX identity and visibility filtering"
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            guard let selected else { throw Failure("The running browser did not expose a unique available native " + expectedTitle + " menu command") }
+            request["observedMenuTitle"] = attribute(selected, kAXTitleAttribute) as? String
+            request["observedActions"] = actionNames(selected)
+            if let rect = frame(selected) { request["menuItemFrame"] = NSStringFromRect(rect) }
+            AXUIElementSetMessagingTimeout(selected, 0.5)
+            // An AX action may time out after starting the native animation. Do
+            // not repeat or toggle it based on the synchronous return code: the
+            // existing AX + WindowServer + production-reader waits decide whether
+            // this one observed command actually reached the requested state.
+            let result = AXUIElementPerformAction(selected, kAXPressAction as CFString)
+            request["fullscreenPressCount"] = 1
+            request["pressAXError"] = result.rawValue
+            request["pressReturnedSuccess"] = result == .success
+        }
+        host.presentationChanged = refresh; panels.refresh = refresh
+        defer {
+            // The runner closes its own disposable browser process on failure;
+            // do not send a second fullscreen command during an uncertain transition.
+            panels.stop(); primary.close(); host.presentationChanged = priorRefresh
+            CGWarpMouseCursorPosition(CGPoint(x: pointer.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - pointer.y))
+        }
+        do {
+            // Only the built-in Stable notebook participates. No R4 engine,
+            // player, microphone, external attachment or module download starts.
+            for preference in host.registry.preferences { _ = host.handle(.setEnabled(preference.id, preference.id == BuiltinCatalog.memo)) }
+            var settings = host.panelPresentationSettings(on: displayID)
+            settings.edge = .right; settings.fullscreenTools.enabled = true; settings.fullscreenTools.corner = .topRight
+            host.setDisplaySettings(settings, id: displayID)
+            mainWindow.orderOut(nil)
+            _ = browser.activate(options: .activateIgnoringOtherApps)
+            try await wait("ordinary") { if case .ordinary = observation() { return browserState()?.fullscreen == false && primary.window?.isVisible == true && focusRetained() }; return false }
+            let ordinaryNumber = primary.window?.windowNumber
+            try require("real-browser-ordinary-before-entry", panels.fixtureFullscreen == nil && panel() == nil)
+            try await requestNativeFullscreen(true)
+            try await wait("compact-rail") { ownsNativePresentation() && browserState()?.fullscreen == true && panel().map {
+                UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: $0) } == true }
+            try require("browser-reached-native-fullscreen", ownsNativePresentation() && browserState()?.fullscreen == true)
+            guard let surface = panel(), let initialFull = browserState()?.frame else { throw Failure("No live browser rail") }
+            let railNumber = surface.windowNumber
+            let control = UnifiedWorkbenchAcceptance.nativeControlFrame("np.fullscreen.open.notes", in: surface)
+            try require("44pt-rail-and-32pt-hit-target", abs(surface.frame.width - 44) <= 0.5 && abs(surface.frame.height - 44) <= 0.5 &&
+                control.map { abs($0.width - 32) <= 1 && abs($0.height - 32) <= 1 && surface.frame.contains($0) } == true)
+            try require("rail-is-actually-onscreen-and-keeps-browser-focus", surface.isOnActiveSpace && focusRetained() &&
+                primary.window?.isVisible != true && NSApp.windows.filter { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }.count == 1)
+            try await ExperienceV24Acceptance.click("np.fullscreen.open.notes", in: surface)
+            try await wait("expanded") { panel() === surface && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.workspace", in: surface) }
+            try require("real-rail-input-expands-the-same-surface", surface.windowNumber == railNumber && focusRetained())
+            try await ExperienceV24Acceptance.click("np.fullscreen.close", in: surface)
+            try await wait("collapsed") { panel() === surface && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: surface) }
+            try require("real-close-input-restores-the-same-rail", surface.windowNumber == railNumber && panels.isSidebarMinimized && focusRetained())
+            panels.toggleSidebarMinimization()
+            try await wait("menu-expanded") { panel() === surface && !panels.isSidebarMinimized }
+            panels.toggleSidebarMinimization()
+            try await wait("menu-collapsed") { panel() === surface && panels.isSidebarMinimized }
+            try require("menu-actions-reuse-panel-without-resizing-browser", surface.windowNumber == railNumber && focusRetained() &&
+                browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
+            try await requestNativeFullscreen(false)
+            try await wait("ordinary-return") { if case .ordinary = observation() { return browserState()?.fullscreen == false && panel() == nil && primary.window?.isVisible == true }; return false }
+            try require("browser-reached-native-exit", browserState()?.fullscreen == false && panel() == nil)
+            try require("native-exit-restores-original-sidebar-and-browser-focus", primary.window?.windowNumber == ordinaryNumber && focusRetained())
+            receipt["normalNativeExitObserved"] = true
+            save("PASS")
+        } catch {
+            let reason = error.localizedDescription
+            save("FAIL", reason: reason)
+            if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true", CGPreflightScreenCaptureAccess() {
+                do {
+                    receipt["failureScreenshot"] = try SidebarDesktopAcceptance.captureDisplay(displayNumber.uint32Value,
+                        name: "failure-desktop", to: output)
+                } catch let captureError {
+                    receipt["failureScreenshot"] = ["status": "UNAVAILABLE", "reason": captureError.localizedDescription]
+                }
+            } else {
+                receipt["failureScreenshot"] = ["status": "UNAVAILABLE",
+                    "reason": "A disposable CI desktop and existing screen-capture access are required; no permission was requested"]
+            }
+            save("FAIL", reason: reason)
+            throw error
+        }
+    }
+}
+#endif

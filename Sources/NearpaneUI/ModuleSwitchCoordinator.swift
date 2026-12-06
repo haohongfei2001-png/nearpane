@@ -93,6 +93,10 @@ final class ModuleSwitchCoordinator {
                 if let host, host.registry.preferences.first(where: { $0.id == id })?.enabled == true {
                     apply(id, true, host: host, modules: modules)
                 }
+                // Installation completes independently of runtime access. The
+                // shared guide can prepare the new module before first use.
+                modules?.permissions.scheduleRefresh()
+                if let host { modules?.guidePermissionsForInstalledModule(id, host: host) }
                 host?.presentationChanged?()
             } catch { issues[id] = error.localizedDescription }
         }
@@ -114,7 +118,7 @@ final class ModuleSwitchCoordinator {
             #if canImport(NearpaneLyricsModule)
             if id == BuiltinCatalog.lyrics { await modules?.lyrics?.finishStopping() }
             #endif
-            do { try installation.remove(id); host.presentationChanged?() }
+            do { try installation.remove(id); modules?.permissions.scheduleRefresh(); host.presentationChanged?() }
             catch { issues[id] = error.localizedDescription }
         }
     }
@@ -133,6 +137,10 @@ final class ModuleSwitchCoordinator {
             issues[id] = "模块状态已更改，但设置尚未保存。请检查资料目录。"
         } else if id == BuiltinCatalog.desktop && !enabled {
             modules?.stopWindowContentPreview()
+        }
+        if result == .accepted {
+            modules?.permissions.scheduleRefresh()
+            if enabled { modules?.permissions.guide(moduleID: id) }
         }
     }
 }

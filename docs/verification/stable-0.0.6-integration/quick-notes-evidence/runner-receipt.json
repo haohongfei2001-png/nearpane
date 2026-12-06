@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "status": "PASS",
+  "processes": [
+    {
+      "mode": "ui",
+      "label": "native-ui",
+      "session": "bb2c558a-c7fb-47d5-ad0a-a824bfb369db",
+      "pid": 18698,
+      "exit": 0,
+      "exited": true,
+      "nativeReceiptStatus": "PASS",
+      "nativeReceiptPassed": true,
+      "passed": true
+    },
+    {
+      "mode": "readback",
+      "label": "normal-restart",
+      "session": "bb2c558a-c7fb-47d5-ad0a-a824bfb369db",
+      "pid": 18718,
+      "exit": 0,
+      "exited": true,
+      "nativeReceiptStatus": "PASS",
+      "nativeReceiptPassed": true,
+      "passed": true
+    },
+    {
+      "mode": "crash-write",
+      "label": "crash-write",
+      "session": "bb2c558a-c7fb-47d5-ad0a-a824bfb369db",
+      "pid": 18720,
+      "exit": -9,
+      "termination": "SIGKILL sent to the exact spawned process; no application close/flush path",
+      "readyMarkerObserved": true,
+      "exited": true,
+      "nativeReceiptStatus": "READY_FOR_SIGKILL",
+      "nativeReceiptPassed": true,
+      "passed": true
+    },
+    {
+      "mode": "crash-readback",
+      "label": "crash-restart",
+      "session": "bb2c558a-c7fb-47d5-ad0a-a824bfb369db",
+      "pid": 18989,
+      "exit": 0,
+      "exited": true,
+      "nativeReceiptStatus": "PASS",
+      "nativeReceiptPassed": true,
+      "passed": true
+    },
+    {
+      "mode": "migration",
+      "label": "legacy-migration",
+      "session": "650cb0e2-06fc-4e00-aef0-239cde13dd15",
+      "pid": 18993,
+      "exit": 0,
+      "exited": true,
+      "nativeReceiptStatus": "PASS",
+      "nativeReceiptPassed": true,
+      "passed": true
+    },
+    {
+      "mode": "migration",
+      "label": "legacy-migration-restart",
+      "session": "650cb0e2-06fc-4e00-aef0-239cde13dd15",
+      "pid": 18997,
+      "exit": 0,
+      "exited": true,
+      "nativeReceiptStatus": "PASS",
+      "nativeReceiptPassed": true,
+      "passed": true
+    }
+  ],
+  "checks": [
+    {
+      "check": "real-application-termination",
+      "passed": true,
+      "detail": "Requires NSApplication.willTerminateNotification and the production delegate's committed shutdown, with unchanged records on disk.",
+      "receipt": "native/normal-termination.json"
+    },
+    {
+      "check": "legacy-backup-and-other-domains",
+      "passed": true,
+      "originalSHA256": "c11674a7830f9440c23096e88d57cb74cfa009fb91e0d2697f120fa71a4b4122",
+      "detail": "Exact legacy source backup plus unchanged calculation and vocabulary content."
+    },
+    {
+      "check": "migration-idempotent-relaunch",
+      "passed": true,
+      "detail": "A second independent Host process leaves the v5 file byte-identical."
+    }
+  ],
+  "evidenceScope": "Packaged native UI; isolated generated contents; no real Spaces or player qualification",
+  "sourceCommit": "b34ca0dedbf2f9de6c3da5ec5d5c4f706308927c",
+  "candidateExecutableSHA256": "dc55f8dab017c6758cc11e90c953cbc49df9cfe34ff55b243ef41a0c1b3c8fa6",
+  "fixtureExecutableSHA256": "f944ccc9083fc956f2e7f7d44cf97a59debf8db5b09765d2b4eefd3617c5acea",
+  "fixtureBundleID": "com.holdsnow.nearpane.alpha",
+  "materialPreference": {
+    "originalReduceTransparency": "1",
+    "normalMaterialRequested": true,
+    "requestError": null,
+    "restored": true
+  }
+}

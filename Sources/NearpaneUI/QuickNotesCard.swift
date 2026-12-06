@@ -50,10 +50,12 @@ struct QuickNotesCard: View {
             if notebook.readable {
                 NotebookTextEditor(
                     text: Binding(get: { notebook.continuousText },
-                                  set: { _ = notebook.updateContinuousText($0) }),
+                                  set: { _ = notebook.updateContinuousText($0, asynchronously: true) }),
                     identifier: "quick-notes-editor",
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
-                    foreground: SidebarTextColor.primary, startsAtEnd: true)
+                    foreground: SidebarTextColor.primary, startsAtEnd: true,
+                    revision: notebook.textRevision,
+                    onTextEdit: { notebook.acceptContinuousEdit($0, text: $1) })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)
                     .padding(.vertical, 9)

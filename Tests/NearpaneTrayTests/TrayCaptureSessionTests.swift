@@ -86,6 +86,7 @@ private actor NoCaptureAttachment: AttachmentAdapter {
     }
     init(defaultMode: ScreenshotMode = .region,
          permission: (any InteractiveScreenshotPermissionChecking)? = nil,
+         hostPermission: @escaping @MainActor () -> Bool = { true },
          windows: @escaping @MainActor () -> [InteractiveScreenshotWindow] = { [] }) throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-capture-" + UUID().uuidString)
@@ -101,6 +102,7 @@ private actor NoCaptureAttachment: AttachmentAdapter {
         module = TrayModule { changed, report in
             TrayOwner(store: store, root: root, adapter: NoCaptureAttachment(), policy: .init(), captureEntry: true,
                 defaultMode: defaultMode, makeInteractiveCapture: { _ in controller },
+                screenCaptureAccess: hostPermission,
                 pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
         }
     }
@@ -197,7 +199,7 @@ struct TrayCaptureSessionTests {
         #expect(!panel.isVisible && controller.selectionWindowIDs.isEmpty)
     }
 
-    @Test func screenshotPermissionRecoveryClearsOnlyItsOwnFeedback() async throws {
+    @Test func captureServiceRecoveryDoesNotMisreportGrantedHostPermission() async throws {
         let permission = CaptureRecoveryPermission()
         let f = try CaptureFixture(permission: permission)
         try f.module.start(); await f.module.connect()
@@ -206,8 +208,10 @@ struct TrayCaptureSessionTests {
         f.module.toggleMenu()
         #expect(!f.module.captureSessionActive)
         let denied = try #require(f.module.issue)
-        #expect(denied.contains("Nearpane") && !denied.contains("Riftlet"))
-        #expect(denied.contains("再次点击截图入口") && denied.contains("重新打开 Nearpane"))
+        // The Host preflight is granted in this fixture. An upstream failure
+        // must not tell the user to regrant TCC or restart the app.
+        #expect(denied.contains("截图服务") && !denied.contains("Riftlet"))
+        #expect(!denied.contains("权限") && !denied.contains("重新打开"))
         #expect(permission.requests == 1 && !f.controller.isActive && !f.module.expanded)
         #expect(f.module.captureSelection == nil && f.output.requests.isEmpty)
         #expect(f.module.boardFeedback == denied && f.module.activeCaptureFeedback == nil)
@@ -262,6 +266,23 @@ struct TrayCaptureSessionTests {
         #expect(saved.count == 2)
         #expect(saved.first(where: { $0.id == original.id })?.image.sha256 == original.image.sha256)
         #expect(try await f.store.asset(id: original.id)?.activeOperationID == nil)
+        await f.close()
+    }
+
+    @Test func missingHostGrantUsesSharedGuideAndRefreshesWithoutRestart() async throws {
+        var granted = false, guides = 0
+        let f = try CaptureFixture(hostPermission: { granted })
+        f.module.screenCapturePermissionRequired = { guides += 1 }
+        try f.module.start(); await f.module.connect()
+        f.module.toggleMenu()
+        #expect(guides == 1)
+        #expect(!f.controller.isActive && f.output.requests.isEmpty)
+        #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        granted = true
+        await f.module.refreshSystemPermissions()
+        #expect(f.module.issue == nil)
+        f.module.toggleMenu()
+        #expect(f.controller.isActive && guides == 1)
         await f.close()
     }
 

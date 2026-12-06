@@ -32,15 +32,21 @@ struct NotebookTextProjection {
         let delta = length - sections[index].bodyRange.length
         next.text = text
         next.sections[index].bodyRange.length = length
-        for following in next.sections.indices where following > index {
-            next.sections[following].bodyRange.location += delta
+        if index + 1 < next.sections.count {
+            for following in (index + 1)..<next.sections.count {
+                next.sections[following].bodyRange.location += delta
+            }
         }
         return next
     }
 
     /// Find the smallest changed span without cutting a surrogate pair. This
     /// also covers native undo, paste and committed Chinese input as one edit.
-    func difference(from next: String) -> (range: NSRange, replacement: String) {
+    func difference(from next: String) -> NotebookTextChange {
+        Self.difference(from: text, to: next)
+    }
+
+    static func difference(from text: String, to next: String) -> NotebookTextChange {
         let old = text as NSString, new = next as NSString
         var prefix = 0, suffix = 0
         while prefix < min(old.length, new.length), old.character(at: prefix) == new.character(at: prefix) {
@@ -59,8 +65,8 @@ struct NotebookTextProjection {
         if splitsSurrogate(old, at: old.length - suffix) || splitsSurrogate(new, at: new.length - suffix) {
             suffix -= 1
         }
-        return (NSRange(location: prefix, length: old.length - prefix - suffix),
-                new.substring(with: NSRange(location: prefix, length: new.length - prefix - suffix)))
+        return NotebookTextChange(range: NSRange(location: prefix, length: old.length - prefix - suffix),
+            replacement: new.substring(with: NSRange(location: prefix, length: new.length - prefix - suffix)))
     }
 }
 
@@ -76,15 +82,29 @@ extension SidebarNotebook {
 
     var continuousText: String { continuousProjection.text }
 
-    @discardableResult func updateContinuousText(_ text: String) -> Bool {
+    @discardableResult func updateContinuousText(_ text: String, asynchronously: Bool = false) -> Bool {
+        guard text != continuousText else { return true }
+        return applyContinuousEdit(continuousProjection.difference(from: text), text: text, asynchronously: asynchronously)
+    }
+
+    /// The native editor already knows the affected range. Returning its accepted
+    /// revision lets SwiftUI avoid comparing or resetting its own text echo.
+    func acceptContinuousEdit(_ change: NotebookTextChange, text: String) -> NotebookTextAcceptance? {
+        applyContinuousEdit(change, text: text, asynchronously: true) ? .init(revision: textRevision) : nil
+    }
+
+    @discardableResult func applyContinuousEdit(_ change: NotebookTextChange, text: String,
+                                                asynchronously: Bool = true) -> Bool {
         guard readable else { return false }
         var projection = continuousProjection
-        guard text != projection.text else { return true }
+        guard change.isValid(in: projection.text),
+              (text as NSString).length == (projection.text as NSString).length - change.range.length +
+                (change.replacement as NSString).length else { return false }
+        if change.range.length == 0, change.replacement.isEmpty { return true }
         if projection.sections.isEmpty {
             guard ensureCurrentWritingBlock() != nil else { return false }
             projection = continuousProjection
         }
-        let change = projection.difference(from: text)
         let old = projection.text as NSString
 
         // Only newly appended writing gets today's date. Editing an earlier
@@ -94,7 +114,10 @@ extension SidebarNotebook {
            previous.localDayKey != Self.localDayKey(for: Date()) ||
                 previous.timeZoneIdentifier != TimeZone.current.identifier {
             guard let today = ensureCurrentWritingBlock(), let current = record(today) else { return false }
-            return journalUpdateRecord(today, body: current.body + change.replacement)
+            let local = NotebookTextChange(range: NSRange(location: (current.body as NSString).length, length: 0),
+                                           replacement: change.replacement)
+            return journalUpdateRecord(today, body: current.body + change.replacement,
+                                       change: local, asynchronously: asynchronously)
         }
 
         guard let first = projection.sections.lastIndex(where: { $0.bodyRange.location <= change.range.location }),
@@ -106,11 +129,13 @@ extension SidebarNotebook {
             let id = projection.sections[first].id
             guard let current = record(id) else { return false }
             let localRange = NSRange(location: change.range.location - firstRange.location, length: change.range.length)
-            let body = (current.body as NSString).replacingCharacters(in: localRange, with: change.replacement)
-            let saved = journalUpdateRecord(id, body: body)
-            if record(id)?.body == body {
-                continuousProjectionCache = projection.replacingBody(at: first, with: body, text: text)
-            }
+            let body = projection.sections.count == 1 ? text :
+                (current.body as NSString).replacingCharacters(in: localRange, with: change.replacement)
+            let saved = journalUpdateRecord(id, body: body,
+                change: NotebookTextChange(range: localRange, replacement: change.replacement),
+                asynchronously: asynchronously)
+            // Even a disk error keeps the accepted edit in memory.
+            continuousProjectionCache = projection.replacingBody(at: first, with: body, text: text)
             return saved
         }
 
@@ -129,6 +154,6 @@ extension SidebarNotebook {
         values[last].updatedAt = now
         values[last].joinsPrevious = true
         if last > first + 1 { values.removeSubrange((first + 1)..<last) }
-        return edit { $0.records = values + $0.taskRecords }
+        return edit(asynchronously: asynchronously) { $0.records = values + $0.taskRecords }
     }
 }

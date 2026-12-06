@@ -263,11 +263,14 @@ public final class HostSession {
         } catch { workspaceIssue = error as? WorkspaceFailure ?? .unavailable }
     }
 
-    public func setPlacement(edge: SurfaceEdge, displayID: String?) {
-        guard isRunning else { return }
-        configuration.edge = edge
-        configuration.preferredDisplayID = displayID
-        save()
+    @discardableResult public func setPlacement(edge: SurfaceEdge, displayID: String?) -> Bool {
+        guard configuration.edge != edge || configuration.preferredDisplayID != displayID else { return true }
+        var next = configuration
+        next.edge = edge
+        next.preferredDisplayID = displayID
+        // The placement caller refreshes the existing panels after success.
+        // A failed save must leave their effective placement and the controls unchanged.
+        return persistSettings(next, updatePresentation: false)
     }
 
     @discardableResult public func setShowsMenuBarIcon(_ visible: Bool) -> Bool {

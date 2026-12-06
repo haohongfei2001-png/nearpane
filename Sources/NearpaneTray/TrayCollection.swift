@@ -32,6 +32,7 @@ private final class FolderGrant: @unchecked Sendable {
 @MainActor
 final class TrayCollection {
     let binding: CaptureSourceBinding
+    let sourceDirectory: URL
     private let service: CaptureService
     init(owner: TrayOwner, selected: URL, provider: any CaptureLocationProviding, consent: CaptureFolderConsent? = nil,
          invalidated: @escaping @MainActor @Sendable (String) -> Void = { _ in }) throws {
@@ -41,6 +42,7 @@ final class TrayCollection {
         guard consent?.resolves(selected) != false, source != root, !source.hasPrefix(root + "/"), !root.hasPrefix(source + "/") else {
             throw CocoaError(.fileReadNoPermission)
         }
+        sourceDirectory = selected
         let change = owner.notify, report = owner.report
         let magnet = owner.magnetEnabled
         let arrival: @MainActor @Sendable (TrayArrival) -> Void = { [weak owner] in owner?.arrived?($0) }

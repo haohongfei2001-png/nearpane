@@ -43,7 +43,7 @@ public struct EnrolledFullscreenObservation: Decodable, Equatable {
               w.metadata?.pid == pid, w.metadata?.launchMicroseconds == launch, w.metadata?.number == number,
               w.metadata?.axStandardWindowNumber == number, w.membership == .known(recordIDs: [expectedRecord]) else { return nil }
         // The normal production classifier verifies the AX fullscreen flag, standard AX/CG identity,
-        // stable presentation, usable-frame coverage and frontmost position in this scoped population.
+        // stable presentation, display attribution and conflicting ordinary foreground windows in this scoped population.
         let observation = snapshot.fullscreenObservation(for: display, now: date, uptime: uptime)
         switch (returned, observation) {
         case (false, .native(let owner)):

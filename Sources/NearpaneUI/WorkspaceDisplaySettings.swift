@@ -35,75 +35,24 @@ public struct WorkspaceDisplaySettings: View {
 
     public var body: some View {
         if scope == .global {
-            ScrollView {
+            Form {
+                Section("颜色") { AccentSettings(host: host) }
                 if let screen = selectedScreen {
-                    settingsContent(screen)
-                        .frame(maxWidth: 650, alignment: .leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 4)
-                } else {
-                    ContentUnavailableView("没有可配置的显示器", systemImage: "display",
-                        description: Text("连接显示器后，可在这里调整侧栏。"))
+                    Section("侧栏材质") {
+                        PanelGlassEditor(saved: (host.configuration.displays[screen.id] ?? .init()).glass,
+                            apply: { glass in update(screen) { $0.glass = glass } })
+                    }
                 }
-            }
+            }.formStyle(.grouped).controlSize(.small)
         } else {
             ModuleTextSizeSettings(host: host, screens: screens, scope: scope, stillCurrent: stillCurrent)
         }
     }
 
     private var selectedScreen: ScreenGeometry? {
-        screens.first(where: { $0.id == chosen })
-            ?? screens.first(where: { $0.id == host.configuration.preferredDisplayID }) ?? screens.first
-    }
-    private var primaryID: String? {
-        screens.first(where: { $0.id == host.configuration.preferredDisplayID })?.id ?? screens.first?.id
+        screens.first(where: { $0.id == host.configuration.preferredDisplayID }) ?? screens.first
     }
 
-    private func settingsContent(_ screen: ScreenGeometry) -> some View {
-        let settings = host.configuration.displays[screen.id] ?? .init()
-        let horizontal = (settings.edge ?? host.configuration.edge).isHorizontal
-        let extent = horizontal ? screen.visibleFrame.height : screen.visibleFrame.width
-        return VStack(alignment: .leading, spacing: 24) {
-            if screens.count > 1 {
-                Picker("应用到", selection: Binding(get: { screen.id }, set: { chosen = $0 })) {
-                    ForEach(Array(screens.enumerated()), id: \.element.id) { index, display in
-                        Text("显示器 \(index + 1)" + (display.id == primaryID ? " · 主驻留屏" : "")).tag(display.id)
-                    }
-                }.pickerStyle(.menu).accessibilityIdentifier("panel-size-display")
-            }
-            VStack(alignment: .leading, spacing: 20) {
-                heading("侧栏外观")
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(horizontal ? "厚度" : "宽度").font(.system(size: 13, weight: .medium))
-                    Slider(value: Binding(get: {
-                        horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings)
-                            : WorkbenchVisualPolicy.width(in: extent, settings: settings)
-                    }, set: { value in
-                        update(screen) { next in
-                            next.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
-                            next.measures[.reservedWidth] = nil
-                        }
-                    }), in: horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent), step: 10)
-                        .accessibilityLabel(horizontal ? "侧栏厚度" : "侧栏宽度").accessibilityIdentifier("sidebar-width")
-                    HStack { Text("紧凑"); Spacer(); Text("宽松") }
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text(horizontal ? "所有模块共享高度，横向长度随内容自动调整。" : "所有模块共享宽度，高度随内容自动调整。")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Divider().opacity(0.5)
-                PanelGlassEditor(saved: settings.glass, apply: { glass in update(screen) { $0.glass = glass } })
-                Divider().opacity(0.5)
-                AccentSettings(host: host)
-                Text("强调色仅用于少量关键按钮，面板保持中性。")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-
-        }
-    }
-
-    private func heading(_ text: String) -> some View {
-        Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-    }
     private func update(_ screen: ScreenGeometry, _ change: (inout DisplaySettings) -> Void) {
         guard stillCurrent(screen) else { return }
         var next = host.configuration.displays[screen.id] ?? .init()

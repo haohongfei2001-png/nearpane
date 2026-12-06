@@ -52,11 +52,13 @@ final class TrayOwner {
     }
     var captureSessionChanged: (TrayCapture?, Bool) -> Void = { _, _ in }
     var captureIssueChanged: ((String?) -> Void)?
+    var capturePermissionRequired: (() -> Void)?
     private var captureIssueRevision: UInt64 = 0
     let magnetEnabled: Bool
     var arrived: ((TrayArrival) -> Void)?
     var exposureChanged: (Bool) -> Void = { _ in }
     private var hasCapturePermission: () -> Bool = { true }
+    var hasScreenCaptureAccess: Bool { hasCapturePermission() }
     private let makeSystemCapture: @MainActor () -> any SystemCaptureProcess
     var reviewCaptureWindow: (@MainActor () throws -> UInt32)?
     private var systemCapture: SystemCaptureJob?
@@ -135,7 +137,8 @@ final class TrayOwner {
         }
         let owner = TrayOwner(store: library.store, root: root, adapter: adapter, policy: policy.receiptPolicy,
                          captureEntry: prefs.builtInScreenshotEnabled, defaultMode: prefs.defaultMode,
-                         ownership: library.lock, magnetEnabled: ArrivalMotionPreferences(url: root.appendingPathComponent("arrival-motion-settings.json")).mode == .magnet, pin: pin,
+                         ownership: library.lock, magnetEnabled: ArrivalMotionPreferences(url: root.appendingPathComponent("arrival-motion-settings.json")).mode == .magnet,
+                         screenCaptureAccess: { CGPreflightScreenCaptureAccess() }, pin: pin,
                          permission: attachmentPermission(executorAvailable: executor != nil, mayPrompt: testSession == nil,
                             checker: NativeAutomationPermissionChecker(browsers: productAttachments ? AttachmentBrowser.allCases : [.chrome])),
                          permissionAtInput: native != nil && bound == nil,
@@ -143,9 +146,6 @@ final class TrayOwner {
         if let bound {
             owner.mayObserveTestClaim = { bound.hasClaim }
             owner.checkAsset = { try bound.checkAsset($0) }
-        }
-        if testSession != nil {
-            owner.hasCapturePermission = { CGPreflightScreenCaptureAccess() }
         }
         if let liveWeb, let native, let liveProgram, let focus {
             owner.webAdapter = liveWeb
@@ -202,6 +202,7 @@ final class TrayOwner {
          captureEntry: Bool, defaultMode: ScreenshotMode = .window, ownership: ApplicationInstanceOwnership? = nil, magnetEnabled: Bool = false,
          makeSystemCapture: @escaping @MainActor () -> any SystemCaptureProcess = { MacSystemCaptureProcess() },
          makeInteractiveCapture: @escaping @MainActor (URL) -> any TrayInteractiveCapture = { InteractiveScreenshotController(outputDirectory: $0) },
+         screenCaptureAccess: @escaping @MainActor () -> Bool = { true },
          pin: @escaping () throws -> Task<TargetLease, Error>, permission: @escaping (Bool, String?) async -> AutomationPermissionState,
          permissionAtInput: Bool = false,
          notify: @escaping @MainActor () async -> Void, report: @escaping @MainActor (String) -> Void) {
@@ -210,6 +211,7 @@ final class TrayOwner {
         self.defaultMode = defaultMode; self.pinTarget = pin; self.checkPermission = permission
         self.makeSystemCapture = makeSystemCapture
         self.makeInteractiveCapture = makeInteractiveCapture
+        self.hasCapturePermission = screenCaptureAccess
         self.magnetEnabled = magnetEnabled
         self.notify = notify; self.report = report
         let authority = SelectionAuthority()
@@ -302,7 +304,11 @@ final class TrayOwner {
         guard !cancelled, captureEntry, systemCapture == nil else { return }
         guard reviewCaptureWindow == nil || action == .system else { report("副屏验收仅允许已登记的系统截图目标。"); return }
         publishCaptureIssue(nil)
-        guard hasCapturePermission() else { publishCaptureIssue("请在系统设置「隐私与安全性 → 屏幕与系统音频录制」中允许 Nearpane 截图。"); return }
+        guard hasCapturePermission() else {
+            publishCaptureIssue("需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
+            capturePermissionRequired?()
+            return
+        }
         let output = root.appendingPathComponent("captures", isDirectory: true)
         if action == .system {
             guard captureController?.isActive != true else { return }
@@ -380,14 +386,23 @@ final class TrayOwner {
                 self?.activeCapture = nil
             }
             controller.onError = { [weak self] error in
+                guard let self else { return }
                 let message: String
                 switch error {
                 case .screenRecordingPermissionRequired:
-                    message = "请在系统设置中允许 Nearpane 录制屏幕，然后再次点击截图入口。若仍未生效，请退出并重新打开 Nearpane。"
+                    // A capture service/adapter failure is not proof of a TCC
+                    // denial. Read the actual grant before offering permission.
+                    if hasCapturePermission() {
+                        message = "截图服务暂时无法取得画面，请重新点击截图；已有截图保留。"
+                    } else {
+                        publishCaptureIssue("需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
+                        capturePermissionRequired?()
+                        return
+                    }
                 default:
                     message = error.localizedDescription
                 }
-                self?.publishCaptureIssue(message)
+                publishCaptureIssue(message)
             }
             controller.start(mode: action.mode ?? defaultMode, options: .init())
             // Updating the next mode during a pending shot deliberately emits

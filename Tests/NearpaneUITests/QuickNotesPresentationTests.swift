@@ -107,6 +107,7 @@ import Testing
         #expect(textView.string == merged && notebook.continuousText == merged)
         #expect(notebook.notebookRecords.map(\.id) == originalOrder)
         #expect(notebook.record(task)?.isCompleted == true)
+        #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: root).continuousText == merged)
         #expect(window.isVisible)
     }
@@ -170,7 +171,7 @@ import Testing
         #expect(reopened.contents.words.first?.source == "idea")
         let data = try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.json"))
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(object["schemaVersion"] as? Int == 4)
+        #expect(object["schemaVersion"] as? Int == 5)
         #expect(object["notebookID"] as? String != nil)
         #expect(object["records"] == nil)
         #expect(object["activeRecordID"] == nil)

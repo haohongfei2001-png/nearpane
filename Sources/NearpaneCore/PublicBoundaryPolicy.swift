@@ -152,12 +152,13 @@ public struct PublicBoundaryRecord: Codable, Equatable, Sendable, Identifiable {
         PublicBoundaryPolicy.close(current, applied) || pendingFrames.contains { PublicBoundaryPolicy.close(current, $0) }
     }
 
-    /// A successful absence or a different owner proves the original window is
-    /// gone. An unreadable WindowServer response must preserve recovery data.
-    public func isClosed(_ lookup: PublicBoundaryWindowLookup) -> Bool {
+    /// A minimized AppKit window can disappear from WindowServer while its live
+    /// AX window still owns the ordinary restore frame. Absence is closure only
+    /// when Accessibility also positively reports the original window gone.
+    public func isClosed(_ lookup: PublicBoundaryWindowLookup, accessibilityWindowExists: Bool? = nil) -> Bool {
         switch lookup {
         case .unavailable: false
-        case .absent: true
+        case .absent: accessibilityWindowExists == false
         case .present(let owner): owner > 0 && owner != pid
         }
     }

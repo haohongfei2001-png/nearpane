@@ -45,9 +45,14 @@ private struct Refusal: Error {
         return ["pid": pid, "birth": before, "bundleID": identifier,
                 "bundlePath": bundle.path, "executablePath": executable.path]
     }
-    static func pinned(_ expected: [String: Any]) throws -> NSRunningApplication {
+    static func pinned(_ expected: [String: Any], application: NSRunningApplication? = nil) throws -> NSRunningApplication {
         guard let pid = (expected["pid"] as? NSNumber)?.int32Value,
-              let app = NSRunningApplication(processIdentifier: pid) else { throw Refusal("pinnedApplicationGone") }
+              let app = application ?? NSRunningApplication(processIdentifier: pid),
+              app.processIdentifier == pid else { throw Refusal("pinnedApplicationGone") }
+        // Within one command retain the already resolved application. A second
+        // AppKit PID lookup can transiently return nil for that live process.
+        // pin() still re-reads the kernel owner, birth and executable and checks
+        // isTerminated before comparing every original identity field.
         let current = try pin(app)
         for key in ["pid", "birth", "bundleID", "bundlePath", "executablePath"] {
             guard let first = expected[key] as? NSObject, let second = current[key] as? NSObject,
@@ -220,7 +225,7 @@ private struct Refusal: Error {
             // it and obtain one fresh array; a retry still needs every original
             // positive identity predicate. Unknown roles never become a pass.
             for attempt in 0..<2 {
-                _ = try pinned(identity)
+                _ = try pinned(identity, application: app)
                 let root = AXUIElementCreateApplication(app.processIdentifier)
                 _ = AXUIElementSetMessagingTimeout(root, 0.3)
                 var raw: CFTypeRef?
@@ -249,17 +254,27 @@ private struct Refusal: Error {
                     }
                     sample["elements"] = values
                     let matches = values.indices.filter {
-                        values[$0][kAXIdentifierAttribute] as? String == identifier || values[$0][kAXTitleAttribute] as? String == title
+                        values[$0][kAXIdentifierAttribute] as? String == identifier && values[$0][kAXTitleAttribute] as? String == title
                     }
                     sample["matchingIndices"] = matches
                     reason = "ownedAXWindowNotUnique"
                     if matches.count == 1, let index = matches.first {
                         let value = values[index]
                         reason = "ownedAXWindowIdentityChanged"
+                        let subrole = value[kAXSubroleAttribute] as? String
+                        // The target's nonce-bound manifest retains the same
+                        // NSWindow and WindowServer number across miniaturize.
+                        // macOS 26 exposes that minimized standard window as
+                        // AXDialog and may omit its CG row. Require both the
+                        // target's real AppKit state and its actual AX state;
+                        // this observer never writes geometry or adopts dialogs.
+                        let knownMinimized = window["minimized"] as? Bool == true &&
+                            value[kAXMinimizedAttribute] as? Bool == true &&
+                            value["AXFullScreen"] as? Bool == false && subrole == kAXDialogSubrole
                         if value["pidStatus"] as? Int32 == AXError.success.rawValue,
                            value["pid"] as? Int32 == app.processIdentifier,
                            value[kAXRoleAttribute] as? String == kAXWindowRole,
-                           value[kAXSubroleAttribute] as? String == kAXStandardWindowSubrole {
+                           subrole == kAXStandardWindowSubrole || knownMinimized {
                             selected = (elements[index], value)
                         }
                     }
@@ -273,6 +288,7 @@ private struct Refusal: Error {
             var row: [String: Any] = ["windowID": number, "identifier": identifier,
                 "axFrame": axFrame(element) as Any? ?? NSNull(),
                 "axFullscreen": value["AXFullScreen"] ?? NSNull(),
+                "axSubrole": value[kAXSubroleAttribute] ?? NSNull(),
                 "axMinimized": value[kAXMinimizedAttribute] ?? NSNull(),
                 "cgPresent": exact.count == 1, "cgOnScreen": false,
                 "cgFrame": NSNull(), "appKitMinimized": window["minimized"] ?? NSNull()]
@@ -283,7 +299,7 @@ private struct Refusal: Error {
             }
             observed.append(row)
         }
-        _ = try pinned(identity)
+        _ = try pinned(identity, application: app)
         return ["target": identity, "windows": observed, "targetCommand": manifest["command"] ?? "",
                 "geometryMutatorsAfterInitialPlacement": manifest["geometryMutatorsAfterInitialPlacement"] ?? NSNull(),
                 "uptime": ProcessInfo.processInfo.systemUptime, "observationDiagnostics": diagnostics]
@@ -347,7 +363,7 @@ private struct Refusal: Error {
                 var raw: CFArray?
                 guard AXUIElementCopyActionNames(tile, &raw) == .success,
                       (raw as? [String])?.contains("AXShowExpose") == true else { throw Refusal("standardAppExposeActionUnavailable") }
-                _ = try pinned(identity)
+                _ = try pinned(identity, application: app)
                 let result = AXUIElementPerformAction(tile, "AXShowExpose" as CFString)
                 return ["issued": true, "accepted": result == .success, "axError": result.rawValue,
                         "mode": mode, "before": before.receipt, "uptime": ProcessInfo.processInfo.systemUptime]

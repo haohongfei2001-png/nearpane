@@ -20,6 +20,7 @@ public final class FileTrayModule: HostModule {
     public private(set) var active = false
     private(set) var imports = 0
     private(set) var issue: String?
+    public private(set) var preferencesIssue: String?
     public private(set) var fileDisplaySeconds: TimeInterval?
     public let savedFilesDirectory: URL
     public var visibleIDs: [UUID] { files.map(\.id) }
@@ -37,7 +38,7 @@ public final class FileTrayModule: HostModule {
         // former combined tray retain their original duration, including nil.
         if FileManager.default.fileExists(atPath: preferencesRoot.appendingPathComponent(TrayDisplayPreferences.filename).path) {
             do { fileDisplaySeconds = try TrayDisplayPreferences.load(in: preferencesRoot).fileSeconds }
-            catch { issue = "文件显示时间暂时无法读取，原设置已保留。" }
+            catch { preferencesIssue = "文件显示时间暂时无法读取，原设置已保留。" }
         }
     }
     public func start() throws {
@@ -63,8 +64,9 @@ public final class FileTrayModule: HostModule {
                 attributes: [.posixPermissions: 0o700])
             try preferences.save(in: parent)
             fileDisplaySeconds = seconds
-            Task { await refresh() }
-        } catch { issue = "文件显示时间未能保存，原设置已保留。" }
+            preferencesIssue = nil
+            if active { Task { await refresh() } }
+        } catch { preferencesIssue = "文件显示时间未能保存，原设置已保留。" }
     }
     func refresh() async {
         let token = generation
@@ -87,10 +89,13 @@ public final class FileTrayModule: HostModule {
         }
         expiry?.cancel()
         if let duration = fileDisplaySeconds, let oldest = files.last {
-            let seconds = max(0.02, min(60, oldest.savedAt.addingTimeInterval(duration).timeIntervalSince(now)))
+            let seconds = max(0.02, oldest.savedAt.addingTimeInterval(duration).timeIntervalSince(now))
             expiry = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
-                await self?.refresh()
+                guard let self, active else { return }
+                // Expiry changes presentation only. The saved file inventory is
+                // already current; do not rescan it every minute while idle.
+                publishVisibleFiles()
             }
         }
     }
@@ -180,14 +185,26 @@ public struct FileTraySurface: View {
     }
 }
 
+/// A lightweight main-window search draft, independent of file-board activity.
+@MainActor @Observable public final class FileArchiveNavigationState {
+    public var query = ""
+    public init() {}
+}
+
 public struct FileArchiveView: View {
     let module: FileTrayModule
-    @FileBoardState private var query = ""
-    public init(module: FileTrayModule) { self.module = module }
+    private let navigation: FileArchiveNavigationState?
+    @FileBoardState private var localNavigation = FileArchiveNavigationState()
+    public init(module: FileTrayModule, navigation: FileArchiveNavigationState? = nil) {
+        self.module = module
+        self.navigation = navigation
+    }
     public var body: some View {
+        @Bindable var state = navigation ?? localNavigation
         VStack(alignment: .leading, spacing: 12) {
-            TextField("搜索文件", text: $query).textFieldStyle(.roundedBorder)
-            List(module.archivedFiles.filter { query.isEmpty || $0.url.lastPathComponent.localizedCaseInsensitiveContains(query) }) { file in
+            TextField("搜索文件", text: $state.query).textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("file-archive-search")
+            List(module.archivedFiles.filter { state.query.isEmpty || $0.url.lastPathComponent.localizedCaseInsensitiveContains(state.query) }) { file in
                 HStack {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
                         .resizable().scaledToFit().frame(width: 24, height: 24)

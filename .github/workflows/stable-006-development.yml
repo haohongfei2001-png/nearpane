@@ -1,0 +1,136 @@
+name: Stable 0.0.6 development
+on:
+  push:
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration]
+    paths:
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Dependencies/**'
+      - 'Resources/**'
+      - 'Package.swift'
+      - 'scripts/**'
+      - '.github/workflows/stable-006-development.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stable-006-development-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: native-cache
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Verify affected host and module behavior
+        env:
+          NEARPANE_VISUAL_V2_SAMPLE_DIR: build/stable-006/native-test-images
+        run: |
+          mkdir -p build/stable-006
+          set -o pipefail
+          bash scripts/test.sh --no-parallel --filter 'NearpaneHostTests|NearpaneTrayTests|Notebook|QuickNotes|Fullscreen|PublicBoundary|DisplayPresentation|IntegratedHostTests|ModuleLifecycle|OfficialModulesTests|ProductPermission|ManagedWindowBoundary|LayoutTests|PanelSizingTests|SettingsExperienceTests|SettingsPreferencePersistenceTests|SettingsPlacementPersistenceTests|MainWindowNavigationTests|PanelGlassSettingsTests|ConfigurationTests' 2>&1 | tee build/stable-006/tests.log
+      - name: Preserve test failures before the independent application build
+        if: ${{ failure() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-stable-006-test-failure-${{ github.sha }}
+          path: |
+            build/stable-006/tests.log
+            build/stable-006/native-test-images
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Build an isolated development candidate
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          bash scripts/build-app.sh debug 2>&1 | tee build/stable-006/build.log
+          python3 scripts/verify-packages.py build/debug/Nearpane.app > build/stable-006/package.json
+          git rev-parse HEAD > build/stable-006/source-revision.txt
+      - name: Assemble the Stable preset for isolated native use
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: |
+          set -o pipefail
+          python3 scripts/public-release.py prepare build/debug/Nearpane.app build/stable-006/package --identity - 2>&1 | tee build/stable-006/prepare.log
+          ditto -c -k --keepParent build/stable-006/package/Nearpane.app build/stable-006/Nearpane-Stable-development-only.zip
+      - name: Verify native notebook editing, recovery and normal exit
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 10
+        run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
+      - name: Exercise native fullscreen presentation and same-surface tools
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 10
+        run: |
+          # This fixture uses linked screenshot/music domains and the real native
+          # fullscreen reader. It does not claim signed module-install validation.
+          python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --empty-desktop --output build/stable-006/fullscreen-native
+      - name: Exercise ordinary window avoidance and restoration
+        if: ${{ !cancelled() && hashFiles('build/stable-006/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 10
+        run: |
+          python3 - <<'PY'
+          import pathlib, plistlib, subprocess
+          app = pathlib.Path('build/stable-006/package/Nearpane.app')
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          subprocess.run(['python3', '-B', 'scripts/acceptance/public-boundary-107.py', str(app),
+              '--version', info['CFBundleShortVersionString'], '--build', info['CFBundleVersion'],
+              '--expected-source', subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+              '--engineering-candidate', '--temporarily-hide-other-apps',
+              '--output', 'build/stable-006/boundary-native'], check=True)
+          PY
+      - name: Exercise a real browser native fullscreen window
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 5
+        run: python3 -B scripts/acceptance/browser-fullscreen.py build/debug/Nearpane.app --output build/stable-006/fullscreen-browser
+      - name: Exercise integrated settings and permission management
+        if: ${{ !cancelled() && github.ref == 'refs/heads/feature/stable-006-integration' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 10
+        run: python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
+      - name: Preserve scoped diagnostics and development candidate
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-stable-006-development-${{ github.sha }}
+          path: |
+            build/stable-006/*.log
+            build/stable-006/*.json
+            build/stable-006/*.txt
+            build/stable-006/*development-only.zip
+            build/stable-006/package/*.json
+            build/stable-006/fullscreen-native
+            build/stable-006/boundary-native
+            build/stable-006/fullscreen-browser
+            build/stable-006/native-test-images
+            build/quick-notes-evidence
+            build/stable-settings-evidence
+          retention-days: 14
+          if-no-files-found: warn
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}

@@ -54,7 +54,8 @@ public struct FullscreenTransitionCoordinator {
     /// management notifications must never derive one from a superseded sample.
     @discardableResult
     public mutating func observe(_ sample: FullscreenDisplaySample?, uptime: Double) -> Bool {
-        guard uptime.isFinite, uptime >= 0, let sample else { invalidatePresentation(); return false }
+        guard uptime.isFinite, uptime >= 0 else { invalidatePresentation(); return false }
+        guard let sample else { observationGap(at: uptime); return false }
         if let readSession, readSession != sample.session { return false }
         if (displayedWindow != nil && uptime >= validUntil) || (lastOrdinary != nil && uptime >= ordinaryDeadline) {
             invalidatePresentation()
@@ -66,7 +67,7 @@ public struct FullscreenTransitionCoordinator {
 
         switch sample.observation {
         case .unknown:
-            invalidatePresentation()
+            observationGap(at: uptime)
             return false
         case let .native(window):
             // UI can remain in the same position on this display across fresh
@@ -110,6 +111,19 @@ public struct FullscreenTransitionCoordinator {
             ordinaryDeadline = sample.validUntil
         }
         return true
+    }
+
+    /// A transient reader gap cannot manufacture a return witness, but it also
+    /// need not tear down a still-current tool surface and discard an explicit
+    /// expansion. The previous observation keeps its original deadline. Actual
+    /// permission/session/topology changes use invalidatePresentation directly.
+    private mutating func observationGap(at uptime: Double) {
+        enteredFrom = nil
+        lastOrdinary = nil
+        ordinaryMembers.removeAll()
+        ordinaryDeadline = 0
+        returnEvidence = .none
+        if uptime >= validUntil { invalidatePresentation() }
     }
     public mutating func enter(
         _ from: FullscreenOrigin, verifiedNative: Bool, separate: Bool,

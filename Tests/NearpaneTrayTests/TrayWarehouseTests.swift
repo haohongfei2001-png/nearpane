@@ -482,7 +482,13 @@ struct TrayWarehouseTests {
         #expect(abs(try native.relativeY(ids[4]) - before) <= 0.5)
         #expect(tray.slots.last == .camera)
         try native.wheel(-3, touch: 2); native.sample(native.latestOffset)
-        try native.wheel(0, touch: 4); serviceNativeScroll(for: 0.3); native.update()
+        try native.wheel(0, touch: 4)
+        // Native scroll completion can schedule another settle timer; observe
+        // the same bounded completion condition as the single-image case.
+        #expect(serviceNativeScroll(until: {
+            !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
+        }))
+        native.update()
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         #expect(native.visibleItems() == ["camera"])
         tray.stop(); await tray.finishStopping()
@@ -527,8 +533,13 @@ struct TrayWarehouseTests {
         second.update(height: 120, captureActive: false)
         #expect(tray.browsingWarehouse && abs(second.scroll.contentView.bounds.minY - offset) <= 0.5)
         #expect(tray.warehouseScrollAnchor == saved)
-        try second.wheel(-3); second.sample(second.latestOffset)
-        serviceNativeScroll(for: 0.3)
+        // Drive the native scroll animation to the camera end. A programmatic
+        // clip jump immediately after a three-point wheel event races AppKit's
+        // queued animation, which can move the clip back into history afterward.
+        try second.wheel(-Int32(ceil(second.latestOffset + 1)))
+        #expect(serviceNativeScroll(until: {
+            !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
+        }))
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         second.close()
         let third = NativeWarehouse(tray)

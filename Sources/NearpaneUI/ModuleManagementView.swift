@@ -30,12 +30,7 @@ struct ModuleManagementView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                Text("让需要的工具留在身边。启用后即可使用，停用会保留设置和历史内容。")
-                    .font(.system(size: 13)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let installation = modules?.installation {
-                    Text("音乐板已随 Nearpane 预装。打开音乐板设置连接播放器，播放歌曲后会自动出现。截图板可按需下载；文件板、记事本和待办板可分别启用。")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let issue = installation.catalogIssue {
                         Label(issue, systemImage: "exclamationmark.circle").font(.callout)
                     }
@@ -154,9 +149,6 @@ private struct ModuleManagementRow: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 8) {
                         Text(ModulePresentation.title(manifest)).font(.system(size: 14, weight: .semibold))
-                        if let brand = ModulePresentation.brand(manifest.id) {
-                            Text(brand).font(.system(size: 11)).foregroundStyle(.tertiary)
-                        }
                         if let state = ModulePresentation.status(host.registry.states[manifest.id] ?? .available) {
                             Text(state).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                         } else if enabled && manifest.kind == .builtin && !BuiltinCatalog.sidebarTools.contains(manifest.id) &&
@@ -172,7 +164,7 @@ private struct ModuleManagementRow: View {
             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityIdentifier("module-open-" + manifest.id)
-            .help(movable ? "打开设置；也可拖动调整侧栏顺序" : "打开模块设置")
+            .help([BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(manifest.id) ? "打开仓库" : "打开模块设置")
     }
 }
 

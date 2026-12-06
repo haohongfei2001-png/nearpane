@@ -1,0 +1,91 @@
+import NearpaneCore
+import SwiftUI
+
+/// The permanent page and the initial guide read the same live OS state. Page
+/// entry prepares installed capabilities without starting one or asking for access.
+struct MainWindowPermissions: View {
+    let host: HostSession
+    let domains: EmbeddedModules?
+
+    var body: some View {
+        Form {
+            if let permissions = domains?.permissions {
+                if permissions.requirements.isEmpty {
+                    ProgressView("正在读取权限…")
+                } else {
+                    permissionSection("系统权限", permissions: permissions, requirements: permissions.requirements.filter {
+                        switch $0.id { case .accessibility, .screenCapture: true; case .automation: false }
+                    })
+                    permissionSection("浏览器", permissions: permissions, requirements: permissions.requirements.filter {
+                        guard case .automation(let bundle) = $0.id else { return false }
+                        return bundle == "com.google.Chrome" || bundle == "com.microsoft.edgemac"
+                    })
+                    permissionSection("播放器", permissions: permissions, requirements: permissions.requirements.filter {
+                        guard case .automation(let bundle) = $0.id else { return false }
+                        return bundle == "com.apple.Music" || bundle == "com.spotify.client"
+                    })
+                }
+            } else {
+                Text("权限状态暂时不可用").foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped).controlSize(.small)
+        .onAppear {
+            guard let domains else { return }
+            domains.permissions.setManagementRequirements { [weak domains, weak host] in
+                guard let domains, let host, host.isRunning else { return [] }
+                return domains.permissionManagementRequirements(host: host)
+            }
+        }
+        .onDisappear { domains?.permissions.setManagementRequirements(nil) }
+    }
+
+    @ViewBuilder private func permissionSection(_ title: String, permissions: ProductPermissions,
+                                                requirements: [ProductPermissionRequirement]) -> some View {
+        if !requirements.isEmpty {
+            Section(title) {
+                ForEach(requirements) { requirement in
+                    permissionRow(requirement, permissions: permissions)
+                }
+            }
+        }
+    }
+
+    private func permissionRow(_ requirement: ProductPermissionRequirement, permissions: ProductPermissions) -> some View {
+        let state = permissions.state(for: requirement.id)
+        let identifier = identifier(for: requirement.id)
+        return HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(requirement.title)
+                Text(requirement.purpose).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            Text(state.label).foregroundStyle(.secondary)
+                .accessibilityLabel(requirement.title + "：" + state.label)
+                .accessibilityValue(state.label)
+                .accessibilityIdentifier(identifier)
+            if permissions.requesting.contains(requirement.id) {
+                ProgressView().controlSize(.small)
+            } else if state.needsAuthorization {
+                Button(permissions.authorizationActionTitle(for: requirement.id)) {
+                    Task { await permissions.authorize(requirement.id) }
+                }.accessibilityIdentifier(identifier + "-action")
+            } else if state == .unavailable {
+                Button("重新检查") { Task { await permissions.refresh() } }
+                    .accessibilityIdentifier(identifier + "-refresh")
+            } else {
+                Button("系统设置…") { permissions.openSystemSettings(for: requirement.id) }
+                    .accessibilityIdentifier(identifier + "-settings")
+            }
+        }
+    }
+
+    private func identifier(for permission: ProductPermission) -> String {
+        switch permission {
+        case .accessibility: "settings-permission-accessibility"
+        case .screenCapture: "settings-permission-screen-capture"
+        case .automation(let bundle): "settings-permission-automation-" + bundle
+        }
+    }
+}

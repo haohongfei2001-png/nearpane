@@ -1,0 +1,61 @@
+{
+  "checks" : [
+    {
+      "check" : "crash-write-paragraph",
+      "detail" : "Actual AppKit input is synchronised before the crash.",
+      "evidenceKind" : "AppKit-NSTextView-input",
+      "passed" : true
+    },
+    {
+      "check" : "crash-add-task",
+      "detail" : "The independent task repository created the task.",
+      "evidenceKind" : "native-accessibility-press",
+      "passed" : true
+    },
+    {
+      "check" : "crash-task-input",
+      "detail" : "Actual task text was persisted.",
+      "evidenceKind" : "AppKit-NSTextView-input",
+      "passed" : true
+    },
+    {
+      "check" : "crash-write-task",
+      "detail" : "The native completion action saves the task in its original position.",
+      "evidenceKind" : "native-accessibility-press",
+      "passed" : true
+    },
+    {
+      "check" : "crash-write-tail",
+      "detail" : "The final native edit is synchronised before the crash marker is written.",
+      "evidenceKind" : "AppKit-NSTextView-input",
+      "passed" : true
+    },
+    {
+      "check" : "crash-journal-witness",
+      "detail" : "The physical v2 journal delta reconstructs the exact last native edit before SIGKILL.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "crash-write-durable",
+      "detail" : "No graceful shutdown or application flush is required for the journal to be durable.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    }
+  ],
+  "dayKeys" : [
+    "2026-12-06"
+  ],
+  "hasUnsavedChanges" : false,
+  "inputEvidence" : "Native AppKit NSTextView input and accessibility button presses; no direct model write can satisfy the UI input check",
+  "mode" : "crash-write",
+  "notebookID" : "DD3121F5-CF03-4E04-AB22-5BF1D8DD3CF0",
+  "readable" : true,
+  "recordCount" : 3,
+  "schema" : 1,
+  "screenshots" : [
+
+  ],
+  "status" : "READY_FOR_SIGKILL",
+  "undatedRecordCount" : 0
+}

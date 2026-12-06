@@ -1,0 +1,43 @@
+{
+  "checks" : [
+    {
+      "check" : "explicit-notebook-activation",
+      "detail" : "Opening the notebook commits recovery deferred while the module was inactive.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "activated-recovery-committed",
+      "detail" : "Explicit activation completes the recovered journal snapshot without leaving dirty state.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "complete-timeline-readback",
+      "detail" : "A fresh Host process reproduced notebook identity, day order, block identity, original placement, body, task state and completion time.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "sigkill-recovery",
+      "detail" : "The next process replayed the journal and compacted a new primary snapshot.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    }
+  ],
+  "dayKeys" : [
+    "2026-12-06"
+  ],
+  "hasUnsavedChanges" : false,
+  "inputEvidence" : "Native AppKit NSTextView input and accessibility button presses; no direct model write can satisfy the UI input check",
+  "mode" : "crash-readback",
+  "notebookID" : "DD3121F5-CF03-4E04-AB22-5BF1D8DD3CF0",
+  "readable" : true,
+  "recordCount" : 3,
+  "schema" : 1,
+  "screenshots" : [
+
+  ],
+  "status" : "PASS",
+  "undatedRecordCount" : 0
+}

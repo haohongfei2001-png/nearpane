@@ -28,16 +28,18 @@ struct FullscreenRuntimeTransitionTests {
         #expect(!firstUnknown)
         #expect(fresh.phase == .ordinary && !fresh.toolsOpen)
 
-        // The same missing permission after a witnessed native presentation
-        // revokes its overlay without claiming that the user returned to a desktop.
+        // A reader gap preserves the current presentation until its existing
+        // deadline. An actual permission/session loss invalidates it explicitly.
         var native = enter()
         native.clickStatusStrip()
         let nativeUnavailable = native.observe(nil, uptime: 102)
         #expect(!nativeUnavailable)
-        #expect(native.phase == .native && !native.toolsOpen && !native.permitsTool(at: 102))
+        #expect(native.phase == .native && native.toolsOpen && native.permitsTool(at: 102))
         let nativeUnknown = native.observe(sample(3, .unknown), uptime: 103)
         #expect(!nativeUnknown)
-        #expect(native.phase == .native)
+        #expect(native.phase == .native && native.toolsOpen)
+        native.invalidatePresentation()
+        #expect(!native.toolsOpen && !native.permitsTool(at: 103))
     }
 
     @Test func toolSelectionIsExplicitAndOnlyAnIntactReturnEmitsASingleSourceWitness() {
@@ -55,6 +57,22 @@ struct FullscreenRuntimeTransitionTests {
         #expect(state.returnEvidence == .none)
         state.observe(sample(5, .native(window: window)), uptime: 107)
         #expect(state.phase == .native && !state.toolsOpen)
+    }
+
+    @Test func transientReaderGapsKeepTheExpandedSurfaceWithoutExtendingItsDeadline() {
+        var state = enter()
+        state.clickStatusStrip()
+        let presentation = state.selectionGeneration
+        state.observe(sample(3, .unknown, until: 300), uptime: 103)
+        state.observe(nil, uptime: 104)
+        #expect(state.toolsOpen && state.selectionGeneration == presentation)
+        #expect(state.permitsTool(at: 119))
+        #expect(!state.permitsTool(at: 120))
+        state.observe(nil, uptime: 120)
+        #expect(!state.toolsOpen && state.displayedWindow == nil)
+        // The next positively known fullscreen starts collapsed.
+        state.observe(sample(4, .native(window: window), until: 140), uptime: 121)
+        #expect(state.permitsTool(at: 121) && !state.toolsOpen)
     }
 
     @Test func lockedUnknownExpiredAndReplacedWitnessesCannotRestoreThePreviousLayout() {

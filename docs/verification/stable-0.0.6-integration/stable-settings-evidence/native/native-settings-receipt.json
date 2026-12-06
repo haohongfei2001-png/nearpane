@@ -1,0 +1,675 @@
+{
+  "checks" : [
+    {
+      "check" : "stable-catalog",
+      "detail" : "This fixture uses the Stable product catalog and does not qualify or display Beta modules.",
+      "passed" : true
+    },
+    {
+      "check" : "single-window-initial",
+      "detail" : "The production retained main window is visible.",
+      "passed" : true
+    },
+    {
+      "check" : "general-content-loaded",
+      "controlMatches" : [
+        {
+          "enabled" : false,
+          "frame" : "{{897, 567}, {46, 22}}",
+          "node" : 42,
+          "role" : "AXButton",
+          "route" : "form-section-title-row",
+          "sectionFrame" : "{{256, 521}, {696, 76}}",
+          "sectionNode" : 75,
+          "titleFrame" : "{{266, 571}, {127, 16}}",
+          "titleNode" : 77,
+          "visible" : true
+        }
+      ],
+      "detail" : "The visible native control is identified by its ID or unique public title and role; the exact match route is recorded.",
+      "identifier" : "settings-login-item",
+      "passed" : true,
+      "requestedRoles" : [
+        "AXButton",
+        "AXCheckBox",
+        "AXSwitch"
+      ],
+      "requestedTitles" : [
+        "登录时打开 Nearpane"
+      ]
+    },
+    {
+      "actionDispatched" : true,
+      "actionInvocationCount" : 1,
+      "actionInvoked" : true,
+      "actionReportedSuccess" : false,
+      "check" : "menu-icon-preference",
+      "detail" : "Invoke the supported public action once, record its reported return, and require the actual before-to-after product state transition. A visual fallback cannot pass.",
+      "evidenceKind" : "native-accessibility",
+      "expectedBeforeAction" : false,
+      "identifier" : "settings-menu-bar-icon",
+      "observedExpectedResult" : true,
+      "passed" : true
+    },
+    {
+      "check" : "menu-icon-saved",
+      "detail" : "The actual switch result was read back from the isolated on-disk configuration.",
+      "passed" : true
+    },
+    {
+      "actionDispatched" : true,
+      "actionInvocationCount" : 1,
+      "actionInvoked" : true,
+      "actionReportedSuccess" : true,
+      "check" : "appearance-navigation",
+      "detail" : "Invoke the supported public action once, record its reported return, and require the actual before-to-after product state transition. A visual fallback cannot pass.",
+      "evidenceKind" : "native-accessibility",
+      "expectedBeforeAction" : false,
+      "identifier" : "settings-nav-dimensions",
+      "observedExpectedResult" : true,
+      "passed" : true
+    },
+    {
+      "check" : "appearance-content-loaded",
+      "controlMatches" : [
+        {
+          "enabled" : true,
+          "frame" : "{{837, 568}, {86, 22}}",
+          "node" : 43,
+          "role" : "AXPopUpButton",
+          "route" : "form-section-title-row",
+          "sectionFrame" : "{{256, 562}, {696, 37}}",
+          "sectionNode" : 81,
+          "titleFrame" : "{{266, 572.75}, {39, 16}}",
+          "titleNode" : 82,
+          "visible" : true
+        }
+      ],
+      "detail" : "The visible native control is identified by its ID or unique public title and role; the exact match route is recorded.",
+      "identifier" : "nearpane-accent",
+      "passed" : true,
+      "requestedRoles" : [
+        "AXPopUpButton"
+      ],
+      "requestedTitles" : [
+        "强调色"
+      ]
+    },
+    {
+      "actionDispatched" : true,
+      "actionInvocationCount" : 1,
+      "actionInvoked" : true,
+      "actionReportedSuccess" : true,
+      "check" : "position-navigation",
+      "detail" : "Invoke the supported public action once, record its reported return, and require the actual before-to-after product state transition. A visual fallback cannot pass.",
+      "evidenceKind" : "native-accessibility",
+      "expectedBeforeAction" : false,
+      "identifier" : "settings-nav-displays",
+      "observedExpectedResult" : true,
+      "passed" : true
+    },
+    {
+      "check" : "position-content-loaded",
+      "controlMatches" : [
+        {
+          "enabled" : true,
+          "frame" : "{{777, 476}, {166, 22}}",
+          "node" : 53,
+          "role" : "AXRadioGroup",
+          "route" : "form-section-title-row",
+          "sectionFrame" : "{{256, 407}, {696, 99}}",
+          "sectionNode" : 118,
+          "titleFrame" : "{{266, 480.25}, {52, 16}}",
+          "titleNode" : 120,
+          "visible" : true
+        }
+      ],
+      "detail" : "The visible native control is identified by its ID or unique public title and role; the exact match route is recorded.",
+      "identifier" : "sidebar-position",
+      "passed" : true,
+      "requestedRoles" : [
+        "AXRadioGroup"
+      ],
+      "requestedTitles" : [
+        "停靠位置"
+      ]
+    },
+    {
+      "check" : "width-control-loaded",
+      "controlMatches" : [
+        {
+          "enabled" : true,
+          "frame" : "{{581, 437}, {362, 20}}",
+          "node" : 50,
+          "role" : "AXSlider",
+          "route" : "form-section-title-row",
+          "sectionFrame" : "{{256, 407}, {696, 99}}",
+          "sectionNode" : 118,
+          "titleFrame" : "{{266, 440.25}, {26, 16}}",
+          "titleNode" : 119,
+          "visible" : true
+        }
+      ],
+      "detail" : "The visible native control is identified by its ID or unique public title and role; the exact match route is recorded.",
+      "identifier" : "sidebar-width",
+      "passed" : true,
+      "requestedRoles" : [
+        "AXSlider"
+      ],
+      "requestedTitles" : [
+        "侧栏宽度",
+        "宽度"
+      ]
+    },
+    {
+      "actionDispatched" : true,
+      "actionInvocationCount" : 1,
+      "actionInvoked" : true,
+      "actionReportedSuccess" : false,
+      "check" : "native-width-increment-and-save",
+      "detail" : "The actual visible slider increments once; its reported return is separate from the observed Host width and disk changes. No model setter is called by this test.",
+      "evidenceKind" : "Native AXSlider.accessibilityPerformIncrement",
+      "expectedBeforeAction" : false,
+      "identifier" : "sidebar-width",
+      "observedExpectedResult" : true,
+      "passed" : true,
+      "widthAfter" : 250,
+      "widthBefore" : 240,
+      "widthSaved" : 250
+    },
+    {
+      "actionDispatched" : true,
+      "actionInvocationCount" : 1,
+      "actionInvoked" : true,
+      "actionReportedSuccess" : false,
+      "check" : "fullscreen-preference",
+      "detail" : "Invoke the supported public action once, record its reported return, and require the actual before-to-after product state transition. A visual fallback cannot pass.",
+      "evidenceKind" : "native-accessibility",
+      "expectedBeforeAction" : false,
+      "identifier" : "np.fullscreen.enabled",
+      "observedExpectedResult" : true,
+      "passed" : true
+    },
+    {
+      "check" : "fullscreen-preference-saved",
+      "detail" : "The display-local preference persists; no real fullscreen or avoidance claim is made.",
+      "passed" : true
+    },
+    {
+      "check" : "permission-status-loaded",
+      "detail" : "The native page exposes its actual content control: settings-permission-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "update-content-loaded",
+      "detail" : "The native page exposes its actual content control: np.update.status",
+      "passed" : true
+    },
+    {
+      "actionDispatched" : true,
+      "actionInvocationCount" : 1,
+      "actionInvoked" : true,
+      "actionReportedSuccess" : true,
+      "check" : "select-screenshot-before-settings",
+      "detail" : "Invoke the supported public action once, record its reported return, and require the actual before-to-after product state transition. A visual fallback cannot pass.",
+      "evidenceKind" : "native-accessibility",
+      "expectedBeforeAction" : false,
+      "identifier" : "archive-capture-A6CC32FA-E3DC-4853-96D3-426B3ABBB805",
+      "observedExpectedResult" : true,
+      "passed" : true
+    },
+    {
+      "actionDispatched" : true,
+      "actionInvocationCount" : 1,
+      "actionInvoked" : true,
+      "actionReportedSuccess" : true,
+      "check" : "archive-to-settings",
+      "detail" : "Invoke the supported public action once, record its reported return, and require the actual before-to-after product state transition. A visual fallback cannot pass.",
+      "evidenceKind" : "native-accessibility",
+      "expectedBeforeAction" : false,
+      "identifier" : "archive-tray-settings",
+      "observedExpectedResult" : true,
+      "passed" : true
+    },
+    {
+      "check" : "screenshot-mode-loaded",
+      "controlMatches" : [
+        {
+          "enabled" : true,
+          "frame" : "{{879, 592}, {64, 22}}",
+          "node" : 43,
+          "role" : "AXPopUpButton",
+          "route" : "form-section-title-row",
+          "sectionFrame" : "{{256, 549}, {696, 74}}",
+          "sectionNode" : 80,
+          "titleFrame" : "{{266, 597}, {78, 16}}",
+          "titleNode" : 82,
+          "visible" : true
+        }
+      ],
+      "detail" : "The visible native control is identified by its ID or unique public title and role; the exact match route is recorded.",
+      "identifier" : "settings-tray-mode",
+      "passed" : true,
+      "requestedRoles" : [
+        "AXPopUpButton"
+      ],
+      "requestedTitles" : [
+        "默认截图方式"
+      ]
+    },
+    {
+      "check" : "screenshot-duration-loaded",
+      "controlMatches" : [
+        {
+          "enabled" : true,
+          "frame" : "{{858, 555}, {85, 22}}",
+          "node" : 42,
+          "role" : "AXPopUpButton",
+          "route" : "form-section-title-row",
+          "sectionFrame" : "{{256, 549}, {696, 74}}",
+          "sectionNode" : 80,
+          "titleFrame" : "{{266, 559.5}, {52, 16}}",
+          "titleNode" : 81,
+          "visible" : true
+        }
+      ],
+      "detail" : "The visible native control is identified by its ID or unique public title and role; the exact match route is recorded.",
+      "identifier" : "settings-tray-duration",
+      "passed" : true,
+      "requestedRoles" : [
+        "AXPopUpButton"
+      ],
+      "requestedTitles" : [
+        "自动收起"
+      ]
+    },
+    {
+      "check" : "screenshot-back-origin",
+      "detail" : "The archive origin is retained while editing screenshot settings.",
+      "passed" : true
+    },
+    {
+      "actionDispatched" : true,
+      "actionInvocationCount" : 1,
+      "actionInvoked" : true,
+      "actionReportedSuccess" : true,
+      "check" : "settings-return-to-archive",
+      "detail" : "Invoke the supported public action once, record its reported return, and require the actual before-to-after product state transition. A visual fallback cannot pass.",
+      "evidenceKind" : "native-accessibility",
+      "expectedBeforeAction" : false,
+      "identifier" : "main-go-back",
+      "observedExpectedResult" : true,
+      "passed" : true
+    },
+    {
+      "check" : "archive-selection-survives-settings",
+      "detail" : "The native page exposes its actual content control: screenshot-library-copy",
+      "passed" : true
+    },
+    {
+      "check" : "same-screenshot-after-return",
+      "detail" : "The selected screenshot's visible sequence label survives archive session teardown and recreation.",
+      "passed" : true
+    },
+    {
+      "check" : "file-duration-loaded",
+      "controlMatches" : [
+        {
+          "enabled" : true,
+          "frame" : "{{879, 592}, {64, 22}}",
+          "node" : 42,
+          "role" : "AXPopUpButton",
+          "route" : "form-section-title-row",
+          "sectionFrame" : "{{256, 586}, {696, 37}}",
+          "sectionNode" : 64,
+          "titleFrame" : "{{266, 596.75}, {52, 16}}",
+          "titleNode" : 65,
+          "visible" : true
+        }
+      ],
+      "detail" : "The visible native control is identified by its ID or unique public title and role; the exact match route is recorded.",
+      "identifier" : "settings-file-duration",
+      "passed" : true,
+      "requestedRoles" : [
+        "AXPopUpButton"
+      ],
+      "requestedTitles" : [
+        "自动收起"
+      ]
+    },
+    {
+      "check" : "file-settings-independent",
+      "detail" : "File settings have their own destination, independent of screenshots.",
+      "passed" : true
+    },
+    {
+      "check" : "music-settings-present-while-stopped",
+      "controlMatches" : [
+        {
+          "enabled" : true,
+          "frame" : "{{897, 434}, {46, 22}}",
+          "node" : 47,
+          "role" : "AXButton",
+          "route" : "form-section-title-row",
+          "sectionFrame" : "{{256, 348}, {696, 156}}",
+          "sectionNode" : 92,
+          "titleFrame" : "{{266, 438.25}, {52, 16}}",
+          "titleNode" : 95,
+          "visible" : true
+        }
+      ],
+      "detail" : "The visible native control is identified by its ID or unique public title and role; the exact match route is recorded.",
+      "identifier" : "nearpane-lyrics-translation",
+      "passed" : true,
+      "requestedRoles" : [
+        "AXButton",
+        "AXCheckBox",
+        "AXSwitch"
+      ],
+      "requestedTitles" : [
+        "显示翻译"
+      ]
+    },
+    {
+      "check" : "notebook-opens-its-content",
+      "detail" : "A module without dedicated preferences opens its existing content instead of an empty settings page.",
+      "passed" : true
+    },
+    {
+      "check" : "tasks-open-their-content",
+      "detail" : "Tasks retain a separate content destination.",
+      "passed" : true
+    },
+    {
+      "check" : "repeat-open-reuses-window",
+      "detail" : "Repeated entry focuses the same management NSWindow.",
+      "passed" : true
+    },
+    {
+      "check" : "repeat-open-reuses-window",
+      "detail" : "Repeated entry focuses the same management NSWindow.",
+      "passed" : true
+    },
+    {
+      "check" : "repeat-open-reuses-window",
+      "detail" : "Repeated entry focuses the same management NSWindow.",
+      "passed" : true
+    },
+    {
+      "check" : "close-hides-window",
+      "detail" : "Native close completed.",
+      "passed" : true
+    },
+    {
+      "check" : "reopen-retains-context",
+      "detail" : "Closing and reopening preserves the selected file settings page and the same window controller.",
+      "passed" : true
+    },
+    {
+      "check" : "consumer-navigation",
+      "detail" : "Stable settings have no diagnostics, Spaces or voice destination.",
+      "passed" : true
+    }
+  ],
+  "excluded" : "Release signing, installation, system permission grants, real players, screenshots and window avoidance",
+  "platform" : "Version 26.7.2 (Build 25G332)",
+  "publicReleaseHost" : true,
+  "schema" : 1,
+  "scope" : "Production native settings window, Stable catalog, disposable data, native AX actions and durable preferences",
+  "screenshots" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "01-general-light.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "general",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "2dd81dc9390adfe23012156b9641c719b79ce8191b8f3ad5661b6135bcb199da",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 520,
+      "contentWidth" : 740,
+      "file" : "02-general-compact-dark.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "general",
+      "pixelsHigh" : 552,
+      "pixelsWide" : 740,
+      "sha256" : "c7e0e6b53cbe71a3e52ce713bafba251402eb3b2cb54b346149c0c985b11b5a8",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "03-appearance-light.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "dimensions",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "6ebddbf39566851806685eddedbc5ab647a44f5069c9b2ef3e8b8ec889ceb43c",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 520,
+      "contentWidth" : 740,
+      "file" : "04-appearance-compact-dark.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "dimensions",
+      "pixelsHigh" : 552,
+      "pixelsWide" : 740,
+      "sha256" : "c973020d9607918888a602d05f837adb735711d8cb561e98e01a4df0ac893cae",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "05-position-light.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "displays",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "3a230597127a366442d3497fa4fb3ddd46fb45e1a8fde789c57ba02439e9c61f",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 520,
+      "contentWidth" : 740,
+      "file" : "06-position-compact-dark.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "displays",
+      "pixelsHigh" : 552,
+      "pixelsWide" : 740,
+      "sha256" : "f77e8a3c388932b3459cd2216a1fe49465fe18a71fd00213b0e5dde945938825",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "07-permissions-light.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "permissions",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "4a43366031479073005f2ae60fc3169c8eac821e8d504a9262d96fc6ae89df40",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "09-about-update-light.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "app",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "1921395b1f5ea0366017dac03c712f7f730c5e84351fb200a5ff6ddde438efe3",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "10-screenshot-library.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "screenshotArchive",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "ae821303b9605fb5f20d988e10cec6001a5eabcfd993f953419af97ef0a55587",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "10-selected-screenshot.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "screenshotArchive",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "17518adf653a9c3fca5a23ac44f6cbc0bf832aacf1b3f5784c4cdb71ad079f5a",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "11-screenshot-settings-light.png",
+      "method" : "WindowServer screencapture",
+      "module" : "com.holdsnow.nearpane.riftlet",
+      "page" : "tray",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "51c06172319252346a65ec7ccdae711aefc5729477d2b2cf70a44e40208714be",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "11-returned-screenshot.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "screenshotArchive",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "17518adf653a9c3fca5a23ac44f6cbc0bf832aacf1b3f5784c4cdb71ad079f5a",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "12-file-settings-light.png",
+      "method" : "WindowServer screencapture",
+      "module" : "com.holdsnow.nearpane.files",
+      "page" : "files",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "ccd4831d36c899deb662b22e8c7a8244d753f933cd3ce3514489967a24387c8a",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "13-music-settings-light.png",
+      "method" : "WindowServer screencapture",
+      "module" : "com.holdsnow.nearpane.lyrictile",
+      "page" : "lyrics",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "d64772ad550a955e84cd492851772197b52b7fa5c6c75f44a8a8651282b1fbc4",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 520,
+      "contentWidth" : 740,
+      "file" : "14-music-settings-compact-dark.png",
+      "method" : "WindowServer screencapture",
+      "module" : "com.holdsnow.nearpane.lyrictile",
+      "page" : "lyrics",
+      "pixelsHigh" : 552,
+      "pixelsWide" : 740,
+      "sha256" : "2f2aea588b0461fe8d971227d152e4b4ec7360d7d542133864766821e9bd8c31",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "15-notebook-library.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "memoArchive",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "8dc805e95fab9c695a4b6fa98858dd9ba7f0a51a6eb78a3800eff75b6f3d530a",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "16-task-library.png",
+      "method" : "WindowServer screencapture",
+      "module" : "",
+      "page" : "tasksArchive",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "1e3e7d9822bdefe9b0d252f2942a85f7c90a6b1f7fa62cc22bedd2771f2d3189",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 647,
+      "contentWidth" : 920,
+      "file" : "17-reopened-file-settings.png",
+      "method" : "WindowServer screencapture",
+      "module" : "com.holdsnow.nearpane.files",
+      "page" : "files",
+      "pixelsHigh" : 679,
+      "pixelsWide" : 920,
+      "sha256" : "ccd4831d36c899deb662b22e8c7a8244d753f933cd3ce3514489967a24387c8a",
+      "windowNumber" : 227,
+      "windowServerVisible" : true
+    }
+  ],
+  "sourceCommit" : "b34ca0dedbf2f9de6c3da5ec5d5c4f706308927c",
+  "status" : "PASS"
+}

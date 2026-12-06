@@ -21,7 +21,7 @@ import Testing
         let primary = root.appendingPathComponent("sidebar-notebook.json")
         try FileManager.default.removeItem(at: primary)
         try FileManager.default.createDirectory(at: primary, withIntermediateDirectories: false)
-        let journal = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
         if FileManager.default.fileExists(atPath: journal.path) {
             try FileManager.default.removeItem(at: journal)
         }
