@@ -545,8 +545,18 @@ private final class OriginalPanelObservation: @unchecked Sendable {
             let resultURL = phase.appendingPathComponent(String(name.dropLast(".request.json".count)) + ".result.json")
             guard let press = Self.object(resultURL), (press["nonce"] as? String).flatMap(UUID.init(uuidString:)) == r.nonce,
                   press["issued"] as? Bool == true, press["axError"] as? Int == 0,
-                  let proof = press["prePressPanelIdentity"] as? Object, proof["ownerMatches"] as? Bool == true,
-                  proof["canonicalNumber"] as? UInt32 == panel, proof["canonicalNumberRead"] as? Int == 0 else { return nil }
+                  let proof = press["discoveredPanelIdentity"] as? Object,
+                  proof["source"] as? String == "AXWindowsCanonicalDiscovery", proof["ownerMatches"] as? Bool == true,
+                  proof["canonicalNumber"] as? UInt32 == panel, proof["expectedNumber"] as? UInt32 == panel,
+                  proof["canonicalNumberRead"] as? Int == 0, proof["ownerRead"] as? Int == 0,
+                  let discovered = proof["uptime"] as? Double, discovered.isFinite, discovered > 0,
+                  let input = press["inputUptime"] as? Double, input.isFinite, discovered <= input,
+                  let button = press["prePress"] as? Object,
+                  ["sameOriginalElement", "sameRetainedPanel", "windowMatches", "ownerMatches", "insidePanel"]
+                    .allSatisfy({ button[$0] as? Bool == true }),
+                  let context = press["prePressContext"] as? Object,
+                  ["configurationBytes", "parentSignatureAndIdentity", "onScreenCGPanel"]
+                    .allSatisfy({ context[$0] as? Bool == true }) else { return nil }
             return panel
         })
         guard original.count == 1, let panel = original.first else { return nil }
