@@ -7,7 +7,7 @@ import Testing
         var instant: Date
         var zone = TimeZone(identifier: "Asia/Shanghai")!
         init(_ value: String) { instant = ISO8601DateFormatter().date(from: value)! }
-        func notebook(at root: URL) -> SidebarNotebook {
+        @MainActor func notebook(at root: URL) -> SidebarNotebook {
             SidebarNotebook(directory: root, now: { self.instant }, timeZone: { self.zone })
         }
     }
