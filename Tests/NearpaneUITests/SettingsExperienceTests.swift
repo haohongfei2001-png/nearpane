@@ -54,6 +54,32 @@ import LyricPlayback
         #expect(!navigation.canGoBack)
     }
 
+    @Test func unavailableModuleRepositoryPreservesItsPreviousRouteAndBookmark() {
+        let navigation = SettingsNavigation()
+        let record = UUID()
+        navigation.showNotebookLibrary("record:" + record.uuidString)
+        let bookmark = SettingsNavigation.NotebookBookmark(query: "关键字",
+            selectedDate: Date(timeIntervalSince1970: 1_700_000_000), targetBlockID: record, handledLinkRevision: 7)
+        navigation.rememberNotebookBookmark(bookmark, for: .memoArchive)
+
+        navigation.recoverUnavailableDestination(availablePages: [.modules, .tasksArchive, .general])
+        #expect(navigation.page == .tasksArchive)
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.query == "关键字")
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.targetBlockID == record)
+
+        navigation.select(.modules)
+        navigation.select(.library)
+        navigation.recoverUnavailableDestination(availablePages: [.modules, .tasksArchive, .general])
+        #expect(navigation.page == .tasksArchive)
+
+        navigation.select(.modules)
+        navigation.select(.library)
+        navigation.recoverUnavailableDestination(availablePages: [.modules, .memoArchive, .tasksArchive, .general])
+        #expect(navigation.page == .memoArchive)
+        #expect(navigation.selectedNotebookRecordID == record)
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.query == "关键字")
+    }
+
     @Test func sectionSwitchRetainsTheSelectedModuleAndClearsContextualBack() {
         let navigation = SettingsNavigation()
         navigation.showModule(BuiltinCatalog.screenshots)
@@ -64,6 +90,29 @@ import LyricPlayback
         navigation.selectModule(BuiltinCatalog.files)
         #expect(navigation.moduleID == BuiltinCatalog.files)
         #expect(!navigation.canGoBack)
+    }
+
+    @Test func disabledModulesHideTheirOwnRepositoryPagesWithoutStartingThem() async {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("module-repository-availability-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let host = modules.makeHost(store: MemoryConfigurationStore())
+        await host.start()
+        defer { host.stop() }
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), domains: modules, placementChanged: {})
+
+        #expect(settings.availablePages.contains(.memoArchive))
+        #expect(!settings.availablePages.contains(.tasksArchive))
+        #expect(host.registry.states[BuiltinCatalog.tasks] == .disabled)
+
+        #expect(host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .accepted)
+        #expect(!settings.availablePages.contains(.memoArchive))
+        #expect(!settings.availablePages.contains(.wordArchive))
+
+        #expect(host.handle(.setEnabled(BuiltinCatalog.tasks, true)) == .accepted)
+        #expect(settings.availablePages.contains(.tasksArchive))
+        #expect(!settings.availablePages.contains(.memoArchive))
     }
 
     @Test func stableSettingsDoNotExposeUnreleasedModulesOrDeveloperPages() {

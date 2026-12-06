@@ -96,13 +96,7 @@ public struct SettingsView: View {
     }
 
     private func recoverUnavailableDestination() {
-        guard !availablePages.contains(navigation.page) else { return }
-        if navigation.section == .library || navigation.page == .data,
-           let archive = [SettingsPage.screenshotArchive, .memoArchive, .fileArchive].first(where: { availablePages.contains($0) }) {
-            navigation.page = archive
-        } else {
-            navigation.page = availablePages.contains(.general) ? .general : .modules
-        }
+        navigation.recoverUnavailableDestination(availablePages: availablePages)
     }
 
     private var sidebar: some View {
@@ -273,9 +267,13 @@ public struct SettingsView: View {
                 }
             }
             switch page {
-            case .voice, .tray, .files, .voiceArchive, .screenshotArchive, .fileArchive: return hasDomains
-            case .memoArchive, .wordArchive: return domains != nil
-            case .tasksArchive: return domains != nil
+            case .voice, .voiceArchive: return hasDomains && moduleEnabled(BuiltinCatalog.voice)
+            case .tray, .screenshotArchive: return hasDomains && moduleEnabled(BuiltinCatalog.screenshots)
+            case .files, .fileArchive: return hasDomains && moduleEnabled(BuiltinCatalog.files)
+            case .memoArchive, .wordArchive: return domains != nil && moduleEnabled(BuiltinCatalog.memo)
+            case .tasksArchive: return domains != nil && moduleEnabled(BuiltinCatalog.tasks)
+            case .module: return navigation.moduleID.map(moduleEnabled) ?? false
+            case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
             case .lyrics:
                 #if canImport(NearpaneLyricsModule)
                 return domains?.lyrics != nil
@@ -288,6 +286,10 @@ public struct SettingsView: View {
             default: return true
             }
         }
+    }
+
+    private func moduleEnabled(_ id: String) -> Bool {
+        host.registry.preferences.contains { $0.id == id && $0.enabled }
     }
 
     private var hasDomains: Bool {

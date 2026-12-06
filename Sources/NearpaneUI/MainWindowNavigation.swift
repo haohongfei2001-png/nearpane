@@ -152,6 +152,21 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .settings: navigate(lastSettings, rememberingOrigin: false)
         }
     }
+
+    /// Close an unavailable module destination without replacing the user's last
+    /// library/settings route. Re-enabling the module makes that exact route available again.
+    func recoverUnavailableDestination(availablePages: [SettingsPage]) {
+        guard !availablePages.contains(destination.page) else { return }
+        let fallback: SettingsPage?
+        if destination.page.section == .library || destination.page == .data {
+            fallback = [.screenshotArchive, .memoArchive, .tasksArchive, .fileArchive, .voiceArchive, .wordArchive]
+                .first(where: availablePages.contains)
+        } else {
+            fallback = nil
+        }
+        history.removeAll()
+        destination = Destination(page: fallback ?? (availablePages.contains(.general) ? .general : .modules))
+    }
     /// Sidebar destinations replace the current location; contextual links keep it.
     func selectModule(_ id: String) {
         showModule(id)

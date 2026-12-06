@@ -117,7 +117,6 @@ struct NotebookLibraryView: View {
                 .accessibilityIdentifier("notebook-continuous-timeline")
                 .onAppear {
                     _ = notebook.activate()
-                    _ = notebook.ensureCurrentWritingBlock()
                     DispatchQueue.main.async {
                         scrollToSelection(proxy)
                     }

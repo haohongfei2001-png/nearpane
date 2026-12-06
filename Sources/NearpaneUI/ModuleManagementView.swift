@@ -174,6 +174,7 @@ struct OfficialModuleControls: View {
     let switches: ModuleSwitchCoordinator
     let installation: OfficialModuleStore
     let id: String
+    @ViewState private var confirmsUninstall = false
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 7) {
@@ -190,16 +191,33 @@ struct OfficialModuleControls: View {
                     .help(message).accessibilityIdentifier("module-download-retry-" + id)
                 Text(message).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: 200).fixedSize(horizontal: false, vertical: true)
             case .installed:
-                Toggle("启用模块", isOn: Binding(get: {
-                    host.registry.preferences.first(where: { $0.id == id })?.enabled == true
-                }, set: { switches.setEnabled(id, $0, host: host, modules: modules) }))
-                .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                .accessibilityIdentifier("module-enabled-" + id)
-                Button("删除模块") { switches.remove(id, host: host, modules: modules) }
-                    .buttonStyle(.link).font(.caption)
-                    .help("只删除已安装的功能包，保留截图、歌词和设置。")
-                    .accessibilityIdentifier("module-delete-" + id)
+                HStack(spacing: 10) {
+                    Toggle("启用模块", isOn: Binding(get: {
+                        host.registry.preferences.first(where: { $0.id == id })?.enabled == true
+                    }, set: { switches.setEnabled(id, $0, host: host, modules: modules) }))
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .accessibilityIdentifier("module-enabled-" + id)
+                    Menu {
+                        Button("卸载模块", role: .destructive) { confirmsUninstall = true }
+                            .accessibilityIdentifier("module-uninstall-" + id)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .menuStyle(.borderlessButton)
+                    .help("模块操作")
+                    .accessibilityLabel("模块操作")
+                    .accessibilityIdentifier("module-actions-" + id)
+                }
             }
+        }
+        .confirmationDialog("卸载模块？", isPresented: $confirmsUninstall, titleVisibility: .visible) {
+            Button("卸载模块", role: .destructive) { switches.remove(id, host: host, modules: modules) }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("只移除模块程序，不删除本机已保存的用户资料。")
         }
         .disabled(switches.changing.contains(id))
     }
