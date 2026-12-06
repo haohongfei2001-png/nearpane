@@ -358,6 +358,7 @@ struct DesktopWindowTarget: Equatable {
         let published: TimeInterval
     }
     @ObservationIgnored private var desktopVisualFrames = [DesktopWindowKey: DesktopVisualFrameStamp]()
+    @ObservationIgnored private var desktopVisualStreamFailures = [DesktopWindowKey: String]()
 
     /// Read-only evidence for the isolated desktop fixture. A previous/resize
     /// fallback never supplies this receipt; the original SCStream receive time
@@ -413,6 +414,7 @@ struct DesktopWindowTarget: Equatable {
             "productionImageAvailable": productionImage, "checks": Dictionary(uniqueKeysWithValues: checks),
             "rejection": checks.first(where: { !$0.1 })?.0 ?? "none",
             "pictureEligibility": eligibility ?? "no-live-stream", "windowLifetime": currentLifetime?.uuidString ?? "absent"]
+        if let failure = desktopVisualStreamFailures[target.key] { result["streamFailure"] = failure }
         if let live {
             result["stream"] = ["identity": live.identity.uuidString, "sequence": live.sequence,
                 "epoch": live.stream.epoch, "publishedEpoch": live.publishedEpoch.map { $0 as Any } ?? NSNull(),
@@ -1017,6 +1019,9 @@ struct DesktopWindowTarget: Equatable {
             for live in streams.values where live.target.display == display && !live.cancelled && live.sequence == 0 && now - live.acquired > Self.firstFrameTimeout {
                 live.cancel()
                 retry[live.target.key] = now + 2
+                #if DEBUG
+                desktopVisualStreamFailures[live.target.key] = "firstFrameTimeout"
+                #endif
             }
             let screen = sample?.displays.first { $0.id == display }
             let owners = Dictionary(grouping: sample?.windows.compactMap(DesktopWindowKey.init) ?? [], by: \.number)
@@ -1109,7 +1114,10 @@ struct DesktopWindowTarget: Equatable {
                           target.liveOwner() != nil, hidden || (offstage ? target.sharedSurface(visible: false, matchFrame: true) : target.isVisibleSurface()) else {
                         continue
                     }
-                    guard let pipe = await WindowFrameStream(window: window, target: target, audit: audit) else { continue }
+                    guard let pipe = await WindowFrameStream(window: window, target: target, audit: audit,
+                        onPreparationFailure: { [weak self] failure in
+                            self?.desktopVisualStreamFailures[key] = failure
+                        }) else { continue }
                     guard await Self.awaitDispatchTurn(current: currentRun) else { pipe.finishOutput(); return }
                     // Construction may cross a click, hide, close, display change or
                     // replacement capture. Enroll only the original incarnation and
@@ -1195,7 +1203,18 @@ struct DesktopWindowTarget: Equatable {
         var started = false
         if await Self.awaitDispatchTurn(current: { self.captureIsCurrent(live, allowed: allowed) }),
            admitted(live, snapshot: snapshot(), allowed: allowed) || canAwaitFirstHeldFrame(live, snapshot: snapshot(), allowed: allowed) {
-            do { try await pipe.start(); started = true } catch {}
+            do {
+                try await pipe.start()
+                started = true
+                #if DEBUG
+                desktopVisualStreamFailures.removeValue(forKey: key)
+                #endif
+            } catch {
+                #if DEBUG
+                let failure = error as NSError
+                desktopVisualStreamFailures[key] = "startCapture:\(failure.domain):\(failure.code)"
+                #endif
+            }
         }
         capturesInFlight -= 1
         if started {
@@ -1204,6 +1223,9 @@ struct DesktopWindowTarget: Equatable {
                     continue
                 }
                 guard await awaitFrameAdmission(live, snapshot: snapshot, allowed: allowed) else { break }
+                #if DEBUG
+                desktopVisualStreamFailures.removeValue(forKey: key)
+                #endif
                 let target = live.target
                 let received: TimeInterval, epoch: UInt64
                 switch update {

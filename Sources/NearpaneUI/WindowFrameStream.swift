@@ -173,13 +173,19 @@ import os
         struct Result: @unchecked Sendable {
             let stream: SCStream, output: Output, updates: AsyncStream<Update>, size: CGSize
         }
+        struct Outcome: @unchecked Sendable {
+            let result: Result?
+            let failure: String?
+        }
 
-        func build() -> Result? {
+        func build() -> Outcome {
             let filter = SCContentFilter(desktopIndependentWindow: window)
             let size = filter.contentRect.size
             guard window.windowID == target.key.number, window.windowLayer == 0,
                   window.owningApplication?.processID == target.key.pid, target.acceptsContentSize(size),
-                  window.frame.width > 0, window.frame.height > 0 else { return nil }
+                  window.frame.width > 0, window.frame.height > 0 else {
+                return .init(result: nil, failure: "windowIdentityOrContentSizeRejected")
+            }
             let scale = min(1, longestEdge / max(size.width, size.height))
             let config = WindowFrameStream.sRGBConfiguration()
             config.width = max(1, Int((size.width * scale).rounded()))
@@ -201,8 +207,12 @@ import os
             do {
                 try stream.addStreamOutput(output, type: .screen,
                     sampleHandlerQueue: DispatchQueue(label: "com.holdsnow.nearpane.window-preview", qos: .userInitiated))
-            } catch { continuation.finish(); return nil }
-            return Result(stream: stream, output: output, updates: events, size: size)
+            } catch {
+                continuation.finish()
+                let failure = error as NSError
+                return .init(result: nil, failure: "addStreamOutput:\(failure.domain):\(failure.code)")
+            }
+            return .init(result: Result(stream: stream, output: output, updates: events, size: size), failure: nil)
         }
     }
 
@@ -210,12 +220,17 @@ import os
         await Task.detached(priority: .utility, operation: build).value
     }
 
-    init?(window: SCWindow, target: DesktopWindowTarget, audit: PreviewPipelineAudit? = nil) async {
+    init?(window: SCWindow, target: DesktopWindowTarget, audit: PreviewPipelineAudit? = nil,
+          onPreparationFailure: (@MainActor (String) -> Void)? = nil) async {
         // NSScreen belongs to AppKit. Resolve only its refresh rate here; all cold
         // framework construction happens away from the input/UI actor.
         let request = Preparation(window: window, target: target, rate: Self.rate(on: target.display),
                                   longestEdge: Self.longestEdge, audit: audit)
-        guard let ready = await Self.prepareOffActor({ request.build() }) else { return nil }
+        let outcome = await Self.prepareOffActor({ request.build() })
+        guard let ready = outcome.result else {
+            onPreparationFailure?(outcome.failure ?? "preparationFailed")
+            return nil
+        }
         logicalSize = ready.size
         updates = ready.updates
         output = ready.output
