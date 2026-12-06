@@ -24,11 +24,23 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Select an identical source tree with successful Stable source tests
+      - name: Select a native baseline with successful Stable source tests
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B .github/scripts/stage-manager-cache.py
+      - name: Check out the exact validated source with the current Settings drivers
+        env:
+          VALIDATED_REVISION: ${{ steps.source.outputs.validated_revision }}
+        run: |
+          # Observation can progress while unrelated product work is in flight.
+          # The cached production binary and all its inputs remain from one
+          # passed revision; this does not qualify uncompiled branch changes.
+          cp scripts/acceptance/stage-manager-control.swift "$RUNNER_TEMP/stage-manager-control.swift"
+          cp scripts/acceptance/stage-manager-coexistence.py "$RUNNER_TEMP/stage-manager-coexistence.py"
+          git checkout --detach "$VALIDATED_REVISION"
+          cp "$RUNNER_TEMP/stage-manager-control.swift" scripts/acceptance/stage-manager-control.swift
+          cp "$RUNNER_TEMP/stage-manager-coexistence.py" scripts/acceptance/stage-manager-coexistence.py
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         id: compiled-cache
         with:
@@ -55,6 +67,7 @@ jobs:
         timeout-minutes: 6
         env:
           NEARPANE_STAGE_MANAGER_COMPILED_REVISION: ${{ steps.source.outputs.validated_revision }}
+          NEARPANE_STAGE_MANAGER_DRIVER_REVISION: ${{ github.sha }}
         run: python3 -B scripts/acceptance/stage-manager-coexistence.py
       - name: Preserve source selection and Stage diagnostics
         if: always()

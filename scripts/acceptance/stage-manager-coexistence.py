@@ -52,7 +52,8 @@ def main():
     try:
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         compiled_revision = os.environ.get("NEARPANE_STAGE_MANAGER_COMPILED_REVISION") or revision
-        receipt.update(sourceCommit=revision, compiledSourceRevision=compiled_revision)
+        receipt.update(sourceCommit=revision, compiledSourceRevision=compiled_revision,
+                       driverSourceRevision=os.environ.get("NEARPANE_STAGE_MANAGER_DRIVER_REVISION") or revision)
         if sys.platform != "darwin" or os.environ.get("GITHUB_ACTIONS") != "true":
             receipt["reason"] = "Requires the disposable macOS GitHub Actions desktop"
             return 0

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Select already-tested, identical compiled sources for the Stage-only observer."""
+"""Select a passed native baseline for Stage observation, then check out that source.
+
+Uncompiled work on the branch is not qualified by this observation. Only the two
+current System Settings drivers are copied onto the exact validated baseline.
+"""
 import json
 import os
 from pathlib import Path
@@ -54,10 +58,7 @@ def select(current, candidates):
         except subprocess.CalledProcessError:
             record["rejected"] = "Revision is unavailable in this checkout"
             continue
-        if blocked:
-            record["rejected"] = "Compiled sources or other non-allowlisted inputs changed"
-            record["changedInputs"] = blocked
-            continue
+        record["changedInputs"] = blocked
         jobs = api(f"actions/runs/{run['id']}/jobs", filter="latest", per_page=100)["jobs"]
         passed = any(step.get("name") == SOURCE_STEP and step.get("status") == "completed"
                      and step.get("conclusion") == "success"
@@ -65,9 +66,11 @@ def select(current, candidates):
         if passed:
             return {"validatedRevision": revision, "validatedRunID": run["id"],
                     "validatedRunURL": run["html_url"], "sourceTestStep": SOURCE_STEP,
-                    "noncompilingChangedPaths": changed}
+                    "changedSinceValidated": changed, "changedCompiledInputs": blocked,
+                    "scope": "Exact validated source checkout; current System Settings drivers only",
+                    "compiledInputsMatchDriverRevision": not blocked}
         record["rejected"] = "Stable source test step did not complete successfully"
-    raise RuntimeError("No matching tested source cache in the last 10 Stable runs. Run Stable development first.")
+    raise RuntimeError("No passed native baseline in the last 10 Stable runs. Complete Stable source tests first.")
 
 
 def main():

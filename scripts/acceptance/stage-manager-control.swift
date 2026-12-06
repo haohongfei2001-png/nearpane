@@ -140,9 +140,48 @@ func stageViewport(_ control: AXUIElement) -> (area: AXUIElement?, visible: CGRe
                            "windowFrame": window.flatMap(frame).map(NSStringFromRect) ?? "unavailable",
                            "visibleFrame": visible.map(NSStringFromRect) ?? "unavailable"])
 }
+func scrollStageViewport(_ settings: NSRunningApplication, _ viewport: CGRect?) -> Facts {
+    var facts: Facts = ["action": "CGEventPixelScroll", "deltaPixels": -150, "posted": false,
+                        "postEventPermitted": CGPreflightPostEventAccess(), "settingsPID": settings.processIdentifier,
+                        "frontmostPID": NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1,
+                        "visibleFrame": viewport.map(NSStringFromRect) ?? "unavailable"]
+    guard CGPreflightPostEventAccess(), let viewport, !viewport.isEmpty,
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == settings.processIdentifier,
+          let previous = CGEvent(source: nil)?.location else {
+        facts["reason"] = "Existing event permission, visible Stage viewport or frontmost Settings is unavailable"
+        return facts
+    }
+    let point = CGPoint(x: viewport.midX, y: viewport.midY)
+    facts["point"] = [point.x, point.y]
+    facts["previousCursor"] = [previous.x, previous.y]
+    guard let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left),
+          let scroll = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -150, wheel2: 0, wheel3: 0) else {
+        facts["reason"] = "The public mouse/scroll event could not be allocated"
+        return facts
+    }
+    defer {
+        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: previous, mouseButton: .left)?.post(tap: .cghidEventTap)
+    }
+    move.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.05)
+    guard let actual = CGEvent(source: nil)?.location, viewport.contains(actual),
+          hypot(actual.x - point.x, actual.y - point.y) <= 2,
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == settings.processIdentifier else {
+        facts["reason"] = "The pointer did not reach the Stage viewport in frontmost Settings"
+        return facts
+    }
+    scroll.location = point
+    scroll.flags = []
+    scroll.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+    scroll.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.35)
+    facts["posted"] = true // CGEvent.post has no return status; subsequent AX geometry verifies its effect.
+    return facts
+}
 func revealStageSwitch(_ settings: NSRunningApplication) -> AXUIElement? {
     var steps: [Facts] = []
     var triedScrollToVisible = false
+    var triedWheelFallback = false
     for index in 0...6 {
         guard let control = stageSwitch(settings) else {
             steps.append(["reason": "The unique stage-manager-on control disappeared during reveal"])
@@ -163,7 +202,7 @@ func revealStageSwitch(_ settings: NSRunningApplication) -> AXUIElement? {
             diagnose("visible", settings: settings, details: step)
             return control
         }
-        guard index < 6 else { steps.append(step); break }
+        guard index < 6, !triedWheelFallback else { steps.append(step); break }
         let element: AXUIElement
         let action: String
         if !triedScrollToVisible, actions.names.contains("AXScrollToVisible") {
@@ -183,7 +222,15 @@ func revealStageSwitch(_ settings: NSRunningApplication) -> AXUIElement? {
         step["axError"] = result.rawValue
         steps.append(step)
         saveJSON("reveal.json", ["status": "REVEALING", "steps": steps])
-        if result != .success, action == "AXScrollDownByPage" { break }
+        if result != .success, action == "AXScrollDownByPage" {
+            guard result == .cannotComplete else { break }
+            triedWheelFallback = true
+            let fallback = scrollStageViewport(settings, viewport.visible)
+            steps.append(fallback)
+            saveJSON("reveal.json", ["status": "REVEALING", "steps": steps])
+            diagnose("scroll-fallback", settings: settings, details: fallback)
+            guard fallback["posted"] as? Bool == true else { break }
+        }
         pump(0.25)
     }
     saveJSON("reveal.json", ["status": "FAIL", "steps": steps])
