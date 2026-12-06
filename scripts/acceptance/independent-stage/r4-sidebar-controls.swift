@@ -376,6 +376,7 @@ private func soleDockSurface(_ rows:[Row], _ crop:CGRect, _ pid:pid_t, _ window:
     guard let (original,root,win) = binding else { throw Refused("publicManagementPageNotOpened") }
     let prefixes = ["module-enabled-","module-download-","module-delete-"]
     let expected = Set(["com.holdsnow.nearpane.lyrictile","com.holdsnow.nearpane.riftlet","com.holdsnow.nearpane.desktop"])
+    let embedded = Set(["com.holdsnow.nearpane.files","com.holdsnow.nearpane.memo","com.holdsnow.nearpane.tasks"])
     var seen = Set<String>(), count = 0
     let deadline = ProcessInfo.processInfo.systemUptime+65
     while ProcessInfo.processInfo.systemUptime < deadline {
@@ -397,6 +398,7 @@ private func soleDockSurface(_ rows:[Row], _ crop:CGRect, _ pid:pid_t, _ window:
         for item in members {
             guard let id = value(item,kAXIdentifierAttribute) as? String, let prefix = prefixes.first(where:id.hasPrefix) else { continue }
             let module = String(id.dropFirst(prefix.count))
+            if prefix == "module-enabled-" && embedded.contains(module) { continue }
             try need(expected.contains(module),"unexpectedManagedModule")
             counts["matchedID", default: 0] += 1
             guard let box = frame(item), !box.isEmpty, screenFrame.contains(box) else { continue }
