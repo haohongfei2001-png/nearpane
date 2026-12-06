@@ -142,16 +142,16 @@ struct PublicBoundaryPolicyTests {
         #expect(primaryReservation.ordinary.width < primaryReservation.usable.width)
         #expect(secondaryReservation.ordinary.width < secondaryReservation.usable.width)
 
-        let primaryCorrection = try #require(PublicBoundaryPolicy.correction(primaryReservation.usable, reservations: reservations))
-        let secondaryCorrection = try #require(PublicBoundaryPolicy.correction(secondaryReservation.usable, reservations: reservations))
+        let primaryCorrection = try #require(try PublicBoundaryPolicy.correction(primaryReservation.usable, reservations: reservations))
+        let secondaryCorrection = try #require(try PublicBoundaryPolicy.correction(secondaryReservation.usable, reservations: reservations))
         #expect(primaryCorrection == primaryReservation.ordinary)
         #expect(secondaryCorrection == secondaryReservation.ordinary)
 
         // A single window spanning the two inward-facing reserved strips must
         // be moved fully into a usable area, not left overlapping the second display.
         let crossing = SurfaceRect(x: 1200, y: 100, width: 600, height: 500)
-        let crossingCorrection = try #require(PublicBoundaryPolicy.correction(crossing, reservations: reservations))
-        let reversedCorrection = try #require(PublicBoundaryPolicy.correction(crossing, reservations: Array(reservations.reversed())))
+        let crossingCorrection = try #require(try PublicBoundaryPolicy.correction(crossing, reservations: reservations))
+        let reversedCorrection = try #require(try PublicBoundaryPolicy.correction(crossing, reservations: Array(reservations.reversed())))
         #expect(crossingCorrection == reversedCorrection)
         #expect(crossingCorrection.x >= secondaryReservation.ordinary.x)
 
