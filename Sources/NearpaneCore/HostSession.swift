@@ -290,6 +290,15 @@ public final class HostSession {
         save()
     }
 
+    /// Persist the user's sidebar minimization without withdrawing the panel or
+    /// suspending any module/session. The controller renders this as the 44 pt rail.
+    @discardableResult public func setSurfaceMinimized(_ minimized: Bool) -> Bool {
+        guard configuration.surfaceMinimized != minimized else { return true }
+        var next = configuration
+        next.surfaceMinimized = minimized
+        return persistSettings(next)
+    }
+
     @discardableResult public func setOverviewShortcut(_ choice: OverviewShortcutChoice) -> Bool {
         var next = configuration
         next.overviewShortcut = choice

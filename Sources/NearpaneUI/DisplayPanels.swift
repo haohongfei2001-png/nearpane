@@ -34,12 +34,18 @@ import NearpaneCore
     }
     public var missionControlDispatchState: String { missionControl.rawValue }
     public var isSidebarMinimized: Bool {
-        host.configuration.surfaceHidden || (fullscreen.isVisible && fullscreen.isCollapsed)
+        if fullscreen.isVisible { return fullscreen.isCollapsed }
+        return host.configuration.surfaceHidden || host.configuration.surfaceMinimized
     }
 
     public func toggleSidebarMinimization() {
-        if host.configuration.surfaceHidden { host.setSurfaceHidden(false) }
-        else if !fullscreen.toggleMinimization() { host.setSurfaceHidden(true) }
+        if host.configuration.surfaceHidden {
+            host.setSurfaceHidden(false)
+        } else if fullscreen.isVisible {
+            _ = fullscreen.toggleMinimization()
+        } else {
+            _ = host.setSurfaceMinimized(!host.configuration.surfaceMinimized)
+        }
         refresh?()
     }
     /// Fixed reason only, including incomplete reads on other macOS builds.

@@ -6,6 +6,31 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct WorkspacePanelTests {
+    @Test func userMinimizeKeepsTheSamePanelVisibleAsAnEdgeRailAndCanExpandInPlace() async throws {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        defer { host.stop() }
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close() }
+        let rect = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "primary", frame: rect, visibleFrame: rect)
+        controller.place(on: screen, primary: screen.id, content: .full)
+        let originalWindow = controller.window
+        #expect(controller.requestedFrame?.width == 240)
+        #expect(host.setSurfaceMinimized(true))
+        controller.place(on: screen, primary: screen.id, content: .full)
+        #expect(controller.window === originalWindow)
+        #expect(controller.requestedFrame?.width == 44)
+        controller.presentIfNeeded()
+        #expect(controller.window?.isVisible == true)
+        controller.toggleTemporaryExpansion()
+        #expect(controller.temporarilyExpanded)
+        controller.place(on: screen, primary: screen.id, content: .full)
+        #expect(controller.window === originalWindow)
+        #expect((controller.requestedFrame?.width ?? 0) > 44)
+        #expect(host.configuration.surfaceMinimized)
+    }
+
     @Test func compactLiveVoiceAndTrayKeepTheirControlsWhenTheSwitcherYields() throws {
         let rect = SurfaceRect(width: 1470, height: 923)
         let screen = ScreenGeometry(id: "primary", frame: rect, visibleFrame: rect)

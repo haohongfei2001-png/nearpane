@@ -67,6 +67,23 @@ struct ConfigurationTests {
         let persisted = try store.load().workspaces
         #expect(host.unsavedWorkspacePreferences == nil && persisted == rules)
     }
+    @Test func legacyHiddenSidebarMigratesToVisibleMinimizedRail() async throws {
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let store = FileConfigurationStore(url: url)
+        var legacy = HostConfiguration()
+        legacy.surfaceHidden = true
+        try store.save(legacy)
+        var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        object.removeValue(forKey: "surfaceMinimized")
+        try JSONSerialization.data(withJSONObject: object).write(to: url)
+        let migrated = try store.load()
+        #expect(migrated.surfaceMinimized)
+        #expect(!migrated.surfaceHidden)
+        try store.save(migrated)
+        #expect(try store.load() == migrated)
+    }
+
     @Test func preVisibilityConfigurationStillLoadsAndOversizedInputIsProtected() async throws {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
