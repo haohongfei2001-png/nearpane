@@ -821,44 +821,96 @@ enum UnifiedWorkbenchAcceptance {
         return dispatched
     }
 
-    /// Increment the exact semantic slider/cell which the native AX tree vends.
-    /// A SwiftUI slider wrapper need not be an NSSlider view; the public action
-    /// still reaches its existing control target and binding.
-    static func increment(_ identifier: String, in window: NSWindow, diagnostics output: URL,
-                          named titles: [String]) throws -> Bool {
-        window.contentView?.layoutSubtreeIfNeeded()
-        let rows = accessibilityNodes(in: window, includeHitTests: true)
-        let roles: Set<String> = ["AXSlider"]
-        let matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
+    enum SettingsAction: String {
+        case press = "accessibilityPerformPress"
+        case increment = "accessibilityPerformIncrement"
+    }
+
+    struct SettingsActionObservation {
+        let invoked: Bool
+        let reportedSuccess: Bool?
+        let expectedBeforeAction: Bool
+        let observedExpectedResult: Bool
+
+        var passed: Bool { invoked && !expectedBeforeAction && observedExpectedResult }
+        var diagnostic: [String: Any] {
+            var value: [String: Any] = ["actionDispatched": invoked, "actionInvoked": invoked,
+                "actionInvocationCount": invoked ? 1 : 0, "expectedBeforeAction": expectedBeforeAction,
+                "observedExpectedResult": observedExpectedResult]
+            if let reportedSuccess { value["actionReportedSuccess"] = reportedSuccess }
+            else { value["actionReportedSuccess"] = NSNull() }
+            return value
+        }
+    }
+
+    /// SwiftUI's native controls can return false after performing the public
+    /// action. Wait for an eligible target, invoke once, then observe the real
+    /// state transition. A false return must never cause another toggle/increment.
+    /// The existing workbench press helper retains its original behavior.
+    static func performSettingsAction(_ identifier: String, in window: NSWindow, diagnostics output: URL,
+                                      named titles: [String] = [], roles requestedRoles: Set<String> = [],
+                                      action: SettingsAction = .press,
+                                      expecting expected: () -> Bool) async throws -> SettingsActionObservation {
+        let roles: Set<String> = !requestedRoles.isEmpty ? requestedRoles
+            : action == .increment ? ["AXSlider"] : ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"]
+        var rows: [AccessibilityNode] = []
         var actions: [[String: Any]] = []
-        var dispatched = false
-        if matches.count == 1, let match = matches.first {
-            let target = rows[match.index]
-            if target.enabled, let frame = accessibilityFrame(target.object),
+        var invoked = false
+        var reported: Bool?
+        var before = expected()
+        for attempt in 0..<20 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            rows = accessibilityNodes(in: window, includeHitTests: true)
+            let matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
+            if matches.count == 1, let match = matches.first,
+               rows[match.index].enabled, let frame = accessibilityFrame(rows[match.index].object),
                window.isVisible, frame.width > 1, frame.height > 1, window.frame.contains(frame) {
+                let target = rows[match.index]
+                before = expected()
+                guard !before else { break }
                 let method: String
                 if let node = target.object as? any NSAccessibilityProtocol {
-                    dispatched = node.accessibilityPerformIncrement()
-                    method = "NSAccessibilityProtocol.accessibilityPerformIncrement"
+                    switch action {
+                    case .press: reported = node.accessibilityPerformPress()
+                    case .increment: reported = node.accessibilityPerformIncrement()
+                    }
+                    method = "NSAccessibilityProtocol." + action.rawValue
                 } else {
-                    dispatched = booleanValue(target.object, "accessibilityPerformIncrement") ?? false
-                    method = "public accessibilityPerformIncrement selector via typed BOOL IMP"
+                    reported = booleanValue(target.object, action.rawValue)
+                    method = "public " + action.rawValue + " selector via typed BOOL IMP"
                 }
-                actions.append(["incrementedNode": match.index, "match": match.diagnostic,
-                    "role": target.role, "class": String(reflecting: Swift.type(of: target.object)),
-                    "valueBefore": target.value, "method": method, "returned": dispatched])
+                if let reported {
+                    invoked = true
+                    actions.append(["attempt": attempt, "actedNode": match.index, "match": match.diagnostic,
+                        "role": target.role, "class": String(reflecting: Swift.type(of: target.object)),
+                        "valueBefore": target.value, "expectedBeforeAction": before,
+                        "method": method, "invoked": true, "returned": reported])
+                    break
+                }
+            }
+            if attempt < 19 { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        var observed = expected()
+        if invoked {
+            for _ in 0..<20 {
+                try await Task.sleep(for: .milliseconds(50))
+                observed = expected()
+                if observed { break }
             }
         }
-        try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: dispatched,
-            in: window, to: output, titles: titles, roles: roles)
-        return dispatched
+        let observation = SettingsActionObservation(invoked: invoked, reportedSuccess: reported,
+            expectedBeforeAction: before, observedExpectedResult: observed)
+        try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: invoked,
+            in: window, to: output, titles: titles, roles: roles, observation: observation)
+        return observation
     }
 
     private static func writeAccessibilityDiagnostics(_ identifier: String, rows: [AccessibilityNode],
                                                      actions: [[String: Any]], dispatched: Bool,
                                                      in window: NSWindow, to output: URL,
-                                                     titles: [String] = [], roles: Set<String> = []) throws {
-        let dump: [String: Any] = [
+                                                     titles: [String] = [], roles: Set<String> = [],
+                                                     observation: SettingsActionObservation? = nil) throws {
+        var dump: [String: Any] = [
             "identifier": identifier, "actionDispatched": dispatched, "actions": actions,
             "requestedTitles": titles, "requestedRoles": roles.sorted(),
             "resolvedControls": matchingControlNodes(identifier, named: titles,
@@ -880,6 +932,7 @@ enum UnifiedWorkbenchAcceptance {
                     .filter { (row.object as? NSObject)?.responds(to: NSSelectorFromString($0)) == true }]
             }
         ]
+        if let observation { dump.merge(observation.diagnostic) { _, new in new } }
         let data = try JSONSerialization.data(withJSONObject: dump, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: output.appendingPathComponent("ax-" + identifier + ".json"), options: .atomic)
     }

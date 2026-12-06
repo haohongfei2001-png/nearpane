@@ -45,13 +45,12 @@ enum SettingsExperienceAcceptance {
         }
         func input(_ id: String, _ name: String, expected: () -> Bool, fallback: (() -> Void)? = nil) async throws {
             let identity = controlIdentity(id)
-            let sent = try await UnifiedWorkbenchAcceptance.press(id, in: window, diagnostics: output,
-                named: identity?.titles ?? [], roles: identity?.roles ?? [])
-            let passed = sent && expected()
-            checks.append(["check": name, "passed": passed, "identifier": id,
-                "actionDispatched": sent, "evidenceKind": "native-accessibility",
-                "detail": "Native control action and resulting product state; a visual fallback cannot pass this check."])
-            if !passed, let fallback {
+            let action = try await UnifiedWorkbenchAcceptance.performSettingsAction(id, in: window, diagnostics: output,
+                named: identity?.titles ?? [], roles: identity?.roles ?? [], expecting: expected)
+            checks.append(action.diagnostic.merging(["check": name, "passed": action.passed, "identifier": id,
+                "evidenceKind": "native-accessibility",
+                "detail": "Invoke the supported public action once, record its reported return, and require the actual before-to-after product state transition. A visual fallback cannot pass."]) { _, new in new })
+            if !action.passed, let fallback {
                 fallback()
                 try await Task.sleep(for: .milliseconds(180))
             }
@@ -115,20 +114,22 @@ enum SettingsExperienceAcceptance {
             if let screen = SystemScreens.geometry().first(where: { $0.id == host.configuration.preferredDisplayID }) ?? SystemScreens.geometry().first {
                 let widthBefore = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
                     settings: host.configuration.displays[screen.id] ?? DisplaySettings())
-                let widthAction = try UnifiedWorkbenchAcceptance.increment("sidebar-width", in: window, diagnostics: output,
-                    named: controlIdentity("sidebar-width")?.titles ?? [])
-                try await Task.sleep(for: .milliseconds(180))
+                let widthAction = try await UnifiedWorkbenchAcceptance.performSettingsAction("sidebar-width", in: window, diagnostics: output,
+                    named: controlIdentity("sidebar-width")?.titles ?? [], action: .increment, expecting: {
+                        WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
+                            settings: host.configuration.displays[screen.id] ?? DisplaySettings()) > widthBefore
+                    })
                 let widthAfter = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
                     settings: host.configuration.displays[screen.id] ?? DisplaySettings())
                 let widthSaved = try FileConfigurationStore(url: configFile).load()
                 let savedWidth = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
                     settings: widthSaved.displays[screen.id] ?? DisplaySettings())
-                checks.append(["check": "native-width-increment-and-save",
-                    "passed": widthAction && widthAfter > widthBefore && savedWidth == widthAfter,
-                    "identifier": "sidebar-width", "actionDispatched": widthAction,
+                checks.append(widthAction.diagnostic.merging(["check": "native-width-increment-and-save",
+                    "passed": widthAction.passed && widthAfter > widthBefore && savedWidth == widthAfter,
+                    "identifier": "sidebar-width",
                     "evidenceKind": "Native AXSlider.accessibilityPerformIncrement",
                     "widthBefore": widthBefore, "widthAfter": widthAfter, "widthSaved": savedWidth,
-                    "detail": "The actual visible slider increments its bound value; effective Host width and disk configuration must both change. No model setter is called by this test."])
+                    "detail": "The actual visible slider increments once; its reported return is separate from the observed Host width and disk changes. No model setter is called by this test."]) { _, new in new })
                 let before = (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled
                 try await input("np.fullscreen.enabled", "fullscreen-preference", expected: {
                     (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled != before
