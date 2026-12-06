@@ -40,6 +40,20 @@ func stageSwitch(_ application: NSRunningApplication) -> AXUIElement? {
     }
     return matches.count == 1 ? matches[0] : nil
 }
+func frame(_ element: AXUIElement) -> CGRect? {
+    guard let position = attribute(element, kAXPositionAttribute), let size = attribute(element, kAXSizeAttribute),
+          CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+    var point = CGPoint.zero
+    var extent = CGSize.zero
+    guard AXValueGetValue(position as! AXValue, .cgPoint, &point),
+          AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
+    return CGRect(origin: point, size: extent)
+}
+func actionNames(_ element: AXUIElement) -> (names: [String], error: AXError) {
+    var names: CFArray?
+    let error = AXUIElementCopyActionNames(element, &names)
+    return (error == .success ? (names as? [String] ?? []) : [], error)
+}
 func nodeFacts(_ element: AXUIElement) -> Facts {
     var facts: Facts = [:]
     for (key, name) in [("role", kAXRoleAttribute), ("subrole", kAXSubroleAttribute),
@@ -48,6 +62,10 @@ func nodeFacts(_ element: AXUIElement) -> Facts {
         let value = attribute(element, name)
         facts[key] = (value as? String).map { $0 as Any } ?? (value as? NSNumber).map { $0 as Any } ?? NSNull()
     }
+    let actions = actionNames(element)
+    facts["actionNames"] = actions.names
+    facts["actionNamesError"] = actions.error.rawValue
+    facts["frame"] = frame(element).map(NSStringFromRect) ?? "unavailable"
     return facts
 }
 func observedText(_ elements: [AXUIElement]) -> [String] {
@@ -94,6 +112,82 @@ func saveJSON(_ name: String, _ facts: Facts) {
         let data = try JSONSerialization.data(withJSONObject: facts, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: directory.appendingPathComponent(name), options: .atomic)
     } catch { diagnosticErrors.append("\(name): \(error)") }
+}
+func stageViewport(_ control: AXUIElement) -> (area: AXUIElement?, visible: CGRect?, facts: Facts) {
+    var scrollAreas: [AXUIElement] = []
+    var window: AXUIElement?
+    var current = control
+    var seen = Set<AXUIElement>()
+    while seen.insert(current).inserted, seen.count <= 40 {
+        let role = attribute(current, kAXRoleAttribute) as? String
+        if role == kAXScrollAreaRole { scrollAreas.append(current) }
+        if role == kAXWindowRole { window = current; break }
+        guard let parent = attribute(current, kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
+        current = parent as! AXUIElement
+    }
+    if window == nil, let owner = attribute(control, kAXWindowAttribute), CFGetTypeID(owner) == AXUIElementGetTypeID() {
+        window = (owner as! AXUIElement)
+    }
+    var visible = window.flatMap(frame)
+    for area in scrollAreas {
+        if let bounds = frame(area), let previous = visible { visible = previous.intersection(bounds) }
+        else { visible = nil }
+    }
+    if scrollAreas.isEmpty { visible = nil }
+    // Only an actual ancestor of this unique Stage control can receive a page action.
+    let area = scrollAreas.first { actionNames($0).names.contains("AXScrollDownByPage") } ?? scrollAreas.first
+    return (area, visible, ["scrollAncestors": scrollAreas.map(nodeFacts),
+                           "windowFrame": window.flatMap(frame).map(NSStringFromRect) ?? "unavailable",
+                           "visibleFrame": visible.map(NSStringFromRect) ?? "unavailable"])
+}
+func revealStageSwitch(_ settings: NSRunningApplication) -> AXUIElement? {
+    var steps: [Facts] = []
+    var triedScrollToVisible = false
+    for index in 0...6 {
+        guard let control = stageSwitch(settings) else {
+            steps.append(["reason": "The unique stage-manager-on control disappeared during reveal"])
+            break
+        }
+        let viewport = stageViewport(control)
+        let actions = actionNames(control)
+        var step = viewport.facts
+        step["index"] = index
+        step["control"] = nodeFacts(control)
+        let contained = frame(control).map { bounds in
+            !bounds.isEmpty && viewport.visible?.contains(bounds) == true
+        } ?? false
+        step["contained"] = contained
+        if contained {
+            steps.append(step)
+            saveJSON("reveal.json", ["status": "VISIBLE", "steps": steps])
+            diagnose("visible", settings: settings, details: step)
+            return control
+        }
+        guard index < 6 else { steps.append(step); break }
+        let element: AXUIElement
+        let action: String
+        if !triedScrollToVisible, actions.names.contains("AXScrollToVisible") {
+            triedScrollToVisible = true
+            element = control
+            action = "AXScrollToVisible"
+        } else if let area = viewport.area, actionNames(area).names.contains("AXScrollDownByPage") {
+            element = area
+            action = "AXScrollDownByPage"
+        } else {
+            step["reason"] = "Neither the Stage control nor its scroll ancestors advertise a supported reveal action"
+            steps.append(step)
+            break
+        }
+        let result = AXUIElementPerformAction(element, action as CFString)
+        step["action"] = action
+        step["axError"] = result.rawValue
+        steps.append(step)
+        saveJSON("reveal.json", ["status": "REVEALING", "steps": steps])
+        if result != .success, action == "AXScrollDownByPage" { break }
+        pump(0.25)
+    }
+    saveJSON("reveal.json", ["status": "FAIL", "steps": steps])
+    return nil
 }
 func diagnose(_ name: String, settings: NSRunningApplication?, details: Facts = [:]) {
     let elements = settings.map(settingsElements) ?? []
@@ -209,7 +303,17 @@ func controlStage() -> Int {
               "reason": "Stage Manager is disabled in this cloud desktop; separate display Spaces or platform support may be unavailable"])
         return 0
     }
-    let pressed = AXUIElementPerformAction(control, kAXPressAction as CFString)
+    guard let settingsForReveal = settings, revealStageSwitch(settingsForReveal) != nil,
+          let visibleControl = stageSwitch(settingsForReveal), let bounds = frame(visibleControl), !bounds.isEmpty,
+          stageViewport(visibleControl).visible?.contains(bounds) == true,
+          attribute(visibleControl, kAXEnabledAttribute) as? Bool == true,
+          (attribute(visibleControl, kAXValueAttribute) as? NSNumber)?.boolValue == original else {
+        diagnose("failed", settings: settings, details: ["reason": "Stage Manager switch could not be safely revealed; see reveal.json"])
+        emit(["status": "FAIL", "original": original, "changed": false,
+              "reason": "Stage Manager switch was not confirmed inside its scroll area and Settings window before AXPress"])
+        return 1
+    }
+    let pressed = AXUIElementPerformAction(visibleControl, kAXPressAction as CFString)
     guard pressed == .success else {
         diagnose("failed", settings: settings, details: ["switchPressError": pressed.rawValue])
         emit(["status": "FAIL", "original": original, "changed": false,
