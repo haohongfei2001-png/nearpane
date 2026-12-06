@@ -30,6 +30,8 @@ Retain the existing durable persistence principles: text edits use a synchronize
 
 **Stable 0.0.6 implementation (2026-12-06):** Native editing supplies the actual UTF-16 edit range and replacement text. Each accepted edit is queued immediately to one serial background writer; journal encoding, synchronization and the existing 1 MiB compaction run off the input thread. Saved state advances only after the matching write completes, and normal shutdown/profile release drains pending edits. Failed writes retain the complete in-memory text and recover through an ordered full snapshot; no text-length limit, manual-save requirement or delayed debounce replaces persistence.
 
+Native undo and redo reconcile the final text with the notebook model before the next command or shutdown. When several editors share a window's undo history, only an editor whose characters actually changed may publish that completion; an untouched editor must not overwrite newer text from another surface.
+
 The current snapshot is Schema 5 and incremental entries use the explicit v2 journal. Schema 1–4 and the v1 whole-body journal remain migration inputs, with original bytes preserved. A durable Schema 5 snapshot precedes the first v2 delta so an older app cannot silently treat newer incremental data as an older editable snapshot. Replay v1 then v2, skip entries already included in a checkpoint, and retire journals only after both primary and recovery snapshots are durable. Preserve malformed tails before writing a new checkpoint. Migration, interrupted writes and recovery-copy failure require targeted validation; implementation alone is not a crash-recovery acceptance claim.
 
 ## Migration and recovery

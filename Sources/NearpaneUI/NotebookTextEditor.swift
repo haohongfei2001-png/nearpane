@@ -140,6 +140,72 @@ struct NotebookTextEditor: NSViewRepresentable {
     /// supplied by this record's surface. The library's empty default is unchanged.
     @MainActor final class TextView: NSTextView {
         weak var contextMenuOwner: Coordinator?
+        private weak var observedUndoManager: UndoManager?
+        private weak var observedUndoStorage: NSTextStorage?
+        private var undoChangedCharacters = false
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observeUndoManager()
+        }
+
+        override func becomeFirstResponder() -> Bool {
+            let accepted = super.becomeFirstResponder()
+            if accepted { observeUndoManager() }
+            return accepted
+        }
+
+        private func observeUndoManager() {
+            let manager = window == nil ? nil : undoManager
+            guard manager !== observedUndoManager else { return }
+            let center = NotificationCenter.default
+            let beginning: [Notification.Name] = [.NSUndoManagerWillUndoChange, .NSUndoManagerWillRedoChange]
+            let completed: [Notification.Name] = [.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange]
+            for name in beginning + completed {
+                center.removeObserver(self, name: name, object: observedUndoManager)
+            }
+            center.removeObserver(self, name: NSTextStorage.didProcessEditingNotification, object: observedUndoStorage)
+            observedUndoStorage = nil
+            undoChangedCharacters = false
+            observedUndoManager = manager
+            guard let manager else { return }
+            for name in beginning {
+                center.addObserver(self, selector: #selector(undoWillChange(_:)), name: name, object: manager)
+            }
+            for name in completed {
+                center.addObserver(self, selector: #selector(undoDidChange(_:)), name: name, object: manager)
+            }
+        }
+
+        @objc private func undoWillChange(_ notification: Notification) {
+            // Several editors can share a window's undo manager. Observe only
+            // this editor's character mutations during the undo/redo operation;
+            // ordinary typing does not need another storage observer.
+            let center = NotificationCenter.default
+            center.removeObserver(self, name: NSTextStorage.didProcessEditingNotification, object: observedUndoStorage)
+            observedUndoStorage = textStorage
+            guard let storage = observedUndoStorage else { return }
+            center.addObserver(self, selector: #selector(undoStorageDidChange(_:)),
+                               name: NSTextStorage.didProcessEditingNotification, object: storage)
+        }
+
+        @objc private func undoStorageDidChange(_ notification: Notification) {
+            guard let storage = notification.object as? NSTextStorage,
+                  storage.editedMask.contains(.editedCharacters) else { return }
+            undoChangedCharacters = true
+        }
+
+        @objc private func undoDidChange(_ notification: Notification) {
+            NotificationCenter.default.removeObserver(self, name: NSTextStorage.didProcessEditingNotification,
+                                                       object: observedUndoStorage)
+            observedUndoStorage = nil
+            guard undoChangedCharacters else { return }
+            undoChangedCharacters = false
+            // AppKit can restore its storage without sending a final text-view
+            // delegate callback. Publish synchronously at the completed undo
+            // boundary so the next command or immediate quit sees the new text.
+            (delegate as? Coordinator)?.synchronizeCompletedUndo(in: self)
+        }
 
         #if DEBUG
         private(set) var notebookMouseDownCount = 0
@@ -272,6 +338,17 @@ struct NotebookTextEditor: NSViewRepresentable {
             }
             applyTypographyIfNeeded(to: editor)
         }
+
+        func synchronizeCompletedUndo(in editor: NSTextView) {
+            pendingNativeRange = nil
+            pendingOriginalLength = 0
+            ambiguousNativeEdit = false
+            let value = editor.string
+            if parent.text != value { parent.text = value }
+            displayedRevision = nil
+            applyTypographyIfNeeded(to: editor)
+        }
+
         func textDidBeginEditing(_ notification: Notification) { parent.onFocusChanged(true) }
         func textDidEndEditing(_ notification: Notification) {
             if let editor = notification.object as? NSTextView { applyTypographyIfNeeded(to: editor) }

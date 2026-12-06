@@ -82,13 +82,27 @@ import Testing
         editor.allowsUndo = true
         editor.string = notebook.continuousText
         editor.delegate = coordinator
-        let window = NSWindow(contentRect: editor.frame, styleMask: .titled, backing: .buffered, defer: false)
+        var untouchedText = "另一段已由其他表面更新的正文"
+        var untouchedWrites = 0
+        let untouchedCoordinator = NotebookTextEditor(text: Binding(get: { untouchedText }, set: {
+            untouchedText = $0
+            untouchedWrites += 1
+        }), identifier: "notebook-other-record").makeCoordinator()
+        let untouchedEditor = NotebookTextEditor.TextView(frame: NSRect(x: 280, y: 0, width: 280, height: 180))
+        untouchedEditor.allowsUndo = true
+        untouchedEditor.string = "未刷新视图中的旧正文"
+        untouchedEditor.delegate = untouchedCoordinator
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 560, height: 180))
+        content.addSubview(editor)
+        content.addSubview(untouchedEditor)
+        let window = NSWindow(contentRect: content.frame, styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        window.contentView = editor
+        window.contentView = content
         window.makeKeyAndOrderFront(nil)
         try #require(window.makeFirstResponder(editor))
         let history = try #require(editor.undoManager)
+        #expect(untouchedEditor.undoManager === history)
         history.groupsByEvent = false
         history.beginUndoGrouping()
         editor.insertText("继续", replacementRange: NSRange(location: 4, length: 0))
@@ -97,6 +111,16 @@ import Testing
         #expect(notebook.continuousText == "原文🧪继续")
         history.undo()
         #expect(editor.string == "原文🧪" && notebook.continuousText == editor.string)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == "原文🧪")
+        // Exercise the same responder actions used by native editing menus in
+        // addition to the direct UndoManager path above.
+        try #require(window.firstResponder?.tryToPerform(Selector(("redo:")), with: nil) == true)
+        #expect(editor.string == "原文🧪继续" && notebook.continuousText == editor.string)
+        try #require(window.firstResponder?.tryToPerform(Selector(("undo:")), with: nil) == true)
+        #expect(editor.string == "原文🧪" && notebook.continuousText == editor.string)
+        #expect(untouchedWrites == 0 && untouchedText == "另一段已由其他表面更新的正文")
+        #expect(untouchedEditor.delegate === untouchedCoordinator)
         history.beginUndoGrouping()
         editor.setMarkedText("拼音", selectedRange: NSRange(location: 2, length: 0),
                              replacementRange: NSRange(location: 4, length: 0))
