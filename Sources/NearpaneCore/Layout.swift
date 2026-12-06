@@ -113,7 +113,12 @@ public enum LayoutComposer {
         let thickness = horizontal ? h : w
         let available = horizontal ? w : h
         let feedbackHeight = trayFeedbackHeight.isFinite ? max(0, trayFeedbackHeight) : 0
-        let trayHeight = (trayRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight : (trayRows > 1 ? 144 : 76)) + feedbackHeight
+        let horizontalTrayWidth = WorkbenchVisualPolicy.horizontalTrayWidth(settings: settings)
+        let horizontalTrayPadding = settings.points(.trayPadding, in: WorkbenchVisualPolicy.horizontalTrayReferenceWidth)
+        let horizontalTrayGap = settings.points(.rowGap, in: h)
+        let trayHeight = (trayRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight
+            : horizontal ? max(76, Double(trayRows) * 63 + Double(max(0, trayRows - 1)) * horizontalTrayGap + 2 * horizontalTrayPadding)
+            : (trayRows > 1 ? 144 : 76)) + feedbackHeight
         let fileHeight = (fileRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight : (fileRows > 1 ? 144 : 76)) + max(0, fileFeedbackHeight.isFinite ? fileFeedbackHeight : 0)
         let hasTools = [.full, .compact, .toolsOnly, .voiceOnly, .trayOnly].contains(content)
         let hasAuxiliaryTools = content == .full || content == .toolsOnly
@@ -145,7 +150,7 @@ public enum LayoutComposer {
                     ? (voiceCompact && !usage.voiceInUse ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : WorkbenchVisualPolicy.horizontalVoiceWidth)
                     : 144
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
-                length = horizontal ? 216 : trayHeight
+                length = horizontal ? horizontalTrayWidth : trayHeight
             case BuiltinCatalog.files where hasAuxiliaryTools: length = horizontal ? 216 : fileHeight
             case BuiltinCatalog.tasks where hasAuxiliaryTools: length = horizontal ? 224 : 160
             case BuiltinCatalog.lyrics where hasAuxiliaryTools:
@@ -174,9 +179,7 @@ public enum LayoutComposer {
             // line, button or content cell merely to make the arithmetic fit.
             lengths[id] = minimum
         }
-        let trayPadding = settings.points(.trayPadding, in: horizontal ? 216 : w)
-        let trayGap = settings.points(.columnGap, in: 216)
-        let compactTray = horizontal ? (216 - 2 * trayPadding - trayGap) / 2 + 2 * trayPadding : 76 + feedbackHeight
+        let compactTray = horizontal ? horizontalTrayWidth : 76 + feedbackHeight
         func compactLength(_ id: String) -> Double? {
             switch id {
             case BuiltinCatalog.voice: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : voiceMinimum

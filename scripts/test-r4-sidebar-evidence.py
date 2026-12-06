@@ -78,7 +78,9 @@ class SidebarReceipts(unittest.TestCase):
                 (root/name).write_text(json.dumps(row))
             paths, package, installed = set(originals), {}, Mock()
             with patch("r4_lifecycle_gate.verify_worker_archive", return_value={"owner":{"generation":generation}}) as archive, \
-                    patch("r4_sidebar_controls_evidence.verify_controls", return_value={"tray":{"files":[{"id":str(uuid4())}]}}) as controls, \
+                    patch("r4_sidebar_controls_evidence.verify_controls", return_value={"schema":2,
+                        "fileBoard":{"moduleID":"com.holdsnow.nearpane.files","files":[{"id":str(uuid4())}]},
+                        "action":{"schema":2,"moduleID":"com.holdsnow.nearpane.files","fileControlPrefix":"file-board-item-"}}) as controls, \
                     patch("r4_sidebar_evidence.pressure_projections") as projections, \
                     patch("r4_sidebar_evidence.external_pressure") as pressure, \
                     patch("r4_sidebar_evidence.group_selection") as selection, \

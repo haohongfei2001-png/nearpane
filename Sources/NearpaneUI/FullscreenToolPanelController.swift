@@ -269,7 +269,7 @@ private struct ToolPresentation: Equatable {
         return FullscreenWorkspaceLayout(on: screen, settings: settings,
             enabledModuleIDs: enabled, pinnedCount: host.registry.pinnedModules.count,
             expandedSample: host.registry.expandedID != nil,
-            voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount,
+            voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount(horizontal: settings.edge?.isHorizontal == true),
             trayFeedbackHeight: domains.trayFeedbackHeight, fileRows: domains.fileRows, fileFeedbackHeight: domains.fileFeedbackHeight, lyricsHeight: domains.lyricsHeight,
             notesHeight: showsNotebook ? domains.notebook.sidebarHeight(width: noteWidth) : 44,
             notesMinimumHeight: showsNotebook ? domains.notebook.sidebarMinimumHeight : 80,
@@ -381,12 +381,9 @@ private struct FullscreenToolPanelView: View {
                 .accessibilityLabel("全屏工具板")
                 .accessibilityIdentifier("np.fullscreen.workspace")
             } else {
-                let horizontal = state.edge.isHorizontal
-                let layout = horizontal ? AnyLayout(HStackLayout(spacing: FullscreenRailMetrics.gap))
-                    : AnyLayout(VStackLayout(spacing: FullscreenRailMetrics.gap))
                 ScrollViewReader { reader in
-                    ScrollView(horizontal ? .horizontal : .vertical) {
-                        layout {
+                    ScrollView(.vertical) {
+                        VStack(spacing: FullscreenRailMetrics.gap) {
                             ForEach(state.tools, id: \.rawValue) { tool in railControl(tool).id(tool.rawValue) }
                         }.padding(FullscreenRailMetrics.padding)
                     }
@@ -460,7 +457,7 @@ private struct FullscreenToolPanelView: View {
     }
 }
 
-private struct FullscreenRailButtonStyle: ButtonStyle {
+struct FullscreenRailButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.background {
             RoundedRectangle(cornerRadius: 10, style: .continuous)

@@ -31,7 +31,7 @@ import NearpaneCore
         let id = try #require(modules.notebook.ensureCurrentWritingBlock())
         #expect(modules.notebook.updateRecord(id, body: "第一段本地记事"))
         let primary = root.appendingPathComponent("sidebar-notebook.json")
-        let journal = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
         try FileManager.default.removeItem(at: primary)
         try FileManager.default.createDirectory(at: primary, withIntermediateDirectories: false)
         if FileManager.default.fileExists(atPath: journal.path) {

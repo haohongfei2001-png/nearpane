@@ -17,7 +17,6 @@ import Testing
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-paper-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let notebook = SidebarNotebook(directory: root)
-        let note = try #require(notebook.ensureCurrentWritingBlock())
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 230),
             styleMask: .borderless, backing: .buffered, defer: false)
@@ -41,7 +40,7 @@ import Testing
         }
         let textView = try #require(editor(in: hosting))
         #expect(textView.isEditable && textView.isSelectable)
-        #expect(notebook.record(note)?.body == "")
+        #expect(notebook.records.isEmpty && notebook.days.isEmpty && notebook.contents.writingSession == nil)
         #expect(!notebook.isUsingBoard)
         hosting.layoutSubtreeIfNeeded()
         let scroll = try #require(textView.enclosingScrollView)
@@ -56,6 +55,7 @@ import Testing
         window.makeFirstResponder(textView)
         #expect(!notebook.isUsingBoard)
         textView.insertText("第一段中文内容。\n第二段继续写。", replacementRange: NSRange(location: 0, length: 0))
+        let note = try #require(notebook.notebookRecords.first?.id)
         #expect(notebook.record(note)?.body == "第一段中文内容。\n第二段继续写。")
 
         #expect(notebook.isUsingBoard)
@@ -113,6 +113,7 @@ import Testing
         #expect(textView.string == merged && notebook.continuousText == merged)
         #expect(notebook.notebookRecords.map(\.id) == originalOrder)
         #expect(notebook.record(task)?.isCompleted == true)
+        #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: root).continuousText == merged)
         #expect(window.isVisible)
         let module = NotebookModule { notebook.finishBoardUse() }
@@ -284,7 +285,7 @@ import Testing
         #expect(reopened.contents.words.first?.source == "idea")
         let data = try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.json"))
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(object["schemaVersion"] as? Int == 4)
+        #expect(object["schemaVersion"] as? Int == 6)
         #expect(object["notebookID"] as? String != nil)
         #expect(object["records"] == nil)
         #expect(object["activeRecordID"] == nil)

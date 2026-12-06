@@ -1,11 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// Place on the content inside a ScrollView. Its native scrollbars overlay the
-/// content instead of subtracting from the stable Space-card cross-axis size.
+/// Keep native scrolling without a persistent vertical indicator or a layout
+/// gutter, independently of the user's system-wide scrollbar preference.
 extension View {
     func overlayScrollbars() -> some View {
-        background {
+        scrollIndicators(.hidden, axes: .vertical).background {
             OverlayScrollbarsProbe()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -49,6 +49,7 @@ private struct OverlayScrollbarsProbe: NSViewRepresentable {
             guard let scroll = enclosingScrollView else { return }
             if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay }
             if !scroll.autohidesScrollers { scroll.autohidesScrollers = true }
+            if scroll.hasVerticalScroller { scroll.hasVerticalScroller = false }
         }
     }
 }

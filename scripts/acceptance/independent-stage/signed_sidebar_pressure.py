@@ -11,16 +11,8 @@ import time
 from signed_cohort import HERE, PRESSURE, await_file, phase_evidence_names, raw_file, require, stamp, write
 from signed_sidebar_geometry import Observer
 from host_crash import completed_profile, confirm_home_and_workers, readback_configuration
-from r4_sidebar_evidence import bound_sample, cards, external_pressure, fully_inside, uuid
-
-
-def copy_tray(candidate, session, release):
-    from signed_selection import copy_original
-    catalog = json.loads((candidate/"Nearpane.app/Contents/Resources/OfficialModules.json").read_bytes())
-    item, = [r for r in catalog["modules"] if r["id"] == "com.holdsnow.nearpane.riftlet"]
-    name = item["archiveName"]
-    require(Path(name).name == name and name.endswith("-riftlet.zip"),"unexpected original file tray archive")
-    copy_original(candidate/name,session/name,candidate,release,item["sha256"])
+from r4_sidebar_evidence import bound_sample, cards, external_pressure, fully_inside, pressure_scroll, uuid
+from r4_sidebar_controls_evidence import file_control_ids
 
 
 def emit_signal(folder, stem, row):
@@ -135,14 +127,16 @@ class PressureObserver(Observer):
                     for (directory,child),entry in zip(children,config["fixtures"],strict=True)]
 
         req=wait("pressure-files")
-        file_name,sample=obtain(lambda s: any(r["identifier"].startswith("tray-saved-file-") for r in s["controls"]))
-        panel,={r["panel"] for r in sample["controls"] if r["identifier"].startswith("tray-saved-file-")}
+        file_name,sample=obtain(lambda s: any(r["identifier"].startswith("file-board-item-") for r in s["controls"]))
+        panel,={r["panel"] for r in sample["controls"] if r["identifier"].startswith("file-board-item-")}
         life,=list(profile.rglob("spaces-lifecycle-"+original+".json"))
         result=folder/"release-files.json"
         subprocess.run([sys.executable,HERE.parents[1]/"r4_sidebar_controls_evidence.py","release-files","--enrollment",
                         folder/"sidebar-observer-enrollment.json","--lifecycle",life,"--window",str(panel),"--output",result],
                        check=True,timeout=55)
-        files={"tray-saved-file-"+uuid(r["id"]) for r in json.loads(result.read_bytes())["tray"]["files"]}
+        file_receipt=json.loads(result.read_bytes())
+        require(file_receipt.get("schema")==2,"current pressure requires the independent file board")
+        files=file_control_ids(file_receipt)
         require(len(files)>2 and current(),"original file population missing or interrupted")
         emit_signal(folder,"pressure-files",{"request":req["request"]})
         req=wait("pressure-returned")
@@ -171,7 +165,7 @@ class PressureObserver(Observer):
                     card=cards(row,"current-desktop-window:")
                     return row.get("additionalOrdinaryCount")==0 and docs==expected and len(row["documents"])==count and set(card)<=target and (
                         not count or bool(visible(card))) and any(r["panel"]==panel and
-                        r["identifier"].startswith("tray-saved-file-") for r in row["controls"])
+                        r["identifier"].startswith("file-board-item-") for r in row["controls"])
                 name,sample=obtain(matches)
                 stage={"samples":[name],"projection":stem+".request.json","fixtures":[f"pressure-{index}-{role}.state.json" for role in ("A","B")],"scroll":[]}
                 self.stages.append(stage)
@@ -183,7 +177,7 @@ class PressureObserver(Observer):
                         if category=="group":
                             rows=cards(sample,"current-desktop-window:")
                         else:
-                            rows={r["identifier"].lower():r for r in sample["controls"] if r["identifier"].startswith("tray-saved-file-")}
+                            rows={r["identifier"].lower():r for r in sample["controls"] if r["identifier"].startswith("file-board-item-")}
                         shown=visible(rows)
                         reached.update(shown)
                         if required<=reached: return
@@ -207,8 +201,17 @@ class PressureObserver(Observer):
                         action=f"pressure-{index}-{category}-scroll-{step}.json"
                         with (folder/action).open("xb") as stream: stream.write(info.stdout)
                         stage["scroll"].append(action)
-                        time.sleep(.12)
-                        name,sample=obtain(matches)
+                        receipt=json.loads(info.stdout)
+                        before_sample=sample
+                        def completed(row):
+                            if not matches(row): return False
+                            if receipt.get("route") != "nativeViewport": return True
+                            try:
+                                pressure_scroll(receipt,before_sample,edge,row)
+                                return True
+                            except ValueError:
+                                return False
+                        name,sample=obtain(completed)
                         stage["samples"].append(name)
                     raise ValueError("original native scrollbar did not expose every "+category)
                 if count==8:
@@ -304,7 +307,7 @@ def assemble(candidate, sessions, output, candidate_source=None):
         archive=verify_worker_archive(run["worker"],set(evidence),output,package,release.verify_installed_worker,nonce=nonce,phase="product")
         worker={**run["worker"],"generation":archive["owner"]["generation"]}
         tray=verify_controls("release-files",run,output,set(evidence),package,release.verify_installed_worker)
-        file_ids={"tray-saved-file-"+uuid(r["id"]) for r in tray["tray"]["files"]}
+        file_ids=file_control_ids(tray)
         def read(p):
             require(p in evidence,"unindexed pressure attachment")
             return json.loads((output/p).read_bytes())

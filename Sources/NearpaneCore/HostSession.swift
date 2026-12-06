@@ -37,6 +37,14 @@ public final class HostSession {
     public let permissions: MockPermissionBroker
     public let router: InteractionRouter
     public private(set) var configuration = HostConfiguration()
+    /// A presentation choice, not withdrawal of the desktop or its live modules.
+    public var sidebarMinimized: Bool { configuration.sidebarMinimized }
+    public func setSidebarMinimized(_ minimized: Bool) {
+        guard isRunning, sidebarMinimized != minimized else { return }
+        var next = configuration
+        next.sidebarMinimized = minimized
+        persistDisplayPresentation(next)
+    }
     // A new session starts with its own revision. The status menu and Settings
     // share this counter so an acceptance cleanup can recognize its own hide.
     @ObservationIgnored public private(set) var surfaceVisibilityRevision = DispatchTime.now().uptimeNanoseconds
@@ -48,6 +56,8 @@ public final class HostSession {
     public private(set) var providerFailed = false
     public private(set) var lastAction: ActionResult?
     @ObservationIgnored private let store: any ConfigurationStore
+    @ObservationIgnored private var configurationWriteRevision: UInt64 = 0
+    @ObservationIgnored private var displayWritePending = false
     @ObservationIgnored private let provider: any DesktopObservationProvider
     @ObservationIgnored private let automaticDesktopRefreshAllowed: @MainActor () -> Bool
     public let isPublicRelease: Bool
@@ -122,6 +132,14 @@ public final class HostSession {
             diagnostics.record(.configurationReadFailed)
         }
         let storedModules = configuration.modules
+        // Earlier menu versions persisted "hide" for the user's collapse choice.
+        // Migrate that choice once at load; runtime withdrawal still uses its
+        // original lifecycle and never goes through this conversion.
+        let migratedSidebar = !configurationProtected && configuration.surfaceHidden
+        if migratedSidebar {
+            configuration.sidebarMinimized = true
+            configuration.surfaceHidden = false
+        }
         configuration.modules = QuickNotesModuleMigration.merge(storedModules)
         registry.restore(configuration.modules)
         if hasModulePreset {
@@ -131,7 +149,7 @@ public final class HostSession {
         configurationSaveFailed = false
         // Commit only the migration, not a new installation preset over old preferences.
         // A rejected write remains visible and leaves the original file recoverable.
-        if configuration.modules != storedModules { save() }
+        if configuration.modules != storedModules || migratedSidebar { save() }
         registry.startEnabled()
         isRunning = true
         providerFailed = false
@@ -143,6 +161,12 @@ public final class HostSession {
 
     public func stop() {
         guard isRunning else { return }
+        if displayWritePending, let file = store as? FileConfigurationStore {
+            do { try file.finishSaving(); configurationSaveFailed = false }
+            catch { configurationSaveFailed = true; diagnostics.record(.configurationWriteFailed) }
+            displayWritePending = false
+            configurationWriteRevision &+= 1
+        }
         isRunning = false
         desktopSettlingDeadline = 0
         desktopSettlingReadsRemaining = 0
@@ -201,7 +225,29 @@ public final class HostSession {
         guard configuration.displays[id] != value else { return }
         var next = configuration
         next.displays[id] = value
-        persistSettings(next)
+        persistDisplayPresentation(next)
+    }
+
+    private func persistDisplayPresentation(_ next: HostConfiguration) {
+        guard let file = store as? FileConfigurationStore else { _ = persistSettings(next); return }
+        guard isRunning, !configurationProtected else { return }
+        do {
+            let valid = try next.validated()
+            configurationWriteRevision &+= 1
+            let revision = configurationWriteRevision
+            try file.saveInBackground(valid) { [weak self] succeeded in
+                guard let self, self.isRunning, self.configurationWriteRevision == revision else { return }
+                self.displayWritePending = false
+                self.configurationSaveFailed = !succeeded
+                if !succeeded { self.diagnostics.record(.configurationWriteFailed) }
+            }
+            displayWritePending = true
+            configuration = next
+            presentationChanged?()
+        } catch {
+            configurationSaveFailed = true
+            diagnostics.record(.configurationWriteFailed)
+        }
     }
 
     public private(set) var clockNeedsAttention = false
@@ -239,7 +285,21 @@ public final class HostSession {
         guard isRunning, !configurationProtected else { return false }
         do {
             let valid = try next.validated()
-            if clockOnly { try store.saveClock(valid) } else { try store.save(valid) }
+            configurationWriteRevision &+= 1
+            if clockOnly {
+                if displayWritePending, let file = store as? FileConfigurationStore {
+                    displayWritePending = false
+                    try file.finishSaving()
+                }
+                // A clock-only write must not hide an unsaved display choice.
+                // An explicit retry first commits the current complete settings.
+                if configurationSaveFailed { try store.save(valid) }
+                try store.saveClock(valid)
+            }
+            else {
+                displayWritePending = false
+                try store.save(valid)
+            }
             configuration = next
             configurationSaveFailed = false
             if updatePresentation { presentationChanged?() }
@@ -442,6 +502,8 @@ public final class HostSession {
 
     private func save() {
         guard !configurationProtected else { return }
+        configurationWriteRevision &+= 1
+        displayWritePending = false
         do { try store.save(configuration); configurationSaveFailed = false }
         catch { configurationSaveFailed = true; diagnostics.record(.configurationWriteFailed) }
     }

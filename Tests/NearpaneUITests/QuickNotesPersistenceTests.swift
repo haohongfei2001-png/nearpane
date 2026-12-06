@@ -119,7 +119,7 @@ import Testing
         let notebook = SidebarNotebook(directory: root)
         let id = try #require(notebook.ensureCurrentWritingBlock())
         let primary = root.appendingPathComponent("sidebar-notebook.json")
-        let journal = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
 
         #expect(notebook.updateRecord(id, body: "输入中的第一版"))
         let before = try Data(contentsOf: primary)
@@ -165,7 +165,7 @@ import Testing
         })
         let primary = root.appendingPathComponent("sidebar-notebook.json")
         let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
-        let journal = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
         let primaryBefore = try Data(contentsOf: primary)
         let recoveryBefore = try Data(contentsOf: recovery)
         for (id, text) in [(first.id, "第一天恢复的完整正文"), (second.id, "第二天最后输入的正文"),
@@ -243,7 +243,7 @@ import Testing
         let primary = root.appendingPathComponent("sidebar-notebook.json")
         let converted = try Data(contentsOf: primary)
         let object = try #require(JSONSerialization.jsonObject(with: converted) as? [String: Any])
-        #expect(object["schemaVersion"] as? Int == 4)
+        #expect(object["schemaVersion"] as? Int == 6)
         let reopened = SidebarNotebook(directory: root)
         #expect(reopened.contents.undatedBlocks.map(\.id) == migrated.contents.undatedBlocks.map(\.id))
         #expect(reopened.contents.calculation == migrated.contents.calculation)
@@ -335,7 +335,7 @@ import Testing
         #expect(decoded.days[0].blocks[0].timeZoneIdentifier == "America/Los_Angeles")
     }
 
-    @Test func changingTimeZoneWithoutChangingTheDateCreatesANewCapturedDaySection() throws {
+    @Test func changingTimeZoneOnTheSameDateKeepsOneDividerAndTheOriginalTextDate() throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let now = Date()
@@ -349,12 +349,10 @@ import Testing
         try JSONEncoder().encode(contents).write(to: root.appendingPathComponent("sidebar-notebook.json"))
         let notebook = SidebarNotebook(directory: root)
         #expect(notebook.updateSidebarBody(old.id, body: "原时区的正文，新时区继续写"))
-        #expect(notebook.record(old.id)?.body == "原时区的正文")
-        let today = notebook.days.filter { $0.dateKey == key }
-        #expect(today.count == 2)
-        #expect(today.map(\.timeZoneIdentifier).contains(alternateZone))
-        #expect(today.map(\.timeZoneIdentifier).contains(TimeZone.current.identifier))
-        #expect(today[1].blocks.last?.body == "，新时区继续写")
+        #expect(notebook.record(old.id)?.body == "原时区的正文，新时区继续写")
+        #expect(notebook.days.count == 1 && notebook.dateDividers.count == 1)
+        #expect(notebook.record(old.id)?.timeZoneIdentifier == alternateZone)
+        #expect(notebook.contents.writingSession?.timeZoneIdentifier == TimeZone.current.identifier)
     }
 
     @Test func travelAcrossDateLineKeepsCapturedLocalDatesAndChronologicalOrder() throws {
@@ -410,7 +408,7 @@ import Testing
         let primary = root.appendingPathComponent("sidebar-notebook.json")
         try FileManager.default.removeItem(at: primary)
         try FileManager.default.createDirectory(at: primary, withIntermediateDirectories: false)
-        let journal = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
         if FileManager.default.fileExists(atPath: journal.path) {
             try FileManager.default.removeItem(at: journal)
         }

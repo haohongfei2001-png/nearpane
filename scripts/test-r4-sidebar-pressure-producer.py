@@ -23,7 +23,7 @@ class PressureArms(unittest.TestCase):
         key="tray-saved-file-"+str(uuid4())
         anchor=dict(identifier=key,panel=200,frame=[3,4,20,20],viewport=[0,0,45,45])
         sample=dict(cards=[],controls=[anchor])
-        action=dict(anchor=key,window=200,action="AXValue",axis="vertical",direction="forward",
+        action=dict(schema=1,anchor=key,window=200,action="AXValue",axis="vertical",direction="forward",
                     before=.25,after=.75,minimum=0,maximum=1,anchorFrame=anchor["frame"],viewport=anchor["viewport"])
         pressure_scroll(action,sample,"top")
         pressure_scroll(dict(action,axis="horizontal",direction="backward",after=.1,action="AXDecrement"),sample,"top")
@@ -39,6 +39,47 @@ class PressureArms(unittest.TestCase):
                                 ([40,4,20,20],("horizontal","forward")),([3,-15,20,20],("vertical","backward"))):
             self.assertEqual(file_moves({key:dict(anchor,frame=frame)},{key},sweep)[0],direction)
         self.assertEqual(file_moves({}, {key},sweep),sweep)
+
+    def test_hidden_indicator_needs_real_input_and_independent_original_content_movement(self):
+        key="file-board-item-"+str(uuid4())
+        row=dict(identifier=key,panel=200,frame=[3,4,20,20],viewport=[0,0,45,45])
+        first=dict(cards=[],controls=[row])
+        second=dict(cards=[],controls=[dict(row,frame=[3,-8,20,20])])
+        action=dict(schema=2,route="nativeViewport",anchor=key,window=200,axis="vertical",direction="forward",
+                    action="AXScrollDownByPage",actionsRead=0,advertisedActions=["AXScrollDownByPage"],axError=0,
+                    issued=True,beforeHID=[1,2,3,4,5],afterHID=[1,2,3,4,5],start=1,inputUptime=2,end=3,
+                    anchorFrame=row["frame"],viewport=row["viewport"])
+        pressure_scroll(action,first,"top",second)
+        new=dict(row,identifier="file-board-item-"+str(uuid4()))
+        pressure_scroll(action,first,"top",dict(cards=[],controls=[new]))
+        with self.assertRaises(ValueError): pressure_scroll(action,first,"top")
+        with self.assertRaises(ValueError): pressure_scroll(action,first,"top",first)
+        with self.assertRaises(ValueError): pressure_scroll(action,first,"top",dict(cards=[],controls=[dict(row,frame=[3,8,20,20])]))
+        for field,value in (("schema",1),("issued",False),("axError",-25204),("advertisedActions",[]),
+                            ("afterHID",[1,2,3,4,6]),("inputUptime",4),("before",0),("window",201)):
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                pressure_scroll(dict(action,**{field:value}),first,"top",second)
+        group=dict(row,identifier="current-desktop-window:2:44")
+        group_action=dict(action,anchor=group["identifier"])
+        pressure_scroll(group_action,dict(cards=[group],controls=[]),"left",
+                        dict(cards=[dict(group,frame=[3,-8,20,20])],controls=[]))
+        with self.assertRaises(ValueError):
+            pressure_scroll(group_action,dict(cards=[group],controls=[]),"top",dict(cards=[group],controls=[]))
+
+    def test_private_wheel_records_posting_without_inventing_native_scrollbar_values(self):
+        key="file-board-item-"+str(uuid4())
+        row=dict(identifier=key,panel=200,frame=[3,4,20,20],viewport=[0,0,45,45])
+        first=dict(cards=[],controls=[row]); second=dict(cards=[],controls=[dict(row,frame=[-8,4,20,20])])
+        action=dict(schema=2,route="nativeViewport",anchor=key,window=200,axis="horizontal",direction="forward",
+                    action="CGScrollWheel",actionsRead=0,advertisedActions=[],issued=True,posted=True,
+                    sourceState="private",tap="session",inputPoint=[13,14],wheelDelta=-30,
+                    beforeHID=[0]*5,afterHID=[0]*5,start=1,inputUptime=2,end=3,
+                    anchorFrame=row["frame"],viewport=row["viewport"])
+        pressure_scroll(action,first,"top",second)
+        for field,value in (("posted",False),("sourceState","hid"),("tap","hid"),("wheelDelta",30),
+                            ("inputPoint",[100,100]),("advertisedActions",["AXScrollRightByPage"]),("maximum",1)):
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                pressure_scroll(dict(action,**{field:value}),first,"top",second)
 
     def packet(self):
         nonce,challenge,generation=(str(uuid4()) for _ in range(3))
@@ -64,7 +105,7 @@ class PressureArms(unittest.TestCase):
             payload[sample]=dict(start=start+1,end=start+2,display=[0,0,150,100],additionalOrdinaryCount=0,documents=native,controls=[],cards=[panel_row])
             stage=dict(samples=[sample],fixtures=states,scroll=[],projection=input_key)
             if n==8:
-                payload["scroll"]=dict(nonce=nonce,challenge=challenge,hostPID=500,hostBirth=9,hostCDHash="c"*40,
+                payload["scroll"]=dict(schema=1,nonce=nonce,challenge=challenge,hostPID=500,hostBirth=9,hostCDHash="c"*40,
                                        event="signedSidebarScroll",action="AXIncrement",axis="horizontal",window=200,
                                        anchor=anchor,before=0,after=.12,start=start+3,end=start+4)
                 payload["afterScroll"]=dict(payload[sample],start=start+5,end=start+6)

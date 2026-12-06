@@ -2,41 +2,45 @@ import Foundation
 import NearpaneCore
 
 /// Closing a row/column changes only the viewport. All existing items, controls
-/// and cell metrics remain at the board's natural two-column geometry.
+/// and cell metrics remain at the board's natural geometry: two columns at a
+/// left/right edge, one normal-width column at a top/bottom edge.
 struct TrayBoardViewport {
     let naturalSize: CGSize
     let padding, columnGap, rowGap: CGFloat
     let cell: CGSize
     let overflows: Bool
     let visibleRows, visibleColumns: Int
+    let columns: Int
 
     init(size: CGSize, naturalRows: Int, horizontal: Bool, settings: DisplaySettings) {
-        let rows = min(2, max(1, naturalRows))
-        let naturalHeight: CGFloat = naturalRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight : (rows > 1 ? 144 : 76)
-        let natural = CGSize(width: horizontal ? max(216, size.width) : max(1, size.width),
-                             height: horizontal ? max(1, size.height) : naturalHeight)
+        columns = horizontal ? 1 : 2
+        let rows = min(horizontal ? 4 : 2, max(1, naturalRows))
+        let referenceWidth = horizontal ? WorkbenchVisualPolicy.horizontalTrayReferenceWidth : max(1, size.width)
+        padding = settings.points(.trayPadding, in: referenceWidth)
+        columnGap = settings.points(.columnGap, in: referenceWidth)
+        let verticalHeight: CGFloat = naturalRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight : (rows > 1 ? 144 : 76)
+        rowGap = settings.points(.rowGap, in: horizontal ? max(1, size.height) : verticalHeight)
+        let naturalHeight = horizontal && naturalRows > 0
+            ? max(76, CGFloat(rows) * 63 + CGFloat(rows - 1) * rowGap + 2 * padding) : verticalHeight
+        let natural = CGSize(width: horizontal ? max(WorkbenchVisualPolicy.horizontalTrayWidth(settings: settings), size.width) : max(1, size.width),
+                             height: naturalHeight)
         naturalSize = natural
-        padding = settings.points(.trayPadding, in: natural.width)
-        columnGap = settings.points(.columnGap, in: natural.width)
-        rowGap = settings.points(.rowGap, in: natural.height)
-        // The shipped V2.3 warehouse has two natural columns of 63-point
-        // thumbnail cells. Pressure changes its clip, never these tile sizes.
-        cell = CGSize(width: max(1, (natural.width - 2 * padding - columnGap) / 2), height: 63)
-        overflows = horizontal ? natural.width > size.width + 0.5 : natural.height > size.height + 0.5
+        cell = CGSize(width: max(1, (natural.width - 2 * padding - CGFloat(columns - 1) * columnGap) / CGFloat(columns)), height: 63)
+        overflows = natural.width > size.width + 0.5 || natural.height > size.height + 0.5
         visibleRows = min(rows, max(1, Int((size.height - 2 * padding + rowGap) / (cell.height + rowGap))))
-        visibleColumns = min(2, max(1, Int((size.width - 2 * padding + columnGap) / (cell.width + columnGap))))
+        visibleColumns = min(columns, max(1, Int((size.width - 2 * padding + columnGap) / (cell.width + columnGap))))
     }
 }
 
 /// The V2.3 warehouse owns layout; image fitting never crops or stretches a shot.
 public enum TrayLayout {
-    static func warehouseCellWidth(viewport: CGFloat, padding: CGFloat, gap: CGFloat, displayScale: CGFloat) -> CGFloat {
-        // NSClipView aligns its viewport to backing pixels. A fractional pair
-        // must fit that native width or FlowLayout wraps the camera into a
-        // third/fourth row while the warehouse still addresses two columns.
+    static func warehouseCellWidth(viewport: CGFloat, padding: CGFloat, gap: CGFloat, displayScale: CGFloat, columns: Int = 2) -> CGFloat {
+        // NSClipView aligns its viewport to backing pixels. The natural cells
+        // must fit that width so FlowLayout and the camera anchor agree on rows.
         let scale = max(1, displayScale)
+        let columns = max(1, columns)
         let nativeWidth = (viewport * scale).rounded(.down) / scale
-        return max(1, (((nativeWidth - 2 * padding - gap) / 2) * scale).rounded(.down) / scale)
+        return max(1, (((nativeWidth - 2 * padding - CGFloat(columns - 1) * gap) / CGFloat(columns)) * scale).rounded(.down) / scale)
     }
 
     public static func fitted(pixels: CGSize, cell: CGSize) -> CGSize {

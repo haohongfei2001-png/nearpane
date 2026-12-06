@@ -9,7 +9,7 @@ import NearpaneCore
 @MainActor
 @Suite(.serialized)
 struct HiddenWindowTests {
-    @Test func noUsableDisplayOrRestoredHideNeverOrdersFront() async {
+    @Test func noUsableDisplayOrRuntimeWithdrawalNeverOrdersFrontAndSavedCollapseRemainsPlaceable() async {
         _ = NSApplication.shared
         let store = MemoryConfigurationStore()
         let host = HostSession(store: store)
@@ -23,13 +23,17 @@ struct HiddenWindowTests {
         controller.presentIfNeeded()
         #expect(controller.window?.isVisible == false)
         host.setSurfaceHidden(true)
+        controller.place(screens: [screen])
+        controller.presentIfNeeded()
+        #expect(host.configuration.surfaceHidden && controller.window?.isVisible == false)
         host.stop()
         await host.start()
-        #expect(host.configuration.surfaceHidden)
+        #expect(host.sidebarMinimized && !host.configuration.surfaceHidden)
         controller.place(screens: [removed, screen])
         #expect(controller.hasPlacement)
-        controller.presentIfNeeded()
-        #expect(controller.window?.frame.width == 240)
+        // Placement alone stays hidden; the ordinary presenter can now show the
+        // retained 44pt rail instead of perpetuating the old invisible sidebar.
+        #expect(controller.window?.frame.width == 44)
         #expect(controller.window?.isVisible == false)
         controller.close()
         host.stop()

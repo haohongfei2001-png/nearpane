@@ -24,12 +24,12 @@ public struct TraySurface: View {
         GeometryReader { outer in
             let message = module.boardFeedback
             let viewport = outer.size
-            let board = TrayBoardViewport(size: viewport, naturalRows: module.rowCount,
+            let board = TrayBoardViewport(size: viewport, naturalRows: module.visibleRowCount(columns: horizontal ? 1 : 2),
                                           horizontal: horizontal, settings: settings)
             let pad = board.padding
             let slots = module.slots
             let width = TrayLayout.warehouseCellWidth(viewport: board.naturalSize.width, padding: pad,
-                                                      gap: board.columnGap, displayScale: displayScale)
+                                                      gap: board.columnGap, displayScale: displayScale, columns: board.columns)
             // Pressure changes the clip, never the normal thumbnail or cancel targets.
             let cell = CGSize(width: width, height: board.cell.height)
             let entryHeight: CGFloat? = module.latestSlots == [.camera] ? (width < 80 ? 57 : 40) : nil
@@ -37,8 +37,9 @@ public struct TraySurface: View {
                 TrayWarehouseScroll(module: module, slots: slots, viewport: viewport, cell: cell,
                                     columnGap: board.columnGap, rowGap: board.rowGap, padding: pad,
                                     compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
-                                    captureActive: module.captureSessionActive) { slot, itemSize in
-                    AnyView(slotView(slot, cell: itemSize, unit: board.naturalSize.width / 246))
+                                    captureActive: module.captureSessionActive, columns: board.columns) { slot, itemSize in
+                    AnyView(slotView(slot, cell: itemSize,
+                        unit: (horizontal ? WorkbenchVisualPolicy.horizontalTrayReferenceWidth : board.naturalSize.width) / 246))
                 }
                 .frame(width: viewport.width, height: viewport.height)
             }

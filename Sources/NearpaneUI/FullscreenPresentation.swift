@@ -17,6 +17,21 @@ import NearpaneCore
     private var changedAt = [String: Double]()
     private var sessionBoundaryAt: Double?
     private var lastManagement = [String: String]()
+    var isVisible: Bool { visibleOn != nil }
+    var isCollapsed: Bool { visibleOn.map { transitions[$0]?.toolsOpen != true } ?? false }
+    @discardableResult func toggleMinimization() -> Bool {
+        guard let id = visibleOn, let state = transitions[id],
+              state.permitsTool(at: ProcessInfo.processInfo.systemUptime) else { return false }
+        if state.toolsOpen {
+            transitions[id]?.hideTools()
+            selection = nil
+        } else {
+            transitions[id]?.clickStatusStrip()
+            if let generation = transitions[id]?.selectionGeneration { selection = (id, .workspace, generation) }
+        }
+        refresh?()
+        return true
+    }
     init(host: HostSession, domains: EmbeddedModules?) {
         self.host = host
         self.tools = FullscreenToolPanelController(host: host, domains: domains)

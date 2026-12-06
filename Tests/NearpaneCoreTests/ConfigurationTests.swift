@@ -5,6 +5,111 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct ConfigurationTests {
+    @Test func displayEditsWaitingForDiskCoalesceBeforeAnyObsoleteReplacement() async throws {
+        let url = temporaryURL(), observed = url.appendingPathExtension("between-writes")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let queue = DispatchQueue(label: "test.configuration-coalescing")
+        let store = FileConfigurationStore(url: url, writeQueue: queue)
+        try store.save(.init())
+        let host = HostSession(store: store)
+        await host.start()
+        let original = try Data(contentsOf: url)
+        queue.suspend()
+        var display = DisplaySettings()
+        display.measures[.panelWidth] = .init(310)
+        host.setDisplaySettings(display, id: "primary")
+        // This reads the actual file between the obsolete and latest queue jobs.
+        queue.async { try? Data(contentsOf: url).write(to: observed) }
+        display.measures[.panelWidth] = .init(324)
+        host.setDisplaySettings(display, id: "primary")
+        queue.resume()
+        host.stop()
+        #expect(try Data(contentsOf: observed) == original)
+        #expect(try store.load().displays["primary"]?.measures[.panelWidth]?.value == 324)
+    }
+
+    @Test func anOlderDisplayCompletionCannotClearTheNewClockFailure() async throws {
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let store = FileConfigurationStore(url: url, activeProfile: true)
+        try store.save(.init())
+        let host = HostSession(store: store)
+        await host.start()
+        var display = DisplaySettings()
+        display.edge = .left
+        host.setDisplaySettings(display, id: "primary")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent()
+            .appendingPathComponent("clock-time-zone.v1.json"), withIntermediateDirectories: false)
+        host.setClockTimeZone("Asia/Shanghai")
+        #expect(host.configurationSaveFailed && host.configuration.clockTimeZoneID == nil)
+        await Task.yield()
+        #expect(host.configurationSaveFailed)
+        host.stop()
+        #expect(host.configurationSaveFailed)
+        #expect(try store.load().displays["primary"]?.edge == .left)
+    }
+
+    @Test func savedLegacyHideBecomesVisibleMinimizationWithoutChangingRuntimeWithdrawal() async throws {
+        var original = HostConfiguration()
+        original.surfaceHidden = true
+        original.modules = [.init(id: BuiltinCatalog.memo, enabled: true)]
+        let store = MemoryConfigurationStore(original)
+        let host = HostSession(store: store)
+        await host.start()
+        #expect(host.sidebarMinimized && !host.configuration.surfaceHidden)
+        #expect(store.value.sidebarMinimized && !store.value.surfaceHidden)
+        #expect(store.value.modules.contains { $0.id == BuiltinCatalog.memo && $0.enabled })
+        host.setSidebarMinimized(false)
+        host.setSurfaceHidden(true)
+        #expect(host.configuration.surfaceHidden && !host.sidebarMinimized)
+        host.stop()
+    }
+
+    @Test func queuedDisplayChangesKeepOrderWithModuleWritesAndDrainAtNormalStop() async throws {
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let store = FileConfigurationStore(url: url)
+        let host = HostSession(store: store)
+        await host.start()
+        var display = DisplaySettings()
+        display.measures[.panelWidth] = .init(310)
+        host.setDisplaySettings(display, id: "primary")
+        display.measures[.panelWidth] = .init(324)
+        host.setDisplaySettings(display, id: "primary")
+        #expect(host.configuration.displays["primary"]?.measures[.panelWidth]?.value == 324)
+        #expect(host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .accepted)
+        host.setSidebarMinimized(true)
+        host.stop()
+        let saved = try store.load()
+        #expect(saved.displays["primary"]?.measures[.panelWidth]?.value == 324 && saved.sidebarMinimized)
+        #expect(saved.modules.first { $0.id == BuiltinCatalog.memo }?.enabled == false)
+        #expect(!host.configurationSaveFailed)
+        await Task.yield()
+        #expect(!host.configurationSaveFailed)
+    }
+
+    @Test func queuedSaveFailureIsVisibleAfterDrainAndKeepsTheOriginalBytes() async throws {
+        let url = temporaryURL(), backup = url.deletingLastPathComponent().appendingPathExtension("original")
+        defer {
+            try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+            try? FileManager.default.removeItem(at: backup)
+        }
+        let store = FileConfigurationStore(url: url)
+        try store.save(.init())
+        let original = try Data(contentsOf: url)
+        let host = HostSession(store: store)
+        await host.start()
+        try FileManager.default.moveItem(at: url.deletingLastPathComponent(), to: backup)
+        try Data("blocked-directory".utf8).write(to: url.deletingLastPathComponent())
+        var display = DisplaySettings()
+        display.edge = .left
+        host.setDisplaySettings(display, id: "primary")
+        #expect(host.configuration.displays["primary"]?.edge == .left)
+        host.stop()
+        #expect(host.configurationSaveFailed)
+        #expect(try Data(contentsOf: backup.appendingPathComponent(url.lastPathComponent)) == original)
+    }
+
     @Test func globalAccentSurvivesRestartWithoutAWorkRectRefresh() async throws {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

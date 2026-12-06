@@ -18,6 +18,7 @@ IDS = {"com.holdsnow.nearpane.lyrictile", "com.holdsnow.nearpane.riftlet", "com.
 HOST = "com.holdsnow.nearpane.alpha"
 WORKSPACE = "com.holdsnow.nearpane.independent-stage-candidate"
 CANON = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+FILES = "com.holdsnow.nearpane.files"
 
 
 def require(ok, reason):
@@ -70,8 +71,8 @@ def note_state(profile, salt):
 
 
 def tray_state(profile):
-    # This branch is only for the signed release, whose product attachment root
-    # is the original generation's sibling Riftlet database and Riftlet/files.
+    # The independent file board retains the original Riftlet/files directory.
+    # The sibling screenshot database proves no screenshot seed was substituted.
     root = canonical(profile.parent / "Riftlet")
     files = []
     for folder in sorted(canonical(root / "files").iterdir()):
@@ -100,6 +101,27 @@ def tray_state(profile):
     return {"files": files, "screenshotCount": count, "database": status}
 
 
+def file_board_state(profile):
+    return dict(tray_state(profile), moduleID=FILES)
+
+
+def file_control_ids(raw):
+    """Keep original combined-tray receipts confined to their old schema."""
+    action = raw.get("action",{})
+    if raw.get("schema") == 2:
+        require(action.get("schema") == 2 and action.get("moduleID") == FILES
+                and action.get("fileControlPrefix") == "file-board-item-" and "tray" not in raw
+                and raw.get("fileBoard",{}).get("moduleID") == FILES, "independent file board scope missing")
+        state, prefix = raw["fileBoard"], "file-board-item-"
+    else:
+        require(raw.get("schema") == action.get("schema") == 1 and "fileBoard" not in raw,
+                "unknown or mixed file evidence schema")
+        state, prefix = raw["tray"], "tray-saved-file-"
+    ids = {prefix + norm(row["id"]) for row in state["files"]}
+    require(len(ids) == len(state["files"]), "duplicate file controls")
+    return ids
+
+
 def check_capture(case, raw):
     action = raw["action"]
     require(raw["case"] == action["case"] == case and norm(raw["nonce"]) == norm(action["nonce"]) and
@@ -122,11 +144,13 @@ def check_capture(case, raw):
         require(action["managementControl"] == "module-management" and set(action["managedModuleIDs"]) == IDS
                 and set(raw["catalogIDs"]) == IDS, "wrong public module roster")
     elif case == "release-files":
-        tray = raw["tray"]
+        control_ids = file_control_ids(raw)
+        tray = raw["fileBoard"] if raw["schema"] == 2 else raw["tray"]
         require(tray == raw["after"] and len(tray["files"]) > 2 and tray["screenshotCount"] == 0
                 and tray["database"] in ("readOnlySQLite","absentWithNoSidecars") and
                 action["screenshotCells"] == action["voiceControls"] == action["noteControls"] == 0, "wrong actual release content")
-        ids = {norm(r["id"]) for r in tray["files"]}
+        prefix = "file-board-item-" if raw["schema"] == 2 else "tray-saved-file-"
+        ids = {key.removeprefix(prefix) for key in control_ids}
         require(len(ids) == len(tray["files"]) and action["fileCells"] and
                 all(norm(r["id"]) in ids and min(r["frame"][2:]) > 0 for r in action["fileCells"]) and
                 any(r["fullyVisible"] is True for r in action["fileCells"]), "original file cells missing")
@@ -286,7 +310,8 @@ def main():
         row["before"] = note_state(profile,salt)
         require(row["before"]["nonempty"], "prepare one nonempty controlled active note on the original board")
     if args.case == "release-files":
-        row["tray"] = tray_state(profile)
+        row["schema"] = 2
+        row["fileBoard"] = file_board_state(profile)
     if args.case == "release-preset":
         row["catalogIDs"] = sorted(m["id"] for m in json_data(app/"Contents/Resources/OfficialModules.json")["modules"])
     try:
@@ -301,7 +326,7 @@ def main():
         if args.case == "workspace-note":
             row["after"] = note_state(profile,salt)
         if args.case == "release-files":
-            row["after"] = tray_state(profile)
+            row["after"] = file_board_state(profile)
         check_capture(args.case,row)
         if args.case == "workspace-copy":
             readable_sample(observed_voice,row["action"])

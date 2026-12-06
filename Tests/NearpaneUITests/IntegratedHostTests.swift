@@ -193,7 +193,7 @@ struct IntegratedHostTests {
         #expect(!json.contains(secondLine) && !json.contains(draft) && !json.contains(queue[0].uuidString))
         let reopened = EmbeddedModules(support: support), next = reopened.makeHost(store: config)
         await next.start(); await reopened.voice.waitForTransition()
-        #expect(next.configuration.surfaceHidden && next.configuration.edge == .left && next.configuration.fixture == .threeDisplays)
+        #expect(next.sidebarMinimized && !next.configuration.surfaceHidden && next.configuration.edge == .left && next.configuration.fixture == .threeDisplays)
         #expect(next.bus.desktop == nil && next.registry.states[BuiltinCatalog.screenshots] == .disabled)
         #expect(await reopened.voice.editText(id) == draft)
         #expect(reopened.voice.control.state == .paused && reopened.voice.transcript.hasPrefix("已校对的原话。"))

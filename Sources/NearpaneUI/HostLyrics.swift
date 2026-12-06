@@ -180,7 +180,7 @@ struct HostLyricsCard: View {
                     }
             }
             .scrollDisabled(geometry.size.height >= CGFloat(lyrics.height))
-            .scrollIndicators(geometry.size.height < CGFloat(lyrics.height) ? .automatic : .hidden)
+            .scrollIndicators(.hidden, axes: .vertical)
         }
             .onAppear { lyrics.setMounted(true, surface: surfaceID) }
             .onDisappear { lyrics.setMounted(false, surface: surfaceID) }

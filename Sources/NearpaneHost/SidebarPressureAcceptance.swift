@@ -90,7 +90,7 @@ import SaytileKit
         var scenes = [[String: Any]](), checks = [String: Bool]()
         var step = "setup"
         func save(_ status: String, _ detail: String? = nil) throws {
-            var report: [String: Any] = ["schema": 1, "status": status, "step": step, "scenes": scenes,
+            var report: [String: Any] = ["schema": 2, "fileBoardModuleID": BuiltinCatalog.files, "status": status, "step": step, "scenes": scenes,
                 "checks": checks, "reader": native.pressureReaderEvidence, "fullDesktopCaptured": false, "systemHID": false,
                 "scope": "Debug unified host, sealed inventory reader, actual owned document singleton groups, AppKit controls and marked session wheel delivered over the verified candidate panel on an isolated hosted desktop",
                 "remainingPhysicalChecks": ["held groups and member focus", "native three-finger gesture", "final signed configuration"]]
@@ -102,7 +102,7 @@ import SaytileKit
             // On the 720p desktop the additional music board already stows the
             // tray before any group arrives. Keep that six-board arrangement
             // separately to exercise nested scrolling at the original geometry.
-            var enabled = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
+            var enabled = Set([BuiltinCatalog.voice, BuiltinCatalog.files, BuiltinCatalog.memo,
                                BuiltinCatalog.clock, BuiltinCatalog.desktop])
             if crowded || edges[0].isHorizontal { enabled.insert(BuiltinCatalog.lyrics) }
             for pref in host.registry.preferences where pref.enabled != enabled.contains(pref.id) {
@@ -113,9 +113,9 @@ import SaytileKit
             if enabled.contains(BuiltinCatalog.lyrics) { _ = modules.installLyricsVerificationState("playing") }
             guard await modules.setDesktopVisualVoice(active: true) else { throw Rejected("Owned voice fixture was unavailable") }
             step = "file-import"
-            guard let fileRoot = modules.tray.savedFilesDirectory,
-                  fileRoot.standardizedFileURL.path.hasPrefix(session.support.standardizedFileURL.path + "/") else {
-                throw Rejected("Tray storage is outside the original fixture profile")
+            let fileRoot = modules.fileTray.savedFilesDirectory
+            guard fileRoot.standardizedFileURL.path.hasPrefix(session.support.standardizedFileURL.path + "/") else {
+                throw Rejected("File board storage is outside the original fixture profile")
             }
             var urls = [URL]()
             for index in 1...3 {
@@ -164,12 +164,13 @@ import SaytileKit
                     let ids = Set(groups.keys.map { "current-desktop-window:\(native.pressureFixturePID):\($0)" })
                     let reading = try await stableFrames(panel, files: fileIDs, cards: ids)
                     let frames = reading.frames
-                    guard let layout = native.pressureLayout else { throw Rejected("Sidebar allocation is missing") }
+                    guard let layout = native.pressureLayout, let fileLayout = layout.frame(for: BuiltinCatalog.files)
+                    else { throw Rejected("Sidebar file board allocation is missing") }
                     guard layout.isHorizontal == edge.isHorizontal else { throw Rejected("Allocation axis differs from the observed edge") }
                     guard let idleNotes = layout.additionalTools[BuiltinCatalog.memo] else { throw Rejected("Idle note allocation is missing") }
-                    let notes = ["quick-notes-start", "quick-notes-new", "quick-notes-toggle-tasks"].filter { frames[$0] != nil }
-                    guard native.pressureNotesIdle, notes.contains("quick-notes-start") ||
-                            (notes.contains("quick-notes-new") && notes.contains("quick-notes-toggle-tasks")) else {
+                    let notes = ["quick-notes-editor"].filter { frames[$0] != nil }
+                    guard native.pressureNotesIdle, notes.contains("quick-notes-editor"),
+                          reading.predicates["notebook"] == "emptyEditableOriginal" else {
                         throw Rejected("Idle note state=\(native.pressureNotesIdle), observed note controls=\(notes)")
                     }
                     if firstLayout == nil { firstLayout = layout }
@@ -186,8 +187,8 @@ import SaytileKit
                     let tray = trayClip.frame
                     let files = frames.filter { fileIDs.contains($0.key) }
                     guard let cell = files.values.first else { throw Rejected("No confirmed fixture file has an AX frame") }
-                    guard modules.tray.visibleIDs.isEmpty, modules.tray.sidebarHasContent, modules.tray.rowCount == 2 else {
-                        throw Rejected("Tray screenshot count=\(modules.tray.visibleIDs.count), hasContent=\(modules.tray.sidebarHasContent), preferredRows=\(modules.tray.rowCount)")
+                    guard modules.tray.visibleIDs.isEmpty, modules.fileTray.sidebarHasContent, modules.fileTray.rowCount == 2 else {
+                        throw Rejected("Screenshot count=\(modules.tray.visibleIDs.count), file board hasContent=\(modules.fileTray.sidebarHasContent), preferredRows=\(modules.fileTray.rowCount)")
                     }
                     guard let font = readableVoiceFont(in: panel, transcript: modules.voice.transcript) else {
                         throw Rejected("No visible selectable paused transcript in this panel supplied an NSFont")
@@ -218,7 +219,7 @@ import SaytileKit
                         "groupAnchors": reading.spaces?.anchors.sorted() ?? [], "observedNoteControls": notes,
                         "cardFrames": visibleCards.mapValues(NSStringFromRect),
                         "nativeLayoutVoiceLength": length(layout.voice), "nativeLayoutIdleNotesLength": length(idleNotes),
-                        "idleNotesYielded": idleYieldObserved, "nativeLayoutTrayLength": length(layout.screenshots),
+                        "idleNotesYielded": idleYieldObserved, "nativeLayoutTrayLength": length(fileLayout),
                         "fullCardsVisibleBeforeScroll": visibleCards.count, "heldCount": 0]
                     scenes.append(sample)
                     try save("RUNNING")
@@ -354,14 +355,14 @@ import SaytileKit
     }
 
     private static func importAndConfirm(_ files: [URL], in root: URL, modules: EmbeddedModules) async throws -> Set<String> {
-        await modules.tray.importFiles(files)
+        await modules.fileTray.importFiles(files)
         var ids = Set<String>()
         let dirs = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
         for source in files {
             let saved = dirs.map { $0.appendingPathComponent(source.lastPathComponent) }.filter { FileManager.default.fileExists(atPath: $0.path) }
             guard saved.count == 1, try Data(contentsOf: saved[0]) == Data(contentsOf: source),
                   let id = UUID(uuidString: saved[0].deletingLastPathComponent().lastPathComponent),
-                  ids.insert("tray-saved-file-" + id.uuidString).inserted else {
+                  ids.insert("file-board-item-" + id.uuidString).inserted else {
                 throw Rejected("A fixture file was not saved with its bytes")
             }
         }

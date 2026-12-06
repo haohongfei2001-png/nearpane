@@ -20,7 +20,7 @@ enum NotebookStorageError: LocalizedError {
 }
 
 extension SidebarNotebook {
-    enum RecordKind: String, Codable, CaseIterable { case note, task }
+    enum RecordKind: String, Codable, CaseIterable, Sendable { case note, task }
 
     enum Filter: String, CaseIterable {
         case all, notes, unfinished, completed
@@ -34,14 +34,14 @@ extension SidebarNotebook {
         }
     }
 
-    enum DateOrigin: String, Codable {
+    enum DateOrigin: String, Codable, Sendable {
         case captured
         case inferredFromTimestamp
         case unknownLegacyDate
     }
 
     /// A block is an internal editing unit in one notebook, never a user-facing note.
-    struct Record: Codable, Identifiable, Equatable {
+    struct Record: Codable, Identifiable, Equatable, Sendable {
         var id = UUID()
         var body: String
         var kind: RecordKind = .note
@@ -113,23 +113,43 @@ extension SidebarNotebook {
         }
     }
 
-    struct Day: Codable, Identifiable, Equatable {
-        var id: String { dateKey + "@" + timeZoneIdentifier }
+    struct Day: Codable, Identifiable, Equatable, Sendable {
+        var id: String { dateKey + "@" + timeZoneIdentifier + "@" + (blocks.first?.id.uuidString ?? "") }
         var dateKey: String
         var timeZoneIdentifier: String
         var firstEntryAt: Date
         var blocks: [Record]
     }
 
-    /// Schema 4 separates task ownership from the continuous notebook. Both domains
-    /// share the same durable journal and atomic snapshot, without copying records.
+    /// Only accepted notebook character edits advance this clock. The captured
+    /// date belongs to the writing session, including a continuous midnight.
+    struct WritingSession: Codable, Equatable, Sendable {
+        var startedAt: Date
+        var lastEditedAt: Date
+        var localDayKey: String
+        var timeZoneIdentifier: String
+
+        var isValid: Bool {
+            startedAt.timeIntervalSinceReferenceDate.isFinite &&
+                lastEditedAt.timeIntervalSinceReferenceDate.isFinite &&
+                lastEditedAt >= startedAt &&
+                TimeZone(identifier: timeZoneIdentifier).map {
+                    SidebarNotebook.localDayKey(for: startedAt, timeZone: $0) == localDayKey
+                } == true
+        }
+    }
+
+    /// Schema 6 retains the v2 delta journal and separate task ownership. It also
+    /// preserves the actual writing-session clock and append order when local
+    /// dates repeat after a time-zone/clock change. Older readers leave it intact.
     /// The flattened records API below exists only as a source-compatibility adapter
     /// for older internal callers and acceptance fixtures; it is not persisted.
-    struct Contents: Codable, Equatable {
+    struct Contents: Codable, Equatable, Sendable {
         var notebookID = UUID()
         var days: [Day] = []
         var undatedBlocks: [Record] = []
         var taskRecords: [Record] = []
+        var writingSession: WritingSession?
         var calculation = ""
         var words: [Word] = []
         var migratedFromLegacy = false
@@ -178,20 +198,22 @@ extension SidebarNotebook {
         private enum CodingKeys: String, CodingKey {
             case schemaVersion, notebookID, days, undatedBlocks, taskRecords, calculation, words
             case records, activeRecordID, memo, tasks
+            case writingSession
         }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let version = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
-            guard (1...4).contains(version) else { throw NotebookStorageError.unsupportedVersion(version) }
+            guard (1...6).contains(version) else { throw NotebookStorageError.unsupportedVersion(version) }
             calculation = try c.decode(String.self, forKey: .calculation)
             words = try c.decode([Word].self, forKey: .words)
+            writingSession = try c.decodeIfPresent(WritingSession.self, forKey: .writingSession)
 
             if version >= 3 {
                 notebookID = try c.decode(UUID.self, forKey: .notebookID)
                 days = try c.decode([Day].self, forKey: .days)
                 undatedBlocks = try c.decode([Record].self, forKey: .undatedBlocks)
-                if version == 4 { taskRecords = try c.decode([Record].self, forKey: .taskRecords) }
+                if version >= 4 { taskRecords = try c.decode([Record].self, forKey: .taskRecords) }
             } else if version == 1 {
                 // V1 stored one memo and an ordered task array without per-item timestamps.
                 // File modification time is not promoted into a fabricated historical date.
@@ -256,18 +278,22 @@ extension SidebarNotebook {
                 days.removeAll { $0.blocks.isEmpty }
                 migratedFromLegacy = true
             }
+            // Commit the current checkpoint before any new delta, preserving
+            // the original Schema 1–5 bytes and replaying both old journals.
+            if version < 6 { migratedFromLegacy = true }
             try validate()
         }
 
         func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encode(4, forKey: .schemaVersion)
+            try c.encode(6, forKey: .schemaVersion)
             try c.encode(notebookID, forKey: .notebookID)
             try c.encode(days, forKey: .days)
             try c.encode(undatedBlocks, forKey: .undatedBlocks)
             try c.encode(taskRecords, forKey: .taskRecords)
             try c.encode(calculation, forKey: .calculation)
             try c.encode(words, forKey: .words)
+            try c.encodeIfPresent(writingSession, forKey: .writingSession)
         }
 
         private struct LegacyMetadata {
@@ -295,14 +321,14 @@ extension SidebarNotebook {
             value.localDayKey = key
             value.timeZoneIdentifier = zone.identifier
             if value.kind == .task { taskRecords.append(value); return }
-            if let index = days.firstIndex(where: { $0.dateKey == key && $0.timeZoneIdentifier == zone.identifier }) {
+            if let index = days.indices.last, days[index].dateKey == key,
+               days[index].timeZoneIdentifier == zone.identifier {
                 days[index].blocks.append(value)
                 if instant < days[index].firstEntryAt { days[index].firstEntryAt = instant }
             } else {
                 days.append(Day(dateKey: key, timeZoneIdentifier: zone.identifier,
                                 firstEntryAt: instant, blocks: [value]))
             }
-            days.sort { $0.firstEntryAt < $1.firstEntryAt }
         }
 
         private mutating func replaceBlocks(_ values: [Record]) {
@@ -364,15 +390,14 @@ extension SidebarNotebook {
 
         func validate() throws {
             let all = records
-            guard Set(all.map(\.id)).count == all.count,
+            guard writingSession?.isValid != false,
+                  Set(all.map(\.id)).count == all.count,
                   days.allSatisfy({ day in
                       day.dateKey.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil &&
                       TimeZone(identifier: day.timeZoneIdentifier) != nil &&
                       day.firstEntryAt.timeIntervalSinceReferenceDate.isFinite &&
                       !day.blocks.isEmpty && day.blocks.allSatisfy({ $0.kind == .note && $0.dateOrigin != .unknownLegacyDate })
                   }),
-                  Set(days.map { $0.dateKey + "@" + $0.timeZoneIdentifier }).count == days.count,
-                  days.map(\.firstEntryAt) == days.map(\.firstEntryAt).sorted(),
                   days.allSatisfy({ day in
                       TimeZone(identifier: day.timeZoneIdentifier) != nil &&
                       day.blocks.allSatisfy({
@@ -434,27 +459,29 @@ extension SidebarNotebook {
         return item.id
     }
 
-    static func localDayKey(for date: Date, timeZone: TimeZone = .current) -> String {
+    nonisolated static func localDayKey(for date: Date, timeZone: TimeZone = .current) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
-    /// When a sidebar editor remains open through midnight, split only newly
-    /// appended text into today's block. The prior day's body and timestamp stay fixed.
-    @discardableResult func updateSidebarBody(_ id: UUID, body: String) -> Bool {
+    /// Compatibility for the old block editor: appending to the document tail
+    /// follows exactly the same session rule as the continuous native editor.
+    @discardableResult func updateSidebarBody(_ id: UUID, body: String, asynchronously: Bool = false) -> Bool {
         guard let existing = record(id) else { return false }
-        let today = Self.localDayKey(for: Date())
-        let currentZone = TimeZone.current.identifier
-        guard existing.localDayKey != today || existing.timeZoneIdentifier != currentZone,
-              body.hasPrefix(existing.body), body.count > existing.body.count else {
-            return updateRecord(id, body: body)
+        let change = NotebookTextProjection.difference(from: existing.body, to: body)
+        if id == activeRecordID, change.range.length == 0,
+           change.range.location == (existing.body as NSString).length {
+            return updateContinuousText(continuousText + change.replacement, asynchronously: asynchronously)
         }
-        let appendedText = String(body.dropFirst(existing.body.count))
-        guard let todayBlockID = ensureCurrentWritingBlock() else { return false }
-        let currentTodayText = record(todayBlockID)?.body ?? ""
-        return updateRecord(todayBlockID, body: currentTodayText + appendedText)
+        return journalUpdateRecord(id, body: body, change: change, asynchronously: asynchronously)
+    }
+
+    func acceptRecordEdit(_ id: UUID, change: NotebookTextChange, body: String) -> NotebookTextAcceptance? {
+        guard let existing = record(id), change.isValid(in: existing.body) else { return nil }
+        guard journalUpdateRecord(id, body: body, change: change, asynchronously: true) else { return nil }
+        return .init(revision: textRevision)
     }
 
     private static func currentDayKey() -> String {
@@ -544,27 +571,7 @@ extension SidebarNotebook.Contents {
         appendForSidebarInternal(item, at: date)
     }
     mutating func appendForSidebarInternal(_ item: SidebarNotebook.Record, at date: Date) {
-        var copy = self
-        let now = date
-        let key = Self.dayKeyForSidebar(date)
-        let zone = TimeZone.current
-        var stored = item
-        stored.localDayKey = key
-        stored.timeZoneIdentifier = zone.identifier
-        if stored.kind == .task {
-            copy.taskRecords.append(copyDateOrigin(stored))
-            self = copy
-            return
-        }
-        if let index = copy.days.firstIndex(where: { $0.dateKey == key && $0.timeZoneIdentifier == zone.identifier }) {
-            copy.days[index].blocks.append(copyDateOrigin(stored))
-            if now < copy.days[index].firstEntryAt { copy.days[index].firstEntryAt = now }
-        } else {
-            copy.days.append(.init(dateKey: key, timeZoneIdentifier: zone.identifier,
-                                   firstEntryAt: now, blocks: [copyDateOrigin(stored)]))
-            copy.days.sort { $0.firstEntryAt < $1.firstEntryAt }
-        }
-        self = copy
+        append(item, at: date)
     }
     func copyDateOrigin(_ item: SidebarNotebook.Record) -> SidebarNotebook.Record {
         var value = item

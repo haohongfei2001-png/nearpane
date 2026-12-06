@@ -55,7 +55,7 @@ public struct EdgeSurfaceView: View {
                 expanded: host.registry.expandedID != nil, settings: settings, content: display?.content ?? .full,
                 voiceEnabled: enabled(BuiltinCatalog.voice), trayEnabled: enabled(BuiltinCatalog.screenshots),
                 referenceHeight: display?.referenceHeight, voiceCompact: modules?.voiceCompact ?? false,
-                trayRows: modules?.trayRowCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
+                trayRows: modules?.trayRowCount(horizontal: horizontal) ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
                 lyricsHeight: modules?.lyricsHeight ?? 0,
                 notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
                 toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
@@ -85,7 +85,8 @@ public struct EdgeSurfaceView: View {
                 // A fitted sidebar stays aligned with its material while its
                 // child trays scroll. Oversized sidebars still scroll normally.
                 .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
-                .scrollIndicators(overflows ? .automatic : .hidden)
+                .scrollIndicators(.hidden, axes: .vertical)
+                .scrollIndicators(overflows ? .automatic : .hidden, axes: .horizontal)
                 .scrollDisabled(protectsFullscreenCapture)
                 .coordinateSpace(name: "nearpane-module-scroll")
                 .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] value in
@@ -386,6 +387,14 @@ struct FoldedSurfaceButton: View {
 
     private static let appIcon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
 
+    static func minimizedModules(host: HostSession, content: PanelContent) -> [ModuleManifest] {
+        host.registry.preferences.filter(\.enabled).compactMap { preference in
+            let spaces = preference.id == BuiltinCatalog.desktop
+            guard (content != .toolsOnly || !spaces), (content != .spacesOnly || spaces) else { return nil }
+            return host.registry.manifests.first { $0.id == preference.id }
+        }
+    }
+
     private var symbols: [String] {
         var result: [String] = []
         if !display.secondary {
@@ -408,6 +417,29 @@ struct FoldedSurfaceButton: View {
     }
 
     var body: some View {
+        if host.sidebarMinimized {
+            ScrollView(.vertical) {
+                VStack(spacing: FullscreenRailMetrics.gap) {
+                    let entries = Self.minimizedModules(host: host, content: display.content)
+                    if entries.isEmpty {
+                        railButton(symbol: "sidebar.right", title: "恢复侧栏", id: "nearpane-open-panel")
+                    } else {
+                        ForEach(entries, id: \.id) { entry in
+                            minimizedControl(entry)
+                        }
+                    }
+                }.padding(FullscreenRailMetrics.padding)
+            }
+            .scrollIndicators(.hidden)
+            .background { SurfaceGlass(radius: FullscreenRailMetrics.cornerRadius,
+                                       settings: host.panelPresentationSettings(on: display.id ?? "").glass) }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("已最小化的 Nearpane 侧栏")
+            .accessibilityIdentifier("nearpane-minimized-sidebar")
+            #if canImport(NearpaneTray)
+            .trayCaptureControlLevel(active: modules?.tray.captureSessionActive == true)
+            #endif
+        } else {
         GeometryReader { g in
             let horizontal = g.size.width >= g.size.height
             let axis = horizontal ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
@@ -435,5 +467,31 @@ struct FoldedSurfaceButton: View {
             .accessibilityLabel("展开 Nearpane")
             .accessibilityIdentifier("nearpane-open-panel")
         }
+        }
+    }
+
+    private func railButton(symbol: String, title: String, id: String) -> some View {
+        Button(action: open) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .medium))
+                .frame(width: FullscreenRailMetrics.controlSide, height: FullscreenRailMetrics.controlSide)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(FullscreenRailButtonStyle())
+        .help(title).accessibilityLabel(title).accessibilityIdentifier(id)
+    }
+
+    @ViewBuilder private func minimizedControl(_ entry: ModuleManifest) -> some View {
+        #if canImport(NearpaneTray)
+        if entry.id == BuiltinCatalog.screenshots, let tray = modules?.tray, tray.captureSessionActive {
+            TrayCaptureCancelControl(module: tray, size: FullscreenRailMetrics.controlSide,
+                permitsAction: { host.isRunning && host.sidebarMinimized && !host.configuration.surfaceHidden })
+        } else {
+            railButton(symbol: entry.symbol, title: "展开" + ModulePresentation.title(entry),
+                       id: "nearpane-open-panel-" + entry.id)
+        }
+        #else
+        railButton(symbol: entry.symbol, title: "展开" + ModulePresentation.title(entry),
+                   id: "nearpane-open-panel-" + entry.id)
+        #endif
     }
 }

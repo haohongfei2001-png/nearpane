@@ -52,18 +52,22 @@ struct QuickNotesCard: View {
                     text: Binding(get: { notebook.continuousText },
                                   set: {
                                       notebook.markBoardInUse()
-                                      _ = notebook.updateContinuousText($0)
+                                      _ = notebook.updateContinuousText($0, asynchronously: true)
                                   }),
                     identifier: "quick-notes-editor",
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
-                    foreground: SidebarTextColor.primary, startsAtEnd: true)
+                    foreground: SidebarTextColor.primary, startsAtEnd: true,
+                    revision: notebook.textRevision,
+                    onTextEdit: { change, text, undo in
+                        notebook.markBoardInUse()
+                        return notebook.acceptContinuousEdit(change, text: text, undoManager: undo)
+                    }, ownsUndoHistory: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)
                     .padding(.vertical, 9)
                     .accessibilityIdentifier("quick-notes-timeline")
                     .onAppear {
                         _ = notebook.activate()
-                        _ = notebook.ensureCurrentWritingBlock()
                     }
             } else {
                 ScrollView { NotebookSaveStatus(notebook: notebook).padding(QuickNotesMetrics.inset) }

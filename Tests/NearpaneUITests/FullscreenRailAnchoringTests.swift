@@ -40,9 +40,8 @@ import NearpaneCore
                         #expect(actual.width == rail.width && actual.height == rail.height)
                     }
                     if count == 40 {
-                        let availableLength = (edge.isHorizontal ? screen.visibleFrame.width : screen.visibleFrame.height)
-                            - 2 * FullscreenRailMetrics.edgeInset
-                        #expect((edge.isHorizontal ? rail.width : rail.height) == availableLength)
+                        let availableLength = screen.visibleFrame.height - 2 * FullscreenRailMetrics.edgeInset
+                        #expect(rail.height == availableLength && rail.width == 44)
                         #expect(FullscreenRailMetrics.naturalLength(count: count) > availableLength)
                     }
                 }

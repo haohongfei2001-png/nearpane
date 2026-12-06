@@ -635,9 +635,6 @@ def run(args):
             feedback_capture.start(frame_stack,tools["FeedbackFrames"]["binary"],child.pid,folder)
         try:
             write(session/"operator-opening.json",plan)
-            if pressure:
-                from signed_sidebar_pressure import copy_tray
-                copy_tray(output,session,release)
             staged = release.stage_qualification_fixture(output,profile/"Nearpane")
             require(staged["workerSHA256"] == subject["workerSHA256"] and quiet_authority(profile) is not None,
                     "original staged worker or authority unavailable")

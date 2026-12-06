@@ -357,8 +357,6 @@ import Security
         let pressureEdge = productScenario.pressureEdge
         if pressureEdge != nil {
             guard let cohort, cohort.grant.request.phase == .product else { report["reason"] = "signedPressureRequired"; save(); return 2 }
-            do { try await cohort.installation.stageCohortTray(cohort.grant) }
-            catch { report["reason"] = "originalFileTrayInstallFailed"; save(); return 2 }
         }
         let geometry = [.sidebarPairGeometry, .sidebarOverlapGeometry].contains(productScenario)
         if geometry, cohort?.grant.request.phase != .product {
@@ -458,10 +456,10 @@ import Security
             configuration.workspaces.applicationLayouts = ["com.holdsnow.stage-engine-fixture-a": .naturalSize,
                                                             "com.holdsnow.stage-engine-fixture-b": .naturalSize]
         }
-        configuration.candidateTrayConnected = pressureEdge != nil
+        configuration.candidateTrayConnected = false
         if let pressureEdge { configuration.edge = pressureEdge }
         configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled:
-            $0.id == BuiltinCatalog.desktop || (pressureEdge != nil && $0.id == BuiltinCatalog.screenshots) ||
+            $0.id == BuiltinCatalog.desktop || (pressureEdge != nil && $0.id == BuiltinCatalog.files) ||
             (companionRequested && IndependentStageModuleAcceptance.moduleIDs.contains($0.id))) }
         let store: any ConfigurationStore
         if (cohort != nil || [.full, .nativeSplitHost, .physicalGestures].contains(productScenario)) && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
@@ -910,15 +908,15 @@ import Security
                 guard let cohort, let first = groupIDs[targets[0].window.number] else { throw Failure(reason:"pressureOriginalCohortRequired") }
                 #if canImport(NearpaneTray)
                 let checkpoint = SignedSidebarGeometry(cohort)
-                let dir = cohort.grant.request.root.appendingPathComponent("tray-inputs", isDirectory:true)
+                let dir = cohort.grant.request.root.appendingPathComponent("file-board-inputs", isDirectory:true)
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories:false, attributes:[.posixPermissions:0o700])
                 let originals = try (0..<4).map { index in
                     let file = dir.appendingPathComponent("fixture-\(index).txt")
                     try Data((cohort.grant.request.nonce.uuidString + "/\(index)").utf8).write(to:file,options:.withoutOverwriting)
                     return file
                 }
-                await modules.tray.importFiles(originals)
-                try await selectR4(0, group:first, visible:[targets[0].window.number], phase:"pressure/liveTray",requireSettlement:true)
+                await modules.fileTray.importFiles(originals)
+                try await selectR4(0, group:first, visible:[targets[0].window.number], phase:"pressure/liveFileBoard",requireSettlement:true)
                 guard let owner = feed.stageEngine.heldGroups.first?.owner else { throw Failure(reason:"pressureOriginalWorkerMissing") }
                 let binding: [String: Any] = ["originalGeneration":owner.generation.uuidString,"edge":edge.rawValue]
                 try await checkpoint.checkpoint("pressure-files",fields:binding,seconds:65)

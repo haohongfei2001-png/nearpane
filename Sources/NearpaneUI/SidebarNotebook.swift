@@ -16,12 +16,12 @@ import SwiftUI
 
 /// The active profile owns one continuous notebook, its calculation draft and vocabulary.
 @MainActor @Observable final class SidebarNotebook {
-    struct Entry: Codable, Identifiable, Equatable {
+    struct Entry: Codable, Identifiable, Equatable, Sendable {
         var id = UUID()
         var title: String
         var done = false
     }
-    struct Word: Codable, Identifiable, Equatable {
+    struct Word: Codable, Identifiable, Equatable, Sendable {
         var id = UUID()
         let source: String
         let translation: String
@@ -40,8 +40,19 @@ import SwiftUI
     private let recoveryFile: URL
     private let legacyFile: URL
     private let journalFile: URL
+    private let legacyJournalFile: URL
     private let migrateOnLoad: Bool
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let timeZone: () -> TimeZone
+    @ObservationIgnored private let persistence: NotebookPersistence
+    @ObservationIgnored private var saveSequence: UInt64 = 0
+    @ObservationIgnored private var completedSaveSequence: UInt64 = 0
+    @ObservationIgnored private var snapshotQueued = false
+    @ObservationIgnored private var needsSnapshotAfterFailure = false
+    private(set) var textRevision: UInt64 = 0
     private var pendingLegacyBackup: Data?
+    private var pendingDamagedJournals: [Data] = []
+    private var journalNeedsCheckpoint = false
     private var pendingLegacyVersion = 1
     private var hasUnpersistedBlocks = false
     private var recoverableContents: Contents?
@@ -79,12 +90,17 @@ import SwiftUI
         taskEditorID = nil
     }
     func finishTasksBoardUse() { taskEditorID = nil }
-    init(directory: URL, migrateOnLoad: Bool = true) {
+    init(directory: URL, migrateOnLoad: Bool = true,
+         now: @escaping () -> Date = Date.init, timeZone: @escaping () -> TimeZone = { .current }) {
         self.migrateOnLoad = migrateOnLoad
+        self.now = now
+        self.timeZone = timeZone
+        persistence = NotebookPersistence(directory: directory)
         file = directory.appendingPathComponent("sidebar-notebook.json")
         recoveryFile = directory.appendingPathComponent("sidebar-notebook.recovery.json")
         legacyFile = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
-        journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
         do {
             let data = try Data(contentsOf: file)
             let decoder = JSONDecoder()
@@ -110,7 +126,8 @@ import SwiftUI
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // A missing primary beside an existing recovery copy is not a new notebook.
             if FileManager.default.fileExists(atPath: recoveryFile.path) ||
-                FileManager.default.fileExists(atPath: journalFile.path) {
+                FileManager.default.fileExists(atPath: journalFile.path) ||
+                FileManager.default.fileExists(atPath: legacyJournalFile.path) {
                 readable = false
                 issue = "记录文件暂时不可用。恢复副本和增量写入记录均已保留。"
                 findRecoveryCopy()
@@ -125,15 +142,27 @@ import SwiftUI
 
     func cachedRecord(_ id: UUID) -> Record? { blockRecords[id] }
 
+    func sessionForTextEdit(at instant: Date? = nil) -> WritingSession {
+        let instant = instant ?? now()
+        if var session = contents.writingSession,
+           instant >= session.lastEditedAt,
+           instant.timeIntervalSince(session.lastEditedAt) < 30 * 60 {
+            session.lastEditedAt = instant
+            return session
+        }
+        let zone = timeZone()
+        return WritingSession(startedAt: instant, lastEditedAt: instant,
+            localDayKey: Self.localDayKey(for: instant, timeZone: zone), timeZoneIdentifier: zone.identifier)
+    }
+
     @discardableResult func ensureWritingPlaceholder() -> UUID? {
         guard readable else { return nil }
-        let now = Date()
-        let today = Self.localDayKey(for: now)
-        if let last = contents.days.last(where: {
-            $0.dateKey == today && $0.timeZoneIdentifier == TimeZone.current.identifier
-        })?.blocks.last, last.kind == .note { return last.id }
-        let item = Record(body: "", createdAt: now, updatedAt: now, joinsPrevious: true)
-        contents.appendForSidebar(item, at: now)
+        if let last = notebookRecords.last { return last.id }
+        let instant = now(), zone = timeZone()
+        let item = Record(body: "", createdAt: instant, updatedAt: instant,
+            localDayKey: Self.localDayKey(for: instant, timeZone: zone),
+            timeZoneIdentifier: zone.identifier, joinsPrevious: true)
+        contents.appendForSidebar(item, at: instant)
         rebuildBlockIndex()
         // An empty placeholder is editor state, not user content. Do not write
         // it or migrate a legacy file merely because the panel calculated layout.
@@ -151,6 +180,7 @@ import SwiftUI
     }
 
     func rebuildBlockIndex() {
+        textRevision &+= 1
         continuousProjectionCache = nil
         var locations: [UUID: (day: Int, block: Int)] = [:]
         var undatedLocations: [UUID: Int] = [:]
@@ -213,7 +243,7 @@ import SwiftUI
         return readback
     }
 
-    @discardableResult func edit(_ body: (inout Contents) -> Void) -> Bool {
+    @discardableResult func edit(asynchronously: Bool = false, _ body: (inout Contents) -> Void) -> Bool {
         guard readable else { return false }
         var next = contents
         body(&next)
@@ -224,98 +254,135 @@ import SwiftUI
         contents = next
         rebuildBlockIndex()
         hasUnsavedChanges = true
-        return retrySave()
+        return asynchronously ? enqueueSnapshot() : retrySave()
     }
 
-    /// Text edits are appended as small, synchronised write-ahead records. The
-    /// full document is compacted on structural changes, startup replay, or size limit.
-    @discardableResult func journalUpdateRecord(_ id: UUID, body: String) -> Bool {
-        guard readable else { return false }
-        guard var current = blockRecords[id] else { return false }
-        guard current.body != body else { return !hasUnsavedChanges || retrySave() }
-        let updatedAt = Date()
-        // Mutate the unique document storage directly. No flattening, full-document
-        // copy, or whole-history validation is performed for an ordinary keystroke.
+    /// A native edit supplies its UTF-16 range, so ordinary typing neither scans
+    /// the full document nor serializes the complete daily block. The synchronous
+    /// path remains available for explicit data operations and older callers.
+    @discardableResult func journalUpdateRecord(_ id: UUID, body: String,
+        change: NotebookTextChange? = nil, asynchronously: Bool = false) -> Bool {
+        guard readable, var current = blockRecords[id] else { return false }
+        if change == nil, current.body == body { return asynchronously || finishSavingSynchronously() }
+        let edit = change ?? NotebookTextProjection.difference(from: current.body, to: body)
+        guard edit.isValid(in: current.body) else { return false }
+        let previousUpdatedAt = current.updatedAt
+        let previousLength = (current.body as NSString).length
+        let instant = now()
+        let session = current.kind == .note ? sessionForTextEdit(at: instant) : nil
+        let updatedAt = Date(timeIntervalSinceReferenceDate:
+            max(instant.timeIntervalSinceReferenceDate, previousUpdatedAt.timeIntervalSinceReferenceDate.nextUp))
         if let location = blockLocations[id] {
-            guard contents.days.indices.contains(location.day),
-                  contents.days[location.day].blocks.indices.contains(location.block),
-                  contents.days[location.day].blocks[location.block].id == id else { return false }
             contents.days[location.day].blocks[location.block].body = body
             contents.days[location.day].blocks[location.block].updatedAt = updatedAt
-        } else if let index = undatedBlockLocations[id], contents.undatedBlocks.indices.contains(index),
-                  contents.undatedBlocks[index].id == id {
+        } else if let index = undatedBlockLocations[id] {
             contents.undatedBlocks[index].body = body
             contents.undatedBlocks[index].updatedAt = updatedAt
-        } else if let index = taskLocations[id], contents.taskRecords.indices.contains(index),
-                  contents.taskRecords[index].id == id {
+        } else if let index = taskLocations[id] {
             contents.taskRecords[index].body = body
             contents.taskRecords[index].updatedAt = updatedAt
-        } else {
-            return false
-        }
+        } else { return false }
         current.body = body
         current.updatedAt = updatedAt
         blockRecords[id] = current
+        if let session { contents.writingSession = session }
         continuousProjectionCache = nil
+        textRevision &+= 1
+        hasUnsavedChanges = true
 
-        // If the edited block is still an in-memory placeholder or the legacy
-        // schema has not been committed, write a complete snapshot only after
-        // updating memory. A failed save must never discard the latest text.
-        if pendingLegacyBackup != nil || hasUnsavedChanges || hasUnpersistedBlocks {
-            hasUnsavedChanges = true
-            return retrySave()
+        if hasUnpersistedBlocks || needsSnapshotAfterFailure ||
+            (pendingLegacyBackup != nil && !snapshotQueued) {
+            return asynchronously ? enqueueSnapshot() : retrySave()
         }
-        do {
-            try appendJournalEntry(.init(blockID: id, body: body, updatedAt: updatedAt))
-            hasUnsavedChanges = false // the write-ahead journal has been synchronised
-            issue = nil
-            let attributes = try? FileManager.default.attributesOfItem(atPath: journalFile.path)
-            let size = (attributes?[.size] as? NSNumber)?.intValue ?? 0
-            if size >= 1_048_576 { return retrySave() }
+        saveSequence &+= 1
+        let sequence = saveSequence
+        let entry = NotebookJournalEntry(blockID: id, change: edit,
+            previousUpdatedAt: previousUpdatedAt, previousLength: previousLength, updatedAt: updatedAt,
+            writingSession: session)
+        if asynchronously {
+            persistence.enqueue(entry, sequence: sequence) { [weak self] result in self?.completeSave(result) }
             return true
-        } catch {
-            hasUnsavedChanges = true
-            issue = "增量保存失败：" + error.localizedDescription
-            return false
         }
+        let result = persistence.append(entry, sequence: sequence)
+        completeSave(result)
+        return result.error == nil
+    }
+
+    /// Save completion is tied to the queued operation, not to a delay or a UI
+    /// callback. A late successful write cannot mark newer text as saved.
+    private func completeSave(_ result: NotebookPersistence.Result) {
+        guard result.sequence >= completedSaveSequence else { return }
+        completedSaveSequence = result.sequence
+        if let error = result.error {
+            needsSnapshotAfterFailure = true
+            hasUnsavedChanges = true
+            issue = "保存失败：" + error
+        } else {
+            if result.sequence == saveSequence {
+                hasUnsavedChanges = false
+                needsSnapshotAfterFailure = false
+            }
+            if result.didWriteSnapshot {
+                pendingLegacyBackup = nil
+                pendingDamagedJournals = []
+                journalNeedsCheckpoint = false
+                contents.migratedFromLegacy = false
+            }
+            issue = result.warning
+        }
+    }
+
+    @discardableResult private func enqueueSnapshot() -> Bool {
+        saveSequence &+= 1
+        snapshotQueued = true
+        hasUnpersistedBlocks = false
+        needsSnapshotAfterFailure = false
+        hasUnsavedChanges = true
+        persistence.enqueueSnapshot(contents, original: pendingLegacyBackup, legacyVersion: pendingLegacyVersion,
+            damagedJournals: pendingDamagedJournals, sequence: saveSequence) { [weak self] result in self?.completeSave(result) }
+        return true
     }
 
     @discardableResult func retrySave() -> Bool {
         guard readable else { return false }
-        do {
-            try contents.validate()
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
-            if let original = pendingLegacyBackup {
-                let versionedBackup = file.deletingLastPathComponent()
-                    .appendingPathComponent("sidebar-notebook.v\(pendingLegacyVersion)-backup.json")
-                let destination: URL
-                if FileManager.default.fileExists(atPath: versionedBackup.path),
-                   (try Data(contentsOf: versionedBackup)) != original {
-                    destination = file.deletingLastPathComponent()
-                        .appendingPathComponent("sidebar-notebook.v\(pendingLegacyVersion)-backup-" + UUID().uuidString + ".json")
-                } else { destination = versionedBackup }
-                if !FileManager.default.fileExists(atPath: destination.path) {
-                    try original.write(to: destination, options: .withoutOverwriting)
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
-                    try synchronizeFile(destination)
-                }
-                pendingLegacyBackup = nil
-            }
-            let data = try JSONEncoder().encode(contents)
-            try writeDocument(data, to: file)
+        saveSequence &+= 1
+        let result = persistence.save(contents, original: pendingLegacyBackup,
+            legacyVersion: pendingLegacyVersion, damagedJournals: pendingDamagedJournals, sequence: saveSequence)
+        if result.error == nil {
             hasUnpersistedBlocks = false
-            hasUnsavedChanges = false
             contents.migratedFromLegacy = false
-            issue = nil
-            // Keep the journal until both snapshots are durable. An interrupted
-            // compaction must not regress the older recovery mirror.
-            do {
-                try writeDocument(data, to: recoveryFile)
-                try? FileManager.default.removeItem(at: journalFile)
-            } catch { issue = "记录已保存，但恢复副本暂时无法更新。" }
-            return true
-        } catch { issue = "保存失败：" + error.localizedDescription; return false }
+        }
+        completeSave(result)
+        return result.error == nil
+    }
+
+    /// Used at shutdown/profile release. The queue is drained before deciding
+    /// whether a failed write needs one complete retry; no edit is abandoned.
+    @discardableResult func finishSaving() async -> Bool {
+        var retriedFailure = false
+        while true {
+            let result = await persistence.flush()
+            if let result { completeSave(result) }
+            guard hasUnsavedChanges else { return true }
+            guard readable else { return false }
+            if needsSnapshotAfterFailure || result?.error != nil {
+                guard !retriedFailure else { return false }
+                retriedFailure = true
+                _ = enqueueSnapshot()
+            } else if result == nil || result!.sequence == saveSequence {
+                // A migrated/structurally changed document can be dirty without
+                // an outstanding journal request yet.
+                _ = enqueueSnapshot()
+            }
+            // New typing may have arrived while the previous barrier was in
+            // flight. Drain those accepted edits instead of treating them as a
+            // disk failure or unnecessarily encoding another full snapshot.
+        }
+    }
+
+    @discardableResult func finishSavingSynchronously() -> Bool {
+        if let result = persistence.flushSynchronously() { completeSave(result) }
+        return !hasUnsavedChanges || retrySave()
     }
 
     /// Recovery is explicit, so an unreadable or newer primary is never silently overwritten.
@@ -327,10 +394,14 @@ import SwiftUI
                     .appendingPathComponent("sidebar-notebook.unreadable-" + UUID().uuidString + ".json")
                 try FileManager.default.copyItem(at: file, to: preserved)
             }
-            let data = try JSONEncoder().encode(recovered)
-            try writeDocument(data, to: file)
-            try writeDocument(data, to: recoveryFile)
-            try? FileManager.default.removeItem(at: journalFile)
+            saveSequence &+= 1
+            let result = persistence.save(recovered, original: nil, legacyVersion: 1,
+                damagedJournals: pendingDamagedJournals, sequence: saveSequence)
+            guard result.error == nil else {
+                issue = "暂时无法恢复记录：" + (result.error ?? "")
+                return false
+            }
+            completeSave(result)
             contents = recovered
             rebuildBlockIndex()
             readable = true
@@ -345,58 +416,52 @@ import SwiftUI
     private func findRecoveryCopy() {
         guard let data = try? Data(contentsOf: recoveryFile),
               var recovered = try? JSONDecoder().decode(Contents.self, from: data) else { return }
-        _ = applyJournal(to: &recovered)
-        guard (try? recovered.validate()) != nil else { return }
+        guard applyJournal(to: &recovered) != nil,
+              (try? recovered.validate()) != nil else { return }
         recoverableContents = recovered
         recoveryAvailable = true
     }
 
-    private struct JournalEntry: Codable {
-        let blockID: UUID
-        let body: String
-        let updatedAt: Date
-    }
-
-    private func appendJournalEntry(_ entry: JournalEntry) throws {
-        try FileManager.default.createDirectory(at: journalFile.deletingLastPathComponent(),
-            withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        if !FileManager.default.fileExists(atPath: journalFile.path) {
-            guard FileManager.default.createFile(atPath: journalFile.path, contents: nil,
-                attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
-        }
-        var data = try JSONEncoder().encode(entry)
-        data.append(0x0A)
-        let handle = try FileHandle(forWritingTo: journalFile)
-        defer { try? handle.close() }
-        try handle.seekToEnd()
-        try handle.write(contentsOf: data)
-        try handle.synchronize()
-    }
-
-    @discardableResult private func applyJournal(to target: inout Contents) -> Bool {
-        guard let data = try? Data(contentsOf: journalFile), !data.isEmpty else { return false }
+    @discardableResult private func applyJournal(to target: inout Contents) -> Bool? {
         var applied = false
-        var invalidLine = false
-        for line in data.split(separator: 0x0A) where !line.isEmpty {
-            guard let entry = try? JSONDecoder().decode(JournalEntry.self, from: Data(line)) else {
-                invalidLine = true
-                continue
+        // Replay the former full-body journal first. A v5 snapshot already
+        // contains those entries; timestamps make interrupted upgrades idempotent.
+        for source in [legacyJournalFile, journalFile] {
+            guard FileManager.default.fileExists(atPath: source.path) else { continue }
+            let data: Data
+            do { data = try Data(contentsOf: source) }
+            catch {
+                // An unreadable log may contain newer text than the checkpoint.
+                // Never treat a read error as an empty log and then clear it.
+                readable = false
+                issue = "暂时无法读取增量保存的正文，原文件和恢复副本均已保留。"
+                return nil
             }
-            if target.applyJournalUpdate(id: entry.blockID, body: entry.body, updatedAt: entry.updatedAt) {
-                applied = true
+            guard !data.isEmpty else { continue }
+            let result = NotebookPersistence.replay(data, into: &target)
+            applied = applied || result.applied
+            if result.invalid {
+                let preserved = source.deletingLastPathComponent()
+                    .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
+                journalNeedsCheckpoint = true
+                needsSnapshotAfterFailure = true
+                do {
+                    try data.write(to: preserved, options: .withoutOverwriting)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: preserved.path)
+                    try synchronizeFile(preserved)
+                } catch {
+                    // Neither journal may be cleared until the original bytes
+                    // have been preserved. The writer retries these copies first.
+                    pendingDamagedJournals.append(data)
+                }
             }
-        }
-        if invalidLine {
-            let preserved = journalFile.deletingLastPathComponent()
-                .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
-            try? data.write(to: preserved, options: .withoutOverwriting)
         }
         return applied
     }
 
     private func replayJournalIfNeeded() {
         var replayed = contents
-        guard applyJournal(to: &replayed) else { return }
+        guard let applied = applyJournal(to: &replayed), applied || journalNeedsCheckpoint else { return }
         do {
             try replayed.validate()
             contents = replayed
@@ -407,12 +472,6 @@ import SwiftUI
             issue = "增量写入记录无法合并：" + error.localizedDescription
             hasUnsavedChanges = true
         }
-    }
-
-    private func writeDocument(_ data: Data, to destination: URL) throws {
-        try data.write(to: destination, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
-        try synchronizeFile(destination)
     }
 
     private func synchronizeFile(_ destination: URL) throws {

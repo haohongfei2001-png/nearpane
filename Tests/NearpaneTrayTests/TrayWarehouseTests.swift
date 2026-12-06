@@ -89,8 +89,10 @@ struct TrayWarehouseTests {
         let collection = NSCollectionView()
         let layout = NSCollectionViewFlowLayout()
         let window: NSWindow
-        init(_ tray: TrayModule) {
+        let columns: Int
+        init(_ tray: TrayModule, columns: Int = 2) {
             self.tray = tray
+            self.columns = columns
             scroll.drawsBackground = false; scroll.borderType = .noBorder
             scroll.hasVerticalScroller = true; scroll.hasHorizontalScroller = false
             scroll.autohidesScrollers = true; scroll.scrollerStyle = .overlay
@@ -123,12 +125,14 @@ struct TrayWarehouseTests {
             window.close()
         }
         func update(height: CGFloat? = nil, captureActive: Bool? = nil) {
-            let height = height ?? (tray.rowCount == 0 ? 52 : tray.rowCount == 1 ? 75 : 144)
+            let rows = tray.visibleRowCount(columns: columns)
+            let height = height ?? (rows == 0 ? 52 : min(columns == 1 ? 192 : 144, CGFloat(rows) * 69 + 6))
             coordinator.update(TrayWarehouseScroll(module: tray, slots: tray.slots,
-                viewport: NSSize(width: 240, height: height), cell: NSSize(width: 111, height: 63),
+                viewport: NSSize(width: columns == 1 ? 111 : 240, height: height), cell: NSSize(width: columns == 1 ? 99 : 111, height: 63),
                 columnGap: 6, rowGap: 6, padding: 6,
                 compactEntryHeight: tray.hasCompactLatestRow ? 40 : nil,
-                hasOverflow: tray.hasScrollableOverflow, captureActive: captureActive ?? tray.captureSessionActive) { slot, size in
+                hasOverflow: tray.hasScrollableOverflow, captureActive: captureActive ?? tray.captureSessionActive,
+                columns: columns) { slot, size in
                     AnyView(Text(String(describing: slot)).lineLimit(1).frame(width: size.width, height: size.height))
                 }, in: scroll)
             scroll.layoutSubtreeIfNeeded(); collection.layoutSubtreeIfNeeded()
@@ -317,19 +321,20 @@ struct TrayWarehouseTests {
         #expect(geometry.anchor(at: 0)?.offsetWithinRow == -6)
     }
 
-    @Test func pixelAnchorSurvivesArrivalsAtEitherEndOfTheSameSequence() throws {
+    @Test(arguments: [1, 2])
+    func pixelAnchorSurvivesArrivalsAtEitherEndOfTheSameSequence(columns: Int) throws {
         let ids = (0..<30).map { _ in UUID() }
         let original = TrayWarehouseScrollGeometry(slots: ids.map(TrayContentSlot.shot) + [.camera],
-            cell: .init(width: 111, height: 63), gap: 6, padding: 6)
+            cell: .init(width: columns == 1 ? 99 : 111, height: 63), gap: 6, padding: 6, columns: columns)
         let anchor = try #require(original.anchor(at: 314.25))
         for sequence in [[UUID()] + ids, ids + [UUID()], [UUID()] + ids + [UUID()]] {
             let updated = TrayWarehouseScrollGeometry(slots: sequence.map(TrayContentSlot.shot) + [.camera],
-                cell: original.cell, gap: 6, padding: 6)
+                cell: original.cell, gap: 6, padding: 6, columns: columns)
             let offset = try #require(updated.offset(for: anchor))
             // An item may move to column two. Compare its actual row position,
             // not the arbitrary first-column identity at that same pixel.
             let index = try #require(updated.slots.firstIndex(of: anchor.slot))
-            #expect(abs(offset - updated.rowTop(index / 2) - anchor.offsetWithinRow) < 0.001)
+            #expect(abs(offset - updated.rowTop(index / columns) - anchor.offsetWithinRow) < 0.001)
             #expect(updated.slots.last == .camera)
         }
         #expect(original.anchor(at: 8.25) != original.anchor(at: 16.5))
@@ -362,6 +367,13 @@ struct TrayWarehouseTests {
         try native.wheel(-2, momentum: 1)
         native.sample(native.latestOffset)
         #expect(tray.browsingWarehouse)
+        serviceNativeScroll(for: 0.3)
+        #expect(tray.browsingWarehouse && native.scroll.contentView.bounds.height == 144)
+        // A native momentum pause must not look like a finished wheel burst.
+        try native.wheel(-1, momentum: 2)
+        native.sample(native.latestOffset)
+        serviceNativeScroll(for: 0.3)
+        #expect(tray.browsingWarehouse && tray.warehouseScrollAnchor != nil)
         try native.wheel(0, momentum: 3)
         #expect(serviceNativeScroll(until: {
             !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
@@ -573,7 +585,8 @@ struct TrayWarehouseTests {
         clip.captureOffset = nil
     }
 
-    @Test func remountAndCaptureCancellationRestoreTheSameHistoryImageAndOffset() async throws {
+    @Test(arguments: [1, 2])
+    func remountAndCaptureCancellationRestoreTheSameHistoryImageAndOffset(columns: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-remount-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -582,13 +595,22 @@ struct TrayWarehouseTests {
         let tray = module(root, store: store)
         tray.visibilityNow = { now }
         try tray.start(); await tray.connect()
-        let first = NativeWarehouse(tray)
+        let first = NativeWarehouse(tray, columns: columns)
         first.update(); first.coordinator.startedLiveScroll(); first.update(); first.sample(161.5)
         let saved = try #require(tray.warehouseScrollAnchor)
         let offset = first.scroll.contentView.bounds.minY
         first.close()
-        let second = NativeWarehouse(tray)
+        let second = NativeWarehouse(tray, columns: columns)
         second.update(height: 120)
+        #expect(!second.scroll.hasVerticalScroller)
+        let frames = try (0..<tray.slots.count).map {
+            try #require(second.layout.layoutAttributesForItem(at: IndexPath(item: $0, section: 0))).frame
+        }
+        #expect(frames.allSatisfy { $0.width == (columns == 1 ? 99 : 111) && $0.height == 63 })
+        if columns == 1 {
+            #expect(frames.allSatisfy { $0.minX == frames[0].minX })
+            #expect(zip(frames, frames.dropFirst()).allSatisfy { pair in pair.0.maxY < pair.1.minY })
+        }
         #expect(abs(second.scroll.contentView.bounds.minY - offset) <= 0.5 && tray.warehouseScrollAnchor == saved)
         second.update(height: 76, captureActive: true)
         #expect(!tray.browsingWarehouse)
@@ -604,7 +626,7 @@ struct TrayWarehouseTests {
         serviceNativeScroll(for: 0.3)
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         second.close()
-        let third = NativeWarehouse(tray)
+        let third = NativeWarehouse(tray, columns: columns)
         third.update()
         #expect(third.coordinator.collectionView(third.collection, numberOfItemsInSection: 0) == tray.latestSlots.count)
         #expect(third.visibleItems().contains("camera"))

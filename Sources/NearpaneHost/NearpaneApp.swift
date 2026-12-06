@@ -802,6 +802,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let session = modules.makeHost(store: store, provider: provider)
         host = session
+        session.presentationChanged = { [weak self] in self?.updatePanels() }
         session.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
         session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted)
         traceFullscreenStartup("starting-host")
@@ -1099,7 +1100,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func installMenu() {
-        let (menu, update) = makeStatusMenu()
+        let (menu, _) = makeStatusMenu()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NearpaneMenuBarIcon.image()
         item.button?.toolTip = "Nearpane"
@@ -1108,8 +1109,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
         item.isVisible = host?.configuration.showsMenuBarIcon ?? true
         if let updater {
-            updateMenuObservation = updater.$offeredVersion.combineLatest(updater.$canCheck).sink { [weak item, weak update] version, canCheck in
-                update?.title = version.map { "查看 Nearpane \($0) 更新…" } ?? (canCheck ? "检查更新…" : "更新状态…")
+            updateMenuObservation = updater.$offeredVersion.sink { [weak item] version in
                 item?.length = version == nil ? NSStatusItem.squareLength : 38
                 item?.button?.imagePosition = .imageLeading
                 item?.button?.title = version == nil ? "" : "•"
@@ -1128,19 +1128,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return entry
         }
         _ = action("打开 Nearpane", #selector(openMainWindow))
-        _ = action("模块…", #selector(showModules))
-        _ = action("仓库…", #selector(showLibrary))
-        _ = action("设置…", #selector(showGeneralSettings))
-        menu.addItem(.separator())
-        if !PublicReleasePreset.isActive {
-            _ = action("显示本屏窗口总览", #selector(showWindowOverview))
-            _ = action("窗口管理…", #selector(showWindowManagement))
-        }
-        _ = action("隐藏侧栏", #selector(toggleSurface))
-        menu.addItem(.separator())
-        let update = action("更新状态…", #selector(checkForUpdates))
-        _ = action("隐藏菜单栏图标", #selector(hideStatusIcon))
-        menu.addItem(.separator())
+        _ = action("设置", #selector(showGeneralSettings))
+        _ = action("侧栏最小化", #selector(toggleSurface))
+        let update = action("检查更新", #selector(checkForUpdates))
         _ = action("退出 Nearpane", #selector(quit))
         return (menu, update)
     }
@@ -1152,7 +1142,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             overview.isEnabled = overviewAvailable
         }
         guard let entry = menu.items.first(where: { $0.action == #selector(toggleSurface) }) else { return }
-        entry.title = host?.configuration.surfaceHidden == true ? "显示侧栏" : "隐藏侧栏"
+        entry.title = panels?.isSidebarMinimized == true ? "恢复侧栏" : "侧栏最小化"
         entry.isEnabled = host?.isRunning == true
     }
 
@@ -1328,8 +1318,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #if canImport(SaytileKit)
         guard profileSwitch == nil else { return }
         #endif
-        guard let host else { return }
-        host.setSurfaceHidden(!host.configuration.surfaceHidden)
+        guard host?.isRunning == true else { return }
+        panels?.toggleSidebarMinimization()
         updatePanels()
     }
 

@@ -534,7 +534,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
                 }
             }
             if controlsOnly, let id = attr(node, kAXIdentifierAttribute) as? String,
-               ["voice-", "tray-", "quick-notes-"].contains(where: id.hasPrefix),
+               ["voice-", "tray-", "file-board-", "quick-notes-"].contains(where: id.hasPrefix),
                let box = bounds(node), !box.isEmpty, box.intersects(panel) {
                 var row: Row = ["identifier": id, "frame": frame(box), "panel": panelNumber,
                                 "role": (attr(node, kAXRoleAttribute) as? String) ?? "",

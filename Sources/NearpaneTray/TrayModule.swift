@@ -87,8 +87,13 @@ public final class TrayModule: HostModule {
     // Scrolling opens the same sequence once; changes to individual records
     // cannot repeatedly change the outer height while a gesture is in progress.
     public var rowCount: Int {
-        if browsingWarehouse { return min(2, max(1, (slots.count + 1) / 2)) }
-        return hasCompactLatestRow ? 0 : min(2, (latestSlots.count + 1) / 2)
+        visibleRowCount(columns: 2)
+    }
+    public func visibleRowCount(columns: Int) -> Int {
+        let columns = max(1, columns)
+        let maximumRows = (4 + columns - 1) / columns
+        if browsingWarehouse { return min(maximumRows, max(1, (slots.count + columns - 1) / columns)) }
+        return hasCompactLatestRow ? 0 : min(maximumRows, (latestSlots.count + columns - 1) / columns)
     }
     func recordScrollOffset(_ value: CGFloat, browsing: Bool) {
         historyScrollOffset = max(0, value)

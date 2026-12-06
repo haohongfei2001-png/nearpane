@@ -121,7 +121,7 @@ struct FullscreenToolSettingsTests {
             #expect(workspace.content.windowArea.width * workspace.content.windowArea.height == 0)
             #expect(screen.visibleFrame.geometry.intersection(expanded.geometry) == expanded.geometry)
             if edge.isHorizontal {
-                #expect(rail.width == 82 && rail.height == 44)
+                #expect(rail.width == 44 && rail.height == 82)
                 // The original tray's two-row viewport stays 144pt, so a taller
                 // horizontal bar cannot expose historical images without scrolling.
                 #expect(workspace.content.screenshots.height == 144)

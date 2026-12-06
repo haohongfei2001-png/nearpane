@@ -269,6 +269,30 @@ public final class EdgeWindowController: NSWindowController {
         display.displayAspectRatio = screen.frame.width / max(1, screen.frame.height)
         let floating = display.secondary && config.placement == .floating
         presentationAllowed = content != .hidden
+        if host.sidebarMinimized, content != .hidden {
+            temporarilyExpanded = false
+            config.edge = config.edge ?? host.configuration.edge
+            config.fullscreenTools.enabled = true
+            let count = max(1, FoldedSurfaceButton.minimizedModules(host: host, content: content).count)
+            guard let rail = config.fullscreenToolFrame(on: screen, expanded: false, count: count) else {
+                hasPlacement = false; hide(); return
+            }
+            display.sizeForm = .compact
+            display.referenceWidth = rail.width; display.referenceHeight = rail.height
+            display.usesDefaultExpandedRim = false
+            updateControls(form: .compact)
+            (window as? EdgePanel)?.floatBounds = nil
+            let frame = NSRect(x: rail.x, y: rail.y, width: rail.width, height: rail.height)
+            if requestedFrame != frame || window?.frame != placedFrame {
+                window?.setFrame(frame, display: false)
+                requestedFrame = frame; placedFrame = window?.frame
+            }
+            window?.hasShadow = true
+            surface.layer?.cornerRadius = FullscreenRailMetrics.cornerRadius
+            material.configure(size: window?.frame.size ?? frame.size, layout: nil, settings: config)
+            hasPlacement = true
+            return
+        }
         let voice = host.registry.preferences.contains { $0.id == BuiltinCatalog.voice && $0.enabled }
         let tray = host.registry.preferences.contains { $0.id == BuiltinCatalog.screenshots && $0.enabled }
         let horizontal = (config.edge ?? host.configuration.edge).isHorizontal
@@ -276,7 +300,7 @@ public final class EdgeWindowController: NSWindowController {
         guard let layout = PanelSizeLayout(settings: config, screen: screen, edge: host.configuration.edge,
                                            content: content, voice: voice, tray: tray, floating: floating,
                                            toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
-                                           voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
+                                           voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount(horizontal: horizontal) ?? 0,
                                            trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0, lyricsHeight: modules?.lyricsHeight ?? 0,
                                            notesHeight: notebookHeight(width: notesWidth, content: content),
                                            notesMinimumHeight: notebookMinimumHeight(content: content), voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
@@ -307,7 +331,7 @@ public final class EdgeWindowController: NSWindowController {
                 func fits(_ frame: SurfaceRect) -> Bool {
                     open.sizeForm(width: frame.width, height: max(1, frame.height - PanelSizeMetrics.minimumSide),
                                   content: content, voice: voice, tray: tray, temporarilyExpanded: true,
-                                  voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
+                                  voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount(horizontal: horizontal) ?? 0,
                                   trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
                                   lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notebookHeight(width: frame.width, content: content),
                                   notesMinimumHeight: notebookMinimumHeight(content: content), voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
@@ -389,7 +413,7 @@ public final class EdgeWindowController: NSWindowController {
             height: max(0, size.height + contentBottom.constant),
             pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count, expanded: false,
             settings: config, content: content, voiceEnabled: voice, trayEnabled: tray, referenceHeight: referenceHeight,
-            voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
+            voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount(horizontal: horizontal) ?? 0,
             trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0, lyricsHeight: modules?.lyricsHeight ?? 0,
             notesHeight: notebookHeight(width: horizontal ? 240 : size.width, content: content),
             notesMinimumHeight: notebookMinimumHeight(content: content), voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
@@ -427,7 +451,9 @@ public final class EdgeWindowController: NSWindowController {
         let shouldFold = form != .full && !temporarilyExpanded
         if shouldFold && foldedView == nil {
             let view = FoldedHostingView(rootView: FoldedSurfaceButton(host: host, modules: modules, display: display) { [weak self] in
-                self?.toggleTemporaryExpansion()
+                guard let self else { return }
+                if host.sidebarMinimized { host.setSidebarMinimized(false) }
+                else { toggleTemporaryExpansion() }
             })
             view.sizingOptions = []
             view.translatesAutoresizingMaskIntoConstraints = false

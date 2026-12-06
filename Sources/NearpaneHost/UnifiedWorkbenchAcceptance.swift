@@ -561,11 +561,18 @@ enum UnifiedWorkbenchAcceptance {
         for node in nodes {
             let id = node.identifier
             guard (controls.contains(id) && node.role == "AXButton" && node.enabled) ||
+                    (id == "quick-notes-editor" && node.role == "AXTextArea") ||
                     files.contains(id) || id.hasPrefix("current-desktop-window:")
                     || id.hasPrefix("native-held-group:"),
                   let f = accessibilityFrame(node.object), f.origin.x.isFinite, f.origin.y.isFinite,
                   f.width.isFinite, f.height.isFinite, !f.isEmpty else { continue }
             frames[id] = f
+        }
+        let idleNotebook = nodes.contains { node in
+            guard node.identifier == "quick-notes-editor", node.role == "AXTextArea",
+                  let text = node.object as? NSTextView else { return false }
+            return text.window === window && !text.isHiddenOrHasHiddenAncestor && !text.visibleRect.isEmpty
+                && text.isEditable && text.isSelectable && text.string.isEmpty
         }
 
         // A semantic file or card may be vended by SwiftUI's lazy provider. Its
@@ -602,7 +609,9 @@ enum UnifiedWorkbenchAcceptance {
         }
 
         let tray = viewport(for: files), spaces = viewport(for: cards)
-        return .init(frames: frames, tray: tray.0, spaces: spaces.0, predicates: ["tray": tray.1, "spaces": spaces.1])
+        return .init(frames: frames, tray: tray.0, spaces: spaces.0,
+                     predicates: ["tray": tray.1, "spaces": spaces.1,
+                                  "notebook": idleNotebook ? "emptyEditableOriginal" : "unconfirmed"])
     }
 
     static func nativeAccessibilityDiagnostics(in window: NSWindow) -> [[String: Any]] {

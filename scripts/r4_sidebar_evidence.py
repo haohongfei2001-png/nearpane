@@ -116,14 +116,17 @@ def wheel_event(event, markers):
 
 
 def edge_pressure(native, edge):
-    require(native.get("status") == "PASS" and native.get("schema") == 1, "unfinished pressure sequence")
+    require(native.get("status") == "PASS" and native.get("schema") in (1,2), "unfinished pressure sequence")
     scenes = native["scenes"]
     require([s["groupCount"] for s in scenes] == [0, 3, 8, 0] and all(s["edge"] == edge for s in scenes),
             "incomplete edge sequence " + edge)
     sizes = ("voiceCopy", "voiceToggle", "fileCell")
     setup = scenes[0]
     files = set(setup["expectedFiles"])
-    require(len(files) > 2 and all(f.startswith("tray-saved-file-") for f in files), "file-only tray")
+    prefix = "file-board-item-" if native["schema"] == 2 else "tray-saved-file-"
+    require(native["schema"] == 1 or native.get("fileBoardModuleID") == "com.holdsnow.nearpane.files",
+            "independent file board allocation required")
+    require(len(files) > 2 and all(f.startswith(prefix) for f in files), "one original file board required")
     vertical = edge in {"left", "right"}
     counts = [s["visibleFileRows"] for s in scenes]
     require(counts[0] == counts[-1] == 2 and (not vertical or counts[2] == 1), "tray row recovery")
@@ -169,7 +172,8 @@ def external_pressure(run, edge, read, file_witness):
     last = 0
     rows = []
     file_ids, allowed_files = set(), set(file_witness)
-    require(len(allowed_files) > 2 and all(f.startswith("tray-saved-file-") for f in allowed_files), "file-only cohort required")
+    prefix = "file-board-item-" if all(f.startswith("file-board-item-") for f in allowed_files) else "tray-saved-file-"
+    require(len(allowed_files) > 2 and all(f.startswith(prefix) for f in allowed_files), "one original file-board cohort required")
     for n, scene in zip((0, 3, 8, 0), scenes):
         captures = [read(p) for p in scene["samples"]]
         require(captures, "missing original AX and CG observation")
@@ -184,9 +188,11 @@ def external_pressure(run, edge, read, file_witness):
             require(len(controls) == len(sample["controls"]), "duplicate controls")
             require(not any(key.startswith(("voice-", "quick-notes-")) for key in controls),
                     "unexpected control outside the three-module release preset")
-            cells = {key: r for key, r in controls.items() if key.startswith("tray-saved-file-")}
+            cells = {key: r for key, r in controls.items() if key.startswith(prefix)}
             require(cells and set(cells) <= allowed_files and not any(key.startswith("tray-saved-screenshot-") for key in controls),
                     "unexpected tray cohort")
+            require(not any(key.startswith("tray-saved-file-" if prefix == "file-board-item-" else "file-board-item-") for key in controls),
+                    "combined tray and independent file board evidence cannot be mixed")
             panel_ids = {r["panel"] for r in cells.values()}
             require(len(panel_ids) == 1, "unrelated tray panel")
             panel, = [r for r in sample["panels"] if r["window"] in panel_ids]
@@ -222,14 +228,68 @@ def external_pressure(run, edge, read, file_witness):
             "file rows or accessible overflow")
 
 
-def pressure_scroll(action, first, edge):
+def pressure_scroll(action, first, edge, second=None):
     anchor = action["anchor"]
-    file = anchor.startswith("tray-saved-file-")
+    schema = action.get("schema")
+    require(schema in (1,2), "unknown native scroll schema")
+    file_prefix = "file-board-item-" if schema == 2 else "tray-saved-file-"
+    file = anchor.startswith(file_prefix)
     source = first["controls"] if file else first["cards"]
     matches = [r for r in source if r["identifier"] == anchor and r["panel"] == action["window"]
                and r.get("viewport") and fully_inside(r["frame"],r["viewport"])]
     require(len(matches)==1 and (file or anchor.startswith("current-desktop-window:")), "different native scroll anchor")
     axis = "horizontal" if edge in ("top","bottom") else "vertical"
+    if action.get("route") == "nativeViewport":
+        require(schema == 2, "legacy scrollbar evidence cannot claim native viewport input")
+        direction, requested_axis = action.get("direction"), action.get("axis")
+        require(requested_axis in ("horizontal","vertical") and direction in ("forward","backward")
+                and (file or (requested_axis == axis and direction == "forward")), "wrong original viewport direction")
+        require(not any(key in action for key in ("before","after","minimum","maximum")),
+                "native viewport input cannot manufacture scrollbar values")
+        frame, clip = rect(matches[0]["frame"]), rect(matches[0]["viewport"])
+        require(all(abs(a-b)<=1 for a,b in zip(rect(action["anchorFrame"]),frame))
+                and all(abs(a-b)<=1 for a,b in zip(rect(action["viewport"]),clip)), "different original input viewport")
+        counts = action.get("beforeHID")
+        require(isinstance(counts,list) and len(counts)==5 and all(type(v) is int and v>=0 for v in counts)
+                and action.get("afterHID") == counts and action.get("issued") is True
+                and finite(action.get("inputUptime")) and action["start"] <= action["inputUptime"] <= action["end"],
+                "native viewport input or unchanged physical input missing")
+        page = ("AXScrollDownByPage" if direction == "forward" else "AXScrollUpByPage") if requested_axis == "vertical" else (
+            "AXScrollRightByPage" if direction == "forward" else "AXScrollLeftByPage")
+        if action["action"] == "CGScrollWheel":
+            x,y = dimensions(action["inputPoint"],2)
+            delta = action.get("wheelDelta")
+            require(action.get("posted") is True and action.get("sourceState") == "private" and action.get("tap") == "session"
+                    and type(delta) is int and 0<abs(delta)<=32767 and (delta<0)==(direction=="forward")
+                    and frame[0]<=x<=frame[0]+frame[2] and frame[1]<=y<=frame[1]+frame[3]
+                    and not (action.get("actionsRead") == 0 and page in action.get("advertisedActions",[])),
+                    "original native wheel posting missing or wrong target/direction")
+        else:
+            require(action["action"] == page and action.get("actionsRead") == 0
+                    and page in action.get("advertisedActions",[]) and action.get("axError") == 0,
+                    "advertised native page action was not accepted")
+        require(isinstance(second,dict), "independent post-scroll observation required")
+        prefix = file_prefix if file else "current-desktop-window:"
+        def original_rows(sample):
+            rows = [r for r in sample["controls" if file else "cards"]
+                    if r["identifier"].startswith(prefix) and r["panel"] == action["window"] and r.get("viewport")
+                    and all(abs(a-b)<=1 for a,b in zip(rect(r["viewport"]),clip))]
+            result = {r["identifier"]:r for r in rows}
+            require(len(result)==len(rows), "duplicate original scroll controls")
+            return result
+        before_rows, after_rows = original_rows(first), original_rows(second)
+        before_visible = {key for key,row in before_rows.items() if fully_inside(row["frame"],row["viewport"])}
+        after_visible = {key for key,row in after_rows.items() if fully_inside(row["frame"],row["viewport"])}
+        coordinate = 0 if requested_axis == "horizontal" else 1
+        moved = False
+        for key in before_rows.keys() & after_rows.keys():
+            old, new = rect(before_rows[key]["frame"]), rect(after_rows[key]["frame"])
+            if all(abs(a-b)<=1 for a,b in zip(old[2:],new[2:])):
+                distance = new[coordinate]-old[coordinate]
+                moved |= (distance < -0.5 if direction == "forward" else distance > 0.5)
+        require(moved or bool(after_visible-before_visible),
+                "independent original controls did not move or become visible after native input")
+        return
     if not file or "direction" not in action:
         require(action["axis"] == axis and action["action"] in ("AXIncrement","AXValue")
                 and action["before"] < action["after"], "wrong group rail or changed legacy scroll evidence")
@@ -309,7 +369,7 @@ def pressure_projections(run, edge, read, worker, nonce):
                     (worker["hostPID"],worker["hostBirth"],worker["hostCDHash"])
                     and first["end"] <= action["start"] < action["end"] < second["start"],
                     "scroll did not act on the original visible panel control")
-            pressure_scroll(action,first,edge)
+            pressure_scroll(action,first,edge,second)
 
 
 def notebook(raw):
@@ -623,7 +683,8 @@ def verify_sidebar_groups(name, data, root, paths, package, verify_installed_wor
         for edge, run in edges.items():
             worker, nonce = session(run)
             tray = controls("release-files", run)
-            file_ids = {"tray-saved-file-" + uuid(row["id"]) for row in tray["tray"]["files"]}
+            from r4_sidebar_controls_evidence import file_control_ids
+            file_ids = file_control_ids(tray)
             pressure_projections(run, edge, lambda path: indexed(root, paths, path), worker, nonce)
             external_pressure(run, edge, lambda path: bound_sample(indexed(root, paths, path), worker, nonce, "sidebarControlRead"),
                               file_ids)

@@ -138,20 +138,26 @@ private func until<T>(_ read: () throws -> T?) throws -> T {
     } while ProcessInfo.processInfo.systemUptime < deadline
     throw Refused("controlTransitionTimedOut")
 }
-// This action is on a retained scrollbar in the original signed Host. The
-// independent observer must subsequently show newly visible real cards/files.
-private func pressureScroll(_ a: [String]) throws -> Row {
+// Act on the retained inner viewport of the original signed Host. A hidden
+// indicator need not export a scrollbar; independent samples prove movement.
+@MainActor private func pressureScroll(_ a: [String]) throws -> Row {
     guard (a.count == 10 || a.count == 11), let pid = pid_t(a[1]), let born = UInt64(a[2]), let win = UInt32(a[5]),
           let nonce = UUID(uuidString:a[6]), let challenge = UUID(uuidString:a[7]), AXIsProcessTrusted(),
           a[8] == "horizontal" || a[8] == "vertical",
-          a[9].hasPrefix("current-desktop-window:") || a[9].hasPrefix("tray-saved-file-") else { throw Refused("pressureContext") }
+          a[9].hasPrefix("current-desktop-window:") || a[9].hasPrefix("file-board-item-") else { throw Refused("pressureContext") }
     try need(a[3] == signedHostPath(pid),"pressureHostPath")
     let forward = a.count == 10 || a[10] == "forward"
-    guard forward || (a[9].hasPrefix("tray-saved-file-") && a[10] == "backward") else { throw Refused("pressureDirection") }
+    guard forward || (a[9].hasPrefix("file-board-item-") && a[10] == "backward") else { throw Refused("pressureDirection") }
     let dir = URL(fileURLWithPath:"/private/tmp/nearpane-r4-product." + nonce.uuidString.lowercased())
         .appendingPathComponent("host." + challenge.uuidString.lowercased())
     let grant = try JSONSerialization.jsonObject(with:Data(contentsOf:dir.appendingPathComponent("r4-cohort-request.json"))) as? Row
     let start = ProcessInfo.processInfo.systemUptime
+    func inputCounts() -> [UInt32] {
+        [CGEventType.leftMouseDown,.rightMouseDown,.otherMouseDown,.keyDown,.scrollWheel].map {
+            CGEventSource.counterForEventType(.hidSystemState,eventType:$0)
+        }
+    }
+    let beforeHID = inputCounts()
     let app = AXUIElementCreateApplication(pid)
     var rule: SecRequirement?
     let text = #"anchor apple generic and identifier "com.holdsnow.nearpane.alpha" and certificate leaf[subject.OU] = "ZB9D4T66QB" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"#
@@ -172,7 +178,70 @@ private func pressureScroll(_ a: [String]) throws -> Row {
     let axis = a[8] == "horizontal" ? kAXHorizontalScrollBarAttribute : kAXVerticalScrollBarAttribute
     var rawBar: CFTypeRef?
     let barStatus = AXUIElementCopyAttributeValue(inner,axis as CFString,&rawBar)
-    if barStatus == .attributeUnsupported || barStatus == .noValue { throw Refused("innerScrollbarAbsent") }
+    if barStatus == .attributeUnsupported || barStatus == .noValue || (barStatus == .success && rawBar == nil) {
+        guard let originalFrame = frame(inner) else { throw Refused("innerViewportUnreadable") }
+        let page = a[8] == "vertical" ? (forward ? "AXScrollDownByPage" : "AXScrollUpByPage")
+            : (forward ? "AXScrollRightByPage" : "AXScrollLeftByPage")
+        var names: CFArray?
+        let actionsRead = AXUIElementCopyActionNames(inner,&names)
+        let advertised = (names as? [String]) ?? []
+        try validate()
+        guard CFEqual(try panel(app,pid,win),p), frame(inner) == originalFrame,
+              frame(tiles[0]) == position, inputCounts() == beforeHID, NSEvent.pressedMouseButtons == 0
+        else { throw Refused("pressureViewportChanged") }
+        var receipt: Row = ["schema":2,"event":"signedSidebarScroll","route":"nativeViewport",
+            "nonce":nonce.uuidString,"challenge":challenge.uuidString,"hostPID":pid,"hostBirth":born,
+            "hostCDHash":a[4],"window":win,"anchor":a[9],"axis":a[8],"direction":forward ? "forward":"backward",
+            "anchorFrame":rect(position),"viewport":rect(clip),"start":start,"beforeHID":beforeHID,
+            "actionsRead":actionsRead.rawValue,"advertisedActions":advertised]
+        if actionsRead == .success && advertised.contains(page) {
+            receipt["action"] = page
+            receipt["inputUptime"] = ProcessInfo.processInfo.systemUptime
+            let result = AXUIElementPerformAction(inner,page as CFString)
+            guard result == .success else { throw Refused("innerScrollDeclined") }
+            receipt["axError"] = result.rawValue
+            receipt["issued"] = true
+        } else {
+            let point = CGPoint(x:position.midX,y:position.midY)
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(point.x),Float(point.y),&hit) == .success,
+                  var target = hit else { throw Refused("pressureViewportHitUnavailable") }
+            var reached = false
+            for _ in 0..<48 {
+                var owner: pid_t = 0
+                try need(AXUIElementGetPid(target,&owner) == .success && owner == pid,"pressureViewportHitChanged")
+                if CFEqual(target,inner) { reached = true; break }
+                guard let parent = value(target,kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
+                target = parent as! AXUIElement
+            }
+            try need(reached && clip.contains(point) && inputCounts() == beforeHID,"pressureViewportHitChanged")
+            let extent = a[8] == "vertical" ? clip.height : clip.width
+            let amount = Int32(max(1,min(32767,(extent * 0.75).rounded()))) * (forward ? -1 : 1)
+            guard CGPreflightPostEventAccess(), let source = CGEventSource(stateID:.privateState),
+                  let event = CGEvent(scrollWheelEvent2Source:source,units:.pixel,wheelCount:2,
+                    wheel1:a[8] == "vertical" ? amount : 0,wheel2:a[8] == "horizontal" ? amount : 0,wheel3:0)
+            else { throw Refused("pressureWheelUnavailable") }
+            source.localEventsSuppressionInterval = 0
+            event.flags = []
+            event.location = point
+            receipt["action"] = "CGScrollWheel"
+            receipt["inputPoint"] = [Double(point.x),Double(point.y)]
+            receipt["wheelDelta"] = amount
+            receipt["sourceState"] = "private"
+            receipt["tap"] = "session"
+            receipt["inputUptime"] = ProcessInfo.processInfo.systemUptime
+            event.post(tap:.cgSessionEventTap)
+            receipt["posted"] = true
+            receipt["issued"] = true
+        }
+        let afterHID = inputCounts()
+        try need(afterHID == beforeHID && NSEvent.pressedMouseButtons == 0,"physicalInputChanged")
+        try validate()
+        guard CFEqual(try panel(app,pid,win),p), frame(inner) == originalFrame else { throw Refused("pressurePanelChanged") }
+        receipt["afterHID"] = afterHID
+        receipt["end"] = ProcessInfo.processInfo.systemUptime
+        return receipt
+    }
     guard barStatus == .success, let ref = rawBar, CFGetTypeID(ref) == AXUIElementGetTypeID() else { throw Refused("innerScrollbarUnreadable") }
     let bar = ref as! AXUIElement
     var owner: pid_t = 0
@@ -201,7 +270,7 @@ private func pressureScroll(_ a: [String]) throws -> Row {
     }
     try validate()
     guard CFEqual(try panel(app,pid,win),p) else { throw Refused("pressurePanelChanged") }
-    return ["schema":1,"event":"signedSidebarScroll","nonce":nonce.uuidString,"challenge":challenge.uuidString,
+    return ["schema":2,"event":"signedSidebarScroll","nonce":nonce.uuidString,"challenge":challenge.uuidString,
             "hostPID":pid,"hostBirth":born,"hostCDHash":a[4],"window":win,"anchor":a[9],"axis":a[8],"action":method,
             "before":before,"after":after,"minimum":low,"maximum":high,"direction":forward ? "forward":"backward",
             "anchorFrame":rect(position),"viewport":rect(clip),"start":start,"end":ProcessInfo.processInfo.systemUptime]
@@ -631,8 +700,11 @@ private func soleDockSurface(_ rows:[Row], _ crop:CGRect, _ pid:pid_t, _ window:
         out["managedModuleIDs"] = Array(Set(ids)).sorted()
         out["managementControl"] = "module-management"
     case "release-files":
-        let cells = entries.filter { (value($0,kAXIdentifierAttribute) as? String)?.hasPrefix("tray-saved-file-") == true }
-        let named = entries.filter { value($0,kAXIdentifierAttribute) as? String == "tray-content" }
+        out["schema"] = 2
+        out["moduleID"] = "com.holdsnow.nearpane.files"
+        out["fileControlPrefix"] = "file-board-item-"
+        let cells = entries.filter { (value($0,kAXIdentifierAttribute) as? String)?.hasPrefix("file-board-item-") == true }
+        let named = entries.filter { value($0,kAXIdentifierAttribute) as? String == "file-board-content" }
         let tray: AXUIElement, box: CGRect
         if named.count == 1 {
             tray = named[0]; box = try bounds(tray,in:p)
@@ -651,7 +723,7 @@ private func soleDockSurface(_ rows:[Row], _ crop:CGRect, _ pid:pid_t, _ window:
         for e in clip {
             let id = value(e,kAXIdentifierAttribute) as? String ?? ""
             if id.hasPrefix("tray-saved-screenshot-") { screenshots += 1 }
-            if id.hasPrefix("tray-saved-file-"), let uuid = UUID(uuidString:String(id.dropFirst("tray-saved-file-".count))), let r = frame(e), !r.isEmpty {
+            if id.hasPrefix("file-board-item-"), let uuid = UUID(uuidString:String(id.dropFirst("file-board-item-".count))), let r = frame(e), !r.isEmpty {
                 files.append(["id":uuid.uuidString,"frame":rect(r),"fullyVisible":box.contains(r)])
             }
         }

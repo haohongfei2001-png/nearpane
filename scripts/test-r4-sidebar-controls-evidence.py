@@ -39,6 +39,7 @@ class ControlsTests(unittest.TestCase):
                 group = files/str(uuid.uuid4()); group.mkdir(); (group/f"private-local-file-{i}").write_bytes(b"test")
             original = controls.tray_state(profile)
             self.assertEqual(original["database"],"absentWithNoSidecars")
+            self.assertEqual(controls.file_board_state(profile),dict(original,moduleID=controls.FILES))
             self.assertNotIn("private-local-file",json.dumps(original))
             with sqlite3.connect(tray/"queue.sqlite") as db:
                 db.execute("create table assets(id)")
@@ -56,6 +57,32 @@ class ControlsTests(unittest.TestCase):
         sample["controls"][1]["captureState"] = "standby"
         with self.assertRaises(ValueError):
             controls.readable_sample(sample,a)
+
+    def test_current_file_board_scope_cannot_be_supplied_by_old_screenshot_tray_seed(self):
+        nonce=str(uuid.uuid4()); ids=[str(uuid.uuid4()) for _ in range(3)]
+        state=dict(moduleID=controls.FILES,files=[dict(id=i,bytes=4) for i in ids],
+                   screenshotCount=0,database="absentWithNoSidecars")
+        action=dict(schema=2,case="release-files",nonce=nonce,start=1,end=2,window=11,
+                    moduleID=controls.FILES,fileControlPrefix="file-board-item-",
+                    screenshotCells=0,voiceControls=0,noteControls=0,
+                    fileCells=[dict(id=ids[0],frame=[0,0,20,20],fullyVisible=True)])
+        raw=dict(schema=2,case="release-files",nonce=nonce,workerNonce=nonce,
+                 fileBoard=state,after=state,action=action)
+        controls.check_capture("release-files",raw)
+        self.assertEqual(controls.file_control_ids(raw),{"file-board-item-"+i for i in ids})
+        for field,value in (("schema",1),("moduleID","com.holdsnow.nearpane.riftlet"),
+                            ("fileControlPrefix","tray-saved-file-"),("fileCells",[]),("screenshotCells",1)):
+            changed=copy.deepcopy(raw); changed["action"][field]=value
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                controls.check_capture("release-files",changed)
+        old_state={key:value for key,value in state.items() if key!="moduleID"}
+        old_action={key:value for key,value in action.items() if key not in ("moduleID","fileControlPrefix")}
+        legacy=dict(schema=1,case="release-files",nonce=nonce,workerNonce=nonce,
+                    tray=old_state,after=old_state,action=dict(old_action,schema=1))
+        controls.check_capture("release-files",legacy)
+        self.assertEqual(controls.file_control_ids(legacy),{"tray-saved-file-"+i for i in ids})
+        with self.assertRaises(ValueError):
+            controls.check_capture("release-files",dict(legacy,schema=2))
 
     def test_actual_hosted_pressure_raw_replays_in_engineering_scope_only(self):
         archive = Path(__file__).resolve().parents[1]/"engineering/verification/independent-stage/sidebar-differences-81c4a5ca/raw-receipts.zip"

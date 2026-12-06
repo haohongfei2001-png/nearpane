@@ -40,10 +40,10 @@ struct MainWindowGeneralSettings: View {
                 }
                 VStack(alignment: .leading, spacing: 14) {
                     Text("日常使用").font(.system(size: 12, weight: .semibold))
-                    Text("侧栏呈现内容，主窗口管理模块、仓库与设置。模块关闭后，原有资料仍保留在仓库中。")
+                    Text("侧栏呈现内容，主窗口管理模块、仓库与设置。停用模块会收起对应仓库入口，重新启用后恢复原有资料和浏览位置。")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Button(host.configuration.surfaceHidden ? "显示桌面侧栏" : "隐藏桌面侧栏") {
-                        host.setSurfaceHidden(!host.configuration.surfaceHidden)
+                    Button(host.sidebarMinimized ? "恢复侧栏" : "侧栏最小化") {
+                        host.setSidebarMinimized(!host.sidebarMinimized)
                     }.accessibilityIdentifier("settings-surface-visible")
                 }
                 if let boundary {

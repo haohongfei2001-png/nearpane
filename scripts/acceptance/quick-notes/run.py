@@ -172,7 +172,7 @@ def main() -> int:
             first_bytes = note.read_bytes()
             backup = note.with_name("sidebar-notebook.v1-backup.json")
             payload = json.loads(first_bytes)
-            preserved = (backup.read_bytes() == original_bytes and payload.get("schemaVersion") == 4 and
+            preserved = (backup.read_bytes() == original_bytes and payload.get("schemaVersion") == 6 and
                          payload["words"] == old_payload["words"] and payload["calculation"] == old_payload["calculation"])
             receipt["checks"].append({"check": "legacy-backup-and-other-domains", "passed": preserved,
                                        "originalSHA256": hashlib.sha256(original_bytes).hexdigest(),
@@ -180,7 +180,7 @@ def main() -> int:
             reopened = launch("migration", legacy_id, "legacy-migration-restart")
             idempotent = reopened and note.read_bytes() == first_bytes
             receipt["checks"].append({"check": "migration-idempotent-relaunch", "passed": idempotent,
-                                       "detail": "A second independent Host process leaves the v4 file byte-identical."})
+                                       "detail": "A second independent Host process leaves the v6 file byte-identical."})
             passed = preserved and idempotent and passed
         else:
             passed = False

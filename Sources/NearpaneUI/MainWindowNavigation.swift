@@ -1,6 +1,9 @@
 import Foundation
 import NearpaneCore
 import Observation
+#if canImport(NearpaneTray)
+import NearpaneTray
+#endif
 
 enum MainWindowSection: String, CaseIterable, Identifiable {
     case modules, library, settings
@@ -57,6 +60,16 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
     }
     var navigationLabel: String { label }
+    var repositoryModuleID: String? {
+        switch self {
+        case .voiceArchive, .wordArchive: BuiltinCatalog.voice
+        case .screenshotArchive: BuiltinCatalog.screenshots
+        case .fileArchive: BuiltinCatalog.files
+        case .memoArchive: BuiltinCatalog.memo
+        case .tasksArchive: BuiltinCatalog.tasks
+        default: nil
+        }
+    }
     var symbol: String {
         switch self {
         case .modules, .module: "square.grid.2x2"
@@ -83,6 +96,20 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 /// Navigation has no window ownership. Every entry point selects a route in the
 /// Host's retained main window; switching sections preserves the last content page.
 @Observable @MainActor public final class SettingsNavigation {
+    struct NotebookBookmark {
+        var query: String
+        var selectedDate: Date?
+        var targetBlockID: UUID?
+        var handledLinkRevision: UInt64?
+        var selection: NSRange? = nil
+        var visibleRange: NSRange? = nil
+    }
+    private var notebookBookmarks: [SettingsPage: NotebookBookmark] = [:]
+    #if canImport(NearpaneTray)
+    let screenshotArchive = ScreenshotArchiveNavigationState()
+    let fileArchive = FileArchiveNavigationState()
+    #endif
+    private var availableLibraryPages: [SettingsPage]?
     var page = SettingsPage.modules {
         didSet {
             if page.section == .library { lastLibrary = page }
@@ -113,6 +140,16 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
     }
     public init() {}
+    func notebookBookmark(for page: SettingsPage) -> NotebookBookmark? { notebookBookmarks[page] }
+    func rememberNotebookBookmark(_ bookmark: NotebookBookmark, for page: SettingsPage) {
+        notebookBookmarks[page] = bookmark
+    }
+    /// Removing a repository from navigation does not destroy its browsing bookmark
+    /// or start a module. Re-enabling makes that same destination reachable again.
+    func updateAvailablePages(_ pages: [SettingsPage]) {
+        availableLibraryPages = pages.filter { $0.section == .library }
+        if !pages.contains(page) { page = .modules }
+    }
     func select(_ section: MainWindowSection) {
         switch section {
         case .modules: showModules()
@@ -121,7 +158,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
     }
     public func showModules() { page = .modules }
-    public func showLibrary() { page = lastLibrary }
+    public func showLibrary() {
+        guard let availableLibraryPages else { page = lastLibrary; return }
+        page = availableLibraryPages.contains(lastLibrary) ? lastLibrary : availableLibraryPages.first ?? .modules
+    }
     public func showAppearance() { page = .dimensions }
     public func showDisplays() { page = .displays }
     public func showVoiceArchive() { page = .voiceArchive }

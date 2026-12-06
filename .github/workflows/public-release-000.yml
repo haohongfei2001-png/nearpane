@@ -192,6 +192,7 @@ jobs:
           NP_ENGINE_FIXTURE_SIGN_IDENTITY: '-'
         run: |
           set -o pipefail
+          xcrun swiftc -typecheck -parse-as-library scripts/acceptance/independent-stage/r4-sidebar-controls.swift
           kit="$RUNNER_TEMP/nearpane-r4-measurement-kit"
           python3 -B scripts/acceptance/independent-stage/build.py --signed-measurement "$NEARPANE_ENGINE_ARCHIVE" "$kit" \
             2>&1 | tee build/public-000-evidence/measurement-kit-build.log

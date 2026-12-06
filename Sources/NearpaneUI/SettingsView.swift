@@ -113,8 +113,10 @@ public struct SettingsView: View {
             }
         }
         .onAppear {
-            if !availablePages.contains(navigation.page) { navigation.showModules() }
+            navigation.updateAvailablePages(availablePages)
         }
+        .onChange(of: availablePages) { _, pages in navigation.updateAvailablePages(pages) }
+        .scrollIndicators(.hidden, axes: .vertical)
         .refreshWindowPermissions()
         .productAccent(host.configuration.accent)
         .frame(minWidth: 740, minHeight: 520)
@@ -296,6 +298,8 @@ public struct SettingsView: View {
 
     var availablePages: [SettingsPage] {
         SettingsPage.allCases.filter { page in
+            if let id = page.repositoryModuleID,
+               host.registry.preferences.first(where: { $0.id == id })?.enabled != true { return false }
             if host.isPublicRelease {
                 switch page {
                 case .windowManagement, .windowRules: return PublicReleasePreset.isR4
@@ -344,7 +348,7 @@ public struct SettingsView: View {
         } else if host.isPublicRelease, let id = navigation.moduleID,
                   host.registry.preferences.first(where: { $0.id == id })?.enabled != true {
             MainWindowEmptyState(symbol: "pause.circle", title: "模块已停用",
-                                 message: "点击右上角重新启用。原有资料仍可在「仓库」中查看。")
+                                 message: "点击右上角重新启用。已有资料和仓库浏览位置会继续保留。")
         } else {
             pageContent
         }
@@ -380,13 +384,13 @@ public struct SettingsView: View {
             #endif
         case .screenshotArchive:
             #if canImport(NearpaneTray)
-            if let domains { ScreenshotArchiveView(module: domains.tray, openSettings: { navigation.showModule(BuiltinCatalog.screenshots) }).padding(.horizontal, 28).padding(.bottom, 12) }
+            if let domains { ScreenshotArchiveView(module: domains.tray, openSettings: { navigation.showModule(BuiltinCatalog.screenshots) }, navigation: navigation.screenshotArchive).padding(.horizontal, 28).padding(.bottom, 12) }
             #else
             EmptyView()
             #endif
         case .fileArchive:
             #if canImport(NearpaneTray)
-            if let domains { FileArchiveView(module: domains.fileTray).padding(.horizontal, 28).padding(.bottom, 12) }
+            if let domains { FileArchiveView(module: domains.fileTray, navigation: navigation.fileArchive).padding(.horizontal, 28).padding(.bottom, 12) }
             #else
             EmptyView()
             #endif

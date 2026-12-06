@@ -4,6 +4,25 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct MainWindowNavigationTests {
+    @Test func disabledRepositoryClosesWithoutDiscardingItsBrowsingBookmark() {
+        let navigation = SettingsNavigation()
+        let record = UUID()
+        let selection = NSRange(location: 4, length: 3)
+        navigation.updateAvailablePages([.modules, .memoArchive, .tasksArchive, .general])
+        navigation.showNotebookLibrary("notes")
+        navigation.rememberNotebookBookmark(.init(query: "正文", selectedDate: Date(timeIntervalSince1970: 0),
+            targetBlockID: record, handledLinkRevision: 1, selection: selection,
+            visibleRange: NSRange(location: 0, length: 40)), for: .memoArchive)
+        navigation.updateAvailablePages([.modules, .tasksArchive, .general])
+        #expect(navigation.page == .modules)
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.targetBlockID == record)
+        navigation.updateAvailablePages([.modules, .memoArchive, .tasksArchive, .general])
+        #expect(navigation.page == .modules)
+        navigation.showLibrary()
+        #expect(navigation.page == .memoArchive)
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.selection == selection)
+    }
+
     @Test func visualControlsHaveOneOwnerAndExposeOnlyWidthAndBoundedTypography() {
         let global = Set(DisplaySettingsScope.global.metrics)
         let voice = Set(DisplaySettingsScope.voice.metrics)

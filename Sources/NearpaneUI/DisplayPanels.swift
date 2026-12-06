@@ -73,6 +73,21 @@ import NearpaneCore
     private var pendingSpaceOpenings = Set<String>()
     private var observedTransientWindows = Set<ObjectIdentifier>()
     private let fullscreen: FullscreenPresentation
+    public var isSidebarMinimized: Bool {
+        fullscreen.isVisible ? fullscreen.isCollapsed : host.sidebarMinimized || host.configuration.surfaceHidden
+    }
+    public func toggleSidebarMinimization() {
+        if fullscreen.isVisible {
+            _ = fullscreen.toggleMinimization()
+            return
+        }
+        if host.configuration.surfaceHidden {
+            host.setSurfaceHidden(false)
+            host.setSidebarMinimized(false)
+            return
+        }
+        host.setSidebarMinimized(!host.sidebarMinimized)
+    }
     public var refresh: (() -> Void)? {
         didSet {
             fullscreen.refresh = refresh; primary.exposureDidChange = refresh

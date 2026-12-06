@@ -136,9 +136,9 @@ public extension DisplaySettings {
         guard safe.geometry.isValid else { return nil }
         let edge = edge ?? .right
         let horizontal = edge.isHorizontal
-        let length = min(FullscreenRailMetrics.naturalLength(count: count), horizontal ? safe.width : safe.height)
-        let width = expanded ? (workspace?.width ?? 220) : (horizontal ? length : FullscreenRailMetrics.thickness)
-        let height = expanded ? (workspace?.height ?? 96) : (horizontal ? FullscreenRailMetrics.thickness : length)
+        let length = min(FullscreenRailMetrics.naturalLength(count: count), safe.height)
+        let width = expanded ? (workspace?.width ?? 220) : FullscreenRailMetrics.thickness
+        let height = expanded ? (workspace?.height ?? 96) : length
         guard width <= safe.width, height <= safe.height else { return nil }
         let corner = fullscreenTools.corner
         let x: Double

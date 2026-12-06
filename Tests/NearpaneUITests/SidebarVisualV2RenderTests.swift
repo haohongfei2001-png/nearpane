@@ -131,6 +131,62 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test(arguments: [SurfaceEdge.left, .right, .top, .bottom])
+    func ordinaryMinimizationKeepsTheActualWindowAndNotebook(edge: SurfaceEdge) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("visible-rail-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        var config = HostConfiguration()
+        config.edge = edge
+        config.modules = BuiltinCatalog.manifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.memo) }
+        var prefs = DisplaySettings()
+        prefs.fullscreenTools.enabled = false
+        config.displays["rail"] = prefs
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        let notebook = modules.notebook
+        #expect(notebook.updateContinuousText("最小化期间保留的正文"))
+        let controller = EdgeWindowController(host: host, modules: modules)
+        let panels = DisplayPanels(host: host, primary: controller, domains: modules, present: { _ in })
+        defer { panels.stop(); controller.close(); host.stop() }
+        let desktop = NSScreen.screens.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+        let area = SurfaceRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2_048,
+            y: desktop.isNull ? 10_000 : desktop.maxY + 2_048, width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "rail", frame: area, visibleFrame: area)
+        host.presentationChanged = { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let panel = try #require(controller.window as? NSPanel)
+        let mountedContent = try #require(panel.contentView).subviews
+        panel.orderFront(nil)
+        let originalSize = panel.frame.size
+        panels.toggleSidebarMinimization()
+        panel.contentView?.layoutSubtreeIfNeeded()
+        #expect(panel.isVisible && controller.window === panel)
+        #expect(panel.frame.width == 44 && panel.frame.height == 44)
+        switch edge {
+        case .left: #expect(panel.frame.minX == area.x + 6)
+        case .right: #expect(panel.frame.maxX == area.x + area.width - 6)
+        case .top: #expect(panel.frame.maxY == area.y + area.height - 6)
+        case .bottom: #expect(panel.frame.minY == area.y + 6)
+        }
+        #expect(!host.configuration.surfaceHidden && host.sidebarMinimized)
+        #expect(host.configuration.displays[screen.id]?.fullscreenTools.enabled == false)
+        #expect(mountedContent.allSatisfy { $0.superview === panel.contentView })
+        #expect(modules.notebook === notebook && notebook.continuousText == "最小化期间保留的正文")
+        let identifier = "nearpane-open-panel-" + BuiltinCatalog.memo
+        let nodes = try await accessibility(in: panel, requiring: [identifier])
+        let restore = try #require(nodes.first { $0.accessibilityIdentifier() == identifier })
+        #expect(restore.accessibilityFrame().size == CGSize(width: 32, height: 32))
+        #expect(restore.accessibilityPerformPress())
+        #expect(!host.sidebarMinimized && panel.isVisible && controller.window === panel)
+        #expect(panel.frame.size == originalSize)
+        #expect(mountedContent.allSatisfy { $0.superview === panel.contentView })
+        #expect(modules.notebook === notebook && notebook.continuousText == "最小化期间保留的正文")
+        panels.toggleSidebarMinimization()
+        #expect(host.sidebarMinimized && panel.frame.width == 44 && panel.isVisible)
+    }
+
     @Test func nativeTaskCompletionDoesNotStartPersistentEditingSession() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-toggle-usage-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

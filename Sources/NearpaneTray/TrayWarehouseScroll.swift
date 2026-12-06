@@ -13,34 +13,35 @@ struct TrayWarehouseScrollGeometry {
     let gap: CGFloat
     let padding: CGFloat
     var compactEntryHeight: CGFloat? = nil
+    var columns: Int = 2
     var pitch: CGFloat { cell.height + gap }
-    var rowCount: Int { (slots.count + 1) / 2 }
+    var rowCount: Int { (slots.count + columns - 1) / columns }
     var firstRowHeight: CGFloat { compactEntryHeight ?? cell.height }
     func rowTop(_ index: Int) -> CGFloat {
         padding + (index == 0 ? 0 : firstRowHeight + gap + CGFloat(index - 1) * pitch)
     }
     func size(at index: Int) -> CGSize {
-        CGSize(width: cell.width, height: index < 2 ? firstRowHeight : cell.height)
+        CGSize(width: cell.width, height: index < columns ? firstRowHeight : cell.height)
     }
     var contentHeight: CGFloat {
         guard rowCount > 0 else { return 2 * padding }
-        return rowTop(rowCount - 1) + size(at: (rowCount - 1) * 2).height + padding
+        return rowTop(rowCount - 1) + size(at: (rowCount - 1) * columns).height + padding
     }
     func documentHeight(viewport: CGFloat, hasOverflow: Bool) -> CGFloat { max(contentHeight, viewport) }
     func captureOffset(viewport: CGFloat) -> CGFloat {
         guard let index = slots.firstIndex(of: .camera) else { return max(0, contentHeight - viewport) }
-        return max(0, rowTop(index / 2) + size(at: index).height + padding - viewport)
+        return max(0, rowTop(index / columns) + size(at: index).height + padding - viewport)
     }
     func anchor(at offset: CGFloat) -> TrayWarehouseAnchor? {
         guard pitch > 0, !slots.isEmpty else { return nil }
         let afterFirst = offset - padding - firstRowHeight - gap
         var row = min(rowCount - 1, afterFirst < 0 ? 0 : 1 + Int(floor(afterFirst / pitch)))
-        if row + 1 < rowCount, offset >= rowTop(row) + size(at: row * 2).height { row += 1 }
-        return .init(slot: slots[row * 2], offsetWithinRow: offset - rowTop(row))
+        if row + 1 < rowCount, offset >= rowTop(row) + size(at: row * columns).height { row += 1 }
+        return .init(slot: slots[row * columns], offsetWithinRow: offset - rowTop(row))
     }
     func offset(for anchor: TrayWarehouseAnchor?) -> CGFloat? {
         guard let anchor, let index = slots.firstIndex(of: anchor.slot) else { return nil }
-        return max(0, rowTop(index / 2) + anchor.offsetWithinRow)
+        return max(0, rowTop(index / columns) + anchor.offsetWithinRow)
     }
 }
 
@@ -60,6 +61,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
     let compactEntryHeight: CGFloat?
     let hasOverflow: Bool
     let captureActive: Bool
+    var columns: Int = 2
     let content: (TrayContentSlot, CGSize) -> AnyView
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -67,7 +69,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         let scroll = CaptureAwareScrollView()
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
-        scroll.hasVerticalScroller = true
+        scroll.hasVerticalScroller = false
         scroll.hasHorizontalScroller = false
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
@@ -140,8 +142,8 @@ struct TrayWarehouseScroll: NSViewRepresentable {
     }
 
     /// FlowLayout wraps using the scroll view's visible width even when its
-    /// document is wider. Under horizontal pressure, retain the board's two
-    /// columns explicitly so the camera and the scroll anchor share one geometry.
+    /// document is wider. Under pressure, retain the board's natural columns
+    /// explicitly so the camera and the scroll anchor share one geometry.
     /// Only intersecting rows supply attributes; native cell reuse is unchanged.
     @MainActor final class NaturalColumnsLayout: NSCollectionViewLayout {
         private var geometry: TrayWarehouseScrollGeometry?
@@ -164,8 +166,8 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                   let collectionView, collectionView.numberOfSections > 0,
                   indexPath.item < collectionView.numberOfItems(inSection: 0) else { return nil }
             let attributes = NSCollectionViewLayoutAttributes(forItemWith: indexPath)
-            attributes.frame = CGRect(x: geometry.padding + CGFloat(indexPath.item % 2) * (geometry.cell.width + columnGap),
-                y: geometry.rowTop(indexPath.item / 2), width: geometry.cell.width, height: geometry.size(at: indexPath.item).height)
+            attributes.frame = CGRect(x: geometry.padding + CGFloat(indexPath.item % geometry.columns) * (geometry.cell.width + columnGap),
+                y: geometry.rowTop(indexPath.item / geometry.columns), width: geometry.cell.width, height: geometry.size(at: indexPath.item).height)
             return attributes
         }
 
@@ -178,7 +180,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             }
             let first = row(at: rect.minY), last = row(at: rect.maxY)
             guard first <= last else { return [] }
-            return (first * 2..<min(geometry.slots.count, (last + 1) * 2)).compactMap { index in
+            return (first * geometry.columns..<min(geometry.slots.count, (last + 1) * geometry.columns)).compactMap { index in
                 guard let attributes = layoutAttributesForItem(at: IndexPath(item: index, section: 0)),
                       attributes.frame.intersects(rect) else { return nil }
                 return attributes
@@ -206,12 +208,13 @@ struct TrayWarehouseScroll: NSViewRepresentable {
 
         func cancelScrollInteraction() { settleTimer?.invalidate(); settleTimer = nil; wheelActive = false }
         func startedLiveScroll() { wheelActive = true; unfold() }
-        func endedLiveScroll() { scheduleSettle() }
-
         func willHandleWheel(_ event: NSEvent) {
             settleTimer?.invalidate(); settleTimer = nil
+            let phase = event.momentumPhase.isEmpty ? event.phase : event.momentumPhase
+            // A pause between momentum events is still part of the same native
+            // gesture. Only its real end (or an unphased wheel) can settle.
+            wheelActive = !phase.isEmpty && phase.intersection([.ended, .cancelled]).isEmpty
             if event.scrollingDeltaY != 0 {
-                wheelActive = true
                 returningToLatest = event.scrollingDeltaY < 0
                 // Natural downward movement reveals the older items above the
                 // camera end. Both phased trackpads and ordinary wheels use it.
@@ -220,13 +223,11 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         }
         func didHandleWheel(_ event: NSEvent, in scroll: CaptureAwareScrollView) {
             userScrolled(in: scroll)
-            let phase = event.momentumPhase.isEmpty ? event.phase : event.momentumPhase
-            if phase.isEmpty || !phase.intersection([.ended, .cancelled]).isEmpty || !event.momentumPhase.isEmpty {
-                scheduleSettle()
-            }
+            if !wheelActive { scheduleSettle() }
         }
         private func scheduleSettle() {
             settleTimer?.invalidate()
+            guard !wheelActive else { settleTimer = nil; return }
             let timer = Timer(timeInterval: 0.18, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated { self?.settlePosition() }
             }
@@ -242,6 +243,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             apply(value, in: scroll, anchor: nil, force: true)
         }
         private func settlePosition() {
+            guard !wheelActive else { return }
             cancelScrollInteraction()
             guard let scroll, let value, !scroll.captureActive else { return }
             let distance = distanceFromLatest(in: scroll)
@@ -306,7 +308,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             value = next
             scroll.coordinator = self
             scroll.captureActive = next.captureActive
-            scroll.hasVerticalScroller = !next.captureActive
+            scroll.hasVerticalScroller = false
             builder = { slot, size in AnyView(next.content(slot, size)
                 .environment(\.accessibilityEnabled, next.accessibilityEnabled)
                 .environment(\.colorScheme, next.colorScheme).id(slot)) }
@@ -322,8 +324,10 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             let projected = unfolded || !value.hasOverflow ? value.slots
                 : value.module.latestSlots.filter(value.slots.contains)
             let next = TrayWarehouseScrollGeometry(slots: projected, cell: value.cell, gap: value.rowGap,
-                padding: value.padding, compactEntryHeight: unfolded ? nil : value.compactEntryHeight)
-            let documentWidth = max(value.viewport.width, 2 * value.padding + 2 * value.cell.width + value.columnGap)
+                padding: value.padding, compactEntryHeight: unfolded ? nil : value.compactEntryHeight,
+                columns: max(1, value.columns))
+            let documentWidth = max(value.viewport.width, 2 * value.padding + CGFloat(next.columns) * value.cell.width
+                + CGFloat(next.columns - 1) * value.columnGap)
             let height = next.documentHeight(viewport: value.viewport.height, hasOverflow: value.hasOverflow)
             let needsNaturalColumns = documentWidth > value.viewport.width + 0.5
             let layoutReplaced = needsNaturalColumns
@@ -332,7 +336,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             let changed = slots != projected
             let layoutChanged = force || changed || layoutReplaced || lastViewport != value.viewport || lastColumnGap != value.columnGap
                 || geometry.map { $0.cell != next.cell || $0.gap != next.gap || $0.padding != next.padding
-                    || $0.compactEntryHeight != next.compactEntryHeight } != false
+                    || $0.compactEntryHeight != next.compactEntryHeight || $0.columns != next.columns } != false
             let oldSlots = slots
             var retained = anchor
             if let saved = retained, !projected.contains(saved.slot), let old = oldSlots.firstIndex(of: saved.slot) {
@@ -346,7 +350,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             if layoutChanged {
                 (scroll.contentView as? CaptureAwareClipView)?.captureOffset = nil
                 // Native FlowLayout wraps at the visible width. A pressured
-                // viewport needs the explicit two-column document from Beta.
+                // viewport needs the explicit natural-column document from Beta.
                 let layout: NSCollectionViewLayout
                 if needsNaturalColumns {
                     let natural = collection.collectionViewLayout as? NaturalColumnsLayout ?? NaturalColumnsLayout()
@@ -367,7 +371,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 let maximumX = max(0, documentWidth - value.viewport.width)
                 var horizontalOffset = requestedX ?? scroll.contentView.bounds.minX
                 if value.captureActive, let camera = projected.firstIndex(of: .camera) {
-                    let x = CGFloat(camera % 2) * (value.cell.width + value.columnGap)
+                    let x = CGFloat(camera % next.columns) * (value.cell.width + value.columnGap)
                     horizontalOffset = min(x, max(horizontalOffset,
                         x + value.cell.width + 2 * value.padding - value.viewport.width))
                 }

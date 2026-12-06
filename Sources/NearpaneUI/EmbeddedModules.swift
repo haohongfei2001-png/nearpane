@@ -75,9 +75,10 @@ public final class EmbeddedModules {
         false
         #endif
     }
-    var trayRowCount: Int {
+    var trayRowCount: Int { trayRowCount(horizontal: false) }
+    func trayRowCount(horizontal: Bool) -> Int {
         #if canImport(NearpaneTray)
-        tray.rowCount
+        tray.visibleRowCount(columns: horizontal ? 1 : 2)
         #else
         0
         #endif
@@ -152,7 +153,7 @@ public final class EmbeddedModules {
     @discardableResult public func prepareNotebookShutdown() -> Bool {
         guard let notebook = openedNotebook else { return true }
         NotebookTextEditor.finishMarkedText()
-        return !notebook.hasUnsavedChanges || notebook.retrySave()
+        return notebook.finishSavingSynchronously()
     }
 
     @MainActor public func updateRelaunchBlock() async -> String? {
@@ -275,7 +276,6 @@ public final class EmbeddedModules {
                                independentWorkspace: installation == nil && IndependentStagePolicy.workspaceRequested,
                                moduleMayStart: { [weak installation] id in
                                    if let cohort {
-                                       if id == BuiltinCatalog.screenshots && cohort.pressureTray { return cohort.installation.permitsStart(id) }
                                        return id == BuiltinCatalog.desktop && (try? cohort.installation.enrolledCohortWorker(cohort.grant)) != nil
                                    }
                                    return installation?.permitsStart(id) ?? !PublicReleasePreset.isActive
