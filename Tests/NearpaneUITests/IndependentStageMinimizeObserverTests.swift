@@ -1,10 +1,42 @@
 import ApplicationServices
+import Foundation
 import Testing
 @testable import NearpaneUI
 
 struct IndependentStageMinimizeObserverTests {
     private let window = DesktopWindowKey(pid: 42, birth: 17, number: 100)
     private let sibling = DesktopWindowKey(pid: 42, birth: 17, number: 101)
+
+    @MainActor @Test(arguments: ["same", "sameAXIdentity", "receiver", "lifetime", "birth", "number"])
+    func subscriptionReuseKeepsTheOriginalReceiverAndWindowLifetime(_ change: String) {
+        typealias Target = IndependentStageMinimizeObserver.Target
+        let receiver = AXUIElementCreateApplication(window.pid), lifetime = UUID()
+        let original = Target(key: window, lifetime: lifetime, element: receiver)
+        let changedKey = DesktopWindowKey(pid: window.pid, birth: change == "birth" ? window.birth + 1 : window.birth,
+            number: change == "number" ? window.number + 1 : window.number)
+        let changedReceiver = change == "sameAXIdentity" ? AXUIElementCreateApplication(window.pid) :
+            (change == "receiver" ? AXUIElementCreateApplication(window.pid + 1) : receiver)
+        let next = Target(key: changedKey, lifetime: change == "lifetime" ? UUID() : lifetime, element: changedReceiver)
+        let registered = IndependentStageMinimizeObserver.admitted([original], ownPID: 1)
+        let requested = IndependentStageMinimizeObserver.admitted([next], ownPID: 1)
+        #expect(registered[window.pid]?[window] == original)
+        #expect((registered == requested) == (change == "same" || change == "sameAXIdentity"))
+    }
+
+    @MainActor @Test(arguments: ["same", "receiver", "lifetime", "birth"])
+    func conflictingOriginalReceiversAreNotCollapsedIntoOneSubscription(_ change: String) {
+        typealias Target = IndependentStageMinimizeObserver.Target
+        let receiver = AXUIElementCreateApplication(window.pid), lifetime = UUID()
+        let original = Target(key: window, lifetime: lifetime, element: receiver)
+        let nextKey = DesktopWindowKey(pid: window.pid, birth: change == "birth" ? window.birth + 1 : window.birth,
+                                      number: window.number)
+        let next = Target(key: nextKey, lifetime: change == "lifetime" ? UUID() : lifetime,
+                          element: change == "receiver" ? AXUIElementCreateApplication(window.pid + 1) : receiver)
+        let valid = IndependentStageMinimizeObserver.admitted([original], ownPID: 1)
+        let requested = IndependentStageMinimizeObserver.admitted([original, next], ownPID: 1)
+        #expect((requested == valid) == (change == "same"))
+        #expect(requested.isEmpty == (change != "same"))
+    }
 
     @MainActor @Test(arguments: ["new", "existing", "duplicate", "wrongPID", "wrongBirth", "noBaseline"])
     func applicationCreationNoticesKeepTheirOriginalProcessAndPreexistingInventory(_ change: String) {

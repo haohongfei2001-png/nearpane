@@ -42,6 +42,15 @@ import Testing
             windowClass: "ordinary-standard", sipEnabled: true)
         let owner = StageEngineOwner(spacesCandidate: environment, generation: returned.generation, evidence: UUID())
         let session = NSObject()
+        // A selection can lose its observer preparation before any visibility
+        // write. Returning the original owner must still finish and preserve
+        // the same exact-lifetime departure protections below.
+        returned.prepareSelectionOriginals = { _ in
+            Issue.record("An owner return must not wait for selection notification registration")
+            return false
+        }
+        returned.beginRelease()
+        #expect(returned.prepareSelectionOriginals == nil)
         returned.endedOwnership(owner: owner, session: ObjectIdentifier(session))
         #expect(returned.returnedMembersAreBound(in: feed))
 

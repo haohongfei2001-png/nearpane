@@ -46,8 +46,14 @@ struct IndependentStageMinimizeOrder {
     typealias Minimized = @MainActor (DesktopWindowKey) -> Void
     typealias Changed = @MainActor () -> Void
     typealias NoticeRead = @MainActor (DesktopWindowKey, UUID, Bool?) -> Void
+    struct Target: @unchecked Sendable, Equatable {
+        let key: DesktopWindowKey, lifetime: UUID, element: AXUIElement
+        nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.key == rhs.key && lhs.lifetime == rhs.lifetime && CFEqual(lhs.element, rhs.element)
+        }
+    }
     private let queue = DispatchQueue(label: "Nearpane.IndependentStage.minimize", qos: .userInitiated)
-    private var desired = [pid_t: Set<DesktopWindowKey>]()
+    private var desired = [pid_t: [DesktopWindowKey: Target]]()
     private var registrations = [pid_t: Registration]()
     private var preparing = [pid_t: UUID]()
     private var sampling = Set<pid_t>()
@@ -79,13 +85,15 @@ struct IndependentStageMinimizeOrder {
     private struct Notice: @unchecked Sendable { let observer: AXObserver, element: AXUIElement, name: String }
     fileprivate final class Registration: @unchecked Sendable {
         let observer: AXObserver
+        let targets: [DesktopWindowKey: Target]
         let keys: Set<DesktopWindowKey>
         let elements: [DesktopWindowKey: AXUIElement]
         let existingNumbers: Set<UInt32>?
         var createdNumbers = Set<UInt32>()
-        init(observer: AXObserver, keys: Set<DesktopWindowKey>, elements: [DesktopWindowKey: AXUIElement],
+        init(observer: AXObserver, targets: [DesktopWindowKey: Target],
              existingNumbers: Set<UInt32>?) {
-            self.observer = observer; self.keys = keys; self.elements = elements
+            self.observer = observer; self.targets = targets
+            self.keys = Set(targets.keys); self.elements = targets.mapValues(\.element)
             self.existingNumbers = existingNumbers
         }
     }
@@ -105,53 +113,71 @@ struct IndependentStageMinimizeOrder {
 
     isolated deinit { stop() }
 
-    func update(targets: [DesktopWindowKey], minimized: @escaping Minimized, changed: @escaping Changed,
+    nonisolated static func admitted(_ targets: [Target], ownPID: pid_t) -> [pid_t: [DesktopWindowKey: Target]] {
+        let admitted = AppleStageMinimizeObserver.admitted(targets.map(\.key), ownPID: ownPID)
+        var result = [pid_t: [DesktopWindowKey: Target]](), conflicted = Set<pid_t>()
+        for target in targets.prefix(256) {
+            let key = target.key
+            guard admitted[key.pid]?.contains(key) == true, !conflicted.contains(key.pid) else { continue }
+            if let previous = result[key.pid]?[key], previous != target {
+                result.removeValue(forKey: key.pid); conflicted.insert(key.pid)
+            } else { result[key.pid, default: [:]][key] = target }
+        }
+        return result
+    }
+
+    func update(targets: [Target], minimized: @escaping Minimized, changed: @escaping Changed,
                 noticeRead: NoticeRead? = nil) {
-        Self.trace("minimize-observer-update", ["targets": Self.keysFacts(targets)])
+        Self.trace("minimize-observer-update", ["targets": Self.keysFacts(targets.map(\.key))])
         guard !targets.isEmpty, AXIsProcessTrusted(), !StageManagerPreference.ownsWindowDispatch else { stop(); return }
-        desired = AppleStageMinimizeObserver.admitted(targets, ownPID: getpid())
-        Self.trace("minimize-observer-desired", ["targets": Self.keysFacts(desired.values.flatMap { $0 })])
+        let previous = desired
+        desired = Self.admitted(targets, ownPID: getpid())
+        Self.trace("minimize-observer-desired", ["targets": Self.keysFacts(desired.values.flatMap { $0.keys })])
         self.minimized = minimized; self.changed = changed; self.noticeRead = noticeRead
-        order.retain(Set(desired.values.flatMap { $0 }))
-        for (pid, existing) in registrations where existing.keys != desired[pid] { detach(pid) }
-        for pid in preparing.keys where desired[pid] == nil { preparing.removeValue(forKey: pid) }
-        for (pid, keys) in desired {
+        order.retain(Set(desired.values.flatMap { $0.keys }))
+        for (pid, existing) in registrations where existing.targets != desired[pid] { detach(pid) }
+        for pid in preparing.keys where previous[pid] != desired[pid] { preparing.removeValue(forKey: pid) }
+        for (pid, originals) in desired {
             if let existing = registrations[pid] { refresh(existing, pid: pid); continue }
             guard preparing[pid] == nil else { continue }
             let token = UUID(); preparing[pid] = token
             queue.async { @Sendable [weak self] in
-                let (prepared, failure) = Self.prepare(pid, keys: keys)
+                let (prepared, failure) = Self.prepare(pid, targets: originals)
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
                     defer { self.preparationChanged() }
                     guard self.preparing[pid] == token else {
                         Self.trace("minimize-registration-discarded", ["pid": pid, "preparation": token.uuidString,
-                            "reason": "preparation-changed", "targets": Self.keysFacts(Array(keys))])
+                            "reason": "preparation-changed", "targets": Self.keysFacts(Array(originals.keys))])
                         return
                     }
                     self.preparing.removeValue(forKey: pid)
-                    let desiredMatches = self.desired[pid] == keys
+                    let desiredMatches = self.desired[pid] == originals
                     Self.trace("minimize-registration-prepared", ["pid": pid, "preparation": token.uuidString,
                         "desiredMatches": desiredMatches, "prepared": prepared != nil,
                         "reason": failure.map { $0 as Any } ?? NSNull(),
-                        "targets": Self.keysFacts(Array(keys))])
+                        "targets": Self.keysFacts(Array(originals.keys))])
                     guard desiredMatches, let prepared else { return }
                     self.registrations[pid] = prepared
                     let destination = Destination(); destination.value = self
                     Self.destinations[ObjectIdentifier(prepared.observer)] = destination
                     CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(prepared.observer), .commonModes)
                     Self.trace("minimize-registration-completed", ["pid": pid, "preparation": token.uuidString,
-                        "targets": Self.keysFacts(Array(keys)), "registered": Self.keysFacts(Array(prepared.elements.keys))])
+                        "targets": Self.keysFacts(Array(originals.keys)), "registered": Self.keysFacts(Array(prepared.elements.keys))])
                 }
             }
         }
+        if previous != desired { preparationChanged() }
     }
 
-    func observes(_ key: DesktopWindowKey) -> Bool { registrations[key.pid]?.elements[key] != nil }
+    func observes(_ key: DesktopWindowKey) -> Bool {
+        guard let target = registrations[key.pid]?.targets[key] else { return false }
+        return desired[key.pid]?[key] == target
+    }
 
     func original(_ key: DesktopWindowKey) -> Original? {
         guard let registration = registrations[key.pid], let element = registration.elements[key],
-              desired[key.pid]?.contains(key) == true else { return nil }
+              desired[key.pid]?[key] == registration.targets[key] else { return nil }
         return .init(key: key, registration: registration, element: element)
     }
 
@@ -172,13 +198,13 @@ struct IndependentStageMinimizeOrder {
 
     func retains(_ original: Original) -> Bool {
         registrations[original.key.pid] === original.registration &&
-            desired[original.key.pid]?.contains(original.key) == true &&
+            desired[original.key.pid]?[original.key] == original.registration.targets[original.key] &&
             original.registration.elements[original.key].map { CFEqual($0, original.element) } == true
     }
 
     func retains(_ notice: CreatedWindow) -> Bool {
         registrations[notice.key.pid] === notice.registration &&
-            desired[notice.key.pid] == notice.registration.keys &&
+            desired[notice.key.pid] == notice.registration.targets &&
             notice.registration.createdNumbers.contains(notice.key.number)
     }
 
@@ -298,12 +324,20 @@ struct IndependentStageMinimizeOrder {
 
     /// The first visibility write must not outrun original-object notification
     /// registration. Hidden members retain this same registration across choices.
-    func prepare(targets: [DesktopWindowKey], minimized: @escaping Minimized, changed: @escaping Changed,
+    func prepare(targets: [Target], minimized: @escaping Minimized, changed: @escaping Changed,
                  noticeRead: @escaping NoticeRead, current: @escaping @MainActor () -> Bool) async -> Bool {
+        guard current(), !Task.isCancelled else { return false }
+        let expected = Self.admitted(targets, ownPID: getpid())
+        let complete = !expected.isEmpty && Set(expected.values.flatMap { $0.keys }) == Set(targets.map(\.key))
+        if complete, desired == expected, expected.allSatisfy({ registrations[$0.key]?.targets == $0.value }),
+           AXIsProcessTrusted(), !StageManagerPreference.ownsWindowDispatch {
+            self.minimized = minimized; self.changed = changed; self.noticeRead = noticeRead
+            return true
+        }
         update(targets: targets, minimized: minimized, changed: changed, noticeRead: noticeRead)
-        let expected = Set(targets)
-        while current(), !Task.isCancelled, Set(desired.values.flatMap { $0 }) == expected {
-            if expected.allSatisfy(observes) { return true }
+        guard complete else { return false }
+        while current(), !Task.isCancelled, desired == expected {
+            if expected.allSatisfy({ registrations[$0.key]?.targets == $0.value }) { return true }
             guard !preparing.isEmpty else { return false }
             let id = UUID()
             await withTaskCancellationHandler {
@@ -323,7 +357,7 @@ struct IndependentStageMinimizeOrder {
     func stop(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
         Self.trace("minimize-observer-stopped", [
             "source": ["function": source, "file": String(describing: file), "line": line],
-            "desired": Self.keysFacts(desired.values.flatMap { $0 }),
+            "desired": Self.keysFacts(desired.values.flatMap { $0.keys }),
             "registered": Self.keysFacts(registrations.values.flatMap { Array($0.elements.keys) }),
             "preparingCount": preparing.count, "samplingCount": sampling.count])
         desired.removeAll(); preparing.removeAll(); sampling.removeAll(); preparedSplitMenus.removeAll()
@@ -388,8 +422,7 @@ struct IndependentStageMinimizeOrder {
 
     private nonisolated static func read(_ key: DesktopWindowKey, element: AXUIElement,
                                          allowMinimizedWithoutDescription: Bool = false) -> Reading? {
-        guard let image = try? OrdinaryProcessImage.read(key.pid), image.launch == key.birth,
-              AXUIElementSetMessagingTimeout(element, 0.06) == .success else { return nil }
+        guard let image = try? OrdinaryProcessImage.read(key.pid), image.launch == key.birth else { return nil }
         var pid: pid_t = 0, value: CFTypeRef?
         guard AXUIElementGetPid(element, &pid) == .success, pid == key.pid, number(element) == key.number,
               AXUIElementCopyAttributeValue(element, kAXMinimizedAttribute as CFString, &value) == .success,
@@ -420,7 +453,8 @@ struct IndependentStageMinimizeOrder {
         return Reading(minimized: minimized, onscreen: onscreen)
     }
 
-    private nonisolated static func prepare(_ pid: pid_t, keys: Set<DesktopWindowKey>) -> (Registration?, String?) {
+    private nonisolated static func prepare(_ pid: pid_t, targets: [DesktopWindowKey: Target]) -> (Registration?, String?) {
+        let keys = Set(targets.keys)
         guard let birth = keys.first?.birth else { return (nil, "empty-targets") }
         let image: OrdinaryProcessImage
         do { image = try OrdinaryProcessImage.read(pid) }
@@ -429,10 +463,6 @@ struct IndependentStageMinimizeOrder {
         let app = AXUIElementCreateApplication(pid)
         let appTimeout = AXUIElementSetMessagingTimeout(app, 0.08)
         guard appTimeout == .success else { return (nil, "app-timeout: status=\(appTimeout.rawValue)") }
-        let list = AXWindowList.read(app, limit: 256)
-        guard let windows = list.windows else {
-            return (nil, "ax-windows: status=\(String(describing: list.arrayStatus?.rawValue)), count=\(String(describing: list.actualCount))")
-        }
         // Preserve the pre-subscription inventory once. A later catalogue row,
         // repeated AX event or an old surface becoming accessible is not creation.
         var numbers = [UInt32](repeating: 0, count: 4096)
@@ -456,13 +486,9 @@ struct IndependentStageMinimizeOrder {
         var observer: AXObserver?
         let created = AXObserverCreate(pid, callback, &observer)
         guard created == .success, let observer else { return (nil, "observer-create: status=\(created.rawValue)") }
-        var elements = [DesktopWindowKey: AXUIElement]()
-        for element in windows {
-            let key = DesktopWindowKey(pid: pid, birth: birth, number: number(element))
-            guard keys.contains(key) else { continue }
-            guard elements[key] == nil else { return (nil, "duplicate-original: window=\(key.number)") }
-            let timeout = AXUIElementSetMessagingTimeout(element, 0.06)
-            guard timeout == .success else { return (nil, "window-timeout: window=\(key.number), status=\(timeout.rawValue)") }
+        for (key, target) in targets {
+            let element = target.element
+            guard key == target.key, key.pid == pid, key.birth == birth else { return (nil, "target-identity") }
             var observedPID: pid_t = 0
             let ownerStatus = AXUIElementGetPid(element, &observedPID)
             guard ownerStatus == .success, observedPID == pid else {
@@ -471,6 +497,7 @@ struct IndependentStageMinimizeOrder {
             // Subscription retains the exact receiver; it does not grant a
             // window write. The following Witness supplies the visible baseline,
             // and a real notice still needs its own fresh AX/CG minimization read.
+            // The bind owns this receiver's timeout; observation never changes it.
             let subscribed = AXObserverAddNotification(observer, element, kAXWindowMiniaturizedNotification as CFString, nil)
             guard subscribed == .success else {
                 return (nil, "mini-subscribe: window=\(key.number), status=\(subscribed.rawValue)")
@@ -479,19 +506,15 @@ struct IndependentStageMinimizeOrder {
                                  kAXWindowMovedNotification, kAXWindowResizedNotification] {
                 _ = AXObserverAddNotification(observer, element, notification as CFString, nil)
             }
-            elements[key] = element
         }
         for notification in [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification,
                              kAXMenuOpenedNotification, kAXMenuClosedNotification, kAXMenuItemSelectedNotification] {
             _ = AXObserverAddNotification(observer, app, notification as CFString, nil)
         }
-        guard Set(elements.keys) == keys else {
-            return (nil, "missing-originals: windows=\(keys.subtracting(elements.keys).map(\.number).sorted()), count=\(windows.count)")
-        }
         do {
             guard try OrdinaryProcessImage.read(pid) == image else { return (nil, "owner-closing-image-changed") }
         } catch { return (nil, "owner-closing: \(error)") }
-        return (Registration(observer: observer, keys: keys, elements: elements, existingNumbers: existingNumbers), nil)
+        return (Registration(observer: observer, targets: targets, existingNumbers: existingNumbers), nil)
     }
 
     private func refresh(_ registration: Registration, pid: pid_t) {
@@ -554,7 +577,7 @@ struct IndependentStageMinimizeOrder {
             guard selection.action(for: element, notification: event) == .handoff,
                   let focus = try? FrontFocus(), focus.pid == pid, let source = focus.element,
                   let (key, original) = registration.elements.first(where: { CFEqual($0.value, source) }),
-                  desired[pid]?.contains(key) == true,
+                  desired[pid]?[key] == registration.targets[key],
                   (try? OrdinaryProcessImage.read(pid))?.launch == key.birth,
                   let read = Self.read(key, element: original), read.onscreen, !read.minimized else { return }
             Self.trace("native-split-menu-original-focused", ["original": Self.keyFacts(key), "notification": event])
@@ -598,7 +621,7 @@ struct IndependentStageMinimizeOrder {
             changed?(); return
         }
         let original = registration.elements.first(where: { CFEqual($0.value, element) })
-        guard let (key, _) = original, desired[key.pid]?.contains(key) == true else {
+        guard let (key, _) = original, desired[key.pid]?[key] == registration.targets[key] else {
             if miniaturized {
                 Self.trace("minimize-notice-discarded", ["reason": original == nil ? "original-not-registered" : "target-no-longer-desired",
                     "observerMatchEvaluated": true, "matchedObserver": true,
@@ -647,7 +670,7 @@ struct IndependentStageMinimizeOrder {
                         self.noticeRead?(key, notice, requested)
                     }
                 }
-                guard self.registrations[key.pid] === registration, self.desired[key.pid]?.contains(key) == true,
+                guard self.registrations[key.pid] === registration, self.desired[key.pid]?[key] == registration.targets[key],
                       !StageManagerPreference.ownsWindowDispatch, let observed else { return }
                 requested = self.observe(key, event: kind, state: observed, source: "notification")
                 self.changed?()

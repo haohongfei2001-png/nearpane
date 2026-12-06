@@ -374,9 +374,10 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
 }
 
 /// Only this immutable AX receiver crosses the executor boundary. Its timeout
-/// was fixed during the original bind. The owning StageHostWindow excludes all
-/// other reads/writes of that receiver while a background read is outstanding;
-/// its mutable monitor, observer and owner witness never enter this wrapper.
+/// was fixed during the original bind. StageHostWindow serializes its own
+/// physical reads and writes; notification observers retain the same receiver
+/// for read-only event corroboration without changing that timeout. The mutable
+/// monitor and owner witness never enter this wrapper.
 private struct StageOriginalAXReceiver: @unchecked Sendable {
     let element: AXUIElement
 }
@@ -424,6 +425,10 @@ private struct StagePreparedHostWindow: Sendable {
     private var creation: CreatedWindowWatch?
     private var spent = Set<UUID>()
     private let retainedElement: AXUIElement
+    /// Notification subscriptions retain the already bound original. Consumers
+    /// may read it, but must not change its bind-time messaging timeout or write
+    /// window state outside this monitor's controlled operations.
+    package var notificationReceiver: AXUIElement { retainedElement }
     package func matchesRetainedReceiver(_ original: AXUIElement) -> Bool {
         CFEqual(retainedElement, original)
     }

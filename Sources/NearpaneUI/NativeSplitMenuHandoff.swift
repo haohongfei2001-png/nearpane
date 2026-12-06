@@ -66,9 +66,9 @@ struct NativeSplitResumeStability {
         self.key = key; self.source = source; self.selection = selection
     }
 
-    private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    private static func value(_ element: AXUIElement, _ name: String, preservingTimeout: Bool = false) -> CFTypeRef? {
         var result: CFTypeRef?
-        guard AXUIElementSetMessagingTimeout(element, 0.06) == .success,
+        guard preservingTimeout || AXUIElementSetMessagingTimeout(element, 0.06) == .success,
               AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success else { return nil }
         return result
     }
@@ -78,10 +78,10 @@ struct NativeSplitResumeStability {
         return (value as! AXUIElement)
     }
 
-    private static func hasRole(_ item: AXUIElement, _ role: String, pid: pid_t) -> Bool {
+    private static func hasRole(_ item: AXUIElement, _ role: String, pid: pid_t, preservingTimeout: Bool = false) -> Bool {
         var owner: pid_t = 0
         return AXUIElementGetPid(item, &owner) == .success && owner == pid &&
-            value(item, kAXRoleAttribute) as? String == role
+            value(item, kAXRoleAttribute, preservingTimeout: preservingTimeout) as? String == role
     }
 
     private static func title(_ title: String?, matches keys: [String]) -> Bool {
@@ -166,12 +166,12 @@ struct NativeSplitResumeStability {
     /// transition initiated by the green button or a keyboard command. This
     /// only yields our existing ownership; it never invokes a native command.
     static func fullScreenTransition(_ key: DesktopWindowKey, source: AXUIElement) -> Self? {
-        // Ordinary resizing pays for just this bounded attribute read.
-        guard value(source, "AXFullScreen") as? Bool == true,
-              hasRole(source, kAXWindowRole, pid: key.pid),
+        // The original Host binding already fixed this receiver's timeout.
+        guard value(source, "AXFullScreen", preservingTimeout: true) as? Bool == true,
+              hasRole(source, kAXWindowRole, pid: key.pid, preservingTimeout: true),
               (try? OrdinaryProcessImage.read(key.pid))?.launch == key.birth,
               NPReadAXWindowNumber(source) == key.number,
-              value(source, kAXMinimizedAttribute) as? Bool == false else { return nil }
+              value(source, kAXMinimizedAttribute, preservingTimeout: true) as? Bool == false else { return nil }
         return .init(key: key, source: source, selection: nil)
     }
 
@@ -184,8 +184,8 @@ struct NativeSplitResumeStability {
     private func ordinary(home: UInt64, scope: StageGroupScope) -> Bool {
         guard (try? OrdinaryProcessImage.read(key.pid))?.launch == key.birth,
               NPReadAXWindowNumber(source) == key.number,
-              Self.value(source, "AXFullScreen") as? Bool == false,
-              Self.value(source, kAXMinimizedAttribute) as? Bool == false,
+              Self.value(source, "AXFullScreen", preservingTimeout: true) as? Bool == false,
+              Self.value(source, kAXMinimizedAttribute, preservingTimeout: true) as? Bool == false,
               let rows = NPReadInventory() as? [[String: Any]] else { return false }
         guard Self.currentOrdinaryHome(rows, home: home, scope: scope),
               NPReadWindowSpacesIncludingHidden(key.number) as? [UInt64] == [home],
@@ -226,9 +226,9 @@ struct NativeSplitResumeStability {
                   (try? OrdinaryProcessImage.read(key.pid)) == image else { return .unavailable }
             return .closed
         }
-        guard Self.hasRole(source, kAXWindowRole, pid: key.pid), NPReadAXWindowNumber(source) == key.number,
-              Self.value(source, "AXFullScreen") as? Bool == false,
-              let minimized = Self.value(source, kAXMinimizedAttribute) as? Bool,
+        guard Self.hasRole(source, kAXWindowRole, pid: key.pid, preservingTimeout: true), NPReadAXWindowNumber(source) == key.number,
+              Self.value(source, "AXFullScreen", preservingTimeout: true) as? Bool == false,
+              let minimized = Self.value(source, kAXMinimizedAttribute, preservingTimeout: true) as? Bool,
               let rows = NPReadInventory() as? [[String: Any]], Self.currentOrdinaryHome(rows, home: home, scope: scope)
         else { return .unavailable }
         // Positive native minimization ends this split intent. The ordinary

@@ -2135,7 +2135,10 @@ import NearpaneOrdinaryWindowRuntime
             "permitted": currentAfterConfiguration])
         guard available, currentAfterConfiguration else { throw StageSwitchError.unavailable }
         do {
-            guard await prepareMinimizeObserver(in: feed, current: permitted), permitted() else { throw StageSwitchError.interrupted }
+            guard let preparedWitness = witness,
+                  prepareMinimizeObserver(in: feed, witness: preparedWitness, current: permitted), permitted()
+            else { throw StageSwitchError.interrupted }
+            defer { preparedWitness.prepareSelectionOriginals = nil }
             phase = "activate"
             witness?.preparePictures(leavingFor:group)
             defer { witness?.endPicturePreparation() }
@@ -2475,11 +2478,10 @@ import NearpaneOrdinaryWindowRuntime
 
     private func armArrivals(in feed: CurrentDesktopWindows, revision token: UInt64) async {
         guard !wallpaperPaused, let session = engine?.session, let granted, let witness else { return }
-        if session.owner.backend == .spaces {
-            let presented = granted.lifetimes.keys
-            let targets = presented.map { DesktopWindowKey(pid:$0.pid,birth:$0.birth,number:$0.number) }
+        if session.owner.backend == .spaces,
+           let targets = witness.minimizeObservationTargets(authorized: granted.lifetimes) {
             traceLifecycle("minimize-observer-arm-requested", fields: ["targetCount": targets.count,
-                "targets": targets.prefix(16).map { Self.traceKey($0) }, "targetsTruncated": targets.count > 16])
+                "targets": targets.prefix(16).map { Self.traceKey($0.key) }, "targetsTruncated": targets.count > 16])
             minimizeObserver.update(targets: targets,
                 minimized: { [weak self] key in self?.retireMinimized(key) }, changed: { [weak feed] in feed?.changed() },
                 noticeRead: { [weak self] key, event, confirmed in self?.minimizationNotice(key, event: event, confirmed: confirmed) })
@@ -2489,16 +2491,24 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
 
-    private func prepareMinimizeObserver(in feed: CurrentDesktopWindows,
-                                        current: @escaping @MainActor () -> Bool) async -> Bool {
+    private func prepareMinimizeObserver(in feed: CurrentDesktopWindows, witness: StageWindowEngineWitness,
+                                        current: @escaping @MainActor () -> Bool) -> Bool {
         guard let session = engine?.session else { return false }
         guard session.owner.backend == .spaces else { return true }
-        guard let granted, witness != nil else { return false }
-        let targets = granted.lifetimes.keys.map { DesktopWindowKey(pid: $0.pid, birth: $0.birth, number: $0.number) }
-        return await minimizeObserver.prepare(targets: targets,
-            minimized: { [weak self] key in self?.retireMinimized(key) }, changed: { [weak feed] in feed?.changed() },
-            noticeRead: { [weak self] key, event, confirmed in self?.minimizationNotice(key, event: event, confirmed: confirmed) },
-            current: current)
+        guard let granted, self.witness === witness else { return false }
+        witness.prepareSelectionOriginals = { [weak self, weak feed, weak witness, weak session] targets in
+            guard let self, let feed, let witness, let session else { return false }
+            let contextCurrent: @MainActor () -> Bool = {
+                self.engine?.session === session && self.witness === witness && self.granted == granted &&
+                    !self.releasing && !self.terminationOwnsLane && current()
+            }
+            guard contextCurrent() else { return false }
+            return await self.minimizeObserver.prepare(targets: targets,
+                minimized: { [weak self] key in self?.retireMinimized(key) }, changed: { [weak feed] in feed?.changed() },
+                noticeRead: { [weak self] key, event, confirmed in self?.minimizationNotice(key, event: event, confirmed: confirmed) },
+                current: contextCurrent)
+        }
+        return true
     }
 
     private func minimizationsChanged() {
@@ -3151,7 +3161,6 @@ import NearpaneOrdinaryWindowRuntime
             throw StageSwitchError.interrupted
         }
         try checkSelection()
-        guard await prepareMinimizeObserver(in: feed, current: current) else { throw StageSwitchError.interrupted }
         guard try granted == consent(for: held.scope, evidence: held.owner.evidence, feed: feed) else {
             throw StageSwitchError.ownership
         }
@@ -3161,6 +3170,9 @@ import NearpaneOrdinaryWindowRuntime
                 self.witness === witness && self.granted == granted &&
                 !self.releasing && !self.terminationOwnsLane && current()
         }
+        guard prepareMinimizeObserver(in: feed, witness: witness, current: preparationCurrent)
+        else { throw StageSwitchError.interrupted }
+        defer { witness.prepareSelectionOriginals = nil }
         if !continuing {
             try await refreshRetainedHeldCatalog(in: feed, engine: engine, session: session, witness: witness,
                 granted: granted, selectionToken: selectionToken, current: preparationCurrent)

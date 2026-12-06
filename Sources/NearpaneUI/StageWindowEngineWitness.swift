@@ -23,6 +23,10 @@ import NearpaneOrdinaryWindowRuntime
     private let available: @MainActor () -> Bool, restoreAvailable: @MainActor () -> Bool
     private var initialSelectionCurrent: (@MainActor () -> Bool)?
     private var initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?
+    // Installed only by an explicit selection. The first normal read consumes
+    // it after binding the originals, before its physical/closing observations.
+    // Return and recovery never depend on notification registration.
+    var prepareSelectionOriginals: (@MainActor ([IndependentStageMinimizeObserver.Target]) async -> Bool)?
     private let availabilityRejection: @MainActor (Bool) -> [String: Any]?
     // Retirement can only remove an exact, positively departed lifetime. It
     // never authorizes a replacement or adds a window to this owner.
@@ -864,13 +868,27 @@ import NearpaneOrdinaryWindowRuntime
         bindings[key]?.monitor.matchesRetainedReceiver(original) == true
     }
 
+    func minimizeObservationTargets(authorized: [NativeSpaceWindow: UUID]) -> [IndependentStageMinimizeObserver.Target]? {
+        guard !authorized.isEmpty, authorized == authorizedLifetimes else { return nil }
+        var targets = [IndependentStageMinimizeObserver.Target]()
+        for (window, lifetime) in authorized {
+            guard let binding = bindings[window], !binding.readOnly, binding.lifetime == lifetime else { return nil }
+            targets.append(.init(key: .init(pid: window.pid, birth: window.birth, number: window.number),
+                lifetime: lifetime, element: binding.monitor.notificationReceiver))
+        }
+        return targets
+    }
+
     func mayManage(_ state: StageWindowState) -> Bool {
         guard let binding = bindings[state.window] else { return false }
         return !binding.readOnly && binding.lifetime == state.lifetime &&
             authorizedLifetimes[state.window] == state.lifetime && leases[state.window] != nil
     }
 
-    func beginRelease() { selectionContinuation = nil; initialDirectory = nil; discardDirectoryBoundary(); releaseInput = NativeSelectionPermit.inputCounters() }
+    func beginRelease() {
+        selectionContinuation = nil; initialDirectory = nil; prepareSelectionOriginals = nil
+        discardDirectoryBoundary(); releaseInput = NativeSelectionPermit.inputCounters()
+    }
 
     func endedOwnership(owner returnedOwner: StageEngineOwner?, session returnedSession: ObjectIdentifier?) {
         cancelMetadataReadScopes()
@@ -2168,6 +2186,7 @@ import NearpaneOrdinaryWindowRuntime
     func cancelMetadataReadScopes() {
         selectionContinuation = nil
         initialDirectory = nil
+        prepareSelectionOriginals = nil
         discardDirectoryBoundary()
         for metadata in Array(metadataScopes.keys) { endMetadataReadScope(metadata) }
     }
@@ -2729,6 +2748,16 @@ import NearpaneOrdinaryWindowRuntime
             observedBindings[key] = binding
         }
         guard home == desktop, keys.isSubset(of:Set(observedBindings.keys)) else { throw StageSwitchError.interrupted }
+        if owner.backend == .spaces, releaseInput == nil, metadata?.purpose == .witness,
+           candidate == nil, measured == nil, transition == nil, coordinatedOpening == nil,
+           let prepare = prepareSelectionOriginals {
+            // Consume before suspending. A failure prevents this selection's
+            // first write, but cannot become a prerequisite for its rollback.
+            prepareSelectionOriginals = nil
+            step = "minimize-original-subscription"
+            guard unchanged(), let targets = minimizeObservationTargets(authorized: authorizedLifetimes),
+                  await prepare(targets), unchanged() else { throw StageSwitchError.interrupted }
+        }
         let bindingsReady = ProcessInfo.processInfo.systemUptime
         var states = [NativeSpaceWindow:StageWindowState](), focuses = [NativeSpaceWindow?]()
         let readingBindings = observedBindings
