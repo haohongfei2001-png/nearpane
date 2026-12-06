@@ -825,16 +825,47 @@ import RiftletCore
             guard let current = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
                   same(frame, current), same(before, window.frame),
                   hypot(NSEvent.mouseLocation.x - point.x, NSEvent.mouseLocation.y - point.y) <= 1 else { continue }
-            var downDelivered = false, upDelivered = false, expectedHit = false
+            let expectedWindowNumber = window.windowNumber
+            let started = ProcessInfo.processInfo.systemUptime
+            var downPostedAt: TimeInterval?, upPostedAt: TimeInterval?
+            var downReceived = false, upReceived = false, expectedHit = false
+            var deliveryFailure: String?
+            var events: [[String: Any]] = []
+            func diagnostic(_ status: String) -> String {
+                let detail: [String: Any] = [
+                    "status": status, "control": identifier, "windowNumber": expectedWindowNumber,
+                    "postedPoint": NSStringFromPoint(point), "controlFrameBeforePost": NSStringFromRect(current),
+                    "windowFrameBeforePost": NSStringFromRect(before),
+                    "mouseDownPostedMS": downPostedAt.map { ($0 - started) * 1_000 } as Any? ?? NSNull(),
+                    "mouseUpPostedMS": upPostedAt.map { ($0 - started) * 1_000 } as Any? ?? NSNull(),
+                    "elapsedMS": (ProcessInfo.processInfo.systemUptime - started) * 1_000, "events": events
+                ]
+                guard let data = try? JSONSerialization.data(withJSONObject: detail, options: [.sortedKeys]),
+                      let text = String(data: data, encoding: .utf8) else { return identifier }
+                return text
+            }
             let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
                 MainActor.assumeIsolated {
-                    if event.windowNumber == window.windowNumber {
-                        if event.type == .leftMouseDown {
-                            downDelivered = true
-                            expectedHit = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window)?
-                                .contains(window.convertPoint(toScreen: event.locationInWindow)) == true
-                        }
-                        if event.type == .leftMouseUp { upDelivered = true }
+                    let isDown = event.type == .leftMouseDown
+                    guard isDown ? !downReceived : !upReceived else { return }
+                    let received = ProcessInfo.processInfo.systemUptime
+                    let screenPoint = event.window?.convertPoint(toScreen: event.locationInWindow)
+                    let liveFrame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window)
+                    let sameWindow = event.windowNumber == expectedWindowNumber
+                    events.append([
+                        "type": isDown ? "mouseDown" : "mouseUp", "windowNumber": event.windowNumber,
+                        "eventPoint": screenPoint.map(NSStringFromPoint) as Any? ?? NSNull(),
+                        "locationInWindow": NSStringFromPoint(event.locationInWindow),
+                        "controlFrame": liveFrame.map(NSStringFromRect) as Any? ?? NSNull(),
+                        "receivedMS": (received - started) * 1_000,
+                        "deliveryMS": (isDown ? downPostedAt : upPostedAt).map { (received - $0) * 1_000 } as Any? ?? NSNull()
+                    ])
+                    if !sameWindow { deliveryFailure = "Physical mouse-\(isDown ? "down" : "up") reached a different window" }
+                    if isDown {
+                        downReceived = true
+                        expectedHit = sameWindow && screenPoint.map { liveFrame?.contains($0) == true } == true
+                    } else {
+                        upReceived = true
                     }
                 }
                 return event
@@ -843,20 +874,34 @@ import RiftletCore
                 let quartz = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
                 guard let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: quartz,
                                           mouseButton: .left) else { throw Failure("No mouse event") }
+                if type == .leftMouseDown { downPostedAt = ProcessInfo.processInfo.systemUptime }
+                else { upPostedAt = ProcessInfo.processInfo.systemUptime }
                 event.post(tap: .cghidEventTap)
             }
-            var released = false
+            var released = false, succeeded = false
             defer {
+                print("Native physical click " + diagnostic(succeeded ? "PASS" : "FAIL"))
                 if !released { try? post(.leftMouseUp) }
                 if let monitor { NSEvent.removeMonitor(monitor) }
             }
             try post(.leftMouseDown)
-            try await Task.sleep(for: .milliseconds(30))
-            guard downDelivered && expectedHit else { throw Failure("Physical mouse-down missed " + identifier) }
+            // CGEvent.post queues input; a 30ms timer does not prove AppKit has
+            // dispatched it. Wait for this one event within the existing budget,
+            // never repeat a click or accept an actual wrong-window/geometry hit.
+            while !downReceived && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            guard downReceived else { throw Failure("Physical mouse-down was not delivered: " + diagnostic("FAIL")) }
+            if let deliveryFailure { throw Failure(deliveryFailure + ": " + diagnostic("FAIL")) }
+            guard expectedHit else { throw Failure("Physical mouse-down missed: " + diagnostic("FAIL")) }
             try post(.leftMouseUp); released = true
             try await afterMouseUp?()
-            try await Task.sleep(for: .milliseconds(130))
-            guard upDelivered else { throw Failure("Physical mouse-up missed " + identifier) }
+            while !upReceived && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            guard upReceived else { throw Failure("Physical mouse-up was not delivered: " + diagnostic("FAIL")) }
+            if let deliveryFailure { throw Failure(deliveryFailure + ": " + diagnostic("FAIL")) }
+            succeeded = true
             return
         }
         throw Failure("The visible control did not stabilize: " + identifier)

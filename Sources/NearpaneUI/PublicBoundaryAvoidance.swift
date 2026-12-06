@@ -432,7 +432,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         do {
             if recoverFirst || !allowAvoidance || reservation != lastReservation {
                 let generation = desktopGate.generation
-                try restore(windows: windows, visibleAreas: visibleAreas)
+                try restore(windows: windows, visibleAreas: visibleAreas,
+                            preserving: !recoverFirst && allowAvoidance ? reservation : nil)
                 guard generation == desktopGate.generation else {
                     recoverFirst = true
                     return report(desktopPauseMessage())
@@ -716,7 +717,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         return true
     }
 
-    private func restore(windows: [Window], visibleAreas: [SurfaceRect]) throws {
+    private func restore(windows: [Window], visibleAreas: [SurfaceRect],
+                         preserving reservation: PublicBoundaryReservation? = nil) throws {
         awaitingAdjustmentConfirmation.removeAll()
         appliedGeometry.reset()
         recoveryReasons.removeAll()
@@ -762,6 +764,15 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 continue
             }
             userGeometry.remove(key)
+            // A Dock/work-area change need not undo and immediately reapply an
+            // identical boundary correction. Keep that visible window and its
+            // original recovery record in place. Explicit disable, normal Quit
+            // and first recovery never use this reservation-preserving path.
+            if let reservation, matches[key]?.onScreen == true, record.pendingFrames.isEmpty,
+               let desired = try? (PublicBoundaryPolicy.correction(record.original, reservation: reservation,
+                    minimum: minimum(element)) ?? record.original), PublicBoundaryPolicy.close(current, desired) {
+                continue
+            }
             do {
                 try verifyProcess(record.pid, launch: record.launch, bundle: record.bundle)
                 if windowLeases[key] == nil {

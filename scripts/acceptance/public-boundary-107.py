@@ -146,6 +146,24 @@ def observed_frames(observation, expected, *, minimized_index=None):
     return result
 
 
+def preserved_sibling_geometry(before, after, command):
+    expected = {row["windowID"]: rectangle(row["frameAppKit"]) for row in before["windows"][1:]}
+    samples = []
+    for event in after["events"]:
+        if event["command"] != command:
+            continue
+        for row in event["windows"]:
+            if row["windowID"] not in expected:
+                continue
+            samples.append({"windowID": row["windowID"], "kind": event["kind"],
+                            "uptime": event["uptime"], "frameAppKit": row["frameAppKit"]})
+            require(row["minimized"] is False and row["nativeFullscreen"] is False
+                    and near(row["frameAppKit"], expected[row["windowID"]]),
+                    "Minimizing one window changed a sibling's already-correct visible geometry")
+    require(samples, "No actual sibling geometry events were observed during miniaturization")
+    return {"expectedAppKitFrames": expected, "samples": samples}
+
+
 class Runner:
     def __init__(self, args):
         self.args = args
@@ -336,7 +354,7 @@ class Runner:
             value = json.loads(self.target_manifest.read_text())
             if value.get("nonce") == self.nonce and value.get("command") == identifier:
                 self.record("target-command-" + action, value)
-                return
+                return value
             time.sleep(.1)
         raise Blocked("Owned target did not accept its standard command: " + action)
 
@@ -552,12 +570,36 @@ class Runner:
             self.receipt["cleanup"]["ownedHostChildReaped"] = True
 
     def minimized_quit(self):
-        self.target_action("minimize-first")
+        before = json.loads(self.target_manifest.read_text())
+        command = self.target_action("minimize-first")["command"]
         deadline = time.monotonic() + 8
         failures = []
+        managed = journal_records(self.managed_journal, self.target_identity, set(self.original))
         while time.monotonic() < deadline:
             try:
-                observed_frames(self.observe(), self.applied, minimized_index=0)
+                observation = self.observe()
+                first = observation["windows"][0]
+                minimized = first["windowID"]
+                require(minimized in self.original, "The minimized window is outside the owned original set")
+                expected = dict(self.applied)
+                already_restored = near(first["axFrame"], self.original[minimized])
+                if already_restored:
+                    expected[minimized] = self.original[minimized]
+                observed_frames(observation, expected, minimized_index=0)
+                records = journal_records(self.journal(), self.target_identity, set(self.original))
+                expected_records = {key: value for key, value in managed.items()
+                                    if not already_restored or key != minimized}
+                # A real Dock work-area change may legitimately restore a
+                # minimized window before Quit. Accept that only with the actual
+                # original AX frame and its completed journal retirement. A
+                # still-adjusted window must retain its exact original record.
+                require(records == expected_records,
+                        "The minimized window's actual restore frame and production recovery obligation disagree")
+                self.receipt["minimizedRecoveryBeforeQuit"] = {
+                    "state": "alreadyRestored" if already_restored else "awaitingNormalQuit",
+                    "windowID": minimized, "axFrame": first["axFrame"],
+                    "appKitMinimized": first["appKitMinimized"], "axMinimized": first["axMinimized"],
+                    "journalRetainsWindow": minimized in records}
                 break
             except RuntimeError as error:
                 failures.append(str(error))
@@ -570,8 +612,10 @@ class Runner:
                 "lastError": failures[-1] if failures else "No observation was obtained"}
             raise RuntimeError("The owned minimized window could not be verified: " +
                                self.receipt["minimizedObservationFailure"]["lastError"])
-        require(self.journal() == self.managed_journal, "Minimizing the window lost its recovery obligation")
-        self.passed("real-minimized-window-remains-in-the-production-journal")
+        sibling = preserved_sibling_geometry(before, json.loads(self.target_manifest.read_text()), command)
+        self.record("minimize-sibling-geometry", sibling)
+        self.passed("minimizing-one-window-keeps-the-other-correct-window-still")
+        self.passed("real-minimized-window-has-original-geometry-or-an-intact-recovery-obligation")
         self.normal_quit("single-normal-quit")
         require(self.journal()["windows"] == [], "Host exited with remaining production recovery records")
         self.target_action("deminimize-first")

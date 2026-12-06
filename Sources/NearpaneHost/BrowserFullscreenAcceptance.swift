@@ -215,15 +215,51 @@ import NearpaneUI
                 }
                 request["viewMenuTitles"] = items.compactMap { attribute($0, kAXTitleAttribute) as? String }
                 let matches = items.filter { attribute($0, kAXTitleAttribute) as? String == expectedTitle }
-                guard matches.count <= 1 else { throw Failure("The native View menu exposes duplicate fullscreen commands") }
-                if let item = matches.first, attribute(item, kAXEnabledAttribute) as? Bool == true,
-                   actionNames(item).contains(kAXPressAction) {
-                    selected = item
+                var unique: [AXUIElement] = []
+                for item in matches where !unique.contains(where: { CFEqual($0, item) }) { unique.append(item) }
+                request["duplicateElementReferences"] = matches.count - unique.count
+                let candidates = unique.map { item -> (element: AXUIElement, evidence: [String: Any], available: Bool, standardShortcut: Bool) in
+                    let actions = actionNames(item)
+                    let enabled = attribute(item, kAXEnabledAttribute) as? Bool
+                    let hidden = attribute(item, "AXHidden") as? Bool
+                    let visible = attribute(item, "AXVisible") as? Bool
+                    let key = attribute(item, kAXMenuItemCmdCharAttribute) as? String
+                    let modifiers = (attribute(item, kAXMenuItemCmdModifiersAttribute) as? NSNumber)?.intValue
+                    var row: [String: Any] = ["title": expectedTitle, "actions": actions]
+                    row["role"] = attribute(item, kAXRoleAttribute) as? String
+                    row["enabled"] = enabled; row["hidden"] = hidden; row["visible"] = visible
+                    row["commandCharacter"] = key; row["commandModifiers"] = modifiers
+                    row["commandVirtualKey"] = attribute(item, kAXMenuItemCmdVirtualKeyAttribute) as? NSNumber
+                    row["commandGlyph"] = attribute(item, kAXMenuItemCmdGlyphAttribute) as? NSNumber
+                    if let rect = frame(item) { row["frame"] = NSStringFromRect(rect) }
+                    if let rawParent = attribute(item, kAXParentAttribute), CFGetTypeID(rawParent) == AXUIElementGetTypeID() {
+                        let parent = rawParent as! AXUIElement
+                        row["parentRole"] = attribute(parent, kAXRoleAttribute) as? String
+                        row["parentTitle"] = attribute(parent, kAXTitleAttribute) as? String
+                    }
+                    // AX menu modifiers encode Control as bit 2; Command is
+                    // implicit unless bit 3 (NoCommand) is present. Exact 4 is
+                    // the browser's Control+Command+F native fullscreen command,
+                    // distinct from another same-titled system/alternate item.
+                    return (item, row, enabled == true && hidden != true && visible != false && actions.contains(kAXPressAction),
+                            key?.lowercased() == "f" && modifiers == 4)
+                }
+                request["fullscreenCandidates"] = candidates.map { $0.evidence }
+                let available = candidates.filter { $0.available }
+                let nativeShortcut = available.filter { $0.standardShortcut }
+                if nativeShortcut.count == 1 {
+                    selected = nativeShortcut[0].element
+                    request["selectionReason"] = "Unique available native Control+Command+F command"
+                    break
+                }
+                if available.count == 1 {
+                    selected = available[0].element
+                    request["selectionReason"] = "Only available fullscreen command after AX identity and visibility filtering"
                     break
                 }
                 try await Task.sleep(for: .milliseconds(100))
             }
-            guard let selected else { throw Failure("The running browser did not expose an enabled " + expectedTitle + " menu command") }
+            guard let selected else { throw Failure("The running browser did not expose a unique available native " + expectedTitle + " menu command") }
             request["observedMenuTitle"] = attribute(selected, kAXTitleAttribute) as? String
             request["observedActions"] = actionNames(selected)
             if let rect = frame(selected) { request["menuItemFrame"] = NSStringFromRect(rect) }
