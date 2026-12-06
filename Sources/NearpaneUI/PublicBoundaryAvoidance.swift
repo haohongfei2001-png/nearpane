@@ -19,7 +19,9 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private let directory: URL
     @ObservationIgnored private let worker: any PublicBoundaryWorking
-    @ObservationIgnored private var preferenceIssue: String?
+    private var preferenceIssue: String?
+    private var preferenceSaveIssue: String?
+    public var settingsIssue: String? { preferenceSaveIssue ?? preferenceIssue }
     @ObservationIgnored private var finishing = false
     @ObservationIgnored private var finishCompleted = false
     @ObservationIgnored private var preferenceRevision: UInt64 = 0
@@ -86,13 +88,17 @@ public final class PublicBoundaryAvoidance {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
             try JSONEncoder().encode(Preferences(enabled: value)).write(to: directory.appendingPathComponent("preferences.json"), options: .atomic)
-            enabled = value; preferenceIssue = nil
+            enabled = value; preferenceIssue = nil; preferenceSaveIssue = nil
             // This is the only operation that resumes avoidance after an
             // interrupted quit. A background retry must not change a preference.
             preferenceRevision += 1
             recoveringAfterQuit = false
             Task { await refresh() }
-        } catch { status = "无法保存避让设置，当前设置未更改。" }
+        } catch {
+            let issue = "无法保存避让设置，当前设置未更改。"
+            preferenceSaveIssue = issue
+            status = issue
+        }
     }
 
     public func requestPermission() {

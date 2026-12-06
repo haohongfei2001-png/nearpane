@@ -10,12 +10,12 @@ struct TrayBehaviorSettings: View {
     var body: some View {
         Form {
             Section("截图") {
-                Picker("默认截图方式", selection: Binding(get: { module.defaultCapture }, set: module.setDefaultCapture)) {
+                Picker("默认截图方式", selection: Binding(get: { module.defaultCapture }, set: { module.setDefaultCapture($0) })) {
                     Text("窗口").tag(TrayCapture.window)
                     Text("区域").tag(TrayCapture.region)
                     Text("全屏").tag(TrayCapture.fullScreen)
                 }.accessibilityIdentifier("settings-tray-mode")
-                Picker("自动收起", selection: Binding(get: { module.screenshotDisplaySeconds }, set: module.setScreenshotDisplaySeconds)) {
+                Picker("自动收起", selection: Binding(get: { module.screenshotDisplaySeconds }, set: { module.setScreenshotDisplaySeconds($0) })) {
                     ForEach([30.0, 60, 120, 300, 600, 1800], id: \.self) { seconds in
                         Text(seconds < 60 ? "30 秒后" : "\(Int(seconds / 60)) 分钟后").tag(Optional(seconds))
                     }
@@ -44,6 +44,10 @@ struct TrayBehaviorSettings: View {
                     }
                     if !module.active {
                         Text("启用截图板后可连接文件夹。").font(.caption).foregroundStyle(.secondary)
+                    } else if !module.connected {
+                        Button(module.connecting ? "正在连接…" : "重新连接") { Task { await module.connect() } }
+                            .disabled(module.connecting)
+                            .accessibilityIdentifier("settings-tray-reconnect")
                     }
                 }
                 if let issue = module.issue, issue != module.preferencesIssue {
@@ -77,7 +81,7 @@ struct FileBehaviorSettings: View {
     var body: some View {
         Form {
             Section("文件板") {
-                Picker("自动收起", selection: Binding(get: { module.fileDisplaySeconds }, set: module.setFileDisplaySeconds)) {
+                Picker("自动收起", selection: Binding(get: { module.fileDisplaySeconds }, set: { module.setFileDisplaySeconds($0) })) {
                     ForEach([60.0, 300, 600, 1800], id: \.self) { seconds in
                         Text("\(Int(seconds / 60)) 分钟后").tag(Optional(seconds))
                     }

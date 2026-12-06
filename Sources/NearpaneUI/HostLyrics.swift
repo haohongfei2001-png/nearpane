@@ -320,6 +320,8 @@ struct HostLyricsSettings: View {
             }
         }
         .formStyle(.grouped)
+        .toggleStyle(.switch)
+        .controlSize(.small)
         .scrollContentBackground(.hidden)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nearpane-lyrics-settings")

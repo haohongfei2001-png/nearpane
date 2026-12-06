@@ -46,6 +46,16 @@ struct MainWindowPermissions: View {
             #endif
         }.formStyle(.grouped).controlSize(.small)
         .refreshWindowPermissions()
+        .task { await refreshBrowserAccess() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await refreshBrowserAccess() }
+        }
+    }
+
+    private func refreshBrowserAccess() async {
+        #if canImport(NearpaneTray)
+        if screenshotInstalled { _ = await domains?.tray.refreshAttachmentAccess() }
+        #endif
     }
 
     private var screenshotInstalled: Bool {

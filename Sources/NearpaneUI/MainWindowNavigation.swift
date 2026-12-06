@@ -1,6 +1,9 @@
 import Foundation
 import NearpaneCore
 import Observation
+#if canImport(NearpaneTray)
+import NearpaneTray
+#endif
 
 enum MainWindowSection: String, CaseIterable, Identifiable {
     case modules, library, settings
@@ -92,6 +95,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
     private var destination = Destination(page: .modules)
     private var history: [Destination] = []
+    #if canImport(NearpaneTray)
+    let screenshotArchive = ScreenshotArchiveNavigationState()
+    let fileArchive = FileArchiveNavigationState()
+    #endif
     private var lastLibrary = Destination(page: PublicReleasePreset.isActive ? .screenshotArchive : .voiceArchive)
     private var lastSettings = Destination(page: .general)
 

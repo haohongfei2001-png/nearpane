@@ -342,13 +342,13 @@ public struct SettingsView: View {
             #endif
         case .screenshotArchive:
             #if canImport(NearpaneTray)
-            if let domains { ScreenshotArchiveView(module: domains.tray, openSettings: { navigation.showModule(BuiltinCatalog.screenshots) }).padding(.horizontal, 28).padding(.bottom, 12) }
+            if let domains { ScreenshotArchiveView(module: domains.tray, openSettings: { navigation.showModule(BuiltinCatalog.screenshots) }, navigation: navigation.screenshotArchive).padding(.horizontal, 28).padding(.bottom, 12) }
             #else
             EmptyView()
             #endif
         case .fileArchive:
             #if canImport(NearpaneTray)
-            if let domains { FileArchiveView(module: domains.fileTray).padding(.horizontal, 28).padding(.bottom, 12) }
+            if let domains { FileArchiveView(module: domains.fileTray, navigation: navigation.fileArchive).padding(.horizontal, 28).padding(.bottom, 12) }
             #else
             EmptyView()
             #endif

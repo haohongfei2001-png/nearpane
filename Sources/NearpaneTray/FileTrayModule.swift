@@ -182,14 +182,26 @@ public struct FileTraySurface: View {
     }
 }
 
+/// A lightweight main-window search draft, independent of file-board activity.
+@MainActor @Observable public final class FileArchiveNavigationState {
+    public var query = ""
+    public init() {}
+}
+
 public struct FileArchiveView: View {
     let module: FileTrayModule
-    @FileBoardState private var query = ""
-    public init(module: FileTrayModule) { self.module = module }
+    private let navigation: FileArchiveNavigationState?
+    @FileBoardState private var localNavigation = FileArchiveNavigationState()
+    public init(module: FileTrayModule, navigation: FileArchiveNavigationState? = nil) {
+        self.module = module
+        self.navigation = navigation
+    }
     public var body: some View {
+        @Bindable var state = navigation ?? localNavigation
         VStack(alignment: .leading, spacing: 12) {
-            TextField("搜索文件", text: $query).textFieldStyle(.roundedBorder)
-            List(module.archivedFiles.filter { query.isEmpty || $0.url.lastPathComponent.localizedCaseInsensitiveContains(query) }) { file in
+            TextField("搜索文件", text: $state.query).textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("file-archive-search")
+            List(module.archivedFiles.filter { state.query.isEmpty || $0.url.lastPathComponent.localizedCaseInsensitiveContains(state.query) }) { file in
                 HStack {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
                         .resizable().scaledToFit().frame(width: 24, height: 24)

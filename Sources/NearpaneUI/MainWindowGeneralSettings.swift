@@ -8,7 +8,6 @@ private typealias ViewState<Value> = State<Value>
 
 struct MainWindowGeneralSettings: View {
     let host: HostSession
-    var boundary: PublicBoundaryAvoidance? = nil
     let menuVisibilityChanged: (Bool) -> Void
     @ViewState private var loginStatus = SMAppService.mainApp.status
     @ViewState private var loginChanging = false
@@ -17,7 +16,7 @@ struct MainWindowGeneralSettings: View {
     var body: some View {
         Form {
             Section("启动") {
-                Toggle("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: updateLogin))
+                Toggle("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
                     .disabled(loginChanging || loginStatus == .notFound)
                     .accessibilityIdentifier("settings-login-item")
                 if loginStatus == .requiresApproval {
@@ -69,8 +68,12 @@ struct PublicBoundarySettings: View {
     var body: some View {
         Section("窗口") {
             if showsBehaviorToggle {
-                Toggle("让其他窗口避开侧栏", isOn: Binding(get: { boundary.enabled }, set: boundary.setEnabled))
+                Toggle("让其他窗口避开侧栏", isOn: Binding(get: { boundary.enabled }, set: { boundary.setEnabled($0) }))
                     .accessibilityIdentifier("settings-public-boundary-enabled")
+            }
+            if let issue = boundary.settingsIssue {
+                Text(issue).font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("settings-public-boundary-save-issue")
             }
             if boundary.enabled && boundary.needsPermission {
                 HStack {

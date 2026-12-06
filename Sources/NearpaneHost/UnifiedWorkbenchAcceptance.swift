@@ -110,7 +110,7 @@ enum UnifiedWorkbenchAcceptance {
                             expected: { navigation.selectedPageIdentifier == "tray" },
                             fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
             try await picture("04-screenshot-module")
-            try await input("main-back-to-modules", name: "module-detail-return",
+            try await input("main-go-back", name: "module-detail-return",
                             expected: { navigation.selectedPageIdentifier == "modules" }, fallback: navigation.showModules)
 
             try await input("main-nav-library", name: "library-navigation",

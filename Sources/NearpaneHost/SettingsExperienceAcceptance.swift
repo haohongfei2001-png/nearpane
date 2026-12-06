@@ -121,6 +121,18 @@ enum SettingsExperienceAcceptance {
 
             navigation.showScreenshotArchive()
             try await picture("10-screenshot-library")
+            let archiveRows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+            let sample = archiveRows.first { ($0["identifier"] as? String)?.hasPrefix("archive-capture-") == true }
+            let sampleID = sample?["identifier"] as? String
+            let sampleTitle = (sample?["label"] as? String)?.components(separatedBy: "，").first
+            if let sampleID {
+                try await input(sampleID, "select-screenshot-before-settings", expected: {
+                    UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("screenshot-library-copy", in: window)
+                })
+                try await picture("10-selected-screenshot")
+            } else {
+                check("screenshot-fixture-visible", false, "The generated archive fixture did not expose a selectable screenshot.")
+            }
             try await input("archive-tray-settings", "archive-to-settings", expected: {
                 navigation.selectedPageIdentifier == "tray" && navigation.selectedSectionIdentifier == "settings"
             }, fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
@@ -131,6 +143,12 @@ enum SettingsExperienceAcceptance {
             try await input("main-go-back", "settings-return-to-archive", expected: {
                 navigation.selectedPageIdentifier == "screenshotArchive"
             }, fallback: navigation.showScreenshotArchive)
+            try await picture("11-returned-screenshot")
+            visible("screenshot-library-copy", "archive-selection-survives-settings")
+            let returnedRows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+            check("same-screenshot-after-return", sampleTitle?.hasPrefix("截图 ") == true
+                  && returnedRows.contains { ($0["label"] as? String) == sampleTitle },
+                  "The selected screenshot's visible sequence label survives archive session teardown and recreation.")
 
             navigation.showModule(BuiltinCatalog.files)
             try await picture("12-file-settings-light")
