@@ -170,6 +170,7 @@ public final class PublicBoundaryAvoidance {
             refreshRequested = false
             do {
                 let screens = SystemScreens.geometry()
+                // Keep one reservation per docked display; the worker applies each to windows on that screen.
                 let reservations = try PublicBoundaryPolicy.reservations(configuration: host.configuration, screens: screens)
                 observedReservations = reservations
                 let trusted = AXIsProcessTrusted(), applications = processes()
