@@ -21,9 +21,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   host:
-    # The 0.0.x experience releases include only music and screenshots/files. Their dedicated
-    # native workflows cover the changed Host surfaces; notes remain unreleased.
-    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' }}
+    # Beta convergence runs the complete source suite and all six live modules
+    # in its Release R4 lane. Keep this dedicated Notes workflow available by
+    # dispatch without rebuilding the same suite for unrelated R4 changes.
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'pro/independent-stage-engine-20261126' && github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
