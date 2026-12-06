@@ -123,8 +123,8 @@ struct PublicBoundaryPolicyTests {
             visibleFrame: .init(x: 1440, y: 30, width: 1920, height: 1020))
         var configuration = HostConfiguration()
         configuration.preferredDisplayID = "primary"
-        var primarySettings = DisplaySettings(); primarySettings.edge = .left
-        var secondarySettings = DisplaySettings(); secondarySettings.edge = .right; secondarySettings.placement = .docked
+        var primarySettings = DisplaySettings(); primarySettings.edge = .right
+        var secondarySettings = DisplaySettings(); secondarySettings.edge = .left; secondarySettings.placement = .docked
         configuration.displays["primary"] = primarySettings
         configuration.displays["secondary"] = secondarySettings
 
@@ -139,6 +139,12 @@ struct PublicBoundaryPolicyTests {
         let secondaryCorrection = try #require(PublicBoundaryPolicy.correction(secondaryReservation.usable, reservations: reservations))
         #expect(primaryCorrection == primaryReservation.ordinary)
         #expect(secondaryCorrection == secondaryReservation.ordinary)
+
+        // A single window spanning the two inward-facing reserved strips must
+        // be moved fully into a usable area, not left overlapping the second display.
+        let crossing = SurfaceRect(x: 1200, y: 100, width: 600, height: 500)
+        let crossingCorrection = try #require(PublicBoundaryPolicy.correction(crossing, reservations: reservations))
+        #expect(crossingCorrection.x >= secondaryReservation.ordinary.x)
 
         configuration.displays["secondary"]?.placement = .floating
         let floating = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary])
