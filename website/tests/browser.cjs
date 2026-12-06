@@ -93,7 +93,12 @@ async function assertRelease(page, expected) {
         src: row.querySelector('.space-visual img')?.getAttribute('src'),
         loaded: Boolean(row.querySelector('.space-visual img')?.complete && row.querySelector('.space-visual img')?.naturalWidth > 0),
         selected: row.classList.contains('is-selected'),
-        pressed: row.getAttribute('aria-pressed')
+        pressed: row.getAttribute('aria-pressed'),
+        objectFit: getComputedStyle(row.querySelector('.space-visual img')).objectFit,
+        imageWidth: row.querySelector('.space-visual img').getBoundingClientRect().width,
+        imageHeight: row.querySelector('.space-visual img').getBoundingClientRect().height,
+        rowWidth: row.getBoundingClientRect().width,
+        rowHeight: row.getBoundingClientRect().height
       })));
       assert.equal(heroSpaces.length, 4, 'The approved R2 hero must retain all four real workspace preview assets');
       assert.deepEqual(heroSpaces.map(row => row.src), [
@@ -103,7 +108,27 @@ async function assertRelease(page, expected) {
         'assets/spaces/space-build.webp'
       ]);
       assert(heroSpaces.every(row => row.loaded), 'Every R2 workspace preview asset must load successfully');
+      assert(heroSpaces.every(row => row.objectFit === 'cover' && Math.abs(row.imageWidth - row.rowWidth) < 1 && Math.abs(row.imageHeight - row.rowHeight) < 1),
+        'Each original R2 preview crop must fill its row; no nested padding or contain-shrinking');
       assert.equal(heroSpaces.filter(row => row.selected).length, 1, 'Exactly one original R2 workspace must be selected');
+      const brand = await page.evaluate(() => {
+        const headerLogo = document.querySelector('.header .wordmark img');
+        const footerLogo = document.querySelector('.closing-logo img');
+        return {
+          headerSrc: headerLogo?.getAttribute('src') || null,
+          headerLoaded: Boolean(headerLogo?.complete && headerLogo?.naturalWidth > 0),
+          headerText: document.querySelector('.header .wordmark')?.textContent?.trim() || '',
+          footerSrc: footerLogo?.getAttribute('src') || null,
+          footerAlt: footerLogo?.getAttribute('alt') || null,
+          headerWidth: document.querySelector('.header-inner')?.getBoundingClientRect().width || 0
+        };
+      });
+      assert.equal(brand.headerSrc, 'assets/brand/nearpane-logo.png', 'Homepage header must use the current approved blue image-based brand');
+      assert(brand.headerLoaded, 'Approved homepage brand image must load');
+      assert.equal(brand.headerText, '', 'Do not restore the superseded black/orange text wordmark');
+      assert.equal(brand.footerSrc, 'assets/brand/nearpane-logo.png', 'Homepage closing mark must use the same approved brand asset');
+      assert.equal(brand.footerAlt, 'Nearpane');
+      assert(brand.headerWidth <= 1250.5, 'R2 header content width must remain aligned to the original 1250px container');
       assert.equal(await page.$eval('.hero-machine .mac-surface', el => getComputedStyle(el).display !== 'none'), true,
         'The original live HTML/CSS hero composition must be rendered; no screenshot overlay substitution');
       assert.equal(await page.$('.hero-panel-image'), null, 'Do not replace the original R2 hero with a flattened screenshot');
@@ -123,7 +148,9 @@ async function assertRelease(page, expected) {
       assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
       assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
       const heroCaption = await page.$eval('.hero-media-bottom span', node => node.textContent);
-      assert.match(heroCaption, /用手势感受切换/);
+      assert.match(heroCaption, /设计制作的演示画面/);
+      assert.match(heroCaption, /空间与语音尚未公开/);
+      assert.doesNotMatch(heroCaption, /用手势感受切换/);
       assert.match(await page.$eval('#spaces', el => el.innerText), /Spaces 模块正在开发中/, 'The full Spaces section must state that the module is still in development');
       assert.equal(await page.$eval('.hero-media-bottom a', node => node.getAttribute('href')), '#spaces');
       await page.$eval('#music', el => el.scrollIntoView());
