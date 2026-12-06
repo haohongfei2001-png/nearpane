@@ -2285,6 +2285,14 @@ import NearpaneOrdinaryWindowRuntime
                 guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
                 return sample
             }
+            catch is CurrentDesktopWindows.ObserverDirectoryUnavailable {
+                // A superseded observer cleared its old directory while this
+                // new read was draining it. No physical witness has started.
+                // Keep only the unchanged idle owner, never the old sample or
+                // a write permit; the existing observer will publish afresh.
+                guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+                return nil
+            }
             catch let pending as StageWindowEngineWitness.IdleCatalogUnavailable {
                 guard !Task.isCancelled, current(), retains(pending.snapshot) else { throw pending }
                 guard attempt == 0, let readDirectory else { return nil }

@@ -1243,6 +1243,11 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             metadataReservation?.ready == false && admittedObserver != nil
     }
 
+    /// An older navigation epoch's observer drained without publishing. The
+    /// new read has no directory or window proof yet; an unchanged idle owner
+    /// can wait for the next ordinary publication instead of returning windows.
+    struct ObserverDirectoryUnavailable: Error {}
+
     /// Close ordinary admission first. Every already-admitted producer and the
     /// exact observer publication turn finish normally before foreground reads.
     func acquireMetadataReadScope(_ scope: StageMetadataReadScope, current: @MainActor () -> Bool) async throws {
@@ -1256,7 +1261,9 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             directoryBoundary = closing
         } else { directoryBoundary = nil }
         discardForegroundDisplay()
-        let expected = epoch, started = ProcessInfo.processInfo.systemUptime
+        let expected = epoch, navigationEpoch = navigation.ownershipEpoch
+        let started = ProcessInfo.processInfo.systemUptime
+        var drainingObserver: ObserverReadReceipt?
         func valid() -> Bool {
             !Task.isCancelled && expected == epoch && events != nil && observationRequested && current()
         }
@@ -1266,6 +1273,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 await waitForMetadataChange("acquire")
             }
             guard valid() else { throw StageSwitchError.interrupted }
+            drainingObserver = pending?.publication
             metadataReservation = .init(scope: scope, epoch: expected, started: started)
             IndependentStageTrace.record("metadata-scope-reserved", ["scope": scope.id.uuidString,
                 "purpose": scope.purpose.rawValue, "epoch": expected.uuidString,
@@ -1282,7 +1290,17 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 "pendingProducer": pending != nil, "pendingPublisher": admittedObserver != nil,
                 "durationMS": (ProcessInfo.processInfo.systemUptime - started) * 1000])
         } catch {
+            let supersededDirectory: Bool
+            if (error as? StageSwitchError) == .interrupted, !Task.isCancelled,
+               scope.purpose == .witness, expected == epoch, navigationEpoch == navigation.ownershipEpoch,
+               events != nil, observationRequested, sessionAvailable(), managementSnapshot == nil,
+               metadataReservation?.scope == scope, metadataReservation?.ready == false,
+               let drainingObserver, drainingObserver.navigationEpoch != navigationEpoch,
+               case .superseded = drainingObserver.disposition {
+                supersededDirectory = true
+            } else { supersededDirectory = false }
             endMetadataReadScope(scope)
+            if supersededDirectory { throw ObserverDirectoryUnavailable() }
             throw error
         }
     }

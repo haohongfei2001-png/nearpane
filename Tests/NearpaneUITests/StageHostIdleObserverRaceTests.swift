@@ -188,6 +188,82 @@ import Testing
 }
 
 @MainActor struct StageHostIdleObserverRaceTests {
+    @Test(.timeLimit(.minutes(1)), arguments: ["returning", "inputChanged", "epochChanged", "badDirectory", "writer"])
+    func resumingOrdinaryObservationDoesNotTurnItsOldObserverIntoAnOriginalWindowFailure(_ change: String) async throws {
+        let race = IdleObserverRace()
+        let metadata = StageMetadataReadScope(purpose: change == "writer" ? .hide : .witness)
+        defer { race.feed.endMetadataReadScope(metadata); race.close() }
+        try await race.start()
+        let before = try #require(race.feed.managementSnapshot)
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: race.fixture.display)), nativeSpace: race.fixture.space)
+        let key = NativeSpaceWindow(pid: 614, birth: 3400, number: 17)
+        let expected = StageWindowSample(scope: scope, generation: UUID(), sequence: 70,
+            workArea: race.fixture.rect,
+            windows: [key: .init(window: key, lifetime: UUID(), frame: race.fixture.rect, visibility: .visible)],
+            focus: nil, nativeID: 4)
+        // Like Show Desktop, observation stays active while dispatch is off.
+        // Its native producer is still pending when ordinary dispatch resumes.
+        if change != "badDirectory" { race.navigation.setDispatchAvailable(false) }
+        race.feed.changed()
+        let old = try await race.nextRequest(after: before.revision)
+        if change != "badDirectory" { race.navigation.setDispatchAvailable(true) }
+        let navigationEpoch = race.navigation.ownershipEpoch, owner = race.owner
+        var inputCurrent = true, physicalReads = 0, directoryRetries = 0
+        let confirmation = Task {
+            try await StageWindowEngineHost.readIdleGroup(scope: scope, current: {
+                inputCurrent && race.owner == owner && race.navigation.ownershipEpoch == navigationEpoch
+            }, retains: { _ in false }, readDirectory: {
+                directoryRetries += 1
+                return nil
+            }, read: {
+                try await race.feed.acquireMetadataReadScope(metadata, current: {
+                    race.feed.managementSnapshot != nil
+                })
+                physicalReads += 1
+                return expected
+            })
+        }
+        defer { confirmation.cancel() }
+        try await race.until { race.metadataWaits.contains("drain") }
+        #expect(race.feed.hasMetadataReadReservation(metadata) && !race.feed.hasMetadataReadScope(metadata))
+        if change == "inputChanged" { inputCurrent = false }
+        if change == "epochChanged" { race.navigation.setDispatchAvailable(false) }
+        race.deliver(old, change == "badDirectory" ? nil : race.sample(old))
+        var result: StageWindowSample?, failure: StageSwitchError?, rejected = false
+        do { result = try await confirmation.value }
+        catch { rejected = true; failure = error as? StageSwitchError }
+        #expect(result == nil && physicalReads == 0 && directoryRetries == 0)
+        #expect(!race.feed.hasMetadataReadReservation(metadata) && race.feed.managementSnapshot == nil)
+        #expect(rejected == (change != "returning") && failure == (change == "returning" ? nil : .interrupted))
+        if change == "returning" {
+            // No immediate retry or old sample is used. The existing observer
+            // supplies the next genuine directory before a new full read.
+            let next = try await race.nextRequest(after: old.revision), fresh = race.sample(next)
+            race.deliver(next, fresh)
+            try await race.until { race.published.contains(next.revision) }
+            #expect(race.feed.managementSnapshot == fresh && fresh.revision > old.revision)
+            race.feed.changed()
+            let following = try await race.nextRequest(after: next.revision), latest = race.sample(following)
+            let waits = race.metadataWaits.count
+            let resumedRead = Task {
+                try await StageWindowEngineHost.readIdleGroup(scope: scope,
+                    current: { inputCurrent && race.owner == owner && race.navigation.ownershipEpoch == navigationEpoch },
+                    retains: { _ in false }, read: {
+                        try await race.feed.acquireMetadataReadScope(metadata, current: { race.feed.managementSnapshot != nil })
+                        defer { race.feed.endMetadataReadScope(metadata) }
+                        #expect(race.feed.hasMetadataReadScope(metadata) && race.feed.managementSnapshot == latest)
+                        physicalReads += 1
+                        return expected
+                    })
+            }
+            defer { resumedRead.cancel() }
+            try await race.until { race.metadataWaits.count > waits }
+            race.deliver(following, latest)
+            let resumed = try await resumedRead.value
+            #expect(resumed == expected && physicalReads == 1 && directoryRetries == 0)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func anIdleCreatorsFailureStaysOutOfConsumersUntilItsSingleFreshRead() async throws {
         let race = IdleObserverRace()
