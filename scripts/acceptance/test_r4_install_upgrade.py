@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 import uuid
 
 import r4_install_upgrade as upgrade
+import r4_public_upgrade_cloud as public_upgrade
 
 
 class UpgradeTests(unittest.TestCase):
@@ -451,6 +452,64 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(subprocess.run(args).returncode, 0)
         body.write_bytes(payload.replace(b"Nearpane",b"NearpanX"))
         self.assertNotEqual(subprocess.run(args).returncode, 0)
+
+
+class CurrentPublishedZIPTests(unittest.TestCase):
+    def test_current_manifest_comes_from_the_candidate_seal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            release_root = root / "Nearpane.app/Contents/Resources/Release"
+            release_root.mkdir(parents=True)
+            go = dict(version="0.0.5",build=123,sourceCommit="a"*40)
+            raw = json.dumps(go).encode()
+            sealed = dict(source="publicWebsite",revision="b"*40,sha256=upgrade.digest(raw))
+            (release_root / "R4ReleaseInventory.json").write_text(json.dumps(dict(sources=[sealed])))
+            (root / "package-verification.json").write_text(json.dumps(dict(app=dict(predecessor=dict(
+                version="0.0.5",build=123,sourceRevision="a"*40,catalogSHA256="c"*64)))))
+            with patch.object(upgrade,"cmd",return_value=raw) as read:
+                self.assertEqual(public_upgrade.public_manifest(root,123),go)
+                self.assertEqual(read.call_args.args[-1],"b"*40+":website/release.json")
+                read.return_value = json.dumps(dict(go,sourceCommit="d"*40)).encode()
+                with self.assertRaises(ValueError):
+                    public_upgrade.public_manifest(root,123)
+
+    def test_published_zip_is_verified_before_any_predecessor_launch_without_building_it(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            app = root / "Applications/Nearpane.app"
+            app.parent.mkdir()
+            payload = b"original published ZIP"
+            go = dict(version="0.0.5",build=123,sourceCommit="a"*40)
+            identity = dict(version="0.0.5",build=123,source="a"*40)
+            asset = dict(id=12,name="Nearpane-0.0.5-123-arm64.zip",state="uploaded",
+                         size=len(payload),digest="sha256:"+upgrade.digest(payload))
+            tag = dict(tag_name="nearpane-v0.0.5",target_commitish="a"*40,draft=False,prerelease=False,assets=[asset])
+            def api(path, *, token, destination=None):
+                if destination:
+                    destination.write_bytes(payload)
+                else:
+                    return tag
+            def command(*args):
+                self.assertEqual(args[0],"/usr/bin/ditto")
+                if "-x" in args:
+                    (args[-1] / "Nearpane.app").mkdir()
+                return b""
+            session = SimpleNamespace(root=root/"Profiles",tools=root/"Tools")
+            with patch.object(upgrade,"APP",app),patch.object(public_upgrade,"git_api",side_effect=api), \
+                 patch.object(upgrade,"cmd",side_effect=command) as commands, \
+                 patch.object(upgrade,"run_json",return_value=dict(cleanProductState=True)), \
+                 patch.object(upgrade,"signed_app",return_value=identity), \
+                 patch.object(upgrade,"predecessor_zip",return_value=(identity,{})) as verify:
+                archive, found = public_upgrade.install_public_zip(root,"test-token",session,object(),go)
+                self.assertEqual(found,identity)
+                self.assertEqual(archive.read_bytes(),payload)
+                self.assertEqual(verify.call_args.args[0],archive)
+                self.assertEqual(verify.call_args.args[-1],session.tools/"system")
+                self.assertEqual(commands.call_count,2)
+                tag["target_commitish"] = "f"*40
+                with self.assertRaises(ValueError):
+                    public_upgrade.install_public_zip(root,"test-token",session,object(),go)
+                self.assertEqual(commands.call_count,2)
 
 
 if __name__ == "__main__":

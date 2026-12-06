@@ -20,7 +20,7 @@ require = upgrade.require
 ROOT = upgrade.ROOT
 SCRIPTS = upgrade.HERE
 OUTPUT = ROOT / "build/r4-public-upgrade"
-PREDECESSORS = {101: upgrade.PUBLIC_101, 105: upgrade.PUBLIC_105_GO}
+PREDECESSORS = {101: upgrade.PUBLIC_101, 105: upgrade.PUBLIC_105_GO, 123: None}
 TRANSPORT_TAG = "nearpane-engineering-r4-sparkle-0.1.0-106-"
 # The previous signed e8 candidate used a single-DMG draft and a separate
 # frozen private packet. Future directly staged modules have no such dependency.
@@ -103,6 +103,55 @@ def original_candidate(work, frozen, token, source):
     if present.returncode:
         upgrade.cmd("git", "-C", ROOT, "fetch", "--depth=1", "--no-tags", "origin", revision)
     return release, subject
+
+
+def public_manifest(work, build):
+    revision = PREDECESSORS[build]
+    sealed = None
+    if revision is None:
+        inventory = upgrade.document(work / "Nearpane.app/Contents/Resources/Release/R4ReleaseInventory.json")
+        sealed, = [row for row in inventory["sources"] if row["source"] == "publicWebsite"]
+        revision = sealed["revision"]
+    raw = upgrade.cmd("git", "-C", ROOT, "show", revision + ":website/release.json")
+    go = json.loads(raw)
+    require(go["build"] == build, "Wrong public predecessor manifest")
+    if sealed is not None:
+        pin = upgrade.document(work / "package-verification.json")["app"]["predecessor"]
+        require(upgrade.digest(raw) == sealed["sha256"]
+                and (go["version"], go["build"], go["sourceCommit"]) ==
+                (pin["version"], pin["build"], pin["sourceRevision"]), "Current predecessor differs from the sealed donor")
+    return go
+
+
+def install_public_zip(work, token, session, release, go):
+    """Install the published current donor unchanged on the empty hosted account."""
+    name = f"Nearpane-{go['version']}-{go['build']}-arm64.zip"
+    tag_name = "nearpane-v" + go["version"]
+    tag = git_api("releases/tags/" + tag_name, token=token)
+    asset, = [row for row in tag["assets"] if row["name"] == name]
+    require(tag["tag_name"] == tag_name and tag["target_commitish"] == go["sourceCommit"]
+            and tag["draft"] is False and tag["prerelease"] is False
+            and asset["state"] == "uploaded", "Wrong published predecessor ZIP")
+    archive = work / name
+    git_api(f"releases/assets/{asset['id']}", token=token, destination=archive)
+    require(archive.stat().st_size == asset["size"] and asset.get("digest") in
+            (None, "sha256:" + upgrade.artifact_hash(archive)), "Published predecessor ZIP bytes differ")
+    require(upgrade.run_json(session.tools / "observer", "preflight")["cleanProductState"] is True
+            and not os.path.lexists(upgrade.APP) and not os.path.lexists(session.root), "Requires an empty hosted account")
+    with tempfile.TemporaryDirectory(prefix="original-public-zip-", dir=work) as directory:
+        expanded = Path(directory).resolve()
+        upgrade.cmd("/usr/bin/ditto", "-x", "-k", archive, expanded)
+        original = expanded / "Nearpane.app"
+        identity = upgrade.signed_app(original, release)
+        require((identity["version"], identity["build"], identity["source"]) ==
+                (go["version"], go["build"], go["sourceCommit"]), "Wrong signed predecessor identity")
+        upgrade.APP.mkdir(mode=0o755)
+        upgrade.cmd("/usr/bin/ditto", original, upgrade.APP)
+    # Reuse the existing sealed-feed Ed25519, original ZIP/tree and module donor
+    # verification before starting this original app or creating any profile.
+    observed, _ = upgrade.predecessor_zip(archive, work, release, session.tools / "system")
+    require(observed == identity, "Original public ZIP or installed predecessor changed")
+    return archive, identity
 
 
 def install_public(work, token, session, release, go):
@@ -259,8 +308,7 @@ def measure(args):
             work = private_root / "candidate"
             work.mkdir()
             release, subject = original_candidate(work, frozen, token, source)
-            go = json.loads(upgrade.cmd("git", "-C", ROOT, "show", PREDECESSORS[args.build] + ":website/release.json"))
-            require(go["build"] == args.build, "Wrong public GO")
+            go = public_manifest(work, args.build)
             stage = "build-original-content-importer"
             seed = args.seed.resolve(strict=True)
             require(upgrade.cmd("git", "-C", args.prior, "rev-parse", "HEAD").decode().strip() == go["sourceCommit"],
@@ -270,7 +318,9 @@ def measure(args):
             tool_dir = work / "tools"
             tool_dir.mkdir()
             session = upgrade.Session(tool_dir)
-            dmg, old = install_public(work, token, session, release, go)
+            current = PREDECESSORS[args.build] is None
+            installer = install_public_zip if current else install_public
+            prior, old = installer(work, token, session, release, go)
             stage = "original-module-and-content"
             prepare_predecessor(session, old, release, work)
             driver = [sys.executable, "-B", str(SCRIPTS / "r4_install_upgrade.py")]
@@ -278,7 +328,8 @@ def measure(args):
             common = ["--candidate", work, "--candidate-source", frozen, "--evidence", evidence]
             for phase in ("begin", "install-dmg", "installed"):
                 stage = phase
-                extra = ["--kind","upgrade","--prior-dmg",dmg] if phase == "begin" else []
+                extra = (["--kind","upgrade","--installer","dmg", "--prior-zip" if current else "--prior-dmg",prior]
+                         if phase == "begin" else [])
                 observe = phase=="installed" and args.hosted_management
                 if observe:
                     extra.append("--hosted-management")
@@ -296,8 +347,10 @@ def measure(args):
                     "Original data or candidate missing")
             if args.build == 105:
                 upgrade.verify_public_105(installed["prior"])
-            else:
+            elif args.build == 101:
                 require(installed["before"]["moduleState"]["removed"] == [upgrade.TRAY], "Prior deletion was not observed")
+            else:
+                upgrade.verify_published_predecessor(installed["prior"], upgrade.document(work / "package-verification.json"))
             upgrade.dump(OUTPUT / "result.json", dict(status="PASS_PUBLIC_PREDECESSOR_UPGRADE", prior=args.build,
                          source=source, run=installed["run"], scope="direct DMG install, same profile and two normal exits"))
             if args.hosted_management:

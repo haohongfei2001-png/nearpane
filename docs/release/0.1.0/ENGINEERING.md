@@ -10,9 +10,11 @@ Beta 使用独立签名更新地址 `https://github.com/haohongfei2001-png/nearp
 - Spaces 模块归档含已签名的实际 worker。签名后的摘要写入 Host 和模块清单。Host 保留本身的 SpaceAction 和 Guardian 助手。模块未安装或签名、ABI、原始字节不匹配时须拒绝启动。卸载前须先停用并归还窗口。
 - 在隔离目录保留三个模块 ZIP、Host ZIP 和 DMG。正式 Host 标签为 `nearpane-v0.1.0`，仅接收 Host ZIP 和 DMG。模块资源单独发行，不从历史工程 Draft 批量复制资产。
 - 公证后将最终 `package-verification.json` 的 `app.bundleTreeSHA256` 与 `app.spacesWorkerSHA256` 绑定至真实验收记录。未变更成熟功能可继承范围可核对的有效证据；有改动的功能与新增集成做对应验证。新增 6 组 R4 项及每个分项名称列在 `scripts/public-release.py` 的 `R4_QUALIFICATION`。验收记录顶层 `r4Environment` 记录实际物理设备、内核、SIP、现场会话、hostCDHash 和预分配的 evidenceID（大写 UUID）。每组的 `observation` 指向同组按 SHA-256 索引的 JSON，包含 schema 1、scenario、精确 sourceRevision、executableSHA256、spacesWorkerSHA256、physicalConsole、cleanup；每条 observations 对应实际观测的 status 及同组 raw 路径。连续选择项还记录七种 measurements 样本。原始证据需要能复核各结论及实测条件。
-- 先完成当前候选适用的实体、模块和按 101 自动更新的安装升级资格。预发布检查允许Beta 独立下载一项待回读。发布后完成回读及完整 GO，才准备新条目的签名 appcast。Beta 通道使用上述独立 GitHub appcast；`beta_download_readback` 读取 Beta Release 原件，不要求官网改为 Beta。
+- 先完成当前候选适用的实体、模块和原 101、当前正式 123 的资料迁移验证。预发布检查允许 Beta 独立下载一项待回读。发布后完成回读及完整 GO，才准备新条目的签名 appcast。Beta 通道使用上述独立 GitHub appcast；`beta_download_readback` 读取 Beta Release 原件，不要求官网改为 Beta。
 
 [安装与资料升级验收](INSTALL-ACCEPTANCE.md)列出同一 DMG 的安装、原 101 的资料和模块偏好、独立 Sparkle 传输及重开原件。
+
+自动更新保留独立 `application_automatic_update` 检查，不再要求模块迁移项重复执行一次 Sparkle 安装。可继承的真实原件为 [`r4-108-private-sparkle-46861487370`](../../../engineering/verification/independent-stage/r4-108-private-sparkle-46861487370)：受测版本是 **0.1.0（108）**，源码为 `90e5166c344625d0afe19972a2f578e208b3c422`，结果为 `PASS_PRIVATE_SIGNED_SPARKLE`，当时产品发行仍为 `HOLD`。原 ZIP、安装收据、版本、源码和结果保持原样；该证据只支持经 Stable 123 保持未变的 Sparkle 2.10.1 安装、正常退出和重开核心，不能声明 124 已执行自动安装，也不能证明非空用户资料迁移。124 的独立 Beta feed、公钥、实际 ZIP 签名及包身份仍须重新核验；从原签名 Stable 123 到 124 的非空资料、模块状态及正常重开仍须实际验证。
 
 ### 同一签名候选的独立物理资格
 
@@ -32,7 +34,7 @@ python3 scripts/public-release.py qualification-envelope "$candidate" --payload 
 
 1. 在受控目录保留同一份装订的候选 `.app`，向 `signed_cohort.py` 和 issuer 的 `approve`、`issue` 都传入同一个 `--app /实际路径/Nearpane.app`；省略时仍默认 `/Applications/Nearpane.app`。监督器使用独立 profile，不替换日常 Stable 或读取它的资料，安装原 Spaces 模块并测量已授权的夹具原窗。完成真实实体和性能测量，独立签发候选的 sidecar。此时需要公网资源的安装族可记录 `NOT_RUN`。
 2. 运行 `python3 scripts/public-release.py module-assets "$candidate"`。工具重新核对源码、正式成品、前序版本、嵌套模块以及实际 sidecar 的签名，输出模块 tag、准确的 target commit 和四个文件的哈希与大小。只将清单中的三个模块 ZIP 和 sidecar 上传到该固定 commit 对应的新公开 **prerelease** 模块标签。该阶段保留 Host 决策为 `NOT_RUN`。
-3. 运行 `python3 scripts/public-release.py module-assets "$candidate" --public-readback`，再按 [安装与升级验收](INSTALL-ACCEPTANCE.md) 从普通模块页实际下载、安装、删除，取得原 101 和适用前版的资料保留及 Sparkle 升级收据。
+3. 运行 `python3 scripts/public-release.py module-assets "$candidate" --public-readback`，再按 [安装与升级验收](INSTALL-ACCEPTANCE.md) 从普通模块页实际下载、安装、删除，取得原 101 和当前正式 123 到候选的资料保留收据。自动更新证据按上文的实际受测范围记录。
 4. `gate --prepublish` 重新核对这四个公开文件及全部适用验收。只容许 Beta 下载回读待完成，输出 `READY_FOR_PUBLIC_READBACK`。在原 Beta 分支的已验证 commit 发布独立 Host prerelease，仅上传原 DMG、Host ZIP；不合入 main、不修改官网默认下载。回读 Beta Release 后执行完整 `gate`。
 5. 准备签名 appcast 时工具重新执行完整 GO，独立核对两个标签、两个标签的确切文件集合和每件匿名下载的大小及 SHA-256，再运行 Sparkle 签发并发布到 `nearpane-beta-updates`；Stable 更新地址和内容保持不变。
 

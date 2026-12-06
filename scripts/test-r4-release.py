@@ -148,6 +148,10 @@ class SuccessorTests(unittest.TestCase):
         self.assertEqual(set(release.R4_QUALIFICATION["r4_sidebar_pressure_and_native_gestures"]),
                          {"fourEdges", "twoAndThreeGroups", "visibleHeldDisjoint", "zeroThreeEightZero",
                           "fileOnlyTrayAndOverflow", "nativeThreeFingerGesture"})
+        self.assertIn("application_automatic_update", release.REQUIRED_CHECKS)
+        self.assertEqual(set(release.R4_QUALIFICATION["r4_module_install_delete_and_101_upgrade"]),
+                         {"signed101Baseline", "sameProfile", "moduleOrderAndEnablement",
+                          "deletedStaysDeleted", "realDownloadAndDelete", "appAndWorkerHashes"})
 
     def test_trackpad_gate_binds_round_trips_to_the_signed_candidate(self):
         import copy
@@ -260,6 +264,51 @@ class SuccessorTests(unittest.TestCase):
                         {**pin, "publicKeyDER": base64.b64encode(header + bytes(64)).decode()}):
             with self.assertRaises(ValueError):
                 release.validate_pin(invalid)
+
+    def test_cloud_qualification_tool_is_bound_to_the_original_native_input(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            tool = root / "NearpaneQualificationTool"
+            tool.write_bytes(b"same-source native qualification verifier")
+            record = dict(file=tool.name, byteCount=tool.stat().st_size, sha256=release.sha(tool))
+            receipt = dict(format=1, scope="native_build_input_not_distribution", channel="beta",
+                           version=release.VERSION, build=release.BUILD, sourceRevision="a"*40,
+                           sourceState="clean", qualificationTool=record)
+            path = root / "native-input.json"
+            path.write_text(json.dumps(receipt))
+            with patch.object(release, "cmd") as command:
+                selected, pinned = release.native_qualification_tool(path, "a"*40)
+                self.assertEqual(selected, tool)
+                self.assertEqual(pinned, dict(record, file="tools/NearpaneQualificationTool", sourceRevision="a"*40))
+                command.assert_called_once_with("/usr/bin/codesign", "--verify", "--strict", tool)
+                for changed in (dict(receipt,sourceRevision="b"*40), dict(receipt,sourceState="modified"),
+                                dict(receipt,channel="stable"), dict(receipt,qualificationTool=dict(record,sha256="0"*64))):
+                    path.write_text(json.dumps(changed))
+                    with self.assertRaises(ValueError):
+                        release.native_qualification_tool(path, "a"*40)
+
+    def test_qualification_reuses_the_pinned_cloud_tool_without_compilation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary).resolve()
+            tool = output / "tools/NearpaneQualificationTool"
+            tool.parent.mkdir()
+            tool.write_bytes(b"native verifier")
+            package = dict(sourceRevision="a"*40, qualificationTool=dict(file="tools/NearpaneQualificationTool",
+                           sourceRevision="a"*40, byteCount=tool.stat().st_size, sha256=release.sha(tool)))
+            release.write_json(output / "package-verification.json", package)
+            subject = dict(hostCDHash="b"*40)
+            with patch.object(release, "qualification_subject", return_value=subject), \
+                 patch.object(release.r4_measurement_tools, "build") as build, \
+                 patch.object(release.subprocess, "run") as run:
+                self.assertEqual(release.qualification_operation(output, "verify", output/"evidence.json"), subject)
+                build.assert_not_called()
+                run.assert_called_once_with([tool, "verify", output/"Nearpane.app/Contents/Info.plist", "b"*40,
+                                             output/"evidence.json"], check=True, cwd=release.ROOT)
+                tool.write_bytes(b"changed verifier")
+                with self.assertRaises(ValueError):
+                    release.qualification_operation(output, "verify", output/"evidence.json")
+                build.assert_not_called()
+                self.assertEqual(run.call_count, 1)
 
     def test_prepare_keeps_qualification_pin_separate_and_checks_it_before_host_signing(self):
         # Public SEC 2 generator, never a release authority or private key.

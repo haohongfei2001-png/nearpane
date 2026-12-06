@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: ${{ fromJSON(inputs.only_105 && '[105]' || '[101,105]') }}
+        build: ${{ fromJSON(inputs.only_105 && '[105]' || '[101,123]') }}
     permissions:
       contents: write # GitHub requires push permission even to read an unpublished Release.
     steps:
@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ matrix.build == 105 && '530027fb992a1f756993a199c39c6441d1095805' || '51e81b81f07c683ff26b2f68cb7abdf07932e38e' }}
+          ref: ${{ matrix.build == 123 && '2d0789cd61cc1067d6008e56419e1c685acca9df' || matrix.build == 105 && '530027fb992a1f756993a199c39c6441d1095805' || '51e81b81f07c683ff26b2f68cb7abdf07932e38e' }}
           path: build/original-lyrics
           persist-credentials: false
           sparse-checkout: |

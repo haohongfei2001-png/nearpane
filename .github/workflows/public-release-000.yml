@@ -153,8 +153,10 @@ jobs:
             binary_dir="$(swift build --build-system native --manifest-cache none --disable-build-manifest-caching -c release --disable-sandbox \
               --scratch-path "$build_root/app-native" --cache-path "$build_root/cache" \
               --config-path "$build_root/config" --security-path "$build_root/security" --show-bin-path)"
-            /usr/bin/codesign --verify --strict "$binary_dir/NearpanePhysicalIssuer"
-            install -m 755 "$binary_dir/NearpanePhysicalIssuer" build/public-000-native-input/NearpanePhysicalIssuer
+            for tool in NearpanePhysicalIssuer NearpaneQualificationTool; do
+              /usr/bin/codesign --verify --strict "$binary_dir/$tool"
+              install -m 755 "$binary_dir/$tool" "build/public-000-native-input/$tool"
+            done
           fi
           python3 - <<'PY'
           import hashlib, json, os, pathlib, plistlib, subprocess
@@ -172,9 +174,10 @@ jobs:
                      'sha256': hashlib.file_digest(archive.open('rb'), 'sha256').hexdigest(),
                      'sdk': subprocess.check_output(['xcrun', '--show-sdk-version'], text=True).strip()}
           if receipt['channel'] == 'beta':
-              issuer = root / 'NearpanePhysicalIssuer'
-              receipt['physicalIssuer'] = {'file': issuer.name, 'byteCount': issuer.stat().st_size,
-                                          'sha256': hashlib.file_digest(issuer.open('rb'), 'sha256').hexdigest()}
+              for key, name in [('physicalIssuer', 'NearpanePhysicalIssuer'), ('qualificationTool', 'NearpaneQualificationTool')]:
+                  tool = root / name
+                  receipt[key] = {'file': name, 'byteCount': tool.stat().st_size,
+                                  'sha256': hashlib.file_digest(tool.open('rb'), 'sha256').hexdigest()}
               engine = pathlib.Path(os.environ['NEARPANE_ENGINE_ARCHIVE'])
               receipt['engineArchiveSHA256'] = hashlib.file_digest(engine.open('rb'), 'sha256').hexdigest()
           (root / 'native-input.json').write_text(json.dumps(receipt, indent=2) + '\n')

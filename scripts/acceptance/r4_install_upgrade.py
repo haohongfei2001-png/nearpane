@@ -917,7 +917,6 @@ def verify_module_upgrade(name, data, root, paths, package, verify_installed_wor
     require(quit_["normalRequestAccepted"] is True and quit_["kernelWaitStatus"] == 0 and
             all(quit_[k] == mod["target"][k] for k in ("pid", "birthSeconds", "birthMicros")), "Module Host did not exit normally")
     verify_installed_worker(raw("appAndWorkerHashes"), package)
-    verify_run(raw("signedSparkleUpgrade"), package, sparkle=True)
 
 
 def candidate_release_module(source, output):

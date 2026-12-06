@@ -87,7 +87,7 @@ R4_QUALIFICATION = {
     "r4_sidebar_pressure_and_native_gestures": ("fourEdges", "twoAndThreeGroups", "visibleHeldDisjoint", "zeroThreeEightZero",
         "fileOnlyTrayAndOverflow", "nativeThreeFingerGesture"),
     "r4_module_install_delete_and_101_upgrade": ("signed101Baseline", "sameProfile", "moduleOrderAndEnablement",
-        "deletedStaysDeleted", "realDownloadAndDelete", "appAndWorkerHashes", "signedSparkleUpgrade"),
+        "deletedStaysDeleted", "realDownloadAndDelete", "appAndWorkerHashes"),
 }
 if R4:
     REQUIRED_CHECKS = tuple("beta_download_readback" if name == "website_download_readback" else name
@@ -766,10 +766,21 @@ def qualification_subject(output):
 def qualification_operation(output, operation, *args):
     subject = qualification_subject(output)
     app = output / "Nearpane.app"
-    with tempfile.TemporaryDirectory(prefix="nearpane-r4-verifier-") as directory:
-        verifier = Path(directory) / "NearpaneQualificationTool"
-        r4_measurement_tools.build(ROOT, verifier.name, verifier)
+    package = json.loads((output / "package-verification.json").read_bytes())
+    if tool := package.get("qualificationTool"):
+        verifier = output / "tools/NearpaneQualificationTool"
+        require(tool.get("file") == "tools/NearpaneQualificationTool"
+                and tool.get("sourceRevision") == package["sourceRevision"]
+                and verifier == verifier.resolve(strict=True) and verifier.is_file()
+                and verifier.stat().st_size == tool.get("byteCount") and sha(verifier) == tool.get("sha256"),
+                "Cloud qualification tool differs from the candidate's original native input")
         subprocess.run([verifier, operation, app / "Contents/Info.plist", subject["hostCDHash"], *args], check=True, cwd=ROOT)
+    else:
+        # Keep archived candidates usable; new CI inputs carry this already built tool.
+        with tempfile.TemporaryDirectory(prefix="nearpane-r4-verifier-") as directory:
+            verifier = Path(directory) / "NearpaneQualificationTool"
+            r4_measurement_tools.build(ROOT, verifier.name, verifier)
+            subprocess.run([verifier, operation, app / "Contents/Info.plist", subject["hostCDHash"], *args], check=True, cwd=ROOT)
     return subject
 
 
@@ -875,7 +886,23 @@ def read_predecessor(app):
                  "catalogSHA256": hashlib.sha256(raw).hexdigest()}
 
 
-def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None, qualification_pin=None, upgrade_from=None):
+def native_qualification_tool(receipt_path, revision):
+    receipt_path = receipt_path.resolve(strict=True)
+    receipt = json.loads(receipt_path.read_bytes())
+    tool = receipt.get("qualificationTool", {})
+    source = receipt_path.parent / "NearpaneQualificationTool"
+    require(R4 and receipt.get("format") == 1 and receipt.get("scope") == "native_build_input_not_distribution"
+            and (receipt.get("version"), receipt.get("build"), receipt.get("channel")) == (VERSION, BUILD, "beta")
+            and receipt.get("sourceRevision") == revision and receipt.get("sourceState") == "clean"
+            and tool.get("file") == source.name and source == source.resolve(strict=True) and source.is_file()
+            and source.stat().st_size == tool.get("byteCount") and sha(source) == tool.get("sha256"),
+            "Expected the same-source qualification tool from the original CI native-input receipt")
+    cmd("/usr/bin/codesign", "--verify", "--strict", source)
+    return source, dict(tool, file="tools/NearpaneQualificationTool", sourceRevision=revision)
+
+
+def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None, qualification_pin=None, upgrade_from=None,
+            native_input_receipt=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
     require("NearpaneReleasePreset" not in RELEASE_IDENTITY,
             "The development Info.plist must not activate the public preset")
@@ -904,6 +931,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     require(identity == "-" or not requires_published_riftlet() or reuse_riftlet_from is not None or reuse_modules_from is not None,
             "This resource tag is frozen; Developer ID builds require --reuse-riftlet-from with its original signed candidate")
     revision, state = source_state()
+    qualification_tool = native_qualification_tool(native_input_receipt, revision) if native_input_receipt else None
     seal, distribution = signer(identity)
     require(not distribution or state == "clean", "Distribution signing requires an unchanged, committed source tree")
     if R4 and distribution:
@@ -911,6 +939,12 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         release_versions.verify_predecessor(release_inventory, prior_pin)
 
     output.mkdir(parents=True, mode=0o700)
+    if qualification_tool:
+        original_tool, tool_record = qualification_tool
+        tool_path = output / tool_record["file"]
+        tool_path.parent.mkdir(mode=0o700)
+        shutil.copyfile(original_tool, tool_path)
+        tool_path.chmod(0o700)
     app = output / "Nearpane.app"
     cmd("/usr/bin/ditto", "--norsrc", "--noextattr", source, app)
     original = info(app)
@@ -1008,6 +1042,8 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         "signing": "DEVELOPER_ID" if distribution else "ADHOC_ENGINEERING_ONLY",
         "notarization": "NOT_RUN", "gatekeeper": "NOT_RUN", "realProductAcceptance": "NOT_RUN",
         "modules": catalog["modules"], "artifacts": {archive.name: {"sha256": sha(archive), "byteCount": archive.stat().st_size}}}
+    if qualification_tool:
+        report["qualificationTool"] = qualification_tool[1]
     if reuse_riftlet_from is not None or reuse_modules_from is not None:
         report["moduleReuse"] = json.loads((output / "module-reuse.json").read_bytes())
     write_json(output / "package-verification.json", report)
@@ -1592,6 +1628,7 @@ def main():
                        help="Original signed candidate for this module tag; reuse both published ZIPs and the catalog byte-for-byte")
     build.add_argument("--upgrade-from", type=Path, help="R4 only: signed, stapled predecessor Nearpane.app with its original module catalog")
     build.add_argument("--qualification-pin", type=Path, help="R4 only: independent physical authority public DER and preallocated evidence ID JSON")
+    build.add_argument("--native-input-receipt", type=Path, help="R4 CI native-input.json; reuse its same-source qualification tool without compiling")
     if R4:
         modules = sub.add_parser("module-assets", help="Verify the four frozen module-tag files before normal network installation")
         modules.add_argument("output", type=Path)
@@ -1619,7 +1656,7 @@ def main():
     if args.operation == "prepare": result = prepare(args.app.resolve(), args.output.absolute(), args.identity,
         args.reuse_riftlet_from.resolve() if args.reuse_riftlet_from else None,
         args.reuse_modules_from.resolve() if args.reuse_modules_from else None, args.qualification_pin,
-        args.upgrade_from.absolute() if args.upgrade_from else None)
+        args.upgrade_from.absolute() if args.upgrade_from else None, args.native_input_receipt)
     elif args.operation == "module-assets":
         result = r4_module_plan(args.output.resolve(), public_readback=args.public_readback)
     elif args.operation == "qualification-stage":

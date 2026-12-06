@@ -77,6 +77,6 @@ python3 "$runner" installed --candidate "$candidate" --candidate-source "$frozen
 
 ### 发行门禁原件
 
-在 `r4_module_install_delete_and_101_upgrade` 的已哈希 evidence 清单中，`signed101Baseline`、`sameProfile`、`moduleOrderAndEnablement` 和 `deletedStaysDeleted` 的 raw 指向原 101 的同份 `installed.json`。`realDownloadAndDelete` 使用该账户的 `module-cycle.json`。`appAndWorkerHashes` 使用同一正式成品的原 worker schema 2 终态。 `signedSparkleUpgrade` 使用独立升级路径的 `installed.json`。当前正式前版的单独升级必须由场景 JSON 用 `publishedPredecessorUpgrade` 指向列在同一哈希清单内的对应 `installed.json`。干净安装收据可作为首发继承门禁 `clean_install` 的独立原件。
+在 `r4_module_install_delete_and_101_upgrade` 的已哈希 evidence 清单中，`signed101Baseline`、`sameProfile`、`moduleOrderAndEnablement` 和 `deletedStaysDeleted` 的 raw 指向原 101 的同份 `installed.json`。`realDownloadAndDelete` 使用该账户的 `module-cycle.json`。`appAndWorkerHashes` 使用同一正式成品的原 worker schema 2 终态。当前正式前版的单独升级必须由场景 JSON 用 `publishedPredecessorUpgrade` 指向列在同一哈希清单内的对应 `installed.json`。自动更新保留独立 `application_automatic_update` 项；可继承的 108 原始安装证据与 124 必须新验的范围见 [发行说明](ENGINEERING.md)，不再在模块迁移项中重复要求 Sparkle 安装。干净安装收据可作为首发继承门禁 `clean_install` 的独立原件。
 
 此文档提供后续验收入口。正式资格取决于各条真实路径实际产生的完整收据。
