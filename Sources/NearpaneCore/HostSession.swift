@@ -51,6 +51,7 @@ public final class HostSession {
     @ObservationIgnored private let provider: any DesktopObservationProvider
     @ObservationIgnored private let automaticDesktopRefreshAllowed: @MainActor () -> Bool
     public let isPublicRelease: Bool
+    @ObservationIgnored private let hasModulePreset: Bool
     @ObservationIgnored private var refreshGeneration: UInt64 = 0
     @ObservationIgnored private var desktopTask: Task<Void, Never>?
     @ObservationIgnored private var desktopSettlingDeadline: TimeInterval = 0
@@ -61,16 +62,25 @@ public final class HostSession {
                 includeSampleModules: Bool = true,
                 coreFactories: [String: @MainActor () -> any HostModule] = [:],
                 publicRelease: Bool = false,
+                independentWorkspace: Bool = false,
                 moduleMayStart: @escaping @MainActor (String) -> Bool = { _ in true },
                 automaticDesktopRefreshAllowed: @escaping @MainActor () -> Bool = { true }) {
         let diagnostics = Diagnostics()
         let bus = SnapshotBus(diagnostics: diagnostics)
+        // The separately identified Workspace exercises the approved R4 tools
+        // without claiming a public installation or changing its module trust.
+        let allowedModules: Set<String>? = publicRelease ? PublicReleasePreset.hostModuleIDs :
+            (independentWorkspace ? PublicReleasePreset.hostModuleIDs(for: PublicReleasePreset.r4Build) : nil)
+        // Keep the Workspace's existing four-module preset. Newly registered
+        // embedded boards remain opt-in, just as they do in the public product.
+        let workspaceDefaults = PublicReleasePreset.moduleIDs(for: PublicReleasePreset.r4Build).union([BuiltinCatalog.memo])
         let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics,
-            defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : nil,
+            defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : (independentWorkspace ? workspaceDefaults : nil),
             mayStart: { id in
-                // The notebook is embedded in the Host and never passes through
-                // the downloadable-module installation/signature gate.
-                (publicRelease && [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks].contains(id)) || moduleMayStart(id)
+                // Embedded boards never pass through the downloadable-module
+                // installation/signature gate, including in the Workspace.
+                ((publicRelease || independentWorkspace) &&
+                    [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks].contains(id)) || moduleMayStart(id)
             })
         let permissions = MockPermissionBroker()
         self.diagnostics = diagnostics; self.bus = bus; self.registry = registry; self.permissions = permissions
@@ -79,12 +89,13 @@ public final class HostSession {
         self.provider = provider ?? MockDesktopObservationProvider()
         self.automaticDesktopRefreshAllowed = automaticDesktopRefreshAllowed
         self.isPublicRelease = publicRelease
+        self.hasModulePreset = publicRelease || independentWorkspace
         permissions.onRevocation = { [weak registry, weak diagnostics] key in
             registry?.permissionRevoked(key.moduleID)
             diagnostics?.record(.permissionChanged, moduleID: key.moduleID)
         }
         for manifest in includeSampleModules ? BuiltinCatalog.manifests : BuiltinCatalog.productManifests {
-            guard !publicRelease || PublicReleasePreset.hostModuleIDs.contains(manifest.id) else { continue }
+            guard allowedModules?.contains(manifest.id) ?? true else { continue }
             // The optional lyrics module is never represented by synthetic content.
             guard manifest.id != BuiltinCatalog.lyrics || coreFactories[manifest.id] != nil else { continue }
             // Static catalog registration failures are programmer errors caught by the catalog tests.
@@ -113,9 +124,9 @@ public final class HostSession {
         let storedModules = configuration.modules
         configuration.modules = QuickNotesModuleMigration.merge(storedModules)
         registry.restore(configuration.modules)
-        // Record a new profile once. Restarting after the user deletes a preinstalled
-        // module must not replay its initial enabled preset.
-        if isPublicRelease && storedModules.isEmpty { configuration.modules = registry.preferences }
+        if hasModulePreset {
+            configuration.modules = PublicReleasePreset.persistedModules(configuration.modules, registered: registry.preferences)
+        }
         lastAction = nil
         configurationSaveFailed = false
         // Commit only the migration, not a new installation preset over old preferences.
@@ -438,7 +449,7 @@ public final class HostSession {
     private func persistModulePreferences() {
         // Keep retired sample settings in their old slots for an Alpha rollback.
         // Those IDs have no factory or action route in the ordinary candidate.
-        let remembered = isPublicRelease ? configuration.modules.map(\.id) : BuiltinCatalog.manifests.map(\.id)
+        let remembered = hasModulePreset ? configuration.modules.map(\.id) : BuiltinCatalog.manifests.map(\.id)
         let inactive = Set(remembered).subtracting(registry.manifests.map(\.id))
         var current = registry.preferences.makeIterator()
         configuration.modules = configuration.modules.compactMap { inactive.contains($0.id) ? $0 : current.next() } + Array(current)

@@ -1,0 +1,734 @@
+{
+  "build": "26A428",
+  "decision": "No product change. Direct batch returned additional layer-zero positive-alpha records on independent known-public control. Guarding each candidate with an independent exact CG ID query restored equality but lost the benefit on actual AppKit-missing numbers. There were no real ordinary-background candidates in this console during these trials. No conclusion about the AX role budget.",
+  "device": "Mac17,3",
+  "historical694737db": {
+    "cannotSeparateAppKitFromBackgroundRows": true,
+    "captureSHA256": "93d87b6acfd71f7bc1b4e14d0b96050bfef598840aeb18df0da99653e5949eb4",
+    "class": "known failed-census diagnostic rows only",
+    "expandedMinusPublic": {
+      "delta7": 4
+    }
+  },
+  "runs": {
+    "physical-control.json": {
+      "cohorts": {
+        "backgroundMissing": {
+          "A_medianMS": 0.001,
+          "B_medianMS": 0.001,
+          "medianPairedDifferenceMS": -0.0,
+          "pairsBFaster": 1,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "onlyBatchCount": [
+              0,
+              0
+            ],
+            "onlyBatchEligible": [
+              0,
+              0
+            ],
+            "onlySingletonCount": [
+              0,
+              0
+            ],
+            "requested": [
+              0,
+              0
+            ],
+            "resolved": [
+              0,
+              0
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        },
+        "backgroundProtocolPositiveControl": {
+          "A_medianMS": 1.615,
+          "B_medianMS": 0.167,
+          "medianPairedDifferenceMS": 2.858,
+          "pairsBFaster": 6,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "onlyBatchCount": [
+              0,
+              0
+            ],
+            "onlyBatchEligible": [
+              0,
+              0
+            ],
+            "onlySingletonCount": [
+              0,
+              0
+            ],
+            "requested": [
+              12,
+              12
+            ],
+            "resolved": [
+              11,
+              12
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        },
+        "knownAppKitControl": {
+          "A_medianMS": 5.617,
+          "B_medianMS": 0.345,
+          "medianPairedDifferenceMS": 3.661,
+          "pairsBFaster": 6,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "onlyBatchCount": [
+              0,
+              0
+            ],
+            "onlyBatchEligible": [
+              0,
+              0
+            ],
+            "onlySingletonCount": [
+              0,
+              0
+            ],
+            "requested": [
+              29,
+              29
+            ],
+            "resolved": [
+              29,
+              29
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        },
+        "knownPublicPositiveControl": {
+          "A_medianMS": 1.42,
+          "B_medianMS": 0.201,
+          "medianPairedDifferenceMS": 1.572,
+          "pairsBFaster": 6,
+          "ranges": {
+            "equalProductMetadata": [
+              false,
+              false
+            ],
+            "equalWholeDictionaries": [
+              false,
+              false
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "onlyBatchCount": [
+              3,
+              4
+            ],
+            "onlyBatchEligible": [
+              3,
+              4
+            ],
+            "onlySingletonCount": [
+              0,
+              0
+            ],
+            "requested": [
+              12,
+              12
+            ],
+            "resolved": [
+              8,
+              8
+            ],
+            "sameActualAPIOrder": [
+              false,
+              false
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              false,
+              false
+            ]
+          }
+        },
+        "rootMissing": {
+          "A_medianMS": 0.527,
+          "B_medianMS": 0.127,
+          "medianPairedDifferenceMS": 0.254,
+          "pairsBFaster": 5,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "onlyBatchCount": [
+              0,
+              0
+            ],
+            "onlyBatchEligible": [
+              0,
+              0
+            ],
+            "onlySingletonCount": [
+              0,
+              0
+            ],
+            "requested": [
+              4,
+              4
+            ],
+            "resolved": [
+              4,
+              4
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        }
+      },
+      "noAppCreated": true,
+      "readCounts": {
+        "allSpaceAppKitCount": [
+          33,
+          33
+        ],
+        "backgroundForwardMissing": [
+          0,
+          0
+        ],
+        "ordinaryBackgroundSpaces": [
+          0,
+          0
+        ],
+        "publicCount": [
+          182,
+          183
+        ]
+      },
+      "rounds": 6,
+      "sha256": "63da33a735892ef0869fe9a9128cc396ba2de97f44aaa5c4827b335e23e95e79",
+      "windowServerReadable": true
+    },
+    "physical-guarded.json": {
+      "cohorts": {
+        "backgroundMissing": {
+          "A_medianMS": 0.001,
+          "B_medianMS": 0.001,
+          "medianPairedDifferenceMS": -0.0,
+          "pairsBFaster": 1,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "onlyBatchCount": [
+              0,
+              0
+            ],
+            "onlyBatchEligible": [
+              0,
+              0
+            ],
+            "onlySingletonCount": [
+              0,
+              0
+            ],
+            "requested": [
+              0,
+              0
+            ],
+            "resolved": [
+              0,
+              0
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        },
+        "backgroundProtocolPositiveControl": {
+          "A_medianMS": 15.396,
+          "B_medianMS": 0.433,
+          "medianPairedDifferenceMS": 15.131,
+          "pairsBFaster": 6,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "onlyBatchCount": [
+              0,
+              0
+            ],
+            "onlyBatchEligible": [
+              0,
+              0
+            ],
+            "onlySingletonCount": [
+              0,
+              0
+            ],
+            "requested": [
+              12,
+              12
+            ],
+            "resolved": [
+              12,
+              12
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        },
+        "knownAppKitControl": {
+          "A_medianMS": 26.654,
+          "B_medianMS": 22.702,
+          "medianPairedDifferenceMS": 3.698,
+          "pairsBFaster": 3,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "onlyBatchCount": [
+              0,
+              0
+            ],
+            "onlyBatchEligible": [
+              0,
+              0
+            ],
+            "onlySingletonCount": [
+              0,
+              0
+            ],
+            "requested": [
+              29,
+              29
+            ],
+            "resolved": [
+              29,
+              29
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        },
+        "knownPublicPositiveControl": {
+          "A_medianMS": 8.56,
+          "B_medianMS": 8.395,
+          "medianPairedDifferenceMS": -1.754,
+          "pairsBFaster": 2,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "onlyBatchCount": [
+              0,
+              0
+            ],
+            "onlyBatchEligible": [
+              0,
+              0
+            ],
+            "onlySingletonCount": [
+              0,
+              0
+            ],
+            "requested": [
+              12,
+              12
+            ],
+            "resolved": [
+              8,
+              8
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        },
+        "rootMissing": {
+          "A_medianMS": 1.077,
+          "B_medianMS": 6.516,
+          "medianPairedDifferenceMS": 0.242,
+          "pairsBFaster": 3,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "onlyBatchCount": [
+              0,
+              0
+            ],
+            "onlyBatchEligible": [
+              0,
+              0
+            ],
+            "onlySingletonCount": [
+              0,
+              0
+            ],
+            "requested": [
+              4,
+              4
+            ],
+            "resolved": [
+              4,
+              4
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        }
+      },
+      "noAppCreated": true,
+      "readCounts": {
+        "allSpaceAppKitCount": [
+          33,
+          33
+        ],
+        "backgroundForwardMissing": [
+          0,
+          0
+        ],
+        "ordinaryBackgroundSpaces": [
+          0,
+          0
+        ],
+        "publicCount": [
+          182,
+          182
+        ]
+      },
+      "rounds": 6,
+      "sha256": "1f688f43faff82150dd3e63a0fd1543d6585159a88ff145d66db0ecd7bba1235",
+      "windowServerReadable": true
+    },
+    "physical.json": {
+      "cohorts": {
+        "backgroundMissing": {
+          "A_medianMS": 0.001,
+          "B_medianMS": 0.001,
+          "medianPairedDifferenceMS": -0.0,
+          "pairsBFaster": 5,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "requested": [
+              0,
+              0
+            ],
+            "resolved": [
+              0,
+              0
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        },
+        "knownPublicPositiveControl": {
+          "A_medianMS": 2.923,
+          "B_medianMS": 0.379,
+          "medianPairedDifferenceMS": 6.943,
+          "pairsBFaster": 11,
+          "ranges": {
+            "equalProductMetadata": [
+              false,
+              false
+            ],
+            "equalWholeDictionaries": [
+              false,
+              false
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "requested": [
+              12,
+              12
+            ],
+            "resolved": [
+              8,
+              8
+            ],
+            "sameActualAPIOrder": [
+              false,
+              false
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              false,
+              false
+            ]
+          }
+        },
+        "rootMissing": {
+          "A_medianMS": 1.092,
+          "B_medianMS": 0.288,
+          "medianPairedDifferenceMS": 0.694,
+          "pairsBFaster": 11,
+          "ranges": {
+            "equalProductMetadata": [
+              true,
+              true
+            ],
+            "equalWholeDictionaries": [
+              true,
+              true
+            ],
+            "nilFailures": [
+              0,
+              0
+            ],
+            "requested": [
+              4,
+              4
+            ],
+            "resolved": [
+              4,
+              4
+            ],
+            "sameActualAPIOrder": [
+              true,
+              true
+            ],
+            "sameNilFailures": [
+              true,
+              true
+            ],
+            "sameReconstructedOrder": [
+              true,
+              true
+            ]
+          }
+        }
+      },
+      "noAppCreated": true,
+      "readCounts": {
+        "allSpaceAppKitCount": [
+          33,
+          33
+        ],
+        "backgroundForwardMissing": [
+          0,
+          0
+        ],
+        "ordinaryBackgroundSpaces": [
+          0,
+          0
+        ],
+        "publicCount": [
+          182,
+          182
+        ]
+      },
+      "rounds": 12,
+      "sha256": "1e7afeaa2eea08f700fe8c19434c1bcb10d5dab17ae080fa1641d55d5e7b49bf",
+      "windowServerReadable": true
+    }
+  },
+  "scope": "Read-only WindowServer metadata in the logged-in console. No application object, capture, focus changes or test windows. All window identity and title data stayed in memory. Milliseconds are per lookup for one fixed cohort, not end-to-end selection."
+}

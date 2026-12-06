@@ -22,6 +22,7 @@ final class StageScopeReply {
     /// Only the fixed, per-nonce rendezvous names may be awaited. No caller-supplied pathname.
     enum Signal: String {
         case launch = "launched", registration = "fixture.json", abort = "abort"
+        case r4Signature = "r4-fixture-signature.der"
         case visibleRecovery = "guardian-visible-return.request"
         case abruptVisibleExit = "guardian-visible-exit-without-cleanup.request"
         case visualObserver = "corner-fixture-visual.request"
@@ -50,7 +51,7 @@ final class StageScopeReply {
     }
 
     func registration(_ signal: Signal = .registration) throws -> Data {
-        guard signal == .registration || signal == .visualObserver else { throw CocoaError(.fileReadNoPermission) }
+        guard signal == .registration || signal == .visualObserver || signal == .r4Signature else { throw CocoaError(.fileReadNoPermission) }
         let fd = openat(directory, signal.rawValue, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW)
         guard fd >= 0 else { throw CocoaError(.fileNoSuchFile) }
         let input = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -62,7 +63,15 @@ final class StageScopeReply {
     }
 
     func finish(_ data: Data, preflight: Bool = false) throws {
-        let fd = openat(directory, preflight ? "preflight.json" : "response.json", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        try publish(data, name: preflight ? "preflight.json" : "response.json")
+    }
+
+    func publishEnrollmentRequest(_ data: Data) throws {
+        try publish(data, name: "r4-fixture-request.json")
+    }
+
+    private func publish(_ data: Data, name: String) throws {
+        let fd = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
         guard fd >= 0 else { throw CocoaError(.fileWriteFileExists) }
         let out = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         try out.write(contentsOf: data)

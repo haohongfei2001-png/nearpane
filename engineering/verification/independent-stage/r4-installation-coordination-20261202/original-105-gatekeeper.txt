@@ -1,0 +1,3 @@
+/private/tmp/nearpane-r4-upgrade-from-public-105/staged/Nearpane.app: accepted
+source=Notarized Developer ID
+origin=Developer ID Application: hongfei hao (ZB9D4T66QB)

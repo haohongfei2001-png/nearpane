@@ -1,0 +1,392 @@
+{
+  "schema": 1,
+  "revision": "bfbef9102d5edd5fe235aa8aff0b8afa49200240",
+  "run": 46278973585,
+  "attempt": 1,
+  "lane": "r4-fast",
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "result": {
+    "status": "FAIL",
+    "reason": "R4SwitchReadbackFailed",
+    "actualR4Inputs": 1,
+    "doublePhysicalConfirmations": 0,
+    "explicitSettledCheckpoints": 0,
+    "cleanup": true,
+    "released": true,
+    "externalReturnObservations": 2
+  },
+  "stageRaiseCallsInProductTrace": 0,
+  "firstRefusal": {
+    "file": "fast-product.stderr.log.gz",
+    "line": 160,
+    "record": {
+      "beganUptime": 625.1239680416667,
+      "birth": 1795966644652750,
+      "candidateCount": 0,
+      "durationMS": 115.26375000005373,
+      "event": "stageHostRoleReadRejected",
+      "phase": "candidate-count",
+      "pid": 14851,
+      "uptime": 625.2392317916667,
+      "window": 86,
+      "windowList": {
+        "count": 2,
+        "distinctNumberCount": 1,
+        "duplicateNumberOccurrences": 0,
+        "duplicateNumbers": [],
+        "duplicateNumbersTruncated": false,
+        "knownNumberCount": 1,
+        "knownNumbers": [
+          56
+        ],
+        "knownNumbersTruncated": false,
+        "targetCandidateCount": 0,
+        "unknownNumberCount": 1
+      }
+    }
+  },
+  "openingWitness": {
+    "file": "fast-product.stderr.log.gz",
+    "line": 162,
+    "record": {
+      "event": "independentStageProduct",
+      "phase": "witness-read-rejected",
+      "step": "opening-roster",
+      "sequence": 0,
+      "bindings": 0,
+      "claims": 0,
+      "rosterRejection": {
+        "authorized": false,
+        "birth": 1795966644652750,
+        "currentRecord": "12",
+        "display": "2109FE05-700B-4D86-963C-08B091DE5E60",
+        "errorCode": "incomplete",
+        "errorType": "NearpaneCore.StageSwitchError",
+        "exactIdentityRowCount": 1,
+        "pid": 14851,
+        "reason": "role-read-error",
+        "retained": false,
+        "revision": 5,
+        "rows": [
+          {
+            "axFrame": {
+              "present": false
+            },
+            "axStandardWindowNumber": null,
+            "birth": 1795966644652750,
+            "bounds": {
+              "finite": true,
+              "height": 20,
+              "present": true,
+              "width": 66,
+              "x": 686,
+              "y": 392
+            },
+            "catalogLogicalFrame": {
+              "finite": true,
+              "height": 20,
+              "present": true,
+              "width": 66,
+              "x": 686,
+              "y": 392
+            },
+            "display": "2109FE05-700B-4D86-963C-08B091DE5E60",
+            "displayTruncated": false,
+            "frontToBack": 0,
+            "fullScreen": null,
+            "globalFrame": {
+              "finite": true,
+              "height": 20,
+              "present": true,
+              "width": 66,
+              "x": 686,
+              "y": 392
+            },
+            "hasCatalogGeometry": true,
+            "identityConfidence": "unknown",
+            "isOnscreen": true,
+            "membership": "known",
+            "membershipCount": 1,
+            "membershipRecords": [
+              "12"
+            ],
+            "membershipRecordsTruncated": false,
+            "minimized": null,
+            "onActiveDesktop": true,
+            "overviewIsPresented": true,
+            "overviewOrdinaryRole": null,
+            "pid": 14851,
+            "window": 86
+          }
+        ],
+        "rowsTruncated": false,
+        "sameNumberRowCount": 1,
+        "stage": "ordinary-roster",
+        "window": 86
+      },
+      "rosterSnapshot": {
+        "catalogCensus": {
+          "first": {
+            "acceptedWindows": 22,
+            "eligibleSurfaceRows": 29,
+            "expandedRows": 45,
+            "ownerRejectedRows": 7,
+            "ownersAccepted": 3,
+            "ownersChecked": 8,
+            "ownersExcludedBundle": 0,
+            "ownersMissingBundle": 0,
+            "ownersNotRegular": 5,
+            "ownersUnavailable": 0,
+            "parentExcludedRows": 0,
+            "publicRows": 41
+          },
+          "second": {
+            "acceptedWindows": 22,
+            "eligibleSurfaceRows": 30,
+            "expandedRows": 46,
+            "ownerRejectedRows": 8,
+            "ownersAccepted": 3,
+            "ownersChecked": 9,
+            "ownersExcludedBundle": 0,
+            "ownersMissingBundle": 0,
+            "ownersNotRegular": 6,
+            "ownersUnavailable": 0,
+            "parentExcludedRows": 0,
+            "publicRows": 42
+          }
+        },
+        "catalogComplete": "true",
+        "catalogIssueCount": 0,
+        "catalogIssues": [],
+        "catalogIssuesTruncated": false,
+        "displayCount": 1,
+        "displayPresent": true,
+        "freshness": "fresh",
+        "matchingScopeCount": 1,
+        "nativeBeganUptime": 621.5011851666667,
+        "nativeEndedUptime": 623.2186242916667,
+        "population": "workWindows",
+        "revision": 5,
+        "sampledFrom": 1795966674.877711,
+        "sampledTo": 1795966676.594778,
+        "scopeCount": 1,
+        "scopeFactsTruncated": false,
+        "scopes": [
+          {
+            "recordCount": 2,
+            "records": [
+              {
+                "current": false,
+                "fullscreenUUID": "unavailable",
+                "id": "1",
+                "ordinaryUUID": "unavailable"
+              },
+              {
+                "current": true,
+                "fullscreenUUID": "unavailable",
+                "id": "12",
+                "ordinaryUUID": "7E4EFD5D-B53A-2B4B-6ABE-88267174D04D"
+              }
+            ]
+          }
+        ],
+        "separateSpaces": "true",
+        "session": "F3EE567A-0BD3-4835-8004-0C818FD2A9F8",
+        "spaces": "observed",
+        "stageManagerEnabled": "false",
+        "topologyConsistent": true,
+        "windowCount": 6,
+        "windowLimitReached": false
+      },
+      "uptime": 625.2615335833334
+    }
+  },
+  "sameIdentityFixtureObservation": {
+    "file": "fast-FixtureB.stderr.log.gz",
+    "line": 3,
+    "record": {
+      "birth": 1795966644652750,
+      "commandSequence": 0,
+      "coordinateSystem": "AppKit-screen",
+      "count": 3,
+      "event": "fixtureAuxiliaryWindowInventory",
+      "pid": 14851,
+      "truncated": 0,
+      "uptime": 621.6156145,
+      "windows": [
+        {
+          "class": "TUINSWindow",
+          "frame": [
+            0,
+            0,
+            500,
+            500
+          ],
+          "key": false,
+          "level": 0,
+          "miniaturized": false,
+          "number": null,
+          "styleMask": 32768,
+          "visible": false
+        },
+        {
+          "class": "SPRoundedWindow",
+          "frame": [
+            680,
+            8,
+            312,
+            237
+          ],
+          "key": false,
+          "level": 101,
+          "miniaturized": false,
+          "number": null,
+          "styleMask": 0,
+          "visible": false
+        },
+        {
+          "class": "NSLocalWindowSharingWindow",
+          "frame": [
+            686,
+            356,
+            66,
+            20
+          ],
+          "key": false,
+          "level": 0,
+          "miniaturized": false,
+          "number": 86,
+          "styleMask": 32768,
+          "visible": true
+        }
+      ]
+    }
+  },
+  "laterFixtureInventories": [
+    {
+      "file": "fast-FixtureB.stderr.log.gz",
+      "line": 4,
+      "record": {
+        "birth": 1795966644652750,
+        "commandSequence": 0,
+        "coordinateSystem": "AppKit-screen",
+        "count": 2,
+        "event": "fixtureAuxiliaryWindowInventory",
+        "pid": 14851,
+        "truncated": 0,
+        "uptime": 625.24931325,
+        "windows": [
+          {
+            "class": "TUINSWindow",
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": null,
+            "styleMask": 32768,
+            "visible": false
+          },
+          {
+            "class": "SPRoundedWindow",
+            "frame": [
+              680,
+              8,
+              312,
+              237
+            ],
+            "key": false,
+            "level": 101,
+            "miniaturized": false,
+            "number": null,
+            "styleMask": 0,
+            "visible": false
+          }
+        ]
+      }
+    },
+    {
+      "file": "fast-FixtureB.stderr.log.gz",
+      "line": 5,
+      "record": {
+        "birth": 1795966644652750,
+        "commandSequence": 0,
+        "coordinateSystem": "AppKit-screen",
+        "count": 3,
+        "event": "fixtureAuxiliaryWindowInventory",
+        "pid": 14851,
+        "truncated": 0,
+        "uptime": 626.155438,
+        "windows": [
+          {
+            "class": "TUINSWindow",
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": null,
+            "styleMask": 32768,
+            "visible": false
+          },
+          {
+            "class": "SPRoundedWindow",
+            "frame": [
+              680,
+              8,
+              312,
+              237
+            ],
+            "key": false,
+            "level": 101,
+            "miniaturized": false,
+            "number": null,
+            "styleMask": 0,
+            "visible": false
+          },
+          {
+            "class": "NSLocalWindowSharingWindow",
+            "frame": [
+              686,
+              356,
+              66,
+              20
+            ],
+            "key": false,
+            "level": 0,
+            "miniaturized": false,
+            "number": 88,
+            "styleMask": 32768,
+            "visible": true
+          }
+        ]
+      }
+    }
+  ],
+  "beforeBackendRejection": {
+    "file": "fast-product.stderr.log.gz",
+    "line": 164,
+    "record": {
+      "event": "stageActivationBeforeBackendRejected",
+      "group": "6BCB44DE-094C-4811-ABEE-0E441B70F825",
+      "step": "initial-witness",
+      "uptime": 625.2781367916667
+    }
+  },
+  "facts": [
+    "The product opening census and fixture AppKit inventory share exact PID 14851, process birth1795966644652750 and window86; the owner inventory places an actual visible NSLocalWindowSharingWindow at uptime621.6156145 inside native census interval621.5011851667–623.2186242917.",
+    "The subsequent role lookup at625.1239680417–625.2392317917 returns0 exact target candidates. Its AX list reports2 elements: one known number56 and one unknown number.",
+    "The opening Witness rejects at sequence0 with0 bindings and0 claims; activation rejects at initial-witness before backend window operations. The explicit Stage AXRaise patch is not exercised by this failed selection.",
+    "Fixture inventory later omits86 at625.24931325 and reports another NSLocalWindowSharingWindow88 at626.155438. These owner inventories are not a simultaneous CG disappearance proof.",
+    "No dimensions, class correlation or incomplete AX list authorizes skipping unknown windows in production. The new exact identity evidence supports investigating capture-created auxiliary windows while preserving identity guards."
+  ]
+}

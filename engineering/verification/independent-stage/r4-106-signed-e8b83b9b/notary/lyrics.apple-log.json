@@ -1,0 +1,25 @@
+{
+  "archiveFilename": "Nearpane-0.1.0-106-lyrics.zip",
+  "issues": null,
+  "jobId": "d21329b5-70a8-4115-9fed-cab9a3b368eb",
+  "logFormatVersion": 1,
+  "sha256": "635fee3978c9a86cff007da95266ebd6d614733d6fac5d9d653e6ad5d6732210",
+  "status": "Accepted",
+  "statusCode": 0,
+  "statusSummary": "Ready for distribution",
+  "ticketContents": [
+    {
+      "arch": null,
+      "cdhash": "3eb3d326242b0316ccabdba170a99a724aa9542c",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-106-lyrics.zip/LyricTile.nearmodule"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "c03e0880c73e673601366e2eb4f3e5433082e25d",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-106-lyrics.zip/LyricTile.nearmodule/Contents/Resources/MediaRemote/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter"
+    }
+  ],
+  "uploadDate": "2026-12-01T00:10:57.281Z"
+}

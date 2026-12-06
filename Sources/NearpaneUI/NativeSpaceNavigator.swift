@@ -85,6 +85,24 @@ struct StageGroupMemberChoice: Identifiable {
     }
 }
 
+/// Group selection belongs to the glass outside the projected members. Keep
+/// the outer card margin so even a composition that fills the entire canvas
+/// still has a real group control, without covering a member's AX hit target.
+private struct NativeWindowGroupBackground: Shape {
+    let windows: [WindowObservation]
+    let display: DisplayObservation
+
+    func path(in rect: CGRect) -> Path {
+        let canvas = rect.insetBy(dx: 8, dy: 8)
+        let layout = SpacePreviewGroupLayout(windows: windows, display: display, size: canvas.size)
+        var path = RoundedRectangle(cornerRadius: 12, style: .continuous).path(in: rect)
+        for member in layout.members {
+            path = path.subtracting(Path(member.visibleFrame.offsetBy(dx: canvas.minX, dy: canvas.minY)))
+        }
+        return path
+    }
+}
+
 struct NativeWindowGroupCard: View {
     let destination: NativeSidebarDestination
     let display: DisplayObservation
@@ -106,28 +124,25 @@ struct NativeWindowGroupCard: View {
     var previewSize = CGSize(width: 240, height: 142)
     var glass = PanelGlassSettings()
     var selected = false
+    var pending = false
     var body: some View {
         let choices = StageGroupMemberChoice.rows(windows, source: destination, lifetime: feed.lifetime(of:),
                                                   name: { badges[$0.id]?.name ?? "窗口" })
         let byKey = Dictionary(uniqueKeysWithValues: choices.map { ($0.id, $0) })
         let unplaced = choices.filter { SpacePreviewGeometry.frame(of: $0.window, on: display) == nil }
-        SpacePreviewCard(size: previewSize, settings: glass, selected: selected,
+        SpacePreviewCard(size: previewSize, settings: glass, selected: selected, pending: pending,
                          hoverEnabled: selectGroup != nil, selectBackground: selectGroup) {
             ZStack(alignment: .topLeading) {
-                if let selectGroup {
-                    Button(action: selectGroup) { Color.clear.contentShape(Rectangle()) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(name.map { "切换到窗口组合 " + $0 } ?? "切换到此窗口组合")
-                        .accessibilityIdentifier("stage-group-select:" + id.uuidString)
-                }
-                SpacePreviewGroupCanvas(windows: windows, display: display) { window, size in
-                    if let key = DesktopWindowKey(window), let choice = byKey[key] {
-                        miniature(choice, icon: badges[window.id]?.icon,
-                                  width: size.width, height: size.height)
+                SpacePreviewGroupCanvas(windows: windows, display: display) { projected in
+                    let window = projected.window
+                    if let choice = byKey[projected.id] {
+                        miniature(choice, icon: badges[window.id]?.icon, projected: projected)
                     } else if feed.departingPictures != nil, let target = DesktopWindowTarget(window, in: snapshot) {
-                        WindowPanePicture(gallery: gallery, target: target, permitted: permitted,
-                                          icon: badges[window.id]?.icon, showsHistoryBadge: false)
-                            .modifier(SpaceWindowSurface())
+                        SpacePreviewMemberPixels(member: projected) {
+                            WindowPanePicture(gallery: gallery, target: target, permitted: permitted,
+                                              icon: badges[window.id]?.icon, showsHistoryBadge: false)
+                                .modifier(SpaceWindowSurface())
+                        }
                     }
                 }
                 if !unplaced.isEmpty {
@@ -140,8 +155,19 @@ struct NativeWindowGroupCard: View {
                         }
                         .menuStyle(.borderlessButton).fixedSize().padding(3)
                         .accessibilityLabel("另有 " + String(unplaced.count) + " 扇窗口的位置尚未确认")
+                        .accessibilityIdentifier("native-group-unplaced:" + id.uuidString)
                     }
                 }
+            }
+        }
+        .background {
+            if let selectGroup {
+                Button(action: selectGroup) {
+                    Color.clear.contentShape(.interaction, NativeWindowGroupBackground(windows: windows, display: display))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(name.map { "切换到窗口组合 " + $0 } ?? "切换到此窗口组合")
+                .accessibilityIdentifier("stage-group-select:" + id.uuidString)
             }
         }
         .accessibilityElement(children: .contain)
@@ -163,22 +189,27 @@ struct NativeWindowGroupCard: View {
     }
 
     private func miniature(_ choice: StageGroupMemberChoice, icon: NSImage?,
-                           width: CGFloat, height: CGFloat) -> some View {
+                           projected: SpacePreviewGroupLayout.Member) -> some View {
         let member = choice.member
         let dest = member.source
         let target = DesktopWindowTarget.preview(choice.window, in: snapshot)
+        let width = projected.visibleFrame.width, height = projected.visibleFrame.height
+        let pictureWidth = projected.frame.width, pictureHeight = projected.frame.height
         return Button { select(member, choice.lifetime) } label: {
-            ZStack {
-                Color.clear
-                if let target {
-                    WindowPanePicture(gallery:gallery,target:target,permitted:permitted,icon:icon,groupHistory:{
-                        gallery?.observedImage(member.key,group:id,snapshot:snapshot,permitted:permitted)
-                    }, showsHistoryBadge: false)
-                } else if let icon, min(width, height) > 11 {
-                    Image(nsImage: icon).resizable().scaledToFit().frame(width: min(16, width), height: min(16, height))
+            SpacePreviewMemberPixels(member: projected) {
+                ZStack {
+                    Color.clear
+                    if let target {
+                        WindowPanePicture(gallery:gallery,target:target,permitted:permitted,icon:icon,groupHistory:{
+                            gallery?.observedImage(member.key,group:id,snapshot:snapshot,permitted:permitted)
+                        }, showsHistoryBadge: false)
+                    } else if let icon, min(pictureWidth, pictureHeight) > 11 {
+                        Image(nsImage: icon).resizable().scaledToFit()
+                            .frame(width: min(16, pictureWidth), height: min(16, pictureHeight))
+                    }
                 }
+                .modifier(SpaceWindowSurface())
             }
-            .modifier(SpaceWindowSurface())
             .frame(width: width, height: height).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

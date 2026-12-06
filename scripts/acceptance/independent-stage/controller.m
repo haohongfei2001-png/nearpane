@@ -10,6 +10,7 @@
 #import <math.h>
 #import <errno.h>
 #import "nearpane_window_engine.h"
+#import "nearpane_spaces_worker.h"
 #import "platform.h"
 
 // The candidate is deliberately distinct from np_engine_create_qualified.
@@ -24,6 +25,7 @@ static NSUUID *generation;
 static NSMutableArray<NSMutableDictionary *> *targets;
 static NSUInteger writeCount, setupAXWrites, fixtureFocusCommands;
 static BOOL lastRequestFinished;
+static void (^yellowPollHeartbeat)(void);
 
 static void pump(double seconds) {
     if(NSThread.isMainThread)[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
@@ -55,6 +57,24 @@ static NSArray<NSNumber *> *allSpaces(void) {
     if(n<=0)return nil;NSMutableArray *rows=[NSMutableArray array];for(int i=0;i<n;i++)[rows addObject:@(ids[i])];
     return [rows sortedArrayUsingSelector:@selector(compare:)];
 }
+static NSArray *managedDesktopTopology(void) {
+    NPStageDesktop desktops[512];int count=np_stage_desktops(connection,desktops,512);
+    if(count<=0||count>512)return nil;
+    NSMutableDictionary *displays=[NSMutableDictionary dictionary];NSMutableSet *numbers=[NSMutableSet set];
+    uint8_t emptyUUID[16]={0};
+    for(int i=0;i<count;i++) {
+        NPStageDesktop *row=&desktops[i];NSString *display=[[NSUUID alloc]initWithUUIDBytes:row->display].UUIDString;
+        if(!row->id||[numbers containsObject:@(row->id)])return nil;
+        [numbers addObject:@(row->id)];
+        if(!displays[display])displays[display]=[NSMutableArray array];
+        id uuid=memcmp(row->uuid,emptyUUID,16)?[[NSUUID alloc]initWithUUIDBytes:row->uuid].UUIDString:NSNull.null;
+        [displays[display] addObject:@{@"id":@(row->id),@"kind":@(row->kind),@"current":@(row->current),@"uuid":uuid}];
+    }
+    NSMutableArray *result=[NSMutableArray array];
+    for(NSString *display in [[displays allKeys] sortedArrayUsingSelector:@selector(compare:)])
+        [result addObject:@{@"display":display,@"spaces":displays[display]}];
+    return result;
+}
 static BOOL ownerMatches(NSDictionary *target) {
     int32_t pid=[target[@"pid"] intValue];
     char path[PROC_PIDPATHINFO_MAXSIZE]={0};
@@ -72,6 +92,7 @@ static NSDictionary *observe(NSDictionary *target,uint64_t expected,BOOL visible
         count==1&&spaces[0]==expected&&contains&&geometry;
     return @{@"number":@(n),@"pid":target[@"pid"],@"birth":target[@"birth"],@"expectedSpace":@(expected),
         @"windowSpaceCount":@(count),@"windowSpace":count==1?@(spaces[0]):NSNull.null,@"spaceContainsWindow":@(contains),
+        @"expectedFrame":frame,@"observedFrame":read==1?@[@(cg.rect[0]),@(cg.rect[1]),@(cg.rect[2]),@(cg.rect[3])]:NSNull.null,
         @"onScreen":read==1?@(cg.onboard):NSNull.null,@"expectedOnScreen":@(visible),@"geometryPreserved":@(geometry),
         @"foreignProcess":[NSNumber numberWithBool:[target[@"pid"] intValue]!=getpid()],@"identityMatches":@(ownerMatches(target)),@"verified":@(verified)};
 }
@@ -83,19 +104,38 @@ static BOOL verify(NSDictionary *target,uint64_t space,BOOL visible,NSString *ph
     emit(@{@"event":@"independentReadback",@"phase":phase,@"observations":@(consecutive),@"read":row?:@{}});
     return consecutive==2;
 }
-static BOOL requestBefore(NPRequest *r,uint32_t operation,NSString *phase,NPReceipt *result,double deadline) {
+static BOOL witnessedRequestBefore(NPRequest *r,uint32_t operation,NSString *phase,NPReceipt *result,double deadline,
+                                  NPRequest *peer,const uint32_t *originalInput) {
     r->operation=operation;r->epoch=epoch;[NSUUID.UUID getUUIDBytes:r->intent];uint64_t ticket=0;
-    uint32_t submitted=np_engine_submit(engine,r,&ticket),polled=NP_INVALID;
+    uint32_t submitted=NP_INVALID,polled=NP_INVALID;
+    if(peer && originalInput && operation==NP_HIDE_MINIMIZED) {
+        memcpy(peer->intent,r->intent,sizeof(peer->intent));
+        submitted=peer->operation==NP_READBACK
+            ? np_engine_submit_minimized_with_sibling(engine,r,peer,originalInput,&ticket)
+            : np_engine_submit_minimized_with_held_peer(engine,r,peer,originalInput,&ticket);
+    } else if(originalInput && operation==NP_HIDE_MINIMIZED) {
+        submitted=np_engine_submit_minimized_with_original_input(engine,r,originalInput,&ticket);
+    } else if(!originalInput && !peer) { submitted=np_engine_submit(engine,r,&ticket); }
     *result=(NPReceipt){.size=sizeof(*result),.version=NP_ENGINE_ABI};
     double started=NSProcessInfo.processInfo.systemUptime,end=MIN(started+7,deadline);
-    if(submitted==NP_OK)do {polled=np_engine_poll(engine,ticket,result);if(polled==NP_PENDING)pump(.005);}
-        while(polled==NP_PENDING&&NSProcessInfo.processInfo.systemUptime<end);
+    NPMinimizedHandoffEndpoint endpoint={0};
+    if(submitted==NP_OK)do {
+        polled=originalInput && operation==NP_HIDE_MINIMIZED
+            ? np_engine_poll_minimized_handoff(engine,ticket,r,result,&endpoint) : np_engine_poll(engine,ticket,result);
+        if(polled==NP_PENDING){if(yellowPollHeartbeat)yellowPollHeartbeat();pump(.005);}
+    }while(polled==NP_PENDING&&NSProcessInfo.processInfo.systemUptime<end);
     lastRequestFinished=submitted==NP_OK&&polled==NP_OK;
     BOOL passed=lastRequestFinished&&result->status==NP_PASS;
     emit(@{@"event":@"engineReceipt",@"phase":phase,@"operation":@(operation),@"submit":@(submitted),@"poll":@(polled),
+        @"ticket":@(ticket),@"intent":[[NSUUID alloc] initWithUUIDBytes:r->intent].UUIDString,
+        @"originalInputBound":@(originalInput!=NULL),@"peerWindow":peer?@(peer->window):NSNull.null,
+        @"handoffEndpoint":@{@"kind":@(endpoint.kind),@"pid":@(endpoint.pid),@"birth":@(endpoint.birth),@"number":@(endpoint.number)},
         @"status":@(result->status),@"detail":@(result->detail),@"flags":@(result->flags),@"owned":@(result->owned),
         @"nativeSpace":@(result->native_id),@"seconds":@(NSProcessInfo.processInfo.systemUptime-started),@"verified":@(passed)});
     return passed;
+}
+static BOOL requestBefore(NPRequest *r,uint32_t operation,NSString *phase,NPReceipt *result,double deadline) {
+    return witnessedRequestBefore(r,operation,phase,result,deadline,NULL,NULL);
 }
 static BOOL request(NPRequest *r,uint32_t operation,NSString *phase,NPReceipt *result) {
     return requestBefore(r,operation,phase,result,INFINITY);
@@ -112,16 +152,21 @@ static NPRequest windowRequest(NSDictionary *target) {
     NSArray *f=target[@"frame"];r.frame=(NPRect){[f[0] doubleValue],[f[1] doubleValue],[f[2] doubleValue],[f[3] doubleValue]};
     return r;
 }
-static BOOL hideOperation(NSMutableDictionary *target,NSString *phase,uint32_t operation) {
+static BOOL hideOperationWithWitness(NSMutableDictionary *target,NSString *phase,uint32_t operation,
+                                     NPRequest *peer,const uint32_t *originalInput,NPReceipt *observed) {
     if([target[@"hidden"] boolValue])return YES;
     if(!ownerMatches(target))return NO;
     NPRequest r=windowRequest(target);NPReceipt receipt;writeCount++;
-    BOOL accepted=request(&r,operation,phase,&receipt);
+    BOOL accepted=witnessedRequestBefore(&r,operation,phase,&receipt,INFINITY,peer,originalInput);
+    if(observed)*observed=receipt;
     // Keep the attempted target even after an uncertain receipt; cleanup reads actual membership.
     target[@"attempted"]=@YES;
     if(receipt.native_id && receipt.native_id!=home.id)target[@"parking"]=@(receipt.native_id);
     BOOL verified=accepted&&receipt.native_id!=home.id&&receipt.native_id&&verify(target,receipt.native_id,NO,phase);
     target[@"hidden"]=@(verified);return verified;
+}
+static BOOL hideOperation(NSMutableDictionary *target,NSString *phase,uint32_t operation) {
+    return hideOperationWithWitness(target,phase,operation,NULL,NULL,NULL);
 }
 static BOOL hide(NSMutableDictionary *target,NSString *phase) { return hideOperation(target,phase,NP_HIDE); }
 static BOOL show(NSMutableDictionary *target,NSString *phase) {
@@ -131,17 +176,30 @@ static BOOL show(NSMutableDictionary *target,NSString *phase) {
     BOOL verified=accepted&&verify(target,home.id,YES,phase);
     if(verified){target[@"hidden"]=@NO;target[@"attempted"]=@NO;}return verified;
 }
-static BOOL ownerCommand(NSDictionary *target,NSString *action) {
+static BOOL scopedOwnerCommand(NSDictionary *target,NSString *action,NSDictionary *splitExit) {
     NSString *directory=target[@"directory"];
     NSDictionary *before=readJSON([directory stringByAppendingPathComponent:@"state.json"]);
     NSInteger sequence=[before[@"commandSequence"] integerValue]+1;
-    NSDictionary *cmd=@{@"nonce":runNonce,@"sequence":@(sequence),@"index":target[@"index"],@"action":action};
+    NSMutableDictionary *cmd=[@{@"nonce":runNonce,@"sequence":@(sequence),@"index":target[@"index"],@"action":action} mutableCopy];
+    if(splitExit)cmd[@"splitExit"]=splitExit;
     NSData *data=[NSJSONSerialization dataWithJSONObject:cmd options:0 error:NULL];
     if(![data writeToFile:[directory stringByAppendingPathComponent:@"command.json"] options:NSDataWritingAtomic error:NULL])return NO;
     double end=NSProcessInfo.processInfo.systemUptime+3;
     while(NSProcessInfo.processInfo.systemUptime<end){pump(.04);NSDictionary *state=readJSON([directory stringByAppendingPathComponent:@"state.json"]);
         if([state[@"nonce"] isEqual:runNonce]&&[state[@"commandSequence"] integerValue]==sequence)return YES;}
     return NO;
+}
+static BOOL ownerCommand(NSDictionary *target,NSString *action) {
+    return scopedOwnerCommand(target,action,nil);
+}
+static NSArray *splitHIDCounts(void) {
+    uint32_t counts[5];np_stage_input_counts(counts);return @[@(counts[0]),@(counts[1]),@(counts[2]),@(counts[3]),@(counts[4])];
+}
+static BOOL exitOriginalSplitSibling(NSDictionary *target,NSDictionary *source,NSArray *counts) {
+    if(![counts isEqual:splitHIDCounts()])return NO;
+    return scopedOwnerCommand(target,@"exitSplitSibling",@{@"pid":target[@"pid"],@"birth":target[@"birth"],
+        @"number":target[@"number"],@"source":source[@"number"],@"requireActiveSpace":@YES,@"deadline":@(NSProcessInfo.processInfo.systemUptime+1),
+        @"input":counts});
 }
 static BOOL ownerState(NSDictionary *target,NSString *field,BOOL wanted) {
     NSDictionary *state=readJSON([target[@"directory"] stringByAppendingPathComponent:@"state.json"]);
@@ -358,16 +416,66 @@ static void check(NSString *name,BOOL passed,NSString *scope) {
     checks[name]=@{@"status":passed?@"PASS":@"FAIL",@"scope":scope};
     emit(@{@"event":@"check",@"name":name,@"status":passed?@"PASS":@"FAIL",@"scope":scope});
 }
-static BOOL yellowCycle(NSMutableDictionary *target,NSString *phase) {
+static BOOL yellowCycle(NSMutableDictionary *target,NSString *phase,NSMutableDictionary *guardRefusal) {
+    // Capture the same original HID boundary as the product notice. The engine
+    // independently rebinds a proposed sibling or held lease before using it.
+    uint32_t input[5],current[5];
+    np_stage_input_counts(input);
+    NSDictionary *sibling=nil;
+    for(NSDictionary *other in targets) {
+        if(other==target || ![other[@"pid"] isEqual:target[@"pid"]] || ![other[@"birth"] isEqual:target[@"birth"]])continue;
+        if(sibling || !ownerMatches(other))return NO;
+        sibling=other;
+    }
+    BOOL held=[sibling[@"hidden"] boolValue];
+    uint64_t space=held?[sibling[@"parking"] unsignedLongLongValue]:home.id;
+    if(sibling && (!space || ![observe(sibling,space,!held)[@"verified"] boolValue]))return NO;
+    NSRunningApplication *application=[NSRunningApplication runningApplicationWithProcessIdentifier:[target[@"pid"] intValue]];
+    BOOL applicationVisible=application&&!application.hidden&&ownerMatches(target);
+    NSUInteger ownedBefore=0;for(NSDictionary *other in targets)if([other[@"hidden"] boolValue])ownedBefore++;
     BOOL minimized=ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES);
-    BOOL retired=minimized&&hideOperation(target,[phase stringByAppendingString:@"-retire"],NP_HIDE_MINIMIZED)&&
+    NPRequest peer={0};NPRequest *proof=NULL;
+    if(minimized && sibling && [observe(sibling,space,!held)[@"verified"] boolValue] &&
+       (held || [foregroundFocusSample(sibling)[@"verified"] boolValue])) {
+        peer=windowRequest(sibling);peer.native_id=space;peer.operation=held?NP_HIDE_MINIMIZED:NP_READBACK;
+        proof=&peer;
+    }
+    np_stage_input_counts(current);
+    BOOL inputUnchanged=!memcmp(input,current,sizeof(input));NPReceipt observed={0};
+    BOOL retired=minimized&&!memcmp(input,current,sizeof(input))&&hideOperationWithWitness(target,
+        [phase stringByAppendingString:@"-retire"],NP_HIDE_MINIMIZED,proof,input,&observed)&&
         waitOwnerState(target,@"miniaturized",NO);
     BOOL restored=retired&&show(target,[phase stringByAppendingString:@"-return"])&&waitOwnerState(target,@"miniaturized",NO);
-    if(!retired)(void)ownerCommand(target,@"restore");
+    BOOL refused=guardRefusal&&held&&proof&&minimized&&!retired&&inputUnchanged&&lastRequestFinished&&
+        observed.status==NP_UNKNOWN&&observed.detail==218&&observed.native_id==0&&observed.owned==ownedBefore&&
+        applicationVisible&&ownerMatches(target)&&!application.hidden&&waitOwnerState(target,@"miniaturized",YES)&&
+        verify(target,home.id,NO,[phase stringByAppendingString:@"-refused-on-home"]);
+    BOOL refusalReturned=NO;
+    if(!retired) {
+        BOOL returned=ownerCommand(target,@"restore");
+        if(guardRefusal)refusalReturned=returned&&waitOwnerState(target,@"miniaturized",NO)&&
+            verify(target,home.id,YES,[phase stringByAppendingString:@"-refusal-return"]);
+    }
     BOOL bystanders=YES;
     for(NSDictionary *other in targets)if(other!=target) {
         BOOL visible=![other[@"hidden"] boolValue];uint64_t space=visible?home.id:[other[@"parking"] unsignedLongLongValue];
         bystanders=verify(other,space,visible,[phase stringByAppendingString:@"-bystander"])&&bystanders;
+    }
+    if(guardRefusal) {
+        // This executable hosts the ABI in-process; only the real worker attaches
+        // an owner-visibility journal. Its held-peer route must reject before an
+        // application hide. This is a negative test, never a positive yellow pass.
+        BOOL passed=refused&&refusalReturned&&bystanders;
+        [guardRefusal addEntriesFromDictionary:@{@"status":passed?@"REFUSED_AND_RETURNED":@"FAIL",
+            @"driver":@"inProcessCandidateABI",@"ownerVisibilityJournalAvailable":@NO,
+            @"positiveYellowVerified":@NO,@"originalMinimized":@(minimized),@"inputUnchanged":@(inputUnchanged),
+            @"refusedOnOriginalHome":@(refused),@"targetReturnedWithTwoPhysicalReads":@(refusalReturned),
+            @"bystandersPreserved":@(bystanders),@"applicationStayedVisible":[NSNumber numberWithBool:(applicationVisible&&!application.hidden)],
+            @"target":@{@"pid":target[@"pid"],@"birth":target[@"birth"],@"number":target[@"number"]},
+            @"heldPeer":@{@"number":sibling[@"number"]?:@0,@"parking":@(space)},@"home":@(home.id),
+            @"ownedBefore":@(ownedBefore),@"request":@{@"operation":@(NP_HIDE_MINIMIZED),@"status":@(observed.status),
+                @"detail":@(observed.detail),@"nativeSpace":@(observed.native_id),@"owned":@(observed.owned)}}];
+        return passed;
     }
     return minimized&&retired&&restored&&bystanders;
 }
@@ -452,6 +560,11 @@ static int inspectContext(NSString *path) {
         return data&&[data writeToFile:path options:NSDataWritingAtomic error:NULL]?0:1;
     }
 }
+#include "yellow-focus-probe.inc"
+#include "rapid-native-fullscreen.inc"
+#include "native-split-control.inc"
+#include "native-split-series.inc"
+
 static int runScenario(NSString *configuration) {
     @autoreleasepool {
         NSDictionary *config=readJSON(configuration);outDirectory=config[@"output"];runNonce=config[@"nonce"];
@@ -467,17 +580,30 @@ static int runScenario(NSString *configuration) {
             @"exactTarget":[NSNumber numberWithBool:np_stage_target_build()==1],@"accessibility":[NSNumber numberWithBool:AXIsProcessTrusted()],@"controllerPID":@(getpid())});
         emit(@{@"event":@"readOnlyConsoleContext",@"context":contextSnapshot()});
         NSString *status=@"BLOCKED",*reason=@"ordinaryDesktopUnavailable";BOOL clean=YES,all=NO;
-        NSArray *originalSpaces=nil;NPReceipt receipt={0};
+        NSArray *originalSpaces=nil,*originalManagedTopology=nil;NPReceipt receipt={0};
+        BOOL yellowFocus=[config[@"engineScenario"] isEqual:@"yellow-focus"];
+        BOOL canaryFocus=[config[@"engineScenario"] isEqual:@"canaryFrontmost"];
+        BOOL lifecycleBaseline=[config[@"engineScenario"] isEqual:@"productLifecycleBaseline"];
+        BOOL baselineOnly=lifecycleBaseline||[config[@"engineScenario"] isEqual:@"mixedSelectionBaseline"];
+        BOOL nativeControl=baselineOnly&&[config[@"nativeFullscreenControl"] isEqual:@YES];
+        BOOL splitControl=baselineOnly&&[config[@"nativeSplitControl"] isEqual:@YES];
+        // Every read-only product baseline uses the original fixtures' scope.
+        // Standalone native mechanism probes keep their separate restrictions.
+        BOOL fixtureScopedBaseline=baselineOnly&&!nativeControl&&!splitControl;
+        NSDictionary *focusDiagnostic=nil,*nativeFullscreen=nil,*nativeSplit=nil;
+        NSMutableDictionary *yellowGuardRefusal=nil;
         connection=np_stage_connection();NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),homes=0;
         for(int i=0;i<n;i++)if(desktops[i].current&&!desktops[i].kind){home=desktops[i];homes++;}
         originalSpaces=allSpaces();
+        originalManagedTopology=managedDesktopTopology();
         NSMutableArray *desktopRows=[NSMutableArray array];
         for(int i=0;i<n;i++)[desktopRows addObject:@{@"id":@(desktops[i].id),@"kind":@(desktops[i].kind),@"current":@(desktops[i].current)}];
         emit(@{@"event":@"ordinaryDesktopPreflight",@"connection":@(connection),@"desktopReadCount":@(n),
             @"currentOrdinaryCount":@(homes),@"desktops":desktopRows,@"spaceInventoryReadable":[NSNumber numberWithBool:originalSpaces!=nil],
             @"spaceInventory":originalSpaces?:@[]});
-        if(homes!=1){reason=@"ordinaryCurrentDesktopCountNotOne";goto finish;}
+        if(homes!=1&&!fixtureScopedBaseline){reason=@"ordinaryCurrentDesktopCountNotOne";goto finish;}
         if(!originalSpaces){reason=@"windowServerSpaceInventoryUnreadable";goto finish;}
+        if(baselineOnly&&!originalManagedTopology){reason=@"managedDesktopTopologyUnreadable";goto finish;}
         {
             CFPropertyListRef raw=CFPreferencesCopyAppValue(CFSTR("GloballyEnabled"),CFSTR("com.apple.WindowManager"));
             BOOL enabled=raw&&[(__bridge id)raw respondsToSelector:@selector(boolValue)]&&[(__bridge id)raw boolValue];if(raw)CFRelease(raw);
@@ -494,11 +620,53 @@ static int runScenario(NSString *configuration) {
                 NPStageWindow observed={0};
                 if(!ownerMatches(t)||np_stage_window([t[@"number"] unsignedIntValue],&observed)!=1){reason=@"fixtureIdentityMismatch";goto finish;}
                 t[@"frame"]=@[@(observed.rect[0]),@(observed.rect[1]),@(observed.rect[2]),@(observed.rect[3])];[targets addObject:t];
-                if(!verify(t,home.id,YES,@"baseline")){reason=@"fixtureNotOnOriginalDesktop";goto finish;}
             }
         }
         if(targets.count!=3 || ![targets[0][@"pid"] isEqual:targets[1][@"pid"]] || [targets[1][@"pid"] isEqual:targets[2][@"pid"]]) {
             reason=@"threeWindowsInTwoForeignProcessesRequired";goto finish;
+        }
+        if(fixtureScopedBaseline) {
+            // Several displays can each have an ordinary current desktop. The
+            // read-only baseline belongs to these three original fixtures, not
+            // whichever display happens to be last in the global inventory.
+            uint64_t sharedHome=0;
+            for(NSDictionary *target in targets) {
+                uint64_t spaces[128];int count=np_stage_membership(connection,[target[@"number"] unsignedIntValue],spaces,128);
+                if(count!=1||!spaces[0]||(sharedHome&&sharedHome!=spaces[0])){reason=@"fixtureSharedHomeUnconfirmed";goto finish;}
+                sharedHome=spaces[0];
+            }
+            int matches=0;
+            for(int i=0;i<n;i++)if(desktops[i].id==sharedHome&&desktops[i].current&&!desktops[i].kind){home=desktops[i];matches++;}
+            if(matches!=1){reason=@"fixtureCurrentOrdinaryHomeUnconfirmed";goto finish;}
+            emit(@{@"event":@"fixtureOrdinaryDesktopSelected",@"home":@(home.id),
+                @"display":[[NSUUID alloc]initWithUUIDBytes:home.display].UUIDString,@"globalCurrentOrdinaryCount":@(homes)});
+        }
+        for(NSDictionary *target in targets) {
+            if(!verify(target,home.id,YES,@"baseline")){reason=@"fixtureNotOnOriginalDesktop";goto finish;}
+        }
+        if(yellowFocus&&([config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]||
+                         [config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"]||
+                         [config[@"yellowHandoffExperiment"] isEqual:@"freshParkedOwner"]||
+                         [config[@"yellowHandoffExperiment"] isEqual:@"freshVisibleResponder"])){
+            // Enroll both members before the first native binding. The parked
+            // sibling keeps the original group slot alive for the single HIDE.
+            targets[1][@"group"]=targets[0][@"group"];
+        }
+        if(splitControl) {
+            if(config[@"nativeSplitSeriesPairs"]) {
+                nativeSplit=observeNativeSplitSeries(targets,originalSpaces,config[@"nativeSplitSeriesPairs"]);
+            } else {
+                nativeSplit=observeNativeSplit(targets,originalSpaces,outDirectory);
+            }
+            all=[nativeSplit[@"observed"] boolValue];
+            reason=all?@"nativePairAndOriginalReturnObserved":@"nativePairOrOriginalReturnUnconfirmed";goto finish;
+        }
+        if(nativeControl) {
+            nativeFullscreen=rapidNativeFullscreen(targets[2],originalSpaces);all=[nativeFullscreen[@"observed"] boolValue];
+            reason=all?@"nativeFullscreenAndOriginalWindowsObserved":@"nativeFullscreenOrOriginalReturnUnavailable";goto finish;
+        }
+        if(baselineOnly) {
+            all=YES;reason=@"originalInventoryAndForeignWindowsObserved";goto finish;
         }
         // Establish a real, controlled foreground before the canary captures focus.
         // An idle desktop can legitimately have no AXFocusedApplication at all.
@@ -509,9 +677,19 @@ static int runScenario(NSString *configuration) {
         if(np_engine_create_spaces_candidate(&engine)!=NP_OK || np_engine_epoch(engine,&epoch)!=NP_OK){reason=@"candidateHandleUnavailable";goto finish;}
         {
             NPRequest r={.size=sizeof(r),.version=NP_ENGINE_ABI,.backend=NP_SPACES,.timeout_ms=5000,.epoch=epoch};
+            NSDictionary *target=targets[0];
+            id app=canaryFocus?CFBridgingRelease(AXUIElementCreateApplication([target[@"pid"] intValue])):nil;
+            id originalWindow=app?CFBridgingRelease(copyFixtureAXWindow((__bridge AXUIElementRef)app,target)):nil;
+            if(canaryFocus && (!originalWindow || !waitRetainedFixtureFocus(target,(__bridge AXUIElementRef)app,(__bridge AXUIElementRef)originalWindow))) {
+                reason=@"originalFocusBeforeCanaryUnconfirmed";goto finish;
+            }
             BOOL launched=request(&r,NP_LAUNCH,@"launch-canary",&receipt);
             checks[@"launchCanary"]=@{@"status":launched?@"PASS":@"BLOCKED",@"scope":@"controller-owned panel only"};
             if(!launched){reason=@"candidateCanaryNotConfirmed";goto finish;}
+            if(canaryFocus) {
+                all=waitRetainedFixtureFocus(target,(__bridge AXUIElementRef)app,(__bridge AXUIElementRef)originalWindow);
+                reason=all?@"originalRetainedReceiverAfterCanary":@"originalFocusAfterCanaryUnconfirmed";goto finish;
+            }
         }
         status=@"FAIL";
         {
@@ -535,8 +713,27 @@ static int runScenario(NSString *configuration) {
             check(@"initialVisibleBindings",bound,@"two existing NP_READBACK receipts per initial visible foreign window; retained standard AX identity, original home and frame; no Space write");
             if(!bound){reason=@"initialVisibleBindingsFailed";goto finish;}
         }
+        if(yellowFocus) {
+            focusDiagnostic=runYellowFocus(config);
+            if([config[@"hostedKeyboardProbe"] isEqual:@YES]&&[NSProcessInfo.processInfo.environment[@"GITHUB_ACTIONS"] isEqual:@"true"]&&
+               [NSProcessInfo.processInfo.environment[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]&&
+               [NSProcessInfo.processInfo.environment[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]&&
+               [config[@"yellowHandoffExperiment"] isEqual:@"ownerSurfaceCensus"]&&
+               [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_DOCUMENT_CONTROL"] isEqual:@"1"]){
+                NSMutableDictionary *combined=[focusDiagnostic mutableCopy];
+                BOOL ready=fixtureConsoleAvailable()&&selectOnly(@[@0,@1,@2],@"document-control/return-three-originals")&&
+                    prepareFixtureFocus(targets[0],@"document-control/return-controlled-owner");
+                combined[@"documentSurfaceControl"]=ready?originalDocumentSurfaceControl(config[@"documentControlDesktops"],
+                    (YellowNumberReader)dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow")):@{@"observed":@NO,@"reason":@"originalVisibleBindingsUnavailable"};
+                focusDiagnostic=combined;
+            }
+            all=[focusDiagnostic[@"observed"] boolValue];
+            reason=focusDiagnostic[@"outcome"];
+            status=all?@"YELLOW_FOCUS_OBSERVED":@"UNKNOWN";
+            goto finish;
+        }
         {
-            BOOL good=yellowCycle(targets[0],@"initial-yellow-button");
+            BOOL good=yellowCycle(targets[0],@"initial-yellow-button",nil);
             check(@"initialYellowButton",good,@"first yellow minimize before any ordinary HIDE/SHOW, using the initially retained standard AX window; independent bystanders and return");
             if(!good){reason=@"initialYellowButtonFailed";goto finish;}
         }
@@ -560,9 +757,13 @@ static int runScenario(NSString *configuration) {
             if(!good){reason=@"repeatedSwitchFailed";goto finish;}
         }
         {
-            BOOL good=yellowCycle(targets[0],@"yellow-button");
-            check(@"yellowButton",good,@"real title-bar action after repeated switching → candidate hidden Space → AX deminiaturized while hidden → restored; R4 observer tested separately");
-            if(!good){reason=@"yellowButtonFailed";goto finish;}
+            yellowGuardRefusal=[NSMutableDictionary dictionary];
+            BOOL good=yellowCycle(targets[0],@"yellow-button",yellowGuardRefusal);
+            checks[@"yellowButton"]=@{@"status":@"BLOCKED",@"reason":@"requiresOriginalWorkerOwnerVisibilityJournal"};
+            emit(@{@"event":@"check",@"name":@"yellowButton",@"status":@"BLOCKED",
+                @"scope":@"positive held-peer yellow is exercised by the original worker/Host lifecycle, not this in-process ABI driver"});
+            check(@"yellowButtonGuardedRefusal",good,@"in-process ABI without a worker journal: exact refusal before owner hide, original home return and unchanged companions");
+            if(!good){reason=@"yellowButtonGuardedRefusalUnconfirmed";goto finish;}
         }
         {
             BOOL focused=prepareFixtureFocus(targets[0],@"afterWindowRestoration");
@@ -595,12 +796,17 @@ static int runScenario(NSString *configuration) {
         if(originalSpaces) {
             double deadline=NSProcessInfo.processInfo.systemUptime+2.5;
             do {
+                NSArray *managedBefore=baselineOnly?managedDesktopTopology():nil;
                 NSArray *before=allSpaces();NSMutableArray *windows=[NSMutableArray array];BOOL windowsHome=YES;
                 for(NSDictionary *target in targets){NSDictionary *row=observe(target,home.id,YES);[windows addObject:row];windowsHome=[row[@"verified"] boolValue]&&windowsHome;}
                 NSArray *after=allSpaces();BOOL inventoryRestored=[before isEqual:originalSpaces]&&[after isEqual:originalSpaces];
-                BOOL verified=inventoryRestored&&windowsHome;
-                NSDictionary *sample=@{@"inventoryBefore":before?:NSNull.null,@"inventoryAfter":after?:NSNull.null,
-                    @"originalInventoryRestored":@(inventoryRestored),@"windows":windows,@"verified":@(verified)};
+                NSArray *managedAfter=baselineOnly?managedDesktopTopology():nil;
+                BOOL managedRestored=!baselineOnly||([managedBefore isEqual:originalManagedTopology]&&[managedAfter isEqual:originalManagedTopology]);
+                BOOL verified=inventoryRestored&&windowsHome&&managedRestored;
+                NSMutableDictionary *sample=[@{@"inventoryBefore":before?:NSNull.null,@"inventoryAfter":after?:NSNull.null,
+                    @"originalInventoryRestored":@(inventoryRestored),@"windows":windows,@"verified":@(verified)} mutableCopy];
+                if(baselineOnly)[sample addEntriesFromDictionary:@{@"managedBefore":managedBefore?:NSNull.null,
+                    @"managedAfter":managedAfter?:NSNull.null,@"originalManagedTopologyRestored":@(managedRestored)}];
                 lastRestorationSample=sample;
                 if(verified)[finalObservations addObject:sample];else [finalObservations removeAllObjects];
                 if(finalObservations.count==2)break;
@@ -618,28 +824,108 @@ static int runScenario(NSString *configuration) {
         check(@"cleanup",clean,@"all enrolled foreign windows on their original desktop; no owned Space remains");
         int32_t front=frontmostApplication().processIdentifier;
         BOOL testFront=front==getpid();for(NSDictionary *t in targets)testFront=testFront||front==[t[@"pid"] intValue];
-        if(testFront&&original&&birth(original.processIdentifier)==originalBirth)
+        if(!baselineOnly&&![config[@"yellowHandoffExperiment"] isEqual:@"appFrontmost"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"originalDockRestore"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"applicationHideVisible"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"applicationHide"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"freshParkedOwner"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"freshVisibleResponder"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"]&&testFront&&original&&birth(original.processIdentifier)==originalBirth)
             dispatch_sync(dispatch_get_main_queue(), ^{ [original activateWithOptions:0]; });
-        if(!clean){status=@"UNKNOWN";reason=@"cleanupUnconfirmed";}else if(all)status=@"FOREIGN_ENGINE_PASS";
-        NSDictionary *report=@{@"schema":@1,@"status":status,@"reason":reason,@"nonce":runNonce,@"checks":checks,
+        if(!clean){status=@"UNKNOWN";reason=@"cleanupUnconfirmed";}else if(all)status=baselineOnly?@"FOREIGN_BASELINE_OBSERVED":(yellowFocus?@"YELLOW_FOCUS_OBSERVED":@"FOREIGN_ENGINE_PASS");
+        NSMutableDictionary *report=[@{@"schema":@1,@"status":status,@"reason":reason,@"nonce":runNonce,@"checks":checks,
             @"cleanup":@(clean),@"operationStatus":operationStatus,@"operationReason":operationReason,
             @"windowWrites":@(writeCount),@"windowWritesScope":@"engine hide/restore request attempts, including rejected or unverified requests",
             @"setupAXWrites":@(setupAXWrites),@"fixtureFocusCommands":@(fixtureFocusCommands),
             @"foreignProcesses":[NSNumber numberWithBool:targets.count==3],
             @"enrolledWindows":targets,@"originalSpaceInventory":originalSpaces?:@[],@"ordinaryHome":@(home.id),
+            @"originalManagedDesktopTopology":originalManagedTopology?:NSNull.null,
             @"targetEnvironment":@{ @"kernelBuild":@(build),@"sipEnabled":sip<0?NSNull.null:[NSNumber numberWithBool:sip==1],
                 @"exactTarget":[NSNumber numberWithBool:np_stage_target_build()==1]},
             @"R4ProductPath":@"NOT_RUN",@"missionControl":@"NOT_RUN",@"desktopGestures":@"NOT_RUN",@"fullScreenSplitView":@"NOT_RUN",
-            @"qualificationGranted":@NO};
+            @"qualificationGranted":@NO} mutableCopy];
+        if(lifecycleBaseline){
+            report[@"engineScenario"]=@"productLifecycleBaseline";
+            report[@"engineCreated"]=@(hadEngine);
+            report[@"baselineFinalObservations"]=finalObservations;
+        }
+        if(canaryFocus) {
+            report[@"engineScenario"]=@"canaryFrontmost";report[@"engineCreated"]=@(hadEngine);
+            report[@"finalObservations"]=finalObservations;
+            if(clean && all)report[@"status"]=status=@"CANARY_FRONTMOST_OBSERVED";
+        }
+        if(focusDiagnostic)report[@"yellowFocus"]=focusDiagnostic;
+        if(yellowGuardRefusal)report[@"legacyOwnerVisibilityRefusal"]=yellowGuardRefusal;
+        if(splitControl){
+            report[@"nativeSplitControl"]=nativeSplit?:NSNull.null;report[@"engineCreated"]=@(hadEngine);
+            report[@"finalObservations"]=finalObservations;
+            if(clean&&all)report[@"status"]=status=@"NATIVE_SPLIT_CONTROL_OBSERVED";
+        }
+        if(nativeControl){
+            report[@"nativeFullscreenControl"]=nativeFullscreen?:NSNull.null;report[@"engineCreated"]=@(hadEngine);
+            if(clean&&all)report[@"status"]=status=@"NATIVE_FULLSCREEN_CONTROL_OBSERVED";
+        }
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:NULL];
         [data writeToFile:[outDirectory stringByAppendingPathComponent:@"engine-result.json"] options:NSDataWritingAtomic error:NULL];
         emit(@{@"event":@"terminal",@"status":status,@"reason":reason,@"cleanup":@(clean)});
-        return [status isEqual:@"FOREIGN_ENGINE_PASS"]?0:([status isEqual:@"BLOCKED"]?2:1);
+        return ([status isEqual:@"NATIVE_SPLIT_CONTROL_OBSERVED"]||[status isEqual:@"CANARY_FRONTMOST_OBSERVED"]||[status isEqual:@"NATIVE_FULLSCREEN_CONTROL_OBSERVED"]||[status isEqual:@"FOREIGN_ENGINE_PASS"]||[status isEqual:@"YELLOW_FOCUS_OBSERVED"]||[status isEqual:@"FOREIGN_BASELINE_OBSERVED"])?0:([status isEqual:@"BLOCKED"]?2:1);
     }
 }
 
 // This mode never creates an engine or submits a window operation. A separate
 // process verifies the product's held checkpoint and its worker's crash recovery.
+// Accept a departed fixture only after its direct parent reaps it. Independently
+// confirm the original process generation and the exact global window number.
+static NSDictionary *observeExitedFixture(NSDictionary *target) {
+    int pid=[target[@"pid"] intValue]; struct proc_bsdinfo info={0}; errno=0;
+    int bytes=proc_pidinfo(pid,PROC_PIDTBSDINFO,0,&info,sizeof(info)), readError=errno;
+    BOOL stamped=bytes==sizeof(info)&&info.pbi_pid==(unsigned)pid&&info.pbi_uid==getuid()&&
+        info.pbi_start_tvsec>0&&info.pbi_start_tvusec<1000000;
+    uint64_t observed=stamped?info.pbi_start_tvsec*1000000+info.pbi_start_tvusec:0;
+    BOOL exited=(bytes<=0&&readError==ESRCH)||(stamped&&observed!=[target[@"birth"] unsignedLongLongValue]);
+    CFArrayRef numbers=CGWindowListCreate(kCGWindowListOptionAll,kCGNullWindowID);
+    CFIndex count=numbers?CFArrayGetCount(numbers):0; BOOL absent=count>0;
+    for(CFIndex i=0;i<count;i++) {
+        uintptr_t number=(uintptr_t)CFArrayGetValueAtIndex(numbers,i);
+        if(!number||number>UINT32_MAX||number==[target[@"number"] unsignedIntValue]) { absent=NO; break; }
+    }
+    if(numbers)CFRelease(numbers);
+    return @{@"number":target[@"number"],@"pid":target[@"pid"],@"birth":target[@"birth"],
+        @"procReadBytes":@(bytes),@"procReadErrno":@(readError),@"observedBirth":@(observed),
+        @"ownerGenerationExited":@(exited),@"completeCGWindowAbsence":@(absent),@"verified":@(exited&&absent)};
+}
+
+static int readExitedControls(NSString *configPath, NSString *output) {
+    NSDictionary *config=readJSON(configPath);NSArray *numbers=config[@"numbers"],*original=config[@"originalSpaces"];
+    if(![[NSUUID alloc] initWithUUIDString:config[@"nonce"]]||numbers.count!=2||[NSSet setWithArray:numbers].count!=2||
+       !original.count||[config[@"pid"] intValue]<=1||![config[@"birth"] unsignedLongLongValue])return 2;
+    NSMutableArray *pair=[NSMutableArray array];BOOL confirmed=YES;connection=np_stage_connection();
+    for(NSUInteger i=0;i<2;i++){
+        pump(.12);NSArray *before=allSpaces();NSMutableArray *rows=[NSMutableArray array],*failures=[NSMutableArray array],*found=[NSMutableArray array];
+        for(NSNumber *number in numbers){
+            if(![number isKindOfClass:NSNumber.class]||number.longLongValue<=0||number.unsignedLongLongValue>UINT32_MAX)return 2;
+            NSDictionary *row=observeExitedFixture(@{@"number":number,@"pid":config[@"pid"],@"birth":config[@"birth"]});
+            confirmed=confirmed&&[row[@"verified"] isEqual:@YES];[rows addObject:row];
+        }
+        for(NSNumber *space in before){
+            uint64_t members[8192];int count=np_stage_occupants(connection,space.unsignedLongLongValue,members,8192);
+            if(count<0){[failures addObject:space];continue;}
+            for(int j=0;j<count;j++)if([numbers containsObject:@(members[j])])[found addObject:@{@"window":@(members[j]),@"space":space}];
+        }
+        NSArray *after=allSpaces();
+        confirmed=confirmed&&[before isEqual:original]&&[after isEqual:original]&&!found.count&&!failures.count;
+        [pair addObject:@{@"ownerAndCG":rows,@"opening":before?:NSNull.null,@"closing":after?:NSNull.null,
+            @"failedReverse":failures,@"remainingMembership":found}];
+    }
+    NSDictionary *receipt=@{@"nonce":config[@"nonce"],@"confirmed":@(confirmed),@"samples":pair};
+    NSData *data=[NSJSONSerialization dataWithJSONObject:receipt options:NSJSONWritingSortedKeys error:NULL];
+    return [data writeToFile:output options:NSDataWritingAtomic error:NULL]&&confirmed?0:1;
+}
+
 static int runReadback(NSString *configuration,NSString *resultPath) {
     @autoreleasepool {
         NSDictionary *config=readJSON(configuration);
@@ -664,13 +950,22 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
             [numbers addObject:target[@"number"]];[owners addObject:target[@"pid"]];visible+=shown?1:0;
         }
         if(numbers.count!=3||owners.count!=2||visible!=(held?1:3))return 2;
+        NSNumber *exited=config[@"exitedWindow"];
+        if(exited) {
+            if(!homeMode||![exited isKindOfClass:NSNumber.class]||![numbers containsObject:exited])return 2;
+            NSNumber *owner=nil; NSUInteger ownerWindows=0;
+            for(NSDictionary *target in windows)if([exited isEqual:target[@"number"]])owner=target[@"pid"];
+            for(NSDictionary *target in windows)if([owner isEqual:target[@"pid"]])ownerWindows++;
+            if(ownerWindows!=1)return 2;
+        }
         connection=np_stage_connection();NSMutableArray *samples=[NSMutableArray array];
         NSDictionary *last=@{};double deadline=NSProcessInfo.processInfo.systemUptime+MAX(1,MIN(25,[config[@"seconds"] doubleValue]));
         BOOL matched=NO;
         do {
             NSMutableArray *rows=[NSMutableArray array];BOOL valid=YES;
             for(NSDictionary *target in windows) {
-                NSDictionary *row=observe(target,[target[@"expectedSpace"] unsignedLongLongValue],
+                NSDictionary *row=[exited isEqual:target[@"number"]]?observeExitedFixture(target):
+                    observe(target,[target[@"expectedSpace"] unsignedLongLongValue],
                                           [target[@"expectedOnScreen"] boolValue]);
                 [rows addObject:row];valid=valid&&[row[@"verified"] boolValue];
             }
@@ -692,16 +987,45 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
             }
             valid=valid&&inventory!=nil&&(!homeMode||inventoryRestored)&&hostUnchanged&&workerConfirmed;
             last=@{@"uptime":@(NSProcessInfo.processInfo.systemUptime),@"windows":rows,
-                   @"originalInventoryRestored":@(inventoryRestored),@"hostUnchanged":@(hostUnchanged),
+                   @"observedSpaceInventory":inventory?:NSNull.null,@"originalInventoryRestored":@(inventoryRestored),@"hostUnchanged":@(hostUnchanged),
                    @"worker":workerState,@"verified":@(valid)};
             if(valid)[samples addObject:last];else [samples removeAllObjects];
             if(samples.count==2){matched=YES;break;}
             pump(.06);
         } while(NSProcessInfo.processInfo.systemUptime<deadline);
-        NSDictionary *report=@{@"schema":@1,@"nonce":config[@"nonce"],@"mode":mode,
+        NSMutableDictionary *report=[@{@"schema":@1,@"nonce":config[@"nonce"],@"mode":mode,
             @"status":matched?@"INDEPENDENT_READBACK_PASS":@"UNKNOWN",@"windowWrites":@0,
             @"observations":matched?samples:@[last],@"cleanup":[NSNumber numberWithBool:homeMode&&matched],
-            @"qualificationGranted":@NO};
+            @"qualificationGranted":@NO} mutableCopy];
+        if(!matched&&[config[@"diagnoseInventoryDelta"] isEqual:@YES]) {
+            NSArray *opening=allSpaces();
+            NSMutableArray *details=[NSMutableArray array];
+            if(opening)for(NSNumber *sid in [NSOrderedSet orderedSetWithArray:opening]){
+                if([original containsObject:sid]||details.count>=8)continue;
+                uint64_t members[8192];int32_t type=0;
+                int kind=np_stage_space_type(connection,sid.unsignedLongLongValue,&type);
+                int count=np_stage_occupants(connection,sid.unsignedLongLongValue,members,8192);
+                NSMutableArray *enrolled=[NSMutableArray array];
+                for(int i=0;i<count;i++)if([numbers containsObject:@(members[i])])[enrolled addObject:@(members[i])];
+                NSMutableDictionary *detail=[@{@"space":sid,@"typeRead":@(kind),@"type":kind==1?@(type):NSNull.null,
+                    @"occupantCountRead":@(count),@"enrolledOccupants":count>=0?enrolled:NSNull.null} mutableCopy];
+                NSDictionary *env=NSProcessInfo.processInfo.environment;
+                if([env[@"GITHUB_ACTIONS"] isEqual:@"true"]&&[env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]&&
+                   [env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]&&count>=0&&count<=64){
+                    NSArray *openingOccupants=rapidNumbers(members,count);
+                    NSMutableArray *occupantOwners=[NSMutableArray array];
+                    for(NSNumber *number in openingOccupants)[occupantOwners addObject:rapidOccupantOwner(number,windows)];
+                    int remaining=np_stage_occupants(connection,sid.unsignedLongLongValue,members,8192);
+                    detail[@"openingOccupants"]=openingOccupants;detail[@"owners"]=occupantOwners;
+                    detail[@"closingOccupants"]=rapidNumbers(members,remaining);
+                }
+                [details addObject:detail];
+            }
+            NSArray *closing=allSpaces();
+            report[@"unmatchedInventoryDiagnostic"]=@{@"opening":opening?:NSNull.null,@"closing":closing?:NSNull.null,
+                @"sameAsFailedObservation":@([opening isEqual:last[@"observedSpaceInventory"]]&&[opening isEqual:closing]),
+                @"extraDetails":details,@"windowWrites":@0};
+        }
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:NULL];
         BOOL saved=data&&[data writeToFile:resultPath options:NSDataWritingAtomic error:NULL];
         return matched&&saved?0:1;
@@ -713,12 +1037,15 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
 
 int main(int argc,const char **argv) {
     @autoreleasepool {
+        if(argc==4&&!strcmp(argv[1],"--read-exited-controls"))return readExitedControls(@(argv[2]),@(argv[3]));
         if(argc==4&&!strcmp(argv[1],"--readback"))return runReadback(@(argv[2]),@(argv[3]));
         BOOL inspect=argc==3&&!strcmp(argv[1],"--inspect-context");
         BOOL platformOnly=argc==3&&!strcmp(argv[1],"--platform-only");
-        BOOL pressR4=argc==3&&!strcmp(argv[1],"--press-r4");
-        if(argc!=2&&!inspect&&!platformOnly&&!pressR4)return 2;
-        NSString *configuration=@(argv[(inspect||platformOnly||pressR4)?2:1]);
+        BOOL pressR4=argc==4&&!strcmp(argv[1],"--press-r4");
+        BOOL observeR4=argc==4&&!strcmp(argv[1],"--observe-r4-sidebar");
+        if(argc!=2&&!inspect&&!platformOnly&&!pressR4&&!observeR4)return 2;
+        NSString *configuration=@(argv[(inspect||platformOnly||pressR4||observeR4)?2:1]);
+        NSString *originalConfiguration=(pressR4||observeR4)?@(argv[3]):nil;
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
         [NSApp finishLaunching];
@@ -732,7 +1059,7 @@ int main(int argc,const char **argv) {
             // proves NSApp.run started without occupying its AppKit callbacks.
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
                 int result=inspect?inspectContext(configuration):(platformOnly?runPlatformForeignProbe(configuration):
-                    (pressR4?runR4Press(configuration):runScenario(configuration)));
+                    ((pressR4||observeR4)?runR4Control(configuration,originalConfiguration,observeR4):runScenario(configuration)));
                 dispatch_async(dispatch_get_main_queue(), ^{ exit(result); });
             });
         });

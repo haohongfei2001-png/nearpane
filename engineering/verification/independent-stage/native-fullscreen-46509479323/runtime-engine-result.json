@@ -1,0 +1,150 @@
+{
+  "checks" : {
+    "cleanup" : {
+      "scope" : "all enrolled foreign windows on their original desktop; no owned Space remains",
+      "status" : "PASS"
+    },
+    "crossAppGroup" : {
+      "status" : "NOT_RUN"
+    },
+    "focusRestore" : {
+      "status" : "NOT_RUN"
+    },
+    "foreignRoundTrip" : {
+      "status" : "NOT_RUN"
+    },
+    "initialVisibleBindings" : {
+      "status" : "NOT_RUN"
+    },
+    "initialYellowButton" : {
+      "status" : "NOT_RUN"
+    },
+    "launchCanary" : {
+      "status" : "NOT_RUN"
+    },
+    "repeatedSwitch" : {
+      "status" : "NOT_RUN"
+    },
+    "sameAppIndependent" : {
+      "status" : "NOT_RUN"
+    },
+    "yellowButton" : {
+      "status" : "NOT_RUN"
+    }
+  },
+  "cleanup" : true,
+  "desktopGestures" : "NOT_RUN",
+  "engineCreated" : false,
+  "enrolledWindows" : [
+    {
+      "attempted" : false,
+      "birth" : 1796071593579792,
+      "directory" : "\/Users\/runner\/work\/_temp\/rapid-selection\/runtime\/FixtureA",
+      "executable" : "\/Users\/runner\/work\/_temp\/rapid-selection\/runtime\/kit\/FixtureA.app\/Contents\/MacOS\/FixtureA",
+      "frame" : [
+        120,
+        386,
+        250,
+        202
+      ],
+      "group" : "CF72FAD3-B330-46E8-A820-C7A71BEAED47",
+      "hidden" : false,
+      "index" : 0,
+      "lifetime" : "88170B25-5186-49D9-8EB3-43D0AE584810",
+      "member" : "5ECD0754-7DB5-4DBD-B62E-71D201BB2614",
+      "number" : 52,
+      "pid" : 1919
+    },
+    {
+      "attempted" : false,
+      "birth" : 1796071593579792,
+      "directory" : "\/Users\/runner\/work\/_temp\/rapid-selection\/runtime\/FixtureA",
+      "executable" : "\/Users\/runner\/work\/_temp\/rapid-selection\/runtime\/kit\/FixtureA.app\/Contents\/MacOS\/FixtureA",
+      "frame" : [
+        400,
+        386,
+        250,
+        202
+      ],
+      "group" : "C2E9505C-E68F-42ED-8CE2-EEBFA91AE5E5",
+      "hidden" : false,
+      "index" : 1,
+      "lifetime" : "69216CA0-D838-4787-98DD-4B25C581F04E",
+      "member" : "3715773F-6DE3-4D2F-960B-DDC572656A99",
+      "number" : 54,
+      "pid" : 1919
+    },
+    {
+      "attempted" : false,
+      "birth" : 1796071594961762,
+      "directory" : "\/Users\/runner\/work\/_temp\/rapid-selection\/runtime\/FixtureB",
+      "executable" : "\/Users\/runner\/work\/_temp\/rapid-selection\/runtime\/kit\/FixtureB.app\/Contents\/MacOS\/FixtureB",
+      "frame" : [
+        680,
+        386,
+        250,
+        202
+      ],
+      "group" : "AF80C6F4-0979-4EF2-B315-5DC28535E8C4",
+      "hidden" : false,
+      "index" : 0,
+      "lifetime" : "431AF957-B1C1-47D8-A112-FFB178B03560",
+      "member" : "A9986896-4882-4AF6-9FC0-271542339C54",
+      "number" : 55,
+      "pid" : 1930
+    }
+  ],
+  "fixtureFocusCommands" : 0,
+  "foreignProcesses" : true,
+  "fullScreenSplitView" : "NOT_RUN",
+  "missionControl" : "NOT_RUN",
+  "nativeFullscreenControl" : {
+    "birth" : 1796071594961762,
+    "entryRequests" : 0,
+    "exitRequests" : 0,
+    "home" : 12,
+    "nonce" : "d7f0385a-9af6-4ed7-aa18-d2b5f9d684cf",
+    "observed" : false,
+    "originalInventory" : [
+      1,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      11,
+      12
+    ],
+    "pid" : 1930,
+    "window" : 55
+  },
+  "nonce" : "d7f0385a-9af6-4ed7-aa18-d2b5f9d684cf",
+  "operationReason" : "nativeFullscreenOrOriginalReturnUnavailable",
+  "operationStatus" : "BLOCKED",
+  "ordinaryHome" : 12,
+  "originalSpaceInventory" : [
+    1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    11,
+    12
+  ],
+  "qualificationGranted" : false,
+  "R4ProductPath" : "NOT_RUN",
+  "reason" : "nativeFullscreenOrOriginalReturnUnavailable",
+  "schema" : 1,
+  "setupAXWrites" : 0,
+  "status" : "BLOCKED",
+  "targetEnvironment" : {
+    "exactTarget" : false,
+    "kernelBuild" : "26A434",
+    "sipEnabled" : false
+  },
+  "windowWrites" : 0,
+  "windowWritesScope" : "engine hide\/restore request attempts, including rejected or unverified requests"
+}

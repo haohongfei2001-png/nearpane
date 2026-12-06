@@ -44,6 +44,7 @@ import Testing
         let split = store.groups(in: scope)
         #expect(split.count == 2 && split[0].name == pair.name && split[1].name == nil)
         #expect(split[1].members == [pair.members[1]])
+        #expect(split.allSatisfy { $0.needsAutomaticLayout == true })
         try store.rename(split[0], in: scope, to: "  ")
         #expect(StageGroupStore(profile: profile).groups(in: scope).first?.name == nil)
     }
@@ -68,6 +69,82 @@ import Testing
         try store.join(c, to: a)
         try store.dissolve(oldPair.id, on: first)
         #expect(store.groups(on: first).allSatisfy { $0.members.count == 1 })
+    }
+
+    @Test(arguments: ["same", "lifetime", "oldGroup", "notActive", "layoutPending", "externalFile"])
+    func aConfirmedVisibleFocusRemembersOnlyTheMemberWithoutRewritingLayoutOrActivity(_ change: String) throws {
+        let profile = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let store = StageGroupStore(profile: profile), scope = StageGroupScope(display: first, nativeSpace: UUID())
+        let originals = (1...2).map { n -> StageGroupWindow in
+            let w = window(UInt32(n), display: first)
+            return .init(display: first, identity: w.identity, lifetime: w.lifetime,
+                         layout: w.layout, nativeSpace: scope.nativeSpace)
+        }
+        try store.observe(originals); try store.join(originals[1], to: originals[0])
+        let initial = try #require(store.groups(in: scope).first)
+        let manual = Dictionary(uniqueKeysWithValues: initial.members.enumerated().map { i, m in
+            (m.id, SurfaceRect(x: Double(i) * 0.2, y: 0.12, width: 0.55, height: 0.81))
+        })
+        try store.commitActivity(initial.id, preferred: initial.members[0].id, in: scope,
+            expected: store.directory, verifiedLayouts: manual, automaticLayoutApplied: true)
+        let before = store.directory
+        var expected = try #require(store.groups(in: scope).first)
+        let selected = expected.members[1]
+        let file = profile.appendingPathComponent("stage-groups-v2.json")
+        if change == "oldGroup" { expected.selectedMember = selected.id }
+        if change == "notActive" { expected.verifiedActive = nil }
+        if change == "layoutPending" { expected.needsAutomaticLayout = true }
+        if change == "externalFile" {
+            var bytes = try Data(contentsOf: file); bytes.append(0x20); try bytes.write(to: file)
+        }
+        let lifetime = change == "lifetime" ? UUID() : originals[1].lifetime
+        if change == "same" {
+            try store.rememberFocusedMember(selected.id, lifetime: lifetime, in: expected, scope: scope)
+            var wanted = before
+            wanted.displays[0].groups[0].selectedMember = selected.id
+            let reopened = StageGroupStore(profile: profile).directory
+            #expect(store.directory == wanted && reopened == wanted)
+        } else {
+            #expect(throws: StageGroupError.self) {
+                try store.rememberFocusedMember(selected.id, lifetime: lifetime, in: expected, scope: scope)
+            }
+            #expect(store.directory == before)
+        }
+    }
+
+    @Test func applicationExclusionWaitsForReturnAndKeepsTheRemainingManualLayout() throws {
+        let scope = StageGroupScope(display: first, nativeSpace: UUID()), store = StageGroupStore(profile: nil)
+        let windows = (1...3).map { number in
+            let original = window(UInt32(number), display: first)
+            return StageGroupWindow(display: first, identity: original.identity, lifetime: original.lifetime,
+                layout: original.layout, nativeSpace: scope.nativeSpace)
+        }
+        try store.observe(windows)
+        try store.join(windows[1], to: windows[0])
+        try store.join(windows[2], to: windows[0])
+        let group = try #require(store.groups(in: scope).first)
+        let manual = Dictionary(uniqueKeysWithValues: group.members.enumerated().map { index, member in
+            (member.id, SurfaceRect(x: Double(index) * 0.15, y: 0.1, width: 0.4, height: 0.7))
+        })
+        try store.commitActivity(group.id, preferred: group.members[1].id, in: scope,
+            expected: store.directory, verifiedLayouts: manual, automaticLayoutApplied: true)
+        let before = store.directory
+        #expect(try store.exclude([windows[1].identity], unowned: { _ in false }).isEmpty)
+        #expect(store.directory == before && store.isBound(group.members[1], to: windows[1].lifetime))
+
+        #expect(try store.exclude([windows[1].identity], unowned: { _ in true }) == [windows[1].identity])
+        let remaining = try #require(store.groups(in: scope).first)
+        #expect(remaining.id == group.id && remaining.members.map(\.id) == [group.members[0].id, group.members[2].id])
+        #expect(remaining.members.allSatisfy { $0.layout == manual[$0.id] })
+        #expect(remaining.selectedMember == nil && remaining.verifiedActive == nil && remaining.needsAutomaticLayout == false)
+        #expect(store.isBound(group.members[0], to: windows[0].lifetime) && store.isBound(group.members[2], to: windows[2].lifetime))
+        #expect(!store.isBound(group.members[1], to: windows[1].lifetime))
+        try store.observe([windows[0], windows[2]])
+        #expect(store.groups(in: scope) == [remaining])
+        #expect(try store.exclude([windows[1].identity], unowned: { _ in true }).isEmpty)
+        #expect(try store.exclude([windows[0].identity, windows[2].identity], unowned: { _ in true }).count == 2)
+        #expect(store.groups(in: scope).isEmpty)
     }
 
     @Test func reopenAndReusedNumberNeedExplicitBindingAndKeepLayout() throws {
@@ -106,6 +183,96 @@ import Testing
         try store.assignToObservedDisplay(arrived)
         #expect(store.projectedGroups(on: second, among: [arrived]).first?.members.first?.id == slot)
         #expect(store.groups(on: first).first?.members.map(\.windowHint) == [a.identity])
+    }
+
+    @Test(arguments: [false, true])
+    func aBoundSingleFollowsItsActualDesktopWithoutAnotherUserConfirmation(sameDisplay: Bool) throws {
+        let profile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let store = StageGroupStore(profile: profile), oldHome = UUID(), newHome = UUID()
+        let original = window(1, display: first)
+        let before = StageGroupWindow(display: first, identity: original.identity, lifetime: original.lifetime,
+            layout: original.layout, nativeSpace: oldHome)
+        let target = sameDisplay ? first : second
+        let manual = SurfaceRect(x: 0.17, y: 0.21, width: 0.61, height: 0.53)
+        let arrived = StageGroupWindow(display: target, identity: original.identity, lifetime: original.lifetime,
+            layout: manual, nativeSpace: newHome)
+        let oldScope = StageGroupScope(display: first, nativeSpace: oldHome)
+        let newScope = StageGroupScope(display: target, nativeSpace: newHome)
+        try store.observe([before])
+        let single = try #require(store.groups(in: oldScope).first)
+        try store.rename(single, in: oldScope, to: "阅读")
+        try store.commitActivity(single.id, preferred: single.members[0].id, in: oldScope, expected: store.directory)
+        // An incomplete observation may have marked the previous home stale.
+        // That marker must not permanently block a later positive native move.
+        try store.observe([arrived], completeCatalog: false)
+        #expect(store.groups(in: oldScope).first?.needsReorganization == true)
+        #expect(store.groups(in: newScope).isEmpty)
+        try store.observe([arrived], completeCatalog: true)
+        let moved = try #require(store.groups(in: newScope).first)
+        #expect(store.groups(in: oldScope).isEmpty && !store.needsReassignment(arrived))
+        #expect(moved.id == single.id && moved.name == "阅读" && moved.selectedMember == single.members[0].id)
+        #expect(moved.members.map(\.id) == single.members.map(\.id) && moved.members[0].layout == manual)
+        #expect(moved.needsAutomaticLayout != true && moved.needsReorganization != true && moved.verifiedActive != true)
+        #expect(store.projectedGroups(on: target, among: [arrived]) == [moved])
+        #expect(StageGroupStore(profile: profile).directory == store.directory)
+        #expect(store.directory.displays.flatMap(\.groups).count == 1)
+    }
+
+    @Test(arguments: ["incomplete", "missing", "duplicate", "changedLifetime", "unknownHome", "missingGeometry", "oldOwner", "newOwner"])
+    func anUnconfirmedMoveOrOwnedDisplayCannotRelocateTheStoredSingle(_ failure: String) throws {
+        let store = StageGroupStore(profile: nil), oldHome = UUID(), newHome = UUID()
+        let original = window(1, display: first)
+        let before = StageGroupWindow(display: first, identity: original.identity, lifetime: original.lifetime,
+            layout: original.layout, nativeSpace: oldHome)
+        try store.observe([before])
+        let saved = try #require(store.groups(on: first).first)
+        let arrived = StageGroupWindow(display: second, identity: original.identity,
+            lifetime: failure == "changedLifetime" ? UUID() : original.lifetime,
+            layout: failure == "missingGeometry" ? nil : original.layout,
+            nativeSpace: failure == "unknownHome" ? nil : newHome)
+        let rows = failure == "missing" ? [] : failure == "duplicate" ? [arrived, arrived] : [arrived]
+        try store.observe(rows, preserving: failure == "oldOwner" ? first : failure == "newOwner" ? second : nil,
+            completeCatalog: failure != "incomplete")
+        #expect(store.groups(on: second).isEmpty && store.groups(on: first).count == 1)
+        #expect(store.groups(on: first).first?.id == saved.id && store.groups(on: first).first?.nativeSpace == oldHome)
+        #expect(store.groups(on: first).first?.members == saved.members)
+        #expect(store.projectedGroups(on: second, among: [arrived]).isEmpty)
+    }
+
+    @Test func aNativeMoveDoesNotAutomaticallySplitAnExistingMultiwindowGroup() throws {
+        let store = StageGroupStore(profile: nil), oldHome = UUID(), newHome = UUID()
+        let windows = (1...2).map { number -> StageGroupWindow in
+            let original = window(UInt32(number), display: first)
+            return .init(display: first, identity: original.identity, lifetime: original.lifetime,
+                layout: original.layout, nativeSpace: oldHome)
+        }
+        try store.observe(windows)
+        try store.join(windows[1], to: windows[0])
+        let pair = try #require(store.groups(on: first).first)
+        let arrived = StageGroupWindow(display: second, identity: windows[1].identity, lifetime: windows[1].lifetime,
+            layout: windows[1].layout, nativeSpace: newHome)
+        try store.observe([windows[0], arrived], completeCatalog: true)
+        #expect(store.groups(on: second).isEmpty)
+        #expect(store.groups(on: first).first?.members == pair.members)
+        #expect(store.groups(on: first).first?.needsReorganization == true)
+    }
+
+    @Test func aNativeMoveCannotPartiallyCommitOverAnExternallyChangedDirectory() throws {
+        let profile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let store = StageGroupStore(profile: profile), original = window(1, display: first)
+        let before = StageGroupWindow(display: first, identity: original.identity, lifetime: original.lifetime,
+            layout: original.layout, nativeSpace: UUID())
+        try store.observe([before])
+        let saved = store.directory, file = profile.appendingPathComponent("stage-groups-v2.json")
+        let external = Data("another writer".utf8)
+        try external.write(to: file)
+        let arrived = StageGroupWindow(display: second, identity: original.identity, lifetime: original.lifetime,
+            layout: original.layout, nativeSpace: UUID())
+        #expect(throws: StageGroupError.changedFile) { try store.observe([arrived], completeCatalog: true) }
+        #expect(store.directory == saved && store.projectedGroups(on: first, among: [before]).count == 1)
+        #expect(try Data(contentsOf: file) == external)
     }
 
     @Test func currentScopeRebindIsAtomicAndPreservesWhollyAbsentHistory() throws {

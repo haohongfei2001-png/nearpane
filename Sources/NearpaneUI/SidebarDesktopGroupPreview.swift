@@ -75,17 +75,18 @@ struct SidebarDesktopVisualGroupCards: View {
                 window.metadata.map { group.numbers.contains($0.number) } ?? false
             }
             SpacePreviewCard(size: size, settings: glass, selected: group.selected) {
-                SpacePreviewGroupCanvas(windows: windows, display: screen) { window, projectedSize in
-                    let target = DesktopWindowTarget.preview(window, in: snapshot)
-                    Group {
-                        if let target {
-                            WindowPanePicture(gallery: gallery, target: target,
-                                permitted: permitted, icon: nil, showsHistoryBadge: false)
-                                .modifier(GalleryCardExposure(gallery: gallery, target: target))
+                SpacePreviewGroupCanvas(windows: windows, display: screen) { projected in
+                    let target = DesktopWindowTarget.preview(projected.window, in: snapshot)
+                    SpacePreviewMemberPixels(member: projected) {
+                        Group {
+                            if let target {
+                                WindowPanePicture(gallery: gallery, target: target,
+                                    permitted: permitted, icon: nil, showsHistoryBadge: false)
+                                    .modifier(GalleryCardExposure(gallery: gallery, target: target))
+                            }
                         }
+                        .modifier(SpaceWindowSurface())
                     }
-                    .modifier(SpaceWindowSurface())
-                    .frame(width: projectedSize.width, height: projectedSize.height)
                 }
             }
             .background(SidebarDesktopGroupProbe(fixture: fixture, group: group.id))

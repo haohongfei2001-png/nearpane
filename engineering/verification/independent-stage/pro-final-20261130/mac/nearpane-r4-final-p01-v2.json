@@ -1,0 +1,16 @@
+{
+  "head": "c219dd34d2e126df38903e71a99032d8e1ce1f9c",
+  "patch": "69e6967d package metadata attestation",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "StageWindowEngineTests|StageWindowMinimizationTransitionTests|StageHostMinimizedPhysicalReadTests",
+    "--xunit-output",
+    "/tmp/nearpane-r4-final-p01-v2.xml"
+  ],
+  "exitCode": 0,
+  "elapsedSeconds": 160.6155219078064
+}

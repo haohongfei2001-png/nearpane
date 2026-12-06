@@ -37,6 +37,7 @@ struct DesktopSurface: View {
     @ViewState private var appBadges: [DesktopWindowKey: WindowAppBadges.Badge] = [:]
     @ViewState private var appleStages = AppleNativeStages()
     @ViewState private var appleDrag = AppleNativeStageDrag()
+    @ViewState private var selectionFeedback = StageSidebarSelectionFeedback()
     private let navigation = NativeSidebarNavigation.shared
     // Rendering reads the state already observed by the display and permission
     // monitors. Actual actions and gallery pixel admission recheck native access.
@@ -47,12 +48,41 @@ struct DesktopSurface: View {
     private var currentCardsPresented: Bool {
         panelPresented && display?.pointer?.windowPreviews?.currentDesktop?.departingPictures == nil
     }
-    private var navigationPresented: Bool { currentCardsPresented && !displayingAppleStages }
+    // An installed Spaces card cannot fall back to the ordinary one-window
+    // selector while its signed environment qualification is unavailable.
+    private var stageNavigationAvailable: Bool {
+        guard PublicReleasePreset.isR4 else { return true }
+        guard let stage = display?.pointer?.windowPreviews?.currentDesktop?.stageEngine else { return false }
+        return stage.officialModuleActive && stage.observedCapability == .spaces && stage.routesGroupChoice
+    }
+    private var navigationPresented: Bool { currentCardsPresented && !displayingAppleStages && stageNavigationAvailable }
     private var panelAvailable: Bool { panelPresented && WindowContentPreview.sessionAvailable() }
     private var currentCardsAcceptInput: Bool {
         currentCardsPresented && WindowContentPreview.sessionAvailable()
     }
-    private var canNavigate: Bool { currentCardsAcceptInput && !displayingAppleStages }
+    private var canNavigate: Bool { navigationPresented && WindowContentPreview.sessionAvailable() }
+
+    // A visible card is required to accept a choice. Its later folding or a
+    // retained drawing cannot revoke that choice's original window authority.
+    func stageSelectionEnvironmentRejection(in originalFeed: CurrentDesktopWindows,
+        dispatchAvailable: Bool, sessionAvailable: @autoclosure () -> Bool,
+        stageAvailable: @autoclosure () -> Bool) -> String? {
+        guard enabled, host.isRunning else { return "hostUnavailable" }
+        guard !host.configuration.surfaceHidden else { return "surfaceHidden" }
+        guard host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.desktop && $0.enabled })
+        else { return "spacesDisabled" }
+        guard dispatchAvailable else { return "dispatchUnavailable" }
+        guard let displayID, display?.id == displayID else { return "displayChanged" }
+        guard display?.pointer?.windowPreviews?.currentDesktop === originalFeed else { return "feedChanged" }
+        guard stageAvailable(), !displayingAppleStages else { return "stageUnavailable" }
+        guard sessionAvailable() else { return "sessionUnavailable" }
+        return nil
+    }
+
+    private func stageSelectionRejection(in feed: CurrentDesktopWindows) -> String? {
+        stageSelectionEnvironmentRejection(in: feed, dispatchAvailable: navigation.dispatchAvailable,
+            sessionAvailable: WindowContentPreview.sessionAvailable(), stageAvailable: stageNavigationAvailable)
+    }
     @ViewState private var selectionIssue: String?
     private struct NameEdit {
         let group: StageGroupDirectory.Group
@@ -96,6 +126,36 @@ struct DesktopSurface: View {
         var resolved = false
     }
 
+    static func presentedWindows(_ windows: [WindowObservation], groups: [StageGroupDirectory.Group],
+                                 permits: (NativeSpaceWindow) -> Bool) -> [WindowObservation] {
+        // A mixed group remains intact until its original windows have returned.
+        // Do not expose its remaining members as cards which cannot yet activate.
+        let waiting = Set(groups.filter { !$0.members.allSatisfy({ permits($0.windowHint) }) }
+            .flatMap { $0.members.map(\.windowHint) })
+        return windows.filter { window in
+            guard let key = DesktopWindowKey(window) else { return true }
+            let identity = NativeSpaceWindow(pid: key.pid, birth: key.birth, number: key.number)
+            return permits(identity) && !waiting.contains(identity)
+        }
+    }
+
+    private func presentedWindows(_ observed: [WindowObservation], feed: CurrentDesktopWindows?, on display: String) -> [WindowObservation] {
+        guard let feed else { return observed }
+        let groups = UUID(uuidString: display).map { feed.groups.groups(on: $0) } ?? []
+        let windows = Self.presentedWindows(observed, groups: groups, permits: feed.stageEngine.permitsApplicationRule)
+        return feed.ordered(windows, on: display)
+    }
+
+    private func presentedHeldGroups(in feed: CurrentDesktopWindows, on display: String,
+                                     nativeSpace: UUID) -> [StageWindowEngineHost.HeldGroup] {
+        feed.stageEngine.heldGroups.filter { held in
+            guard held.scope.display.uuidString.caseInsensitiveCompare(display) == .orderedSame,
+                  held.scope.nativeSpace == nativeSpace,
+                  let group = feed.groups.groups(in: held.scope).first(where: { $0.id == held.id }) else { return false }
+            return feed.stageEngine.permitsApplicationRules(in: group)
+        }
+    }
+
     /// Pure presentation accounting. The outer layout can keep this view mounted
     /// at zero height, so a new observed group can make a previously empty strip reappear.
     private var previewMetrics: PreviewMetrics {
@@ -128,7 +188,7 @@ struct DesktopSurface: View {
         let observed = native.population == .markedFixture
             ? snapshot.currentDesktopWindows(on: screen.id, now: now, uptime: uptime)
             : snapshot.activeSpaceWindows(on: screen.id, now: now, uptime: uptime)
-        let windows = feed?.ordered(observed, on: screen.id) ?? observed
+        let windows = presentedWindows(observed, feed: feed, on: screen.id)
         let catalog = NativeSpaceCatalog(snapshot, displayID: screen.id, now: now, uptime: uptime)
         let current = catalog.flatMap { map in
             map.rows.first(where: { $0.record.isCurrent }).flatMap { NativeSidebarDestination($0, in: map) }
@@ -142,12 +202,13 @@ struct DesktopSurface: View {
             } else { identities.insert("window:\(row.id.pid):\(row.id.number)") }
         }
         if let feed, let current {
-            for held in feed.stageEngine.heldGroups where held.scope.display.uuidString.caseInsensitiveCompare(screen.id) == .orderedSame && held.scope.nativeSpace == current.uuid {
+            for held in presentedHeldGroups(in: feed, on: screen.id, nativeSpace: current.uuid) {
                 identities.insert("group:" + held.id.uuidString)
             }
             if picturesPresented, let gallery = feed.stageGallery, let id = UUID(uuidString: screen.id) {
                 let scope = StageGroupScope(display: id, nativeSpace: current.uuid)
-                for group in feed.groups.groups(in: scope) where !identities.contains("group:" + group.id.uuidString) {
+                for group in feed.groups.groups(in: scope) where !identities.contains("group:" + group.id.uuidString) &&
+                    feed.stageEngine.permitsApplicationRules(in: group) {
                     if let picture = gallery.observedGroups[group.id], picture.matches(snapshot),
                        group.needsReorganization != true, Set(group.members.map(\.id)) == Set(picture.members.map(\.id)),
                        picture.members.contains(where: { gallery.observedImage($0.key, group: group.id, snapshot: snapshot, permitted: true) != nil }) {
@@ -194,6 +255,10 @@ struct DesktopSurface: View {
             display?.spaceCountResolved = metrics.resolved
             display?.displayAspectRatio = metrics.aspect
         }
+        .onChange(of: navigation.dispatchAvailable) { _, available in
+            if !available { selectionFeedback.clear() }
+        }
+        .onDisappear { selectionFeedback.clear() }
         .task(id: AppleObservation(display: displayID, visible: panelPresented && displayingAppleStages)) {
             guard IndependentStagePolicy.mirrorsAppleStrip, panelAvailable, let displayID, displayingAppleStages,
                   let feed = display?.pointer?.windowPreviews?.currentDesktop else { return }
@@ -208,7 +273,7 @@ struct DesktopSurface: View {
             let feed = previews.currentDesktop
             await previews.gallery.run(on: displayID, snapshot: { overview }, allowed: {
                 picturesPresented && previews.visibleDisplays.contains(displayID)
-            }, recheck: feed.map { feed in { await feed.readNow() } }, groups: { sample in
+            }, recheck: feed.map { feed in { await feed.readForPreview() } }, groups: { sample in
                 guard let screen = sample.displays.first(where: { $0.id == displayID }), let area = workArea(for: screen) else { return nil }
                 return feed?.pictureGroups(in: sample, screen: screen, area: area)
             })
@@ -248,7 +313,7 @@ struct DesktopSurface: View {
                         ? snapshot.currentDesktopWindows(on: screen.id, now: now, uptime: uptime)
                         : snapshot.activeSpaceWindows(on: screen.id, now: now, uptime: uptime)
                     let split = snapshot.currentSplitView(on: screen.id, now: now, uptime: uptime)
-                    let windows = feed?.ordered(observed, on: screen.id) ?? observed
+                    let windows = presentedWindows(observed, feed: feed, on: screen.id)
                     let catalog = NativeSpaceCatalog(snapshot, displayID: screen.id, now: now, uptime: uptime)
                     GeometryReader { area in
                         let current = catalog.flatMap { map in
@@ -315,15 +380,15 @@ struct DesktopSurface: View {
         } else {
             if !windows.isEmpty { windowList(windows,snapshot:snapshot,screen:screen,width:previewSize.width,source:current,now:now,uptime:uptime) }
             if let feed, let current {
-                ForEach(feed.stageEngine.heldGroups.filter { $0.scope.display.uuidString.caseInsensitiveCompare(screen.id) == .orderedSame &&
-                    $0.scope.nativeSpace == current.uuid }) { held in
+                ForEach(presentedHeldGroups(in: feed, on: screen.id, nativeSpace: current.uuid)) { held in
                     heldCard(held, feed:feed, snapshot:snapshot, screen:screen)
                 }
                 if picturesPresented, let gallery = feed.stageGallery, let displayID = UUID(uuidString:screen.id) {
                     let scope = StageGroupScope(display:displayID,nativeSpace:current.uuid)
                     let visible = Set(feed.visibleGroups(in:snapshot,on:screen).values.map(\.id))
                     let held = Set(feed.stageEngine.heldGroups.map(\.id))
-                    ForEach(feed.groups.groups(in:scope).filter { !visible.contains($0.id) && !held.contains($0.id) }) { group in
+                    ForEach(feed.groups.groups(in:scope).filter { !visible.contains($0.id) && !held.contains($0.id) &&
+                        feed.stageEngine.permitsApplicationRules(in: $0) }) { group in
                         if let picture = gallery.observedGroups[group.id], picture.matches(snapshot),
                            group.needsReorganization != true, Set(group.members.map(\.id)) == Set(picture.members.map(\.id)) {
                             observedCard(group,picture:picture,gallery:gallery,snapshot:snapshot,screen:screen)
@@ -364,15 +429,30 @@ struct DesktopSurface: View {
         let description = pictures.isEmpty ? "暂无历史画面" : "历史画面 " + String(pictures.count) + "/" + String(held.count)
         func restore(_ member: StageGroupDeparture.Stamp?) {
             guard canNavigate else { return }
-            let input = NativeSelectionPermit.inputCounters()
+            var input = NativeSelectionPermit.inputCounters()
             let epoch = navigation.ownershipEpoch
-            navigation.submit(stage:true) { token in
+            let returned = feed.stageEngine.selectionForReturn(held, member: member, in: feed)
+            let feedback = selectionFeedback.begin(group: held.id)
+            navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
+                              outcome: { _ in selectionFeedback.finish(feedback) }) { token in
+                if let returned, try await feed.stageEngine.chooseReturnedSelection(returned,
+                    selection: member == nil ? .group : .member, in: feed, selectionToken: token, current: {
+                        (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
+                    }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                    initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) }) { return }
                 try await feed.stageEngine.chooseHeld(held, member: member, in:feed, selectionToken: token, current:{
-                    canNavigate && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
-                }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil })
+                    (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
+                }, inputChanged: {
+                    (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && input != NativeSelectionPermit.inputCounters()
+                }, renewInput: {
+                    guard stageSelectionRejection(in: feed) == nil, navigation.isCurrent(token) else { return false }
+                    input = NativeSelectionPermit.inputCounters(); return true
+                }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                    initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) })
             }
         }
         return SpacePreviewCard(size: previewSize, settings: settings.glass,
+                                pending: selectionFeedback.isPending(held.id),
                                 hoverEnabled: true, selectBackground: { restore(nil) }) {
             ZStack {
                 Button { restore(nil) } label: { Color.clear.contentShape(Rectangle()) }
@@ -412,11 +492,8 @@ struct DesktopSurface: View {
                           in feed: CurrentDesktopWindows) {
         guard canNavigate else { return }
         selectionIssue = nil
-        let input = NativeSelectionPermit.inputCounters()
-        navigation.submit(selection: false, stage: true) { token in
-            try await IndependentStageGroupEditing.perform(change, held: held, in: feed) {
-                canNavigate && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
-            }
+        IndependentStageGroupEditing.enqueue(change, held: held, in: feed, navigation: navigation) {
+            canNavigate
         }
     }
 
@@ -456,6 +533,39 @@ struct DesktopSurface: View {
             "stillGrouped": lifetime.map { feed.stillGroups(member, in: group, appearance: $0) } ?? false,
             "routesGroupChoice": feed.stageEngine.routesGroupChoice])
         guard admitted else { return }
+        let owned = intent == .member && feed.stageEngine.routesGroupChoice
+            ? feed.stageEngine.ownedMemberSelection(member, group: group, in: snapshot, feed: feed) : nil
+        let returned = owned ?? (feed.stageEngine.routesGroupChoice
+            ? feed.stageEngine.selectionForReturn(member, group: group, in: feed) : nil)
+        if let captured = owned ?? (feed.stageEngine.isReturningSelection ? returned : nil) {
+            // The current card can outlive its ordinary appearance while the
+            // preceding switch seals its final confirmations. Queue the exact
+            // original member; the held route supplies all fresh authority.
+            var input = NativeSelectionPermit.inputCounters()
+            let epoch = navigation.ownershipEpoch
+            IndependentStageTrace.record("owned-member-selection-queued", ["window": member.key.number,
+                "group": captured.group.uuidString, "member": captured.member.uuidString, "hostRevision": captured.revision])
+            let feedback = selectionFeedback.begin(group: captured.group)
+            navigation.submit(stage: true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
+                              outcome: { _ in selectionFeedback.finish(feedback) }) { token in
+                if try await feed.stageEngine.chooseReturnedSelection(captured, selection: intent, in: feed,
+                    selectionToken: token, current: {
+                        (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
+                    }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                    initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) }) { return }
+                guard let owned else { throw StageSwitchError.interrupted }
+                try await feed.stageEngine.chooseOwnedMember(owned, in: feed, selectionToken: token, current: {
+                    (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
+                }, inputChanged: {
+                    (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() != input
+                }, renewInput: {
+                    guard stageSelectionRejection(in: feed) == nil, navigation.isCurrent(token) else { return false }
+                    input = NativeSelectionPermit.inputCounters(); return true
+                }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                    initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) })
+            }
+            return
+        }
         guard let lifetime, let requested = feed.selectionGroup(member, in: snapshot), requested.id == group,
               feed.stillIntendsGroup(member, group: requested, appearance: lifetime) else {
             selectionIssue = StageGroupError.staleBinding.localizedDescription
@@ -470,26 +580,96 @@ struct DesktopSurface: View {
             selectWindow(target,snapshot:snapshot,lifetime:lifetime,member:member,group:group)
             return
         }
-        let input = NativeSelectionPermit.inputCounters()
+        var input = NativeSelectionPermit.inputCounters()
         let epoch = navigation.ownershipEpoch
-        navigation.submit(stage:true) { token in
-            var prepared = false
-            let valid: @MainActor () -> Bool = {
-                canNavigate && navigation.isCurrent(token) &&
-                    (prepared ? feed.stillGroups(member, in: group, appearance: lifetime)
-                              : feed.stillIntendsGroup(member, group: requested, appearance: lifetime)) &&
-                    NativeSelectionPermit.inputCounters() == input
+        let feedback = selectionFeedback.begin(group: group)
+        let tryVisibleMemberFocus: NativeSidebarNavigation.VisibleMemberFocus?
+        if intent == .member, requested.verifiedActive == true, requested.members.count > 1,
+           requested.needsReorganization != true, requested.needsAutomaticLayout != true {
+            tryVisibleMemberFocus = { token in
+                let valid: @MainActor () -> Bool = {
+                    stageSelectionRejection(in: feed) == nil && navigation.isCurrent(token) &&
+                        NativeSelectionPermit.inputCounters() == input &&
+                        feed.stillIntendsGroup(member, group: requested, appearance: lifetime)
+                }
+                guard valid() else { throw StageSwitchError.interrupted }
+                guard feed.stageEngine.routesGroupChoice else { throw StageSwitchError.unavailable }
+                let focused = try feed.stageEngine.focusVisibleMember(member, group: requested, appearance: lifetime,
+                                                                      in: feed, current: valid)
+                if focused {
+                    IndependentStageTrace.record("group-visible-member-focus-confirmed", [
+                        "job": token.uuidString, "window": member.key.number])
+                }
+                return focused
             }
-            let currentAtEntry = valid()
-            IndependentStageTrace.record("group-job-start", ["window": member.key.number, "current": currentAtEntry])
+        } else { tryVisibleMemberFocus = nil }
+        navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
+                          tryVisibleMemberFocus: tryVisibleMemberFocus,
+                          outcome: { _ in selectionFeedback.finish(feedback) }) { token in
+            if let returned, try await feed.stageEngine.chooseReturnedSelection(returned, selection: intent, in: feed,
+                selectionToken: token, current: {
+                    (stageSelectionRejection(in: feed) == nil) && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
+                }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
+                initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) }) { return }
+            let intended: StageGroupDirectory.Group
+            if intent == .member, let refreshed = feed.stageEngine.takeRetiredFocusGroup(for: token, original: requested,
+                member: member, appearance: lifetime, in: feed) { intended = refreshed } else { intended = requested }
+            var prepared = false, reportedRejection = false
+            @MainActor func reject(_ reason: String, observedInput: [UInt32]? = nil) -> String {
+                if !reportedRejection {
+                    reportedRejection = true
+                    IndependentStageTrace.record("group-job-rejected", ["job": token.uuidString,
+                        "window": member.key.number, "reason": reason, "prepared": prepared,
+                        "display": displayID as Any? ?? NSNull(),
+                        "interactionVisible": display?.interactionVisible == true,
+                        "departingPictures": feed.departingPictures != nil,
+                        "expectedInput": input, "observedInput": observedInput as Any? ?? NSNull()])
+                }
+                return reason
+            }
+            @MainActor func rejection(ignoringInput: Bool = false) -> String? {
+                if let reason = stageSelectionRejection(in: feed) { return reject(reason) }
+                guard navigation.isCurrent(token) else { return reject("superseded") }
+                if prepared {
+                    guard feed.stillGroups(member, in: group, appearance: lifetime) else { return reject("preparedBindingChanged") }
+                } else if !feed.stillIntendsGroup(member, group: intended, appearance: lifetime) {
+                    return reject("originalGroupIntentChanged")
+                }
+                if !ignoringInput {
+                    let observedInput = NativeSelectionPermit.inputCounters()
+                    guard observedInput == input else { return reject("newHardwareInput", observedInput: observedInput) }
+                }
+                return nil
+            }
+            let valid: @MainActor () -> Bool = { rejection() == nil }
+            let entryRejection = rejection()
+            let currentAtEntry = entryRejection == nil
+            IndependentStageTrace.record("group-job-start", ["window": member.key.number, "current": currentAtEntry,
+                "entryDisposition": entryRejection ?? "current"])
             guard currentAtEntry else { throw StageSwitchError.interrupted }
             guard feed.stageEngine.routesGroupChoice else { throw StageSwitchError.unavailable }
-            let fresh = try await feed.prepareGroupSelection(member, group: requested, appearance: lifetime, current: valid)
+            _ = try await feed.stageEngine.prepareDisplaySelection(member, in: feed, current: valid)
             guard valid() else { throw StageSwitchError.interrupted }
+            if intent == .member, try feed.stageEngine.focusVisibleMember(member, group: intended, appearance: lifetime,
+                                                                          in: feed, current: valid) {
+                IndependentStageTrace.record("group-visible-member-focus-confirmed", ["job": token.uuidString, "window": member.key.number])
+                return
+            }
+            // The group transaction owns exact focus. Its fresh opening directory,
+            // canary and rollback baseline retain the user's focus before this choice.
+            let fresh = try await feed.prepareGroupSelection(member, group: intended, appearance: lifetime, current: valid)
+            guard valid() else { throw StageSwitchError.interrupted }
+            if fresh.native?.catalogComplete == true {
+                navigation.completeInitialObservation(for: token, in: epoch)
+            }
             prepared = true
             IndependentStageTrace.record("group-job-fresh", ["window": member.key.number, "revision": fresh.revision])
             let handled = try await feed.stageEngine.groupChoice(group,member:member,selection:intent,in:feed,snapshot:fresh,current:valid,
-                successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil })
+                inputChanged: { rejection(ignoringInput: true) == nil && NativeSelectionPermit.inputCounters() != input },
+                renewInput: {
+                    guard rejection(ignoringInput: true) == nil else { return false }
+                    input = NativeSelectionPermit.inputCounters(); return true
+                }, successor: { stageSelectionRejection(in: feed) == nil ? navigation.queuedGroupChoice(after: token, in: epoch) : nil })
             IndependentStageTrace.record("group-job-result", ["window": member.key.number, "handled": handled])
             guard handled else { throw StageSwitchError.unavailable }
         }
@@ -680,9 +860,7 @@ struct DesktopSurface: View {
         // Reuse this render's presentation state across rows. Actual selection,
         // placement and drag preparation still perform their fresh action checks.
         let rowNavigationAvailable = navigationPresented
-        let stack = horizontal ? AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-        return stack {
+        return SpacePreviewCardStrip(horizontal: horizontal, cardWidth: width) {
             ForEach(DesktopWindowRow.rows(windows)) { row in
                 let window = row.window
                 let badge = appBadges[row.id]
@@ -746,7 +924,8 @@ struct DesktopSurface: View {
                                     try feed.groups.dissolve(group.id, on: w.display)
                                 }
                             }, previewSize: previewSize, glass: settings.glass,
-                            selected: selectedGroup(group.id, source: member.source, feed: feed))
+                            selected: selectedGroup(group.id, source: member.source, feed: feed),
+                            pending: selectionFeedback.isPending(group.id))
                             .id(group.id)
                     }
                 } else {
@@ -762,7 +941,12 @@ struct DesktopSurface: View {
                             selected: group.map { value in
                                 guard let displayID = UUID(uuidString: screen.id), let source else { return false }
                                 return feed?.groups.activeGroup(in: .init(display: displayID, nativeSpace: source.uuid)) == value.id
-                            } ?? false))
+                            } ?? false,
+                            // An owned member may outlive its visible group projection.
+                            // Resolve only its pending feedback through the original group.
+                            pending: selectionFeedback.pending != nil &&
+                                (group ?? member.flatMap { feed?.selectionGroup($0, in: snapshot) })
+                                    .map { selectionFeedback.isPending($0.id) } == true))
                     .modifier(SidebarWindowDragAndDrop(member: rowNavigationAvailable ? member : nil, lifetime: lifetime,
                         width: width, feed: feed,
                         select: { chooseCurrent() },
@@ -802,7 +986,6 @@ struct DesktopSurface: View {
                 }
             }
         }
-        .frame(width: width, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("本屏窗口，\(windows.count) 扇")
         .task(id: host.bus.desktop?.revision) {
@@ -851,7 +1034,7 @@ struct DesktopSurface: View {
             }
             if let group {
                 guard let member, let lifetime, feed?.stillGroups(member, in: group, appearance: lifetime) == true,
-                      feed?.stageEngine.holdsDispatch == false else {
+                      feed?.stageEngine.blocksWindowDispatch == false else {
                     return DesktopWindowSelection.refusedCurrentCard("group membership or window ownership")
                 }
             }

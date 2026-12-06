@@ -1,0 +1,15 @@
+{
+  "completed_at": "2026-11-30T15:22:15Z",
+  "conclusion": "cancelled",
+  "id": 141945546176,
+  "labels": [
+    "xcode-27"
+  ],
+  "name": "Guarded native yellow fixture",
+  "run_id": 46446589270,
+  "runner_id": 0,
+  "runner_name": "",
+  "started_at": "2026-11-30T15:07:15Z",
+  "status": "completed",
+  "steps": []
+}

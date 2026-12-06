@@ -81,6 +81,77 @@ private final class ProjectionReadProbe: @unchecked Sendable {
         #expect(accepted(sample))
     }
 
+    @Test(arguments: [false, true])
+    func anIncompleteBystanderRosterCanKeepAnIdleOwnerButNeverBecomeWindowProof(twoDisplays: Bool) throws {
+        var previous = snapshot([window(8), window(9)], accessibility: .available)
+        if twoDisplays {
+            let other = UUID().uuidString
+            previous.displays.append(.init(id: other, frame: .init(x: 900, width: 900, height: 700),
+                rotationDegrees: 0, backingScale: 2, usable: .init(width: 900, height: 700)))
+            previous.scopes.append(.init(id: "other-scope", displayID: other,
+                records: [.init(id: "8", isCurrent: true, ordinaryUUID: UUID())]))
+        }
+        let request = DesktopReadRequest(session: previous.sessionID, revision: previous.revision + 1,
+            parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+        var incomplete = snapshot([window(8)], complete: false, request: request, accessibility: .partial)
+        incomplete.displays = previous.displays; incomplete.scopes = previous.scopes
+        incomplete.native?.catalogIssues = ["windowRosterChanged"]
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: display)), nativeSpace: space)
+        #expect(StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog(incomplete, after: previous,
+            scope: scope, permissionsAvailable: true))
+        #expect(incomplete.native?.catalogComplete == false && incomplete.windows.count == 1)
+        #expect(StageWindowEngineWitness.homeCatalog(incomplete, display: display, space: space,
+            session: previous.sessionID, topology: previous.topologyFingerprint) == nil)
+        // The retention decision alone never creates a new owner or a group.
+        let feed = CurrentDesktopWindows(read: { _ in throw StageSwitchError.unavailable }, sessionAvailable: { true }, fingerprint: { nil })
+        #expect(!feed.stageEngine.retainsIdleOwnerDuringIncompleteCatalog(incomplete))
+        #expect(feed.stageEngine.heldGroups.isEmpty)
+    }
+
+    @Test(arguments: ["permissions", "session", "revision", "topology", "geometry", "scale", "separateSpaces",
+                      "home", "fullscreen", "unknownHome", "stageManager", "unknownStageManager", "spacesUnavailable",
+                      "missingNative", "complete", "unknownCompleteness", "capped", "stale", "inconsistent", "incompleteBaseline"])
+    func incompleteCatalogueRetentionStillRequiresTheSameProvenNativeEnvironment(_ change: String) throws {
+        var previous = snapshot([window(8)], accessibility: .available)
+        let request = DesktopReadRequest(session: previous.sessionID, revision: previous.revision + 1,
+            parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+        var next = snapshot([window(8)], stage: change == "unknownStageManager" ? nil : change == "stageManager",
+            complete: change == "complete", request: request, accessibility: .partial)
+        switch change {
+        case "session": next.sessionID = UUID()
+        case "revision": next.revision = previous.revision
+        case "topology": next.topologyFingerprint = "changed"
+        case "geometry", "scale":
+            next.displays = [.init(id: display, frame: .init(x: change == "geometry" ? 1 : 0, width: 900, height: 700),
+                rotationDegrees: 0, backingScale: change == "scale" ? 2 : 1, usable: .init(width: 900, height: 700))]
+        case "separateSpaces": next.separateSpaces = false
+        case "home": next.scopes = [.init(id: "scope", displayID: display,
+            records: [.init(id: "4", isCurrent: true, ordinaryUUID: UUID())])]
+        case "fullscreen": next.scopes = [.init(id: "scope", displayID: display,
+            records: [.init(id: "4", isCurrent: true, fullscreenUUID: space)])]
+        case "unknownHome": next.scopes = [.init(id: "scope", displayID: display, records: [])]
+        case "spacesUnavailable": next.native?.spaces = .unavailable
+        case "missingNative": next.native = nil
+        case "unknownCompleteness", "capped":
+            let native = try #require(next.native)
+            next.native = .init(population: native.population, accessibility: native.accessibility, spaces: native.spaces,
+                rows: native.rows, windowLimitReached: change == "capped", beganUptime: native.beganUptime,
+                endedUptime: native.endedUptime, stageManagerEnabled: false,
+                catalogComplete: change == "unknownCompleteness" ? nil : false)
+        case "stale": next.freshness = .stale
+        case "inconsistent": next.topologyConsistent = false
+        case "incompleteBaseline": previous = next
+        default: break
+        }
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: display)), nativeSpace: space)
+        #expect(!StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog(next, after: previous,
+            scope: scope, permissionsAvailable: change != "permissions"))
+        if change != "complete" {
+            #expect(StageWindowEngineWitness.homeCatalog(next, display: display, space: space,
+                session: previous.sessionID, topology: previous.topologyFingerprint) == nil)
+        }
+    }
+
     @Test func overlappingMembersRemainSelectableByIdentityUntilRemovedFromTheirGroup() async throws {
         let windows = [window(8, rank: 1), window(9, rank: 0)].map { observed in
             var confirmed = observed
@@ -113,7 +184,7 @@ private final class ProjectionReadProbe: @unchecked Sendable {
         #expect(!feed.stillGroups(second.member, in: group.id, appearance: second.lifetime))
     }
 
-    @Test(arguments: ["none", "unselectedFrame", "newInputDuringRead"])
+    @Test(arguments: ["none", "unselectedFrame", "newInputDuringRead", "physicalFailure"])
     func aCurrentClickRebindsEveryLiveGroupOnlyAfterTwoUnchangedPhysicalReads(change: String) async throws {
         let profile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: profile) }
@@ -152,14 +223,37 @@ private final class ProjectionReadProbe: @unchecked Sendable {
         #expect(current.allSatisfy(feed.groups.needsRebinding))
         #expect(zip(old, current).allSatisfy { pair in pair.0.lifetime != pair.1.lifetime })
         var reads = [UInt32]()
+        var visits = [UInt32: Int](), activeReads = 0
+        var finishedFirstRound = Set<UInt32>()
+        var roundWaiters = [CheckedContinuation<Void, Never>]()
         var inputIsCurrent = true
         do {
             let fresh = try await feed.prepareGroupSelection(member, group: requested, appearance: appearance, current: { inputIsCurrent }) { key, home in
                 #expect(home.uuid == space && home.record == "4")
+                visits[key.number, default: 0] += 1
+                let round = visits[key.number]!
+                if round == 2 { #expect(finishedFirstRound == Set([8, 9, 10])) }
                 reads.append(key.number)
-                await Task.yield()
-                if change == "newInputDuringRead", reads.count == 6 { inputIsCurrent = false }
-                let changed = change == "unselectedFrame" && reads.count == 6
+                activeReads += 1
+                defer {
+                    activeReads -= 1
+                    if round == 1 { finishedFirstRound.insert(key.number) }
+                }
+                // All three real-reader stand-ins must enter the same round;
+                // no second directory/round may begin while any is pending.
+                await withCheckedContinuation { continuation in
+                    roundWaiters.append(continuation)
+                    if roundWaiters.count == 3 {
+                        #expect(activeReads == 3)
+                        let waiting = roundWaiters
+                        roundWaiters.removeAll()
+                        for pending in waiting { pending.resume() }
+                    }
+                }
+                let unselectedSecondRead = key.number == 10 && round == 2
+                if change == "newInputDuringRead", unselectedSecondRead { inputIsCurrent = false }
+                if change == "physicalFailure", unselectedSecondRead { throw StageSwitchError.incomplete }
+                let changed = change == "unselectedFrame" && unselectedSecondRead
                 return seen(key.number, bounds: changed ? .init(x: 25, y: 32, width: 320, height: 200) : rect)
             }
             #expect(change == "none")
@@ -175,7 +269,8 @@ private final class ProjectionReadProbe: @unchecked Sendable {
             #expect(change != "none" && error is StageSwitchError)
             #expect(current.allSatisfy(feed.groups.needsRebinding))
         }
-        #expect(reads == [8, 9, 10, 8, 9, 10])
+        #expect(reads.count == 6 && reads.prefix(3).sorted() == [8, 9, 10] && reads.suffix(3).sorted() == [8, 9, 10])
+        #expect(activeReads == 0 && roundWaiters.isEmpty)
         #expect(feed.groups.directory == directory && !feed.stageEngine.holdsDispatch)
     }
 

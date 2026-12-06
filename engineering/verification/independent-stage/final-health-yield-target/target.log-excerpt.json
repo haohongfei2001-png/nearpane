@@ -1,0 +1,64 @@
+{
+  "sourcePath": "/tmp/nearpane-pr16-p1-combined-ci.target.log",
+  "sourceSHA256": "6ce1f7b88fec14d0b28c210502367a4fc3de044743322384077033d0c672ddad",
+  "sourceBytes": 463310,
+  "sourceLines": 6395,
+  "oneBasedInclusive": true,
+  "segments": [
+    {
+      "startLine": 1,
+      "endLine": 8,
+      "text": "warning: multiple associated items are never used\n   --> src/corner/geometry.rs:62:18\n    |\n55  | impl Rect {\n    | --------- associated items in this implementation\n...\n62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {\n    |                  ^^^^^^^^^^\n"
+    },
+    {
+      "startLine": 6062,
+      "endLine": 6064,
+      "text": "[225/226] Linking NearpanePackageTests\nBuild complete! (151.19s)\n◇ Test run started.\n"
+    },
+    {
+      "startLine": 6095,
+      "endLine": 6097,
+      "text": "◇ Test oneUnknownRustWriteBlocksReplacementButOtherConfirmedWindowsCanReturn() started.\n◇ Test changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test aQueuedClickCannotDischargeAnUnknownHide() started.\n"
+    },
+    {
+      "startLine": 6099,
+      "endLine": 6101,
+      "text": "◇ Test anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started.\n◇ Test supersedingDuringTheThirdReadStillRequiresTheOriginalFreshHandoff(_:) started.\n◇ Test theNewThirdSelectionReadCannotReuseOrCommitChangedEvidence(_:) started.\n"
+    },
+    {
+      "startLine": 6163,
+      "endLine": 6165,
+      "text": "◇ Test unhealthyBackendYieldsOnlyAfterRecoveryAndPositiveClose() started.\n◇ Test aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_:) started.\n◇ Test aCoordinatedOpeningHasASealedPrefixButNoWALForItsNextVisibilityWrite() started.\n"
+    },
+    {
+      "startLine": 6177,
+      "endLine": 6190,
+      "text": "◇ Test case passing 1 argument kind → \"noProof\" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.\n◇ Test case passing 1 argument change → \"scope\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"owner\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"permission\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument kind → \"restoring\" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.\n◇ Test case passing 1 argument change → \"member\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"directory\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument kind → \"held\" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.\n◇ Test case passing 1 argument change → \"cancel\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"wal\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"epoch\" to anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started.\n◇ Test case passing 1 argument change → \"stale\" to theNewThirdSelectionReadCannotReuseOrCommitChangedEvidence(_:) started.\n◇ Test case passing 1 argument changed → true to supersedingDuringTheThirdReadStillRequiresTheOriginalFreshHandoff(_:) started.\n◇ Test case passing 1 argument change → \"freeze\" to anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started.\n"
+    },
+    {
+      "startLine": 6193,
+      "endLine": 6195,
+      "text": "◇ Test case passing 1 argument state → \"owner\" to aReloadedJournalWithAuthorityOrRecoveryMarkersIsNeverAColdOwner(_:) started.\n◇ Test case passing 1 argument changed → false to supersedingDuringTheThirdReadStillRequiresTheOriginalFreshHandoff(_:) started.\n◇ Test case passing 1 argument change → \"current\" to anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started.\n"
+    },
+    {
+      "startLine": 6202,
+      "endLine": 6204,
+      "text": "◇ Test case passing 1 argument change → \"other-command\" to preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) started.\n◇ Test case passing 1 argument change → \"minimized\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument kind → \"focus\" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.\n"
+    },
+    {
+      "startLine": 6273,
+      "endLine": 6276,
+      "text": "◇ Test case passing 2 arguments change → \"roster\", changeAt → 2 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.\n◇ Test case passing 1 argument attested → false to aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_:) started.\n◇ Test case passing 1 argument attested → true to aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_:) started.\n◇ Test case passing 1 argument focusChanged → true to obstructionAfterLastHideCannotCommitActivityAndRecoveryKeepsTheReviewedBackend(focusChanged:) started.\n"
+    },
+    {
+      "startLine": 6362,
+      "endLine": 6366,
+      "text": "✔ Test aCoordinatedOpeningHasASealedPrefixButNoWALForItsNextVisibilityWrite() passed after 2.083 seconds.\n✔ Test changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) with 8 test cases passed after 2.105 seconds.\n✔ Test supersedingDuringTheThirdReadStillRequiresTheOriginalFreshHandoff(_:) with 2 test cases passed after 2.117 seconds.\n✔ Test aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_:) with 2 test cases passed after 2.126 seconds.\n✔ Test cancellationReleasesTheExactMetadataScopeBeforeABlockedOperationReturns() passed after 2.127 seconds.\n"
+    },
+    {
+      "startLine": 6377,
+      "endLine": 6395,
+      "text": "✔ Test retainedWindowsMayOutnumberTheVisibleDirectoryWithoutANewCapacityLimit() passed after 2.130 seconds.\n✔ Suite StagePhysicalReadBatchTests passed after 2.130 seconds.\n✔ Test ordinaryAndRestoringAvailabilityAreReadAgainAfterTheNativeWait(_:) with 2 test cases passed after 0.001 seconds.\n◇ Test cancelledPhysicalBatchesDrainEveryAlreadyEnqueuedRequest() started.\n✔ Test cancelledPhysicalBatchesDrainEveryAlreadyEnqueuedRequest() passed after 0.001 seconds.\n◇ Test concurrentReceiversKeepTheirOwnRejectionFacts() started.\n✔ Test concurrentReceiversKeepTheirOwnRejectionFacts() passed after 0.001 seconds.\n◇ Test onlyRequestsAlreadyWaitingShareTheNextFreshQuery() started.\n✔ Test onlyRequestsAlreadyWaitingShareTheNextFreshQuery() passed after 0.001 seconds.\n◇ Test aRunningQueryClosesItsBatchBeforeLaterCallersArrive() started.\n✔ Test aRunningQueryClosesItsBatchBeforeLaterCallersArrive() passed after 0.001 seconds.\n◇ Test sharedNativeEvidenceNeverSharesCallerAuthorityOrCancellation() started.\n✔ Test sharedNativeEvidenceNeverSharesCallerAuthorityOrCancellation() passed after 0.001 seconds.\n◇ Test physicalBeforeAfterAndCollectionEachRequireALaterNativeBatch() started.\n✔ Test physicalBeforeAfterAndCollectionEachRequireALaterNativeBatch() passed after 0.001 seconds.\n◇ Test coalescedOrdinaryFailuresStillNeedAFreshRestoringBatch() started.\n✔ Test coalescedOrdinaryFailuresStillNeedAFreshRestoringBatch() passed after 0.001 seconds.\n✔ Suite StageHostSessionSchedulingTests passed after 2.133 seconds.\n✔ Test run with 94 tests in 3 suites passed after 2.134 seconds.\n"
+    }
+  ]
+}

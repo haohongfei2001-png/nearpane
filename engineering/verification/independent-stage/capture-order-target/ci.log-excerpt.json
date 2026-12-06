@@ -1,0 +1,104 @@
+{
+  "source": "/tmp/nearpane-pr16-capture-order-final.log",
+  "sourceSHA256": "a7be66a5149e555e74bc537f1fb1073d7222dd034e5409ec813aa324353ba635",
+  "totalLines": 1725,
+  "ranges": [
+    {
+      "start": 1,
+      "end": 5,
+      "lines": [
+        "warning: multiple associated items are never used",
+        "   --> src/corner/geometry.rs:62:18",
+        "    |",
+        "55  | impl Rect {",
+        "    | --------- associated items in this implementation"
+      ]
+    },
+    {
+      "start": 1216,
+      "end": 1222,
+      "lines": [
+        "\u2714 Suite SpaceInventoryOnscreenNumbersTests passed after 0.046 seconds.",
+        "\u2714 Suite AppleStageMembershipTests passed after 0.046 seconds.",
+        "\u2714 Suite OverviewWindowOrderTests passed after 0.047 seconds.",
+        "\u2714 Suite SpacesWorkerLifecycleTests passed after 0.046 seconds.",
+        "\u2714 Suite OrdinaryDesktopMembershipTests passed after 0.046 seconds.",
+        "\u2714 Suite StageWindowReturnTests passed after 0.046 seconds.",
+        "\u2714 Suite IndependentStageMinimizeObserverTests passed after 0.046 seconds."
+      ]
+    },
+    {
+      "start": 1543,
+      "end": 1549,
+      "lines": [
+        "\u2714 Suite StageHostDesktopSchedulingTests passed after 2.949 seconds.",
+        "\u2714 Test inFlightStartAndDelayedStopBothBelongToTheDrain() passed after 2.954 seconds.",
+        "\u2714 Suite StageHostPreviewCaptureGateTests passed after 2.962 seconds.",
+        "\u2714 Test aSpaceNotificationRetainsOnlyPresentationUntilTheNextConfirmedRoster() passed after 2.953 seconds.",
+        "\u25c7 Test case passing 1 argument failure \u2192 \"cancelled-drain\" to everyFailedOrCancelledPathResumesOnlyItsOwnAcquiredSuspension(_:) started.",
+        "\u25c7 Test case passing 1 argument restoreSession \u2192 true to recoveryAlwaysMakesItsOwnFreshSessionQuery(_:) started.",
+        "\u2714 Test preparedHelperStepRereadsSystemOwnershipAndRechecksIntentAfterThatRead() passed after 2.989 seconds."
+      ]
+    },
+    {
+      "start": 1642,
+      "end": 1653,
+      "lines": [
+        "\u25c7 Test case passing 1 argument change \u2192 \"generation\" to aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.",
+        "\u2714 Test ordinaryWindowJobsDoNotAcquireTheStageCaptureSuspension() passed after 0.007 seconds.",
+        "\u2714 Suite StageHostCaptureSuspensionTests passed after 3.168 seconds.",
+        "\u2714 Test ordinaryAndRestoringAvailabilityAreReadAgainAfterTheNativeWait(_:) with 2 test cases passed after 0.046 seconds.",
+        "\u25c7 Test cancelledPhysicalBatchesDrainEveryAlreadyEnqueuedNativeQuery() started.",
+        "\u2714 Test anInvalidatedEpochsLateFollowupCannotClearANewerManagementObservation() passed after 3.163 seconds.",
+        "\u2714 Test aSelectionStartingDuringTheIdleFollowupRequiresItsOwnFreshReadWithoutOldOwnerRevocation(_:) with 2 test cases passed after 3.163 seconds.",
+        "\u2714 Suite StageHostIdleObserverRaceTests passed after 3.169 seconds.",
+        "\u2714 Test aBackgroundRequestWhileTheActionDrainsItsPriorReadCannotClaimTheActionToken() passed after 3.164 seconds.",
+        "\u2714 Suite StageHostInitialDirectoryStagingTests passed after 3.175 seconds.",
+        "\u25c7 Test case passing 1 argument change \u2192 \"stop\" to aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.",
+        "\u2714 Test aHeldFailureStaysUnpublishedWhileItsExactScopeReadsFreshAndTheObserverWaits() passed after 3.171 seconds."
+      ]
+    },
+    {
+      "start": 1660,
+      "end": 1666,
+      "lines": [
+        "\u2714 Test aLatePreviewReadCannotReviveFailedManagementOrReuseItsRequestIdentity() passed after 0.155 seconds.",
+        "\u2714 Test sharedEditUsesProductionSchedulingUntilItsActualOutcome(fails:) with 2 test cases passed after 0.067 seconds.",
+        "\u2714 Suite StageHostCaptureDirectoryTests passed after 3.185 seconds.",
+        "\u25c7 Test sharedEditKeepsTheInputStampBeforeWriting() started.",
+        "\u25c7 Test case passing 1 argument change \u2192 \"resume\" to aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.",
+        "\u2714 Test cancelledPhysicalBatchesDrainEveryAlreadyEnqueuedNativeQuery() passed after 0.024 seconds.",
+        "\u25c7 Test concurrentReceiversKeepTheirOwnRejectionFacts() started."
+      ]
+    },
+    {
+      "start": 1673,
+      "end": 1679,
+      "lines": [
+        "\u25c7 Test case passing 1 argument queued \u2192 false to cancellingAnEditRevokesOnlyItsTicketAndDoesNotClaimRecoveryFinished(queued:) started.",
+        "\u2714 Test concurrentReceiversKeepTheirOwnRejectionFacts() passed after 0.005 seconds.",
+        "\u2714 Suite StageHostSessionSchedulingTests passed after 3.198 seconds.",
+        "\u25c7 Test case passing 1 argument change \u2192 \"beforeAcceptSuspend\" to aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.",
+        "\u2714 Test retainedWindowsMayOutnumberTheVisibleDirectoryWithoutANewCapacityLimit() passed after 3.192 seconds.",
+        "\u2714 Suite StagePhysicalReadBatchTests passed after 3.200 seconds.",
+        "\u2714 Test aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) with 6 test cases passed after 0.036 seconds."
+      ]
+    },
+    {
+      "start": 1716,
+      "end": 1725,
+      "lines": [
+        "\u25c7 Test anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.",
+        "\u25c7 Test case passing 1 argument cancelBeforeRegistration \u2192 false to anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.",
+        "\u25c7 Test case passing 1 argument cancelBeforeRegistration \u2192 true to anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.",
+        "\u2714 Test anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) with 2 test cases passed after 0.002 seconds.",
+        "\u2714 Suite StageHostNavigationObservationTests passed after 3.352 seconds.",
+        "\u2714 Test cancellationDoesNotBlockTheMainActorAndReapsItsExactChild() passed after 3.384 seconds.",
+        "\u2714 Suite DesktopOverviewReaderTests passed after 3.388 seconds.",
+        "\u2714 Test continuousR4JobsShowTheirActualFreshSamplesWithoutCallingTheObserverConsumers() passed after 5.322 seconds.",
+        "\u2714 Suite StageHostForegroundPublicationTests passed after 5.328 seconds.",
+        "\u2714 Test run with 417 tests in 68 suites passed after 5.330 seconds."
+      ]
+    }
+  ]
+}

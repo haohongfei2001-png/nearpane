@@ -1,0 +1,60 @@
+{
+  "run": 46430795189,
+  "head": "580c811c6e0d0c846463cb33950105bf02248f5b",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "bytes": 58044,
+      "sha256": "7d66eb7d0e867b4bd8703032f1672524c469c1752dae283798828e7ab3c82fd2"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "bytes": 49604,
+      "sha256": "c74b9db9268bd043c8dc566e19764635ea847a1a56bd4dd80253be181f664f6e"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "bytes": 17329,
+      "sha256": "203c52771e3bd406c4bfefd1db50baca8c6ab6151bfa042f5b400595f79cb250"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "bytes": 188383,
+      "sha256": "3fd2f9ce34a9dec6848c9241164dc438a184775cd018da62cdbc24063ab87bf0"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "bytes": 591,
+      "sha256": "f9d88199f30c893c3f4c12c469b911fb09deccccca267dfdf53a2b1fae01c01f"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "bytes": 579,
+      "sha256": "979f71bfa800fbcb4a64dde12024259306cdbcbfea5a3912b77bc16787f4798a"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "bytes": 859,
+      "sha256": "22672cc90a2bf1b321ede2eee49e8ada6dfcd77324a0ad5a3185645e1713c998"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "bytes": 643,
+      "sha256": "8a48e9dca88ce6d3c88486aa600ecebc88602a1be0d739f3328b25ee9ebc7c7a"
+    }
+  ]
+}

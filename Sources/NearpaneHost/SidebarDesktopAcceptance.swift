@@ -28,6 +28,11 @@ import SaytileKit
         guard ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent else {
             throw Failure("Visual fixture identity mismatch.")
         }
+        if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent {
+            guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { throw Failure("CI desktop required.") }
+            try await prepareVoiceFixture(session)
+            return
+        }
         let documents = try JSONDecoder().decode(Documents.self,
             from: Data(contentsOf: session.directory.appendingPathComponent("visual-documents/windows.json")))
         let process = try OrdinaryProcessImage.read(documents.pid)
@@ -118,6 +123,10 @@ import SaytileKit
             cohort: cohortDirectory.appendingPathComponent("windows.json"), support: session.support.appendingPathComponent("Nearpane"))
         defer { native.stop() }
         window.orderOut(nil)
+        if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent {
+            try await SidebarPressureAcceptance.run(native: native, session: session, host: host, modules: modules, output: output)
+            return
+        }
         guard native.seedNotes() else { throw Failure("The isolated notebook fixture could not be saved.") }
         var pictures: [[String: Any]] = []
         var currentScene = "setup"

@@ -1,0 +1,2303 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "sourceTrace": "full-product.stderr.log.gz",
+  "phaseCounts": {
+    "desktop-foreground-published": 457,
+    "observer-navigation-wait-enter": 15,
+    "navigation-initial-observation-complete": 15,
+    "observer-navigation-wait-exit": 15,
+    "idle-observer-directory-staged": 1,
+    "idle-observer-directory-confirmed": 1
+  },
+  "initialCompletionsWithObserverAdmissionBlockedTrue": 15,
+  "creatorKindCounts": {
+    "observer": 70,
+    "direct": 8,
+    "metadata-owner": 500
+  },
+  "foregroundSnapshotKinds": {
+    "complete": 457
+  },
+  "protectedR4IntervalCount": 15,
+  "observerProducersInsideProtectedR4Intervals": 0,
+  "jobIntervals": [
+    {
+      "dequeue": {
+        "originalLine": 57,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": false,
+        "taskPriority": 25,
+        "uptime": 1567.2930749583334,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 475,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1573.0755304583333
+      },
+      "terminalOutcome": null,
+      "exclusiveBoundaryLine": 475,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 71,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1567.3880083333333
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 29,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 66,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "866AD42A-B6C3-4D82-85BE-59D9B757E41D",
+          "readRevision": 4,
+          "snapshotPresent": true,
+          "uptime": 1567.3708653333335
+        },
+        {
+          "originalLine": 116,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "58F52F79-BB2B-4079-9858-4DF0B195B228",
+          "readRevision": 5,
+          "snapshotPresent": true,
+          "uptime": 1567.880777625
+        },
+        {
+          "originalLine": 456,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "AD786051-6002-4720-8523-FCABB5A7C2D9",
+          "readRevision": 31,
+          "snapshotPresent": true,
+          "uptime": 1572.9464698333334
+        },
+        {
+          "originalLine": 464,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "373B156A-CBF9-477E-A434-862E89AFDF43",
+          "readRevision": 32,
+          "snapshotPresent": true,
+          "uptime": 1573.01412125
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 527,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1573.8493072916667,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 854,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1577.211861125
+      },
+      "terminalOutcome": {
+        "originalLine": 853,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1577.2116682916667
+      },
+      "exclusiveBoundaryLine": 854,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 553,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1574.1114077083334
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 30,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 540,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "FB520076-FBD5-4D10-ABA2-829ADF1EF768",
+          "readRevision": 37,
+          "snapshotPresent": true,
+          "uptime": 1573.9606769166667
+        },
+        {
+          "originalLine": 548,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "907CD3B6-4489-471E-91A3-7C941177569F",
+          "readRevision": 38,
+          "snapshotPresent": true,
+          "uptime": 1574.0775619583335
+        },
+        {
+          "originalLine": 833,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "99B04369-30DC-4C27-81BC-99582A7E54B0",
+          "readRevision": 65,
+          "snapshotPresent": true,
+          "uptime": 1577.0595539583335
+        },
+        {
+          "originalLine": 844,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "D06B9244-B19C-45EF-9D04-EF926050F1ED",
+          "readRevision": 66,
+          "snapshotPresent": true,
+          "uptime": 1577.1612565833334
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 855,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1577.2120102916667,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 1198,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1581.296961625
+      },
+      "terminalOutcome": {
+        "originalLine": 1197,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1581.2967795833333
+      },
+      "exclusiveBoundaryLine": 1198,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 877,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1577.4080991666667
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 32,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 864,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "CD3603F6-BC41-440B-8C6B-1417E7F596B3",
+          "readRevision": 67,
+          "snapshotPresent": true,
+          "uptime": 1577.3167165
+        },
+        {
+          "originalLine": 872,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "28A95AB2-44EE-4552-919C-DB5DFA4E72B2",
+          "readRevision": 68,
+          "snapshotPresent": true,
+          "uptime": 1577.3833562916668
+        },
+        {
+          "originalLine": 1180,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "10D771B2-238E-49A9-B6C1-E3043C4DCE12",
+          "readRevision": 97,
+          "snapshotPresent": true,
+          "uptime": 1581.1330150000001
+        },
+        {
+          "originalLine": 1188,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "ED4CC58A-18C0-4F9C-B5A8-CAA30752AA37",
+          "readRevision": 98,
+          "snapshotPresent": true,
+          "uptime": 1581.2336059166669
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 1199,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1581.2970847083334,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 1525,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1584.5317359583335
+      },
+      "terminalOutcome": {
+        "originalLine": 1524,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1584.5315650416667
+      },
+      "exclusiveBoundaryLine": 1525,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 1224,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1581.4838031250001
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 30,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 1211,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "908091C3-2CE5-487E-AA6F-46FC1398C4D6",
+          "readRevision": 99,
+          "snapshotPresent": true,
+          "uptime": 1581.3784060833334
+        },
+        {
+          "originalLine": 1219,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "A9BAA5B4-C66B-4C88-BA16-DB28181FD032",
+          "readRevision": 100,
+          "snapshotPresent": true,
+          "uptime": 1581.4653270833335
+        },
+        {
+          "originalLine": 1504,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "375082A0-60FF-4217-958E-C3FE8A7F3C19",
+          "readRevision": 127,
+          "snapshotPresent": true,
+          "uptime": 1584.358209
+        },
+        {
+          "originalLine": 1512,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "1830796A-3EB7-4CAD-99D5-A4292401A79D",
+          "readRevision": 128,
+          "snapshotPresent": true,
+          "uptime": 1584.4606228333334
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 1526,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1584.5318619583334,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 1832,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1587.7462842916668
+      },
+      "terminalOutcome": {
+        "originalLine": 1831,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1587.7461122500001
+      },
+      "exclusiveBoundaryLine": 1832,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 1548,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1584.7093873333333
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 28,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 1535,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "9BE0CAD3-8E65-4EFA-9BD7-F3642EB17709",
+          "readRevision": 129,
+          "snapshotPresent": true,
+          "uptime": 1584.59603375
+        },
+        {
+          "originalLine": 1543,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "5BDCCF5C-00FF-481C-870C-0414D4C8C661",
+          "readRevision": 130,
+          "snapshotPresent": true,
+          "uptime": 1584.6834813750002
+        },
+        {
+          "originalLine": 1812,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "7E104FAD-FE87-4809-A75B-44DFA0924837",
+          "readRevision": 155,
+          "snapshotPresent": true,
+          "uptime": 1587.5915358333334
+        },
+        {
+          "originalLine": 1822,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "81E5F154-B365-4C71-8431-E95CB1BDEF88",
+          "readRevision": 156,
+          "snapshotPresent": true,
+          "uptime": 1587.6745473333335
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 1833,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1587.7464129166667,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 2156,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1590.8799280416667
+      },
+      "terminalOutcome": {
+        "originalLine": 2155,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1590.8797449583335
+      },
+      "exclusiveBoundaryLine": 2156,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 1855,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1587.9457969583334
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 30,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 1842,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "B40FEEE2-8954-406D-A40B-0A772E555CFE",
+          "readRevision": 157,
+          "snapshotPresent": true,
+          "uptime": 1587.8437927500001
+        },
+        {
+          "originalLine": 1850,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "DF35350D-419A-49AA-83D4-1082655D4576",
+          "readRevision": 158,
+          "snapshotPresent": true,
+          "uptime": 1587.9249560416667
+        },
+        {
+          "originalLine": 2136,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "21079292-D375-4E99-B444-29833C0C4D34",
+          "readRevision": 185,
+          "snapshotPresent": true,
+          "uptime": 1590.7508166250002
+        },
+        {
+          "originalLine": 2146,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "666322E8-7924-4987-ADAC-E89F4A81B514",
+          "readRevision": 186,
+          "snapshotPresent": true,
+          "uptime": 1590.8149699166668
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 2157,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1590.8800552916668,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 2483,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1594.3962263750002
+      },
+      "terminalOutcome": {
+        "originalLine": 2482,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1594.3960664166668
+      },
+      "exclusiveBoundaryLine": 2483,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 2179,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1591.0327483333335
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 30,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 2166,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "868CC92B-7E30-40A0-ABD4-32A47FAF5962",
+          "readRevision": 187,
+          "snapshotPresent": true,
+          "uptime": 1590.9325385416669
+        },
+        {
+          "originalLine": 2174,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "5F58783A-8BC6-425D-8B2D-05946B2FC368",
+          "readRevision": 188,
+          "snapshotPresent": true,
+          "uptime": 1591.017487625
+        },
+        {
+          "originalLine": 2465,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "F29E72BF-5EF4-4B4F-8982-A81DC5AA4231",
+          "readRevision": 215,
+          "snapshotPresent": true,
+          "uptime": 1594.2910422916668
+        },
+        {
+          "originalLine": 2473,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "A03564E2-73D7-4B54-BA7B-E9B2014C8853",
+          "readRevision": 216,
+          "snapshotPresent": true,
+          "uptime": 1594.3568835
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 2484,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1594.396349,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 2807,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1597.5783676666667
+      },
+      "terminalOutcome": {
+        "originalLine": 2806,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1597.5781823333334
+      },
+      "exclusiveBoundaryLine": 2807,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 2509,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1594.610900375
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 30,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 2493,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "AEEB1A67-15A3-47FC-A781-0DF741D182AE",
+          "readRevision": 217,
+          "snapshotPresent": true,
+          "uptime": 1594.4659462916668
+        },
+        {
+          "originalLine": 2502,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "41AC1A16-265E-4DF4-8A9E-5940D848DA56",
+          "readRevision": 218,
+          "snapshotPresent": true,
+          "uptime": 1594.5932204583335
+        },
+        {
+          "originalLine": 2786,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "1D302627-5CBF-479F-8239-238FA2EDA3CF",
+          "readRevision": 245,
+          "snapshotPresent": true,
+          "uptime": 1597.4170976666667
+        },
+        {
+          "originalLine": 2797,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "BE23A1C3-D448-4F3A-8947-0EC3FE5D7723",
+          "readRevision": 246,
+          "snapshotPresent": true,
+          "uptime": 1597.4987895833335
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 2808,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1597.5785117500002,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 3131,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1600.6124597916667
+      },
+      "terminalOutcome": {
+        "originalLine": 3130,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1600.6123147916667
+      },
+      "exclusiveBoundaryLine": 3131,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 2830,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1597.7431584583335
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 30,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 2817,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "CC6D334C-4ECD-431D-B996-40DF2402B8C5",
+          "readRevision": 247,
+          "snapshotPresent": true,
+          "uptime": 1597.6342020000002
+        },
+        {
+          "originalLine": 2825,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "023AE5D6-D8A6-4084-9529-AC8981463EF4",
+          "readRevision": 248,
+          "snapshotPresent": true,
+          "uptime": 1597.7275024166668
+        },
+        {
+          "originalLine": 3110,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "02E83035-AC84-4161-894C-A9B2F794E418",
+          "readRevision": 275,
+          "snapshotPresent": true,
+          "uptime": 1600.5080501666669
+        },
+        {
+          "originalLine": 3121,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "F17B4B91-C8C3-4C1D-B79A-E97C10A36862",
+          "readRevision": 276,
+          "snapshotPresent": true,
+          "uptime": 1600.5621442083334
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 3132,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1600.6125925000001,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 3446,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1603.1829632083334
+      },
+      "terminalOutcome": null,
+      "exclusiveBoundaryLine": 3446,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 3154,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1600.7301625416667
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 30,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 3141,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "EE4F2C62-095D-4F68-AFDE-94C5699D54D3",
+          "readRevision": 277,
+          "snapshotPresent": true,
+          "uptime": 1600.665103125
+        },
+        {
+          "originalLine": 3149,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "19F04828-9B4F-4D5F-9724-80C23843B3D0",
+          "readRevision": 278,
+          "snapshotPresent": true,
+          "uptime": 1600.7172925416667
+        },
+        {
+          "originalLine": 3429,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "AD52F7B3-E0A6-4B51-960E-FCB67D16C879",
+          "readRevision": 305,
+          "snapshotPresent": true,
+          "uptime": 1603.0460070000001
+        },
+        {
+          "originalLine": 3437,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "13F93899-640B-4AF0-9A85-C752967FF66A",
+          "readRevision": 306,
+          "snapshotPresent": true,
+          "uptime": 1603.1165907500001
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 3452,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "A90EA39F-F62D-4660-974D-247C3ABE6AE4",
+        "needsInitialObservation": false,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1603.2464664166669,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 3748,
+        "completionHolds": 1,
+        "event": "independentStageProduct",
+        "job": "A90EA39F-F62D-4660-974D-247C3ABE6AE4",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1605.48225425
+      },
+      "terminalOutcome": null,
+      "exclusiveBoundaryLine": 3748,
+      "protectedR4Observed": false,
+      "initialObservationCompletions": [],
+      "observerProducersDuringInterval": [
+        {
+          "originalLine": 3460,
+          "auditCreationMS": 0.0010833332453330513,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1603.3849391666668,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 4.976416666750083,
+          "readCallStartedUptime": 1603.3849385,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.0004166668077232316,
+          "requestRevision": 308,
+          "sessionAvailabilityMS": 4.953791666594043,
+          "taskCreatedUptime": 1603.3899149166668,
+          "uptime": 1603.3900620000002
+        },
+        {
+          "originalLine": 3566,
+          "auditCreationMS": 0.0005416666226665257,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1604.1329642916667,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.17037500015248952,
+          "readCallStartedUptime": 1604.1329637083334,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.0004166668077232316,
+          "requestRevision": 314,
+          "sessionAvailabilityMS": 0.16220833344959829,
+          "taskCreatedUptime": 1604.1331340833335,
+          "uptime": 1604.1332377083334
+        },
+        {
+          "originalLine": 3573,
+          "auditCreationMS": 0.006416666792574688,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1604.194485125,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.6764583333733754,
+          "readCallStartedUptime": 1604.1944845416667,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.0012083332876500208,
+          "requestRevision": 315,
+          "sessionAvailabilityMS": 0.6497916667740355,
+          "taskCreatedUptime": 1604.195161,
+          "uptime": 1604.1954435416667
+        },
+        {
+          "originalLine": 3577,
+          "auditCreationMS": 0.0008333333880727878,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1604.3152978333335,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.4883333333509654,
+          "readCallStartedUptime": 1604.3152969583334,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.00041666658034955617,
+          "requestRevision": 316,
+          "sessionAvailabilityMS": 0.4798749998826679,
+          "taskCreatedUptime": 1604.3157852916668,
+          "uptime": 1604.3159003333335
+        },
+        {
+          "originalLine": 3584,
+          "auditCreationMS": 0.0006666666649834951,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1604.4795069583333,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.3995416666384699,
+          "readCallStartedUptime": 1604.4795044583334,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.000374999899577233,
+          "requestRevision": 317,
+          "sessionAvailabilityMS": 0.3827083335181669,
+          "taskCreatedUptime": 1604.479904,
+          "uptime": 1604.4800515416669
+        },
+        {
+          "originalLine": 3608,
+          "auditCreationMS": 0.0005833333034388488,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1604.6816875416669,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.1724999999623833,
+          "readCallStartedUptime": 1604.681686625,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.000624999984211172,
+          "requestRevision": 320,
+          "sessionAvailabilityMS": 0.16408333317485813,
+          "taskCreatedUptime": 1604.681859125,
+          "uptime": 1604.6819507500002
+        },
+        {
+          "originalLine": 3742,
+          "auditCreationMS": 0.0007083333457558183,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1605.4521201250002,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.1441249999061256,
+          "readCallStartedUptime": 1605.4521194166668,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.00045833326112187933,
+          "requestRevision": 333,
+          "sessionAvailabilityMS": 0.13545833326134016,
+          "taskCreatedUptime": 1605.4522635416668,
+          "uptime": 1605.4523400416667
+        }
+      ],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 0,
+      "foregroundPublicationSamples": []
+    },
+    {
+      "dequeue": {
+        "originalLine": 3801,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1606.6969067500002,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 4223,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1611.966898375
+      },
+      "terminalOutcome": null,
+      "exclusiveBoundaryLine": 4223,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 3845,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1607.117156
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 38,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 3812,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "B4695F81-FC55-4AB8-9DC6-822B15B3F607",
+          "readRevision": 337,
+          "snapshotPresent": true,
+          "uptime": 1606.75957625
+        },
+        {
+          "originalLine": 3820,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "0C8B5EB3-6A4C-460B-A0FB-22AFD8983B99",
+          "readRevision": 338,
+          "snapshotPresent": true,
+          "uptime": 1606.9011457916667
+        },
+        {
+          "originalLine": 4203,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "7CB76BBF-6127-4356-9A81-85FFCAE7D2E1",
+          "readRevision": 373,
+          "snapshotPresent": true,
+          "uptime": 1611.8276084166669
+        },
+        {
+          "originalLine": 4214,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "97DF7408-E289-47BC-B529-3BD3519F43DC",
+          "readRevision": 374,
+          "snapshotPresent": true,
+          "uptime": 1611.9117764166667
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 4271,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "4703B74B-909F-489A-9302-78840A9E0264",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1612.6821524166667,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 4673,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "4703B74B-909F-489A-9302-78840A9E0264",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1616.2635152083335
+      },
+      "terminalOutcome": {
+        "originalLine": 4672,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1616.2633332083335
+      },
+      "exclusiveBoundaryLine": 4673,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 4297,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "4703B74B-909F-489A-9302-78840A9E0264",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1612.9102853333334
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 38,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 4282,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4703B74B-909F-489A-9302-78840A9E0264",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "D5E54F88-5025-4ACB-AF5B-FDE1FFC57F3A",
+          "readRevision": 378,
+          "snapshotPresent": true,
+          "uptime": 1612.7919837083334
+        },
+        {
+          "originalLine": 4292,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4703B74B-909F-489A-9302-78840A9E0264",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "0D5F00C0-5975-4718-B1D6-84DEFADB7476",
+          "readRevision": 379,
+          "snapshotPresent": true,
+          "uptime": 1612.8806491666667
+        },
+        {
+          "originalLine": 4655,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4703B74B-909F-489A-9302-78840A9E0264",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "2B883292-A766-4245-998F-7BD70D2D2DFD",
+          "readRevision": 414,
+          "snapshotPresent": true,
+          "uptime": 1616.1105153333335
+        },
+        {
+          "originalLine": 4663,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4703B74B-909F-489A-9302-78840A9E0264",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "F4EAF01C-8FE0-4BE5-B8B9-A27C1F9AA703",
+          "readRevision": 415,
+          "snapshotPresent": true,
+          "uptime": 1616.2153495416667
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 4674,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1616.2636527500001,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 4943,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1618.2615762500002
+      },
+      "terminalOutcome": {
+        "originalLine": 4942,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1618.2614586250002
+      },
+      "exclusiveBoundaryLine": 4943,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 4689,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1616.3759647916668
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 21,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 4685,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "654EE813-7C40-40AA-98A2-97AC8C4FB15E",
+          "readRevision": 416,
+          "snapshotPresent": true,
+          "uptime": 1616.351095125
+        },
+        {
+          "originalLine": 4726,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "7D5805DE-B860-477B-B747-71B5F875CB6D",
+          "readRevision": 417,
+          "snapshotPresent": true,
+          "uptime": 1616.4292012916667
+        },
+        {
+          "originalLine": 4924,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "80BB7B65-A673-451C-9CC8-9776C839099C",
+          "readRevision": 435,
+          "snapshotPresent": true,
+          "uptime": 1618.1502662500002
+        },
+        {
+          "originalLine": 4932,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "D481FB49-27D5-4FE2-9761-D2F36DDEBE05",
+          "readRevision": 436,
+          "snapshotPresent": true,
+          "uptime": 1618.2178082916669
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 4944,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1618.2616650833334,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 5326,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1621.0775483333334
+      },
+      "terminalOutcome": null,
+      "exclusiveBoundaryLine": 5326,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 4966,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1618.3920785
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 36,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 4953,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "D6864089-E956-4C27-8515-61AE32F8F706",
+          "readRevision": 437,
+          "snapshotPresent": true,
+          "uptime": 1618.2926670416668
+        },
+        {
+          "originalLine": 4961,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "ECD4E1D0-2CFA-428C-95A9-4FC530EE5735",
+          "readRevision": 438,
+          "snapshotPresent": true,
+          "uptime": 1618.3760267916668
+        },
+        {
+          "originalLine": 5309,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "043FB8EE-85EF-4091-8433-F5CA913B3C62",
+          "readRevision": 471,
+          "snapshotPresent": true,
+          "uptime": 1620.9643848333335
+        },
+        {
+          "originalLine": 5317,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "A013055D-B8D3-4882-A174-A50FA694D62D",
+          "readRevision": 472,
+          "snapshotPresent": true,
+          "uptime": 1621.0158136250002
+        }
+      ]
+    },
+    {
+      "dequeue": {
+        "originalLine": 5332,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "C0EA9EC6-8240-4E17-B10A-17C1B8BC078A",
+        "needsInitialObservation": false,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1621.1112776250002,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 5724,
+        "completionHolds": 1,
+        "event": "independentStageProduct",
+        "job": "C0EA9EC6-8240-4E17-B10A-17C1B8BC078A",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1623.3618555833334
+      },
+      "terminalOutcome": null,
+      "exclusiveBoundaryLine": 5724,
+      "protectedR4Observed": false,
+      "initialObservationCompletions": [],
+      "observerProducersDuringInterval": [
+        {
+          "originalLine": 5368,
+          "auditCreationMS": 0.000624999984211172,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1621.1816353333334,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.2719166666338424,
+          "readCallStartedUptime": 1621.1816346666667,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.00041666658034955617,
+          "requestRevision": 474,
+          "sessionAvailabilityMS": 0.2650000001267472,
+          "taskCreatedUptime": 1621.1819065833333,
+          "uptime": 1621.1820146250002
+        },
+        {
+          "originalLine": 5444,
+          "auditCreationMS": 0.00041666658034955617,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1621.7126407916667,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.13504166645361693,
+          "readCallStartedUptime": 1621.7126400416669,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.000374999899577233,
+          "requestRevision": 480,
+          "sessionAvailabilityMS": 0.12683333352470072,
+          "taskCreatedUptime": 1621.7127750833333,
+          "uptime": 1621.7128533333334
+        },
+        {
+          "originalLine": 5450,
+          "auditCreationMS": 0.00112500015347905,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1621.7970838333335,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.42445833332749316,
+          "readCallStartedUptime": 1621.7970826666667,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.0008749998414714355,
+          "requestRevision": 481,
+          "sessionAvailabilityMS": 0.4076666666605888,
+          "taskCreatedUptime": 1621.797507125,
+          "uptime": 1621.797750375
+        },
+        {
+          "originalLine": 5457,
+          "auditCreationMS": 0.0013333333299669903,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1621.9936045833335,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.6232916666704114,
+          "readCallStartedUptime": 1621.9935205416668,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.0007083333457558183,
+          "requestRevision": 482,
+          "sessionAvailabilityMS": 0.5211249999774736,
+          "taskCreatedUptime": 1621.9941438333335,
+          "uptime": 1621.9944122083334
+        },
+        {
+          "originalLine": 5492,
+          "auditCreationMS": 0.0012916666491946671,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1622.1779331250002,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.3562083334145427,
+          "readCallStartedUptime": 1622.1779321666668,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.0009583334303897573,
+          "requestRevision": 485,
+          "sessionAvailabilityMS": 0.33662499981801375,
+          "taskCreatedUptime": 1622.1782883750002,
+          "uptime": 1622.1785319166668
+        },
+        {
+          "originalLine": 5717,
+          "auditCreationMS": 0.0009166665222437587,
+          "creatorKind": "observer",
+          "creatorPriority": 17,
+          "dispatching": true,
+          "event": "independentStageProduct",
+          "metadataAdmittedUptime": 1623.3192584583335,
+          "phase": "desktop-read-task-created",
+          "preTaskCreationMS": 0.47912499985613977,
+          "readCallStartedUptime": 1623.3192577916668,
+          "readSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+          "requestConstructionMS": 0.0005833333034388488,
+          "requestRevision": 510,
+          "sessionAvailabilityMS": 0.46916666656215966,
+          "taskCreatedUptime": 1623.3197369166667,
+          "uptime": 1623.3199678333335
+        }
+      ],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 0,
+      "foregroundPublicationSamples": []
+    },
+    {
+      "dequeue": {
+        "originalLine": 5777,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1624.0605868750001,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 6069,
+        "completionHolds": 1,
+        "event": "independentStageProduct",
+        "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1626.7837553333334
+      },
+      "terminalOutcome": {
+        "originalLine": 6053,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-failed",
+        "reason": "窗口或焦点已变化，本次切换已停止。",
+        "uptime": 1626.581418125
+      },
+      "exclusiveBoundaryLine": 6054,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 5800,
+          "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "event": "independentStageProduct",
+          "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 1624.2113567916667
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 25,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 5786,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "3DB8A4E3-CFEA-4EE1-A312-72B2964824DE",
+          "readRevision": 515,
+          "snapshotPresent": true,
+          "uptime": 1624.1152049166667
+        },
+        {
+          "originalLine": 5795,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "C0E261C9-AD0B-4421-8265-B42C62CE445B",
+          "readRevision": 516,
+          "snapshotPresent": true,
+          "uptime": 1624.1908234166667
+        },
+        {
+          "originalLine": 6026,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "A31EBA51-BF2A-4240-AC79-49477C0F4D14",
+          "readRevision": 538,
+          "snapshotPresent": true,
+          "uptime": 1625.8563960416668
+        },
+        {
+          "originalLine": 6035,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+          "navigationEpoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+          "phase": "desktop-foreground-published",
+          "producer": "BD8090D2-9467-482F-A446-6AEDC4EB8DFC",
+          "readRevision": 539,
+          "snapshotPresent": true,
+          "uptime": 1625.8928024166667
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "originalLine": 68,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 4,
+      "uptime": 1567.3838220416667,
+      "waiter": "C868F091-FA6B-4256-9EF3-E091F9B2A2C2"
+    },
+    {
+      "originalLine": 71,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1567.3880083333333
+    },
+    {
+      "originalLine": 476,
+      "blocked": false,
+      "cancelled": false,
+      "dispatching": false,
+      "durationMS": 5800.086833333353,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1573.1841652916667,
+      "waiter": "C868F091-FA6B-4256-9EF3-E091F9B2A2C2"
+    },
+    {
+      "originalLine": 535,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 37,
+      "uptime": 1573.9174187916667,
+      "waiter": "E16B3377-E490-49F7-A677-461350120033"
+    },
+    {
+      "originalLine": 553,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1574.1114077083334
+    },
+    {
+      "originalLine": 856,
+      "blocked": true,
+      "cancelled": false,
+      "dispatching": true,
+      "durationMS": 3336.8600833332493,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1577.25432075,
+      "waiter": "E16B3377-E490-49F7-A677-461350120033"
+    },
+    {
+      "originalLine": 857,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 66,
+      "uptime": 1577.2546285833334,
+      "waiter": "DB07C455-EFA5-4611-A07C-CCC50A87D342"
+    },
+    {
+      "originalLine": 877,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1577.4080991666667
+    },
+    {
+      "originalLine": 1201,
+      "blocked": true,
+      "cancelled": false,
+      "dispatching": true,
+      "durationMS": 4077.934666666579,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1581.3325425416667,
+      "waiter": "DB07C455-EFA5-4611-A07C-CCC50A87D342"
+    },
+    {
+      "originalLine": 1202,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 98,
+      "uptime": 1581.3326440833334,
+      "waiter": "659D47B0-9B54-4202-A37E-10F4B7E3B5DC"
+    },
+    {
+      "originalLine": 1224,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1581.4838031250001
+    },
+    {
+      "originalLine": 1527,
+      "blocked": true,
+      "cancelled": false,
+      "dispatching": true,
+      "durationMS": 3230.424958333515,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1584.5631045833334,
+      "waiter": "659D47B0-9B54-4202-A37E-10F4B7E3B5DC"
+    },
+    {
+      "originalLine": 1528,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 128,
+      "uptime": 1584.5632723333333,
+      "waiter": "DEF3CA76-D362-4EDF-ABA3-8BBD0E93B4B2"
+    },
+    {
+      "originalLine": 1548,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1584.7093873333333
+    },
+    {
+      "originalLine": 1834,
+      "blocked": true,
+      "cancelled": false,
+      "dispatching": true,
+      "durationMS": 3218.8422916667605,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1587.7821450833335,
+      "waiter": "DEF3CA76-D362-4EDF-ABA3-8BBD0E93B4B2"
+    },
+    {
+      "originalLine": 1835,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 156,
+      "uptime": 1587.7823099583334,
+      "waiter": "40FB785A-D087-417D-A02F-877F296D955D"
+    },
+    {
+      "originalLine": 1855,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1587.9457969583334
+    },
+    {
+      "originalLine": 2158,
+      "blocked": true,
+      "cancelled": false,
+      "dispatching": true,
+      "durationMS": 3120.111083333313,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1590.902524375,
+      "waiter": "40FB785A-D087-417D-A02F-877F296D955D"
+    },
+    {
+      "originalLine": 2159,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 186,
+      "uptime": 1590.9027303750001,
+      "waiter": "21C47730-C635-43F6-8A33-574712FFB715"
+    },
+    {
+      "originalLine": 2179,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1591.0327483333335
+    },
+    {
+      "originalLine": 2485,
+      "blocked": true,
+      "cancelled": false,
+      "dispatching": true,
+      "durationMS": 3521.655333333456,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1594.4244677083334,
+      "waiter": "21C47730-C635-43F6-8A33-574712FFB715"
+    },
+    {
+      "originalLine": 2486,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 216,
+      "uptime": 1594.4250879166668,
+      "waiter": "88DB4E26-B194-4F03-B487-767A4110282F"
+    },
+    {
+      "originalLine": 2509,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1594.610900375
+    },
+    {
+      "originalLine": 2809,
+      "blocked": true,
+      "cancelled": false,
+      "dispatching": true,
+      "durationMS": 3184.5010833335436,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1597.6094584583334,
+      "waiter": "88DB4E26-B194-4F03-B487-767A4110282F"
+    },
+    {
+      "originalLine": 2810,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 246,
+      "uptime": 1597.6098073750002,
+      "waiter": "32659F38-5BE2-4913-ADA0-1062E00FD98B"
+    },
+    {
+      "originalLine": 2830,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1597.7431584583335
+    },
+    {
+      "originalLine": 3133,
+      "blocked": true,
+      "cancelled": false,
+      "dispatching": true,
+      "durationMS": 3025.1428749998013,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1600.6348668333335,
+      "waiter": "32659F38-5BE2-4913-ADA0-1062E00FD98B"
+    },
+    {
+      "originalLine": 3134,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 276,
+      "uptime": 1600.6350668333334,
+      "waiter": "4BE2DBF6-F037-487B-AB18-410537459CFB"
+    },
+    {
+      "originalLine": 3154,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1600.7301625416667
+    },
+    {
+      "originalLine": 3447,
+      "blocked": false,
+      "cancelled": false,
+      "dispatching": false,
+      "durationMS": 2599.359874999891,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1603.2344644583334,
+      "waiter": "4BE2DBF6-F037-487B-AB18-410537459CFB"
+    },
+    {
+      "originalLine": 3760,
+      "event": "independentStageProduct",
+      "observer": "8B5002B8-55DD-4299-9073-BC427E2BDB6C",
+      "phase": "idle-observer-directory-staged",
+      "producer": "B9CD6056-BA6F-443E-90F4-7277EEDA961D",
+      "revision": 335,
+      "uptime": 1606.4139572083334
+    },
+    {
+      "originalLine": 3768,
+      "event": "independentStageProduct",
+      "firstRevision": 335,
+      "observer": "8B5002B8-55DD-4299-9073-BC427E2BDB6C",
+      "phase": "idle-observer-directory-confirmed",
+      "revision": 336,
+      "uptime": 1606.6433919166668
+    },
+    {
+      "originalLine": 3800,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 336,
+      "uptime": 1606.6967551250002,
+      "waiter": "698C4F4E-4DA5-4CBA-9F13-91E3625C266F"
+    },
+    {
+      "originalLine": 3845,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1607.117156
+    },
+    {
+      "originalLine": 4224,
+      "blocked": false,
+      "cancelled": false,
+      "dispatching": false,
+      "durationMS": 5340.972583333269,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1612.0377645416668,
+      "waiter": "698C4F4E-4DA5-4CBA-9F13-91E3625C266F"
+    },
+    {
+      "originalLine": 4279,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 378,
+      "uptime": 1612.7484232083334,
+      "waiter": "6C4D40AF-B99A-41DA-902E-8D95436263B3"
+    },
+    {
+      "originalLine": 4297,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "4703B74B-909F-489A-9302-78840A9E0264",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1612.9102853333334
+    },
+    {
+      "originalLine": 4675,
+      "blocked": true,
+      "cancelled": false,
+      "dispatching": true,
+      "durationMS": 3557.662958333367,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1616.3062883333334,
+      "waiter": "6C4D40AF-B99A-41DA-902E-8D95436263B3"
+    },
+    {
+      "originalLine": 4676,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 415,
+      "uptime": 1616.3065745416668,
+      "waiter": "60C1A62D-3D6E-40CE-B3E2-3B2EF08DBE39"
+    },
+    {
+      "originalLine": 4689,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1616.3759647916668
+    },
+    {
+      "originalLine": 4945,
+      "blocked": true,
+      "cancelled": false,
+      "dispatching": true,
+      "durationMS": 1955.3346666666584,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1618.2618344166667,
+      "waiter": "60C1A62D-3D6E-40CE-B3E2-3B2EF08DBE39"
+    },
+    {
+      "originalLine": 4946,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 436,
+      "uptime": 1618.2619344583334,
+      "waiter": "E2CD1DD8-B757-473F-A68F-C954D23E9063"
+    },
+    {
+      "originalLine": 4966,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1618.3920785
+    },
+    {
+      "originalLine": 5327,
+      "blocked": false,
+      "cancelled": false,
+      "dispatching": false,
+      "durationMS": 2839.0517083335,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1621.1010155833335,
+      "waiter": "E2CD1DD8-B757-473F-A68F-C954D23E9063"
+    },
+    {
+      "originalLine": 5788,
+      "epoch": "462536D2-4909-4140-A80F-EFD557DF02C8",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 515,
+      "uptime": 1624.1324315416668,
+      "waiter": "4DA2230D-4E1B-4AE8-8E51-E6A3AE615669"
+    },
+    {
+      "originalLine": 5800,
+      "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+      "event": "independentStageProduct",
+      "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 1624.2113567916667
+    },
+    {
+      "originalLine": 6054,
+      "blocked": false,
+      "cancelled": false,
+      "dispatching": false,
+      "durationMS": 2480.3589166667734,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1626.6128231250002,
+      "waiter": "4DA2230D-4E1B-4AE8-8E51-E6A3AE615669"
+    }
+  ],
+  "limits": [
+    "Intervals end at the earliest next dequeue, matching activity end or terminal job outcome; retained activity may outlive a finished job.",
+    "An observer recorded within an interval requires inspection of prior admission and system revocation; it is not automatically a gate violation.",
+    "Only new producer creation is counted; already-admitted read completion or publication is different.",
+    "Foreground publication and blocked admission are scheduling/display facts, never window authority or physical success.",
+    "No absence in this run proves permanent absence or fixes an unrelated metadata-owner failure.",
+    "Foreground records are sampled first/last per job to keep the package compact; total counts are independently recomputed from the full original stderr."
+  ],
+  "hostTraceFile": "full-product.stderr.log.gz",
+  "revision": "78bf65d7a958cbcde63122bc2111c18464eb0262"
+}

@@ -51,6 +51,7 @@ package final class CreatedWindowWatch {
     private var seen = Set<UInt32>()
     private var pending: [(AXUIElement, UInt32, TimeInterval)] = []
     private var overflow = false
+    package var isUsable: Bool { !overflow && focusPath?.interrupted != true }
 
     package init(anchor: ManagedWindowID, grant: UUID, focusedOriginal: AXUIElement? = nil, stageHome: OrdinaryDesktopIdentity? = nil) throws {
         self.anchor = anchor

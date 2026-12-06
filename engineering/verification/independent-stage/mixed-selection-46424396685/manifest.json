@@ -1,0 +1,218 @@
+{
+  "run": 46424396685,
+  "head": "5ebe6fea96718d7d0aa9c13eefcdfa371a67071d",
+  "result": "MIXED_SELECTION_COMPLETE",
+  "distribution": {
+    "member": {
+      "completePhysicalConfirmation": {
+        "available": 6,
+        "maximumMS": 785.8080000000882,
+        "medianMS": 699.6327291666375,
+        "missing": {},
+        "p95MS": 785.8080000000882
+      },
+      "feedbackPresented": {
+        "available": 0,
+        "maximumMS": null,
+        "medianMS": null,
+        "missing": {
+          "noCorrelatedPendingDisplayFrame": 6
+        },
+        "p95MS": null
+      },
+      "firstWindowChangeObserved": {
+        "available": 0,
+        "maximumMS": null,
+        "medianMS": null,
+        "missing": {
+          "noWindowStateDifferenceObserved": 6
+        },
+        "p95MS": null
+      },
+      "inputQueueWait": {
+        "available": 6,
+        "maximumMS": 11.67470833331663,
+        "medianMS": 6.906708333303868,
+        "missing": {},
+        "p95MS": 11.67470833331663
+      },
+      "jobFinishedMS": {
+        "available": 6,
+        "maximumMS": 1084.646791666728,
+        "medianMS": 964.6372708332933,
+        "missing": {},
+        "p95MS": 1084.646791666728
+      },
+      "retainedWorkFinishedMS": {
+        "available": 6,
+        "maximumMS": 1084.5354583333346,
+        "medianMS": 964.4628125000168,
+        "missing": {},
+        "p95MS": 1084.5354583333346
+      },
+      "targetGroupUsableObserved": {
+        "available": 6,
+        "maximumMS": 705.4182916666605,
+        "medianMS": 608.3016249999673,
+        "missing": {},
+        "p95MS": 705.4182916666605
+      }
+    },
+    "pair": {
+      "completePhysicalConfirmation": {
+        "available": 3,
+        "maximumMS": 1631.1580833333892,
+        "medianMS": 1420.7149583334058,
+        "missing": {},
+        "p95MS": 1631.1580833333892
+      },
+      "feedbackPresented": {
+        "available": 0,
+        "maximumMS": null,
+        "medianMS": null,
+        "missing": {
+          "noCorrelatedPendingDisplayFrame": 3
+        },
+        "p95MS": null
+      },
+      "firstWindowChangeObserved": {
+        "available": 3,
+        "maximumMS": 388.24620833338486,
+        "medianMS": 355.2439583332898,
+        "missing": {},
+        "p95MS": 388.24620833338486
+      },
+      "inputQueueWait": {
+        "available": 3,
+        "maximumMS": 12.399208333363276,
+        "medianMS": 8.030208333366318,
+        "missing": {},
+        "p95MS": 12.399208333363276
+      },
+      "jobFinishedMS": {
+        "available": 3,
+        "maximumMS": 1770.3926666666803,
+        "medianMS": 1606.24683333333,
+        "missing": {},
+        "p95MS": 1770.3926666666803
+      },
+      "retainedWorkFinishedMS": {
+        "available": 3,
+        "maximumMS": 1770.2757500001098,
+        "medianMS": 1606.1335416666225,
+        "missing": {},
+        "p95MS": 1770.2757500001098
+      },
+      "targetGroupUsableObserved": {
+        "available": 3,
+        "maximumMS": 1549.4767083333727,
+        "medianMS": 1328.1194166667092,
+        "missing": {},
+        "p95MS": 1549.4767083333727
+      }
+    },
+    "singleton": {
+      "completePhysicalConfirmation": {
+        "available": 3,
+        "maximumMS": 1652.8307083333402,
+        "medianMS": 1603.7357916666224,
+        "missing": {},
+        "p95MS": 1652.8307083333402
+      },
+      "feedbackPresented": {
+        "available": 0,
+        "maximumMS": null,
+        "medianMS": null,
+        "missing": {
+          "noCorrelatedPendingDisplayFrame": 3
+        },
+        "p95MS": null
+      },
+      "firstWindowChangeObserved": {
+        "available": 3,
+        "maximumMS": 434.55154166667853,
+        "medianMS": 405.8458749999545,
+        "missing": {},
+        "p95MS": 434.55154166667853
+      },
+      "inputQueueWait": {
+        "available": 3,
+        "maximumMS": 7.3702916666889,
+        "medianMS": 6.9865000000390864,
+        "missing": {},
+        "p95MS": 7.3702916666889
+      },
+      "jobFinishedMS": {
+        "available": 3,
+        "maximumMS": 1826.2988750000204,
+        "medianMS": 1762.3330000000124,
+        "missing": {},
+        "p95MS": 1826.2988750000204
+      },
+      "retainedWorkFinishedMS": {
+        "available": 3,
+        "maximumMS": 1826.1882499999729,
+        "medianMS": 1762.2283749999497,
+        "missing": {},
+        "p95MS": 1826.1882499999729
+      },
+      "targetGroupUsableObserved": {
+        "available": 3,
+        "maximumMS": 1559.5156250000173,
+        "medianMS": 1524.7185833333106,
+        "missing": {},
+        "p95MS": 1559.5156250000173
+      }
+    }
+  },
+  "files": [
+    {
+      "source": "mixed-selection-timing.json",
+      "file": "mixed-selection-timing.json.gz",
+      "bytes": 36542,
+      "sha256": "38741e756078969275526282e29b33c145a5f64aedd9fe28dcfb0f23de906853"
+    },
+    {
+      "source": "engine-result.json",
+      "file": "engine-result.json",
+      "bytes": 3505,
+      "sha256": "3eea062ec832b30f4441c6b84a655f88555d156239ba7202b70f391cdcba8e27"
+    },
+    {
+      "source": "product/product-result.json",
+      "file": "product-product-result.json.gz",
+      "bytes": 445244,
+      "sha256": "750aa9bad76979d09cd957b03d58d2919dce2f4339226c73434d3a6963fdd0bf"
+    },
+    {
+      "source": "product/selection-timing.json",
+      "file": "product-selection-timing.json.gz",
+      "bytes": 34982,
+      "sha256": "24d72f666d07b42d8348ae901507da7a769c8b1763e1e568d80a8d5841d49f53"
+    },
+    {
+      "source": "fixture-cleanup.json",
+      "file": "fixture-cleanup.json",
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "source": "product.stderr.log",
+      "file": "product.stderr.log.gz",
+      "bytes": 3549646,
+      "sha256": "48023a54d04dc9128bd0f58588c1aa24c6731d2d2850b14288db00dec5b38197"
+    },
+    {
+      "source": "ci-workspace-prepare-receipt.json",
+      "file": "ci-workspace-prepare-receipt.json",
+      "bytes": 591,
+      "sha256": "a5be88a356f52499be138d254512b28ae3ffd1216f480410146a48ef6af3d4a7"
+    },
+    {
+      "source": "ci-workspace-cleanup-receipt.json",
+      "file": "ci-workspace-cleanup-receipt.json",
+      "bytes": 579,
+      "sha256": "921121fa6919a74cf46f9e0348cf5c143a9b8d70209e8c348b13e9e807d54311"
+    }
+  ]
+}

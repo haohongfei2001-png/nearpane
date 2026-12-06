@@ -273,7 +273,7 @@ private struct ToolPresentation: Equatable {
             trayFeedbackHeight: domains.trayFeedbackHeight, fileRows: domains.fileRows, fileFeedbackHeight: domains.fileFeedbackHeight, lyricsHeight: domains.lyricsHeight,
             notesHeight: showsNotebook ? domains.notebook.sidebarHeight(width: noteWidth) : 44,
             notesMinimumHeight: showsNotebook ? domains.notebook.sidebarMinimumHeight : 80,
-            voiceMinimumHeight: domains.voiceMinimumHeight)
+            voiceMinimumHeight: domains.voiceMinimumHeight, usage: domains.sidebarUsage)
     }
 
     private func isCurrent(_ binding: UUID) -> Bool {

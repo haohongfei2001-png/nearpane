@@ -21,15 +21,19 @@ concurrency:
   cancel-in-progress: true
 jobs:
   host:
-    # The 0.0.x experience releases include only music and screenshots/files. Their dedicated
-    # native workflows cover the changed Host surfaces; notes remain unreleased.
-    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' }}
+    # Beta convergence runs the complete source suite and all six live modules
+    # in its Release R4 lane. Keep this dedicated Notes workflow available by
+    # dispatch without rebuilding the same suite for unrelated R4 changes.
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'pro/independent-stage-engine-20261126' && github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' }}
     runs-on: macos-26
     timeout-minutes: 60
+    env:
+      NEARPANE_PUBLIC_PRESET: ${{ (github.head_ref || github.ref_name) == 'pro/independent-stage-engine-20261126' && 'spaces-r4' || 'first-release' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Identify native toolchain
         id: toolchain
         run: |
@@ -55,6 +59,7 @@ jobs:
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-
       - name: Run complete product test suite
         env:
+          NEARPANE_PUBLIC_PRESET: first-release
           NEARPANE_ROSTER_SAMPLE_DIR: ${{ github.workspace }}/build/quick-notes-evidence/current-render-samples
           NEARPANE_VISUAL_V2_SAMPLE_DIR: ${{ github.workspace }}/build/sidebar-visual-v2-evidence
         run: |
@@ -86,6 +91,9 @@ jobs:
       - name: Exercise Quick Notes native input, screenshots and process recovery
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
+      - name: Verify note completion and disclosure on the packaged sidebar
+        if: ${{ !cancelled() && env.NEARPANE_PUBLIC_PRESET == 'spaces-r4' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app --usage-only
       - name: Archive build candidate without publishing
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: |
@@ -116,6 +124,7 @@ jobs:
           name: Nearpane-quick-notes-evidence
           path: |
             build/quick-notes-evidence
+            build/quick-notes-usage-evidence
             build/unified-workbench-evidence
             build/sidebar-visual-v2-evidence
             build/sidebar-desktop-evidence

@@ -1,0 +1,2 @@
+fatal: early EOF
+Public release: Command '['git', '-C', PosixPath('/private/tmp/nearpane-r4-candidate-a3074b2'), 'fetch', '--no-tags', '--no-write-fetch-head', 'https://github.com/haohongfei2001-png/nearpane.git', '3ec1077ab4d79fa581a4ff969027d337c217d0c4']' timed out after 90 seconds

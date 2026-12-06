@@ -1,0 +1,140 @@
+{
+  "checks" : {
+    "cleanup" : {
+      "scope" : "all enrolled foreign windows on their original desktop; no owned Space remains",
+      "status" : "PASS"
+    },
+    "crossAppGroup" : {
+      "scope" : "two foreign apps visible, same-app sibling hidden; engine calls, not R4 input",
+      "status" : "PASS"
+    },
+    "focusRestore" : {
+      "scope" : "fixture-owned focus witness after exact window restoration",
+      "status" : "PASS"
+    },
+    "foreignRoundTrip" : {
+      "scope" : "foreign window, same-app sibling and other-app bystander",
+      "status" : "PASS"
+    },
+    "initialVisibleBindings" : {
+      "scope" : "two existing NP_READBACK receipts per initial visible foreign window; retained standard AX identity, original home and frame; no Space write",
+      "status" : "PASS"
+    },
+    "initialYellowButton" : {
+      "scope" : "first yellow minimize before any ordinary HIDE\/SHOW, using the initially retained standard AX window; independent bystanders and return",
+      "status" : "PASS"
+    },
+    "launchCanary" : {
+      "scope" : "controller-owned panel only",
+      "status" : "PASS"
+    },
+    "repeatedSwitch" : {
+      "scope" : "A→B→C→A through candidate ABI with independent readback",
+      "status" : "PASS"
+    },
+    "sameAppIndependent" : {
+      "scope" : "only one of two windows from the same foreign app left the ordinary desktop",
+      "status" : "PASS"
+    },
+    "yellowButton" : {
+      "scope" : "real title-bar action after repeated switching → candidate hidden Space → AX deminiaturized while hidden → restored; R4 observer tested separately",
+      "status" : "PASS"
+    }
+  },
+  "cleanup" : true,
+  "desktopGestures" : "NOT_RUN",
+  "enrolledWindows" : [
+    {
+      "attempted" : false,
+      "birth" : 1796031833795087,
+      "directory" : "\/Users\/runner\/work\/_temp\/independent-comparison\/02-B-f6a0493e\/FixtureA",
+      "executable" : "\/Users\/runner\/work\/_temp\/independent-comparison\/02-B-f6a0493e\/kit\/FixtureA.app\/Contents\/MacOS\/FixtureA",
+      "frame" : [
+        120,
+        386,
+        250,
+        202
+      ],
+      "group" : "E1F5A4AC-7F6D-45CA-8FC0-94E3D112FE73",
+      "hidden" : false,
+      "index" : 0,
+      "lifetime" : "F70370CC-2C7B-4A33-9370-299234754FAF",
+      "member" : "D573C606-A056-44EF-8FE7-DA21DC3D33A9",
+      "number" : 127,
+      "parking" : 62,
+      "pid" : 42144
+    },
+    {
+      "attempted" : true,
+      "birth" : 1796031833795087,
+      "directory" : "\/Users\/runner\/work\/_temp\/independent-comparison\/02-B-f6a0493e\/FixtureA",
+      "executable" : "\/Users\/runner\/work\/_temp\/independent-comparison\/02-B-f6a0493e\/kit\/FixtureA.app\/Contents\/MacOS\/FixtureA",
+      "frame" : [
+        400,
+        386,
+        250,
+        202
+      ],
+      "group" : "11E1E9C0-48B7-42EE-981A-04428DA5E30C",
+      "hidden" : true,
+      "index" : 1,
+      "lifetime" : "2BB02331-97C4-47C4-8F54-6921880652D9",
+      "member" : "119DDA9D-9754-4A48-B13E-0BCFCE9D78E6",
+      "number" : 129,
+      "parking" : 59,
+      "pid" : 42144
+    },
+    {
+      "attempted" : true,
+      "birth" : 1796031834322115,
+      "directory" : "\/Users\/runner\/work\/_temp\/independent-comparison\/02-B-f6a0493e\/FixtureB",
+      "executable" : "\/Users\/runner\/work\/_temp\/independent-comparison\/02-B-f6a0493e\/kit\/FixtureB.app\/Contents\/MacOS\/FixtureB",
+      "frame" : [
+        680,
+        386,
+        250,
+        202
+      ],
+      "group" : "692CF325-EDEC-48C5-9A24-A21A539B15AE",
+      "hidden" : true,
+      "index" : 0,
+      "lifetime" : "FF81051B-511D-4E88-B1A7-529DC7CB0CD9",
+      "member" : "6AE0DDFC-5150-43AE-A212-0610BA42DC48",
+      "number" : 131,
+      "parking" : 60,
+      "pid" : 42146
+    }
+  ],
+  "fixtureFocusCommands" : 2,
+  "foreignProcesses" : true,
+  "fullScreenSplitView" : "NOT_RUN",
+  "missionControl" : "NOT_RUN",
+  "nonce" : "1f907ba4-8af6-4390-be24-af56e5e14ac5",
+  "operationReason" : "verified",
+  "operationStatus" : "PASS",
+  "ordinaryHome" : 44,
+  "originalSpaceInventory" : [
+    1,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    44
+  ],
+  "qualificationGranted" : false,
+  "R4ProductPath" : "NOT_RUN",
+  "reason" : "verified",
+  "schema" : 1,
+  "setupAXWrites" : 2,
+  "status" : "FOREIGN_ENGINE_PASS",
+  "targetEnvironment" : {
+    "exactTarget" : false,
+    "kernelBuild" : "26A434",
+    "sipEnabled" : false
+  },
+  "windowWrites" : 26,
+  "windowWritesScope" : "engine hide\/restore request attempts, including rejected or unverified requests"
+}

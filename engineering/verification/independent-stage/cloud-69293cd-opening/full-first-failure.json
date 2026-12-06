@@ -1,0 +1,487 @@
+{
+  "schema": 1,
+  "revision": "69293cd39f8c6713def4cfaca04d9b12256a0d54",
+  "qualificationGranted": false,
+  "sourceTrace": "full-product.stderr.log.gz",
+  "directTrace": [
+    {
+      "line": 12,
+      "record": {
+        "completed": true,
+        "durationMS": 251.6056666665918,
+        "event": "independentStageProduct",
+        "groupProjectionMS": 0.7811666666839301,
+        "nativeAgeOnReturnMS": 86.43233333350508,
+        "nativeBeganUptime": 1604.0315945833333,
+        "nativeBeginAfterRequestMS": 152.91308333326015,
+        "nativeDurationMS": 85.22154166666951,
+        "nativeEndedUptime": 1604.116816125,
+        "nativeEndToReturnMS": 1.2107916668355756,
+        "observeDirectoryMS": 6.50266666684729,
+        "phase": "desktop-read-task-exit",
+        "readerAwaitMS": 239.34541666676523,
+        "readerAwaitStartedUptime": 1603.8786815,
+        "readerReturnedUptime": 1604.1180269166668,
+        "readSession": "259D2D31-D220-49C8-97A1-E3E357D7C9B4",
+        "receivedReply": true,
+        "remainingProcessingMS": 4.976416666295336,
+        "requestRevision": 1,
+        "sidebarHistoryMS": 0,
+        "step": "complete",
+        "taskCreatedUptime": 1603.87204825,
+        "taskPriority": 17,
+        "taskQueueMS": 5.144333333419127,
+        "taskStartedUptime": 1603.8771925833335,
+        "uptime": 1604.128936625
+      }
+    },
+    {
+      "line": 48,
+      "record": {
+        "completed": true,
+        "durationMS": 521.2809583333637,
+        "event": "independentStageProduct",
+        "groupProjectionMS": 5.145791666564037,
+        "nativeAgeOnReturnMS": 265.83737500004645,
+        "nativeBeganUptime": 1605.1576705833334,
+        "nativeBeginAfterRequestMS": 6.006083333204515,
+        "nativeDurationMS": 130.7672083335092,
+        "nativeEndedUptime": 1605.2884377916669,
+        "nativeEndToReturnMS": 135.07016666653726,
+        "observeDirectoryMS": 0.06212500011315569,
+        "phase": "desktop-read-task-exit",
+        "readerAwaitMS": 271.84345833325096,
+        "readerAwaitStartedUptime": 1605.1516645000002,
+        "readerReturnedUptime": 1605.4235079583334,
+        "readSession": "259D2D31-D220-49C8-97A1-E3E357D7C9B4",
+        "receivedReply": true,
+        "remainingProcessingMS": 244.22958333343558,
+        "requestRevision": 2,
+        "sidebarHistoryMS": 0,
+        "step": "complete",
+        "taskCreatedUptime": 1604.234850625,
+        "taskPriority": 17,
+        "taskQueueMS": 761.0004583334558,
+        "taskStartedUptime": 1604.9958510833335,
+        "uptime": 1605.5172308333335
+      }
+    },
+    {
+      "line": 57,
+      "record": {
+        "completed": true,
+        "durationMS": 250.84845833339386,
+        "event": "independentStageProduct",
+        "groupProjectionMS": 0.7052499997826089,
+        "nativeAgeOnReturnMS": 223.61500000010892,
+        "nativeBeganUptime": 1605.9764624166667,
+        "nativeBeginAfterRequestMS": 23.96791666660647,
+        "nativeDurationMS": 196.17712500007656,
+        "nativeEndedUptime": 1606.1726395416667,
+        "nativeEndToReturnMS": 27.437875000032363,
+        "observeDirectoryMS": 0.04079166683368385,
+        "phase": "desktop-read-task-exit",
+        "readerAwaitMS": 247.5829166667154,
+        "readerAwaitStartedUptime": 1605.9524945,
+        "readerReturnedUptime": 1606.2000774166668,
+        "readSession": "259D2D31-D220-49C8-97A1-E3E357D7C9B4",
+        "receivedReply": true,
+        "remainingProcessingMS": 2.5195000000621803,
+        "requestRevision": 3,
+        "sidebarHistoryMS": 0,
+        "step": "complete",
+        "taskCreatedUptime": 1605.9491405,
+        "taskPriority": 17,
+        "taskQueueMS": 2.164666666658377,
+        "taskStartedUptime": 1605.9513051666668,
+        "uptime": 1606.2022470833335
+      }
+    },
+    {
+      "line": 96,
+      "record": {
+        "completed": true,
+        "durationMS": 2215.2750000000196,
+        "event": "independentStageProduct",
+        "groupProjectionMS": 0.5284166668388934,
+        "nativeAgeOnReturnMS": 2176.6424166667093,
+        "nativeBeganUptime": 1606.8787315833333,
+        "nativeBeginAfterRequestMS": 1.3232083331331523,
+        "nativeDurationMS": 1188.3595000001606,
+        "nativeEndedUptime": 1608.0670910833335,
+        "nativeEndToReturnMS": 988.2829166665488,
+        "observeDirectoryMS": 0.04024999998364365,
+        "phase": "desktop-read-task-exit",
+        "readerAwaitMS": 2177.9656249998425,
+        "readerAwaitStartedUptime": 1606.8774083750002,
+        "readerReturnedUptime": 1609.055374,
+        "readSession": "259D2D31-D220-49C8-97A1-E3E357D7C9B4",
+        "receivedReply": true,
+        "remainingProcessingMS": 36.74070833335463,
+        "requestRevision": 4,
+        "sidebarHistoryMS": 0,
+        "step": "complete",
+        "taskCreatedUptime": 1606.8766774166668,
+        "taskPriority": 17,
+        "taskQueueMS": 0.2933749999556312,
+        "taskStartedUptime": 1606.8769707916667,
+        "uptime": 1609.09260825
+      }
+    },
+    {
+      "line": 136,
+      "record": {
+        "completed": true,
+        "durationMS": 589.647958333444,
+        "event": "independentStageProduct",
+        "groupProjectionMS": 0.6551250000939035,
+        "nativeAgeOnReturnMS": 553.5022499998377,
+        "nativeBeganUptime": 1610.2216406666669,
+        "nativeBeginAfterRequestMS": 18.4364166668729,
+        "nativeDurationMS": 308.54954166647985,
+        "nativeEndedUptime": 1610.5301902083334,
+        "nativeEndToReturnMS": 244.9527083333578,
+        "observeDirectoryMS": 0.15662500004509639,
+        "phase": "desktop-read-task-exit",
+        "readerAwaitMS": 571.9386666667106,
+        "readerAwaitStartedUptime": 1610.20320425,
+        "readerReturnedUptime": 1610.7751429166667,
+        "readSession": "259D2D31-D220-49C8-97A1-E3E357D7C9B4",
+        "receivedReply": true,
+        "remainingProcessingMS": 16.897541666594407,
+        "requestRevision": 5,
+        "sidebarHistoryMS": 0,
+        "step": "complete",
+        "taskCreatedUptime": 1609.8561857500001,
+        "taskPriority": 17,
+        "taskQueueMS": 345.69333333320174,
+        "taskStartedUptime": 1610.2018790833333,
+        "uptime": 1610.7917917083334
+      }
+    },
+    {
+      "line": 155,
+      "record": {
+        "disposition": "system",
+        "eligible": false,
+        "event": "independentStageProduct",
+        "evidence": "signedDockAXListWithoutMC",
+        "missionControl": "ordinary",
+        "phase": "system-window-ownership",
+        "previousEligible": true,
+        "readEnd": 1612.2325603333334,
+        "readStart": 1612.2304281250001,
+        "stopped": true,
+        "suspended": false,
+        "systemManagesWindows": false,
+        "uptime": 1612.8881837916667,
+        "wallpaperAwaitingOrdinary": false,
+        "wallpaperHeld": false
+      }
+    }
+  ],
+  "actualR4Inputs": 0,
+  "physicalConfirmationCount": 0,
+  "status": "BLOCKED",
+  "reason": "realExternalR4ButtonNotAccepted",
+  "cleanup": true,
+  "sourceExternalPressReceipt": "full-external-press-1-result.json.gz",
+  "originalExternalPressReceipt": {
+    "attributeTimeoutMS": 250,
+    "axError": -25200,
+    "directEngineInvocation": false,
+    "discoveryBudgetMS": 6000,
+    "issued": false,
+    "nonce": "9d7b875c-f24d-4fc7-b807-83236801652e",
+    "panelFrame": [
+      784,
+      31,
+      240,
+      679
+    ],
+    "physicalPointerGesture": false,
+    "prePressContext": {
+      "configurationBytes": true,
+      "onScreenCGPanel": true,
+      "panelFrameChanged": 0,
+      "parentSignatureAndIdentity": true,
+      "retainedAXPanelIdentity": false
+    },
+    "prePressContextFailure": "retainedAXPanelIdentityUnconfirmed",
+    "prePressIncompleteReads": [
+      {
+        "panelIdentity": {
+          "canonicalNumber": null,
+          "canonicalNumberRead": -25204,
+          "expectedNumber": 78,
+          "ownerMatches": true,
+          "ownerRead": 0
+        },
+        "uptime": 1607.70284775
+      }
+    ],
+    "prePressPanelFrame": [
+      784,
+      31,
+      240,
+      679
+    ],
+    "prePressPanelIdentity": {
+      "canonicalNumber": null,
+      "canonicalNumberRead": -25204,
+      "expectedNumber": 78,
+      "ownerMatches": true,
+      "ownerRead": 0
+    },
+    "prePressRediscoveries": 1,
+    "qualificationGranted": false,
+    "reason": "panelIdentityOrVisibilityUnconfirmed",
+    "schema": 1,
+    "selectedIdentifier": "current-desktop-window:53770:52",
+    "status": "BLOCKED",
+    "tree": {
+      "complete": true,
+      "matchingButtons": 1,
+      "nodes": [
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "<redacted-or-absent>",
+          "identifierRead": -25212,
+          "role": "AXWindow",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "<redacted-or-absent>",
+          "identifierRead": -25212,
+          "role": "AXGroup",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "<redacted-or-absent>",
+          "identifierRead": 0,
+          "role": "AXScrollArea",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "<redacted-or-absent>",
+          "identifierRead": -25212,
+          "role": "AXGroup",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "current-desktop-window:53812:55",
+          "identifierRead": 0,
+          "role": "AXButton",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "current-desktop-window:53770:54",
+          "identifierRead": 0,
+          "role": "AXButton",
+          "roleRead": 0
+        },
+        {
+          "actionRead": 0,
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "enabled": true,
+          "enabledRead": 0,
+          "frame": [
+            800,
+            47,
+            208,
+            122
+          ],
+          "frameRead": 0,
+          "identifier": "current-desktop-window:53770:52",
+          "identifierRead": 0,
+          "insidePanel": true,
+          "ownerMatches": true,
+          "ownerRead": 0,
+          "positionRead": 0,
+          "pressSupported": true,
+          "role": "AXButton",
+          "roleRead": 0,
+          "sameRetainedPanel": true,
+          "sizeRead": 0,
+          "windowMatches": true,
+          "windowRead": 0
+        }
+      ],
+      "visited": 7
+    },
+    "uptime": 1612.2749270416668,
+    "windowListRead": -25204
+  },
+  "originalShutdownEvents": {
+    "lastShutdownReturnReadback": {
+      "focus": {
+        "required": false
+      },
+      "readEnd": 1612.6334632500002,
+      "readStart": 1612.6145669583334,
+      "received": 1612.8854363750002,
+      "uptime": 1612.8854363750002,
+      "verified": true,
+      "windows": [
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 52,
+          "onScreen": true,
+          "pid": 53770,
+          "space": 12,
+          "visibilityMatched": true
+        },
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 54,
+          "onScreen": true,
+          "pid": 53770,
+          "space": 12,
+          "visibilityMatched": true
+        },
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 55,
+          "onScreen": true,
+          "pid": 53812,
+          "space": 12,
+          "visibilityMatched": true
+        }
+      ]
+    },
+    "shutdownReturnReadback": {
+      "confirmed": true,
+      "observations": [
+        {
+          "readEnd": 1612.3321505000001,
+          "readStart": 1612.316693375,
+          "received": 1612.4353114583334,
+          "uptime": 1612.4353114583334,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 52,
+              "onScreen": true,
+              "pid": 53770,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 54,
+              "onScreen": true,
+              "pid": 53770,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 55,
+              "onScreen": true,
+              "pid": 53812,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        },
+        {
+          "readEnd": 1612.6334632500002,
+          "readStart": 1612.6145669583334,
+          "received": 1612.8854363750002,
+          "uptime": 1612.8854363750002,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 52,
+              "onScreen": true,
+              "pid": 53770,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 54,
+              "onScreen": true,
+              "pid": 53770,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 55,
+              "onScreen": true,
+              "pid": 53812,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        }
+      ]
+    },
+    "stageWindowShutdown": {
+      "end": 1612.315295375,
+      "milliseconds": 1.7138749999503489,
+      "released": true,
+      "start": 1612.3135815
+    }
+  },
+  "coordinatedRetryCount": 0,
+  "coordinatedStagingCount": 0,
+  "witnessEventCount": 0,
+  "workerRequestCount": 0,
+  "productWorkerFiles": [],
+  "mainThreadSampling": {
+    "status": "NOT_RUN",
+    "reason": "diagnosticsDisabled",
+    "receiptCount": 4
+  },
+  "limits": [
+    "No AXPress was issued. The outer axError=-25200 is the blocked action receipt, not the return code of an issued AXPress.",
+    "A unique enabled press-capable target was found, but retained panel canonical window identity remained unconfirmed. Exact original read errors are retained.",
+    "This input did not reach cold preparation, Witness initial opening, coordinated opening B, or a product worker.",
+    "No main-thread stack sample was collected. AX -25204 alone cannot distinguish a harness defect, Host main-thread delay, or other causes of unavailable AX readback.",
+    "Observed directory/native/return intervals do not by themselves establish why the independent AX identity reads failed.",
+    "The independent engine controller PASS is not a formal R4 input result.",
+    "No controlled performance comparison or release qualification is claimed."
+  ],
+  "hostTraceFile": "full-product.stderr.log.gz"
+}

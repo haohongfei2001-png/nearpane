@@ -1,0 +1,438 @@
+{
+  "run": 47074290676,
+  "job": 144141371204,
+  "source": "8a3f0283afea7e36d9b33a7d48487ccf0ee9b3f1",
+  "runner": 1000062969,
+  "archive": {
+    "name": "nearpane-native-split-control-8a3f0283afea7e36d9b33a7d48487ccf0ee9b3f1",
+    "id": 15703387663,
+    "digest": "sha256:c92bad6a7d89cc666d515a61a8044dfb260033a427c0b1ef0e1989dffed80fe7",
+    "size_in_bytes": 47440,
+    "workflow_run": {
+      "id": 47074290676,
+      "repository_id": 1450283942,
+      "head_repository_id": 1450283942,
+      "head_branch": "pro/independent-stage-engine-20261126",
+      "head_sha": "8a3f0283afea7e36d9b33a7d48487ccf0ee9b3f1"
+    }
+  },
+  "files": {
+    "build-engine.json": "fcd2dd9d5a8ee718e93e1c550110d84fe1480bd726a5d07699222ae36a232d84",
+    "build-engine.log": "f76a3b0e485d1aade9fb102d9c4b3127e97df3526eed8135ef37f9acc314ed08",
+    "build-engine.stderr.log": "c1f48a29b49081e19f6be1b879797a967d3b99e3f2ef0677a4dca358eae8895b",
+    "runtime/cohort-1/FixtureA/command.json": "36c322d854ffed4a797726336342939f2434a5dca1116c190df48b0c3ff4ecde",
+    "runtime/cohort-1/FixtureA/state.json": "f951b4e8ee729d534cc7daf143bff935c23af8ecb4569b237cebb3028d053189",
+    "runtime/cohort-1/FixtureA/stderr.log": "30ae38fe78d659ee035a3099d47fd25a0db692455884b7df92a530a19d6f9e0f",
+    "runtime/cohort-1/FixtureA/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/FixtureB/command.json": "a791080a6da7e15750c1af0e6c92ce339872645f52060870fe9a6acd6cc597ff",
+    "runtime/cohort-1/FixtureB/state.json": "63329456c6e66fefada5545e4ea52a5647ee662715b8149cad2a8121c4b6ffe5",
+    "runtime/cohort-1/FixtureB/stderr.log": "f9eb86867b77b4520de21154afcfe88b5db0891bdd7e0aafa1cb909b7ceb77ac",
+    "runtime/cohort-1/FixtureB/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/ci-workspace-cleanup-receipt.json": "81c2087f94e67571215896376d13fea360a7035eb900d32e2ef360793fc2d844",
+    "runtime/cohort-1/ci-workspace-cleanup.json": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+    "runtime/cohort-1/ci-workspace-cleanup.log": "19dfff500ed95b7a8cc364967ad36d954c6d87fdb466714be60cf2e060cb18b9",
+    "runtime/cohort-1/ci-workspace-prepare-receipt.json": "168c5f40c341ebdfa67ae40c99866549cd5be4e014092221bad900ae5d53d6f0",
+    "runtime/cohort-1/ci-workspace-cleanup.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/ci-workspace-prepare.log": "f858b992dc8d03c4cc254c42644417289e7f9a0cd3fd7ba012420028d942302a",
+    "runtime/cohort-1/ci-workspace-prepare.json": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b",
+    "runtime/cohort-1/ci-workspace-prepare.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/ci-workspace-state.json": "6d97add1d8901eaa402f9a163896d5cfec63ad49f971a8e59f4e8f7b834966e7",
+    "runtime/cohort-1/config.json": "cc66deaf9ae44f6d3bdf0f624929b71f3bccf59dd25b5081627768d46b9da979",
+    "runtime/cohort-1/engine.json": "5a2f1fb2f8673ce64de917c563087b857865589284893bbe29116d13b57266f3",
+    "runtime/cohort-1/engine.log": "d0217696b428c6f038d7db59dd620c41ca0887d012b2c31f8f635ae64930e3c0",
+    "runtime/cohort-1/engine-result.json": "ae63ee1bf585c00cede9eb1eab7d08864f9d02585022c5d1777b9e4e04ce2fe0",
+    "runtime/cohort-1/engine.stderr.log": "18fd9be56ff3d5ba8e300cc40d11db554d3996e202f4a7bf95dd6b7d94ef0db1",
+    "runtime/cohort-1/fixture-cleanup.json": "fd3744b40324ee423f5b4373701d311d06e6f241b5cc3cff790c8c409170a290",
+    "runtime/cohort-1/pair-1/native-split-pair.request.json": "7f51fa3f145d2ddcae9408ec89fb9c617bb6a54a4901500a9ed4aed9dea10f8e",
+    "runtime/cohort-1/pair-1/native-split-pair.result.json": "7b24fad73465375accbc95b6cb182a7152c9a2f6dcb5216c92bb7c57237b765b",
+    "runtime/cohort-1/pair-1/native-split-pair.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/pair-1/native-split-tile.request.json": "b1b1e99176912450243afc22cc5430d6314fc03e45838e284fae5d634ab1b11b",
+    "runtime/cohort-1/pair-1/native-split-tile.result.json": "52e8361d83972b2a54cd7af74178aefb61486fac1c8c587f404166a34bc86f02",
+    "runtime/cohort-1/pair-1/native-split-tile.stderr.log": "d5b9718ef1c4f26129a9d36b580159b6909692889229eb41f45eeec87f3da193",
+    "runtime/cohort-1/pair-1/native-split-visitOriginalSplitSibling.request.json": "90894baf588e91b6be40cbcdc88688eb4b470b35321cf41707356ee024335967",
+    "runtime/cohort-1/pair-1/native-split-visitOriginalSplitSibling.result.json": "f1abe544a2231e3645e200632d3915c2bf579d6d64387b4a8a27f70a9c10e680",
+    "runtime/cohort-1/pair-1/native-split-visitOriginalSplitSibling.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/split-series.json": "5a59b5753dfb13123bb7437f451e374fe3f5c120e7919b4aca0fd0cb386ae24a",
+    "runtime/cohort-1/summary.json": "e3332b6749f2e06c3687d8a2915cf0b29c3883d3343fcc5364919a3cb3782eec",
+    "runtime/kit/build.json": "d2d56cf4756788826b126ab2468886cb01b06895ef14b8f9c2c91c265e193d64",
+    "runtime/kit-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/kit-build.stderr.log": "e6a2969bc67fe102687a8e689f6efd97cbec551b426cf5624f4a4083c77f2526",
+    "runtime/summary.json": "72b9c6485d5735155f64682c7e094eb2569c94ff797ef2cb87fbd4f81e7cc5f2",
+    "summary.json": "eaa5fe222ab30b2790e39bff635469dfe9fbb12d28d453c6c1cefc7c2eaaecfc"
+  },
+  "status": "INCOMPLETE",
+  "reason": "ValueError: three original home returns",
+  "rounds": [
+    {
+      "cohortReason": "nativePairAndOriginalReturnObserved",
+      "cohortResult": "OBSERVED",
+      "directory": "cohort-1",
+      "ordinal": 1,
+      "pairs": 1,
+      "status": "INCOMPLETE"
+    },
+    {
+      "directory": "cohort-2",
+      "ordinal": 2,
+      "pairs": 1,
+      "status": "NOT_RUN"
+    },
+    {
+      "directory": "cohort-3",
+      "ordinal": 3,
+      "pairs": 2,
+      "status": "NOT_RUN"
+    }
+  ],
+  "environment": {
+    "exactTarget": false,
+    "kernelBuild": "26A434",
+    "sipEnabled": false
+  },
+  "firstPair": {
+    "numbers": [
+      52,
+      54
+    ],
+    "originalHome": 12,
+    "nativeSpace": 13,
+    "pairReadbacks": 2,
+    "menuIssued": true,
+    "pickerIssued": true,
+    "originalSiblingTileSelection": {
+      "route": "systemMissionControlOriginalFullscreenTileAXPress",
+      "issued": true,
+      "axError": 0,
+      "nativeSpace": 13,
+      "arrived": true,
+      "readbacks": [
+        {
+          "current": 13,
+          "overviewClosed": true,
+          "sibling": 54,
+          "uptime": 278.4774456666667,
+          "verified": true,
+          "wholeVisibleFrame": true,
+          "windowFullscreen": true
+        },
+        {
+          "current": 13,
+          "overviewClosed": true,
+          "sibling": 54,
+          "uptime": 278.571040625,
+          "verified": true,
+          "wholeVisibleFrame": true,
+          "windowFullscreen": true
+        }
+      ],
+      "verifiedInputAfter": [
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "controllerArrivalReadbackCount": 2,
+    "recordedOwnerExits": [
+      {
+        "window": 52,
+        "acknowledged": true,
+        "twoOriginalHomeReadbacks": 2
+      },
+      {
+        "window": 54,
+        "acknowledged": true,
+        "twoOriginalHomeReadbacks": 2
+      }
+    ],
+    "openingAndClosing": {
+      "opening": [
+        {
+          "start": 264.4502507916667,
+          "end": 264.58039920833335,
+          "home": 12,
+          "inventory": [
+            1,
+            4,
+            5,
+            6,
+            7,
+            8,
+            10,
+            11,
+            12
+          ],
+          "windows": [
+            {
+              "number": 52,
+              "pid": 4484,
+              "birth": 1796289454026420,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                120,
+                386,
+                250,
+                202
+              ]
+            },
+            {
+              "number": 54,
+              "pid": 4484,
+              "birth": 1796289454026420,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                400,
+                386,
+                250,
+                202
+              ]
+            },
+            {
+              "number": 55,
+              "pid": 4489,
+              "birth": 1796289454930766,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                680,
+                386,
+                250,
+                202
+              ]
+            }
+          ]
+        },
+        {
+          "start": 264.69362370833335,
+          "end": 264.71295441666666,
+          "home": 12,
+          "inventory": [
+            1,
+            4,
+            5,
+            6,
+            7,
+            8,
+            10,
+            11,
+            12
+          ],
+          "windows": [
+            {
+              "number": 52,
+              "pid": 4484,
+              "birth": 1796289454026420,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                120,
+                386,
+                250,
+                202
+              ]
+            },
+            {
+              "number": 54,
+              "pid": 4484,
+              "birth": 1796289454026420,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                400,
+                386,
+                250,
+                202
+              ]
+            },
+            {
+              "number": 55,
+              "pid": 4489,
+              "birth": 1796289454930766,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                680,
+                386,
+                250,
+                202
+              ]
+            }
+          ]
+        }
+      ],
+      "closing": [
+        {
+          "start": 279.64479116666666,
+          "end": 279.64920233333333,
+          "home": 12,
+          "inventory": [
+            1,
+            4,
+            5,
+            6,
+            7,
+            8,
+            10,
+            11,
+            12
+          ],
+          "windows": [
+            {
+              "number": 52,
+              "pid": 4484,
+              "birth": 1796289454026420,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                120,
+                386,
+                250,
+                202
+              ]
+            },
+            {
+              "number": 54,
+              "pid": 4484,
+              "birth": 1796289454026420,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                400,
+                386,
+                250,
+                202
+              ]
+            },
+            {
+              "number": 55,
+              "pid": 4489,
+              "birth": 1796289454930766,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                680,
+                386,
+                250,
+                202
+              ]
+            }
+          ]
+        },
+        {
+          "start": 279.76192541666666,
+          "end": 279.7700545,
+          "home": 12,
+          "inventory": [
+            1,
+            4,
+            5,
+            6,
+            7,
+            8,
+            10,
+            11,
+            12
+          ],
+          "windows": [
+            {
+              "number": 52,
+              "pid": 4484,
+              "birth": 1796289454026420,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                120,
+                386,
+                250,
+                202
+              ]
+            },
+            {
+              "number": 54,
+              "pid": 4484,
+              "birth": 1796289454026420,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                400,
+                386,
+                250,
+                202
+              ]
+            },
+            {
+              "number": 55,
+              "pid": 4489,
+              "birth": 1796289454930766,
+              "space": 12,
+              "visible": true,
+              "originalAX": true,
+              "frame": [
+                680,
+                386,
+                250,
+                202
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "engineCreated": false,
+    "fixtureCleanup": [
+      {
+        "birth": 1796289454930766,
+        "command": "ownedWindowQuit",
+        "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-1/FixtureB",
+        "exit": 0,
+        "pid": 4489
+      },
+      {
+        "birth": 1796289454026420,
+        "command": "ownedWindowQuit",
+        "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-1/FixtureA",
+        "exit": 0,
+        "pid": 4484
+      }
+    ],
+    "ciWorkspaceCleanup": {
+      "cleanup": true,
+      "created": {
+        "id": 12,
+        "type": 0,
+        "uuid": "AE3FC3BA-2B5C-1C7D-D0DB-6918D2099AA0"
+      },
+      "current": 1,
+      "currentHasSystemUUID": false,
+      "directWindowOperations": 0,
+      "lastRecordedStep": "observed:missionControlStablyClosed",
+      "originalCurrent": 1,
+      "phase": "cleaned",
+      "physicalGestureClaimed": false,
+      "process": {
+        "exit": 0,
+        "log": "ci-workspace-cleanup.log",
+        "status": "PASS",
+        "stderr": "ci-workspace-cleanup.stderr.log"
+      },
+      "qualificationGranted": false,
+      "schema": 1,
+      "status": "READY",
+      "systemInputs": 11
+    }
+  }
+}

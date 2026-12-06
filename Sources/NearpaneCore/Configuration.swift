@@ -70,6 +70,9 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
                 metric == .panelWidth || metric == .panelHeight ? measure.validPanelExtent : measure.valid
             }
         }
+        guard workspaces.applicationLayouts?.keys.allSatisfy({ !$0.isEmpty && $0.count <= 255 }) != false else {
+            throw ConfigurationError.invalid
+        }
         guard workspaces.excludedApps.allSatisfy({ !$0.isEmpty && $0.count <= 255 }), displays.count <= 64, displays.allSatisfy({ key, value in
             !key.isEmpty && key.count <= 120 && (0...WorkbenchVisualPolicy.revision).contains(value.visualStyleRevision)
                 && value.glass.valid && value.retiredGlassOverrides?.valid != false

@@ -1,0 +1,85 @@
+[
+  {
+    "manifest": "native-split-series-47083748236/manifest.json",
+    "manifestSHA256": "5b15ed9bd804e019cf663e95f7d5751422e8b74d6c54f513f5f040c26b183617",
+    "retainedArchive": "raw-evidence.zip",
+    "archiveSHA256": "7e980149ddedbed0132adc4cc812f7ebb313fdc3c49791e792e51fda5fdda13d",
+    "originalMembersVerified": 119,
+    "githubVerified": [
+      {
+        "digest": "sha256:7e980149ddedbed0132adc4cc812f7ebb313fdc3c49791e792e51fda5fdda13d",
+        "id": 15707928126,
+        "name": "nearpane-native-split-control-95b43b1646ea5219f646796f1ed41d9bca09f466",
+        "size_in_bytes": 158544
+      }
+    ],
+    "run": 47083748236,
+    "independentSeries": "OBSERVED",
+    "R4Product": "NOT_RUN",
+    "cohorts": 3,
+    "pairs": 4
+  },
+  {
+    "manifest": "product-lifecycle-47108389875/manifest.json",
+    "manifestSHA256": "e1b3baf962c9217aada851e1863c5f8194a57266172ff5ea6698f729e4bccf7a",
+    "retainedArchive": "raw-evidence.zip",
+    "archiveSHA256": "80ef24ed2c4601b4572a67be6b9a1404fe6e763b526c097ff4adf1866d8bf4d5",
+    "originalMembersVerified": 116,
+    "githubVerified": [
+      {
+        "digest": "sha256:9e78761376f776b31cc295e33ca41104639f8674ab4546ee5d9590b5487a10aa",
+        "id": 15723525826,
+        "name": "nearpane-independent-stage-646e9114b230d7f98ae834d0cadeb1940baf88e9-product-lifecycle",
+        "size_in_bytes": 65882281
+      }
+    ],
+    "run": 47108389875,
+    "originalProduct": {
+      "nonce": "0c571670-ee14-4a89-b53f-7d37a63c65e8",
+      "reasonBeforeCleanup": "yellowRetirementOrRestoreUnconfirmed",
+      "statusBeforeCleanup": "FAIL",
+      "reason": "productionRestoreIncomplete",
+      "status": "UNKNOWN",
+      "cleanup": false,
+      "member": "independent-runtime/runtime/product/product-result.json"
+    }
+  },
+  {
+    "manifest": "automatic-r4-split-47108391074/manifest.json",
+    "manifestSHA256": "6e3c4d20353e3f6a831f477d16be500c06f50b01d350c4f85ea5d0a71f003841",
+    "retainedArchive": "raw-evidence.zip",
+    "archiveSHA256": "eb7124591c844ae7d7cc6f963dda1b722242a1defcb5d73e25b0dbfa0b2a9eda",
+    "originalMembersVerified": 56,
+    "githubVerified": [
+      {
+        "digest": "sha256:d65161a1ab9e06c937263e86f435eafa47612b87281b09aa4d07453fbbd76465",
+        "id": 15722606675,
+        "name": "nearpane-independent-stage-646e9114b230d7f98ae834d0cadeb1940baf88e9-full",
+        "size_in_bytes": 69527376
+      },
+      {
+        "digest": "sha256:ebe75e988443c079dceb073e7bdda0c4dc751f56ebcd761d2e7efbe4822e5fc5",
+        "id": 15719699601,
+        "name": "nearpane-independent-stage-646e9114b230d7f98ae834d0cadeb1940baf88e9-r4-fast",
+        "size_in_bytes": 35236484
+      }
+    ],
+    "run": 47108391074,
+    "originalProduct": {
+      "nonce": "04c5fa86-f257-4dfa-afd3-e28686ae7790",
+      "reasonBeforeCleanup": "nativeSplitPairOrOriginalReturnUnconfirmed",
+      "statusBeforeCleanup": "FAIL",
+      "reason": "productionRestoreIncomplete",
+      "status": "UNKNOWN",
+      "cleanup": false,
+      "member": "47108391074/full/independent-runtime/runtime/product/product-result.json"
+    }
+  },
+  {
+    "manifest": "engineering-release-4f15a61f/manifest.json",
+    "manifestSHA256": "80bbeb9f01e03a6857b2335a4b77a8a956361e93870fd1cf7c728f628fa681a6",
+    "retainedArchive": "raw-build-receipts.zip",
+    "archiveSHA256": "03ce0904ebe1d295c267386483a4bc7b5a3979fcfa380c97ef1cf8fb9a077468",
+    "originalMembersVerified": 13
+  }
+]

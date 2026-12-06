@@ -95,6 +95,14 @@ public final class TrayModule: HostModule {
         browsingWarehouse = !captureSessionActive && browsing
     }
 
+    public var sidebarHasContent: Bool {
+        active && (!visibleIDs.isEmpty || (browsingWarehouse && !warehouseRows.isEmpty))
+    }
+    public var sidebarInUse: Bool {
+        active && (connecting || expanded || browsingWarehouse || captureSessionActive
+            || pointer.isHolding || pressTask != nil || !resolvingPresses.isEmpty || !swallowing.isEmpty)
+    }
+
     func retainAfterFailedAttachment(_ id: UUID) {
         let eligible = Set(warehouseRows.filter { displayPreferences.isCurrent($0, at: visibilityNow()) }.map(\.id))
         sequence.retainAfterFailure(id, chronology: warehouseRows.reversed().map(\.id), eligible: eligible)
@@ -102,7 +110,7 @@ public final class TrayModule: HostModule {
 
     public var savedFilesDirectory: URL? { fileStore?.root }
 
-    func importFiles(_ urls: [URL]) async {
+    package func importFiles(_ urls: [URL]) async {
         guard active, let fileStore else { return }
         let generation = fileGeneration
         fileImports += 1
@@ -493,7 +501,8 @@ public final class TrayModule: HostModule {
                 cancelArrival(); arrival = evidence
             }
             value.exposureChanged = { [weak self] hidden in
-                guard let self, self.epoch == entry else { return }; self.exposureChanged?(hidden)
+                guard let self, self.epoch == entry else { return }
+                self.exposureChanged?(hidden)
             }
             value.captureSessionChanged = { [weak self] selection, sessionActive in
                 guard let self, epoch == entry else { return }

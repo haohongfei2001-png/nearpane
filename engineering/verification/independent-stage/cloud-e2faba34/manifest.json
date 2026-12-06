@@ -1,0 +1,1026 @@
+{
+  "schema": 1,
+  "revision": "e2faba34f41b2968602ae622706f3ea4f570121c",
+  "run": 46279858415,
+  "attempt": 1,
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46279858415",
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "artifacts": {
+    "fast": {
+      "id": 15317613039,
+      "bytes": 27350591,
+      "sha256": "99992be913a695416af493d449fe3a019d35e5a1f28598a433f6b2884374f043",
+      "officialDigestMatches": true,
+      "zipCRCValid": true,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15317613039"
+    },
+    "full": {
+      "id": 15317822419,
+      "bytes": 55053603,
+      "sha256": "86aac5e06b66a60ebf72d1658a58e29530088d25d859d60738b5f933d3dfb758",
+      "officialDigestMatches": true,
+      "zipCRCValid": true,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15317822419"
+    },
+    "comparison": {
+      "id": 15318541811,
+      "bytes": 1732738,
+      "sha256": "e0ebeaa280cf7a95f2aa04aab9a5707845dacc875f922372b265907bae82f6c7",
+      "officialDigestMatches": true,
+      "zipCRCValid": true,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15318541811"
+    }
+  },
+  "files": [
+    {
+      "file": "fast-product-result.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product/product-result.json",
+      "rawBytes": 52664,
+      "rawSHA256": "7a891c989a36614b53d14c8ee3a67e9eddfb35ac7427561775a391645fd08075",
+      "storedBytes": 5495,
+      "storedSHA256": "3669fe90e07094ca2439ec4d6d6dc1efaff7c309465d0d9cd9ab9e0e31dafa23"
+    },
+    {
+      "file": "fast-runtime-summary.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/summary.json",
+      "rawBytes": 61731,
+      "rawSHA256": "34cc0e28289b1980c65a9457209478dac8a3c7d024be40c89524c283f878c553",
+      "storedBytes": 7486,
+      "storedSHA256": "cc15266afc31d640734d6501cf45b05a9c3a5445b57394e437969105c6b5352c"
+    },
+    {
+      "file": "fast-config.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/config.json",
+      "rawBytes": 1926,
+      "rawSHA256": "e80610a02be22b4861015941897a8f27c3c221c287bc7da8190db063c38d39cc",
+      "storedBytes": 468,
+      "storedSHA256": "358d0b92d2d3f6f6d4db2ca7b89b6f046abb5cd191f30eb36689a5ec754acc50"
+    },
+    {
+      "file": "fast-ci-workspace-prepare-receipt.json",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/ci-workspace-prepare-receipt.json",
+      "rawBytes": 591,
+      "rawSHA256": "21a3e3b6c311b0b56d481ccb43c598d05f9b4f1efd4fe679c0c188aaaaeb8552",
+      "storedBytes": 591,
+      "storedSHA256": "21a3e3b6c311b0b56d481ccb43c598d05f9b4f1efd4fe679c0c188aaaaeb8552"
+    },
+    {
+      "file": "fast-ci-workspace-cleanup-receipt.json",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "rawBytes": 579,
+      "rawSHA256": "238cc3df9f23bcbe50f52a5c8824186906519879677723df11a9082582a709ef",
+      "storedBytes": 579,
+      "storedSHA256": "238cc3df9f23bcbe50f52a5c8824186906519879677723df11a9082582a709ef"
+    },
+    {
+      "file": "fast-fixture-cleanup.json",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/fixture-cleanup.json",
+      "rawBytes": 117,
+      "rawSHA256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+      "storedBytes": 117,
+      "storedSHA256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "file": "fast-stage-visibility.json",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/stage-visibility-v1.json",
+      "rawBytes": 24,
+      "rawSHA256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf",
+      "storedBytes": 24,
+      "storedSHA256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf"
+    },
+    {
+      "file": "fast-donor-Info.plist",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Info.plist",
+      "rawBytes": 2299,
+      "rawSHA256": "7154d4a8d30442218415d27f794d460a84955c9a65b7a895b349abd50f9a1d73",
+      "storedBytes": 2299,
+      "storedSHA256": "7154d4a8d30442218415d27f794d460a84955c9a65b7a895b349abd50f9a1d73"
+    },
+    {
+      "file": "fast-run-context.json",
+      "kind": "derived",
+      "basis": "Original artifact paths and source line numbers listed in this package; full archives remain authoritative.",
+      "rawBytes": 493,
+      "rawSHA256": "26b2eab27e9cef36e63532466c48cba91e34ff52858da57972fde0d5b631d1d8",
+      "storedBytes": 493,
+      "storedSHA256": "26b2eab27e9cef36e63532466c48cba91e34ff52858da57972fde0d5b631d1d8"
+    },
+    {
+      "file": "full-product-result.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/product/product-result.json",
+      "rawBytes": 24888,
+      "rawSHA256": "c222cd39d800928c635db85c67212f981e355802957a6a5694de171e363b3c8a",
+      "storedBytes": 3713,
+      "storedSHA256": "e896d74733b285981f65146113bf67e4e0eaedb33d125811910505cf87bcc386"
+    },
+    {
+      "file": "full-runtime-summary.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/summary.json",
+      "rawBytes": 33062,
+      "rawSHA256": "1596d8caa61b4e43c03a2f1c6a0d51e8be0012d3beb2e9466b7b773ae771d73d",
+      "storedBytes": 5546,
+      "storedSHA256": "0fd1d787ea339c560147349930e3a608eb532b93edf3a5f80ea3564022fc4a13"
+    },
+    {
+      "file": "full-config.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/config.json",
+      "rawBytes": 1926,
+      "rawSHA256": "ae930997019cce676a6d10f881a06d8eca0e9be856a890ff657de4353362eba5",
+      "storedBytes": 466,
+      "storedSHA256": "b2d6610c167612b76f080d40f894c4f124a9cf9c6ef0bbf257d5c8f3c4ed976f"
+    },
+    {
+      "file": "full-ci-workspace-prepare-receipt.json",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/ci-workspace-prepare-receipt.json",
+      "rawBytes": 591,
+      "rawSHA256": "8033a96850b02487cbb5c42e5a3c8f8ba585393d122b6ccb503fcd923ea4a188",
+      "storedBytes": 591,
+      "storedSHA256": "8033a96850b02487cbb5c42e5a3c8f8ba585393d122b6ccb503fcd923ea4a188"
+    },
+    {
+      "file": "full-ci-workspace-cleanup-receipt.json",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "rawBytes": 579,
+      "rawSHA256": "8694e5cc3f3ce713f0d500ce7c1bbc75fa5ae64a2685372568c14202600028bf",
+      "storedBytes": 579,
+      "storedSHA256": "8694e5cc3f3ce713f0d500ce7c1bbc75fa5ae64a2685372568c14202600028bf"
+    },
+    {
+      "file": "full-fixture-cleanup.json",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/fixture-cleanup.json",
+      "rawBytes": 117,
+      "rawSHA256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+      "storedBytes": 117,
+      "storedSHA256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "file": "full-stage-visibility.json",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/stage-visibility-v1.json",
+      "rawBytes": 24,
+      "rawSHA256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf",
+      "storedBytes": 24,
+      "storedSHA256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf"
+    },
+    {
+      "file": "full-donor-Info.plist",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Info.plist",
+      "rawBytes": 3497,
+      "rawSHA256": "3c76fa2a8024c9b809ed3ab05ae36c5e33d6e214d9aaacf9a8a5321662334317",
+      "storedBytes": 3497,
+      "storedSHA256": "3c76fa2a8024c9b809ed3ab05ae36c5e33d6e214d9aaacf9a8a5321662334317"
+    },
+    {
+      "file": "full-run-context.json",
+      "kind": "derived",
+      "basis": "Original artifact paths and source line numbers listed in this package; full archives remain authoritative.",
+      "rawBytes": 478,
+      "rawSHA256": "879671323e46bdab34302e36fdc2a4e38a18653a9e78d3385523cc26f53e34c4",
+      "storedBytes": 478,
+      "storedSHA256": "879671323e46bdab34302e36fdc2a4e38a18653a9e78d3385523cc26f53e34c4"
+    },
+    {
+      "file": "full-product-host-excerpt.log.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/product.stderr.log",
+      "sourceFullBytes": 547792,
+      "sourceFullSHA256": "0dc0571b04298f1f3bdcb796d6ee2976816e9e8da9fed43183f4e1278e497239",
+      "sourceLineRanges": [
+        [
+          239,
+          239
+        ],
+        [
+          490,
+          580
+        ],
+        [
+          627,
+          640
+        ],
+        [
+          995,
+          1030
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 60377,
+      "rawSHA256": "2361b8f46afe0cd7b23a1b84a5259ee5ebe68ff3bde9af6728b8c77deebd8b14",
+      "storedBytes": 10563,
+      "storedSHA256": "4318760f67edbeb2c4db88669bfda38323d91a811235613e188b517cff0be0af"
+    },
+    {
+      "file": "full-FixtureA.stderr.log.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/FixtureA/stderr.log",
+      "rawBytes": 7970,
+      "rawSHA256": "13f633df3ba175ed8c8f4869c939b1c73005d9085ab3fcb298fe2f74fa745b2d",
+      "storedBytes": 630,
+      "storedSHA256": "8c37fe609c6cb86e84be9c77acdf8854d2efcbb03a102d960d2dd08fb82ca31e"
+    },
+    {
+      "file": "full-source-summary.json",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-source/summary.json",
+      "rawBytes": 2754,
+      "rawSHA256": "796928df6f260a95f41fdd5e0683e352450a4dd347c0cbf6115c5784b9d6d116",
+      "storedBytes": 2754,
+      "storedSHA256": "796928df6f260a95f41fdd5e0683e352450a4dd347c0cbf6115c5784b9d6d116"
+    },
+    {
+      "file": "full-swift.xml.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-source/source/swift.xml",
+      "rawBytes": 66135,
+      "rawSHA256": "b8e1a97d92242a49f315cf88559847cdce2e9039cbcd9ac263e02643d8c60bd4",
+      "storedBytes": 14882,
+      "storedSHA256": "38646dd9c53176a3047cbc65ac94c33396a68164d17c6a3d1865b936b9143cd8"
+    },
+    {
+      "file": "full-swift-failure-excerpt.log.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-source/source/swift.log",
+      "sourceFullBytes": 152354,
+      "sourceFullSHA256": "dbb80ebbc36fc653feb5dfb66dce1b52897008449daeb75bd7045b71fc3e8f5b",
+      "sourceLineRanges": [
+        [
+          1063,
+          1085
+        ],
+        [
+          1371,
+          1379
+        ],
+        [
+          1419,
+          1423
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 4019,
+      "rawSHA256": "9280cdeacd22345ec3677d7933d46b84b47e8b9a6160d37b679007dfb5623e8f",
+      "storedBytes": 1472,
+      "storedSHA256": "1a43fcc03cad423a40dfc3df06696de96d787948332bf7db4075d3a7dce5e712"
+    },
+    {
+      "file": "full-candidate.json",
+      "kind": "original",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "Nearpane-independent-candidate.json",
+      "rawBytes": 187,
+      "rawSHA256": "3f4f1d4813a45e1cad4c72492918e3eda326b47aab3eac6b0b9b8efa59b9bbfd",
+      "storedBytes": 187,
+      "storedSHA256": "3f4f1d4813a45e1cad4c72492918e3eda326b47aab3eac6b0b9b8efa59b9bbfd"
+    },
+    {
+      "file": "fast-maximum-click-host-excerpt.log.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product.stderr.log",
+      "sourceFullBytes": 3005712,
+      "sourceFullSHA256": "d8d0e3aed52cc412b8529c3fa68fa52180e560e00c2b469371ee243020f45360",
+      "sourceLineRanges": [
+        [
+          548,
+          963
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 260133,
+      "rawSHA256": "961f91030a9494a2323438dadce4c248ae68055a82c0092fa5945dab75fbf5ce",
+      "storedBytes": 44164,
+      "storedSHA256": "5a4154a36ad8728bf8f26ff8054138a5b0fe6ee16294a72e399c4470fae3f980"
+    },
+    {
+      "file": "fast-combined-stack-host-excerpt.log.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product.stderr.log",
+      "sourceFullBytes": 3005712,
+      "sourceFullSHA256": "d8d0e3aed52cc412b8529c3fa68fa52180e560e00c2b469371ee243020f45360",
+      "sourceLineRanges": [
+        [
+          4253,
+          4253
+        ],
+        [
+          4317,
+          4317
+        ],
+        [
+          4371,
+          4371
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 1504,
+      "rawSHA256": "b0e3be34e9cba1c1cb20efb56fd9ddba3dd4afc9c0bae3194e2834d23b66fb1d",
+      "storedBytes": 634,
+      "storedSHA256": "0fab9edf027d0730c3e4dc1d091e01d3f944cee65218ea5fc1d5bc245280b86e"
+    },
+    {
+      "file": "fast-host-checkpoints.log.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product.stderr.log",
+      "sourceFullBytes": 3005712,
+      "sourceFullSHA256": "d8d0e3aed52cc412b8529c3fa68fa52180e560e00c2b469371ee243020f45360",
+      "sourceLineRanges": [
+        [
+          64,
+          66
+        ],
+        [
+          68,
+          68
+        ],
+        [
+          78,
+          78
+        ],
+        [
+          250,
+          250
+        ],
+        [
+          496,
+          496
+        ],
+        [
+          498,
+          498
+        ],
+        [
+          548,
+          549
+        ],
+        [
+          553,
+          553
+        ],
+        [
+          556,
+          556
+        ],
+        [
+          588,
+          588
+        ],
+        [
+          762,
+          762
+        ],
+        [
+          904,
+          905
+        ],
+        [
+          960,
+          962
+        ],
+        [
+          966,
+          966
+        ],
+        [
+          986,
+          986
+        ],
+        [
+          1133,
+          1133
+        ],
+        [
+          1290,
+          1291
+        ],
+        [
+          1352,
+          1354
+        ],
+        [
+          1358,
+          1358
+        ],
+        [
+          1378,
+          1378
+        ],
+        [
+          1527,
+          1527
+        ],
+        [
+          1649,
+          1650
+        ],
+        [
+          1707,
+          1709
+        ],
+        [
+          1713,
+          1713
+        ],
+        [
+          1733,
+          1733
+        ],
+        [
+          1883,
+          1883
+        ],
+        [
+          2042,
+          2043
+        ],
+        [
+          2100,
+          2102
+        ],
+        [
+          2106,
+          2106
+        ],
+        [
+          2126,
+          2126
+        ],
+        [
+          2273,
+          2273
+        ],
+        [
+          2415,
+          2416
+        ],
+        [
+          2470,
+          2472
+        ],
+        [
+          2476,
+          2476
+        ],
+        [
+          2499,
+          2499
+        ],
+        [
+          2647,
+          2647
+        ],
+        [
+          2782,
+          2783
+        ],
+        [
+          2844,
+          2846
+        ],
+        [
+          2850,
+          2850
+        ],
+        [
+          2873,
+          2873
+        ],
+        [
+          3017,
+          3017
+        ],
+        [
+          3153,
+          3154
+        ],
+        [
+          3215,
+          3217
+        ],
+        [
+          3221,
+          3221
+        ],
+        [
+          3241,
+          3241
+        ],
+        [
+          3388,
+          3388
+        ],
+        [
+          3527,
+          3528
+        ],
+        [
+          3585,
+          3587
+        ],
+        [
+          3591,
+          3591
+        ],
+        [
+          3614,
+          3614
+        ],
+        [
+          3760,
+          3760
+        ],
+        [
+          3938,
+          3938
+        ],
+        [
+          3942,
+          3943
+        ],
+        [
+          3945,
+          3945
+        ],
+        [
+          3947,
+          3947
+        ],
+        [
+          4253,
+          4253
+        ],
+        [
+          4317,
+          4317
+        ],
+        [
+          4371,
+          4371
+        ],
+        [
+          4483,
+          4483
+        ],
+        [
+          4581,
+          4581
+        ],
+        [
+          4734,
+          4736
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 20833,
+      "rawSHA256": "bf027fc318978b8672c1fb532008c0eee416aff0373f8fc130f300b1637016f1",
+      "storedBytes": 2965,
+      "storedSHA256": "0f7d9549918b54c1dd8418c440fbe3782fc47a5c50b262c06c89c8ac12cc7afa"
+    },
+    {
+      "file": "fast-worker-move-confirmations.jsonl.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-1f601da5-27b6-46e3-b37d-26eb5defe514.jsonl",
+      "sourceFullBytes": 1041538,
+      "sourceFullSHA256": "44f8191ee70c175789d1960f7a98215f2c606fe24ee1daba05f8af8f7c4bf254",
+      "sourceLineRanges": [
+        [
+          136,
+          136
+        ],
+        [
+          218,
+          218
+        ],
+        [
+          385,
+          385
+        ],
+        [
+          459,
+          459
+        ],
+        [
+          741,
+          741
+        ],
+        [
+          846,
+          846
+        ],
+        [
+          998,
+          998
+        ],
+        [
+          1103,
+          1103
+        ],
+        [
+          1265,
+          1265
+        ],
+        [
+          1370,
+          1370
+        ],
+        [
+          1532,
+          1532
+        ],
+        [
+          1637,
+          1637
+        ],
+        [
+          1789,
+          1789
+        ],
+        [
+          1894,
+          1894
+        ],
+        [
+          2056,
+          2056
+        ],
+        [
+          2161,
+          2161
+        ],
+        [
+          2313,
+          2313
+        ],
+        [
+          2408,
+          2408
+        ],
+        [
+          2570,
+          2570
+        ],
+        [
+          2665,
+          2665
+        ],
+        [
+          2827,
+          2827
+        ],
+        [
+          2922,
+          2922
+        ],
+        [
+          3007,
+          3007
+        ],
+        [
+          3036,
+          3036
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 6427,
+      "rawSHA256": "fcb9cbcd8b5bc1ceb85210cfe8c961a79adc1d86849896089ed3e3d9b314c6b0",
+      "storedBytes": 545,
+      "storedSHA256": "9ee922d1d35cc4cb93ddc737fb91a438c2136878f1ee12f6c86616378cd634a3"
+    },
+    {
+      "file": "fast-maximum-click-worker-excerpt.jsonl.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-1f601da5-27b6-46e3-b37d-26eb5defe514.jsonl",
+      "sourceFullBytes": 1041538,
+      "sourceFullSHA256": "44f8191ee70c175789d1960f7a98215f2c606fe24ee1daba05f8af8f7c4bf254",
+      "sourceLineRanges": [
+        [
+          533,
+          893
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 125424,
+      "rawSHA256": "effa0dc1356074b32ab0b8abb5f54d648c389560b336db51f3a549c804c82778",
+      "storedBytes": 10828,
+      "storedSHA256": "cdef3caff12bf404707d802c051fd04a7835691c917f319dffcda882daaf75e1"
+    },
+    {
+      "file": "full-first-worker-fault-excerpt.jsonl.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-edffa981-75c9-47b5-b31a-40cf25200752.jsonl",
+      "sourceFullBytes": 186758,
+      "sourceFullSHA256": "2e61dff7dbd2f711183a3992f7108015fb52b9a5461b43931d047cf69a3b7ce8",
+      "sourceLineRanges": [
+        [
+          546,
+          573
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 8526,
+      "rawSHA256": "f5a55ad85f2587c8967d975102e8298a702a39618d805fd643554158949a0cf3",
+      "storedBytes": 1559,
+      "storedSHA256": "ef29c0d435e1801d4fdeeb1e8fe1d8da3aa9f201b5a756119012b4abf5c6d4d6"
+    },
+    {
+      "file": "full-restart-worker-fault-excerpt.jsonl.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15317822419,
+      "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-f86fc557-b527-41e7-9b14-c06e26eec473.jsonl",
+      "sourceFullBytes": 166905,
+      "sourceFullSHA256": "f42429e6f942fd063635ec09ffce38ffe29d936b6b1c8388f6aa179c798d6fe2",
+      "sourceLineRanges": [
+        [
+          454,
+          482
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 8864,
+      "rawSHA256": "0a5e71fb74182c887a5e66074001b1c3ee2db356981c6636ff47f57b0bd7335e",
+      "storedBytes": 1547,
+      "storedSHA256": "8c380d81593747c43e8cd1a57a3f39078022dd8e85393bf019f025fffd0decdf"
+    },
+    {
+      "file": "fast-external-press-00.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product/r4-press-301f9120-34d6-4520-8442-390b02f8ba6c.result.json",
+      "rawBytes": 3875,
+      "rawSHA256": "5b8bc51f8f60df507ba3236d83668e28dbec3d7a98ca1697dfe100f1591a8adf",
+      "storedBytes": 950,
+      "storedSHA256": "bbba884b8a128dac5a1f8c4cb26aaddd90f25f951c6f5c6de336ab623288dc12"
+    },
+    {
+      "file": "fast-external-press-01.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product/r4-press-5efdb53e-bdb7-4440-8f14-54d9d5543649.result.json",
+      "rawBytes": 3968,
+      "rawSHA256": "02cc5fbb2062f0a5c46a32cac87ea5284f70892a5c8ffdef92a83ec101687378",
+      "storedBytes": 1011,
+      "storedSHA256": "cb076038f494fad56a0fc94b3e17bcdf0341ecb2494544f0e3d5f047b3ca1b5d"
+    },
+    {
+      "file": "fast-external-press-09.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15317613039,
+      "sourceArtifactPath": "independent-runtime/runtime/product/r4-press-e4324ede-c539-4880-9a5d-798cb229c579.result.json",
+      "rawBytes": 3969,
+      "rawSHA256": "48dc49d36402c06f63b6087f8ad2018dabeb8cff8e24f03cee5d41425eb47d3e",
+      "storedBytes": 1016,
+      "storedSHA256": "1e2ca5594b66fbd41686fae997920ceaf20f6ef6216c119f1fa31edbe176078f"
+    },
+    {
+      "file": "fast-input-analysis.json.gz",
+      "kind": "derived",
+      "basis": "Original artifact paths and source line numbers listed in this package; full archives remain authoritative.",
+      "rawBytes": 109194,
+      "rawSHA256": "3f8750bd7cf8a9808a7a2104f11ab4941e8e9422d67a2208aa3fba621d4ab8cd",
+      "storedBytes": 15135,
+      "storedSHA256": "8cb8d14971c1e19ddb6b8d59e20a4523933a2b5361de3d8475939a8cc6f49602"
+    },
+    {
+      "file": "fast-input-latencies.csv",
+      "kind": "derived",
+      "basis": "fast-input-analysis.json.gz; original receipts/Host log.",
+      "rawBytes": 1060,
+      "rawSHA256": "5294a6e10773407626989cb2d65b973001fb3de3c89e63b650eaeb0b42bc0f2b",
+      "storedBytes": 1060,
+      "storedSHA256": "5294a6e10773407626989cb2d65b973001fb3de3c89e63b650eaeb0b42bc0f2b"
+    },
+    {
+      "file": "full-analysis.json.gz",
+      "kind": "derived",
+      "basis": "Original artifact paths and source line numbers listed in this package; full archives remain authoritative.",
+      "rawBytes": 11716,
+      "rawSHA256": "998e2356d199090a8dd796f265766ad74cbcdca5aa199d4774c364b8693f0f5d",
+      "storedBytes": 2986,
+      "storedSHA256": "453cff7736b55bdeabe0a43d06a440b6cfa5ccaed0ed95a3f29092383d2e4a9a"
+    },
+    {
+      "file": "raw-receipt-validation.json",
+      "kind": "derived",
+      "basis": "Original artifact paths and source line numbers listed in this package; full archives remain authoritative.",
+      "rawBytes": 3503,
+      "rawSHA256": "89d5b9675bb8316bdfd02d56d77e07736adb5e55d5fc86fe4da77e96364fa845",
+      "storedBytes": 3503,
+      "storedSHA256": "89d5b9675bb8316bdfd02d56d77e07736adb5e55d5fc86fe4da77e96364fa845"
+    },
+    {
+      "file": "comparison-original.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15318541811,
+      "sourceArtifactPath": "independent-comparison/comparison.json",
+      "rawBytes": 15513,
+      "rawSHA256": "79f2ee052d94cc1376c7bd2ba12065cdea67386413060357d2fff358e2d61020",
+      "storedBytes": 3030,
+      "storedSHA256": "b8d545f87c5f08b7997dad94475fb0f205dab3e265ab14b8f09575bc8d9a084a"
+    },
+    {
+      "file": "01-A-bfbef910-runtime-summary.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15318541811,
+      "sourceArtifactPath": "independent-comparison/01-A-bfbef910/summary.json",
+      "rawBytes": 61975,
+      "rawSHA256": "7b56c4285e0232a118efe72b7bbac2f1e4d22d35e6fa45dbbf66c97f6d2648e5",
+      "storedBytes": 7511,
+      "storedSHA256": "a248c91005f3e333644cc1ca3aa658e4b97da607222f156f3e41838c72261cf5"
+    },
+    {
+      "file": "01-A-bfbef910-stack-rejection.jsonl.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15318541811,
+      "sourceArtifactPath": "independent-comparison/01-A-bfbef910/product.stderr.log",
+      "sourceFullBytes": 2513808,
+      "sourceFullSHA256": "4de07e57eb3079e480b60b153719ab19d89f3f9bd8fa8225047873136df536b5",
+      "sourceLineRanges": [
+        [
+          4101,
+          4101
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 948,
+      "rawSHA256": "e284a53c689eb69f7f459a9311326034e21fa3eb8c83512d9d904905599c46b2",
+      "storedBytes": 472,
+      "storedSHA256": "bfb76d846a3e408a6e78edec15a8dabebb5de3edc91146acf75a4f1b91a9528e"
+    },
+    {
+      "file": "02-B-e2faba34-runtime-summary.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15318541811,
+      "sourceArtifactPath": "independent-comparison/02-B-e2faba34/summary.json",
+      "rawBytes": 62065,
+      "rawSHA256": "7ce234b82bec14fa58ab3d261a412a39e88d2dcb842f297d0a2863293845e79f",
+      "storedBytes": 7531,
+      "storedSHA256": "f205333d6955f141b89e3503afecc397279cfcbf3e7a46a5e3c08a785a636f50"
+    },
+    {
+      "file": "02-B-e2faba34-stack-rejection.jsonl.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15318541811,
+      "sourceArtifactPath": "independent-comparison/02-B-e2faba34/product.stderr.log",
+      "sourceFullBytes": 3028636,
+      "sourceFullSHA256": "123e024e5de1f1697574567d78f9f8e3a8868d326a82c1d2e309da2e21adc4f4",
+      "sourceLineRanges": [
+        [
+          4667,
+          4667
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 954,
+      "rawSHA256": "b4241fa1d3eca456cd8d1d51349a71718951de60351a92338b5fe580a54c2e49",
+      "storedBytes": 474,
+      "storedSHA256": "3fbe31a1212bd729cd8e5de04728c850720b3a7f53ab589da97552384671e138"
+    },
+    {
+      "file": "03-B-e2faba34-runtime-summary.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15318541811,
+      "sourceArtifactPath": "independent-comparison/03-B-e2faba34/summary.json",
+      "rawBytes": 29906,
+      "rawSHA256": "77311c61ea85d11cd898d227155fbb51a41b07e8f4f390735a5626926c997d55",
+      "storedBytes": 5278,
+      "storedSHA256": "cd68cc27055b951a20643ffc37f5760de3b5169a08ddcff615fd96e36ed1a551"
+    },
+    {
+      "file": "03-B-physical-deadline-host-excerpt.log.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15318541811,
+      "sourceArtifactPath": "independent-comparison/03-B-e2faba34/product.stderr.log",
+      "sourceFullBytes": 232826,
+      "sourceFullSHA256": "51d4b275204aec7544fca633f6ebda8916482be86fc28abce764b38b47aab419",
+      "sourceLineRanges": [
+        [
+          128,
+          128
+        ],
+        [
+          132,
+          132
+        ],
+        [
+          179,
+          179
+        ],
+        [
+          237,
+          237
+        ],
+        [
+          425,
+          425
+        ],
+        [
+          445,
+          466
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 11686,
+      "rawSHA256": "146101dede204a87f93b604c9564c43b8a7b7cd71d3b7e8c6c47268b6f75a622",
+      "storedBytes": 3450,
+      "storedSHA256": "be634c3c84f565f34c1789a161ecf7e8e24150224868e1f1a974a7c51ecc6c48"
+    },
+    {
+      "file": "04-A-bfbef910-runtime-summary.json.gz",
+      "kind": "original",
+      "sourceArtifactID": 15318541811,
+      "sourceArtifactPath": "independent-comparison/04-A-bfbef910/summary.json",
+      "rawBytes": 62234,
+      "rawSHA256": "c092f5d0df754b5f2f6d7bbe894426fdfb72e9b9656dd71d90fb132fbfdeac3f",
+      "storedBytes": 7499,
+      "storedSHA256": "daae3c881197631a4b9c56e5d3916b20098bfeced2c51d498ef3d1844dcf2b07"
+    },
+    {
+      "file": "04-A-bfbef910-stack-rejection.jsonl.gz",
+      "kind": "original-line-excerpt",
+      "sourceArtifactID": 15318541811,
+      "sourceArtifactPath": "independent-comparison/04-A-bfbef910/product.stderr.log",
+      "sourceFullBytes": 2451192,
+      "sourceFullSHA256": "7203006e28e054bfc2a14f2d7beb6b53b6c22ba0d8f346f08ed4bc828c5aeb51",
+      "sourceLineRanges": [
+        [
+          4072,
+          4072
+        ]
+      ],
+      "extraction": "Concatenated original line ranges, preserving original bytes within each range. See ranges for gaps; this is not a full log.",
+      "rawBytes": 954,
+      "rawSHA256": "97dbedf05021959fcda10ab2ccd704003da2c56dfe8e6f68d3d2311052a5da4f",
+      "storedBytes": 471,
+      "storedSHA256": "ee5d7630908b0973e9cf1846beb5e8158d032f74bed1e9d13c654013563b2e07"
+    },
+    {
+      "file": "comparison-analysis.json",
+      "kind": "derived",
+      "basis": "Original artifact paths and source line numbers listed in this package; full archives remain authoritative.",
+      "rawBytes": 4646,
+      "rawSHA256": "abf497f792739047ea7ca3b06a6cb1977dd0cc0ea7c84c1a5005a1e7296094f4",
+      "storedBytes": 4646,
+      "storedSHA256": "abf497f792739047ea7ca3b06a6cb1977dd0cc0ea7c84c1a5005a1e7296094f4"
+    },
+    {
+      "file": "official-artifact-metadata.json",
+      "kind": "official-tool-output",
+      "tool": "github.fetch_workflow_run_artifacts",
+      "run": 46279858415,
+      "rawBytes": 4531,
+      "rawSHA256": "f85235a97bd29a116b3eb048f2cf0f0cd8faf7e7a1271ad6f38241ce07b0608d",
+      "storedBytes": 4531,
+      "storedSHA256": "f85235a97bd29a116b3eb048f2cf0f0cd8faf7e7a1271ad6f38241ce07b0608d"
+    },
+    {
+      "file": "README.md",
+      "kind": "derived",
+      "basis": "Original FAST/FULL/comparison receipts and exact logged timings in this package. Code-path mapping refers to e2faba34. No qualification or speedup inferred.",
+      "rawBytes": 11124,
+      "rawSHA256": "38cc24dc22ac8dea23f9e1a249adcae92e544ab15a6cc4ddcb92796bb9593589",
+      "storedBytes": 11124,
+      "storedSHA256": "38cc24dc22ac8dea23f9e1a249adcae92e544ab15a6cc4ddcb92796bb9593589"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "source": "be4454f8b95bda79964a84f3440c9ddfa4753a26",
+  "platform": {
+    "hardware": "Mac17,3",
+    "build": "26A428",
+    "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0"
+  },
+  "originalHostUnderTest": {
+    "app": "NearpaneIndependentStage.app",
+    "identifier": "com.holdsnow.nearpane.independent-stage-candidate",
+    "version": "0.0.1",
+    "build": "105",
+    "pid": 34583,
+    "birth": 1796375424401667,
+    "executableSHA256": "ac2e781414c0e8ced73df68ebe89b0b04e869c4e8d7b2c3e97c1fd5a0fa44cf9",
+    "productResultSHA256": "e17c4347d72e92efdbc20b1ca0c5ecbde3ab69605cae1a5c7618f6b4ac444b67",
+    "buildReceipt": {
+      "schema": 1,
+      "revision": "7b12a9d5e3e296ddf78005f11a654afdf403331e",
+      "sourceChecks": "NOT_RUN",
+      "fullBuild": "PASS",
+      "bundleSignature": "PASS",
+      "qualificationGranted": false
+    }
+  },
+  "targetedRegression": {
+    "runID": "r4-final-20261130",
+    "entry": "scripts/test.sh",
+    "foundationOnly": false,
+    "passed": 7,
+    "suites": 2,
+    "events": [
+      "✔ Test originalFullHeightPaneIsDistinctFromTheTargetAndOrdinaryPanel() passed after 0.001 seconds.",
+      "✔ Test aMissingOrOneSidedReadCannotDismissTheOriginalPicker() passed after 0.001 seconds.",
+      "✔ Test originalSourceMustBeInTheNewNativeSpaceAndItsPrivateCompanion() passed after 0.001 seconds.",
+      "✔ Test newPickerSpaceIsScopedToTheOriginalDisplayAndHome() passed after 0.003 seconds.",
+      "✔ Test confirmedPickerWithdrawsTheOrdinarySurfaceUntilItCloses() passed after 0.002 seconds.",
+      "✔ Test splitVisitRequiresTheOriginalInputAndExactNativeTileReceipt() passed after 0.003 seconds.",
+      "✔ Test unpairedNativeHalfCancelsItsOriginalChooserAndCannotReceiveAnOrdinaryToggle() passed after 0.003 seconds.",
+      "✔ Suite IndependentStageConfigurationTests passed after 0.003 seconds.",
+      "✔ Suite NativeSplitPickerPresentationTests passed after 0.003 seconds.",
+      "✔ Test run with 7 tests in 2 suites passed after 0.003 seconds."
+    ],
+    "fullLogSHA256": "0e2fccb9feafa2a0d906ac0904ef3db3b9549f3c566170185f0f8e52f8c7aa96"
+  },
+  "releaseHost": {
+    "entry": "swift build --build-system native -c release --product NearpaneHost",
+    "runID": "r4-final-20261130",
+    "stdout": [
+      "Build of product 'NearpaneHost' complete! (125.98s)"
+    ],
+    "binarySHA256": "7214d2677a38f39997b74b72b735d166005b683c4e565fe8ff2fe04927d4cb7a",
+    "file": "Mach-O 64-bit executable arm64",
+    "signature": "adhoc",
+    "CDHash": "c7b53783cf25eacceb537b0f72be9cfba80b9be5",
+    "codesignVerifyStrictExit": 0,
+    "fullLogSHA256": "ec38de2c5ba3c75fbf0ffc63ea7eb5ca24bb51528422be47243a9a04254455ae"
+  },
+  "correctedNativeSplitHost": "NOT_RUN",
+  "developerIDNotarizationInstallUpgrade": "NOT_RUN",
+  "releaseDecision": "HOLD"
+}

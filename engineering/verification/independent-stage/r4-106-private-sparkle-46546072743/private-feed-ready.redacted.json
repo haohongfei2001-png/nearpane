@@ -1,0 +1,23 @@
+{
+  "applicationStarted": false,
+  "buildPerformed": false,
+  "feedAssetID": 815075192,
+  "feedBytes": 2321,
+  "feedHTTPSReadback": "PASS_EXACT_BYTES",
+  "feedSHA256": "78b892bd980c19f83cdf2902ccfc56489814e1a84280e2d73e7e25dbf60d2515",
+  "feedURLExpiresAt": "2026-12-01T00:35:06+00:00",
+  "installationPerformed": false,
+  "originalSHA256": "c9d877be9272bfe0bddbfea0d9f54bbe77dede350b00ec922f8cff11574293c9",
+  "releaseID": 464108058,
+  "releaseQualification": "HOLD",
+  "repository": "haohongfei2001-png/nearpane",
+  "scope": "private_engineering_feed_ready_not_update_acceptance",
+  "signedURLsStoredPrivately": true,
+  "sourceRevision": "e8b83b9bc78c4889538839c9e39c80f564a562e2",
+  "targetAssetID": 815046772,
+  "targetBytes": 30985958,
+  "targetHTTPSReadback": "PASS_EXACT_BYTES",
+  "targetSHA256": "2cb139bae0e4daa9035e9412cd3a66d6887c083c2a573d4d695d0cd55cf13ac0",
+  "targetStillDraft": true,
+  "targetURLExpiresAt": "2026-12-01T00:59:57+00:00"
+}

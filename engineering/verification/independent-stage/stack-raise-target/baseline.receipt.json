@@ -1,0 +1,27 @@
+{
+  "purpose": "original814production plus new regression; original failure retained",
+  "head": "814dfc81ca9a92badca321d41152ad21aae995e7",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "StageWindowEngineTests/reselectingAFocusedVisibleGroupRepairsOnlyDisplacedStacking",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-stack-baseline.xml"
+  ],
+  "exitCode": 1,
+  "elapsedSeconds": 44.5631890296936,
+  "coreSHA256": "fd3f5b64d81eaf1f726c56f4cc78dca496236b575cb8d92ef7534ebc7863d733",
+  "files": [
+    {
+      "path": "Tests/NearpaneCoreTests/StageWindowEngineTests.swift",
+      "sha256": "540f56bdc9dff77da678d86a7248a68dfde560146f39a71a65a2a7c0585b6e96"
+    }
+  ],
+  "logBytes": 8819,
+  "logSHA256": "38774f31731f8b8194787ab6f7e945a0acf8e0df1252e6fd76df8e815b3a37d7",
+  "xmlSHA256": "2e6ebdf08d327fdd59d1027bb76bb01fb62bcc670ba1c6c203a8323a86543e5c",
+  "xmlRoot": {}
+}

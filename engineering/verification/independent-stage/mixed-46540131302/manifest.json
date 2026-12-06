@@ -1,0 +1,701 @@
+{
+  "run": 46540131302,
+  "donor": {
+    "artifactID": 15433765784,
+    "artifactName": "nearpane-independent-stage-50d5f28f9be2c656565451747c6885eb51011c2c-product-lifecycle",
+    "artifactSHA256": "84f75b4a9a763a33a93cad108672b5fd10b2db4f30faa8934e20dbb0804298f7",
+    "artifactSize": 63424865,
+    "candidateArchiveSHA256": "47af1ba620f5f454692957c42d396057fab8d06cf3b13fcadbae87b458d931e7",
+    "engineABI": 1,
+    "harnessRevision": "329232b5b6ae5111496f7874fef71bc00d93d7d2",
+    "identicalBuildInputs": {
+      "Engine/nearpane-window-engine": "01539171c94288938c3e7003f274e0dfd9ce2257",
+      "Resources/NearpaneHost.entitlements": "c8a54ba274c6eab3b906e0199f1ff30c4b78cf04",
+      "Sources/NearpaneCore/PublicReleasePreset.swift": "76a0ceda8b4b4c4f606d4881fbb4df4e8fca13ca",
+      "scripts/acceptance/independent-stage/package.py": "e8acc52a9bfc0853aba9d6c86e111cf38e41d31a",
+      "scripts/build-window-engine.sh": "75935fef533fce37abef9be92686a93deabd3ed2",
+      "scripts/r4_release_versions.py": "87f0d9c327462e82d449166b6442680ab4aba317"
+    },
+    "jobConclusion": "failure",
+    "jobID": 142247383549,
+    "lane": "product-lifecycle",
+    "originalBuildManifest": {
+      "bundleSignature": "PASS",
+      "fullBuild": "PASS",
+      "qualificationGranted": false,
+      "revision": "50d5f28f9be2c656565451747c6885eb51011c2c",
+      "schema": 1,
+      "sourceChecks": "NOT_RUN"
+    },
+    "originalBundle": {
+      "app": "/Users/runner/work/_temp/mixed-donor-f49corst/NearpaneIndependentStage.app",
+      "hostSHA256": "864843bf4ff783f6b54b155ac86525741fc357cc707ad4134d7ad17cc96a9edc",
+      "infoSHA256": "fd100fcb35e986305dc5d928103740ee7b741a9646838ee532972fd855c1d62e",
+      "revision": "50d5f28f9be2c656565451747c6885eb51011c2c",
+      "workerSHA256": "7ecd358f06d1a051d2dce48c34a7f3c20d0ee475044488d4cb1b676a1710ae71"
+    },
+    "productRevision": "50d5f28f9be2c656565451747c6885eb51011c2c",
+    "runAttempt": 1,
+    "runID": 46531804549,
+    "workflow": ".github/workflows/independent-stage.yml"
+  },
+  "overall": "INCOMPLETE",
+  "recorded": "OBSERVATIONS_RECORDED",
+  "measured": 12,
+  "timing": {
+    "member": {
+      "completePhysicalConfirmation": {
+        "available": 6,
+        "maximumMS": 704.1694583332969,
+        "medianMS": 621.5118958333505,
+        "missing": {},
+        "p95MS": 704.1694583332969
+      },
+      "feedbackPresented": {
+        "available": 2,
+        "maximumMS": 40.43754166667668,
+        "medianMS": 39.078166666655534,
+        "missing": {
+          "noCorrelatedPendingDisplayFrame": 4
+        },
+        "p95MS": 40.43754166667668
+      },
+      "firstWindowChangeObserved": {
+        "available": 0,
+        "maximumMS": null,
+        "medianMS": null,
+        "missing": {
+          "noWindowStateDifferenceObserved": 6
+        },
+        "p95MS": null
+      },
+      "inputQueueWait": {
+        "available": 6,
+        "maximumMS": 7.583500000009735,
+        "medianMS": 6.446416666648247,
+        "missing": {},
+        "p95MS": 7.583500000009735
+      },
+      "jobFinishedMS": {
+        "available": 6,
+        "maximumMS": 881.9509583333343,
+        "medianMS": 837.1268541666836,
+        "missing": {},
+        "p95MS": 881.9509583333343
+      },
+      "retainedWorkFinishedMS": {
+        "available": 6,
+        "maximumMS": 881.8555833333335,
+        "medianMS": 836.9670833333203,
+        "missing": {},
+        "p95MS": 881.8555833333335
+      },
+      "targetGroupUsableObserved": {
+        "available": 6,
+        "maximumMS": 615.2055416666258,
+        "medianMS": 521.8151250000176,
+        "missing": {},
+        "p95MS": 615.2055416666258
+      }
+    },
+    "pair": {
+      "completePhysicalConfirmation": {
+        "available": 3,
+        "maximumMS": 1654.3216666666467,
+        "medianMS": 1508.4440416666212,
+        "missing": {},
+        "p95MS": 1654.3216666666467
+      },
+      "feedbackPresented": {
+        "available": 0,
+        "maximumMS": null,
+        "medianMS": null,
+        "missing": {
+          "noCorrelatedPendingDisplayFrame": 3
+        },
+        "p95MS": null
+      },
+      "firstWindowChangeObserved": {
+        "available": 3,
+        "maximumMS": 503.44066666662,
+        "medianMS": 429.5042083332987,
+        "missing": {},
+        "p95MS": 503.44066666662
+      },
+      "inputQueueWait": {
+        "available": 3,
+        "maximumMS": 11.214666666660378,
+        "medianMS": 8.818749999988995,
+        "missing": {},
+        "p95MS": 11.214666666660378
+      },
+      "jobFinishedMS": {
+        "available": 3,
+        "maximumMS": 1764.2087499999661,
+        "medianMS": 1644.0169166666578,
+        "missing": {},
+        "p95MS": 1764.2087499999661
+      },
+      "retainedWorkFinishedMS": {
+        "available": 3,
+        "maximumMS": 1764.1122499999824,
+        "medianMS": 1643.8644583333257,
+        "missing": {},
+        "p95MS": 1764.1122499999824
+      },
+      "targetGroupUsableObserved": {
+        "available": 3,
+        "maximumMS": 1554.9892499999487,
+        "medianMS": 1435.8976249999955,
+        "missing": {},
+        "p95MS": 1554.9892499999487
+      }
+    },
+    "singleton": {
+      "completePhysicalConfirmation": {
+        "available": 3,
+        "maximumMS": 1848.4735833333161,
+        "medianMS": 1654.2900000000031,
+        "missing": {},
+        "p95MS": 1848.4735833333161
+      },
+      "feedbackPresented": {
+        "available": 1,
+        "maximumMS": 48.73433333335697,
+        "medianMS": 48.73433333335697,
+        "missing": {
+          "noCorrelatedPendingDisplayFrame": 2
+        },
+        "p95MS": 48.73433333335697
+      },
+      "firstWindowChangeObserved": {
+        "available": 3,
+        "maximumMS": 694.269625000004,
+        "medianMS": 521.1654999999951,
+        "missing": {},
+        "p95MS": 694.269625000004
+      },
+      "inputQueueWait": {
+        "available": 3,
+        "maximumMS": 14.428583333312872,
+        "medianMS": 10.039208333353145,
+        "missing": {},
+        "p95MS": 14.428583333312872
+      },
+      "jobFinishedMS": {
+        "available": 3,
+        "maximumMS": 2092.746125000019,
+        "medianMS": 1940.7421249999857,
+        "missing": {},
+        "p95MS": 2092.746125000019
+      },
+      "retainedWorkFinishedMS": {
+        "available": 3,
+        "maximumMS": 2092.6255833333585,
+        "medianMS": 1940.6411250000133,
+        "missing": {},
+        "p95MS": 2092.6255833333585
+      },
+      "targetGroupUsableObserved": {
+        "available": 3,
+        "maximumMS": 1781.1390416666768,
+        "medianMS": 1569.2859999999769,
+        "missing": {},
+        "p95MS": 1781.1390416666768
+      }
+    }
+  },
+  "frameDiagnostics": {
+    "rows": {
+      "AWAITING_ENROLLED_PANEL": 1,
+      "CAPTURE_STARTED": 1,
+      "FRAME": 47,
+      "FRAME_WITHOUT_TARGET_PANEL": 55,
+      "CAPTURE_STOPPING": 1,
+      "CAPTURE_ENDED": 2
+    },
+    "observed": [
+      {
+        "step": "mixedSelection/0/firstMember",
+        "baselineTicks": 11172012000,
+        "birth": 1796082741571352,
+        "button": "native-space-window:2109FE05-700B-4D86-963C-08B091DE5E60:12:8912:53",
+        "displayTicks": 11178012000,
+        "durationMS": 37.71879166663439,
+        "endUptime": 465.75050008333335,
+        "matchedPanelExclusion": true,
+        "meaning": "Upper bound at the first sampled display frame matching both pending border edges",
+        "panelNumber": 70,
+        "pid": 9367,
+        "receipt": "r4-press-97db1b36-9736-45f9-b2fd-6a2e7c5a89f6.result.json",
+        "source": "ScreenCaptureKit displayTime",
+        "startUptime": 465.7127812916667,
+        "status": "OBSERVED"
+      },
+      {
+        "step": "mixedSelection/1/firstMember",
+        "baselineTicks": 11306412000,
+        "birth": 1796082741571352,
+        "button": "native-space-window:2109FE05-700B-4D86-963C-08B091DE5E60:12:8912:53",
+        "displayTicks": 11310412000,
+        "durationMS": 40.43754166667668,
+        "endUptime": 471.26716675000006,
+        "matchedPanelExclusion": true,
+        "meaning": "Upper bound at the first sampled display frame matching both pending border edges",
+        "panelNumber": 70,
+        "pid": 9367,
+        "receipt": "r4-press-680b9736-7bc3-43a0-9804-53b0fea59701.result.json",
+        "source": "ScreenCaptureKit displayTime",
+        "startUptime": 471.2267292083334,
+        "status": "OBSERVED"
+      },
+      {
+        "step": "mixedSelection/2/singleton",
+        "baselineTicks": 11330012000,
+        "birth": 1796082741571352,
+        "button": "native-held-group:9F5A4719-74ED-4992-AAA8-85135D01CB66",
+        "displayTicks": 11337612000,
+        "durationMS": 48.73433333335697,
+        "endUptime": 472.4005000833334,
+        "matchedPanelExclusion": true,
+        "meaning": "Upper bound at the first sampled display frame matching both pending border edges",
+        "panelNumber": 70,
+        "pid": 9367,
+        "receipt": "r4-press-98bd974d-7056-4b75-8124-8166cc1e1099.result.json",
+        "source": "ScreenCaptureKit displayTime",
+        "startUptime": 472.35176575,
+        "status": "OBSERVED"
+      }
+    ]
+  },
+  "groupMergeSplit": "PASS",
+  "productReturnStatus": "MIXED_SELECTION_HOST_RETURNED",
+  "externalHome": {
+    "cleanup": false,
+    "mode": "home",
+    "nonce": "cd4b4146-24a0-4a7d-9181-27c2150a23ea",
+    "observations": [
+      {
+        "hostUnchanged": true,
+        "observedSpaceInventory": [
+          1,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          11,
+          12,
+          18
+        ],
+        "originalInventoryRestored": false,
+        "uptime": 505.34849870833335,
+        "verified": false,
+        "windows": [
+          {
+            "birth": 1796082722871014,
+            "expectedFrame": [
+              120,
+              386,
+              250,
+              202
+            ],
+            "expectedOnScreen": true,
+            "expectedSpace": 12,
+            "foreignProcess": true,
+            "geometryPreserved": true,
+            "identityMatches": true,
+            "number": 53,
+            "observedFrame": [
+              120,
+              386,
+              250,
+              202
+            ],
+            "onScreen": 1,
+            "pid": 8912,
+            "spaceContainsWindow": true,
+            "verified": true,
+            "windowSpace": 12,
+            "windowSpaceCount": 1
+          },
+          {
+            "birth": 1796082722871014,
+            "expectedFrame": [
+              400,
+              386,
+              250,
+              202
+            ],
+            "expectedOnScreen": true,
+            "expectedSpace": 12,
+            "foreignProcess": true,
+            "geometryPreserved": true,
+            "identityMatches": true,
+            "number": 55,
+            "observedFrame": [
+              400,
+              386,
+              250,
+              202
+            ],
+            "onScreen": 1,
+            "pid": 8912,
+            "spaceContainsWindow": true,
+            "verified": true,
+            "windowSpace": 12,
+            "windowSpaceCount": 1
+          },
+          {
+            "birth": 1796082723846452,
+            "expectedFrame": [
+              680,
+              386,
+              250,
+              202
+            ],
+            "expectedOnScreen": true,
+            "expectedSpace": 12,
+            "foreignProcess": true,
+            "geometryPreserved": true,
+            "identityMatches": true,
+            "number": 56,
+            "observedFrame": [
+              680,
+              386,
+              250,
+              202
+            ],
+            "onScreen": 1,
+            "pid": 8989,
+            "spaceContainsWindow": true,
+            "verified": true,
+            "windowSpace": 12,
+            "windowSpaceCount": 1
+          }
+        ],
+        "worker": {
+          "requested": 0
+        }
+      }
+    ],
+    "qualificationGranted": false,
+    "schema": 1,
+    "status": "UNKNOWN",
+    "unmatchedInventoryDiagnostic": {
+      "closing": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12,
+        18
+      ],
+      "extraDetails": [
+        {
+          "closingOccupants": [],
+          "enrolledOccupants": [],
+          "occupantCountRead": 0,
+          "openingOccupants": [],
+          "owners": [],
+          "space": 18,
+          "type": 3,
+          "typeRead": 1
+        }
+      ],
+      "opening": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12,
+        18
+      ],
+      "sameAsFailedObservation": 1,
+      "windowWrites": 0
+    },
+    "windowWrites": 0
+  },
+  "originalSpaceInventory": [
+    1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    11,
+    12
+  ],
+  "workers": [
+    {
+      "event": "spacesWorker",
+      "phase": "closed",
+      "pid": 10199,
+      "parentPID": 9367,
+      "birth": 1796082766984083,
+      "parentBirth": 1796082741571352,
+      "lifecycleNonce": "149270fe-eaf2-4b4d-8fc0-b59171ccc7d2",
+      "engineDestroyed": true,
+      "pendingDrained": true,
+      "transport": 0,
+      "status": 0,
+      "detail": 0,
+      "flags": 0,
+      "owned": 0
+    },
+    {
+      "event": "spacesWorker",
+      "phase": "closed",
+      "pid": 9378,
+      "parentPID": 9367,
+      "birth": 1796082742764713,
+      "parentBirth": 1796082741571352,
+      "lifecycleNonce": "2aa5b864-7db2-40a9-babb-084fef5f91fb",
+      "engineDestroyed": true,
+      "pendingDrained": true,
+      "transport": 0,
+      "status": 0,
+      "detail": 0,
+      "flags": 0,
+      "owned": 0
+    },
+    {
+      "event": "spacesWorker",
+      "phase": "closed",
+      "pid": 9386,
+      "parentPID": 9367,
+      "birth": 1796082744910072,
+      "parentBirth": 1796082741571352,
+      "lifecycleNonce": "b3847ecc-692d-49dd-a39c-74cf1b281475",
+      "engineDestroyed": true,
+      "pendingDrained": true,
+      "transport": 0,
+      "status": 0,
+      "detail": 0,
+      "flags": 0,
+      "owned": 0
+    }
+  ],
+  "workerNativeSpaceMutations": [
+    {
+      "pid": 10199,
+      "created": [
+        26,
+        27,
+        28,
+        29
+      ],
+      "destroyed": [
+        26,
+        27,
+        28,
+        29
+      ]
+    },
+    {
+      "pid": 9378,
+      "created": [
+        13,
+        14,
+        15
+      ],
+      "destroyed": [
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "pid": 9386,
+      "created": [
+        16,
+        17,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25
+      ],
+      "destroyed": [
+        16,
+        17,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25
+      ]
+    }
+  ],
+  "fixtureExit": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "workspaceReturn": {
+    "cleanup": true,
+    "created": {
+      "id": 12,
+      "type": 0,
+      "uuid": "A15FF6B7-C4B5-D158-59D3-46BF048603ED"
+    },
+    "current": 1,
+    "currentHasSystemUUID": false,
+    "directWindowOperations": 0,
+    "lastRecordedStep": "observed:missionControlStablyClosed",
+    "originalCurrent": 1,
+    "phase": "cleaned",
+    "physicalGestureClaimed": false,
+    "process": {
+      "exit": 0,
+      "log": "ci-workspace-cleanup.log",
+      "status": "PASS",
+      "stderr": "ci-workspace-cleanup.stderr.log"
+    },
+    "qualificationGranted": false,
+    "schema": 1,
+    "status": "READY",
+    "systemInputs": 11
+  },
+  "qualificationGranted": false,
+  "archiveSHA256": "8551beb5c098830baa944d33246263d42fc0600091e8ef58b9074ee635ec3bd6",
+  "files": {
+    "build-controller-engine.json": "a15a8de50599035c90fe6a76741a6bde1cc9e07ff11a04031953b31c63c7bc4d",
+    "build-controller-engine.log": "270f1ea151b32be031bbf6d8fe431084c35591f7d8c74f4922a561621004e215",
+    "build-controller-engine.stderr.log": "8e596406c81d1dbcc63f239283dc3445f025ce1bd4340d425ebb03ad939c6776",
+    "donor.json": "c422ce0d4421d2d9e5e05d7d5735fb749018f677c645287cd5033b37c8465409",
+    "runtime/FixtureA/command.json": "3a758d5b5f95c80a58c06bc5d9e4ed8b192a3db9b8d4816b5fd657a968a510a3",
+    "runtime/FixtureA/state.json": "40309c36d29fc840fe0aa34e86c93cbb55ab6a920362bd1a608477b200d0e065",
+    "runtime/FixtureA/stderr.log": "0f0fcffb1fb19ed08a377a0852d066449c2d84217f72e06c4adb393de6a3ab01",
+    "runtime/FixtureA/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/FixtureB/command.json": "6cef0fe402e8d045aa77880f9770c5a5b75a7a8cdf6a3be4ae0275187c8ccbeb",
+    "runtime/FixtureB/state.json": "19b8350aee985f34d9f662fcc87a826c72f372a3b3377144e5ae528b7654d5fd",
+    "runtime/FixtureB/stderr.log": "b4f25f3c8933926650d409ddee15115b9d1167005de0887e78cc01bb81c1d348",
+    "runtime/FixtureB/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-cleanup-receipt.json": "d17261e48434f9d87bc9b7e6098187596508b6163b64de204dc04eb7189d2e5c",
+    "runtime/ci-workspace-cleanup.json": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+    "runtime/ci-workspace-cleanup.log": "8f28dac8956d671f8a53648af84eeb2e7a289fdd0d4fb8c220df180dcb2a6ffc",
+    "runtime/ci-workspace-cleanup.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-prepare-receipt.json": "2f345371c9d065acb174b1dc3cd79839710a14640eef076a885f5f522c1b94e8",
+    "runtime/ci-workspace-prepare.json": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b",
+    "runtime/ci-workspace-prepare.log": "12535d3796d3470ac8cb9bc4c9da5948836253dd05347d8b0e2ea9fa8289fd09",
+    "runtime/ci-workspace-prepare.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-state.json": "e320d88d5f9bc025c339b2bbedb2eae82a71ebb46ee41fd705c2b69e6b4ca411",
+    "runtime/config.json": "731667b080391fb42e0da3f6c3b28b68b23b4003028a1f590806f672dc8cb877",
+    "runtime/engine-result.json": "98b2968e7c866f0e61e04f7630bd02856cb1e50b43b203c52402e28d531d38bd",
+    "runtime/engine.json": "5a2f1fb2f8673ce64de917c563087b857865589284893bbe29116d13b57266f3",
+    "runtime/engine.log": "e235f120c15d24d4db988fd2644d6c1b774d43724c87f75e2d0b54ff8aa8688a",
+    "runtime/engine.stderr.log": "406fdc8b2b8baf6cb19d7837e382eb3d8accf0d2214317f3117ee17b41840ae1",
+    "runtime/fixture-cleanup.json": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+    "runtime/kit/build.json": "ea9b247763d75ce2ae3bc60c900809cb3ef4a210e10e279014ad48367d2418e2",
+    "runtime/kit-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/kit-build.stderr.log": "88d285f488b8ce5b067a30af28aa72f15ef85cc00543699e5693c4eec7fcdc61",
+    "runtime/mixed-selection-timing.json": "ce72f756dc1df811fd837ad0a5fe838de7d17cab1b0056e24ce0912ec0ebe28b",
+    "runtime/product/config.json": "56a1ae8c5b56b6307d48b580c77ebf80aa871b44cbe52bfcb643b2add7de4d24",
+    "runtime/product/feedback-frames.jsonl": "51f5ace207cfbab74a5ebd7ec3ad1c65ad8811be0f98a820518724d9ae2d27b2",
+    "runtime/product/feedback-observer-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/feedback-observer.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/host-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "runtime/product/host-read-queue-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "runtime/product/host-selection-preparation-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "runtime/product/host-startup-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "runtime/product/mixed-original-home-config.json": "5782470574ef4aae4c0a74342bf436256866d7c5285dd9e353e7af426c2dfaff",
+    "runtime/product/mixed-original-home.json": "756fc2dad2f3b114d96d5df9aa607b46b71a17a31bef1cde57aa1ed2ca8234fd",
+    "runtime/product/mixed-original-home.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/mixed-original-home.stderr.log": "d6cba2feef417632d4966d303c458601420152ddb5294866ce21b05442a9a34d",
+    "runtime/product/product-result.json": "37e60e3d456c2abf3150facc65b09705eb9690cb4ce68f4bc98127ba2b1bd8bd",
+    "runtime/product/profile/Nearpane/spaces-lifecycle-0c1bae11-0120-438d-a7c6-129905404451.json": "b5ba1244bdcf97a9544b65212414515d11300e6a053748ebfc53958b4440e28b",
+    "runtime/product/profile/Nearpane/spaces-lifecycle-8dc17eca-f40c-43a1-a21e-e05b2345237d.json": "7b229fc854d6442360bcfedd5c05433d1e0217df521e1cd078c7f5fc525fd634",
+    "runtime/product/profile/Nearpane/spaces-lifecycle-c8748aa0-1732-4343-8ee9-cc8669877b65.json": "e8a9f15c5ebc1b8493c5d2e65c1040492a6711c627224cc4bab6b48db97a5750",
+    "runtime/product/profile/Nearpane/spaces-worker-149270fe-eaf2-4b4d-8fc0-b59171ccc7d2.jsonl": "80be3fb984973d2bc7900382c7c61d86add724137d4c935d4baf5f9d3e47dd54",
+    "runtime/product/profile/Nearpane/spaces-worker-2aa5b864-7db2-40a9-babb-084fef5f91fb.jsonl": "e08be8ce96f320ebde7758582ab517b889b8c1e7f16198868ac1bee25639589d",
+    "runtime/product/profile/Nearpane/spaces-worker-b3847ecc-692d-49dd-a39c-74cf1b281475.jsonl": "cc737352b8635b51be6b6434b0c28d589f5e8111c7c1ac610f1d8d2cef02f96f",
+    "runtime/product/profile/Nearpane/stage-groups-v2.json": "5ea7beaac2ac97200d5c186926abc4d39d010db59ccc9fbf33b954447447f70b",
+    "runtime/product/profile/Nearpane/stage-visibility-v1.json": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf",
+    "runtime/product/r4-press-010268ce-cbb2-48e3-81ea-f2c8da99c3ca.log": "7826c458ba7cb5677540ed156e3c99e79523dd8c703df8c687145fcadc1260d5",
+    "runtime/product/r4-press-010268ce-cbb2-48e3-81ea-f2c8da99c3ca.request.json": "c35ea3087082d045a3ecd8fe68424a79ff93c53701c48cfcb9cbd9f5696ac271",
+    "runtime/product/r4-press-010268ce-cbb2-48e3-81ea-f2c8da99c3ca.result.json": "6bf18668621294a044b11e6737e153492d960d47fb613cf6cd61327f1cb6d5a1",
+    "runtime/product/r4-press-010268ce-cbb2-48e3-81ea-f2c8da99c3ca.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-02adf873-fd1d-4d15-94fb-e91d6106c38b.log": "4aadbe6e29aec2b5c111019057e4fff6d7184cafe71af5e26515c8bde6ea981e",
+    "runtime/product/r4-press-02adf873-fd1d-4d15-94fb-e91d6106c38b.request.json": "dbfe1b278cfbb61020c420b3b013b73e537c94009b62ee2eadb542a838d73ba1",
+    "runtime/product/r4-press-02adf873-fd1d-4d15-94fb-e91d6106c38b.result.json": "0526873b0af0f0aa4d4fed78a6cdab8621efdf68c3d483796f0721c83426809a",
+    "runtime/product/r4-press-02adf873-fd1d-4d15-94fb-e91d6106c38b.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-0bd377e3-9d68-4f7f-b2e3-89f772049183.log": "8820a4dc654fc7f546609f7b54c902847a5b566bed08f2d6e0050b6eb86b648b",
+    "runtime/product/r4-press-0bd377e3-9d68-4f7f-b2e3-89f772049183.request.json": "06af9c526a2218248416910fa8db9fa598e05bb03462d4a9a2d42393929ca7e4",
+    "runtime/product/r4-press-0bd377e3-9d68-4f7f-b2e3-89f772049183.result.json": "ec80ef4d9f716a98e423f9298a568b2709dae41a768c4fc515ab67e059db6804",
+    "runtime/product/r4-press-0bd377e3-9d68-4f7f-b2e3-89f772049183.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-2f944793-1b54-4223-b5c6-4c50e4e48787.log": "88210d0e7424c79182db6ddd7ca2d242b62f15265c2cc1c08711b55f10044881",
+    "runtime/product/r4-press-2f944793-1b54-4223-b5c6-4c50e4e48787.request.json": "9679720a154998e2623be587c073f1310d6744a29d77205dd3dc61ff2608a17e",
+    "runtime/product/r4-press-2f944793-1b54-4223-b5c6-4c50e4e48787.result.json": "cb132834346378e2ad3e5b479f009d2909ceb7f94945f0d89c0a27c364c7bf9c",
+    "runtime/product/r4-press-2f944793-1b54-4223-b5c6-4c50e4e48787.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-34c25db5-5e2d-4f4a-aed4-57ac7081a099.log": "0dd9f06fabd7cb9b2f2198863d5bb6eec23ceb6d21cd4d97844a9a4e0931617e",
+    "runtime/product/r4-press-34c25db5-5e2d-4f4a-aed4-57ac7081a099.request.json": "6f3f6f91d926601c876fe98057ef807ab9126f27c554f08c30dfd946091838fe",
+    "runtime/product/r4-press-34c25db5-5e2d-4f4a-aed4-57ac7081a099.result.json": "6fecc9310fbc0a58b48bdf78ed9966138377380c1fd047b9324e74a1e519daad",
+    "runtime/product/r4-press-34c25db5-5e2d-4f4a-aed4-57ac7081a099.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-607c1be6-6f49-481c-a769-4516ac493be5.log": "55396ebba70cf9ffa224d4883e63cc382fdb3e72669a634dd8f488afaa8fb7e6",
+    "runtime/product/r4-press-607c1be6-6f49-481c-a769-4516ac493be5.request.json": "2139c0f676ba63b35b2f1d0ac9527925739ad03e48f8d5fc9b3d50a1fe4456fd",
+    "runtime/product/r4-press-607c1be6-6f49-481c-a769-4516ac493be5.result.json": "f643f604ad4db1a4c8f07a6ee05f2dbe73aee1408dd66ff758784d7e080f768e",
+    "runtime/product/r4-press-607c1be6-6f49-481c-a769-4516ac493be5.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-64bdeb05-0d86-4e53-88c8-f4ad2379bb88.log": "7ebc696428718eb1f14a2c54320da97e789960e160441c00eb9a493d5f3d6215",
+    "runtime/product/r4-press-64bdeb05-0d86-4e53-88c8-f4ad2379bb88.request.json": "76e2423374036e381be59035d36c8e74a25859e62c4eeeff71c4746a16e69c22",
+    "runtime/product/r4-press-64bdeb05-0d86-4e53-88c8-f4ad2379bb88.result.json": "d45b5a973e6cdc5d4a0d2e1de47523491f3d3eabe9f90ac85d9af3aef8b1306e",
+    "runtime/product/r4-press-64bdeb05-0d86-4e53-88c8-f4ad2379bb88.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-652918d9-6217-43cb-abb4-7a07734fd17f.log": "03ff3d7361da007c9a8fa281831676f8be13023af59dad601eedec98259ee24c",
+    "runtime/product/r4-press-652918d9-6217-43cb-abb4-7a07734fd17f.request.json": "238a07a2e77c3d325dc931467e4c896d27111d5df72fef067f883bdaa31512a9",
+    "runtime/product/r4-press-652918d9-6217-43cb-abb4-7a07734fd17f.result.json": "abdb6fa11d8bcd579f37322b84c00e0b96524b319ca363721b185b33d5eafd01",
+    "runtime/product/r4-press-652918d9-6217-43cb-abb4-7a07734fd17f.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-680b9736-7bc3-43a0-9804-53b0fea59701.log": "467dd6669e4b202cabff1c7376918427423a0d552f51b4f2ea83a203c470fa81",
+    "runtime/product/r4-press-680b9736-7bc3-43a0-9804-53b0fea59701.request.json": "fec841c5a6a6dd0de9cad3713c6c05a469cd75160d3c51437d517de2a3c813cb",
+    "runtime/product/r4-press-680b9736-7bc3-43a0-9804-53b0fea59701.result.json": "ce12e6189338cc9a432f01136423fc09348843c45dfbd9d9dca12f180a249de1",
+    "runtime/product/r4-press-680b9736-7bc3-43a0-9804-53b0fea59701.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-92a531bc-3402-4b98-80c3-6336ff79b563.log": "1b1a1807d76bc1bbbfc5fb731791b43a3809974403587254e50d1884a3d971e9",
+    "runtime/product/r4-press-92a531bc-3402-4b98-80c3-6336ff79b563.request.json": "5808e2e08b2cb349849cfdd5b2ae440d504eecc9ec3e36a2bc41e94d89c11b3c",
+    "runtime/product/r4-press-92a531bc-3402-4b98-80c3-6336ff79b563.result.json": "d039f4113b5ce81511c90553037b9322d564d502b12772027c0d41a84dce0396",
+    "runtime/product/r4-press-92a531bc-3402-4b98-80c3-6336ff79b563.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-958e5acd-abcc-4b64-adf3-4fb11792da98.log": "4a5307059fc60c7c3510bccc2bde9cf9a02b4bd801de2987f3278eff126482e9",
+    "runtime/product/r4-press-958e5acd-abcc-4b64-adf3-4fb11792da98.request.json": "f54b80cd389bc29a8e1a7328ad8f67ea52d016b8c1f7c1e789239a9e4295ca38",
+    "runtime/product/r4-press-958e5acd-abcc-4b64-adf3-4fb11792da98.result.json": "9d61e9dfb7c2133d9a96cac71d237e3dbcea2c9ce1dff860f294d6b923c95d59",
+    "runtime/product/r4-press-958e5acd-abcc-4b64-adf3-4fb11792da98.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-97db1b36-9736-45f9-b2fd-6a2e7c5a89f6.log": "c3d5b3b59e763ac0b05d486fb265c446553cf367a6e1f85c77d08844137570ca",
+    "runtime/product/r4-press-97db1b36-9736-45f9-b2fd-6a2e7c5a89f6.request.json": "df01355458e0e72935212e656c5008ab15e20e7df538bcc0f41c3765fe81f615",
+    "runtime/product/r4-press-97db1b36-9736-45f9-b2fd-6a2e7c5a89f6.result.json": "b4dba41241115d0511019ddd0cbe33770cef3d54c2eb42898554f27635245761",
+    "runtime/product/r4-press-97db1b36-9736-45f9-b2fd-6a2e7c5a89f6.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-98bd974d-7056-4b75-8124-8166cc1e1099.log": "9ce63f1c410bb120e693dd68a36ec9b88245a22b35d4a569ad1a1aea7e04e1ba",
+    "runtime/product/r4-press-98bd974d-7056-4b75-8124-8166cc1e1099.request.json": "ae92849dffdb0cfc1908f25c4d1e24c1215a5e565f7396836631d6a14d9156e7",
+    "runtime/product/r4-press-98bd974d-7056-4b75-8124-8166cc1e1099.result.json": "c4fedb12ee1af06156d3f72252947e05101a2a3d5fe4a64676c9a01a6ac6a937",
+    "runtime/product/r4-press-98bd974d-7056-4b75-8124-8166cc1e1099.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-a6305422-d83d-4737-9f8d-2bf2f90efc78.log": "0ed36fb958edf35523a88aecc36740eb6b872cd5bcbde9dffa3e041f31f22f47",
+    "runtime/product/r4-press-a6305422-d83d-4737-9f8d-2bf2f90efc78.request.json": "81c621e33f5316ab9a2a1d31c1e82dc2c9306d33ac51aeab8c1cfac483f11213",
+    "runtime/product/r4-press-a6305422-d83d-4737-9f8d-2bf2f90efc78.result.json": "86e6351a5f611f953e7548c3116d34d5d8ed1042d669baae42b73866da61a71c",
+    "runtime/product/r4-press-a6305422-d83d-4737-9f8d-2bf2f90efc78.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/r4-press-ff175d0f-5e12-479e-bb88-db2b43e342ee.log": "6546396651fe31a4fe3bfbf304f09b1b81ce704658864f2db18025def1d55928",
+    "runtime/product/r4-press-ff175d0f-5e12-479e-bb88-db2b43e342ee.request.json": "ca8e04bc17f6091bbab935823243ef780ded64af987304115fcfbf0d8ead6869",
+    "runtime/product/r4-press-ff175d0f-5e12-479e-bb88-db2b43e342ee.result.json": "87f28854bf1532c9498246ea60637dc91feecd58cef37f0e23f53111628e9334",
+    "runtime/product/r4-press-ff175d0f-5e12-479e-bb88-db2b43e342ee.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product/selection-timing.json": "2ac32afea83d3bb063c751d95f4b7b4c4cbc06dd3e30107c43c4906601279426",
+    "runtime/product.json": "d8a4481901c24ca59051bd2e4fda110769e1006af1b3d76fc2850b893e3c1518",
+    "runtime/product.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/product.stderr.log": "486024e237cca3bb40cc49cb4fd929a14a7d4f788eb829f6c45768b443497d5c",
+    "runtime/summary.json": "77c22922fffc279fa72aa7a104ff821df4ee193ddf4b4135d44660385f9c429d",
+    "summary.json": "a20468128e16eafef55e7426d25a2ea0d6cac0f45d63d0f51f4c8439987455b3"
+  }
+}

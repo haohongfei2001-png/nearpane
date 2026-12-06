@@ -31,6 +31,14 @@ def public_metadata():
 
 
 class AppcastGates(unittest.TestCase):
+    def test_beta_release_must_remain_prerelease(self):
+        metadata, expected, tag = public_metadata()
+        with patch.object(appcast.release, 'R4', True):
+            with self.assertRaises(ValueError):
+                appcast.validate_public_release(metadata, expected, 'b' * 40, tag)
+            metadata['prerelease'] = True
+            self.assertEqual(appcast.validate_public_release(metadata, expected, 'b' * 40, tag), metadata['assets'][0])
+
     def test_public_release_requires_exact_non_draft_source_and_asset(self):
         metadata, expected, tag = public_metadata()
         self.assertEqual(appcast.validate_public_release(metadata, expected, 'b' * 40, tag), metadata['assets'][0])

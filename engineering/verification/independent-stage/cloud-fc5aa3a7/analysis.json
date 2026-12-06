@@ -1,0 +1,205 @@
+{
+  "revision": "fc5aa3a7c0a78acf77aecca764f25e459802d8d0",
+  "run": 46295116983,
+  "qualificationGranted": false,
+  "artifacts": {
+    "fast": {
+      "artifactID": 15324500485,
+      "bytes": 27928002,
+      "sha256": "759c55f39f79114149561e87c646de87a07d7062b69c6cbed5249f09e72d8414",
+      "officialDigestMatches": true,
+      "zipCRCValid": true
+    },
+    "full": {
+      "artifactID": 15324541971,
+      "bytes": 56198777,
+      "sha256": "c79616f2f611c75eb160de40b9dbe49de2660d95f4c57f515b4d28d9d698694e",
+      "officialDigestMatches": true,
+      "zipCRCValid": true
+    },
+    "abba": {
+      "artifactID": 15324565867,
+      "bytes": 2056108,
+      "sha256": "79340fe44dd0a339532aa583cea66a29d42b44f04afff0409f9bf48c213e88f4",
+      "officialDigestMatches": true,
+      "zipCRCValid": true
+    }
+  },
+  "lanes": {
+    "fast": {
+      "product": {
+        "status": "UNKNOWN",
+        "reason": "productionRestoreIncomplete",
+        "reasonBeforeCleanup": "realExternalR4ButtonNotAccepted",
+        "actualR4Inputs": 9,
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "FAIL",
+        "cleanup": false,
+        "stageWindowShutdown": {
+          "end": 525.218600875,
+          "milliseconds": 67.71145833329228,
+          "released": false,
+          "start": 525.1508894166667
+        },
+        "shutdownReturnReadback": {
+          "confirmed": false,
+          "observations": []
+        }
+      },
+      "latency": {
+        "samples": 9,
+        "medianMS": 2276.5052916666946,
+        "maxMS": 3045.169416666681,
+        "controlledComparison": false
+      }
+    },
+    "full": {
+      "product": {
+        "status": "FAIL",
+        "reason": "R4SwitchReadbackFailed",
+        "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+        "actualR4Inputs": 7,
+        "groupMergeSplit": "NOT_RUN",
+        "yellowButtonRouting": "NOT_RUN",
+        "cleanup": true,
+        "stageWindowShutdown": {
+          "end": 1128.0067780000002,
+          "milliseconds": 242.63987500012263,
+          "released": true,
+          "start": 1127.764138125
+        },
+        "shutdownReturnReadback": {
+          "confirmed": true,
+          "observations": [
+            {
+              "readEnd": 1128.0117402916667,
+              "readStart": 1128.0088796666666,
+              "received": 1128.0117748750001,
+              "uptime": 1128.0117748750001,
+              "windows": [
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 52,
+                  "onScreen": true,
+                  "pid": 36564,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 54,
+                  "onScreen": true,
+                  "pid": 36564,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 55,
+                  "onScreen": true,
+                  "pid": 36568,
+                  "space": 12,
+                  "visibilityMatched": true
+                }
+              ]
+            },
+            {
+              "readEnd": 1128.126258625,
+              "readStart": 1128.1144781666667,
+              "received": 1128.1322136666668,
+              "uptime": 1128.1322136666668,
+              "windows": [
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 52,
+                  "onScreen": true,
+                  "pid": 36564,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 54,
+                  "onScreen": true,
+                  "pid": 36564,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 55,
+                  "onScreen": true,
+                  "pid": 36568,
+                  "space": 12,
+                  "visibilityMatched": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "latency": {
+        "samples": 6,
+        "medianMS": 1375.3319583333905,
+        "maxMS": 2920.541833333118,
+        "controlledComparison": false
+      }
+    }
+  },
+  "fullSource": {
+    "swift": 438,
+    "passed": 437,
+    "skipped": 1,
+    "rust": 191
+  },
+  "abba": {
+    "status": "INCOMPLETE",
+    "confirmedByRun": [
+      6,
+      10,
+      10,
+      10
+    ],
+    "allFourCleanupPassed": true,
+    "commonWarmSteps": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "A_samples": 10,
+    "B_samples": 10,
+    "A_medianMS": 1123.5759583332765,
+    "B_medianMS": 1195.609500000046,
+    "performanceImprovementDemonstrated": false,
+    "finalHealthYieldHits": 0,
+    "candidateQueriesAvoided": [
+      41,
+      41
+    ]
+  },
+  "failureFindings": {
+    "fast": "All three primitive after-images and final Witnesses complete; final native health returns status 2 after hidden window54 original AXMinimized getter returns -25204 with no value (229.700ms), not positive minimization of selected window52. Backend is then sticky restore-only, before any AX minimize notice. Subsequent usable-area height 679 to 680 notification occurs after release begins.",
+    "full": "Read revision 170 first accepts 19 windows and resolves six application owners; second cannot resolve any of the same six owners. Complete native row counts agree, catalogue rejects windowRosterChanged.",
+    "abbaA1": "Seventh input fails ordinary physical front-focus reads, not the focus setter and not catalogue owner lookup."
+  }
+}

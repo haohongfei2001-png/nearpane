@@ -120,6 +120,20 @@ def verify_engine_boundary(contents, plist, binary, host_image, sandbox, *, exec
         raise ValueError("Unqualified production engine accepted window writes")
 
 
+def is_verified_focus_site(function):
+    # The Swift optimizer can inline the raise, leave its no-argument closure,
+    # or specialize the local timing wrapper for that same closure.
+    exact = re.sub(r"^function signature specialization <.*> of ", "", function)
+    if exact.startswith("closure #"):
+        exact = re.sub(r"^closure #[1-9][0-9]* \(\) -> __C\.AXError in ", "", exact)
+    else:
+        exact = exact.removeprefix(
+            "observedWrite #1 (NearpaneCore.WindowFocusTiming.Write, () -> __C.AXError) -> __C.AXError in "
+        )
+    return exact.startswith(("NearpaneOrdinaryWindowRuntime.focusCurrentWindow(",
+                             "NearpaneOrdinaryWindowController.focusCurrentWindow("))
+
+
 def verify_ordinary_window_actions(writer, imports):
     if "_AXUIElementSetAttributeValue" not in imports or imports & {"_CGEventPost", "_CGEventPostToPid"}:
         raise ValueError("Unexpected ordinary window controller capabilities")
@@ -143,11 +157,8 @@ def verify_ordinary_window_actions(writer, imports):
     functions = subprocess.check_output(["/usr/bin/xcrun", "swift-demangle", "--compact", *sites], text=True).splitlines()
     if len(functions) != len(sites):
         raise ValueError("Unresolved AX action call sites")
-    for function in functions:
-        exact = re.sub(r"^function signature specialization <.*> of ", "", function)
-        if not exact.startswith(("NearpaneOrdinaryWindowRuntime.focusCurrentWindow(",
-                                 "NearpaneOrdinaryWindowController.focusCurrentWindow(")):
-            raise ValueError("AX action outside the verified window focus path")
+    if not all(is_verified_focus_site(function) for function in functions):
+        raise ValueError("AX action outside the verified window focus path")
     calls = [line.strip() for path in (ROOT / "Sources/NearpaneOrdinaryWindowController").rglob("*.swift")
              for line in path.read_text().splitlines() if "AXUIElementPerformAction" in line]
     if len(calls) != 1 or "AXUIElementPerformAction(element, kAXRaiseAction as CFString)" not in calls[0]:

@@ -163,6 +163,31 @@ private actor Attempts {
         }
     }
 
+    @Test func nativeSpaceChangesRefreshTheAssembledHostPresentation() async throws {
+        let reader = CountingRead(), host = HostSession(store: MemoryConfigurationStore(), provider: reader)
+        let primary = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: primary, present: { _ in })
+        var presentations = [Bool]()
+        panels.refresh = { [weak host] in presentations.append(host?.bus.desktop != nil) }
+        defer { panels.stop(); primary.close(); host.stop() }
+        await host.start()
+        for _ in 0..<100 where host.bus.desktop == nil { try await Task.sleep(for: .milliseconds(2)) }
+        try #require(host.bus.desktop != nil)
+        let precedingReads = reader.reads
+        presentations.removeAll()
+
+        // Exercise the production event route without manually refreshing the
+        // Host or installing another presentation callback in the test.
+        panels.nativeDesktopChanged()
+        #expect(host.bus.desktop == nil)
+        #expect(presentations.contains(false))
+        for _ in 0..<100 where host.bus.desktop == nil { try await Task.sleep(for: .milliseconds(2)) }
+        #expect(reader.reads > precedingReads && host.bus.desktop != nil)
+        #expect(presentations.contains(true))
+        host.stop()
+        await host.waitForDesktopStop()
+    }
+
     @Test func privacyBoundariesClearRememberedDesktopsWhileSpaceChangeMayRetainWitnesses() async {
         let reader = CountingRead(), host = HostSession(store: MemoryConfigurationStore(), provider: reader)
         await host.start()
@@ -269,7 +294,7 @@ private actor Attempts {
         #expect(kill(pid, 0) == -1 && errno == ESRCH)
     }
 
-    @Test func closedOutputWhileChildIsAliveStillHonorsCancellationAndReaps() async throws {
+    @Test nonisolated func closedOutputWhileChildIsAliveStillHonorsCancellationAndReaps() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("np-early-eof-" + UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: false)
@@ -286,7 +311,7 @@ private actor Attempts {
         let directory = open(root.path, O_EVTONLY)
         try #require(directory >= 0)
         let writes = DispatchSource.makeFileSystemObjectSource(fileDescriptor: directory, eventMask: .write,
-                                                               queue: .main)
+            queue: DispatchQueue(label: "nearpane.test.reader-eof", qos: .userInitiated))
         let (changes, notifier) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         writes.setEventHandler { notifier.yield(()) }
         writes.setCancelHandler { close(directory) }

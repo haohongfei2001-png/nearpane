@@ -1,0 +1,257 @@
+{
+  "qualificationGranted": false,
+  "hostTrace": "full-product.stderr.log.gz",
+  "productReceipt": "full-product-result.json.gz",
+  "inputChains": [
+    {
+      "input": {
+        "exactMember": false,
+        "group": "773AF0FB-BA71-434B-9C03-5B62D6A7447C",
+        "inputUptime": 1071.294649375,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1079.294649375,
+        "route": "externalAXPress",
+        "step": "singletonCycle/0",
+        "uptime": 1071.3717667916667,
+        "window": 52
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 59,
+        "event": "independentStageProduct",
+        "job": "46BDA2B9-D46F-4216-BF89-6EBE03B1DF3A",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1071.3122985416667
+      },
+      "dequeue": {
+        "originalLine": 60,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "92B0B999-147F-4EE0-BF94-F8F2ADCA4767",
+        "event": "independentStageProduct",
+        "job": "46BDA2B9-D46F-4216-BF89-6EBE03B1DF3A",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": false,
+        "taskPriority": 25,
+        "uptime": 1071.3131818333334,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 93,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "46BDA2B9-D46F-4216-BF89-6EBE03B1DF3A",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1073.3824714583334
+      },
+      "intervalEnd": 1073.3824714583334,
+      "workerOperationCounts": {},
+      "workerRequestsDuringJob": [],
+      "completeWitnessFocuses": [],
+      "confirmations": [],
+      "milestones": [
+        {
+          "originalLine": 63,
+          "current": true,
+          "event": "independentStageProduct",
+          "phase": "group-job-start",
+          "uptime": 1071.3320145833334,
+          "window": 52
+        },
+        {
+          "originalLine": 91,
+          "appearanceMatches": true,
+          "awaits": [
+            {
+              "durationMS": 1063.4004999999433,
+              "resultPresent": true,
+              "revision": 4,
+              "step": "first-directory"
+            },
+            {
+              "durationMS": 959.2942083334037,
+              "resultPresent": true,
+              "revision": 5,
+              "step": "cold-opening-directory"
+            }
+          ],
+          "cancelled": false,
+          "completed": false,
+          "durationMS": 2046.2707916665295,
+          "epochMatches": true,
+          "event": "independentStageProduct",
+          "groupLifetimePresent": true,
+          "holdsDispatch": false,
+          "pendingRead": false,
+          "phase": "group-selection-preparation-exit",
+          "rejectedBy": "none",
+          "returnedDirectories": [
+            {
+              "catalogCensus": {
+                "first": {
+                  "acceptedWindows": 19,
+                  "eligibleSurfaceRows": 25,
+                  "expandedRows": 39,
+                  "ownerRejectedRows": 5,
+                  "ownersAccepted": 3,
+                  "ownersChecked": 7,
+                  "ownersExcludedBundle": 0,
+                  "ownersMissingBundle": 0,
+                  "ownersNotRegular": 4,
+                  "ownersUnavailable": 0,
+                  "parentExcludedRows": 0,
+                  "publicRows": 35
+                },
+                "second": {
+                  "acceptedWindows": 20,
+                  "eligibleSurfaceRows": 26,
+                  "expandedRows": 40,
+                  "ownerRejectedRows": 6,
+                  "ownersAccepted": 3,
+                  "ownersChecked": 8,
+                  "ownersExcludedBundle": 0,
+                  "ownersMissingBundle": 0,
+                  "ownersNotRegular": 5,
+                  "ownersUnavailable": 0,
+                  "parentExcludedRows": 0,
+                  "publicRows": 36
+                }
+              },
+              "catalogComplete": false,
+              "exactIdentityMatches": 1,
+              "matchingRows": [
+                {
+                  "birth": 1795955082150866,
+                  "display": "2109FE05-700B-4D86-963C-08B091DE5E60",
+                  "frame": [
+                    120,
+                    386,
+                    250,
+                    202
+                  ],
+                  "fullscreen": false,
+                  "membership": "known",
+                  "membershipCount": 1,
+                  "membershipRecords": [
+                    "12"
+                  ],
+                  "membershipTruncated": false,
+                  "minimized": false,
+                  "onscreen": true,
+                  "ordinaryRole": true,
+                  "pid": 38463
+                }
+              ],
+              "matchingRowsTruncated": false,
+              "nativeBeganUptime": 1071.3460327500002,
+              "nativeEndedUptime": 1072.3882050833333,
+              "numberMatches": 1,
+              "revision": 4,
+              "selectedBirth": 1795955082150866,
+              "selectedPID": 38463,
+              "selectedWindow": 52,
+              "session": "7F6CF6C5-5FD5-4536-B9BA-8529C99AE1FD",
+              "snapshotPresent": true,
+              "step": "first-directory",
+              "windowCount": 3
+            },
+            {
+              "catalogCensus": {
+                "first": {
+                  "acceptedWindows": 20,
+                  "eligibleSurfaceRows": 26,
+                  "expandedRows": 40,
+                  "ownerRejectedRows": 6,
+                  "ownersAccepted": 3,
+                  "ownersChecked": 8,
+                  "ownersExcludedBundle": 0,
+                  "ownersMissingBundle": 0,
+                  "ownersNotRegular": 5,
+                  "ownersUnavailable": 0,
+                  "parentExcludedRows": 0,
+                  "publicRows": 36
+                },
+                "second": {
+                  "acceptedWindows": 21,
+                  "eligibleSurfaceRows": 28,
+                  "expandedRows": 44,
+                  "ownerRejectedRows": 7,
+                  "ownersAccepted": 3,
+                  "ownersChecked": 8,
+                  "ownersExcludedBundle": 0,
+                  "ownersMissingBundle": 0,
+                  "ownersNotRegular": 5,
+                  "ownersUnavailable": 0,
+                  "parentExcludedRows": 0,
+                  "publicRows": 40
+                }
+              },
+              "catalogComplete": false,
+              "exactIdentityMatches": 1,
+              "matchingRows": [
+                {
+                  "birth": 1795955082150866,
+                  "display": "2109FE05-700B-4D86-963C-08B091DE5E60",
+                  "frame": [
+                    120,
+                    386,
+                    250,
+                    202
+                  ],
+                  "fullscreen": null,
+                  "membership": "known",
+                  "membershipCount": 1,
+                  "membershipRecords": [
+                    "12"
+                  ],
+                  "membershipTruncated": false,
+                  "minimized": null,
+                  "onscreen": true,
+                  "ordinaryRole": null,
+                  "pid": 38463
+                }
+              ],
+              "matchingRowsTruncated": false,
+              "nativeBeganUptime": 1072.4115140416668,
+              "nativeEndedUptime": 1073.1344835,
+              "numberMatches": 1,
+              "revision": 5,
+              "selectedBirth": 1795955082150866,
+              "selectedPID": 38463,
+              "selectedWindow": 52,
+              "session": "7F6CF6C5-5FD5-4536-B9BA-8529C99AE1FD",
+              "snapshotPresent": true,
+              "step": "cold-opening-directory",
+              "windowCount": 4
+            }
+          ],
+          "revision": 5,
+          "step": "cold-opening-directory",
+          "uptime": 1073.3787451666667,
+          "window": 52
+        },
+        {
+          "originalLine": 92,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-failed",
+          "reason": "尚未核对完整的窗口组状态。",
+          "uptime": 1073.3803939583333
+        }
+      ]
+    }
+  ],
+  "explicitNonordinary": {
+    "rosterMetricRecords": 0,
+    "recordsExcludingExplicitNonordinary": 0,
+    "exclusionCountAcrossRosterCalls": 0,
+    "maxExcludedPerRoster": 0,
+    "roleReadsAcrossRosterCalls": 0,
+    "note": "Counts are repeated per roster call, not unique surfaces; opening and closing are distinct reads."
+  },
+  "rosterMetricDetails": "Full original metrics remain in the complete host stderr; aggregate counts refer to calls, not unique surfaces.",
+  "hostTraceFile": "full-product.stderr.log.gz",
+  "revision": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb"
+}

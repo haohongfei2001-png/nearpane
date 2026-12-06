@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "interpretation": "These native subphases are nested within see.cg-window and view. Do not add them to parent durations. Wall durations do not separate native execution from scheduling within each measured interval.",
+  "recordCount": 0,
+  "allExplicitlyNestedInCaller": null,
+  "resultCounts": {},
+  "summary": {
+    "durationMS": {
+      "count": 0,
+      "computedMedian": null,
+      "max": null
+    },
+    "descriptionMS": {
+      "count": 0,
+      "computedMedian": null,
+      "max": null
+    },
+    "birthBeforeMS": {
+      "count": 0,
+      "computedMedian": null,
+      "max": null
+    },
+    "onscreenIDsMS": {
+      "count": 0,
+      "computedMedian": null,
+      "max": null
+    },
+    "birthAfterMS": {
+      "count": 0,
+      "computedMedian": null,
+      "max": null
+    },
+    "otherMS": {
+      "count": 0,
+      "computedMedian": null,
+      "max": null
+    }
+  },
+  "perWorker": {},
+  "slowest": [],
+  "over50MS": [],
+  "hostTraceFile": "full-product.stderr.log.gz",
+  "workerFiles": {},
+  "revision": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb"
+}

@@ -50,7 +50,10 @@ struct QuickNotesCard: View {
             if notebook.readable {
                 NotebookTextEditor(
                     text: Binding(get: { notebook.continuousText },
-                                  set: { _ = notebook.updateContinuousText($0) }),
+                                  set: {
+                                      notebook.markBoardInUse()
+                                      _ = notebook.updateContinuousText($0)
+                                  }),
                     identifier: "quick-notes-editor",
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
                     foreground: SidebarTextColor.primary, startsAtEnd: true)
@@ -71,6 +74,7 @@ struct QuickNotesCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded { notebook.markBoardInUse() })
     }
 
 }

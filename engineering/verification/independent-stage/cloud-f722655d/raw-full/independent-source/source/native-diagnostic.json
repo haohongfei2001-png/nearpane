@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "native-diagnostic.log",
+  "status": "PASS",
+  "stderr": "native-diagnostic.stderr.log"
+}

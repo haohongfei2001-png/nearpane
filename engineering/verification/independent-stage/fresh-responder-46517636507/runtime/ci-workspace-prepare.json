@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "ci-workspace-prepare.log",
+  "status": "PASS",
+  "stderr": "ci-workspace-prepare.stderr.log"
+}

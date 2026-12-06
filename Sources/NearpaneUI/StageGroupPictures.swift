@@ -65,21 +65,17 @@ struct StageGroupDeparture: Equatable {
     struct Selection: Equatable {
         let departure: UUID, member: Stamp?
     }
-    func selection(at point: CGPoint, in size: CGSize, displayFrame: SurfaceRect? = nil,
+    func previewGeometry(in size: CGSize) -> SpacePreviewGeometry {
+        SpacePreviewGeometry(contentFrames: members.map(\.before.frame), size: size)
+    }
+
+    func selection(at point: CGPoint, in size: CGSize,
                    hasImage: (UUID) -> Bool) -> Selection? {
         guard CGRect(origin: .zero, size: size).contains(point) else { return nil }
-        let location: CGPoint
-        if let displayFrame {
-            let geometry = SpacePreviewGeometry(displayFrame: displayFrame, size: size)
-            guard geometry.scale > 0 else { return nil }
-            location = CGPoint(x: ((point.x - geometry.origin.x) / geometry.scale + displayFrame.x - area.x) / area.width,
-                               y: ((point.y - geometry.origin.y) / geometry.scale + displayFrame.y - area.y) / area.height)
-        } else {
-            location = CGPoint(x: point.x / size.width, y: point.y / size.height)
-        }
+        let geometry = previewGeometry(in: size)
+        guard geometry.scale > 0 else { return nil }
         for member in members.reversed() {
-            let r = member.layout
-            if CGRect(x: r.x, y: r.y, width: r.width, height: r.height).contains(location) {
+            if geometry.project(member.before.frame)?.contains(point) == true {
                 return hasImage(member.id) ? Selection(departure: id, member: stamp(for: member)) : nil
             }
         }
@@ -110,7 +106,9 @@ struct StageGroupDeparture: Equatable {
 
     /// An observed sidebar picture must still belong to the same ordinary native desktop.
     func containsOriginal(_ member: Member, in snapshot: DesktopSnapshot, appearance: UUID?) -> Bool {
-        guard matches(snapshot), snapshot.native?.catalogComplete == true,
+        let original = NativeSpaceWindow(pid: member.key.pid, birth: member.key.birth, number: member.key.number)
+        guard matches(snapshot), snapshot.native?.catalogComplete == true ||
+                snapshot.native?.confirmsBoundWindows([original]) == true,
               appearance == nil || appearance == member.appearance else { return false }
         let rows = snapshot.windows.filter { $0.metadata?.number == member.key.number }
         guard rows.count == 1, let row = rows.first else { return false }
@@ -148,41 +146,71 @@ struct StageGroupDeparture: Equatable {
     static func read(group: StageGroupDirectory.Group, first: StageWindowSample, second: StageWindowSample,
                      opening: DesktopSnapshot, closing: DesktopSnapshot, appearances: [DesktopWindowKey: UUID],
                      authorized: [NativeSpaceWindow: UUID]) -> Self? {
-        guard !group.members.isEmpty, group.nativeSpace == second.scope.nativeSpace, group.needsReorganization != true,
-              first.scope == second.scope, first.generation == second.generation, first.sequence < second.sequence,
-              let native = second.nativeID, native > 0, first.nativeID == native, first.workArea == second.workArea,
+        guard first.scope == second.scope, first.generation == second.generation, first.sequence < second.sequence,
+              first.nativeID == second.nativeID, first.workArea == second.workArea else { return nil }
+        return capture(group: group, sample: second, previous: first, opening: opening, closing: closing,
+                       appearances: appearances, authorized: authorized)
+    }
+
+    /// The completed witness already brackets each original AX receiver with two
+    /// real directories. This display-only proof also requires both directory
+    /// frames to equal that physical state; it creates no second window sample.
+    static func read(group: StageGroupDirectory.Group, observed: StageWindowSample,
+                     opening: DesktopSnapshot, closing: DesktopSnapshot, appearances: [DesktopWindowKey: UUID],
+                     authorized: [NativeSpaceWindow: UUID]) -> Self? {
+        capture(group: group, sample: observed, previous: nil, opening: opening, closing: closing,
+                appearances: appearances, authorized: authorized)
+    }
+
+    private static func capture(group: StageGroupDirectory.Group, sample: StageWindowSample, previous: StageWindowSample?,
+                                opening: DesktopSnapshot, closing: DesktopSnapshot,
+                                appearances: [DesktopWindowKey: UUID], authorized: [NativeSpaceWindow: UUID]) -> Self? {
+        guard !group.members.isEmpty, group.nativeSpace == sample.scope.nativeSpace, group.needsReorganization != true,
+              let native = sample.nativeID, native > 0,
               opening.sessionID == closing.sessionID, opening.revision < closing.revision,
-              opening.topologyFingerprint == closing.topologyFingerprint else { return nil }
-        func rank(_ key: DesktopWindowKey, in inventory: DesktopSnapshot) -> Int? {
+              opening.topologyFingerprint == closing.topologyFingerprint,
+              opening.displays == closing.displays, opening.separateSpaces == closing.separateSpaces else { return nil }
+        func rank(_ key: DesktopWindowKey, state: StageWindowState, in inventory: DesktopSnapshot) -> Int? {
             let rows = inventory.windows.filter { $0.metadata?.number == key.number }
-            guard rows.count == 1, let row = rows.first, UUID(uuidString: row.displayID) == second.scope.display,
+            guard rows.count == 1, let row = rows.first, UUID(uuidString: row.displayID) == sample.scope.display,
                   DesktopWindowKey(row) == key, row.membership == .known(recordIDs:[String(native)]),
                   row.metadata?.isOnscreen == true, let z = row.metadata?.frontToBack, z >= 0 else { return nil }
+            if previous == nil {
+                guard row.metadata?.globalFrame == state.frame, row.metadata?.minimized != true,
+                      row.metadata?.fullScreen != true else { return nil }
+            }
             return z
         }
         var ordered = [Member]()
+        var openingOrder = [(id: UUID, rank: Int)]()
         for m in group.members {
             let id = m.windowHint, key = DesktopWindowKey(pid:id.pid,birth:id.birth,number:id.number)
-            guard let state = second.windows[id], state.window == id, first.windows[id] == state,
+            guard let state = sample.windows[id], state.window == id,
+                  previous.map({ $0.windows[id] == state }) != false,
                   state.hiddenSpaceID == nil, authorized[id] == state.lifetime else { return nil }
             if state.visibility == .minimized {
                 for inventory in [opening, closing] {
                     let rows = inventory.windows.filter { $0.metadata?.number == key.number }
                     guard rows.count == 1, let row = rows.first, DesktopWindowKey(row) == key,
                           row.metadata?.minimized == true, row.metadata?.isOnscreen == false,
-                          UUID(uuidString: row.displayID) == second.scope.display,
+                          UUID(uuidString: row.displayID) == sample.scope.display,
                           row.membership == .known(recordIDs:[String(native)]) else { return nil }
                 }
                 continue
             }
             guard state.visibility == .visible,
-                  let appearance = appearances[key], let layout = StageGroupWindow.relativeFrame(state.frame, in: second.workArea),
-                  let z = rank(key, in: closing), z == rank(key, in: opening) else { return nil }
+                  let appearance = appearances[key], let layout = StageGroupWindow.relativeFrame(state.frame, in: sample.workArea),
+                  let z = rank(key, state: state, in: closing), let earlier = rank(key, state: state, in: opening),
+                  previous == nil || z == earlier else { return nil }
+            openingOrder.append((m.id, earlier))
             ordered.append(.init(id:m.id,before:state,appearance:appearance,layout:layout,rank:z))
         }
-        guard !ordered.isEmpty, Set(ordered.map(\.rank)).count == ordered.count else { return nil }
-        let result = Self(id:UUID(),group:group.id,generation:second.generation,session:closing.sessionID,
-            scope:second.scope,nativeID:native,topology:closing.topologyFingerprint,area:second.workArea,
+        guard !ordered.isEmpty, Set(ordered.map(\.rank)).count == ordered.count,
+              Set(openingOrder.map(\.rank)).count == ordered.count,
+              openingOrder.sorted(by: { $0.rank > $1.rank }).map(\.id) == ordered.sorted(by: { $0.rank > $1.rank }).map(\.id)
+        else { return nil }
+        let result = Self(id:UUID(),group:group.id,generation:sample.generation,session:closing.sessionID,
+            scope:sample.scope,nativeID:native,topology:closing.topologyFingerprint,area:sample.workArea,
             members:ordered.sorted { $0.rank > $1.rank })
         return result.matches(opening) && result.matches(closing) ? result : nil
     }
@@ -197,23 +225,28 @@ struct ObservedPictureGroups {
 /// conditional view builder and its optional historical-selection closure.
 private struct StageGroupHistoryMemberTile: View {
     let image: CGImage?
-    let rect: CGRect
+    let frame: StageGroupMiniatureFrame
     let action: (() -> Void)?
     let label: String
     let identifier: String
 
     private struct Pixels: View {
         let image: CGImage?
-        let size: CGSize
+        let frame: StageGroupMiniatureFrame
 
         var body: some View {
+            // Clip the button label itself; clipping only the outer map leaves
+            // a partially offscreen member's AX bounds outside its card.
             SpaceWindowPixels(image: image)
-                .frame(width: size.width, height: size.height)
+                .frame(width: frame.original.width, height: frame.original.height)
+                .offset(x: frame.pictureInVisibleFrame.x, y: frame.pictureInVisibleFrame.y)
+                .frame(width: frame.visible.width, height: frame.visible.height, alignment: .topLeading)
+                .clipped()
                 .contentShape(Rectangle())
         }
     }
 
-    private var pixels: Pixels { Pixels(image: image, size: rect.size) }
+    private var pixels: Pixels { Pixels(image: image, frame: frame) }
 
     private func button(action: @escaping () -> Void) -> some View {
         let control: Button<Pixels> = Button(action: action, label: { pixels })
@@ -231,7 +264,7 @@ private struct StageGroupHistoryMemberTile: View {
                 pixels.accessibilityHidden(true)
             }
         }
-        .offset(x: rect.minX, y: rect.minY)
+        .offset(x: frame.visible.x, y: frame.visible.y)
     }
 }
 
@@ -246,18 +279,17 @@ struct StageGroupHistoryPicture: View {
         return canvas.width / max(1, canvas.height)
     }
 
-    private func memberRect(_ member: StageGroupDeparture.Member, in size: CGSize) -> CGRect {
-        if let displayFrame {
-            return SpacePreviewGeometry(displayFrame: displayFrame, size: size)
-                .project(member.before.frame) ?? .zero
-        }
-        let r = member.layout
-        return CGRect(x: size.width * r.x, y: size.height * r.y,
-                      width: size.width * r.width, height: size.height * r.height)
+    func memberFrame(_ member: StageGroupDeparture.Member, in size: CGSize) -> StageGroupMiniatureFrame? {
+        let projection = departure.previewGeometry(in: size)
+        guard let original = projection.project(member.before.frame) else { return nil }
+        return StageGroupMiniatureFrame(
+            original: .init(x: Double(original.minX), y: Double(original.minY),
+                            width: Double(original.width), height: Double(original.height)),
+            canvas: .init(width: Double(size.width), height: Double(size.height)))
     }
 
-    private func memberTile(_ member: StageGroupDeparture.Member, index: Int, size: CGSize) -> StageGroupHistoryMemberTile {
-        let rect: CGRect = memberRect(member, in: size)
+    private func memberTile(_ member: StageGroupDeparture.Member, index: Int, size: CGSize) -> StageGroupHistoryMemberTile? {
+        guard let frame = memberFrame(member, in: size) else { return nil }
         let image: CGImage? = images[member.id]
         let action: (() -> Void)?
         if let select, image != nil {
@@ -268,20 +300,20 @@ struct StageGroupHistoryPicture: View {
         }
         let label: String = "恢复组合并聚焦第 \(index + 1) 扇窗口"
         let identifier: String = "held-window:" + member.id.uuidString
-        return StageGroupHistoryMemberTile(image: image, rect: rect, action: action, label: label, identifier: identifier)
+        return StageGroupHistoryMemberTile(image: image, frame: frame, action: action, label: label, identifier: identifier)
     }
 
     private func mapContent(size: CGSize) -> some View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(departure.members.enumerated()), id: \.element.id) { index, member in
-                memberTile(member, index: index, size: size)
+                if let tile = memberTile(member, index: index, size: size) { tile }
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .overlay {
             if let select {
                 DesktopMapWindowSelection(target: { point in
-                    departure.selection(at: point, in: size, displayFrame: displayFrame) { images[$0] != nil }
+                    departure.selection(at: point, in: size) { images[$0] != nil }
                 }, select: { select($0.member) }).accessibilityHidden(true)
             }
         }

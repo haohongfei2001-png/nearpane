@@ -7,6 +7,41 @@ import Testing
 struct SpacesWorkerLifecycleTests {
     private typealias Lifecycle = SpacesWorkerLifecycle
 
+    @Test func candidateProfileAcceptsSystemTemporaryPathAliasesWithoutWeakeningInstalledPaths() throws {
+        let name = "nearpane-worker-profile-" + UUID().uuidString.lowercased()
+        let profile = URL(fileURLWithPath: "/private/tmp").appendingPathComponent(name)
+        let fm = FileManager.default
+        try fm.createDirectory(at: profile, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: profile) }
+        // The acceptance runner uses POSIX realpath (/private/tmp), while
+        // Foundation reports its standardized /tmp spelling. Both name the
+        // same real, current-user-owned candidate directory.
+        let alias = URL(fileURLWithPath: "/tmp").appendingPathComponent(name)
+        #expect(SpacesEngineWorker.validProfileDirectory(profile, installed: false))
+        #expect(SpacesEngineWorker.validProfileDirectory(alias, installed: false))
+        #expect(SpacesEngineWorker.validProfileDirectory(URL(fileURLWithPath: profile.path, isDirectory: false), installed: false))
+        #expect(SpacesEngineWorker.validProfileDirectory(profile, installed: true))
+        #expect(!SpacesEngineWorker.validProfileDirectory(alias, installed: true))
+    }
+
+    @Test func workerProfileStillRefusesRedirectedMissingAndNonDirectoryPaths() throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        let profile = root.appendingPathComponent("profile"), fm = FileManager.default
+        try fm.createDirectory(at: profile, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: root) }
+        let leafLink = root.appendingPathComponent("redirected-profile")
+        try fm.createSymbolicLink(at: leafLink, withDestinationURL: profile)
+        let parentLink = root.appendingPathComponent("redirected-parent")
+        try fm.createSymbolicLink(at: parentLink, withDestinationURL: root)
+        let file = root.appendingPathComponent("file")
+        try Data([1]).write(to: file)
+        for installed in [false, true] {
+            for path in [leafLink, parentLink.appendingPathComponent("profile"), file, root.appendingPathComponent("missing")] {
+                #expect(!SpacesEngineWorker.validProfileDirectory(path, installed: installed))
+            }
+        }
+    }
+
     private func owner() -> StageEngineOwner {
         .init(spacesCandidate: .init(osBuild: "26A428", engineRevision: String(repeating: "1", count: 40),
             hostCDHash: String(repeating: "2", count: 40), hardware: "fixture", topology: "fixture",
@@ -31,6 +66,29 @@ struct SpacesWorkerLifecycleTests {
         return data
     }
 
+    @Test func firstFixtureSessionIsOneBoundedSequence() throws {
+        var sequence = EnrolledSpacesTrial.Sequence()
+        #expect(throws: StageSwitchError.ownership) { try sequence.take(.hide) }
+        try sequence.take(.launch)
+        #expect(throws: StageSwitchError.ownership) { try sequence.take(.launch) }
+        sequence.received(0)
+        try sequence.take(.hide)
+        #expect(throws: StageSwitchError.ownership) { try sequence.take(.read) }
+        sequence.received(0)
+        #expect(throws: StageSwitchError.ownership) { try sequence.take(.show) }
+        for operation: EnrolledSpacesTrial.Sequence.Operation in [.read, .read, .show, .read, .read] {
+            try sequence.take(operation)
+            sequence.received(0)
+        }
+        #expect(throws: StageSwitchError.ownership) { try sequence.take(.hide) }
+        var refused = EnrolledSpacesTrial.Sequence()
+        try refused.take(.launch)
+        refused.received(2)
+        #expect(throws: StageSwitchError.ownership) { try refused.take(.hide) }
+        refused.stop()
+        #expect(throws: StageSwitchError.ownership) { try refused.take(.launch) }
+    }
+
     @Test func aHomeWindowAndAnEmptyWALCannotSubstituteForTheExactWorkerTerminal() throws {
         let record = record(owner: owner()), good = try terminal(record)
         #expect(Lifecycle.terminal(good, for: record))
@@ -44,6 +102,75 @@ struct SpacesWorkerLifecycleTests {
         }
         #expect(!Lifecycle.terminal(Data(good.dropLast()), for: record))
         #expect(!Lifecycle.terminal(good + (try terminal(record, replacing: ["phase": "release-pending"])), for: record))
+    }
+
+    @Test func installedWorkerReceiptBelongsToItsOriginalProfileAndHost() {
+        let owner = owner(), profile = URL(fileURLWithPath: "/fixture/original/Nearpane")
+        let prior = record(owner: owner), path = Lifecycle.installedWorker(in: profile).path
+        let seal = String(repeating: "a", count: 64)
+        func installed(_ host: String = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+                       worker: String = "", digest: String? = nil, schema: Int = 2) -> Lifecycle.Record {
+            .init(schema: schema, owner: owner, nonce: prior.nonce, bootID: prior.bootID,
+                  host: .init(pid: prior.host.pid, birth: prior.host.birth, executable: host),
+                  worker: .init(pid: prior.worker.pid, birth: prior.worker.birth, executable: worker.isEmpty ? path : worker),
+                  diagnostic: prior.diagnostic, installedWorkerSHA256: digest)
+        }
+        for host in ["/Applications/Nearpane.app/Contents/MacOS/NearpaneHost", prior.host.executable,
+                     "/Users/test/Applications/Nearpane Beta.app/Contents/MacOS/NearpaneHost"] {
+            #expect(Lifecycle.valid(installed(host, digest: seal), owner: owner, profile: profile))
+        }
+        #expect(!Lifecycle.valid(installed(digest: seal), owner: owner, profile: profile.deletingLastPathComponent()))
+        for host in ["/Applications/Nearpane.app/Contents/Helpers/NearpaneHost",
+                     "/Applications/Nearpane.app/Contents/MacOS/OtherHost", "/Applications/Nearpane/Contents/MacOS/NearpaneHost",
+                     "/Applications/../Nearpane.app/Contents/MacOS/NearpaneHost", "Nearpane.app/Contents/MacOS/NearpaneHost"] {
+            #expect(!Lifecycle.valid(installed(host, digest: seal), owner: owner, profile: profile))
+        }
+        #expect(!Lifecycle.valid(installed(worker: prior.worker.executable, digest: seal), owner: owner, profile: profile))
+        #expect(!Lifecycle.valid(installed(), owner: owner, profile: profile))
+        #expect(!Lifecycle.valid(installed(digest: seal.uppercased()), owner: owner, profile: profile))
+        #expect(!Lifecycle.valid(installed(digest: seal, schema: 1), owner: owner, profile: profile))
+    }
+
+    @Test func verifiedColdReturnDoesNotRequireTheFormerAppToRemainInstalled() throws {
+        let profile = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let owner = owner(), prior = record(owner: owner, boot: try #require(Lifecycle.bootID()))
+        let host = profile.appendingPathComponent("Removed Beta.app/Contents/MacOS/NearpaneHost")
+        #expect(!FileManager.default.fileExists(atPath: host.path))
+        let original = Lifecycle.Record(schema: 2, owner: owner, nonce: prior.nonce, bootID: prior.bootID,
+            host: .init(pid: prior.host.pid, birth: prior.host.birth, executable: host.path),
+            worker: .init(pid: prior.worker.pid, birth: prior.worker.birth, executable: Lifecycle.installedWorker(in: profile).path),
+            diagnostic: prior.diagnostic, installedWorkerSHA256: String(repeating: "a", count: 64))
+        let association = Lifecycle.location(owner: owner, profile: profile), log = profile.appendingPathComponent(original.diagnostic)
+        try JSONEncoder().encode(original).write(to: association)
+        #expect(chmod(association.path, 0o600) == 0)
+        #expect(Lifecycle.completed(owner: owner, profile: profile) == nil)
+        try terminal(original).write(to: log)
+        #expect(chmod(log.path, 0o600) == 0)
+        #expect(Lifecycle.completed(owner: owner, profile: profile)?.previousBoot == false)
+        try terminal(original, replacing: ["parentBirth": original.host.birth + 1]).write(to: log)
+        #expect(Lifecycle.completed(owner: owner, profile: profile) == nil)
+    }
+
+    @Test func coldTerminalCannotDisposeOfTheOriginalOwnersVisibilityMarker() throws {
+        let profile = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let owner = owner(), boot = try #require(Lifecycle.bootID()), record = record(owner: owner, boot: boot)
+        let association = Lifecycle.location(owner: owner, profile: profile), log = profile.appendingPathComponent(record.diagnostic)
+        try JSONEncoder().encode(record).write(to: association)
+        try terminal(record).write(to: log)
+        for file in [association, log] { #expect(chmod(file.path, 0o600) == 0) }
+        #expect(Lifecycle.completed(owner: owner, profile: profile) != nil)
+        let marker = profile.appendingPathComponent("spaces-owner-visibility-" + record.nonce.uuidString.lowercased() + ".jsonl")
+        try Data().write(to: marker)
+        #expect(Lifecycle.completed(owner: owner, profile: profile) == nil)
+        try FileManager.default.removeItem(at: marker)
+        try FileManager.default.createSymbolicLink(at: marker, withDestinationURL: profile.appendingPathComponent("missing"))
+        #expect(Lifecycle.completed(owner: owner, profile: profile) == nil)
+        try FileManager.default.removeItem(at: marker)
+        #expect(Lifecycle.completed(owner: owner, profile: profile) != nil)
     }
 
     @Test func currentWorkerCannotBeMistakenForAnExitedGeneration() throws {

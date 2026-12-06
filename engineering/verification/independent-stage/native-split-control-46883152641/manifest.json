@@ -1,0 +1,164 @@
+{
+  "run": 46883152641,
+  "job": 143467257656,
+  "artifact": 15603913772,
+  "sha256": "df91b98e2e0029d58061e35976322e274e5cbf59a6e7f802ea6cfdf62f56ae1a",
+  "revision": "c972914eaae5777a61109af42c0da0b7299ca45b",
+  "nativeSplitControl": "INCOMPLETE",
+  "r4ProductPath": "NOT_RUN",
+  "productQualificationGranted": false,
+  "originalWindowCleanup": false,
+  "windowWrites": 0,
+  "fixtureFocusCommands": 1,
+  "tile": {
+    "axError": 0,
+    "issued": true,
+    "menuMatches": 1,
+    "operation": "tile",
+    "originalSourceCGFrame": [
+      120,
+      386,
+      250,
+      202
+    ],
+    "physicalGestureClaimed": false,
+    "qualificationGranted": false,
+    "route": "systemFullscreenLeftMenuAXPress",
+    "schema": 1,
+    "status": "ISSUED"
+  },
+  "pair": {
+    "issued": false,
+    "labelMatches": 0,
+    "operation": "pair",
+    "physicalGestureClaimed": false,
+    "pickerEvidence": {
+      "budgetLimitedOwners": [],
+      "kernelOwners": [
+        "appleDock",
+        "appleWindowManager"
+      ],
+      "markerCount": 2,
+      "markerIdentity": "absentAmbiguousOrTruncated",
+      "nativeHalfPresentation": false,
+      "scannedOwnerNodes": {
+        "appleDock": 27,
+        "appleWindowManager": 1
+      },
+      "semanticHits": 0,
+      "semanticPresses": 0
+    },
+    "qualificationGranted": false,
+    "reason": "pickerFixtureNonceMarkerUnavailable",
+    "route": "none",
+    "schema": 1,
+    "status": "BLOCKED"
+  },
+  "ciWorkspaceCleanup": {
+    "cleanup": false,
+    "created": {
+      "id": 12,
+      "type": 0,
+      "uuid": "5EFD4ACE-1AC7-E9E8-3CA1-82C105C3E7F9"
+    },
+    "current": 12,
+    "currentHasSystemUUID": true,
+    "directWindowOperations": 0,
+    "lastRecordedStep": "issued:openMissionControl",
+    "originalCurrent": 1,
+    "phase": "readyCreated",
+    "physicalGestureClaimed": false,
+    "process": {
+      "exit": 0,
+      "log": "ci-workspace-cleanup.log",
+      "status": "PASS",
+      "stderr": "ci-workspace-cleanup.stderr.log"
+    },
+    "qualificationGranted": false,
+    "readOnlyDiagnostics": {
+      "AXTrusted": true,
+      "boundedNodes": 23,
+      "current": 12,
+      "identifierCounts": {
+        "other": 23
+      },
+      "records": [
+        {
+          "id": 1,
+          "type": 0,
+          "uuid": ""
+        },
+        {
+          "id": 12,
+          "type": 0,
+          "uuid": "5EFD4ACE-1AC7-E9E8-3CA1-82C105C3E7F9"
+        }
+      ],
+      "roleCounts": {
+        "AXDockItem": 22,
+        "AXList": 1
+      },
+      "rootChildCount": 1,
+      "rootChildrenAXError": 0,
+      "screens": 1,
+      "signedDockBirth": 1796215092027221,
+      "signedDockPID": 346
+    },
+    "reason": "systemObservationTimedOut",
+    "schema": 1,
+    "status": "FAIL",
+    "systemInputs": 7
+  },
+  "fixtureCleanup": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "files": {
+    "build-engine.json": "fcd2dd9d5a8ee718e93e1c550110d84fe1480bd726a5d07699222ae36a232d84",
+    "build-engine.stderr.log": "9103fe6760f0809e4636855c6db5de4ee154f5d1eb43092658dfe049b31a1151",
+    "build-engine.log": "30aaf2dfb4305b7c59a91c9a959355edb68b9b875bbda2ab85f73a2a3138be0d",
+    "runtime/FixtureA/command.json": "b37cf57d3d97f8b574f9fb8845c6d9f02e0f27ad4a477aee12026853f3645420",
+    "runtime/FixtureA/state.json": "ae2ce18637d5175e90f8079ef0cae3836fa1ff08d8149e568464db062d8e7d6d",
+    "runtime/FixtureA/stderr.log": "287d62b63d358e7a7652dff4ea50bc9a74884870dc951efcab6fde5c6dc7289b",
+    "runtime/FixtureA/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/FixtureB/command.json": "42eb205497b45316af2851b308e9ee3f0d096c13d1e5efa51e0490e2f780286f",
+    "runtime/FixtureB/state.json": "a84acf011eb8298c31ca9bc404d4815c3e36af8862b240ee8ac4060e23ea6e03",
+    "runtime/FixtureB/stderr.log": "c0d2c2ad32eb06a1551fa35efa67ffad7f8e37c99216926e69c89157b0919fa4",
+    "runtime/FixtureB/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-cleanup-receipt.json": "539411aa981ea59ce0d7ca66a2bd242d3b120af6364d597ec9cefdc7884b8392",
+    "runtime/ci-workspace-cleanup.json": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+    "runtime/ci-workspace-cleanup.log": "27643476785fc8e7d1e241a941eeafd7b36f15b5b0b3ef2a1689395a0dacf52e",
+    "runtime/ci-workspace-cleanup.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-prepare-receipt.json": "86041be9b3360ff67a729b33b2ca3d0697f4c13a08f163dba8e3efc4db3cd8fc",
+    "runtime/ci-workspace-prepare.json": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b",
+    "runtime/ci-workspace-prepare.log": "eb7d695b24566191a76f66d43392ec0999aeffe8b582074e1c22b531c5373bc7",
+    "runtime/ci-workspace-prepare.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-state.json": "cfbf95b487fd8800719364ee3dc68b613b9158f05f839f4d8f63c705665ad155",
+    "runtime/config.json": "4e2d691ee78a119ae031aa23325024acf1ec6597ca7847996e581b17f54da311",
+    "runtime/engine-result.json": "7726288e9ed5a83615f68b47d5e6c9611aaea2b75cbaac28a0a0392790b03a1c",
+    "runtime/engine.json": "67580aaef7d093b880b8dfd0fed2c8570e0458bfee83ff285583378f6f2e7f89",
+    "runtime/engine.log": "57bf3a6f044a1a7c6c9c887bee3db5d11d646c05093e4b3b3267f5059f12d4c7",
+    "runtime/engine.stderr.log": "8ccb635afcbae87a604fa7aa91d28f0ea2b150a2ec09c5394f7a866a79726b12",
+    "runtime/kit-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/fixture-cleanup.json": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+    "runtime/kit/build.json": "300823d84a705605a362cb64d0a6966ca33a66737800df63730386903a6f2ab2",
+    "runtime/kit-build.stderr.log": "e6a2969bc67fe102687a8e689f6efd97cbec551b426cf5624f4a4083c77f2526",
+    "runtime/native-split-cancelPicker.request.json": "15facc44a2f791a461f607c9124005d509c559147663c7d62e724c34885624db",
+    "runtime/native-split-cancelPicker.result.json": "f94e2faf0bc8555a2fc38c81d97d1a05c9f94ab4dee0f73bdb5157bee28f777c",
+    "runtime/native-split-cancelPicker.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/native-split-pair.request.json": "d93fd66c99a8bec1c7dd0ee2a8a57231d3212108d5189a09f4cbb4f22d3b7d07",
+    "runtime/native-split-pair.result.json": "6eee5bfc5b09dfaa5e853aa8ba1914c3e5a36611d0b7b48ca8250c0c6f53eb77",
+    "runtime/native-split-pair.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/native-split-tile.request.json": "fbd9227ca084a5a4b2358a36c940ee03d6b4e47c71ab03bc1476309e2ecc2c91",
+    "runtime/native-split-tile.result.json": "52e8361d83972b2a54cd7af74178aefb61486fac1c8c587f404166a34bc86f02",
+    "runtime/native-split-tile.stderr.log": "56529c2c6f766a7b7c1957ac9ec113c71100b695a0c35940910e85ecd275c6f2",
+    "runtime/summary.json": "281a89d688381b7a5d86efb67e5f17aa02e45d44aa0dabf0d6abdab6fd2baebc",
+    "summary.json": "9295814c40733cafe4176821b1baa6126439d0e292907ca7bdb56faaf0c6bb16"
+  }
+}

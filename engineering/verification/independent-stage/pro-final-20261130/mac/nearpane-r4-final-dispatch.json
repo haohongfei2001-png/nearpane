@@ -1,0 +1,39 @@
+{
+  "head": "f6a0493eb179a48c5dde44e4aae0df0b262e7a5c",
+  "dispatches": [
+    {
+      "command": [
+        "/opt/homebrew/bin/gh",
+        "workflow",
+        "run",
+        "independent-stage.yml",
+        "--repo",
+        "haohongfei2001-png/nearpane",
+        "--ref",
+        "pro/independent-stage-engine-20261126",
+        "-f",
+        "performance_baseline=37efb713b2935ae16ada042007b4a77f0d72cf09",
+        "-f",
+        "comparison_only=true"
+      ],
+      "exitCode": 0,
+      "output": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46390436701\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/bin/gh",
+        "workflow",
+        "run",
+        "independent-stage.yml",
+        "--repo",
+        "haohongfei2001-png/nearpane",
+        "--ref",
+        "pro/independent-stage-engine-20261126",
+        "-f",
+        "native_lane=full"
+      ],
+      "exitCode": 0,
+      "output": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46390443757\n"
+    }
+  ]
+}

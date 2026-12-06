@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "command": "inspect-release",
+  "startedAt": "2026-12-02T09:53:09Z",
+  "finishedAt": "2026-12-02T09:53:09Z",
+  "ok": true,
+  "issued": false,
+  "target": {
+    "birthMicros": 512407,
+    "birthSeconds": 1796199380,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/Applications/Nearpane.app",
+    "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "7ae515a3bba743d7480e90aa26edaa5aa5590a9a",
+    "liveSignatureValid": true,
+    "pid": 34446,
+    "uid": 501
+  },
+  "securedMetadata": {
+    "build": "107",
+    "identifier": "com.holdsnow.nearpane.alpha",
+    "source": "76d7b7762cebef44b841ef96a53842bc955cf926",
+    "team": "ZB9D4T66QB",
+    "version": "0.0.2"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "exited-preloads.log",
+  "status": "PASS",
+  "stderr": "exited-preloads.stderr.log"
+}

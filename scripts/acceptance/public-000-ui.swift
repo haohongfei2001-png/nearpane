@@ -152,7 +152,7 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
             try target.validate(); receipt["ok"] = true; return (receipt, 0)
         }
         guard ((command == "tree" || command == "hover") && args.count == 5) ||
-                (command == "press" && args.count == 6) || (command == "press-described" && args.count == 7),
+                ((command == "press" || command == "management-scroll") && args.count == 6) || (command == "press-described" && args.count == 7),
               let number = UInt32(args[4]), number > 0 else { throw Refusal("arguments") }
         guard AXIsProcessTrusted() else { throw Refusal("accessibilityNotGranted") }
         let selected = try window(number, target: target)
@@ -210,6 +210,62 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
             receipt["nodes"] = records; receipt["truncated"] = truncated; receipt["ok"] = true; return (receipt, 0)
         }
         guard !truncated else { throw Refusal("AXTreeTruncated") }
+        if command == "management-scroll" {
+            let env = ProcessInfo.processInfo.environment
+            let destination = args[5]
+            let pages = nodes.filter { text($0, kAXIdentifierAttribute) == "module-management" }
+            guard env["GITHUB_ACTIONS"] == "true", env["RUNNER_ENVIRONMENT"] == "github-hosted",
+                  env["GITHUB_REPOSITORY"] == "haohongfei2001-png/nearpane",
+                  target.bundle.path == "/Applications/Nearpane.app", target.bundleID == "com.holdsnow.nearpane.alpha",
+                  text(selectedRoot, kAXIdentifierAttribute) == "nearpane-main-window",
+                  pages.count == 1, let page = pages.first,
+                  destination == "middle" || destination == "end" else { throw Refusal("hostedPublicManagementRequired") }
+            // The native vertical scrollbar must belong to the same retained module page.
+            func pageBar() -> AXUIElement? {
+                var candidates = Set<AXUIElement>()
+                for node in nodes where text(node, kAXRoleAttribute) == kAXScrollAreaRole {
+                    var item: AXUIElement? = node
+                    for _ in 0..<48 {
+                        guard let current = item else { break }
+                        if CFEqual(current, page) {
+                            if let bar = attribute(node, kAXVerticalScrollBarAttribute),
+                               CFGetTypeID(bar) == AXUIElementGetTypeID() { candidates.insert(bar as! AXUIElement) }
+                            break
+                        }
+                        guard let parent = attribute(current, kAXParentAttribute),
+                              CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
+                        item = (parent as! AXUIElement)
+                    }
+                }
+                return candidates.count == 1 ? candidates.first : nil
+            }
+            try target.validate()
+            try requireConsole()
+            var writable: DarwinBoolean = false, owner: pid_t = 0
+            guard try window(number, target: target).bounds == selected.bounds,
+                  CFEqual(try root(target, number: number, bounds: selected.bounds), selectedRoot)
+            else { throw Refusal("originalModuleWindowChanged") }
+            guard let bar = pageBar() else { throw Refusal("originalModulePageScrollbarUnavailable") }
+            guard let bounds = frame(page), bounds.intersects(selected.bounds) else { throw Refusal("modulePageOutsideOriginalWindow") }
+            let visible = bounds.intersection(selected.bounds)
+            guard ownsTopmostPoint(CGPoint(x: visible.midX, y: visible.midY), number: number, target: target)
+            else { throw Refusal("originalModulePageOccluded") }
+            guard AXUIElementGetPid(bar,&owner) == .success, owner == target.pid,
+                  AXUIElementIsAttributeSettable(bar, kAXValueAttribute as CFString, &writable) == .success,
+                  writable.boolValue, let prior = attribute(bar, kAXValueAttribute) as? NSNumber,
+                  let low = attribute(bar, kAXMinValueAttribute) as? NSNumber,
+                  let high = attribute(bar, kAXMaxValueAttribute) as? NSNumber,
+                  low.doubleValue.isFinite, high.doubleValue.isFinite, low.doubleValue < high.doubleValue else {
+                throw Refusal("originalModuleScrollbarValueUnavailable")
+            }
+            let value = destination == "end" ? high.doubleValue : low.doubleValue + (high.doubleValue - low.doubleValue)/2
+            let result = AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, NSNumber(value: value))
+            receipt["prior"] = prior; receipt["requested"] = value; receipt["issued"] = true
+            receipt["axError"] = result.rawValue; receipt["ok"] = result == .success
+            // Only the separate, retained element's screen hit establishes that a control became visible.
+            try target.validate()
+            return (receipt, result == .success ? 0 : 3)
+        }
         var matches: [AXUIElement] = []
         for node in nodes {
             if command == "press" {

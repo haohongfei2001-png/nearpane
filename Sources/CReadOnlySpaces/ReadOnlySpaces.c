@@ -18,6 +18,28 @@ int NPReadWindowNumberPresence(uint32_t window) {
     return count == 0 ? 0 : (count == 1 ? 1 : -1);
 }
 
+// The ID list is one WindowServer observation. Every selected visible ID must
+// have exactly one matching description from the next call, in the first list's
+// z-order. A disappearance between the two calls is an incomplete observation.
+static CFArrayRef orderedVisibleDescriptions(CFArrayRef selected, CFArrayRef descriptions) {
+    if (!selected || !descriptions) return NULL;
+    CFIndex count = CFArrayGetCount(selected);
+    if (count > 48 || CFArrayGetCount(descriptions) != count) return NULL;
+    const void *ordered[48] = {0};
+    for (CFIndex i = 0; i < count; ++i) {
+        CFDictionaryRef row = CFArrayGetValueAtIndex(descriptions, i);
+        if (!row || CFGetTypeID(row) != CFDictionaryGetTypeID()) return NULL;
+        CFNumberRef number = CFDictionaryGetValue(row, kCGWindowNumber);
+        int64_t id = 0;
+        if (!number || CFGetTypeID(number) != CFNumberGetTypeID() || CFNumberIsFloatType(number) ||
+            !CFNumberGetValue(number, kCFNumberSInt64Type, &id) || id <= 0 || id > UINT32_MAX) return NULL;
+        CFIndex position = CFArrayGetFirstIndexOfValue(selected, CFRangeMake(0, count), (const void *)(uintptr_t)id);
+        if (position == kCFNotFound || ordered[position]) return NULL;
+        ordered[position] = row;
+    }
+    return CFArrayCreate(NULL, ordered, count, &kCFTypeArrayCallBacks);
+}
+
 CFArrayRef NPReadVisibleWindowDescriptions(const uint32_t *windows, int count) {
     if (!windows || count <= 0 || count > 48) return NULL;
     CFArrayRef ordered = CGWindowListCreate(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements,
@@ -40,26 +62,23 @@ CFArrayRef NPReadVisibleWindowDescriptions(const uint32_t *windows, int count) {
     if (!selected) return NULL;
     CFArrayRef descriptions = CFArrayGetCount(selected) ? CGWindowListCreateDescriptionFromArray(selected)
                                                         : CFArrayCreate(NULL, NULL, 0, &kCFTypeArrayCallBacks);
-    // The description API can omit a window closed during the call. Join by number
-    // and retain the ordering from the independent on-screen number list.
-    CFMutableArrayRef result = descriptions ? CFArrayCreateMutable(NULL, count, &kCFTypeArrayCallBacks) : NULL;
-    if (result) {
-        for (CFIndex i = 0; i < CFArrayGetCount(selected); i++) {
-            int64_t expected = (uintptr_t)CFArrayGetValueAtIndex(selected, i);
-            for (CFIndex j = 0; j < CFArrayGetCount(descriptions); j++) {
-                CFDictionaryRef row = CFArrayGetValueAtIndex(descriptions, j);
-                CFNumberRef number = CFDictionaryGetValue(row, kCGWindowNumber);
-                int64_t id = 0;
-                if (number && CFNumberGetValue(number, kCFNumberSInt64Type, &id) && id == expected) {
-                    CFArrayAppendValue(result, row);
-                    break;
-                }
-            }
-        }
-    }
+    CFArrayRef result = orderedVisibleDescriptions(selected, descriptions);
     if (descriptions) CFRelease(descriptions);
     CFRelease(selected);
     return result;
+}
+
+CFArrayRef NPReadWindowDescriptions(const uint32_t *windows, int count) {
+    if (!windows || count <= 0 || count > 8192) return NULL;
+    CFMutableArrayRef numbers = CFArrayCreateMutable(NULL, count, NULL);
+    if (!numbers) return NULL;
+    for (int i = 0; i < count; ++i) {
+        if (windows[i] == kCGNullWindowID) { CFRelease(numbers); return NULL; }
+        CFArrayAppendValue(numbers, (const void *)(uintptr_t)windows[i]);
+    }
+    CFArrayRef descriptions = CGWindowListCreateDescriptionFromArray(numbers);
+    CFRelease(numbers);
+    return descriptions;
 }
 
 // Signed 32-bit connection and CGWindowID in an explicit CFArray. These are
@@ -72,6 +91,7 @@ typedef CFArrayRef (*CopyAllSpaces)(int, int);
 static CopyManaged managed;
 static CopyMembership membership;
 static CopyAllSpaces allSpaces;
+static int (*spaceKind)(int, uint64_t);
 typedef CGError (*ReadLogicalBounds)(int, uint32_t, CGRect *);
 static ReadLogicalBounds logicalBounds;
 typedef CFArrayRef (*CopySpaceWindowNumbers)(int, uint32_t, CFArrayRef, uint32_t, uint64_t *, uint64_t *);
@@ -116,6 +136,7 @@ static void resolveGetters(void) {
     managed = (CopyManaged)dlsym(handle, "SLSCopyManagedDisplaySpaces");
     membership = (CopyMembership)dlsym(handle, "SLSCopySpacesForWindows");
     allSpaces = (CopyAllSpaces)dlsym(handle, "SLSCopySpaces");
+    spaceKind = (int (*)(int, uint64_t))dlsym(handle, "SLSSpaceGetType");
     logicalBounds = (ReadLogicalBounds)dlsym(handle, "SLSGetWindowBounds");
     spaceWindowNumbers = (CopySpaceWindowNumbers)dlsym(handle, "SLSCopyWindowsWithOptionsAndTags");
 }
@@ -210,6 +231,13 @@ CFArrayRef NPReadAllSpaceNumbers(void) {
     return result;
 }
 
+int NPReadCatalogSpaceType(uint64_t space) {
+    int c = connection;
+    if (!space || c <= 0 || !spaceKind || !mainConnection || mainConnection() != c) return -1;
+    int kind = spaceKind(c, space);
+    return mainConnection() == c && kind >= 0 ? kind : -1;
+}
+
 static CFArrayRef copyWindowSpaces(uint32_t window, int selector) {
     if (!window || connection <= 0 || !membership) return NULL;
     int32_t id;
@@ -253,6 +281,25 @@ int NPReadExistingWindowNumbers(uint32_t *out, int capacity) {
     if (count > 0 && count <= capacity) {
         result = (int)count;
         for (CFIndex i = 0; i < count; i++) {
+            uintptr_t id = (uintptr_t)CFArrayGetValueAtIndex(ids, i);
+            if (!id || id > UINT32_MAX) { result = -1; break; }
+            out[i] = (uint32_t)id;
+        }
+    }
+    CFRelease(ids);
+    return result;
+}
+
+int NPReadOnscreenWindowNumbers(uint32_t *out, int capacity) {
+    if (!out || capacity <= 0 || capacity > 16384) return -1;
+    CFArrayRef ids = CGWindowListCreate(kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
+    if (!ids) return -1;
+    CFIndex count = CFArrayGetCount(ids);
+    int result = -1;
+    if (count >= 0 && count <= capacity) {
+        result = (int)count;
+        for (CFIndex i = 0; i < count; i++) {
+            // CGWindowListCreate stores raw CGWindowIDs, not CFNumber objects.
             uintptr_t id = (uintptr_t)CFArrayGetValueAtIndex(ids, i);
             if (!id || id > UINT32_MAX) { result = -1; break; }
             out[i] = (uint32_t)id;

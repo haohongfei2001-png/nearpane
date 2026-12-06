@@ -38,7 +38,20 @@ final class ModuleSwitchCoordinator {
             apply(id, enabled, host: host, modules: modules)
             return
         }
-        guard host.isRunning, host.registry.preferences.contains(where: { $0.id == id && $0.enabled }) else { return }
+        stopSpaces(host: host, modules: modules)
+    }
+
+    func stopSpaces(host: HostSession, modules: EmbeddedModules?, removing: (@MainActor () throws -> Void)? = nil) {
+        let id = BuiltinCatalog.desktop
+        guard !changing.contains(id) else { return }
+        issues[id] = nil
+        let stage = modules?.windowPreviews.currentDesktop?.stageEngine
+        guard host.isRunning, let preference = host.registry.preferences.first(where: { $0.id == id }),
+              preference.enabled || removing != nil else { return }
+        guard stage != nil || prepareSpacesOverride != nil else {
+            issues[id] = "无法核对原窗口的恢复记录，请重新打开完整的 Nearpane 后重试。"
+            return
+        }
         guard navigation.dispatchAvailable else {
             issues[id] = "请回到普通桌面后重试停用，已隐藏的窗口需要先返回。"
             return
@@ -53,7 +66,7 @@ final class ModuleSwitchCoordinator {
             let current: @MainActor () -> Bool = { [weak self, weak host] in
                 guard let self, let host else { return false }
                 return request == operation && host.isRunning && navigation.isCurrent(token) &&
-                    host.registry.preferences.contains { $0.id == id && $0.enabled }
+                    host.registry.preferences.contains { $0.id == id && $0.enabled == preference.enabled }
             }
             do {
                 guard current() else { throw StageSwitchError.interrupted }
@@ -63,8 +76,13 @@ final class ModuleSwitchCoordinator {
                 // No suspension between the last return/current check and the
                 // persisted preference: another sidebar action cannot slip in.
                 apply(id, false, host: host, modules: modules)
+                if let removing, issues[id] == nil {
+                    do { try removing(); host.presentationChanged?() }
+                    catch { issues[id] = error.localizedDescription }
+                }
             } catch {
-                issues[id] = "尚未确认所有窗口已返回，空间调度保持启用。请稍后重试。"
+                issues[id] = removing == nil ? "尚未确认所有窗口已返回，空间调度保持启用。请稍后重试。" :
+                    "尚未确认所有窗口已返回，空间调度模块已保留。请稍后重试。"
             }
         }
         // The shared lane can discard a queued action when macOS takes over.
@@ -76,7 +94,8 @@ final class ModuleSwitchCoordinator {
                 do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
             }
             guard request == operation else { return }
-            issues[id] = "这次停用被其他窗口操作中断，空间调度保持启用。请重试。"
+            issues[id] = removing == nil ? "这次停用被其他窗口操作中断，空间调度保持启用。请重试。" :
+                "这次删除被其他窗口操作中断，空间调度模块已保留。请重试。"
             finish(operation)
         }
     }
@@ -101,6 +120,10 @@ final class ModuleSwitchCoordinator {
     func remove(_ id: String, host: HostSession, modules: EmbeddedModules?) {
         guard PublicReleasePreset.moduleIDs.contains(id), let installation = modules?.installation,
               !changing.contains(id) else { return }
+        if id == BuiltinCatalog.desktop {
+            stopSpaces(host: host, modules: modules) { try installation.remove(id) }
+            return
+        }
         changing.insert(id); issues[id] = nil
         Task { @MainActor [weak self, weak host, weak modules] in
             guard let self, let host else { return }

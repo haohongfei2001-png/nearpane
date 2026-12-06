@@ -1,0 +1,579 @@
+{
+  "run": 46859106401,
+  "job": 143383350787,
+  "artifact": 15595618817,
+  "artifactSHA256": "cd902e3d7f6539c30b5770cf7431af3232998dfb2d85b1431d812c76a075ea26",
+  "revision": "90e5166c344625d0afe19972a2f578e208b3c422",
+  "overall": "INCOMPLETE",
+  "actualR4Inputs": 1,
+  "doubleConfirmedSteps": [],
+  "groupMergeSplit": "NOT_RUN",
+  "yellowButtonRouting": "NOT_RUN",
+  "firstFailure": "R4SwitchReadbackFailed",
+  "wallpaper": {},
+  "physicalRevealSamples": 0,
+  "hostShutdown": {
+    "end": 920.7012866666668,
+    "milliseconds": 6.948458333340568,
+    "released": true,
+    "start": 920.6943382083334
+  },
+  "hostCleanup": true,
+  "allOriginalsAfterShutdown": {
+    "confirmed": true,
+    "observations": [
+      {
+        "focus": {
+          "required": false
+        },
+        "readEnd": 920.7329452500001,
+        "readStart": 920.7221378333334,
+        "received": 920.7329849583334,
+        "uptime": 920.7329849583334,
+        "windows": [
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 54,
+            "onScreen": true,
+            "pid": 33207,
+            "space": 12,
+            "visibilityMatched": true
+          },
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 56,
+            "onScreen": true,
+            "pid": 33207,
+            "space": 12,
+            "visibilityMatched": true
+          },
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 57,
+            "onScreen": true,
+            "pid": 33345,
+            "space": 12,
+            "visibilityMatched": true
+          }
+        ]
+      },
+      {
+        "focus": {
+          "required": false
+        },
+        "readEnd": 920.7997095833334,
+        "readStart": 920.7957422083334,
+        "received": 920.8283990000001,
+        "uptime": 920.8283990000001,
+        "windows": [
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 54,
+            "onScreen": true,
+            "pid": 33207,
+            "space": 12,
+            "visibilityMatched": true
+          },
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 56,
+            "onScreen": true,
+            "pid": 33207,
+            "space": 12,
+            "visibilityMatched": true
+          },
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 57,
+            "onScreen": true,
+            "pid": 33345,
+            "space": 12,
+            "visibilityMatched": true
+          }
+        ]
+      }
+    ]
+  },
+  "workerTerminals": [
+    {
+      "event": "spacesWorker",
+      "phase": "closed",
+      "pid": 33372,
+      "parentPID": 33364,
+      "birth": 1796208724096884,
+      "parentBirth": 1796208722828124,
+      "lifecycleNonce": "c2de69be-6333-4219-977e-b70f30292b11",
+      "engineDestroyed": true,
+      "pendingDrained": true,
+      "transport": 0,
+      "status": 0,
+      "detail": 0,
+      "flags": 0,
+      "owned": 0
+    }
+  ],
+  "fixtureCleanup": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "ciWorkspaceCleanup": {
+    "cleanup": true,
+    "created": {
+      "id": 12,
+      "type": 0,
+      "uuid": "6E68A8C6-AA32-844F-5020-B0C2D310A433"
+    },
+    "current": 1,
+    "currentHasSystemUUID": false,
+    "directWindowOperations": 0,
+    "lastRecordedStep": "observed:missionControlStablyClosed",
+    "originalCurrent": 1,
+    "phase": "cleaned",
+    "physicalGestureClaimed": false,
+    "process": {
+      "exit": 0,
+      "log": "ci-workspace-cleanup.log",
+      "status": "PASS",
+      "stderr": "ci-workspace-cleanup.stderr.log"
+    },
+    "qualificationGranted": false,
+    "schema": 1,
+    "status": "READY",
+    "systemInputs": 11
+  },
+  "dependentScenarios": {
+    "hostCrashRecovery": "NOT_RUN",
+    "newWindowLifecycle": "NOT_RUN",
+    "windowCloseLifecycle": "NOT_RUN",
+    "applicationExitLifecycle": "NOT_RUN"
+  },
+  "filesSHA256": {
+    "independent-runtime/build-engine.json": "fcd2dd9d5a8ee718e93e1c550110d84fe1480bd726a5d07699222ae36a232d84",
+    "independent-runtime/build-engine.log": "1bf80a91f70689d6df91c36c92f3d052ef6aa643d2a6ca23c85ca870880ebb28",
+    "independent-runtime/build-engine.stderr.log": "a9e5aa406845ea2357cd6ea8f0ff796e5ffc071893ff4c55d44f8bbc0e31b0d5",
+    "independent-runtime/runtime/FixtureA/command.json": "ca6b6033e140f933c234ac7c58c80d439005ffb2daee64e3e61a0cbf474b9a9d",
+    "independent-runtime/runtime/FixtureA/state.json": "a6d73c16760dd52b5f754ae225e2d7e53f5d3811e56cf3bd5aa1b6bc6627235f",
+    "independent-runtime/runtime/FixtureA/stderr.log": "b193311c4cba6e16a132231125a2f352abf1b870de0d385f955c57ca33cfbd1a",
+    "independent-runtime/runtime/FixtureA/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/FixtureB/command.json": "72f4f01b7c790062186e4cd4a019e589f1915efebe9a88f97462492e492107ab",
+    "independent-runtime/runtime/FixtureB/state.json": "3f4602c79afa221f1ebeb3703b3eb6e2171d5af9e9c15808de0b89fe081eb72c",
+    "independent-runtime/runtime/FixtureB/stderr.log": "0e595c26e1235105a08b947b074a7a03f4afd427b758c64d1bd43eeb5ddb5d5f",
+    "independent-runtime/runtime/FixtureB/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/ci-workspace-cleanup-receipt.json": "a73bca0f8d83f4f25dc06be81fadc7d23d337a72a20fa0f8d7ec92f78b65dc5f",
+    "independent-runtime/runtime/ci-workspace-cleanup.json": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+    "independent-runtime/runtime/ci-workspace-cleanup.log": "4dd0d0eff8d362dbed44d515ce8b955fc4962f71282343e13468caccb45112aa",
+    "independent-runtime/runtime/ci-workspace-cleanup.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/ci-workspace-prepare-receipt.json": "63bbb202020bfe2ad44baf3d7783a860b3aabc537f2241702228156376652b52",
+    "independent-runtime/runtime/ci-workspace-prepare.json": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b",
+    "independent-runtime/runtime/ci-workspace-prepare.log": "94372324c1cf005fe8052dc44523ebcc79ec570805c6b46d76fd91d015ce72af",
+    "independent-runtime/runtime/ci-workspace-prepare.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/ci-workspace-state.json": "ce12c26f2c36228a9e20db3b1fcb618d63c55164aca2dc8c5e231073b00d0cab",
+    "independent-runtime/runtime/config.json": "33f087ba011f8401e0b9e892456a9cdf3657e8bafd4665434e8c935cbc2023e3",
+    "independent-runtime/runtime/engine-result.json": "9dcd3b23d3c9b858d716a7633e91659f6cb7a91c29a1d560b183bb5e2e67ba3a",
+    "independent-runtime/runtime/engine.json": "5a2f1fb2f8673ce64de917c563087b857865589284893bbe29116d13b57266f3",
+    "independent-runtime/runtime/engine.log": "0be3be381083cce1f550b21e7b1c4285f9c5fdc21bac8bb2b339a004e729120f",
+    "independent-runtime/runtime/engine.stderr.log": "ac9fd6fd6e292d27175fe38561c4d511831c5c37a55ac5104933d3158427b4ff",
+    "independent-runtime/runtime/fixture-cleanup.json": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+    "independent-runtime/runtime/kit-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/kit-build.stderr.log": "55ceb6ef3829ce6e48afca7ba3ac40e154916735cdb9cb24f1e649a52225cc45",
+    "independent-runtime/runtime/kit/build.json": "c03925d3ad9aa0a816b0abea460c81d351ec787704e81e4b978287c14cab4e06",
+    "independent-runtime/runtime/product.json": "a0d5c808a383ebcac227b5305fb8d918bae0d62bb16f4c36edc3512fc9f64c1d",
+    "independent-runtime/runtime/product.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product.stderr.log": "c77a354a3a907a218c89f391111b3fbb53249118fbd66eb483250c28f4aa90a0",
+    "independent-runtime/runtime/product/config.json": "4600e7fdf40adda0642ffacbe2f9322e4a7e056de1cffac188a455ad8ccb8dc5",
+    "independent-runtime/runtime/product/host-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "independent-runtime/runtime/product/host-read-queue-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "independent-runtime/runtime/product/host-selection-preparation-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "independent-runtime/runtime/product/host-startup-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "independent-runtime/runtime/product/product-result.json": "bf5d8a5759c149c9ee12565caf5690d14b7318c63d825d90fa503c725d22bc40",
+    "independent-runtime/runtime/product/profile/Nearpane/host-configuration.json": "89d99ef115f02eadfd1f5a48fe518c6463c5a3ed3dc31a8bf06d561e06c78294",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-ba11beda-7910-4e80-91c6-91c4ec2e0a75.json": "0c99c067e7721d721b33229812d4880e4a047dc464037bc24aa22ada11442061",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-c2de69be-6333-4219-977e-b70f30292b11.jsonl": "ac1d5553c1cc40ca2b78b4a410ec9450c34a70a25f56467dbcb32dfefae75316",
+    "independent-runtime/runtime/product/profile/Nearpane/stage-groups-v2.json": "514f8cf24246152669dda1b1d24689d09a29a0be6e97b793b22693667982e2fa",
+    "independent-runtime/runtime/product/profile/Nearpane/stage-visibility-v1.json": "7b9cb31f49ea69234d8619bdc05b9c6ee9b7b57c9fe33425699cf2257b86057c",
+    "independent-runtime/runtime/product/r4-press-6c3830f0-16b8-4560-8228-3ac059880c89.log": "f4393f258aae986333bd1fdd14a5f95713ce7036524d8f52ac8bfc31bc899af7",
+    "independent-runtime/runtime/product/r4-press-6c3830f0-16b8-4560-8228-3ac059880c89.request.json": "c275a1f6bdb4cb4502c259f08ef36ba4951689925bc3f89170eda4a229c3c20c",
+    "independent-runtime/runtime/product/r4-press-6c3830f0-16b8-4560-8228-3ac059880c89.result.json": "7c7367d5b5f8eb93cc20c019a0767e7527fcaf580e47b8fa072431cf5e552cd0",
+    "independent-runtime/runtime/product/r4-press-6c3830f0-16b8-4560-8228-3ac059880c89.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/selection-timing.json": "2a3c478e82d1af603cd48dd77592d177e22810c1a58f959bd680f2fa3bf42951",
+    "independent-runtime/runtime/summary.json": "7bae64acbda24dece957b20eef9d237cb6a1566c33f8b030c80b2b69ae77e36f",
+    "independent-runtime/summary.json": "6036fa2158e9bfecd46b0cc7b36bd4cde7d453cb6e7cbaf9d8b12eaa0fbfd505"
+  },
+  "firstSelection": "singletonCycle/0",
+  "press": {
+    "status": "ISSUED",
+    "reason": "realAccessibilityPressIssued",
+    "issued": true,
+    "axError": 0,
+    "inputUptime": 912.662977625
+  },
+  "baseline": {
+    "phase": "R4PhysicalBaseline",
+    "uptime": 911.657619875,
+    "windows": [
+      {
+        "number": 54,
+        "onScreen": true,
+        "pid": 33207,
+        "space": 12
+      },
+      {
+        "number": 56,
+        "onScreen": true,
+        "pid": 33207,
+        "space": 12
+      },
+      {
+        "number": 57,
+        "onScreen": true,
+        "pid": 33345,
+        "space": 12
+      }
+    ]
+  },
+  "ownerLookupLoss": {
+    "requestRevision": 6,
+    "boundary": "closing",
+    "initialCall": "NSRunningApplication(processIdentifier:)",
+    "truncated": false,
+    "retryEligible": false,
+    "systemErrorAvailableFromAppKit": false,
+    "recoveredWholeCohort": false,
+    "originalOwners": [
+      {
+        "firstWindow": 68,
+        "opening": {
+          "status": 2,
+          "birth": 1796208719020538,
+          "queriedPID": 33345,
+          "returnedBytes": 136,
+          "reportedPID": 33345
+        },
+        "pid": 33345
+      }
+    ],
+    "initialResult": "nil",
+    "checkedMissingPIDs": 1,
+    "readSession": "713BB7D2-B57F-4A11-965D-66E79469F770",
+    "event": "desktopOverviewOwnerLookupLoss"
+  },
+  "pairedCatalogDifference": {
+    "requestRevision": 6,
+    "onlyAtOpening": {
+      "count": 6,
+      "rows": [
+        {
+          "frame": {
+            "width": 1024,
+            "height": 30,
+            "x": 0,
+            "y": 0
+          },
+          "membership": {
+            "unknown": {}
+          },
+          "birth": 1796208719020538,
+          "number": 68,
+          "pid": 33345
+        },
+        {
+          "reportedOnscreen": true,
+          "frame": {
+            "width": 250,
+            "x": 680,
+            "height": 202,
+            "y": 386
+          },
+          "membership": {
+            "known": {
+              "recordIDs": [
+                "12"
+              ]
+            }
+          },
+          "birth": 1796208719020538,
+          "number": 57,
+          "pid": 33345
+        },
+        {
+          "frame": {
+            "y": 0,
+            "width": 1024,
+            "x": 0,
+            "height": 30
+          },
+          "membership": {
+            "unknown": {}
+          },
+          "birth": 1796208719020538,
+          "number": 69,
+          "pid": 33345
+        },
+        {
+          "frame": {
+            "height": 30,
+            "y": 0,
+            "x": 0,
+            "width": 1024
+          },
+          "membership": {
+            "unknown": {}
+          },
+          "birth": 1796208719020538,
+          "number": 67,
+          "pid": 33345
+        },
+        {
+          "frame": {
+            "height": 30,
+            "x": 0,
+            "y": 0,
+            "width": 1024
+          },
+          "membership": {
+            "unknown": {}
+          },
+          "birth": 1796208719020538,
+          "number": 66,
+          "pid": 33345
+        },
+        {
+          "frame": {
+            "width": 500,
+            "y": 268,
+            "height": 500,
+            "x": 0
+          },
+          "membership": {
+            "unknown": {}
+          },
+          "birth": 1796208719020538,
+          "number": 58,
+          "pid": 33345
+        }
+      ]
+    },
+    "onlyAtClosing": {
+      "count": 0,
+      "rows": []
+    },
+    "event": "desktopOverviewRosterChange",
+    "readSession": "713BB7D2-B57F-4A11-965D-66E79469F770"
+  },
+  "witnessRejection": {
+    "bindings": 0,
+    "claims": 0,
+    "durationMS": 50.000375000081476,
+    "event": "independentStageProduct",
+    "expectedDisplay": "2109FE05-700B-4D86-963C-08B091DE5E60",
+    "expectedSession": "713BB7D2-B57F-4A11-965D-66E79469F770",
+    "expectedSpace": "6E68A8C6-AA32-844F-5020-B0C2D310A433",
+    "openingRosterMetrics": {
+      "candidateCount": 0,
+      "candidateEnumerationCompleted": false,
+      "explicitNonordinaryCount": 0,
+      "nestedInPhaseDurations": true,
+      "retainedCount": 0,
+      "roleReadCount": 0,
+      "roleReadMaxMS": 0,
+      "roleReadTotalMS": 0,
+      "roleTimingIncludesTaskQueueAndActorResume": true
+    },
+    "phase": "witness-read-rejected",
+    "pid": 0,
+    "rosterRejection": {
+      "reason": "catalog-complete",
+      "stage": "home-catalog"
+    },
+    "rosterSnapshot": {
+      "catalogCensus": {
+        "first": {
+          "acceptedWindows": 19,
+          "eligibleSurfaceRows": 23,
+          "expandedRows": 38,
+          "ownerRejectedRows": 4,
+          "ownersAccepted": 3,
+          "ownersChecked": 7,
+          "ownersExcludedBundle": 0,
+          "ownersMissingBundle": 0,
+          "ownersNotRegular": 4,
+          "ownersUnavailable": 0,
+          "parentExcludedRows": 0,
+          "publicRows": 34
+        },
+        "second": {
+          "acceptedWindows": 13,
+          "eligibleSurfaceRows": 23,
+          "expandedRows": 38,
+          "ownerRejectedRows": 10,
+          "ownersAccepted": 2,
+          "ownersChecked": 7,
+          "ownersExcludedBundle": 0,
+          "ownersMissingBundle": 0,
+          "ownersNotRegular": 4,
+          "ownersUnavailable": 1,
+          "parentExcludedRows": 0,
+          "publicRows": 34
+        }
+      },
+      "catalogComplete": "false",
+      "catalogIssueCount": 1,
+      "catalogIssues": [
+        "windowRosterChanged"
+      ],
+      "catalogIssuesTruncated": false,
+      "displayCount": 1,
+      "displayPresent": true,
+      "freshness": "fresh",
+      "matchingScopeCount": 1,
+      "nativeBeganUptime": 912.7610788750001,
+      "nativeEndedUptime": 912.7833313333334,
+      "population": "workWindows",
+      "revision": 6,
+      "sampledFrom": 1796208724.118258,
+      "sampledTo": 1796208724.1404052,
+      "scopeCount": 1,
+      "scopeFactsTruncated": false,
+      "scopes": [
+        {
+          "recordCount": 2,
+          "records": [
+            {
+              "current": false,
+              "fullscreenUUID": "unavailable",
+              "id": "1",
+              "ordinaryUUID": "unavailable"
+            },
+            {
+              "current": true,
+              "fullscreenUUID": "unavailable",
+              "id": "12",
+              "ordinaryUUID": "6E68A8C6-AA32-844F-5020-B0C2D310A433"
+            }
+          ]
+        }
+      ],
+      "separateSpaces": "true",
+      "session": "713BB7D2-B57F-4A11-965D-66E79469F770",
+      "spaces": "observed",
+      "stageManagerEnabled": "false",
+      "topologyConsistent": true,
+      "windowCount": 2,
+      "windowLimitReached": false
+    },
+    "sequence": 0,
+    "step": "opening-roster",
+    "unchangedPermitTiming": {
+      "asynchronousPermitDurationsMayOverlap": true,
+      "availabilityPhaseIncludesRejectionFacts": true,
+      "count": 0,
+      "maxMS": 0,
+      "nestedInPhaseDurations": true,
+      "phaseDurationsNestedInPermit": true,
+      "phases": {},
+      "physicalSessionPhaseIncludesQueueAndActorResume": true,
+      "totalMS": 0
+    },
+    "uptime": 912.8109467500001,
+    "window": 0
+  },
+  "subsequentPhases": {
+    "yellowButtonRouting": "NOT_RUN",
+    "nativeFullScreen": "NOT_RUN",
+    "fullScreenSplitView": "NOT_RUN",
+    "newWindowLifecycle": "NOT_RUN",
+    "applicationExitLifecycle": "NOT_RUN"
+  },
+  "originalOrdinaryPanelWait": "NOT_RUN",
+  "source": "90e5166c344625d0afe19972a2f578e208b3c422",
+  "ownerScope": {
+    "fixture": "FixtureB",
+    "pid": 33345,
+    "birth": 1796208719020538,
+    "enrolledWindow": 57,
+    "firstClosingCGReceiver": 68,
+    "originalAffectedWindowNumbers": [
+      57,
+      58,
+      66,
+      67,
+      68,
+      69
+    ],
+    "appKitReturn": "nil; this initializer exposes no numeric error",
+    "kernelBytes": 136,
+    "kernelStatus": 2,
+    "kernelErrno": "none on successful full proc_bsdinfo read",
+    "originalOpeningApplicationObjectEquality": "NOT_READ",
+    "selectionBackendWrite": "NOT_STARTED"
+  },
+  "cleanupBoundary": {
+    "stageWindowShutdown": {
+      "end": 920.7012866666668,
+      "milliseconds": 6.948458333340568,
+      "released": true,
+      "start": 920.6943382083334
+    },
+    "originalThreeDoubleVisibleHomeFrame": true,
+    "fixtureChildren": [
+      {
+        "command": "ownedWindowQuit",
+        "exit": 0
+      },
+      {
+        "command": "ownedWindowQuit",
+        "exit": 0
+      }
+    ],
+    "ciWorkspace": {
+      "cleanup": true,
+      "created": {
+        "id": 12,
+        "type": 0,
+        "uuid": "6E68A8C6-AA32-844F-5020-B0C2D310A433"
+      },
+      "current": 1,
+      "currentHasSystemUUID": false,
+      "directWindowOperations": 0,
+      "lastRecordedStep": "observed:missionControlStablyClosed",
+      "originalCurrent": 1,
+      "phase": "cleaned",
+      "physicalGestureClaimed": false,
+      "process": {
+        "exit": 0,
+        "log": "ci-workspace-cleanup.log",
+        "status": "PASS",
+        "stderr": "ci-workspace-cleanup.stderr.log"
+      },
+      "qualificationGranted": false,
+      "schema": 1,
+      "status": "READY",
+      "systemInputs": 11
+    },
+    "laterHostCrashSameProfile": "NOT_RUN"
+  }
+}

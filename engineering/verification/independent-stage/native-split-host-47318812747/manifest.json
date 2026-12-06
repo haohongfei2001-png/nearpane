@@ -1,0 +1,28 @@
+{
+  "run": 47318812747,
+  "job": 144992692776,
+  "runnerName": "GitHub Actions 1000063114",
+  "revision": "be4454f8b95bda79964a84f3440c9ddfa4753a26",
+  "artifact": 15833430747,
+  "artifactSize": 33493885,
+  "artifactSHA256": "4201712e0694a2b8cee3aa5b10c07b1b7ac480630560f3a806eddaeee574bba8",
+  "candidateZIP_SHA256": "ab6063ea509ccf84c33564ceb44eae4b2a4b94fd1abc55bcc47bd3e46553e118",
+  "rawEvidenceSHA256": "2e28a0f728d5f7e221ff9f7286250977050c17a29aa18ca23d48e6e845cd7c6a",
+  "filesSHA256": {
+    "Nearpane-independent-candidate.json": "f2089d6135839ecb77f92c39a7bacf06b72105b082c4213ba71b8c9dd0e4c9f4",
+    "Nearpane-independent-candidate.sha256": "79212f4c49481e814e0b37df83b0d595d407e7f1c77cc7ee0ede1cae0088c708",
+    "independent-runtime/build-engine.json": "fcd2dd9d5a8ee718e93e1c550110d84fe1480bd726a5d07699222ae36a232d84",
+    "independent-runtime/build-engine.log": "e258e6470bdba70e033579d1391a4f0a65247a2b68d0d9a70cba6ca843f1a1ce",
+    "independent-runtime/build-engine.stderr.log": "bd9e000d58e41350533793d33114be10200d0f1f979f8e473948397586350865",
+    "independent-runtime/runtime/kit-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/kit-build.stderr.log": "f9db21688a28453249e72f9908f84116a6e6955918e9133e936abf3c60623521",
+    "independent-runtime/runtime/summary.json": "8aa521f8114b6982e27cfa32ec068624921289bb21e0cff9603e0b1f115e4011",
+    "independent-runtime/summary.json": "0fb67f33d559679a9224fdab547aa1243ae83305240454edea9bf00c90ff3bd2"
+  },
+  "evidenceSHA256": {
+    "host-identity.json": "a3964f772918e91c8bc943b907b59a2a22999ca5508bb5dfbb2d7e0492a85b43",
+    "protected-installation.json": "438d8dab47bde563389b2b74dd5ba03d8881c05a8bf063b8a645f5153a2d75f8",
+    "actions-artifacts.json": "10ddca4291522638604bccc4fb1668ec332b67c9b1406de365fdeaf03035bcbe",
+    "actions-job.json": "c3a54e5e6718b4873a037ee77c85623442f84b74c65568678e5bfa7b306907c3"
+  }
+}

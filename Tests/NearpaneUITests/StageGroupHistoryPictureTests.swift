@@ -78,6 +78,86 @@ import Testing
         #expect(departure(lifetime:UUID()) == nil && departure(closing:snapshot(2,session:UUID())) == nil)
     }
 
+    @Test(arguments: ["stable", "relativeOrder", "optionalRoleFlags", "reordered", "frame", "birth", "lifetime", "home", "onscreen", "session", "appearance"])
+    func oneCompletePhysicalWitnessKeepsItsRealPresentationBracket(_ change: String) throws {
+        let roster = StageGroupDirectory.Group(id: groupID, members: [
+            .init(id: backMember, windowHint: back), .init(id: frontMember, windowHint: front)], nativeSpace: scope.nativeSpace)
+        var states = Dictionary(uniqueKeysWithValues: members.map { ($0.window, $0) })
+        var appearances = Dictionary(uniqueKeysWithValues: members.map {
+            (DesktopWindowKey(pid: $0.window.pid, birth: $0.window.birth, number: $0.window.number), $0.lifetime)
+        })
+        var authorized = [back: backLife, front: frontLife]
+        var opening = snapshot(1), closing = snapshot(2)
+        switch change {
+        case "relativeOrder": opening = snapshot(1, ranks: [8, 3])
+        case "optionalRoleFlags":
+            opening.windows[0].metadata?.minimized = nil; closing.windows[0].metadata?.fullScreen = nil
+        case "reordered": opening = snapshot(1, ranks: [0, 1])
+        case "frame": states[back]?.frame.x += 1
+        case "birth": opening = snapshot(1, birth: back.birth + 1)
+        case "lifetime": authorized[back] = UUID()
+        case "home": closing = snapshot(2, fullscreen: true)
+        case "onscreen": closing = snapshot(2, minimized: front)
+        case "session": closing = snapshot(2, session: UUID())
+        case "appearance": appearances.removeValue(forKey: .init(pid: back.pid, birth: back.birth, number: back.number))
+        default: break
+        }
+        let physical = StageWindowSample(scope: scope, generation: generation, sequence: 7,
+            workArea: area, windows: states, focus: front, nativeID: 4, frontToBack: [front, back])
+        let picture = StageGroupDeparture.read(group: roster, observed: physical, opening: opening, closing: closing,
+            appearances: appearances, authorized: authorized)
+        let valid = ["stable", "relativeOrder", "optionalRoleFlags"].contains(change)
+        #expect((picture != nil) == valid)
+        if valid {
+            let picture = try #require(picture)
+            #expect(picture.generation == physical.generation && picture.members.map(\.id) == [backMember, frontMember])
+            #expect(picture.members.allSatisfy { physical.windows[$0.before.window] == $0.before })
+            #expect(physical.sequence == 7)
+        }
+    }
+
+    @Test func historicalPixelsConsumeVerifiedHiddenStateAndRejectReturnOrChangedOwnership() throws {
+        let group = try #require(departure()), member = try #require(group.members.first)
+        var hidden = member.before
+        hidden.visibility = .stageSpace; hidden.hiddenSpaceID = 99
+        let claim = StageWindowEngineWitness.VisibilityClaim(backend: .spaces, frame: hidden.frame, member: 99)
+        func permits(_ state: StageWindowState, claim replacement: StageWindowEngineWitness.VisibilityClaim? = nil,
+                     epoch: UUID? = nil, home: UInt64 = 4, source: StageGroupScope? = nil) -> Bool {
+            let read = StageWindowSample(scope: source ?? scope, generation: epoch ?? generation, sequence: 3,
+                workArea: area, windows: [state.window: state], focus: nil, nativeID: home)
+            return StageWindowEngineWitness.confirmsHistoricalState(member, of: group, in: read, claim: replacement ?? claim)
+        }
+        #expect(permits(hidden))
+        // Repainting while a retained receiver is being read must use the
+        // completed sample. New visible/minimized states cannot keep old hides.
+        #expect(!permits(member.before))
+        var minimized = hidden; minimized.visibility = .minimized; minimized.hiddenSpaceID = nil
+        #expect(!permits(minimized))
+        var otherHide = hidden; otherHide.hiddenSpaceID = 100
+        #expect(!permits(otherHide))
+        var changedFrame = hidden; changedFrame.frame.x += 10
+        #expect(!permits(changedFrame))
+        let replacement = StageWindowState(window: hidden.window, lifetime: UUID(), frame: hidden.frame,
+            visibility: .stageSpace, hiddenSpaceID: 99)
+        #expect(!permits(replacement))
+        #expect(!permits(hidden, epoch: UUID()))
+        #expect(!permits(hidden, home: 5))
+        let otherScope = StageGroupScope(display: UUID(), nativeSpace: scope.nativeSpace)
+        #expect(permits(hidden, source: otherScope) == false)
+        let cornerClaim = StageWindowEngineWitness.VisibilityClaim(backend: .corner, frame: hidden.frame, member: 4)
+        #expect(permits(hidden, claim: cornerClaim) == false)
+        var atHome = hidden; atHome.hiddenSpaceID = 4
+        let homeClaim = StageWindowEngineWitness.VisibilityClaim(backend: .spaces, frame: hidden.frame, member: 4)
+        #expect(permits(atHome, claim: homeClaim) == false)
+
+        // Preserve the historical Corner evidence rule without promoting it to
+        // the production route or confusing a parked sliver with a hidden Space.
+        var parked = member.before; parked.visibility = .parked; parked.frame.x = -100
+        #expect(permits(parked, claim: .init(backend: .corner, frame: parked.frame, member: 4)))
+        let otherCorner = StageWindowEngineWitness.VisibilityClaim(backend: .corner, frame: parked.frame, member: 5)
+        #expect(permits(parked, claim: otherCorner) == false)
+    }
+
     @Test func selectedHistoricalWindowMustStillBeTheSameParkedIncarnationOnTheSameDesktop() throws {
         let group = try #require(departure())
         let rear = try #require(group.members.first), stamp = group.stamp(for: rear)
@@ -157,10 +237,10 @@ import Testing
         panel.isReleasedWhenClosed = false
         panel.contentView = view
         defer { panel.close() }
-        func send(_ type: NSEvent.EventType, x: CGFloat) throws {
+        func send(_ type: NSEvent.EventType, x: CGFloat, y: CGFloat = 50) throws {
             view.layoutSubtreeIfNeeded()
             view.displayIfNeeded()
-            let location = NSPoint(x: x, y: 50)
+            let location = NSPoint(x: x, y: y)
             let receiver = try #require(view.hitTest(location) as? DesktopMapWindowSelection<StageGroupDeparture.Selection>.MapView)
             let event = try #require(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
@@ -172,13 +252,13 @@ import Testing
             default: Issue.record("Unexpected local test event")
             }
         }
-        func click(_ x: CGFloat) throws {
-            try send(.leftMouseDown, x: x)
-            try send(.leftMouseUp, x: x)
+        func click(_ x: CGFloat, y: CGFloat = 50) throws {
+            try send(.leftMouseDown, x: x, y: y)
+            try send(.leftMouseUp, x: x, y: y)
         }
         try click(35)
         try click(100)
-        try click(190)
+        try click(190, y: 98)
         let rear = try #require(group.members.first), top = try #require(group.members.last)
         #expect(selected == [group.stamp(for: rear), group.stamp(for: top), nil])
         selected.removeAll()
@@ -198,20 +278,23 @@ import Testing
         #expect(!panel.isVisible && !panel.isKeyWindow)
     }
 
-    @Test func fullDisplayHistoryCanvasKeepsReservedBlankAreaOutsideWindowHitTargets() throws {
+    @Test func historyPaintAndMemberSelectionShareTheFittedGroupUnion() throws {
         let picture = try #require(departure())
         let display = SurfaceRect(width: 240, height: 135)
         let canvas = CGSize(width: 224, height: 126)
-        let scale = 224.0 / 240
         let top = try #require(picture.members.last)
-        let selected = picture.selection(at: CGPoint(x: 100 * scale, y: 50 * scale), in: canvas,
-                                          displayFrame: display) { _ in true }
+        let view = StageGroupHistoryPicture(departure: picture, images: [:], displayFrame: display)
+        let painted = try #require(view.memberFrame(top, in: canvas))
+        #expect(abs(painted.original.x - 84) < 0.0001)
+        #expect(abs(painted.original.x + painted.original.width - 224) < 0.0001)
+        // This position used to be empty desktop. It now selects exactly the
+        // enlarged front member drawn here, including its missing-image mask.
+        let selected = picture.selection(at: CGPoint(x: 210, y: 50), in: canvas) { _ in true }
         #expect(selected?.member == picture.stamp(for: top))
-        let blank = picture.selection(at: CGPoint(x: 225 * scale, y: 50 * scale), in: canvas,
-                                       displayFrame: display) { _ in true }
+        let blank = picture.selection(at: CGPoint(x: 5, y: 2), in: canvas) { _ in true }
         #expect(blank?.departure == picture.id && blank?.member == nil)
-        #expect(picture.selection(at: CGPoint(x: 100 * scale, y: 50 * scale), in: canvas,
-                                  displayFrame: display) { $0 != top.id } == nil)
+        #expect(picture.selection(at: CGPoint(x: 210, y: 50), in: canvas) { $0 != top.id } == nil)
+        #expect(top.before.frame == members[1].frame)
     }
 
     @Test func cardGlassMarginSelectsGroupWithoutStealingHistoricalMemberHits() throws {
@@ -397,6 +480,60 @@ import Testing
         #expect(returned.count == 2 && zip(original,returned).allSatisfy { $0 === $1 })
         gallery.clear(display:scope.display.uuidString)
         #expect(cache.count == 0 && frames(home).isEmpty)
+    }
+
+    @Test(arguments: ["left", "right", "outside"], [false, true])
+    func heldMemberKeepsItsCompletePixelsWhenItsRealFrameExtendsBeyondTheDisplay(edge: String, usesDisplay: Bool) throws {
+        let screen = SurfaceRect(x: -200, y: 50, width: 200, height: 100)
+        var state = members[0]
+        let x: Double = edge == "left" ? -230 : (edge == "right" ? -50 : 10)
+        state.frame = .init(x: x, y: 70, width: 100, height: 60)
+        let layout = try #require(StageGroupWindow.relativeFrame(state.frame, in: screen))
+        let member = StageGroupDeparture.Member(id: backMember, before: state, appearance: backLife, layout: layout, rank: 0)
+        let group = StageGroupDeparture(id: UUID(), group: groupID, generation: generation, session: session,
+            scope: scope, nativeID: 4, topology: "one-screen", area: screen, members: [member])
+        let size = CGSize(width: 200, height: 100)
+        var view = StageGroupHistoryPicture(departure: group, images: [:], select: { _ in },
+                                           displayFrame: usesDisplay ? screen : nil)
+        let frame = try #require(view.memberFrame(member, in: size))
+        #expect(abs(frame.original.x - 50.0 / 3) < 0.0001)
+        #expect(abs(frame.original.y) < 0.0001)
+        #expect(abs(frame.original.width - 500.0 / 3) < 0.0001)
+        #expect(abs(frame.original.height - 100) < 0.0001)
+        #expect(abs(frame.visible.x - frame.original.x) < 0.0001 && abs(frame.visible.y - frame.original.y) < 0.0001)
+        #expect(abs(frame.visible.width - frame.original.width) < 0.0001 && abs(frame.visible.height - frame.original.height) < 0.0001)
+        #expect(frame.pictureInVisibleFrame.x == 0 && frame.pictureInVisibleFrame.y == 0)
+        #expect(group.members[0].before.frame == state.frame)
+        guard edge == "left" else { return }
+
+        // The half-red/half-blue source must remain complete. Its midpoint is
+        // the fitted card center, even though its real left edge is offscreen.
+        let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(data: nil, width: 100, height: 60, bitsPerComponent: 8, bytesPerRow: 0,
+            space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(try #require(CGColor(colorSpace: colorSpace, components: [1, 0, 0, 1])))
+        context.fill(CGRect(x: 0, y: 0, width: 50, height: 60))
+        context.setFillColor(try #require(CGColor(colorSpace: colorSpace, components: [0, 0, 1, 1])))
+        context.fill(CGRect(x: 50, y: 0, width: 50, height: 60))
+        let pixels = try #require(context.makeImage())
+        view = StageGroupHistoryPicture(departure: group, images: [member.id: pixels],
+                                       displayFrame: usesDisplay ? screen : nil)
+        let renderer = ImageRenderer(content: view.frame(width: 200, height: 100).environment(\.colorScheme, .light))
+        renderer.scale = 1
+        let rendered = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let data = try #require(rendered.representation(using: .png, properties: [:]))
+        let bitmap = try #require(NSBitmapImageRep(data: data))
+        try #require(bitmap.samplesPerPixel == 4 && bitmap.bitsPerSample == 8 && bitmap.colorSpace == .sRGB)
+        func rgba(_ x: Int) -> [Int] {
+            var value = [Int](repeating: 0, count: 4)
+            bitmap.getPixel(&value, atX: x, y: 50)
+            return value
+        }
+        #expect(rgba(30) == [255, 0, 0, 255])
+        #expect(rgba(90) == [255, 0, 0, 255])
+        #expect(rgba(110) == [0, 0, 255, 255])
+        #expect(rgba(170) == [0, 0, 255, 255])
+        #expect(rgba(5)[3] == 0 && rgba(195)[3] == 0)
     }
 
     @Test func productionGroupPictureRendersTheTwoStoredMembersInTheirActualOverlappingSlots() throws {

@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import NearpaneCore
 
 /// Read-only observations and explicitly labelled seed content for the isolated
 /// native acceptance profile. This mirrors the timeline document, not a second store.
@@ -28,6 +29,10 @@ public struct QuickNotesVerificationState: Codable, Equatable, Sendable {
 }
 
 extension EmbeddedModules {
+    @MainActor public var quickNotesVerificationPriority: Int {
+        sidebarUsage.priority(of: BuiltinCatalog.memo)
+    }
+
     @MainActor public var quickNotesVerificationState: QuickNotesVerificationState {
         Self.quickNotesState(notebook)
     }

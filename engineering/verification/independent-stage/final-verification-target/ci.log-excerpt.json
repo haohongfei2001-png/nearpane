@@ -1,0 +1,91 @@
+{
+  "source": "/tmp/nearpane-pr16-final-batch-ci.log",
+  "sourceSHA256": "edd4b81126f9984f5de423fa5bbba3e8ee1860f823ac91f09e7dd38f3ec37777",
+  "totalLines": 1783,
+  "ranges": [
+    {
+      "start": 1,
+      "end": 5,
+      "lines": [
+        "warning: multiple associated items are never used",
+        "   --> src/corner/geometry.rs:62:18",
+        "    |",
+        "55  | impl Rect {",
+        "    | --------- associated items in this implementation"
+      ]
+    },
+    {
+      "start": 440,
+      "end": 442,
+      "lines": [
+        "\u25c7 Test independentAXFlagDistinguishesFillFromFullscreenEvenWithoutTitlesOrSpaceInventory() started.",
+        "\u25c7 Test finalBatchRechecksAuthorityAndDurableWALAfterTheLastHealthAwait(_:) started.",
+        "\u25c7 Test anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started."
+      ]
+    },
+    {
+      "start": 795,
+      "end": 800,
+      "lines": [
+        "\u25c7 Test case passing 1 argument interruption \u2192 .none to failedRetirementReturnsOnlyTheMeasuredWindow(_:) started.",
+        "\u25c7 Test case passing 1 argument change \u2192 \"superseded\" to finalBatchRechecksAuthorityAndDurableWALAfterTheLastHealthAwait(_:) started.",
+        "\u25c7 Test case passing 1 argument change \u2192 \"permission\" to theNewThirdSelectionReadCannotReuseOrCommitChangedEvidence(_:) started.",
+        "\u25c7 Test case passing 1 argument change \u2192 \"other-session\" to preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) started.",
+        "\u25c7 Test case passing 1 argument change \u2192 \"owner\" to finalBatchRechecksAuthorityAndDurableWALAfterTheLastHealthAwait(_:) started.",
+        "\u25c7 Test case passing 1 argument change \u2192 \"owner\" to theNewThirdSelectionReadCannotReuseOrCommitChangedEvidence(_:) started."
+      ]
+    },
+    {
+      "start": 846,
+      "end": 848,
+      "lines": [
+        "\u25c7 Test case passing 1 argument change \u2192 \"focus\" to cancelledSealedPrefixReleasesOnlyAfterCompleteUnchangedReadback(_:) started.",
+        "\u25c7 Test case passing 1 argument change \u2192 \"wal\" to finalBatchRechecksAuthorityAndDurableWALAfterTheLastHealthAwait(_:) started.",
+        "\u25c7 Test case passing 1 argument change \u2192 \"lifetime\" to cancelledSealedPrefixReleasesOnlyAfterCompleteUnchangedReadback(_:) started."
+      ]
+    },
+    {
+      "start": 1372,
+      "end": 1374,
+      "lines": [
+        "\u2714 Test newerCardDuringReadOnlyHealthYieldsOnlyAnUnchangedRoster(_:) with 2 test cases passed after 2.490 seconds.",
+        "\u2714 Test finalBatchRechecksAuthorityAndDurableWALAfterTheLastHealthAwait(_:) with 3 test cases passed after 2.508 seconds.",
+        "\u2714 Test preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) with 6 test cases passed after 2.536 seconds."
+      ]
+    },
+    {
+      "start": 1412,
+      "end": 1414,
+      "lines": [
+        "\u2714 Test queuedHeldSelectionCanRefocusEitherMemberAfterASealedShowPrefix(_:takeover:) with 4 test cases passed after 3.042 seconds.",
+        "\u2714 Suite StageGroupCoordinatorTests passed after 3.046 seconds.",
+        "\u2714 Test lateGuardianReleaseUsesTheSameIntentWithoutRestoringTheWindowAgain(userMoved:) with 2 test cases passed after 3.046 seconds."
+      ]
+    },
+    {
+      "start": 1581,
+      "end": 1583,
+      "lines": [
+        "\u2714 Test cancellationReleasesTheExactMetadataScopeBeforeABlockedOperationReturns() passed after 3.175 seconds.",
+        "\u2714 Suite StageWindowEngineTests passed after 3.179 seconds.",
+        "\u2714 Test observerCompletionHoldsOutliveOnlyTheirRunningUserJob() passed after 3.173 seconds."
+      ]
+    },
+    {
+      "start": 1774,
+      "end": 1783,
+      "lines": [
+        "\u25c7 Test case passing 1 argument fails \u2192 true to aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) started.",
+        "\u2714 Test aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) with 2 test cases passed after 0.001 seconds.",
+        "\u25c7 Test anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.",
+        "\u25c7 Test case passing 1 argument cancelBeforeRegistration \u2192 false to anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.",
+        "\u25c7 Test case passing 1 argument cancelBeforeRegistration \u2192 true to anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.",
+        "\u2714 Test anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) with 2 test cases passed after 0.001 seconds.",
+        "\u2714 Suite StageHostNavigationObservationTests passed after 3.659 seconds.",
+        "\u2714 Test continuousR4JobsShowTheirActualFreshSamplesWithoutCallingTheObserverConsumers() passed after 5.550 seconds.",
+        "\u2714 Suite StageHostForegroundPublicationTests passed after 5.555 seconds.",
+        "\u2714 Test run with 422 tests in 68 suites passed after 5.556 seconds."
+      ]
+    }
+  ]
+}

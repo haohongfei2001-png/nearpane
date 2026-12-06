@@ -10,6 +10,11 @@ public final class EdgePanel: NSPanel {
     public override var canBecomeMain: Bool { false }
 
     let cardPointer = SidebarPanelPointer()
+    #if DEBUG
+    /// Installed only by the hosted wheel acceptance. Observe the actual
+    /// receiving window after the application has routed the event to it.
+    public var observeVerificationWheel: ((NSEvent) -> Void)?
+    #endif
     var floatBounds: NSRect? { didSet { if floatBounds != oldValue { floatDrag = nil } } }
     var floatMoved: ((NSPoint) -> Void)?
     fileprivate var draggingFloating: Bool { floatDrag != nil }
@@ -38,6 +43,9 @@ public final class EdgePanel: NSPanel {
             makeKey()
             makeFirstResponder(text)
         }
+        #if DEBUG
+        if event.type == .scrollWheel { observeVerificationWheel?(event) }
+        #endif
         super.sendEvent(event)
     }
 }
@@ -56,6 +64,19 @@ public final class EdgeWindowController: NSWindowController {
     private let host: HostSession
     private let modules: EmbeddedModules?
     private let display = SurfaceDisplay()
+    #if DEBUG
+    /// Forward the production SwiftUI layout after it reaches the native panel.
+    /// The acceptance reader cannot set geometry or supply a group count here.
+    func observeRenderedLayout(_ read: @escaping (SurfaceLayout) -> Void) {
+        let original = display.updateMaterial
+        display.updateMaterial = { layout, notesHeight in
+            original?(layout, notesHeight)
+            read(layout)
+        }
+    }
+
+    var renderedGroupCount: Int? { display.spaceCountResolved ? display.spaceCount : nil }
+    #endif
     private var presentationAllowed = true
     private(set) var captureSuppressed = false
     var exposureDidChange: (() -> Void)?
@@ -262,7 +283,8 @@ public final class EdgeWindowController: NSWindowController {
                                            pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count,
                                            expanded: host.registry.expandedID != nil,
                                            spaceCount: display.spaceCountResolved ? display.spaceCount : 0,
-                                           displayAspectRatio: display.displayAspectRatio) else {
+                                           displayAspectRatio: display.displayAspectRatio,
+                                           usage: modules?.sidebarUsage ?? .init()) else {
             hasPlacement = false; hide(); return
         }
         let form = layout.form
@@ -289,7 +311,8 @@ public final class EdgeWindowController: NSWindowController {
                                   trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
                                   lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notebookHeight(width: frame.width, content: content),
                                   notesMinimumHeight: notebookMinimumHeight(content: content), voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
-                                  pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count) == .full
+                                  pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count,
+                                  usage: modules?.sidebarUsage ?? .init()) == .full
                 }
                 while !fits(frame) && frame.width < limit {
                     open.measures[.panelWidth] = .init(min(limit, frame.width * 1.5))
@@ -372,7 +395,7 @@ public final class EdgeWindowController: NSWindowController {
             notesMinimumHeight: notebookMinimumHeight(content: content), voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
             edge: config.edge ?? host.configuration.edge,
             spaceCount: display.spaceCountResolved ? display.spaceCount : 0,
-            displayAspectRatio: display.displayAspectRatio)
+            displayAspectRatio: display.displayAspectRatio, usage: modules?.sidebarUsage ?? .init())
         material.configure(size: size, layout: materialLayout, settings: config)
         hasPlacement = true
     }

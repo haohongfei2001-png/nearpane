@@ -49,6 +49,7 @@ struct TaskBoardCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task-board")
+        .contentShape(Rectangle())
         .onAppear { _ = notebook.activate() }
     }
 }
@@ -74,9 +75,15 @@ struct TaskBoardRow: View {
             .accessibilityIdentifier("task-board-toggle-" + task.id.uuidString)
             NotebookTextEditor(
                 text: Binding(get: { notebook.record(task.id)?.body ?? "" },
-                              set: { _ = notebook.updateRecord(task.id, body: $0) }),
+                              set: {
+                                  _ = notebook.updateRecord(task.id, body: $0)
+                              }),
                 identifier: "task-board-editor-" + task.id.uuidString,
-                fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest)
+                fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest,
+                onFocusChanged: { editing, editor in
+                    if editing { notebook.markTasksBoardInUse(editor) }
+                    else { notebook.finishTasksBoardUse(editor) }
+                })
                 .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 30)))
                 .opacity(task.isCompleted ? 0.5 : 1)
         }

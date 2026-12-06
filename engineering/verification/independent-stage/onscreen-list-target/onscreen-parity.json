@@ -1,0 +1,9 @@
+{
+  "stable" : 30,
+  "unavailable" : 0,
+  "pass" : 1,
+  "samples" : 30,
+  "scope" : "read-only current user desktop; no focus\/window\/Space writes; not E2E switch timing",
+  "mismatchedOrderedLists" : 0,
+  "changed" : 0
+}

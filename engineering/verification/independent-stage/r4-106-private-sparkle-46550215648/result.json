@@ -1,0 +1,33 @@
+{
+  "artifact": {
+    "bytes": 4446,
+    "id": 15440487802,
+    "sha256": "2d7124f9aa4baed4f611edf38a4cfc4ab1f99805ca1476846d61b9c37b59b89c",
+    "timestampsUTC": {
+      "before.json": "2026-12-01T01:05:56+00:00",
+      "measurement-status.json": "2026-12-01T01:06:34+00:00",
+      "profile-seed.json": "2026-12-01T01:04:52+00:00",
+      "seed-update-policy.json": "2026-12-01T01:04:52+00:00",
+      "sparkle-ready.json": "2026-12-01T01:06:20+00:00",
+      "update-navigation.json": "2026-12-01T01:06:00+00:00",
+      "update-status.json": "2026-12-01T01:06:00+00:00"
+    }
+  },
+  "failure": "The installed observer exited 1 and no installed.json was exported. Its private failure and any completed cycle observations did not survive the original harness temporary directory. The failing condition inside that phase cannot be assigned from this run.",
+  "harness": "f955bf7041a937abd3ca78a9fb2a523571be8df7",
+  "job": 142311302245,
+  "lastCompletedStage": "normal-quit-and-sparkle-install",
+  "nextStage": "restart-and-profile-continuity",
+  "originalReadyReadback": "The enrolled build 100 showed the exact 106 ready message and enabled install control in original window 35. Its original PID 3637 exited normally with kernel status zero. The updater replaced the standard installation and signed_app returned the entire frozen 106 identity before the observer created sparkle-ready.json.",
+  "privateAssets": {
+    "enrolledLowerHost": 815173091,
+    "enrolledLowerHostPacketSHA256": "590166a5364b0d476eca7fcba64a1030403da8fa2f7f7cdf51723491d821be51",
+    "release": 464108058,
+    "rss": 815169640,
+    "target": 815046772
+  },
+  "run": 46550215648,
+  "status": "HOLD",
+  "target": "e8b83b9bc78c4889538839c9e39c80f564a562e2",
+  "upgradeQualification": false
+}

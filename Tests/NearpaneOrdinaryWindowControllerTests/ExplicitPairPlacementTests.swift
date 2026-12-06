@@ -12,6 +12,104 @@ struct ExplicitPairPlacementTests {
     let right = SurfaceRect(x: 600, y: 40, width: 501, height: 780)
     var plan: OrdinaryWindowPairPlacement { .init(desktop: desktop, left: a, right: b, leftFrame: left, rightFrame: right) }
 
+    private func sample(at uptime: TimeInterval) -> AdmissionSample {
+        var sample = AdmissionSample(pid: a.pid, launch: a.launch, number: a.number, bundle: "fixture", uptime: uptime)
+        sample.element = a.element; sample.axNumber = a.number
+        sample.axFrame = left; sample.cgFrame = left; sample.display = desktop.display
+        sample.minimum = .init(width: 100, height: 100); sample.stageManager = false
+        return sample
+    }
+
+    @Test(arguments: ["ordinary", "deadlineOnly", "permitOnly", "coordinated"])
+    func onlyTheLiveCoordinatedPairUsesTheShortObserverYield(_ route: String) throws {
+        var time = 100.0, waits = [Double](), reads = 0, permits = 0
+        let permit: (() throws -> Void)? = route == "coordinated" || route == "permitOnly" ? { permits += 1 } : nil
+        let deadline: TimeInterval? = route == "coordinated" || route == "deadlineOnly" ? 101 : nil
+        let pair = try readWindowPair(expected: left, stageDeadline: deadline, stageReadPermit: permit,
+            now: { time }, wait: { waits.append($0); time += $0 }, read: { reads += 1; return sample(at: time) })
+        #expect(reads == 2 && pair.first.uptime < pair.second.uptime)
+        #expect(pair.first.id == a && pair.second.id == a && pair.first.cgFrame == left && pair.second.cgFrame == left)
+        #expect(waits == [0.004, route == "coordinated" ? 0.004 : 0.095])
+        #expect(permits == (route == "coordinated" ? 3 : 0))
+    }
+
+    @MainActor @Test
+    func aPlacementWaitReleasesMainActorAndRechecksInputBeforeTheNextSetter() async throws {
+        var fence = StageHostWindow.PrimitiveFence(now: ProcessInfo.processInfo.systemUptime, input: [1, 2, 3, 4, 5])
+        var input = fence.originalInput, setters = 0, deliveredInput = false
+        let permit: @MainActor () throws -> Void = { try fence.check(now: ProcessInfo.processInfo.systemUptime, input: input, current: true) }
+        try await afterStageWindowWait(0.006, permit: permit) { setters += 1; fence.next() }
+        let delivery = Task { @MainActor in
+            deliveredInput = true
+            input[0] += 1
+        }
+        do {
+            try await afterStageWindowWait(0.006, permit: permit) { setters += 1; fence.next() }
+            Issue.record("A newer input must revoke the next setter after a real MainActor suspension.")
+        } catch {
+            #expect(deliveredInput)
+            #expect(error as? StageSwitchError == .interrupted)
+        }
+        await delivery.value
+        #expect(deliveredInput && setters == 1 && fence.steps == 1)
+    }
+
+    @MainActor @Test(arguments: ["cancel", "input", "intent", "deadline", "secondRead", "frame"])
+    func aShortPairCannotReturnPlacementProofAfterItsPermitOrOriginalChanges(_ change: String) async {
+        let action = Task { @MainActor in
+            var time = 100.0, waits = 0, reads = 0, writes = 0, current = true
+            let fence = StageHostWindow.PrimitiveFence(now: time, input: [1, 2, 3, 4, 5])
+            var input = fence.originalInput
+            do {
+                _ = try readWindowPair(expected: left, stageDeadline: 100.5,
+                    stageReadPermit: { try fence.check(now: time, input: input, current: current) }, now: { time }, wait: {
+                        time += $0; waits += 1
+                        guard waits == 2 else { return }
+                        switch change {
+                        case "cancel": withUnsafeCurrentTask { $0?.cancel() }
+                        case "input": input[0] += 1
+                        case "intent": current = false
+                        case "deadline": time += 1
+                        default: break
+                        }
+                    }, read: {
+                        reads += 1
+                        if reads == 2 && change == "secondRead" { throw Refusal("original unavailable") }
+                        var result = sample(at: time)
+                        if reads == 2 && change == "frame" { result.cgFrame?.width += 3 }
+                        return result
+                    })
+                writes += 1
+                return (false, reads, writes)
+            } catch { return (true, reads, writes) }
+        }
+        let result = await action.value
+        #expect(result.0 && result.2 == 0)
+        #expect(result.1 == (change == "secondRead" || change == "frame" ? 2 : 1))
+    }
+
+    @Test(arguments: ["unchanged", "window", "receiver", "observer", "axFrame", "cgFrame", "display", "unverified"], [false,true])
+    func aPreparedStagePairBelongsToBothActualOriginalReads(_ change: String, firstRead: Bool) {
+        let incarnation = UUID()
+        var first = sample(at: 100), second = sample(at: 100.01)
+        first.liveObservation = incarnation; second.liveObservation = incarnation
+        first.recoveryVerified = true; second.recoveryVerified = true
+        var changed = firstRead ? first : second
+        switch change {
+        case "window": changed.axNumber = b.number
+        case "receiver": changed.element = UUID()
+        case "observer": changed.liveObservation = UUID()
+        case "axFrame": changed.axFrame = right
+        case "cgFrame": changed.cgFrame = right
+        case "display": changed.display = "another-display"
+        case "unverified": changed.recoveryVerified = false
+        default: break
+        }
+        let pair = AdmissionPair(first: firstRead ? changed : first, second: firstRead ? second : changed)
+        #expect(WindowMonitor.matchesStagePreparation(pair, id: a, observer: incarnation, frame: left, desktop: desktop)
+                == (change == "unchanged"))
+    }
+
     @Test func oldWireRequestsHaveNoPairAndExplicitWritesRetainTheTwoExactSlots() throws {
         let normal = OrdinaryWindowRequest(.write, pid: a.pid, launch: a.launch, bundle: "fixture", id: a,
                                            expected: left, destination: right)
@@ -114,5 +212,88 @@ struct ExplicitPairPlacementTests {
         let clamped = SurfaceRect(x: right.x, y: right.y, width: right.width + 24, height: right.height)
         #expect(read(clamped,clamped,notices:1) == .unexpected)
         #expect(read(right,right,notices:1) == .confirmed)
+    }
+
+    @Test(arguments: [SurfaceRect(x: 0, y: 31, width: 778, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 777, height: 679),
+                      SurfaceRect(x: 0, y: 31, width: 777, height: 678)])
+    func finalR4ResizeCanConfirmOnlyTheObservedInwardPoint(_ actual: SurfaceRect) {
+        let before = SurfaceRect(x: 0, y: 31, width: 250, height: 202)
+        let requested = SurfaceRect(x: 0, y: 31, width: 778, height: 679)
+        #expect(OrdinaryGeometryReadback.matchesInwardSize(actual, requested: requested))
+        #expect(OrdinaryGeometryReadback.assess(from: before, to: requested, ax: actual, cg: actual,
+                                               notifications: 1, allowInwardSize: true) == .confirmed)
+        #expect(OrdinaryGeometryReadback.assess(from: before, to: requested, ax: actual, cg: actual,
+                                               notifications: 1) == .unexpected)
+        for notices in [0, 2] {
+            #expect(OrdinaryGeometryReadback.assess(from: before, to: requested, ax: actual, cg: actual,
+                                                   notifications: notices, allowInwardSize: true) == .pending)
+        }
+        #expect(OrdinaryGeometryReadback.assess(from: before, to: requested, ax: requested, cg: actual,
+                                               notifications: 1, allowInwardSize: true) == .pending)
+    }
+
+    @Test(arguments: [SurfaceRect(x: 0, y: 31, width: 389, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 388, height: 679),
+                      SurfaceRect(x: 0, y: 31, width: 388, height: 678)])
+    func rightHalfR4ResizeThenMoveKeepsTheConfirmedInwardSize(_ actual: SurfaceRect) throws {
+        let before = SurfaceRect(x: 0, y: 31, width: 778, height: 678)
+        let target = SurfaceRect(x: 389, y: 31, width: 389, height: 679)
+        let route = PairPlacementGeometry.steps(from: before, to: target)
+        #expect(route == [.init(x: 0, y: 31, width: 389, height: 679), target])
+        let resize = try #require(PairPlacementGeometry.nextStep(from: before, to: route[0],
+            confirmed: before, allowInwardSize: true))
+        #expect(OrdinaryGeometryReadback.assess(from: before, to: resize, ax: actual, cg: actual,
+                                               notifications: 1, allowInwardSize: true) == .confirmed)
+        let move = try #require(PairPlacementGeometry.nextStep(from: resize, to: target,
+            confirmed: actual, allowInwardSize: true))
+        #expect(move == .init(x: target.x, y: target.y, width: actual.width, height: actual.height))
+        #expect(OrdinaryGeometryReadback.assess(from: actual, to: move, ax: move, cg: move,
+                                               notifications: 1) == .confirmed)
+        #expect(OrdinaryGeometryReadback.matchesInwardSize(move, requested: target))
+        #expect(PairPlacementGeometry.nextStep(from: resize, to: target,
+            confirmed: actual, allowInwardSize: false) == nil)
+    }
+
+    @Test(arguments: [SurfaceRect(x: 1, y: 31, width: 389, height: 678),
+                      SurfaceRect(x: 0, y: 32, width: 389, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 390, height: 679),
+                      SurfaceRect(x: 0, y: 31, width: 389, height: 680),
+                      SurfaceRect(x: 0, y: 31, width: 387, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 389, height: 677)])
+    func followingMoveCannotCarryAnUnconfirmedResize(_ actual: SurfaceRect) {
+        let resized = SurfaceRect(x: 0, y: 31, width: 389, height: 679)
+        let target = SurfaceRect(x: 389, y: 31, width: 389, height: 679)
+        #expect(PairPlacementGeometry.nextStep(from: resized, to: target,
+            confirmed: actual, allowInwardSize: true) == nil)
+    }
+
+    @Test func aFollowingResizeCannotReuseAnInwardSizeFromAnotherStep() {
+        let resized = SurfaceRect(x: 0, y: 31, width: 389, height: 679)
+        let actual = SurfaceRect(x: 0, y: 31, width: 389, height: 678)
+        let anotherSize = SurfaceRect(x: 0, y: 31, width: 500, height: 679)
+        #expect(PairPlacementGeometry.nextStep(from: resized, to: anotherSize,
+            confirmed: actual, allowInwardSize: true) == nil)
+    }
+
+    @Test(arguments: [SurfaceRect(x: 1, y: 31, width: 778, height: 678),
+                      SurfaceRect(x: 0, y: 32, width: 778, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 779, height: 679),
+                      SurfaceRect(x: 0, y: 31, width: 778, height: 680),
+                      SurfaceRect(x: 0, y: 31, width: 776, height: 678),
+                      SurfaceRect(x: 0, y: 31, width: 778, height: 677)])
+    func finalR4ResizeRejectsMovedExpandedAndLargerClamps(_ actual: SurfaceRect) {
+        let before = SurfaceRect(x: 0, y: 31, width: 250, height: 202)
+        let requested = SurfaceRect(x: 0, y: 31, width: 778, height: 679)
+        #expect(!OrdinaryGeometryReadback.matchesInwardSize(actual, requested: requested))
+        #expect(OrdinaryGeometryReadback.assess(from: before, to: requested, ax: actual, cg: actual,
+                                               notifications: 1, allowInwardSize: true) == .unexpected)
+    }
+
+    @Test func onePointInsetDoesNotMakeAnUnchangedOriginalAConfirmedResize() {
+        let original = SurfaceRect(x: 0, y: 31, width: 778, height: 678)
+        let requested = SurfaceRect(x: 0, y: 31, width: 778, height: 679)
+        #expect(OrdinaryGeometryReadback.assess(from: original, to: requested, ax: original, cg: original,
+                                               notifications: 1, allowInwardSize: true) == .pending)
     }
 }

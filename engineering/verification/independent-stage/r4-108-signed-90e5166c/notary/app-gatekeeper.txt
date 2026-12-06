@@ -1,0 +1,2 @@
+/private/tmp/nearpane-r4-final-signing-108-dec02/build/r4-signed-90e5166c/Nearpane.app: accepted
+source=Notarized Developer ID

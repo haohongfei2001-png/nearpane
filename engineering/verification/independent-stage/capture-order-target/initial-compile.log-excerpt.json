@@ -1,0 +1,60 @@
+{
+  "source": "/tmp/nearpane-pr16-combined-ci.log",
+  "sourceSHA256": "9d6f228c322b9e5c1aa180c77222f23cfdff49225871a8b1a7ded8a022708b35",
+  "totalLines": 3989,
+  "ranges": [
+    {
+      "start": 1,
+      "end": 5,
+      "lines": [
+        "warning: multiple associated items are never used",
+        "   --> src/corner/geometry.rs:62:18",
+        "    |",
+        "55  | impl Rect {",
+        "    | --------- associated items in this implementation"
+      ]
+    },
+    {
+      "start": 384,
+      "end": 390,
+      "lines": [
+        "127 |         gate.observeResume(owner: primary) { _ in primaryResumes += 1 }",
+        "",
+        "/private/tmp/nearpane-pr16-20261129-e070/Tests/NearpaneUITests/StageHostSessionSchedulingTests.swift:106:43: error: reference to captured var 'responsive' in concurrently-executing code [#SendableClosureCaptures]",
+        "104 |                 responsive = true",
+        "105 |             }",
+        "106 |             result.withLock { $0 = (main, responsive, $0.calls + 1) }",
+        "    |                                           `- error: reference to captured var 'responsive' in concurrently-executing code [#SendableClosureCaptures]"
+      ]
+    },
+    {
+      "start": 2306,
+      "end": 2312,
+      "lines": [
+        "",
+        "[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>",
+        "macro expansion #require:10:728: error: failed to produce diagnostic for expression; please submit a bug report (https://swift.org/contributing/#reporting-bugs)",
+        "`- /private/tmp/nearpane-pr16-20261129-e070/Tests/NearpaneUITests/StageHostCaptureSuspensionTests.swift:62:15: note: expanded code originates here",
+        " 51 |     @discardableResult",
+        " 52 |     func submit(stage: Bool = true, userActivity: Bool = true) throws -> UUID {",
+        " 53 |         try #require(navigation.submit(stage: stage, userActivity: userActivity,"
+      ]
+    },
+    {
+      "start": 3980,
+      "end": 3989,
+      "lines": [
+        "338 |         for window in authorized {",
+        "339 |             let key = self.key(window.number)",
+        "340 |             authorizedLifetimes[key] = try #require(feed.groupLifetime(of: key))",
+        "    |                                                     `- warning: '#require(_:_:)' is redundant because 'feed.groupLifetime(of: key)' never equals 'nil' (from macro 'require')",
+        "341 |         }",
+        "342 |     }",
+        "",
+        "[#UnnecessaryEffectMarker]: <https://docs.swift.org/compiler/documentation/diagnostics/unnecessary-effect-marker>",
+        "warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.",
+        "error: fatalError"
+      ]
+    }
+  ]
+}

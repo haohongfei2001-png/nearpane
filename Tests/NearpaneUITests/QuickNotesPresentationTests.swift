@@ -42,6 +42,7 @@ import Testing
         let textView = try #require(editor(in: hosting))
         #expect(textView.isEditable && textView.isSelectable)
         #expect(notebook.record(note)?.body == "")
+        #expect(!notebook.isUsingBoard)
         hosting.layoutSubtreeIfNeeded()
         let scroll = try #require(textView.enclosingScrollView)
         scroll.layoutSubtreeIfNeeded()
@@ -53,8 +54,11 @@ import Testing
         #expect(hit === textView)
 
         window.makeFirstResponder(textView)
+        #expect(!notebook.isUsingBoard)
         textView.insertText("第一段中文内容。\n第二段继续写。", replacementRange: NSRange(location: 0, length: 0))
         #expect(notebook.record(note)?.body == "第一段中文内容。\n第二段继续写。")
+
+        #expect(notebook.isUsingBoard)
 
         // Exercise NSTextInputClient marked-text composition and commit at the real editor.
         let end = (textView.string as NSString).length
@@ -103,12 +107,121 @@ import Testing
         #expect(pasteboard.string(forType: .string) == (continuous as NSString).substring(with: selection))
         let replacement = "跨段🧪"
         let merged = (continuous as NSString).replacingCharacters(in: selection, with: replacement)
+        let firstBodyAfterEdit = (continuous as NSString).substring(to: selection.location) + replacement
+        let secondBodyAfterEdit = (continuous as NSString).substring(from: NSMaxRange(selection))
         textView.insertText(replacement, replacementRange: selection)
         #expect(textView.string == merged && notebook.continuousText == merged)
         #expect(notebook.notebookRecords.map(\.id) == originalOrder)
         #expect(notebook.record(task)?.isCompleted == true)
         #expect(SidebarNotebook(directory: root).continuousText == merged)
         #expect(window.isVisible)
+        let module = NotebookModule { notebook.finishBoardUse() }
+        module.suspend()
+        #expect(notebook.isUsingBoard)
+        module.stop()
+        #expect(!notebook.isUsingBoard)
+        try module.resume()
+        #expect(!notebook.isUsingBoard)
+        #expect(notebook.record(note)?.body == firstBodyAfterEdit)
+        #expect(notebook.record(nextParagraph)?.body == secondBodyAfterEdit)
+        #expect(notebook.continuousText == merged)
+    }
+
+    @Test func taskBoardEditingAndModuleStopsKeepUsageIndependentFromNotebook() async throws {
+        let application = NSApplication.shared
+        // A SwiftPM test runner can start with prohibited activation. Give this
+        // real keyboard-focus test an activatable app, then restore its policy.
+        let activationPolicy = application.activationPolicy()
+        try #require(application.setActivationPolicy(.accessory))
+        defer { _ = application.setActivationPolicy(activationPolicy) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-board-usage-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let notebook = modules.notebook
+        let task = try #require(notebook.appendTaskBlock(body: "独立待办"))
+        let nextTask = try #require(notebook.appendTaskBlock(body: "另一待办"))
+        let taskFactory = try #require(modules.factories[BuiltinCatalog.tasks])
+        let memoFactory = try #require(modules.factories[BuiltinCatalog.memo])
+        let taskModule = taskFactory(), memoModule = memoFactory()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 230),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let hosting = NSHostingView(rootView: TaskBoardCard(notebook: notebook).frame(width: 260, height: 230))
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        func editor(_ id: UUID, in view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView,
+               text.accessibilityIdentifier() == "task-board-editor-" + id.uuidString { return text }
+            return view.subviews.lazy.compactMap { editor(id, in: $0) }.first
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while (editor(task, in: hosting) == nil || editor(nextTask, in: hosting) == nil || !window.isKeyWindow) && ContinuousClock.now < deadline {
+            hosting.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let textView = try #require(editor(task, in: hosting))
+        let nextEditor = try #require(editor(nextTask, in: hosting))
+        window.makeKeyAndOrderFront(nil)
+        try #require(window.isKeyWindow)
+        #expect(!notebook.isUsingTasksBoard && !notebook.isUsingBoard)
+        window.makeFirstResponder(textView)
+        #expect(!notebook.isUsingTasksBoard && !notebook.isUsingBoard)
+        textView.insertText("继续处理", replacementRange: NSRange(location: (textView.string as NSString).length, length: 0))
+        #expect(notebook.record(task)?.body == "独立待办继续处理")
+        #expect(notebook.isUsingTasksBoard && !notebook.isUsingBoard)
+        #expect(modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
+        #expect(!modules.sidebarUsage.activeTools.contains(BuiltinCatalog.memo))
+
+        #expect(window.makeFirstResponder(nil))
+        #expect(!notebook.isUsingTasksBoard)
+        #expect(window.makeFirstResponder(nextEditor))
+        #expect(!notebook.isUsingTasksBoard)
+        nextEditor.insertText("继续", replacementRange: NSRange(location: (nextEditor.string as NSString).length, length: 0))
+        #expect(notebook.isUsingTasksBoard)
+        // A delayed edit/end from the original editor must not steal or clear
+        // the new editor's session. Its actual text update still persists.
+        textView.insertText("补记", replacementRange: NSRange(location: (textView.string as NSString).length, length: 0))
+        #expect(window.firstResponder === nextEditor)
+        let oldCoordinator = try #require(textView.delegate as? NotebookTextEditor.Coordinator)
+        oldCoordinator.textDidEndEditing(Notification(name: NSText.didEndEditingNotification, object: textView))
+        #expect(notebook.isUsingTasksBoard)
+
+        notebook.markBoardInUse()
+        memoModule.suspend()
+        #expect(notebook.isUsingBoard && notebook.isUsingTasksBoard)
+        memoModule.stop()
+        #expect(!notebook.isUsingBoard && notebook.isUsingTasksBoard)
+
+        let otherWindow = NSWindow(contentRect: NSRect(x: 300, y: 0, width: 160, height: 100),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        otherWindow.isReleasedWhenClosed = false
+        defer { otherWindow.close() }
+        otherWindow.makeKeyAndOrderFront(nil)
+        try #require(otherWindow.isKeyWindow && !window.isKeyWindow)
+        #expect(!notebook.isUsingTasksBoard)
+        // AppKit may retain this editor as its inactive window's responder.
+        // A late commit must save text without reopening the active-board state.
+        #expect(window.firstResponder === nextEditor)
+        nextEditor.insertText("补记", replacementRange: NSRange(location: (nextEditor.string as NSString).length, length: 0))
+        #expect(!notebook.isUsingTasksBoard)
+        window.makeKeyAndOrderFront(nil)
+        #expect(!notebook.isUsingTasksBoard)
+        #expect(window.makeFirstResponder(nextEditor))
+        nextEditor.insertText("处理", replacementRange: NSRange(location: (nextEditor.string as NSString).length, length: 0))
+        #expect(notebook.isUsingTasksBoard)
+        taskModule.suspend()
+        #expect(modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
+        taskModule.stop()
+        #expect(!notebook.isUsingTasksBoard)
+        #expect(!modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
+        try taskModule.resume()
+        #expect(!notebook.isUsingTasksBoard)
+        #expect(SidebarNotebook(directory: root).record(task)?.body == "独立待办继续处理补记")
+        #expect(SidebarNotebook(directory: root).record(nextTask)?.body == "另一待办继续补记处理")
     }
 
     @Test func mainReaderUsesTheSameTimelineWithSearchAndDateNavigation() async throws {

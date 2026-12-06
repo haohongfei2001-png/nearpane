@@ -1,0 +1,7 @@
+{
+  "hardware": "Mac17,3",
+  "system": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428",
+  "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "developerDirectory": "/Library/Developer/CommandLineTools",
+  "testedRevision": "f722655d08c3a3710e122a76267f0a4a1bbdd3a4"
+}

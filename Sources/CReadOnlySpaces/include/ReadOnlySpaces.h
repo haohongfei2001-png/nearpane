@@ -1,6 +1,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CGGeometry.h>
 #include <stdint.h>
+#include "NativeSplitReceiver.h"
 #include "AXWindowNumberABI.h"
 
 // The Host, ordinary-window controller and disposable readers share this read-only
@@ -20,6 +21,9 @@ CFArrayRef _Nullable NPReadWindowSpaces(uint32_t window) CF_RETURNS_RETAINED;
 // catalogue above keeps selector 7; neither view changes window membership.
 CFArrayRef _Nullable NPReadWindowSpacesIncludingHidden(uint32_t window) CF_RETURNS_RETAINED;
 
+// Raw type of an already witnessed Space. Returns -1 for an unavailable read.
+int NPReadCatalogSpaceType(uint64_t space);
+
 // Read-only WindowServer member numbers for one already witnessed Space.
 CFArrayRef _Nullable NPReadCatalogSpaceWindowNumbers(uint64_t space) CF_RETURNS_RETAINED;
 
@@ -38,9 +42,21 @@ int NPReadWindowNumberPresence(uint32_t window);
 // Anonymous pre-consent numbers only. No window dictionaries, titles or pixels.
 int NPReadExistingWindowNumbers(uint32_t * _Nonnull out, int capacity);
 
+// Fresh complete on-screen number list, including desktop elements. Unlike a
+// description read, this does not request every visible window's metadata.
+// A complete empty list returns 0; unavailable, malformed or truncated is -1.
+int NPReadOnscreenWindowNumbers(uint32_t * _Nonnull out, int capacity);
+
 // Background wake-up hint only: hash the ordered visible and all-window IDs.
 // Returns 0 on an unreadable list. Never establishes a window identity or authority.
 int NPReadWindowNumbersFingerprint(uint64_t * _Nonnull out);
 
-// Preserve global z-order using IDs alone; fetch metadata only for the supplied windows.
+// Return only the supplied visible windows, in their original global z-order.
+// An empty array proves none appeared in the on-screen ID list. Missing or
+// inconsistent descriptions for IDs present in that list return NULL.
 CFArrayRef _Nullable NPReadVisibleWindowDescriptions(const uint32_t * _Nonnull windows, int count) CF_RETURNS_RETAINED;
+
+// One public description request for already observed window numbers, including
+// hidden windows. Callers must match each returned number; disappearance can
+// produce a partial result and does not establish absence.
+CFArrayRef _Nullable NPReadWindowDescriptions(const uint32_t * _Nonnull windows, int count) CF_RETURNS_RETAINED;

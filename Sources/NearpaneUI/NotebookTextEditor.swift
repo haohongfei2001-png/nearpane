@@ -25,7 +25,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var foreground: NSColor? = nil
     var focusRequest: Int = 0
     var startsAtEnd = false
-    var onFocusChanged: (Bool) -> Void = { _ in }
+    var onFocusChanged: (Bool, NSTextView) -> Void = { _, _ in }
     var contextMenuActions: [ContextMenuAction] = []
 
     @MainActor static func finishMarkedText() {
@@ -113,6 +113,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             editor.unmarkText()
             coordinator.parent.text = composed
         }
+        coordinator.parent.onFocusChanged(false, editor)
         editor.delegate = nil
         (editor as? TextView)?.contextMenuOwner = nil
     }
@@ -133,6 +134,21 @@ struct NotebookTextEditor: NSViewRepresentable {
     /// supplied by this record's surface. The library's empty default is unchanged.
     @MainActor final class TextView: NSTextView {
         weak var contextMenuOwner: Coordinator?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+            if let window {
+                NotificationCenter.default.addObserver(self, selector: #selector(editingWindowResignedKey(_:)),
+                    name: NSWindow.didResignKeyNotification, object: window)
+            }
+        }
+
+        @objc private func editingWindowResignedKey(_ notification: Notification) {
+            guard let owner = notification.object as? NSWindow, owner === window,
+                  owner.firstResponder === self else { return }
+            contextMenuOwner?.parent.onFocusChanged(false, self)
+        }
 
         #if DEBUG
         private(set) var notebookMouseDownCount = 0
@@ -225,13 +241,18 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
+            parent.onFocusChanged(true, editor)
             parent.text = editor.string
             applyTypographyIfNeeded(to: editor)
         }
-        func textDidBeginEditing(_ notification: Notification) { parent.onFocusChanged(true) }
+        func textDidBeginEditing(_ notification: Notification) {
+            guard let editor = notification.object as? NSTextView else { return }
+            parent.onFocusChanged(true, editor)
+        }
         func textDidEndEditing(_ notification: Notification) {
-            if let editor = notification.object as? NSTextView { applyTypographyIfNeeded(to: editor) }
-            parent.onFocusChanged(false)
+            guard let editor = notification.object as? NSTextView else { return }
+            applyTypographyIfNeeded(to: editor)
+            parent.onFocusChanged(false, editor)
         }
     }
 }

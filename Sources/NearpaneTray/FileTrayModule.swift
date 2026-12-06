@@ -26,6 +26,8 @@ public final class FileTrayModule: HostModule {
     public var rowCount: Int { files.isEmpty ? 0 : (files.count > 2 ? 2 : 1) }
     public var feedbackHeight: Double { 0 }
     public var isBusy: Bool { imports > 0 }
+    public var sidebarHasContent: Bool { active && !files.isEmpty }
+    public var sidebarInUse: Bool { active && isBusy }
 
     public convenience init(existingRoot: URL) { self.init(store: TrayFileStore(root: existingRoot)) }
     init(store: any TrayFileStorage) {
