@@ -110,7 +110,7 @@ enum UnifiedWorkbenchAcceptance {
                             expected: { navigation.selectedPageIdentifier == "tray" },
                             fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
             try await picture("04-screenshot-module")
-            try await input("main-back-to-modules", name: "module-detail-return",
+            try await input("main-go-back", name: "module-detail-return",
                             expected: { navigation.selectedPageIdentifier == "modules" }, fallback: navigation.showModules)
 
             try await input("main-nav-library", name: "library-navigation",
@@ -384,10 +384,24 @@ enum UnifiedWorkbenchAcceptance {
         let role: String
         let identifier: String
         let label: String
+        let title: String
+        let value: String
+        let titleElementText: String
         let enabled: Bool
         let enabledKnown: Bool
         let bridge: String
         let relation: String
+    }
+
+    private struct AccessibilityControlMatch {
+        let index: Int
+        let route: String
+        var titleNode: Int? = nil
+        var sectionNode: Int? = nil
+
+        var diagnostic: [String: Any] {
+            ["node": index, "route": route, "titleNode": titleNode ?? -1, "sectionNode": sectionNode ?? -1]
+        }
     }
 
     /// SwiftUI may vend Objective-C accessibility objects without declaring the
@@ -456,16 +470,24 @@ enum UnifiedWorkbenchAcceptance {
             let identifier = node?.accessibilityIdentifier()
                 ?? objectValue(object, "accessibilityIdentifier") as? String
                 ?? legacyValue(object, "AXIdentifier") as? String ?? ""
-            let label = node?.accessibilityLabel()
-                ?? objectValue(object, "accessibilityLabel") as? String
-                ?? legacyValue(object, "AXDescription") as? String
-                ?? legacyValue(object, "AXTitle") as? String ?? ""
+            let label = accessibilityText(object, selector: "accessibilityLabel", legacy: "AXDescription")
+            let title = accessibilityText(object, selector: "accessibilityTitle", legacy: "AXTitle")
+            let value = accessibilityText(object, selector: "accessibilityValue", legacy: "AXValue")
+            let titleElement = node?.accessibilityTitleUIElement()
+                ?? objectValue(object, "accessibilityTitleUIElement") ?? legacyValue(object, "AXTitleUIElement")
+            let titleElementText = titleElement.map { element in
+                [accessibilityText(element as AnyObject, selector: "accessibilityLabel", legacy: "AXDescription"),
+                 accessibilityText(element as AnyObject, selector: "accessibilityTitle", legacy: "AXTitle"),
+                 accessibilityText(element as AnyObject, selector: "accessibilityValue", legacy: "AXValue")]
+                    .first(where: { !$0.isEmpty }) ?? ""
+            } ?? ""
             let enabled = node?.isAccessibilityEnabled()
                 ?? booleanValue(object, "isAccessibilityEnabled")
                 ?? legacyValue(object, "AXEnabled") as? Bool
             let index = result.count
             result.append(.init(object: object, parent: parent, role: role, identifier: identifier,
-                                label: String(label.prefix(120)), enabled: enabled ?? false, enabledKnown: enabled != nil,
+                                label: label, title: title, value: value, titleElementText: titleElementText,
+                                enabled: enabled ?? false, enabledKnown: enabled != nil,
                                 bridge: node != nil ? "NSAccessibilityProtocol" : "public selectors with typed BOOL bridge",
                                 relation: relation))
             if let view = object as? NSView {
@@ -541,9 +563,84 @@ enum UnifiedWorkbenchAcceptance {
         accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
     }
 
+    /// Form's in-process tree can put a title in a section but its AppKit control
+    /// directly in the scroll area. The last route requires the exact visible
+    /// title, its semantic section, and one role-matching control in the same
+    /// measured row. It never uses a control index or a fixed screen coordinate.
+    private static func matchingControlNodes(_ identifier: String, named titles: [String], roles: Set<String>,
+                                             rows: [AccessibilityNode], in window: NSWindow) -> [AccessibilityControlMatch] {
+        var exact = Set<Int>()
+        for index in rows.indices where rows[index].identifier == identifier {
+            var candidate: Int? = index
+            var depth = 0
+            while let current = candidate, !roles.contains(rows[current].role), depth < 8 {
+                candidate = rows[current].parent; depth += 1
+            }
+            if let candidate, roles.contains(rows[candidate].role) { exact.insert(candidate) }
+        }
+        if !exact.isEmpty { return exact.sorted().map { .init(index: $0, route: "identifier") } }
+        let names = Set(titles.filter { !$0.isEmpty })
+        guard !names.isEmpty else { return [] }
+        let named = rows.indices.filter { index in
+            let row = rows[index]
+            return roles.contains(row.role)
+                && !names.isDisjoint(with: [row.label, row.title, row.titleElementText])
+        }
+        if named.count == 1 { return [.init(index: named[0], route: "public-control-title")] }
+        guard named.isEmpty, window.isVisible else { return [] }
+
+        func visibleFrame(_ index: Int) -> NSRect? {
+            if let view = rows[index].object as? NSView, view.isHiddenOrHasHiddenAncestor { return nil }
+            guard let frame = accessibilityFrame(rows[index].object),
+                  frame.origin.x.isFinite, frame.origin.y.isFinite, frame.width.isFinite, frame.height.isFinite,
+                  frame.width > 1, frame.height > 1, window.frame.contains(frame) else { return nil }
+            return frame
+        }
+        let labels = rows.indices.filter { index in
+            let row = rows[index]
+            return row.role == "AXStaticText" && visibleFrame(index) != nil
+                && !names.isDisjoint(with: [row.label, row.title, row.value])
+        }
+        guard labels.count == 1, let titleIndex = labels.first,
+              let titleFrame = visibleFrame(titleIndex) else { return [] }
+        var section = rows[titleIndex].parent
+        var depth = 0
+        while let current = section, rows[current].role != "AXGroup", depth < 8 {
+            section = rows[current].parent; depth += 1
+        }
+        guard let section, rows[section].role == "AXGroup", !(rows[section].object is NSView),
+              let sectionFrame = visibleFrame(section), sectionFrame.contains(titleFrame) else { return [] }
+        let rowControls = rows.indices.filter { index in
+            guard roles.contains(rows[index].role), let frame = visibleFrame(index),
+                  sectionFrame.contains(frame), frame.minX >= titleFrame.maxX else { return false }
+            return min(frame.maxY, titleFrame.maxY) > max(frame.minY, titleFrame.minY)
+        }
+        guard rowControls.count == 1 else { return [] }
+        return [.init(index: rowControls[0], route: "form-section-title-row", titleNode: titleIndex, sectionNode: section)]
+    }
+
+    static func nativeControlObservations(_ identifier: String, named titles: [String], roles: Set<String>,
+                                           in window: NSWindow) -> [[String: Any]] {
+        let rows = accessibilityNodes(in: window, includeHitTests: true)
+        return matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window).map { match in
+            let row = rows[match.index]
+            let frame = accessibilityFrame(row.object)
+            var value = match.diagnostic
+            value["role"] = row.role
+            value["enabled"] = row.enabled
+            value["frame"] = frame.map(NSStringFromRect) ?? "unavailable"
+            value["visible"] = frame.map { window.isVisible && $0.width > 1 && $0.height > 1 && window.frame.contains($0) } ?? false
+            value["titleFrame"] = match.titleNode.flatMap { accessibilityFrame(rows[$0].object) }.map(NSStringFromRect) ?? "unavailable"
+            value["sectionFrame"] = match.sectionNode.flatMap { accessibilityFrame(rows[$0].object) }.map(NSStringFromRect) ?? "unavailable"
+            return value
+        }
+    }
+
     static func nativeAccessibilityDiagnostics(in window: NSWindow) -> [[String: Any]] {
-        accessibilityNodes(in: window, includeHitTests: true).prefix(300).map { row in
-            ["identifier": row.identifier, "role": row.role, "label": row.label,
+        accessibilityNodes(in: window, includeHitTests: true).prefix(300).enumerated().map { index, row in
+            ["node": index, "parent": row.parent ?? -1, "relation": row.relation,
+             "identifier": row.identifier, "role": row.role, "label": row.label,
+             "title": row.title, "value": row.value, "titleElementText": row.titleElementText,
              "class": String(describing: type(of: row.object)),
              "frame": accessibilityFrame(row.object).map(NSStringFromRect) ?? "unavailable"]
         }
@@ -564,16 +661,12 @@ enum UnifiedWorkbenchAcceptance {
 
     /// Read the frame of the actual semantic control reached from this window's
     /// accessibility tree. No layout, scroll or model state is changed here.
-    static func nativeControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {
+    static func nativeControlFrame(_ identifier: String, in window: NSWindow, named titles: [String] = [],
+                                   roles: Set<String> = ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"]) -> NSRect? {
         let rows = accessibilityNodes(in: window, includeHitTests: true)
-        let interactive = Set(["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"])
-        for (index, row) in rows.enumerated() where row.identifier == identifier {
-            var candidate: Int? = index
-            var depth = 0
-            while let current = candidate, !interactive.contains(rows[current].role), depth < 8 {
-                candidate = rows[current].parent; depth += 1
-            }
-            guard let candidate, interactive.contains(rows[candidate].role), rows[candidate].enabled,
+        for match in matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window) {
+            let candidate = match.index
+            guard rows[candidate].enabled,
                   let frame = accessibilityFrame(rows[candidate].object),
                   frame.origin.x.isFinite, frame.origin.y.isFinite,
                   frame.width.isFinite, frame.height.isFinite, frame.width > 1, frame.height > 1 else { continue }
@@ -661,6 +754,14 @@ enum UnifiedWorkbenchAcceptance {
         return object.perform(selector)?.takeUnretainedValue()
     }
 
+    private static func accessibilityText(_ object: AnyObject, selector: String, legacy: String) -> String {
+        for raw in [objectValue(object, selector), legacyValue(object, legacy)] {
+            let text = raw as? String ?? (raw as? NSAttributedString)?.string ?? (raw as? NSNumber)?.stringValue ?? ""
+            if !text.isEmpty { return String(text.prefix(200)) }
+        }
+        return ""
+    }
+
     private static func legacyValue(_ value: AnyObject, _ attribute: String) -> Any? {
         guard let object = value as? NSObject else { return nil }
         let selector = NSSelectorFromString("accessibilityAttributeValue:")
@@ -668,37 +769,30 @@ enum UnifiedWorkbenchAcceptance {
         return object.perform(selector, with: attribute)?.takeUnretainedValue()
     }
 
-    static func press(_ identifier: String, in window: NSWindow, diagnostics output: URL) async throws -> Bool {
+    static func press(_ identifier: String, in window: NSWindow, diagnostics output: URL,
+                      named titles: [String] = [], roles: Set<String> = []) async throws -> Bool {
         var rows: [AccessibilityNode] = []
         var actions: [[String: Any]] = []
         var dispatched = false
         var includeHitTests = false
-        let interactive = Set(["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"])
+        let interactive: Set<String> = roles.isEmpty
+            ? ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"] : roles
         for attempt in 0..<20 {
             window.contentView?.layoutSubtreeIfNeeded()
             if attempt > 0 && !rows.contains(where: { $0.identifier == identifier }) { includeHitTests = true }
             rows = accessibilityNodes(in: window, includeHitTests: includeHitTests)
             var attempted = Set<ObjectIdentifier>()
-            for (index, match) in rows.enumerated() where match.identifier == identifier {
-                // An identifier can be attached to a SwiftUI label. Only its real
-                // interactive ancestor may receive the action; never press text.
-                var candidate: Int? = index
-                var depth = 0
-                while let current = candidate, !interactive.contains(rows[current].role), depth < 8 {
-                    candidate = rows[current].parent; depth += 1
-                }
-                guard let candidate, interactive.contains(rows[candidate].role) else {
-                    if attempt == 0 {
-                        actions.append(["matchedNode": index, "role": match.role, "identifier": match.identifier,
-                                        "method": "no interactive ancestor", "returned": false])
-                    }
-                    continue
-                }
+            for match in matchingControlNodes(identifier, named: titles, roles: interactive, rows: rows, in: window) {
+                let candidate = match.index
                 let target = rows[candidate]
                 guard attempted.insert(ObjectIdentifier(target.object)).inserted else { continue }
+                if !titles.isEmpty {
+                    guard let frame = accessibilityFrame(target.object), frame.width > 1, frame.height > 1,
+                          window.isVisible, window.frame.contains(frame) else { continue }
+                }
                 guard target.enabled else {
                     if attempt == 0 {
-                        actions.append(["matchedNode": index, "pressedNode": candidate, "role": target.role,
+                        actions.append(["pressedNode": candidate, "match": match.diagnostic, "role": target.role,
                                         "identifier": target.identifier, "enabled": target.enabled, "enabledKnown": target.enabledKnown,
                                         "method": "native enabled state is false or unavailable", "returned": false])
                     }
@@ -713,23 +807,115 @@ enum UnifiedWorkbenchAcceptance {
                 } else {
                     result = false; method = "typed accessibility press unavailable"
                 }
-                actions.append(["attempt": attempt, "matchedNode": index, "pressedNode": candidate,
+                actions.append(["attempt": attempt, "pressedNode": candidate, "match": match.diagnostic,
                                 "role": target.role, "identifier": target.identifier,
-                                "label": target.label, "method": method, "returned": result])
+                                "label": target.label, "title": target.title, "titleElementText": target.titleElementText,
+                                "method": method, "returned": result])
                 if result { dispatched = true; break }
             }
             if dispatched { try await Task.sleep(for: .milliseconds(180)); break }
             try await Task.sleep(for: .milliseconds(100))
         }
-        try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: dispatched, in: window, to: output)
+        try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: dispatched, in: window, to: output,
+                                          titles: titles, roles: roles)
         return dispatched
+    }
+
+    enum SettingsAction: String {
+        case press = "accessibilityPerformPress"
+        case increment = "accessibilityPerformIncrement"
+    }
+
+    struct SettingsActionObservation {
+        let invoked: Bool
+        let reportedSuccess: Bool?
+        let expectedBeforeAction: Bool
+        let observedExpectedResult: Bool
+
+        var passed: Bool { invoked && !expectedBeforeAction && observedExpectedResult }
+        var diagnostic: [String: Any] {
+            var value: [String: Any] = ["actionDispatched": invoked, "actionInvoked": invoked,
+                "actionInvocationCount": invoked ? 1 : 0, "expectedBeforeAction": expectedBeforeAction,
+                "observedExpectedResult": observedExpectedResult]
+            if let reportedSuccess { value["actionReportedSuccess"] = reportedSuccess }
+            else { value["actionReportedSuccess"] = NSNull() }
+            return value
+        }
+    }
+
+    /// SwiftUI's native controls can return false after performing the public
+    /// action. Wait for an eligible target, invoke once, then observe the real
+    /// state transition. A false return must never cause another toggle/increment.
+    /// The existing workbench press helper retains its original behavior.
+    static func performSettingsAction(_ identifier: String, in window: NSWindow, diagnostics output: URL,
+                                      named titles: [String] = [], roles requestedRoles: Set<String> = [],
+                                      action: SettingsAction = .press,
+                                      expecting expected: () -> Bool) async throws -> SettingsActionObservation {
+        let roles: Set<String> = !requestedRoles.isEmpty ? requestedRoles
+            : action == .increment ? ["AXSlider"] : ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"]
+        var rows: [AccessibilityNode] = []
+        var actions: [[String: Any]] = []
+        var invoked = false
+        var reported: Bool?
+        var before = expected()
+        for attempt in 0..<20 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            rows = accessibilityNodes(in: window, includeHitTests: true)
+            let matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
+            if matches.count == 1, let match = matches.first,
+               rows[match.index].enabled, let frame = accessibilityFrame(rows[match.index].object),
+               window.isVisible, frame.width > 1, frame.height > 1, window.frame.contains(frame) {
+                let target = rows[match.index]
+                before = expected()
+                guard !before else { break }
+                let method: String
+                if let node = target.object as? any NSAccessibilityProtocol {
+                    switch action {
+                    case .press: reported = node.accessibilityPerformPress()
+                    case .increment: reported = node.accessibilityPerformIncrement()
+                    }
+                    method = "NSAccessibilityProtocol." + action.rawValue
+                } else {
+                    reported = booleanValue(target.object, action.rawValue)
+                    method = "public " + action.rawValue + " selector via typed BOOL IMP"
+                }
+                if let reported {
+                    invoked = true
+                    actions.append(["attempt": attempt, "actedNode": match.index, "match": match.diagnostic,
+                        "role": target.role, "class": String(reflecting: Swift.type(of: target.object)),
+                        "valueBefore": target.value, "expectedBeforeAction": before,
+                        "method": method, "invoked": true, "returned": reported])
+                    break
+                }
+            }
+            if attempt < 19 { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        var observed = expected()
+        if invoked {
+            for _ in 0..<20 {
+                try await Task.sleep(for: .milliseconds(50))
+                observed = expected()
+                if observed { break }
+            }
+        }
+        let observation = SettingsActionObservation(invoked: invoked, reportedSuccess: reported,
+            expectedBeforeAction: before, observedExpectedResult: observed)
+        try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: invoked,
+            in: window, to: output, titles: titles, roles: roles, observation: observation)
+        return observation
     }
 
     private static func writeAccessibilityDiagnostics(_ identifier: String, rows: [AccessibilityNode],
                                                      actions: [[String: Any]], dispatched: Bool,
-                                                     in window: NSWindow, to output: URL) throws {
-        let dump: [String: Any] = [
+                                                     in window: NSWindow, to output: URL,
+                                                     titles: [String] = [], roles: Set<String> = [],
+                                                     observation: SettingsActionObservation? = nil) throws {
+        var dump: [String: Any] = [
             "identifier": identifier, "actionDispatched": dispatched, "actions": actions,
+            "requestedTitles": titles, "requestedRoles": roles.sorted(),
+            "resolvedControls": matchingControlNodes(identifier, named: titles,
+                roles: roles.isEmpty ? ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"] : roles,
+                rows: rows, in: window).map(\.diagnostic),
             "windowNumber": window.windowNumber, "windowVisible": window.isVisible, "targetWindowScoped": true,
             "nodeCount": rows.count, "truncated": rows.count > 400,
             "matchingNodes": rows.enumerated().filter { $0.element.identifier == identifier }.map { $0.offset },
@@ -737,12 +923,16 @@ enum UnifiedWorkbenchAcceptance {
                 ["node": index, "parent": row.parent ?? -1,
                  "class": String(reflecting: Swift.type(of: row.object)), "bridge": row.bridge, "relation": row.relation,
                  "role": row.role, "identifier": row.identifier, "label": row.label,
+                 "frame": accessibilityFrame(row.object).map(NSStringFromRect) ?? "unavailable",
+                 "title": row.title, "value": row.value, "titleElementText": row.titleElementText,
                  "enabled": row.enabled, "enabledKnown": row.enabledKnown,
                  "availablePublicSelectors": ["isAccessibilityEnabled", "accessibilityPerformPress", "accessibilityChildren",
-                    "accessibilityContents", "accessibilityVisibleChildren", "accessibilityChildrenInNavigationOrder", "accessibilityParent", "accessibilityWindow"]
+                    "accessibilityContents", "accessibilityVisibleChildren", "accessibilityChildrenInNavigationOrder", "accessibilityParent", "accessibilityWindow",
+                    "accessibilityTitle", "accessibilityValue", "accessibilityTitleUIElement", "accessibilityPerformIncrement"]
                     .filter { (row.object as? NSObject)?.responds(to: NSSelectorFromString($0)) == true }]
             }
         ]
+        if let observation { dump.merge(observation.diagnostic) { _, new in new } }
         let data = try JSONSerialization.data(withJSONObject: dump, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: output.appendingPathComponent("ax-" + identifier + ".json"), options: .atomic)
     }

@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Carbon
 import Foundation
 import Testing
@@ -187,5 +188,198 @@ struct ProductPermissionsTests {
         await permissions.refresh()
         #expect(shown && permissions.requirements.isEmpty)
         #expect(!permissions.isGuidancePresented && opened == 0)
+    }
+
+    @Test func managementReadsAndAuthorizesStoppedCapabilityWithoutOpeningGuidance() async {
+        var granted = false, requests = 0, opened = 0
+        let permissions = ProductPermissions(read: { _ in granted ? .granted : .notGranted },
+            request: { _ in requests += 1; granted = true }, open: { _ in })
+        permissions.openGuidance = { opened += 1 }
+        permissions.start { [] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        permissions.setManagementRequirements { [capture] }
+        await permissions.refresh()
+        #expect(permissions.state(for: .screenCapture) == .notGranted)
+        #expect(permissions.requirements.map(\.id) == [.screenCapture])
+        #expect(requests == 0 && opened == 0 && !permissions.isGuidancePresented)
+        await permissions.authorize(.screenCapture)
+        #expect(requests == 1 && permissions.state(for: .screenCapture) == .granted)
+        #expect(opened == 0 && !permissions.isGuidancePresented)
+        permissions.setManagementRequirements(nil)
+        await permissions.refresh()
+        #expect(permissions.requirements.isEmpty)
+    }
+
+    @Test func earlierManagementReadDoesNotConsumeLaterRuntimeAutomationGuidance() async {
+        let target = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加", modules: [BuiltinCatalog.screenshots])
+        var running = false, opened = 0
+        let permissions = ProductPermissions(read: { _ in .notRequested }, request: { _ in }, open: { _ in })
+        permissions.openGuidance = { opened += 1 }
+        permissions.start { running ? [target] : [] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        permissions.setManagementRequirements { [target] }
+        await permissions.refresh()
+        #expect(permissions.state(for: browser) == .notRequested && opened == 0)
+        permissions.setManagementRequirements(nil)
+        running = true
+        await permissions.refresh()
+        #expect(opened == 1 && permissions.guidanceRequirements.map(\.id) == [browser])
+        permissions.setManagementRequirements { [target] }
+        await permissions.refresh()
+        #expect(!permissions.isGuidancePresented)
+        running = false
+        await permissions.refresh()
+        running = true
+        await permissions.refresh()
+        #expect(opened == 1 && !permissions.isGuidancePresented)
+    }
+
+    @Test func withdrawingManagementDuringLiveReadCannotRequestAnObsoletePermission() async throws {
+        var pause = false, requests = 0
+        var resume: CheckedContinuation<Void, Never>?
+        let permissions = ProductPermissions(read: { _ in
+            if pause { await withCheckedContinuation { resume = $0 } }
+            return .notGranted
+        }, request: { _ in requests += 1 }, open: { _ in })
+        permissions.start { [] }
+        defer { permissions.stop() }
+        permissions.setManagementRequirements { [capture] }
+        await permissions.refresh()
+        pause = true
+        let action = Task { await permissions.authorize(.screenCapture) }
+        for _ in 0..<100 where resume == nil { await Task.yield() }
+        let complete = try #require(resume)
+        permissions.setManagementRequirements(nil)
+        pause = false
+        complete.resume()
+        await action.value
+        await permissions.refresh()
+        #expect(requests == 0 && permissions.requesting.isEmpty && permissions.requirements.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func dismissingPermissionSurfaceKeepsObservationOfAnExplicitAuthorization(management: Bool) async throws {
+        var granted = false, observedGrant = false, requests = 0
+        let permissions = ProductPermissions(read: { _ in granted ? .granted : .notGranted },
+            request: { _ in requests += 1 }, open: { _ in })
+        permissions.changed = { [weak permissions] changed in
+            if changed.contains(.screenCapture), permissions?.state(for: .screenCapture) == .granted { observedGrant = true }
+        }
+        permissions.start { [] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        if management {
+            permissions.setManagementRequirements { [capture] }
+            await permissions.refresh()
+        } else {
+            permissions.guide(moduleID: BuiltinCatalog.screenshots, preparing: [capture])
+            for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
+            try #require(permissions.isGuidancePresented)
+        }
+        await permissions.authorize(.screenCapture)
+        if management { permissions.setManagementRequirements(nil) }
+        else { permissions.dismissGuidance() }
+        granted = true
+        // No explicit refresh or activation: the already-requested native grant
+        // must still be observed after its guide/page has been dismissed.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while !observedGrant && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(observedGrant && requests == 1 && !permissions.isGuidancePresented)
+        await permissions.refresh()
+        #expect(permissions.requirements.isEmpty)
+    }
+
+    @Test func nativeSettingsVerificationCanReadRealPermissionsWithoutAutomaticGuidance() async {
+        var marks = 0
+        let access = ProductPermissionRequirement(.accessibility, title: "辅助功能", purpose: "窗口避让")
+        let permissions = ProductPermissions(read: ProductPermissions.systemState,
+            request: { _ in Issue.record("Read-only settings opened a permission request") },
+            open: { _ in Issue.record("Read-only settings opened System Settings") },
+            initialGuideWasShown: { false }, markInitialGuideShown: { marks += 1 })
+        permissions.start(presentAutomaticGuidance: false) { [access] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        #expect(permissions.requirements.map(\.id) == [.accessibility])
+        #expect(permissions.state(for: .accessibility) == (AXIsProcessTrusted() ? .granted : .notGranted))
+        #expect(marks == 0 && !permissions.isGuidancePresented)
+    }
+
+    @Test(arguments: [false, true])
+    func closingWhileExplicitGuidanceReadsCannotReopenTheWindow(moduleGuide: Bool) async throws {
+        var pause = false, opened = 0
+        var resume: CheckedContinuation<Void, Never>?
+        let permissions = ProductPermissions(read: { _ in
+            if pause {
+                pause = false
+                await withCheckedContinuation { resume = $0 }
+            }
+            return .notGranted
+        }, request: { _ in }, open: { _ in })
+        permissions.openGuidance = { opened += 1 }
+        permissions.start { [capture] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        pause = true
+        if moduleGuide { permissions.guide(moduleID: BuiltinCatalog.screenshots) }
+        else { permissions.guide(.screenCapture) }
+        for _ in 0..<100 where resume == nil { await Task.yield() }
+        let complete = try #require(resume)
+        permissions.dismissGuidance()
+        complete.resume()
+        await permissions.refresh()
+        for _ in 0..<20 { await Task.yield() }
+        #expect(opened == 0 && !permissions.isGuidancePresented)
+        #expect(permissions.state(for: .screenCapture) == .notGranted)
+        // A new explicit request remains valid after cancelling the old one.
+        permissions.guide(.screenCapture)
+        for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
+        #expect(opened == 1 && permissions.isGuidancePresented)
+    }
+
+    @Test func closingDuringInitialReadDefersThatGuideButAllowsANewRuntimeTarget() async throws {
+        var firstRead = true, browserRunning = false, shown = false, opened = 0
+        var resume: CheckedContinuation<Void, Never>?
+        let target = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加", modules: [BuiltinCatalog.screenshots])
+        let permissions = ProductPermissions(read: { _ in
+            if firstRead {
+                firstRead = false
+                await withCheckedContinuation { resume = $0 }
+            }
+            return .notGranted
+        }, request: { _ in }, open: { _ in }, initialGuideWasShown: { shown }, markInitialGuideShown: { shown = true })
+        permissions.openGuidance = { opened += 1 }
+        permissions.start { browserRunning ? [capture, target] : [capture] }
+        defer { permissions.stop() }
+        for _ in 0..<100 where resume == nil { await Task.yield() }
+        let complete = try #require(resume)
+        permissions.dismissGuidance()
+        complete.resume()
+        await permissions.refresh()
+        await permissions.refresh()
+        #expect(opened == 0 && !permissions.isGuidancePresented && !shown)
+        #expect(permissions.state(for: .screenCapture) == .notGranted)
+        browserRunning = true
+        await permissions.refresh()
+        #expect(opened == 1 && permissions.guidanceRequirements.map(\.id) == [browser])
+    }
+
+    @Test func enteringAndLeavingManagementInvalidatesAnAlreadyQueuedGuide() async {
+        var opened = 0
+        let permissions = ProductPermissions(read: { _ in .notGranted }, request: { _ in }, open: { _ in })
+        permissions.openGuidance = { opened += 1 }
+        permissions.start { [capture] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        permissions.guide(.screenCapture)
+        permissions.setManagementRequirements { [capture] }
+        permissions.setManagementRequirements(nil)
+        await permissions.refresh()
+        for _ in 0..<20 { await Task.yield() }
+        #expect(opened == 0 && !permissions.isGuidancePresented)
+        #expect(permissions.state(for: .screenCapture) == .notGranted)
     }
 }

@@ -54,10 +54,10 @@ public struct AccentSettings: View {
             Picker("强调色", selection: Binding(get: { host.configuration.accent }, set: { host.setAccent($0) })) {
                 ForEach(ProductAccent.allCases, id: \.self) { accent in Text(accent.label).tag(accent) }
             }
-            .pickerStyle(.menu).fixedSize().accessibilityIdentifier("nearpane-accent")
+            .pickerStyle(.menu).accessibilityIdentifier("nearpane-accent")
             Circle().fill(host.configuration.accent.color).frame(width: 12, height: 12)
                 .accessibilityHidden(true)
         }
-        .help("用于 Nearpane 各模块的重点内容和控件")
+
     }
 }

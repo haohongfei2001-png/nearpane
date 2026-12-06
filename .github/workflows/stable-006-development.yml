@@ -1,7 +1,7 @@
 name: Stable 0.0.6 development
 on:
   push:
-    branches: [feature/0.0.6-stable-maturity]
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration]
     paths:
       - 'Sources/**'
       - 'Tests/**'
@@ -46,7 +46,7 @@ jobs:
         run: |
           mkdir -p build/stable-006
           set -o pipefail
-          bash scripts/test.sh --no-parallel --filter 'NearpaneHostTests|NearpaneTrayTests|Notebook|QuickNotes|Fullscreen|PublicBoundary|DisplayPresentation|IntegratedHostTests|ModuleLifecycle|OfficialModulesTests|ProductPermission|ManagedWindowBoundary|LayoutTests|PanelSizingTests' 2>&1 | tee build/stable-006/tests.log
+          bash scripts/test.sh --no-parallel --filter 'NearpaneHostTests|NearpaneTrayTests|Notebook|QuickNotes|Fullscreen|PublicBoundary|DisplayPresentation|IntegratedHostTests|ModuleLifecycle|OfficialModulesTests|ProductPermission|ManagedWindowBoundary|LayoutTests|PanelSizingTests|SettingsExperienceTests|SettingsPreferencePersistenceTests|SettingsPlacementPersistenceTests|MainWindowNavigationTests|PanelGlassSettingsTests|ConfigurationTests' 2>&1 | tee build/stable-006/tests.log
       - name: Preserve test failures before the independent application build
         if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -99,6 +99,10 @@ jobs:
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 5
         run: python3 -B scripts/acceptance/browser-fullscreen.py build/debug/Nearpane.app --output build/stable-006/fullscreen-browser
+      - name: Exercise integrated settings and permission management
+        if: ${{ !cancelled() && github.ref == 'refs/heads/feature/stable-006-integration' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 10
+        run: python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
       - name: Preserve scoped diagnostics and development candidate
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -115,6 +119,7 @@ jobs:
             build/stable-006/fullscreen-browser
             build/stable-006/native-test-images
             build/quick-notes-evidence
+            build/stable-settings-evidence
           retention-days: 14
           if-no-files-found: warn
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830

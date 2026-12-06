@@ -1136,6 +1136,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openMainWindow() { requestMainWindow() }
 
     private func connectManagementNavigation(_ modules: EmbeddedModules) {
+        modules.permissions.openGuidance = { [weak self] in self?.requestMainWindow() }
         modules.openManagementPage = { [weak self] id, page in
             guard let self else { return }
             if page == "permissions" {
@@ -1353,6 +1354,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         constrainSettingsWindow(afterLayout: false)
         settings?.showWindow(nil)
         refreshSettingsExposure()
+        refreshSettingsPermissionManagement()
         // Only the product window requested by an open action needs keyboard focus.
         NSApp.activate(ignoringOtherApps: true)
         // Queue the single layout check after AppKit's initial show/activation.
@@ -1360,6 +1362,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func settingsClosing(_ note: Notification) {
+        modules?.permissions.setManagementRequirements(nil)
+        modules?.permissions.dismissGuidance()
         #if canImport(SaytileKit)
         modules?.voice.stopArchivePlayback()
         #endif
@@ -1372,6 +1376,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings?.window?.contentView = nil
     }
     @objc private func settingsWithdrawing(_ note: Notification) {
+        modules?.permissions.setManagementRequirements(nil)
+        modules?.permissions.dismissGuidance()
         #if canImport(SaytileKit)
         modules?.voice.stopArchivePlayback()
         #endif
@@ -1382,6 +1388,20 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             constrainSettingsWindow()
         }
         refreshSettingsExposure()
+        refreshSettingsPermissionManagement()
+    }
+
+    private func refreshSettingsPermissionManagement() {
+        guard let modules, let host else { return }
+        guard settingsWindowOpen, settingsNavigation.selectedPageIdentifier == "permissions",
+              let window = settings?.window, window.isVisible, !window.isMiniaturized, !NSApp.isHidden else {
+            modules.permissions.setManagementRequirements(nil)
+            return
+        }
+        modules.permissions.setManagementRequirements { [weak modules, weak host] in
+            guard let modules, let host, host.isRunning else { return [] }
+            return modules.permissionManagementRequirements(host: host)
+        }
     }
 
     private func constrainSettingsWindow(afterLayout: Bool = true) {
@@ -1459,8 +1479,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         app.setActivationPolicy(.regular)
         let desktopVisual = ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent
         if desktopVisual { try await SidebarDesktopAcceptance.prepareAssets(session) }
+        let settingsExperience = ProcessInfo.processInfo.environment["NEARPANE_SETTINGS_EXPERIENCE"] == session.directory.lastPathComponent
+        let settingsInstallation = settingsExperience ? OfficialModuleStore(
+            root: session.support.appendingPathComponent("Nearpane/Modules"), catalog: nil, hostBuild: PublicReleasePreset.build) : nil
         let embedded = EmbeddedModules(support: session.support.appendingPathComponent("Nearpane"),
-                                       testSession: session.directory, candidate: true)
+                                       testSession: session.directory, candidate: true, installation: settingsInstallation)
         modules = embedded
         connectManagementNavigation(embedded)
         let store = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
@@ -1483,6 +1506,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         await host.start()
         await embedded.voice.waitForTransition()
         await embedded.tray.connect()
+        if settingsExperience {
+            embedded.startPermissionGuidance(host: host, presentAutomaticGuidance: false)
+            await embedded.permissions.refresh()
+        }
         updater = ApplicationUpdater(allowNetwork: false)
         settingsScreens.update(SystemScreens.geometry())
         settingsNavigation.showModules()
@@ -1494,6 +1521,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             if browserFullscreen {
                 try await BrowserFullscreenAcceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+            } else if settingsExperience {
+                try await SettingsExperienceAcceptance.run(session: session, host: host, modules: embedded,
+                    navigation: settingsNavigation, window: window, openMainWindow: { [self] in
+                        showSettings()
+                        return settings?.window
+                    })
             } else if experienceV24 {
                 try await ExperienceV24Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
             } else if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
@@ -1606,18 +1639,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     #endif
 
     private var applicationServices: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                BundledDomainVersions()
-                if let updater { ApplicationUpdateSettings(updater: updater) }
-                #if canImport(RiftletCore) && canImport(SaytileKit)
-                if let feedback {
-                    Divider()
-                    ProductFeedbackSettings(controller: feedback)
-                }
-                #endif
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28).padding(.bottom, 28)
-        }
+        Form {
+            Section { BundledDomainVersions() }
+            if let updater { ApplicationUpdateSettings(updater: updater) }
+            #if canImport(RiftletCore) && canImport(SaytileKit)
+            if let feedback { Section { ProductFeedbackSettings(controller: feedback) } }
+            #endif
+        }.formStyle(.grouped).toggleStyle(.switch).controlSize(.small)
     }
 
     #if canImport(SaytileKit)

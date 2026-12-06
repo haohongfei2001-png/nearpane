@@ -389,45 +389,72 @@ extension ApplicationUpdater: SPUUpdaterDelegate {
 
 struct ApplicationUpdateSettings: View {
     @ObservedObject var updater: ApplicationUpdater
+    #if canImport(Sparkle)
+    @ObservedObject private var driver: EmbeddedUpdateUserDriver
+    #endif
+
+    init(updater: ApplicationUpdater) {
+        self.updater = updater
+        #if canImport(Sparkle)
+        driver = updater.userDriver
+        #endif
+    }
 
     var body: some View {
-        Section("应用更新") {
-            if updater.manualUpdates {
-                Text(updater.status).font(.callout).accessibilityIdentifier("np.update.status")
-                Link("前往 Nearpane 官网", destination: PublicReleasePreset.downloadPage)
+        if updater.manualUpdates {
+            Section("更新") {
+                Text(statusText).font(.callout).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("np.update.status")
+                Link("从官网下载更新", destination: PublicReleasePreset.downloadPage)
                     .accessibilityIdentifier("np.update.website")
-            } else {
-            Toggle("每天自动检查更新", isOn: Binding(get: { updater.automaticChecks },
-                set: { updater.setAutomaticChecks($0) }))
-                .disabled(!updater.mayChangePreference)
-                .accessibilityIdentifier("np.update.daily")
-            Toggle("自动下载，并在退出时安装", isOn: Binding(get: { updater.automaticDownloads },
-                set: { updater.setAutomaticDownloads($0) }))
-                .disabled(!updater.mayChangePreference || !updater.automaticChecks)
-                .accessibilityIdentifier("np.update.automatic-download")
-            Text(updater.automaticUpdateSummary + " 检查不会上传文字或截图。")
-                .font(.caption).foregroundStyle(.secondary)
-            Text(updater.status).font(.callout).accessibilityIdentifier("np.update.status")
-            if updater.installOnQuit && (!updater.automaticChecks || !updater.automaticDownloads) {
-                Text("关闭自动更新只影响后续检查和下载；本次已准备好的更新仍会在正常退出时安装。")
-                    .font(.caption).foregroundStyle(.secondary)
             }
-            if updater.canInstallPreparedUpdate {
-                Button("安装并重新打开") { updater.installPreparedUpdate() }
-                    .accessibilityIdentifier("np.update.install-now")
+        } else {
+            Section("自动更新") {
+                Toggle("每天检查更新", isOn: Binding(get: { updater.automaticChecks },
+                    set: { updater.setAutomaticChecks($0) }))
+                    .disabled(!updater.mayChangePreference)
+                    .accessibilityIdentifier("np.update.daily")
+                Toggle("自动下载并在退出时安装", isOn: Binding(get: { updater.automaticDownloads },
+                    set: { updater.setAutomaticDownloads($0) }))
+                    .disabled(!updater.mayChangePreference || !updater.automaticChecks)
+                    .accessibilityIdentifier("np.update.automatic-download")
             }
-            if updater.installationDeferred {
-                Button("继续安装") { updater.continueInstallation() }
-                    .accessibilityIdentifier("np.update.continue")
+            Section("更新") {
+                if updater.status != updater.automaticUpdateSummary {
+                    Text(statusText).font(.callout).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("np.update.status")
+                }
+                if updater.installOnQuit && (!updater.automaticChecks || !updater.automaticDownloads) {
+                    Text("已下载的更新仍会在退出时安装。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if updater.canInstallPreparedUpdate {
+                    Button("安装并重新打开") { updater.installPreparedUpdate() }
+                        .accessibilityIdentifier("np.update.install-now")
+                }
+                if updater.installationDeferred {
+                    Button("继续安装") { updater.continueInstallation() }
+                        .accessibilityIdentifier("np.update.continue")
+                }
+                #if canImport(Sparkle)
+                if EmbeddedUpdateProgress.hasContent(driver) {
+                    EmbeddedUpdateProgress(driver: driver).disabled(updater.installationDeferred)
+                }
+                #endif
+                if !updater.installationDeferred && !updater.sessionInProgress {
+                    Button(updater.offeredVersion == nil ? "检查更新…" : "查看更新…") { updater.check() }
+                        .disabled(!updater.canCheck).accessibilityIdentifier("np.update.check")
+                }
             }
-            #if canImport(Sparkle)
-            EmbeddedUpdateProgress(driver: updater.userDriver).disabled(updater.installationDeferred)
-            #endif
-            if !updater.installationDeferred && !updater.sessionInProgress {
-                Button(updater.offeredVersion == nil ? "检查更新…" : "查看更新…") { updater.check() }
-                    .disabled(!updater.canCheck).accessibilityIdentifier("np.update.check")
-            }
-            }
+        }
+    }
+
+    private var statusText: String {
+        switch updater.status {
+        case "隔离验收期间不连接更新服务。", "此工程构建不包含更新组件。":
+            "此版本暂不支持自动更新。"
+        default:
+            updater.status
         }
     }
 }

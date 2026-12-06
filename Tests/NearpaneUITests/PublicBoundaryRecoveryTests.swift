@@ -15,6 +15,27 @@ struct PublicBoundaryRecoveryTests {
         return support.resolvingSymlinksInPath().standardizedFileURL
     }
 
+    @Test func failedPreferenceSaveRemainsVisibleAcrossWindowUpdatesAndCanBeRetried() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let boundary = PublicBoundaryAvoidance(support: support, worker: SimulatedBoundaryRecoveryWorker())
+        let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
+        try FileManager.default.createDirectory(at: preference, withIntermediateDirectories: false)
+
+        boundary.setEnabled(false)
+        let issue = try #require(boundary.settingsIssue)
+        #expect(boundary.enabled)
+        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        #expect(boundary.settingsIssue == issue)
+
+        try FileManager.default.removeItem(at: preference)
+        boundary.setEnabled(false)
+        #expect(!boundary.enabled && boundary.settingsIssue == nil)
+        let persisted = try JSONSerialization.jsonObject(with: Data(contentsOf: preference))
+        let saved = try #require(persisted as? [String: Any])
+        #expect(saved["enabled"] as? Bool == false)
+    }
+
     @Test func aPartialQuitKeepsRestoredWindowsAndDoesNotRewriteTheSavedPreference() async throws {
         let support = try temporarySupport()
         defer { try? FileManager.default.removeItem(at: support) }

@@ -123,11 +123,8 @@ public final class EmbeddedModules {
 
     /// The host and modules share one permission guide in their existing main
     /// window. Status changes restart only the capability that needs the grant.
-    public func startPermissionGuidance(host: HostSession) {
+    public func startPermissionGuidance(host: HostSession, presentAutomaticGuidance: Bool = true) {
         guard installation != nil else { return }
-        permissions.openGuidance = { [weak self] in
-            self?.openManagementPage?(BuiltinCatalog.screenshots, "permissions")
-        }
         permissions.changed = { [weak self, weak host] changes in
             guard let self else { return }
             if changes.contains(.accessibility) {
@@ -153,7 +150,7 @@ public final class EmbeddedModules {
         tray.screenCapturePermissionRequired = { [weak self] in self?.permissions.guide(.screenCapture) }
         tray.attachmentPermissionRequired = { [weak self] in self?.permissions.guide(moduleID: BuiltinCatalog.screenshots) }
         #endif
-        permissions.start { [weak self, weak host] in
+        permissions.start(presentAutomaticGuidance: presentAutomaticGuidance) { [weak self, weak host] in
             guard let self, let host, host.isRunning else { return [] }
             return permissionRequirements(host: host)
         }
@@ -161,24 +158,31 @@ public final class EmbeddedModules {
 
     public func stopPermissionGuidance() { permissions.stop() }
 
+    /// Read-only requirements for the sole permission page, including installed
+    /// modules while stopped. Reading preferences never connects those modules.
+    public func permissionManagementRequirements(host: HostSession) -> [ProductPermissionRequirement] {
+        permissionRequirements(host: host, management: true)
+    }
+
     func guidePermissionsForInstalledModule(_ id: String, host: HostSession) {
         permissions.guide(moduleID: id, preparing: permissionRequirements(host: host, preparing: id))
     }
 
-    private func permissionRequirements(host: HostSession, preparing moduleID: String? = nil) -> [ProductPermissionRequirement] {
+    private func permissionRequirements(host: HostSession, preparing moduleID: String? = nil,
+                                        management: Bool = false) -> [ProductPermissionRequirement] {
         var enabled = Set(host.registry.preferences.filter {
             // Embedded file/notebook/task boards have no downloadable package.
             // Package integrity is checked once by the real module-start path;
             // permission UI refreshes must not rehash signed payloads on main.
-            $0.enabled && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
+            ($0.enabled || management) && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
                 (installation?.isInstalled($0.id) ?? true))
         }.map(\.id))
         if let moduleID, installation?.isInstalled(moduleID) == true { enabled.insert(moduleID) }
         var requirements: [ProductPermissionRequirement] = []
-        let fullscreenEnabled = SystemScreens.geometry().contains {
+        let fullscreenEnabled = !management && SystemScreens.geometry().contains {
             (host.configuration.displays[$0.id] ?? DisplaySettings()).fullscreenTools.enabled
         }
-        if boundary?.enabled == true || fullscreenEnabled {
+        if management || boundary?.enabled == true || fullscreenEnabled {
             requirements.append(.init(.accessibility, title: "辅助功能",
                 purpose: "为侧栏避让普通窗口，并识别全屏时的工具栏位置。"))
         }
@@ -188,16 +192,24 @@ public final class EmbeddedModules {
         }
         // The independent file board currently uses native file dragging only.
         // Browser Automation belongs to the screenshot click-to-attach path.
+        func includesTarget(_ bundle: String) -> Bool {
+            if NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains(where: { !$0.isTerminated }) {
+                return true
+            }
+            // A closed, installed target has an honest "应用未运行" state. Do
+            // not launch it or probe Apple Events just to render this page.
+            return management && NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil
+        }
         if enabled.contains(BuiltinCatalog.screenshots) {
             for (bundle, title) in [("com.google.Chrome", "Chrome"), ("com.microsoft.edgemac", "Microsoft Edge")]
-            where !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty {
+            where includesTarget(bundle) {
                 requirements.append(.init(.automation(bundle), title: title + " 自动化",
                     purpose: "将你点击的截图附加到浏览器草稿；不会发送消息。", modules: [BuiltinCatalog.screenshots]))
             }
         }
         if enabled.contains(BuiltinCatalog.lyrics) {
             for (bundle, title) in [("com.apple.Music", "Apple Music"), ("com.spotify.client", "Spotify")]
-            where !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty {
+            where includesTarget(bundle) {
                 requirements.append(.init(.automation(bundle), title: title + " 自动化",
                     purpose: "读取当前歌曲，并响应你在音乐板上的播放控制。", modules: [BuiltinCatalog.lyrics]))
             }

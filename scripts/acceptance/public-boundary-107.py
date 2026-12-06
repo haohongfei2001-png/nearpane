@@ -75,23 +75,35 @@ def original_host_matches(identity, app, hashes):
         return False
 
 
-def cleanup_navigation(nodes):
+def settings_navigation(nodes, page, ready_identifier):
     identifiers = [node.get("identifier") for node in nodes]
-    if "settings-public-boundary-enabled" in identifiers:
+    if ready_identifier in identifiers:
         return None
-    for identifier in ("settings-nav-general", "main-nav-settings"):
+    for identifier in ("settings-nav-" + page, "main-nav-settings"):
         if identifier in identifiers:
-            require(identifiers.count(identifier) == 1, "Ambiguous cleanup navigation: " + identifier, Blocked)
+            require(identifiers.count(identifier) == 1, "Ambiguous settings navigation: " + identifier, Blocked)
             return identifier
     raise Blocked("Observed settings navigation unavailable")
 
 
+def cleanup_navigation(nodes):
+    return settings_navigation(nodes, "displays", "settings-public-boundary-enabled")
+
+
+def permission_navigation(nodes):
+    return settings_navigation(nodes, "permissions", "settings-permission-accessibility")
+
+
 def host_permission_readback(nodes):
     statuses = [node.get("value") for node in nodes
-                if node.get("identifier") == "settings-public-boundary-status"]
-    denied = (len(statuses) == 1 and isinstance(statuses[0], str) and statuses[0].startswith(
-        ("窗口避让需要辅助功能授权。", "等待辅助功能授权，以恢复尚未还原的窗口。")))
-    return {"state": "notGranted" if denied else "unknown", "visibleBoundaryStatus": statuses}
+                if node.get("identifier") == "settings-permission-accessibility"]
+    state = "unknown"
+    if len(statuses) == 1:
+        if statuses[0] == "已授权":
+            state = "granted"
+        elif statuses[0] in ("尚未授权", "系统未允许"):
+            state = "notGranted"
+    return {"state": state, "visiblePermissionStatus": statuses}
 
 
 def write_json(path, value):
@@ -446,10 +458,10 @@ class Runner:
         # This is the actual Host's normal UI, derived from its own system
         # permission check. An inaccessible UI is unknown, never permission
         # denial; absence of an authorize button alone is not proof of a grant.
-        result = {"state": "unknown", "source": "host-settings-accessibility-tree",
+        result = {"state": "unknown", "source": "host-product-permissions-page",
                   "hostPID": self.host["pid"], "helperPermissionIsHostPermission": False}
         try:
-            _, _, nodes = self.host_tree(label="host-permission-tree")
+            _, _, nodes = self.navigate_host_settings(permission_navigation, label="permission")
             result.update(host_permission_readback(nodes))
         except (Blocked, ValueError, KeyError) as error:
             result["observationIssue"] = str(error)
@@ -642,29 +654,33 @@ class Runner:
                     return base, window["number"], tree["nodes"]
         raise Blocked("The sole Host settings window is not observable for safe cleanup")
 
-    def disable_for_cleanup(self):
-        self.await_ordinary(timeout=5)
-        self.session("activate", self.host)
-        base, window, nodes = self.host_tree()
+    def navigate_host_settings(self, navigation, label):
+        base, window, nodes = self.host_tree(label=label + "-host-tree")
         for _ in range(2):
-            identifier = cleanup_navigation(nodes)
+            identifier = navigation(nodes)
             if identifier is None:
                 break
             action = json.loads(self.command([*base, "press", window, identifier]).stdout)
-            self.record("cleanup-open-" + identifier, action)
+            self.record(label + "-open-" + identifier, action)
             require(action.get("issued") and action.get("ok"), "Normal settings navigation was refused", Blocked)
             deadline = time.monotonic() + 3
             changed = False
             while time.monotonic() < deadline:
                 time.sleep(.15)
-                base, window, nodes = self.host_tree()
+                base, window, nodes = self.host_tree(label=label + "-host-tree")
                 try:
-                    changed = cleanup_navigation(nodes) != identifier
+                    changed = navigation(nodes) != identifier
                 except Blocked:
                     continue  # Read-only settling; never press an unobserved control.
                 if changed:
                     break
             require(changed, "The observed settings navigation did not finish", Blocked)
+        return base, window, nodes
+
+    def disable_for_cleanup(self):
+        self.await_ordinary(timeout=5)
+        self.session("activate", self.host)
+        base, window, nodes = self.navigate_host_settings(cleanup_navigation, label="cleanup")
         matches = [node for node in nodes if node.get("identifier") == "settings-public-boundary-enabled"]
         require(len(matches) == 1 and matches[0].get("value") in (0, 1), "Unique real boundary toggle unavailable", Blocked)
         if matches[0]["value"] == 1:
@@ -862,19 +878,30 @@ def self_test():
         require(not original_host_matches(identity, app, hashes), "changed original executable rejection")
     require(cleanup_navigation([{"identifier": "main-nav-settings"}]) == "main-nav-settings",
             "module-page navigation must enter observed Settings first")
-    require(cleanup_navigation([{"identifier": "main-nav-settings"}, {"identifier": "settings-nav-general"}])
-            == "settings-nav-general", "settings-page navigation must enter observed General")
+    require(cleanup_navigation([{"identifier": "main-nav-settings"}, {"identifier": "settings-nav-displays"}])
+            == "settings-nav-displays", "settings-page navigation must enter observed Sidebar")
     require(cleanup_navigation([{"identifier": "settings-public-boundary-enabled"}]) is None,
-            "existing General page needs no navigation")
-    denied_status = {"identifier": "settings-public-boundary-status", "value": "窗口避让需要辅助功能授权。音乐与截图仍可使用；可暂不开启避让。"}
+            "existing Sidebar page needs no navigation")
+    require(permission_navigation([{"identifier": "main-nav-settings"}, {"identifier": "settings-nav-permissions"}])
+            == "settings-nav-permissions", "permission readback must enter observed unified Permissions")
+    require(permission_navigation([{"identifier": "settings-permission-accessibility"}]) is None,
+            "visible unified permission status needs no navigation")
+    denied_status = {"identifier": "settings-permission-accessibility", "value": "尚未授权"}
     require(host_permission_readback([denied_status])["state"] == "notGranted", "actual Host permission denial")
+    require(host_permission_readback([dict(denied_status, value="系统未允许")])["state"] == "notGranted",
+            "actual system denial remains distinct from unreadable state")
+    require(host_permission_readback([dict(denied_status, value="已授权")])["state"] == "granted",
+            "shared Host permission service reports an existing grant")
     for nodes in ([], [dict(denied_status, value="正在等待窗口")], [denied_status, denied_status],
-                  [{"identifier": "settings-public-boundary-authorize"}]):
+                  [{"identifier": "settings-permission-accessibility-action"}],
+                  [dict(denied_status, value="暂时无法读取状态")],
+                  [{"identifier": "settings-public-boundary-status", "value": "窗口避让需要辅助功能授权。"}]):
         require(host_permission_readback(nodes)["state"] == "unknown", "missing or ambiguous Host permission is unknown")
-    for nodes in ([{"identifier": "main-nav-modules"}],
-                  [{"identifier": "main-nav-settings"}, {"identifier": "main-nav-settings"}]):
+    for navigation, nodes in ((cleanup_navigation, [{"identifier": "main-nav-modules"}]),
+                  (cleanup_navigation, [{"identifier": "main-nav-settings"}, {"identifier": "main-nav-settings"}]),
+                  (permission_navigation, [{"identifier": "settings-nav-permissions"}, {"identifier": "settings-nav-permissions"}])):
         try:
-            cleanup_navigation(nodes)
+            navigation(nodes)
         except Blocked:
             pass
         else:
@@ -901,7 +928,7 @@ def self_test():
             rejected += 1
     require(rejected == 6, "actual geometry rejection")
     print(json.dumps({"status": "PASS", "scope": "Offline runner predicates only; no native product qualification",
-                      "negativeControls": rejected, "pathIdentityCases": 6, "navigationCases": 5, "hostPermissionCases": 5}))
+                      "negativeControls": rejected, "pathIdentityCases": 6, "navigationCases": 8, "hostPermissionCases": 9}))
     return 0
 
 

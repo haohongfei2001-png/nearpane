@@ -27,6 +27,8 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private let open: Open
     @ObservationIgnored private let openReadOnlyArchive: Open
     @ObservationIgnored private var owner: TrayOwner?
+    /// Preferences belong to the retained module data, not its active capture session.
+    @ObservationIgnored private var preferencesRoot: URL?
     @ObservationIgnored private var epoch = UUID()
     @ObservationIgnored private var interaction = UUID()
     @ObservationIgnored private var revision = 0
@@ -60,6 +62,13 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var lifecycleObservers: [(NotificationCenter, NSObjectProtocol)] = []
     @ObservationIgnored var visibilityNow: () -> Date = { .now }
     private var displayPreferences = TrayDisplayPreferences()
+    private var capturePreferencesIssue: String?
+    private var displayPreferencesIssue: String?
+    private var filePreferencesIssue: String?
+    public var preferencesIssue: String? {
+        let issues = [capturePreferencesIssue, displayPreferencesIssue, filePreferencesIssue].compactMap { $0 }
+        return issues.isEmpty ? nil : issues.joined(separator: "\n")
+    }
     public var screenshotDisplaySeconds: TimeInterval? { displayPreferences.screenshotSeconds }
     public var fileDisplaySeconds: TimeInterval? { displayPreferences.fileSeconds }
     @ObservationIgnored private(set) var historyScrollOffset: CGFloat = 0
@@ -254,12 +263,14 @@ public final class TrayModule: HostModule {
     public private(set) var captureSelection: TrayCapture?
     public private(set) var defaultCapture: TrayCapture = .window
     private var storedGeneralIssue: String?
+    @ObservationIgnored private var generalIssueIsCollection = false
     private var backgroundAttachmentIssue: String?
     private var presentsGeneralIssue = true
     private var generalIssue: String? {
         get { storedGeneralIssue }
         set {
             storedGeneralIssue = newValue
+            generalIssueIsCollection = false
             // A later file/attachment action owns the visible feedback, even
             // when it reports the same message as its previous attempt.
             if newValue != nil { captureIssue = nil; presentsGeneralIssue = true }
@@ -269,7 +280,7 @@ public final class TrayModule: HostModule {
     private var captureIssueRequiresPermission = false
     @ObservationIgnored public var screenCapturePermissionRequired: (() -> Void)?
     @ObservationIgnored public var attachmentPermissionRequired: (() -> Void)?
-    public var issue: String? { captureIssue ?? generalIssue ?? backgroundAttachmentIssue }
+    public var issue: String? { captureIssue ?? generalIssue ?? preferencesIssue ?? backgroundAttachmentIssue }
     private(set) var menuOrder = TrayCapture.menuCases
     private var hidden = false
     private(set) var arrival: TrayArrival?
@@ -317,6 +328,9 @@ public final class TrayModule: HostModule {
         return inputActive || self.owner !== owner || busy()
     }
     public private(set) var collectionEnabled = false
+    public var collectionSourceDirectory: URL? {
+        collectionEnabled ? collection?.sourceDirectory : nil
+    }
 
     @ObservationIgnored var captureLocation: @MainActor () -> any CaptureLocationProviding = { SystemCaptureLocationProvider() }
     @ObservationIgnored private var collectionAttempt = UUID()
@@ -333,7 +347,7 @@ public final class TrayModule: HostModule {
         do {
             let paused = try await owner.store.capturePaused()
             guard !paused || (productAttachments && restoring == nil) else {
-                generalIssue = "截图收录已暂停。选择当前系统截图目录即可继续；已有截图保留。"; return
+                reportCollectionIssue("截图收录已暂停。选择当前系统截图目录即可继续；已有截图保留。"); return
             }
             guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
             let currentSource: URL
@@ -348,7 +362,7 @@ public final class TrayModule: HostModule {
             let current = try TrayCollection(owner: owner, selected: selected, provider: provider, consent: consent) { [weak self] notice in
                 guard let self, self.collectionAttempt == ticket else { return }
                 self.haltCollection()
-                self.generalIssue = notice
+                self.reportCollectionIssue(notice)
             }
             collection = current
             // Restoring a saved choice preserves its pause. Selecting a source
@@ -362,12 +376,12 @@ public final class TrayModule: HostModule {
                 try consent.save(in: owner.root)
             }
             hasSavedCollection = consent != nil
-            collectionEnabled = true; generalIssue = nil
+            collectionEnabled = true; clearCollectionIssue()
         } catch {
             if self.owner === owner, collectionAttempt == ticket {
                 haltCollection()
-                generalIssue = (error as? CaptureFolderFailure)?.localizedDescription
-                    ?? CaptureDiagnostic.classify(error, context: failureContext).userMessage
+                reportCollectionIssue((error as? CaptureFolderFailure)?.localizedDescription
+                    ?? CaptureDiagnostic.classify(error, context: failureContext).userMessage)
             }
         }
     }
@@ -381,8 +395,8 @@ public final class TrayModule: HostModule {
             await collect(from: selected, provider: captureLocation(), restoring: consent)
         } catch {
             hasSavedCollection = true
-            generalIssue = (error as? CaptureFolderFailure)?.localizedDescription
-                ?? "原截图目录暂时无法核对。可在目录恢复后重新检查，或选择新目录。"
+            reportCollectionIssue((error as? CaptureFolderFailure)?.localizedDescription
+                ?? "原截图目录暂时无法核对。可在目录恢复后重新检查，或选择新目录。")
         }
     }
 
@@ -394,9 +408,20 @@ public final class TrayModule: HostModule {
     /// Explicit stop forgets the picker grant. Closing the Host only stops this watch.
     public func stopCollecting() {
         haltCollection()
-        guard productAttachments, let owner else { return }
-        do { try CaptureFolderConsent.forget(in: owner.root); hasSavedCollection = false }
-        catch { generalIssue = "本次收录已停止，但未能移除保存的目录授权。" }
+        guard productAttachments, let owner else { clearCollectionIssue(); return }
+        do {
+            try CaptureFolderConsent.forget(in: owner.root)
+            hasSavedCollection = false
+            clearCollectionIssue()
+        } catch { reportCollectionIssue("本次收录已停止，但未能移除保存的目录授权。") }
+    }
+    private func reportCollectionIssue(_ message: String) {
+        generalIssue = message
+        generalIssueIsCollection = true
+    }
+    private func clearCollectionIssue() {
+        // A subsequent file, capture or preference failure owns its feedback.
+        if generalIssueIsCollection { generalIssue = nil }
     }
     private func haltCollection() {
         collectionAttempt = UUID()
@@ -423,7 +448,7 @@ public final class TrayModule: HostModule {
     public convenience init(existingRoot: URL, testSession: URL? = nil, localOnly: Bool = false, productAttachments: Bool = false,
                             moduleResources: URL? = nil) {
         let product = productAttachments && testSession == nil && !localOnly
-        self.init(productAttachments: product, archiveOpen: { change, error in
+        self.init(productAttachments: product, preferencesRoot: existingRoot, archiveOpen: { change, error in
             // Saved user media remains readable after the official module is
             // removed. No adapter program, preparation, permission or watcher.
             try await TrayOwner.existing(root: existingRoot, localOnly: true, recoverImports: false,
@@ -436,13 +461,18 @@ public final class TrayModule: HostModule {
         fileStore = TrayFileStore(root: product ? existingRoot.appendingPathComponent("files", isDirectory: true)
             : existingRoot.deletingLastPathComponent().appendingPathComponent("Nearpane/Tray Files", isDirectory: true))
     }
-    init(productAttachments: Bool = false, fileStore: (any TrayFileStorage)? = nil, archiveOpen: Open? = nil,
+    init(productAttachments: Bool = false, fileStore: (any TrayFileStorage)? = nil, preferencesRoot: URL? = nil, archiveOpen: Open? = nil,
          activationNotifications: NotificationCenter? = nil, open: @escaping Open) {
         self.productAttachments = productAttachments
         self.activationNotifications = activationNotifications ?? NSWorkspace.shared.notificationCenter
         self.fileStore = fileStore
+        self.preferencesRoot = preferencesRoot
         self.open = open
         self.openReadOnlyArchive = archiveOpen ?? open
+        if let preferencesRoot {
+            loadCapturePreferences(in: preferencesRoot)
+            loadDisplayPreferences(in: preferencesRoot)
+        }
     }
     public func start() throws {
         guard !active else { return }
@@ -543,11 +573,17 @@ public final class TrayModule: HostModule {
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
             owner = value; connected = true; captureEntry = value.captureEntry
+            preferencesRoot = value.root
             loadDisplayPreferences(in: value.root)
             observeVisibilityClock()
             // The preference chooses the initial one of exactly three modes.
             // Temporary switches never rewrite the saved default.
             defaultCapture = TrayCapture.allCases.first { $0.mode == value.defaultMode } ?? .window
+            // A preference can change while the asynchronous connection opens.
+            // Re-read the saved choice without creating another capture session.
+            if FileManager.default.fileExists(atPath: value.root.appendingPathComponent("capture-entry-settings.json").path) {
+                loadCapturePreferences(in: value.root)
+            }
             menuOrder = TrayCapture.menuCases
             // No target discovery, external observation, capture or upload on opening a library.
             await refresh()
@@ -805,34 +841,84 @@ public final class TrayModule: HostModule {
     }
 
     public func setScreenshotDisplaySeconds(_ seconds: TimeInterval?) {
-        guard let owner else { return }
         do {
             // File and screenshot preferences share a compatibility document,
             // never a cached write that overwrites the other board's choice.
-            var next = try TrayDisplayPreferences.load(in: owner.root)
-            next.screenshotSeconds = seconds
-            try next.save(in: owner.root)
-            displayPreferences = next
-            sequence.reset()
-            recomputeVisibleScreenshots()
-        } catch { generalIssue = "未能保存截图显示时间，原设置保持不变。" }
+            try editPreferences { root in
+                var next = try TrayDisplayPreferences.load(in: root)
+                next.screenshotSeconds = seconds
+                try next.save(in: root)
+                displayPreferences = next
+            }
+            if generalIssue == displayPreferencesIssue { generalIssue = nil }
+            displayPreferencesIssue = nil
+            if connected {
+                sequence.reset()
+                recomputeVisibleScreenshots()
+            }
+        } catch {
+            displayPreferencesIssue = "未能保存截图显示时间，原设置保持不变。"
+            generalIssue = displayPreferencesIssue
+        }
     }
 
     public func setFileDisplaySeconds(_ seconds: TimeInterval?) {
-        guard let owner else { return }
-        var next = displayPreferences; next.fileSeconds = seconds
         do {
-            try next.save(in: owner.root)
-            displayPreferences = next
-            Task { await refreshFiles() }
-        } catch { generalIssue = "未能保存文件显示时间，原设置保持不变。" }
+            try editPreferences { root in
+                var next = try TrayDisplayPreferences.load(in: root)
+                next.fileSeconds = seconds
+                try next.save(in: root)
+                displayPreferences = next
+            }
+            if generalIssue == filePreferencesIssue { generalIssue = nil }
+            filePreferencesIssue = nil
+            if active { Task { await refreshFiles() } }
+        } catch {
+            filePreferencesIssue = "未能保存文件显示时间，原设置保持不变。"
+            generalIssue = filePreferencesIssue
+        }
+    }
+
+    /// Read/write only the two preference documents. This never opens the queue,
+    /// creates a capture controller, requests a permission, or starts collection.
+    private func editPreferences(_ change: (URL) throws -> Void) throws {
+        guard let root = owner?.root ?? archiveOwner?.root ?? preferencesRoot else { throw LibraryError.absent }
+        if owner != nil || archiveOwner != nil {
+            try change(root)
+        } else if productAttachments {
+            // This path already belongs to the host profile. Resolve normal
+            // filesystem aliases instead of rejecting a valid migrated folder
+            // or macOS's /var and /tmp ancestors.
+            let directory = root.standardizedFileURL.resolvingSymlinksInPath()
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            try change(directory)
+        } else {
+            // Legacy standalone libraries still share their existing ownership
+            // lock. Editing their settings must not race the standalone app.
+            guard (try? root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { throw LibraryError.absent }
+            let ownership = try ApplicationInstanceOwnership(root: root)
+            try withExtendedLifetime(ownership) { try change(root) }
+        }
+    }
+
+    private func loadCapturePreferences(in root: URL) {
+        do {
+            let saved = try ScreenshotEntryPreferences.load(from: root.appendingPathComponent("capture-entry-settings.json"))
+            defaultCapture = TrayCapture.allCases.first { $0.mode == saved.defaultMode } ?? .window
+            if generalIssue == capturePreferencesIssue { generalIssue = nil }
+            capturePreferencesIssue = nil
+        } catch { capturePreferencesIssue = "默认截图方式暂时无法读取，原设置已保留。" }
     }
 
     private func loadDisplayPreferences(in root: URL) {
-        do { displayPreferences = try TrayDisplayPreferences.load(in: root) }
+        do {
+            displayPreferences = try TrayDisplayPreferences.load(in: root)
+            if generalIssue == displayPreferencesIssue { generalIssue = nil }
+            displayPreferencesIssue = nil
+        }
         catch {
-            displayPreferences = .init()
-            generalIssue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。"
+            displayPreferencesIssue = "截图显示时间暂时无法读取，原设置已保留。"
         }
     }
 
@@ -936,11 +1022,24 @@ public final class TrayModule: HostModule {
         }
     }
     public func setDefaultCapture(_ action: TrayCapture) {
-        guard let mode = action.mode, let owner else { return }
+        guard let mode = action.mode else { return }
         do {
-            try owner.setDefaultMode(mode)
+            try editPreferences { root in
+                if let owner { try owner.setDefaultMode(mode) }
+                else {
+                    let url = root.appendingPathComponent("capture-entry-settings.json")
+                    var preferences = try ScreenshotEntryPreferences.load(from: url)
+                    preferences.defaultMode = mode
+                    try preferences.save(to: url)
+                }
+            }
             defaultCapture = action
-        } catch { generalIssue = "未能保存默认截图方式，原设置保持不变。" }
+            if generalIssue == capturePreferencesIssue { generalIssue = nil }
+            capturePreferencesIssue = nil
+        } catch {
+            capturePreferencesIssue = "未能保存默认截图方式，原设置保持不变。"
+            generalIssue = capturePreferencesIssue
+        }
     }
 
     func captureLabel(for action: TrayCapture) -> String {

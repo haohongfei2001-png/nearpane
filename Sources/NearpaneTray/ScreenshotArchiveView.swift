@@ -1,15 +1,28 @@
 import SwiftUI
 import RiftletCore
+import Observation
 
 private typealias ViewState<T> = State<T>
+
+/// Browsing position belongs to the retained main window, not a library session.
+/// Keeping only identifiers lets the archive close its files while Settings is open.
+@MainActor @Observable public final class ScreenshotArchiveNavigationState {
+    public var pageNumber = 0
+    public var selectedID: UUID?
+    public init() {}
+}
 
 @MainActor public struct ScreenshotArchiveView: View {
     private let module: TrayModule
     private let openSettings: (() -> Void)?
+    private let navigation: ScreenshotArchiveNavigationState?
+    @ViewState private var localNavigation = ScreenshotArchiveNavigationState()
 
-    public init(module: TrayModule, openSettings: (() -> Void)? = nil) {
+    public init(module: TrayModule, openSettings: (() -> Void)? = nil,
+                navigation: ScreenshotArchiveNavigationState? = nil) {
         self.module = module
         self.openSettings = openSettings
+        self.navigation = navigation
     }
 
     public var body: some View {
@@ -20,7 +33,7 @@ private typealias ViewState<T> = State<T>
 
     @ViewBuilder private var content: some View {
         if let session = module.archiveSession {
-            ArchiveBrowser(module: module, session: session)
+            ArchiveBrowser(module: module, session: session, navigation: navigation ?? localNavigation)
                 .id(session)
         } else if module.connecting || module.archiveOpening {
             ProgressView("正在连接截图资料库…").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -39,9 +52,8 @@ private typealias ViewState<T> = State<T>
 @MainActor private struct ArchiveBrowser: View {
     let module: TrayModule
     let session: UUID
-    @ViewState private var pageNumber = 0
+    let navigation: ScreenshotArchiveNavigationState
     @ViewState private var page: ScreenshotArchivePage?
-    @ViewState private var selected: UUID?
     @ViewState private var failed = false
     @ViewState private var retry = 0
     @ViewState private var copyNotice: String?
@@ -61,7 +73,7 @@ private typealias ViewState<T> = State<T>
                                            description: Text("收录到 Nearpane 的截图会显示在这里。"))
                 } else {
                     GeometryReader { geometry in
-                        if let entry = page.entries.first(where: { $0.id == selected }) {
+                        if let entry = page.entries.first(where: { $0.id == navigation.selectedID }) {
                             // Keep the library in sight when two 140-point cards and
                             // a readable inspector fit. Narrow settings show one pane.
                             if geometry.size.width >= 600 {
@@ -83,21 +95,21 @@ private typealias ViewState<T> = State<T>
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task(id: LoadKey(page: pageNumber, revision: module.archiveRevision, retry: retry)) {
+        .task(id: LoadKey(page: navigation.pageNumber, revision: module.archiveRevision, retry: retry)) {
             do {
-                let next = try await module.archivePage(offset: pageNumber * ScreenshotArchivePage.size, session: session)
+                let next = try await module.archivePage(offset: navigation.pageNumber * ScreenshotArchivePage.size, session: session)
                 try Task.checkCancellation()
-                if next.entries.isEmpty, pageNumber > 0 {
-                    page = nil; pageNumber -= 1; return
+                if next.entries.isEmpty, navigation.pageNumber > 0 {
+                    page = nil; navigation.pageNumber -= 1; return
                 }
                 page = next
-                if !next.entries.contains(where: { $0.id == selected }) { selected = nil }
+                if !next.entries.contains(where: { $0.id == navigation.selectedID }) { navigation.selectedID = nil }
                 failed = false
             } catch {
                 if !Task.isCancelled { failed = true; page = nil }
             }
         }
-        .onChange(of: selected) { _, _ in copyNotice = nil }
+        .onChange(of: navigation.selectedID) { _, _ in copyNotice = nil }
     }
 
     private struct LoadKey: Equatable {
@@ -114,10 +126,10 @@ private typealias ViewState<T> = State<T>
                     ForEach(page.dateSections(), id: \.period) { section in
                         Section {
                             ForEach(section.entries) { entry in
-                                Button { selected = entry.id } label: {
+                                Button { navigation.selectedID = entry.id } label: {
                                     VStack(alignment: .leading, spacing: 3) {
                                         ArchiveImage(module: module, session: session, entry: entry,
-                                                     pixels: 480, selected: selected == entry.id)
+                                                     pixels: 480, selected: navigation.selectedID == entry.id)
                                             .frame(height: 108)
                                             .padding(.bottom, 2)
                                         Text(entry.date, format: .dateTime.hour().minute())
@@ -140,11 +152,11 @@ private typealias ViewState<T> = State<T>
                     }
                 }.padding(4)
             }
-            if pageNumber > 0 || page.hasOlder {
+            if navigation.pageNumber > 0 || page.hasOlder {
                 HStack {
-                    Button("上一页") { move(-1) }.disabled(pageNumber == 0)
+                    Button("上一页") { move(-1) }.disabled(navigation.pageNumber == 0)
                     Spacer()
-                    Text("第 \(pageNumber + 1) 页").font(.caption)
+                    Text("第 \(navigation.pageNumber + 1) 页").font(.caption)
                     Spacer()
                     Button("下一页") { move(1) }.disabled(!page.hasOlder)
                 }
@@ -154,13 +166,14 @@ private typealias ViewState<T> = State<T>
 
     private func move(_ direction: Int) {
         page = nil
-        pageNumber += direction
+        navigation.pageNumber = max(0, navigation.pageNumber + direction)
+        navigation.selectedID = nil
     }
 
     private func detail(_ entry: ScreenshotArchiveEntry) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button { selected = nil } label: { Label("返回截图仓库", systemImage: "chevron.left") }
+                Button { navigation.selectedID = nil } label: { Label("返回截图仓库", systemImage: "chevron.left") }
                 Spacer()
                 Button {
                     Task {
@@ -182,7 +195,7 @@ private typealias ViewState<T> = State<T>
                 Task {
                     let removed = await module.deleteArchiveImage(entry.record, session: session)
                     deleting = false
-                    if selected == entry.id {
+                    if navigation.selectedID == entry.id {
                         copyNotice = removed ? nil : "暂时无法删除。请稍后重试，或检查原图是否仍可访问。"
                     }
                 }

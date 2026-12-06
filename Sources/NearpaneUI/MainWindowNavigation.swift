@@ -1,6 +1,9 @@
 import Foundation
 import NearpaneCore
 import Observation
+#if canImport(NearpaneTray)
+import NearpaneTray
+#endif
 
 enum MainWindowSection: String, CaseIterable, Identifiable {
     case modules, library, settings
@@ -28,7 +31,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var id: Self { self }
     var section: MainWindowSection {
         switch self {
-        case .modules, .module, .voice, .tray, .files, .lyrics, .windowManagement, .windowRules, .desktop: .modules
+        case .modules, .windowManagement, .windowRules, .desktop: .modules
         case .voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive: .library
         default: .settings
         }
@@ -40,7 +43,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .voice: "语音"
         case .tray: "截图"
         case .files, .fileArchive: "文件"
-        case .lyrics: "歌词"
+        case .lyrics: "音乐板"
         case .windowManagement, .windowRules, .desktop: "空间调度"
         case .voiceArchive: "语音"
         case .screenshotArchive: "截图"
@@ -48,8 +51,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .tasksArchive: "待办"
         case .wordArchive: "单词本"
         case .general: "通用"
-        case .dimensions: "外观与布局"
-        case .displays: "显示器与位置"
+        case .dimensions: "外观"
+        case .displays: "侧栏"
         case .permissions: "权限"
         case .data: "资料管理"
         case .app: "关于与更新"
@@ -80,27 +83,55 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 }
 
-/// Navigation has no window ownership. Every entry point selects a route in the
-/// Host's retained main window; switching sections preserves the last content page.
+/// The retained main window owns navigation. A destination includes its detail
+/// selection so a Back action restores the originating archive or settings page.
 @Observable @MainActor public final class SettingsNavigation {
-    var page = SettingsPage.modules {
-        didSet {
-            if page.section == .library { lastLibrary = page }
-            if page.section == .settings { lastSettings = page }
+    private struct Destination: Equatable {
+        var page: SettingsPage
+        var moduleID: String?
+        var lyricsPage = "settings"
+        var notebookFilter = "all"
+        var notebookRecordID: UUID?
+        var notebookLinkRevision: UInt64?
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            // Repeating a link refocuses the record without adding a Back step.
+            lhs.page == rhs.page && lhs.moduleID == rhs.moduleID && lhs.lyricsPage == rhs.lyricsPage
+                && lhs.notebookFilter == rhs.notebookFilter && lhs.notebookRecordID == rhs.notebookRecordID
         }
     }
-    private var lastLibrary = PublicReleasePreset.isActive ? SettingsPage.screenshotArchive : .voiceArchive
-    private var lastSettings = SettingsPage.general
-    private var genericModuleID: String?
-    private(set) var lyricsPage = "settings"
-    public private(set) var notebookFilter = "all"
-    public private(set) var selectedNotebookRecordID: UUID?
-    /// Repeating a sidebar deep link must refocus that record even after local list selection changed.
-    public private(set) var notebookNavigationRevision: UInt64 = 0
+    struct NotebookBookmark {
+        var query: String
+        var selectedDate: Date?
+        var targetBlockID: UUID?
+        var handledLinkRevision: UInt64?
+    }
+    private var destination = Destination(page: .modules)
+    private var history: [Destination] = []
+    private var notebookBookmarks: [SettingsPage: NotebookBookmark] = [:]
+    #if canImport(NearpaneTray)
+    let screenshotArchive = ScreenshotArchiveNavigationState()
+    let fileArchive = FileArchiveNavigationState()
+    #endif
+    private var lastLibrary = Destination(page: PublicReleasePreset.isActive ? .screenshotArchive : .voiceArchive)
+    private var lastSettings = Destination(page: .general)
+
+    var page: SettingsPage {
+        get { destination.page }
+        set { navigate(Destination(page: newValue), rememberingOrigin: false) }
+    }
     var section: MainWindowSection { page.section }
+    var lyricsPage: String { destination.lyricsPage }
+    public var notebookFilter: String { destination.notebookFilter }
+    public var selectedNotebookRecordID: UUID? { destination.notebookRecordID }
+    var notebookLinkRevision: UInt64? { destination.notebookLinkRevision }
+    /// Repeating an exact deep link refocuses its record after local selection changes.
+    public private(set) var notebookNavigationRevision: UInt64 = 0
     public var routeID: String { page.rawValue }
     public var selectedPageIdentifier: String { page.rawValue }
     public var selectedSectionIdentifier: String { section.rawValue }
+    public var canGoBack: Bool { !history.isEmpty }
+    public var backTitle: String? { history.last.map { title(for: $0) } }
     public var moduleID: String? {
         switch page {
         case .voice: BuiltinCatalog.voice
@@ -108,66 +139,118 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .files: BuiltinCatalog.files
         case .lyrics: BuiltinCatalog.lyrics
         case .windowManagement, .windowRules, .desktop: BuiltinCatalog.desktop
-        case .module: genericModuleID
+        case .module: destination.moduleID
         default: nil
         }
     }
     public init() {}
+
     func select(_ section: MainWindowSection) {
         switch section {
-        case .modules: showModules()
-        case .library: showLibrary()
-        case .settings: page = lastSettings
+        case .modules: navigate(Destination(page: .modules), rememberingOrigin: false)
+        case .library: navigate(lastLibrary, rememberingOrigin: false)
+        case .settings: navigate(lastSettings, rememberingOrigin: false)
         }
     }
-    public func showModules() { page = .modules }
-    public func showLibrary() { page = lastLibrary }
-    public func showAppearance() { page = .dimensions }
-    public func showDisplays() { page = .displays }
-    public func showVoiceArchive() { page = .voiceArchive }
-    public func showScreenshotArchive() { page = .screenshotArchive }
-    public func showFileArchive() { page = .fileArchive }
-    public func showGeneral() { page = .general }
-    public func showPermissions() { page = .permissions }
-    public func showData() { page = .data }
-    public func showApplicationServices() { page = .app }
-    public func showDesktop() { page = .desktop }
-    public func showWindowManagement() { page = .windowManagement }
-    public func showNotebookLibrary(_ kind: String = "all", recordID: UUID? = nil) {
-        if kind == "words" || kind == "vocabulary" {
-            page = .wordArchive
+    /// Sidebar destinations replace the current location; contextual links keep it.
+    func selectModule(_ id: String) {
+        showModule(id)
+        history.removeAll()
+    }
+    public func goBack() {
+        guard let previous = history.popLast() else { return }
+        destination = previous
+        remember(previous)
+        if previous.page.section == .library { notebookNavigationRevision &+= 1 }
+    }
+    private func navigate(_ next: Destination, rememberingOrigin: Bool = true) {
+        if !rememberingOrigin { history.removeAll() }
+        guard next != destination else {
+            destination = next
+            remember(next)
             return
         }
-        // Sidebar details reuse the same route rather than opening a module window.
+        if rememberingOrigin { history.append(destination) }
+        destination = next
+        remember(next)
+    }
+    private func remember(_ next: Destination) {
+        if next.page.section == .library { lastLibrary = next }
+        if next.page.section == .settings { lastSettings = next }
+    }
+    private func title(for route: Destination) -> String {
+        if route.page == .lyrics {
+            switch route.lyricsPage {
+            case "fullLyrics": return "完整歌词"
+            case "source": return "歌词来源"
+            case "adjustment": return "时间校准"
+            case "candidates": return "选择歌词"
+            default: return "音乐板"
+            }
+        }
+        if route.page == .module, let id = route.moduleID,
+           let manifest = BuiltinCatalog.manifests.first(where: { $0.id == id }) {
+            return ModulePresentation.title(manifest)
+        }
+        return route.page.label
+    }
+    public func showModules() { navigate(Destination(page: .modules)) }
+    public func showLibrary() { navigate(lastLibrary) }
+    public func showAppearance() { navigate(Destination(page: .dimensions)) }
+    public func showDisplays() { navigate(Destination(page: .displays)) }
+    public func showVoiceArchive() { navigate(Destination(page: .voiceArchive)) }
+    public func showScreenshotArchive() { navigate(Destination(page: .screenshotArchive)) }
+    public func showFileArchive() { navigate(Destination(page: .fileArchive)) }
+    public func showGeneral() { navigate(Destination(page: .general)) }
+    public func showPermissions() { navigate(Destination(page: .permissions)) }
+    public func showData() { navigate(Destination(page: .data)) }
+    public func showApplicationServices() { navigate(Destination(page: .app)) }
+    public func showDesktop() { navigate(Destination(page: .desktop)) }
+    public func showWindowManagement() { navigate(Destination(page: .windowManagement)) }
+    func notebookBookmark(for page: SettingsPage) -> NotebookBookmark? {
+        notebookBookmarks[page]
+    }
+    func rememberNotebookBookmark(_ bookmark: NotebookBookmark, for page: SettingsPage) {
+        guard page == .memoArchive || page == .tasksArchive else { return }
+        notebookBookmarks[page] = bookmark
+    }
+    public func showNotebookLibrary(_ kind: String = "all", recordID: UUID? = nil) {
+        if kind == "words" || kind == "vocabulary" {
+            navigate(Destination(page: .wordArchive))
+            return
+        }
         notebookNavigationRevision &+= 1
         let linkedID = kind.hasPrefix("record:") ? UUID(uuidString: String(kind.dropFirst("record:".count))) : nil
-        selectedNotebookRecordID = recordID ?? linkedID
+        let selectedID = recordID ?? linkedID
+        let filter: String
         switch kind {
-        case "notes": notebookFilter = "notes"
-        case "tasks", "pending", "unfinished": notebookFilter = "unfinished"
-        case "completed": notebookFilter = "completed"
-        default: notebookFilter = "all"
+        case "notes": filter = "notes"
+        case "tasks", "pending", "unfinished": filter = "unfinished"
+        case "completed": filter = "completed"
+        default: filter = "all"
         }
-        // An exact record must stay reachable even if its kind/completion has changed.
-        if selectedNotebookRecordID != nil { notebookFilter = "all" }
-        page = ["tasks", "pending", "unfinished", "completed"].contains(kind) ? .tasksArchive : .memoArchive
+        let isTask = ["tasks", "pending", "unfinished", "completed"].contains(kind)
+        navigate(Destination(page: isTask ? .tasksArchive : .memoArchive,
+            notebookFilter: selectedID == nil ? filter : "all", notebookRecordID: selectedID,
+            notebookLinkRevision: selectedID == nil ? nil : notebookNavigationRevision))
     }
     public func showNotebookRecord(_ id: UUID) { showNotebookLibrary(recordID: id) }
     public func showModule(_ id: String) {
         switch id {
-        case BuiltinCatalog.voice: page = .voice
-        case BuiltinCatalog.screenshots: page = .tray
-        case BuiltinCatalog.files: page = .files
+        case BuiltinCatalog.voice: navigate(Destination(page: .voice))
+        case BuiltinCatalog.screenshots: navigate(Destination(page: .tray))
+        case BuiltinCatalog.files: navigate(Destination(page: .files))
+        case BuiltinCatalog.memo: showNotebookLibrary()
+        case BuiltinCatalog.tasks: showNotebookLibrary("tasks")
         case BuiltinCatalog.lyrics: showLyrics()
-        case BuiltinCatalog.desktop: page = .windowManagement
-        default: genericModuleID = id; page = .module
+        case BuiltinCatalog.desktop: showWindowManagement()
+        default: navigate(Destination(page: .module, moduleID: id))
         }
     }
     public func showModule(id: String) { showModule(id) }
     public func showLyrics(_ detail: String = "settings") {
         let allowed = ["settings", "welcome", "fullLyrics", "source", "adjustment", "candidates"]
-        lyricsPage = allowed.contains(detail) ? detail : "settings"
-        page = .lyrics
+        navigate(Destination(page: .lyrics, lyricsPage: allowed.contains(detail) ? detail : "settings"))
     }
 }
 
@@ -177,7 +260,7 @@ enum ModulePresentation {
         case BuiltinCatalog.voice: "语音"
         case BuiltinCatalog.screenshots: "截图板"
         case BuiltinCatalog.files: "文件板"
-        case BuiltinCatalog.lyrics: "歌词"
+        case BuiltinCatalog.lyrics: "音乐板"
         case BuiltinCatalog.desktop: "空间调度"
         default: manifest.name
         }

@@ -18,9 +18,9 @@ struct PanelGlassEditor: View {
                     next.overallTransparency = custom ? 24 : nil
                     apply(next)
                 })) {
-                    Text("随系统外观").tag(false)
+                    Text("默认").tag(false)
                     Text("自定").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 200)
+                }.pickerStyle(.segmented).labelsHidden()
                     .accessibilityIdentifier("glass-mode")
             }
             if let transparency = saved.overallTransparency {
@@ -33,8 +33,9 @@ struct PanelGlassEditor: View {
                 HStack { Text("更清晰"); Spacer(); Text("更通透") }
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Text(reduced ? "系统已开启「降低透明度」，当前使用实色背景。" : "玻璃材质随浅色和深色外观调整，文字与控件始终清晰。")
-                .font(.caption).foregroundStyle(.secondary)
+            if reduced {
+                Text("系统已开启「降低透明度」。").font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 }
