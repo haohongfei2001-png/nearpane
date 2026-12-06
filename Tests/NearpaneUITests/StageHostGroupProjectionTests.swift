@@ -263,6 +263,9 @@ private final class ProjectionReadProbe: @unchecked Sendable {
             // The returned-selection path carries its just-verified directory
             // through preparation without another native or binding read.
             let preparedRevision = feed.revision
+            var preparationReads = 0
+            feed.didBeginAfterActionRead = { _, _ in preparationReads += 1 }
+            defer { feed.didBeginAfterActionRead = nil }
             let prepared = try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
                 opening: fresh, current: { true }) { _, _ in
                 Issue.record("Already bound selection unexpectedly repeated cold binding")
@@ -281,7 +284,9 @@ private final class ProjectionReadProbe: @unchecked Sendable {
                 try await feed.prepareGroupSelection(member, group: requested, appearance: UUID(),
                     opening: fresh, current: { true })
             }
-            #expect(feed.revision == preparedRevision)
+            // Async rejection assertions may let the ordinary observer advance
+            // its own revision. Count only foreground preparation reads here.
+            #expect(preparationReads == 0)
         } catch {
             #expect(change != "none" && error is StageSwitchError)
             #expect(current.allSatisfy(feed.groups.needsRebinding))
