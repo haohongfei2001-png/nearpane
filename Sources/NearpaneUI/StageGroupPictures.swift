@@ -65,21 +65,17 @@ struct StageGroupDeparture: Equatable {
     struct Selection: Equatable {
         let departure: UUID, member: Stamp?
     }
-    func selection(at point: CGPoint, in size: CGSize, displayFrame: SurfaceRect? = nil,
+    func previewGeometry(in size: CGSize) -> SpacePreviewGeometry {
+        SpacePreviewGeometry(contentFrames: members.map(\.before.frame), size: size)
+    }
+
+    func selection(at point: CGPoint, in size: CGSize,
                    hasImage: (UUID) -> Bool) -> Selection? {
         guard CGRect(origin: .zero, size: size).contains(point) else { return nil }
-        let location: CGPoint
-        if let displayFrame {
-            let geometry = SpacePreviewGeometry(displayFrame: displayFrame, size: size)
-            guard geometry.scale > 0 else { return nil }
-            location = CGPoint(x: ((point.x - geometry.origin.x) / geometry.scale + displayFrame.x - area.x) / area.width,
-                               y: ((point.y - geometry.origin.y) / geometry.scale + displayFrame.y - area.y) / area.height)
-        } else {
-            location = CGPoint(x: point.x / size.width, y: point.y / size.height)
-        }
+        let geometry = previewGeometry(in: size)
+        guard geometry.scale > 0 else { return nil }
         for member in members.reversed() {
-            let r = member.layout
-            if CGRect(x: r.x, y: r.y, width: r.width, height: r.height).contains(location) {
+            if geometry.project(member.before.frame)?.contains(point) == true {
                 return hasImage(member.id) ? Selection(departure: id, member: stamp(for: member)) : nil
             }
         }
@@ -284,16 +280,8 @@ struct StageGroupHistoryPicture: View {
     }
 
     func memberFrame(_ member: StageGroupDeparture.Member, in size: CGSize) -> StageGroupMiniatureFrame? {
-        let original: CGRect
-        if let displayFrame {
-            let projection = SpacePreviewGeometry(displayFrame: displayFrame, size: size)
-            guard let projected = projection.project(member.before.frame) else { return nil }
-            original = projected
-        } else {
-            let r = member.layout
-            original = CGRect(x: size.width * r.x, y: size.height * r.y,
-                              width: size.width * r.width, height: size.height * r.height)
-        }
+        let projection = departure.previewGeometry(in: size)
+        guard let original = projection.project(member.before.frame) else { return nil }
         return StageGroupMiniatureFrame(
             original: .init(x: Double(original.minX), y: Double(original.minY),
                             width: Double(original.width), height: Double(original.height)),
@@ -325,7 +313,7 @@ struct StageGroupHistoryPicture: View {
         .overlay {
             if let select {
                 DesktopMapWindowSelection(target: { point in
-                    departure.selection(at: point, in: size, displayFrame: displayFrame) { images[$0] != nil }
+                    departure.selection(at: point, in: size) { images[$0] != nil }
                 }, select: { select($0.member) }).accessibilityHidden(true)
             }
         }

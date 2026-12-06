@@ -123,7 +123,7 @@ struct CurrentWindowCard: View {
                 SpacePreviewCard(size: spacePreview.size, settings: spacePreview.settings,
                                  selected: spacePreview.selected, pending: spacePreview.pending, hoverEnabled: selectable) {
                     GeometryReader { proxy in
-                        let geometry = SpacePreviewGeometry(displayFrame: spacePreview.displayFrame, size: proxy.size)
+                        let geometry = SpacePreviewGeometry(contentFrames: spacePreview.windowFrame.map { [$0] } ?? [], size: proxy.size)
                         if let frame = spacePreview.windowFrame, let rect = geometry.project(frame) {
                             SpaceWindowPixels(image: pixels, icon: badge?.icon)
                                 .frame(width: rect.width, height: rect.height)

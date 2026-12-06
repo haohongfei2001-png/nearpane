@@ -13,21 +13,20 @@ import Testing
         #expect(MissionControlVisibility.classify([.overview, .overview, .dockList]) == .unknown)
     }
 
-    @Test(arguments: ["overview", "unknown", "ordinary", "stopped", "suspended", "stage-manager"])
-    func systemReturnRequiresAFreshPositiveDockReadAfterGenericOcclusion(_ boundary: String) async {
-        let value: MissionControlVisibility = boundary == "unknown" ? .unknown : boundary == "ordinary" ? .ordinary : .exposed
-        let reader = MissionControlVisibilityReader(sample: { (value, "test-native-reading") })
+    @Test func anUnknownDockObservationKeepsOwnershipWithoutStartingSystemReturn() async {
+        let reader = MissionControlVisibilityReader(sample: { (.exposed, "must-not-be-needed-for-an-unknown-poll") })
         let host = HostSession(store: MemoryConfigurationStore()), lane = NativeSidebarNavigation()
         let primary = EdgeWindowController(host: host)
         let panels = DisplayPanels(host: host, primary: primary, navigation: lane, missionControlReader: reader, present: { _ in })
         defer { panels.stop(); primary.close() }
         panels.setMissionControl(.ordinary)
-        panels.setMissionControl(.unknown, evidence: "panelOcclusionChanged")
-        if boundary == "stopped" { panels.stop() }
-        if boundary == "suspended" { panels.setSuspended(true) }
-        if boundary == "stage-manager" { panels.setSystemManagesWindows(true) }
-        let accepted = await panels.confirmOverviewReturn()
-        #expect(accepted == (boundary == "overview"))
+        let epoch = lane.ownershipEpoch
+        panels.setMissionControl(.unknown, evidence: "missingOrUnboundedDockChildren:countRead:ax=-25204")
+        #expect(panels.stageDisposition == .awaitingObservation)
+        #expect(!panels.windowDispatchEligible && panels.windowIntentEligible && lane.dispatchAvailable)
+        #expect(lane.ownershipEpoch == epoch)
+        #expect(await panels.confirmOverviewReturn() == false)
+        #expect(panels.stageDisposition == .awaitingObservation && lane.ownershipEpoch == epoch)
     }
 
     @Test func positiveOverviewDeliveryCanReplaceUnknownButLaterNativeContradictionCannot() {
@@ -56,15 +55,20 @@ import Testing
     @Test func overlappingSystemOwnershipAndSessionTransitionsRefreshWithoutPersistingARequest() {
         let host = HostSession(store: MemoryConfigurationStore()), lane = NativeSidebarNavigation()
         let primary = EdgeWindowController(host: host)
-        let panels = DisplayPanels(host: host, primary: primary, navigation: lane, present: { _ in })
+        let reader = MissionControlVisibilityReader(sample: { (.ordinary, "fixtureDock") })
+        let panels = DisplayPanels(host: host, primary: primary, navigation: lane, missionControlReader: reader, present: { _ in })
         defer { panels.stop(); primary.close() }
+        panels.setMissionControl(.ordinary)
+        let epoch = lane.ownershipEpoch
         var transitions = [Bool]()
         panels.refresh = { transitions.append(panels.windowDispatchEligible) }
         #expect(panels.windowDispatchEligible)
         panels.setMissionControl(.unknown)
         panels.request("held")
-        #expect(!lane.dispatchAvailable && panels.missionControlDispatchState == "unknown")
+        #expect(lane.dispatchAvailable && panels.windowIntentEligible && !panels.windowDispatchEligible)
+        #expect(lane.ownershipEpoch == epoch && panels.stageDisposition == .awaitingObservation)
         panels.setMissionControl(.exposed)
+        #expect(lane.ownershipEpoch != epoch)
         panels.setSystemManagesWindows(true)
         panels.setMissionControl(.exposed, evidence: "signedDockMCIdentifier")
         #expect(!lane.dispatchAvailable && panels.missionControlDispatchState == "exposed")
@@ -161,12 +165,13 @@ import Testing
         #expect(panels.missionControlReadInterval?.start == sample.startUptime)
         // A recent request cannot renew genuinely old observations.
         panels.acceptMissionControl(sample, requestedAt: 1485.699, now: 1485.7)
-        #expect(!panels.windowDispatchEligible && lane.ownershipEpoch != epoch)
+        #expect(!panels.windowDispatchEligible && panels.windowIntentEligible && lane.ownershipEpoch == epoch)
         #expect(panels.missionControlDispatchEvidence == "sampleExpired")
         panels.acceptMissionControl((.ordinary, "signedDockAXListWithoutMC", 1486, 1486.01), requestedAt: 1485, now: 1486.1)
-        #expect(panels.windowDispatchEligible)
+        #expect(panels.windowDispatchEligible && lane.ownershipEpoch == epoch)
         panels.acceptMissionControl((.exposed, "signedDockMCIdentifier", 1487, 1487.01), requestedAt: 1486, now: 1487.1)
-        #expect(!panels.windowDispatchEligible && panels.missionControlDispatchState == "exposed")
+        #expect(!panels.windowDispatchEligible && !panels.windowIntentEligible && lane.ownershipEpoch != epoch)
+        #expect(panels.missionControlDispatchState == "exposed")
     }
 
     @Test func dockFreshnessBoundsTheWholePhysicalReadAndDeliveryInterval() {

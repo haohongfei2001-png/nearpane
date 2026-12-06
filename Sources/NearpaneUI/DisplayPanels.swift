@@ -23,7 +23,7 @@ import NearpaneCore
     private var wallpaperAwaitingOrdinary = false
     enum StageDisposition: Equatable { case ordinary, wallpaper, awaitingObservation, system }
     private(set) var stageDisposition: StageDisposition = .ordinary
-    private var awaitingFreshOrdinaryObservation = false
+    private var ordinaryContextEstablished = false
     private var occlusionMonitor: NSObjectProtocol?
     private var spaceMonitor: NSObjectProtocol?
     private var sampleGeneration = UUID()
@@ -36,9 +36,17 @@ import NearpaneCore
     private var stopped = false
     private var withdrawingForTermination = false
 
-    /// Login/session and system overview ownership only. An explicit command can reopen a hidden sidebar.
+    /// A fresh positive Dock observation permits new window writes. Missing a
+    /// background sample is not evidence that macOS took the existing windows.
     public var windowDispatchEligible: Bool {
-        !stopped && !withdrawingForTermination && !suspended && !systemManagesWindows && !wallpaperHeld && !wallpaperAwaitingOrdinary && missionControl == .ordinary
+        windowIntentEligible && missionControl == .ordinary
+    }
+    /// Keep the current group and accept a new click while an ordinary session
+    /// awaits a replacement observation. Each click still confirms dispatch
+    /// before it writes; real system boundaries immediately revoke this intent.
+    public var windowIntentEligible: Bool {
+        !stopped && !withdrawingForTermination && !suspended && !systemManagesWindows &&
+            !wallpaperHeld && !wallpaperAwaitingOrdinary && ordinaryContextEstablished && missionControl != .exposed
     }
     public var missionControlDispatchState: String { missionControl.rawValue }
     /// Fixed reason only, including incomplete reads on other macOS builds.
@@ -119,6 +127,7 @@ import NearpaneCore
         self.domains = domains
         self.missionControlReader = missionControlReader
         missionControl = missionControlReader == nil ? .ordinary : .unknown
+        ordinaryContextEstablished = missionControlReader == nil
         self.fullscreen = FullscreenPresentation(host: host, domains: domains)
         self.present = present
         self.host = host
@@ -137,7 +146,7 @@ import NearpaneCore
             navigation.confirmDispatch = { [weak self] in await self?.confirmWindowDispatch() == true }
             workRect?.desktopTiling.confirmDispatch = { [weak self] in await self?.confirmWindowDispatch() == true }
         }
-        navigation.setDispatchAvailable(windowDispatchEligible)
+        navigation.setDispatchAvailable(windowIntentEligible)
         workRect?.setOrdinaryHold("systemWindowDispatch", active: !windowDispatchEligible)
         host.glassPreviewChanged = { [weak self] id in
             self?.primary.refreshGlass(on: id)
@@ -159,6 +168,7 @@ import NearpaneCore
         guard value != systemManagesWindows else { return }
         let previous = windowDispatchEligible
         systemManagesWindows = value
+        ordinaryContextEstablished = false
         if value { clearWallpaperTracking() }
         sampleGeneration = UUID()
         missionControl = .unknown
@@ -176,6 +186,7 @@ import NearpaneCore
         guard !stopped, wallpaperHeld != held else { return }
         let previous = windowDispatchEligible
         wallpaperHeld = held
+        ordinaryContextEstablished = false
         wallpaperAwaitingOrdinary = !held
         sampleGeneration = UUID()
         if !held {
@@ -197,6 +208,7 @@ import NearpaneCore
         guard !stopped else { return }
         let previous = windowDispatchEligible
         clearWallpaperTracking()
+        ordinaryContextEstablished = false
         sampleGeneration = UUID()
         missionControl = .unknown
         missionControlDispatchEvidence = "desktopChangedAwaitingOrdinaryRead"
@@ -206,42 +218,53 @@ import NearpaneCore
     }
 
     func setMissionControl(_ value: MissionControlVisibility, evidence: String? = nil,
-                           interval: (TimeInterval, TimeInterval)? = nil,
-                           ordinaryObservationExpired: Bool = false) {
+                           interval: (TimeInterval, TimeInterval)? = nil) {
         guard !stopped, !suspended else { return }
-        let wasAwaitingObservation = awaitingFreshOrdinaryObservation
-        awaitingFreshOrdinaryObservation = ordinaryObservationExpired &&
-            (missionControl == .ordinary || wasAwaitingObservation)
+        let previous = windowDispatchEligible
+        let oldValue = missionControl
+        let wasEstablished = ordinaryContextEstablished
         missionControlReadInterval = interval
         if let evidence { missionControlDispatchEvidence = evidence }
-        guard missionControl != value || wasAwaitingObservation != awaitingFreshOrdinaryObservation else { return }
-        let previous = windowDispatchEligible
         missionControl = value
-        if value == .exposed { clearWallpaperTracking() }
-        if value == .ordinary { wallpaperAwaitingOrdinary = false }
-        sampleGeneration = UUID()
+        if value == .exposed {
+            ordinaryContextEstablished = false
+            clearWallpaperTracking()
+        } else if value == .ordinary {
+            ordinaryContextEstablished = true
+            wallpaperAwaitingOrdinary = false
+        }
+        guard oldValue != value || wasEstablished != ordinaryContextEstablished else { return }
+        // Read failure/expiry does not begin a new ownership period. A positive
+        // system observation does, including an overview that already closed.
+        if oldValue == .exposed || value == .exposed { sampleGeneration = UUID() }
         publishOwnership(previous: previous)
     }
 
-    /// Recheck the signed Dock at the point an explicit window command or automatic layout is admitted.
-    /// The monitor alone may still describe the last ordinary desktop just as an overview opens.
+    /// A click can repair a missing background observation directly. The second
+    /// read is only recovery from an unknown result; ordinary actions read once
+    /// and never wait on a fixed timer or on the next background poll.
     public func confirmWindowDispatch() async -> Bool {
         guard let missionControlReader else { return windowDispatchEligible }
         setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
-        guard windowDispatchEligible else { return false }
+        guard windowIntentEligible else { return false }
         let generation = sampleGeneration
-        let requestUptime = ProcessInfo.processInfo.systemUptime
-        let value = await missionControlReader.read()
-        IndependentStageTrace.record("dispatch-dock-confirmation-read", [
-            "visibility": value.visibility.rawValue, "evidence": value.evidence,
-            "readStart": value.startUptime, "readEnd": value.endUptime,
-            "requestMilliseconds": (ProcessInfo.processInfo.systemUptime - requestUptime) * 1000,
-            "sameGeneration": generation == sampleGeneration,
-            "eligibleBeforeAccept": windowDispatchEligible])
-        guard generation == sampleGeneration, windowDispatchEligible else { return false }
-        setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
-        acceptMissionControl(value, requestedAt: requestUptime)
-        return windowDispatchEligible && generation == sampleGeneration
+        for attempt in 0..<2 {
+            let requestUptime = ProcessInfo.processInfo.systemUptime
+            let value = await missionControlReader.read()
+            IndependentStageTrace.record("dispatch-dock-confirmation-read", [
+                "visibility": value.visibility.rawValue, "evidence": value.evidence,
+                "readStart": value.startUptime, "readEnd": value.endUptime,
+                "requestMilliseconds": (ProcessInfo.processInfo.systemUptime - requestUptime) * 1000,
+                "sameGeneration": generation == sampleGeneration,
+                "eligibleBeforeAccept": windowIntentEligible, "recoveryRead": attempt > 0])
+            guard generation == sampleGeneration, windowIntentEligible else { return false }
+            setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
+            guard generation == sampleGeneration, windowIntentEligible else { return false }
+            acceptMissionControl(value, requestedAt: requestUptime)
+            if value.visibility == .ordinary && windowDispatchEligible && generation == sampleGeneration { return true }
+            guard value.visibility == .unknown, generation == sampleGeneration, windowIntentEligible else { return false }
+        }
+        return false
     }
 
     /// Occlusion may precede the Dock notification. This abnormal-only read
@@ -271,11 +294,6 @@ import NearpaneCore
         start.isFinite && end.isFinite && now.isFinite && start <= end && end <= now && now - start <= 0.75
     }
 
-    private static func missionControlReadExpiredNormally(start: TimeInterval, end: TimeInterval,
-                                                         now: TimeInterval) -> Bool {
-        start.isFinite && end.isFinite && now.isFinite && start <= end && end <= now && now - start > 0.75
-    }
-
     func emptyDesktopSystemOverview(at uptime: TimeInterval) -> MissionControlVisibility {
         guard missionControl == .ordinary, missionControlReader != nil else { return missionControl }
         guard let interval = missionControlReadInterval,
@@ -285,6 +303,9 @@ import NearpaneCore
 
     func acceptMissionControl(_ sample: MissionControlVisibilityReader.Reading, requestedAt: TimeInterval,
                               now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        // Delivery can be reordered while the native reader remains serial.
+        // A background result from before a click cannot replace its newer read.
+        if let interval = missionControlReadInterval, sample.endUptime < interval.end { return }
         // Actor/main-queue wait is not the age of a later physical observation.
         // The entire interval from actual sampling start to acceptance stays bounded.
         if Self.missionControlReadIsFresh(start: sample.startUptime, end: sample.endUptime, now: now) {
@@ -303,14 +324,11 @@ import NearpaneCore
                 "readStart": sample.startUptime, "readEnd": sample.endUptime,
                 "readDurationMilliseconds": (sample.endUptime - sample.startUptime) * 1000,
                 "readAgeMilliseconds": (now - sample.endUptime) * 1000])
-            setMissionControl(.unknown, evidence: "sampleExpired",
-                ordinaryObservationExpired: sample.visibility == .ordinary &&
-                    Self.missionControlReadExpiredNormally(start: sample.startUptime, end: sample.endUptime, now: now))
+            setMissionControl(.unknown, evidence: "sampleExpired")
         }
     }
 
     private func invalidateObservation() {
-        sampleGeneration = UUID()
         setMissionControl(.unknown, evidence: "panelOcclusionChanged")
     }
 
@@ -369,9 +387,7 @@ import NearpaneCore
                 "requestID": pending.id.uuidString,
                 "pendingRequestStart": pending.requestedAt, "readStart": interval.start, "readEnd": interval.end,
                 "readTotalMilliseconds": (now - interval.start) * 1000])
-            setMissionControl(.unknown, evidence: "sampleExpired",
-                ordinaryObservationExpired: Self.missionControlReadExpiredNormally(
-                    start: interval.start, end: interval.end, now: now))
+            setMissionControl(.unknown, evidence: "sampleExpired")
         }
         return true
     }
@@ -414,7 +430,8 @@ import NearpaneCore
                 let consumed = consumeMissionControlPoll(request) {
                     self.setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
                 }
-                if consumed, stageDisposition == .awaitingObservation, pendingMissionControlPoll == nil {
+                if consumed, stageDisposition == .awaitingObservation,
+                   missionControlDispatchEvidence == "sampleExpired", pendingMissionControlPoll == nil {
                     pollSystemOwnership()
                 }
             }
@@ -427,10 +444,8 @@ import NearpaneCore
         if stopped || suspended || systemManagesWindows || missionControl == .exposed { disposition = .system }
         else if wallpaperHeld || wallpaperAwaitingOrdinary { disposition = .wallpaper }
         else if missionControl == .ordinary { disposition = .ordinary }
-        else if awaitingFreshOrdinaryObservation && missionControlDispatchEvidence == "sampleExpired" &&
-            (stageDisposition == .ordinary || stageDisposition == .awaitingObservation) {
-            disposition = .awaitingObservation
-        } else { disposition = .system }
+        else if ordinaryContextEstablished { disposition = .awaitingObservation }
+        else { disposition = .system }
         let dispositionChanged = stageDisposition != disposition
         stageDisposition = disposition
         if previous != eligible || dispositionChanged {
@@ -460,9 +475,12 @@ import NearpaneCore
             }
         }
         if previous != eligible {
-            navigation.setDispatchAvailable(eligible)
             workRect?.setOrdinaryHold("systemWindowDispatch", active: !eligible)
-            if !eligible {
+        }
+        let intentEligible = windowIntentEligible
+        if navigation.dispatchAvailable != intentEligible {
+            navigation.setDispatchAvailable(intentEligible)
+            if !intentEligible {
                 for id in pendingSpaceOpenings.union(host.panelContents.keys) { coordinator.finishRequest(id) }
                 pendingSpaceOpenings.removeAll()
                 primary.cancelWindowDispatchGesture()
@@ -487,7 +505,7 @@ import NearpaneCore
     }
 
     public func request(_ display: String) {
-        guard windowDispatchEligible else { return }
+        guard windowIntentEligible else { return }
         pendingSpaceOpenings.insert(display)
         coordinator.request(display)
         setDismissed(false, on: display)
@@ -507,6 +525,7 @@ import NearpaneCore
         guard value != suspended else { return }
         let previous = windowDispatchEligible
         suspended = value
+        ordinaryContextEstablished = !value && missionControlReader == nil && missionControl == .ordinary
         if value { clearWallpaperTracking() }
         if missionControlReader != nil {
             sampleGeneration = UUID(); missionControl = .unknown
@@ -585,7 +604,7 @@ import NearpaneCore
             demand[screen.id] = host.bus.desktop?.presentationDemand(for: screen.id, now: now, uptime: uptime) ?? .init()
         }
         let spacesShown = !host.configuration.surfaceHidden && prefs.contains { $0.id == BuiltinCatalog.desktop && $0.enabled }
-        let canDispatch = windowDispatchEligible && spacesShown
+        let canDispatch = windowIntentEligible && spacesShown
         let feed = pointer.windowPreviews?.currentDesktop
         let fullscreenHint = demand.values.contains { $0.blocked }
         // The signed Dock reader may be temporarily unavailable as the native Space appears.
@@ -629,7 +648,7 @@ import NearpaneCore
                 content = .hidden
             }
             else if missionControl == .exposed { content = .hidden }
-            else if !windowDispatchEligible {
+            else if !windowIntentEligible {
                 content = plan.primary && hasTools && demand[plan.id]?.blocked != true ? .toolsOnly : .hidden
             } else { return plan }
             return DisplaySurfacePlan(id: plan.id, primary: plan.primary, content: content)
@@ -643,7 +662,7 @@ import NearpaneCore
             }.map(\.id))
             let covered = Set(plans.filter {
                 fullscreenAtReopen.contains($0.id) || paired.contains($0.id) ||
-                    pickers.contains($0.id) || handoffs.contains($0.id) || suppressed.contains($0.id) || demand[$0.id]?.blocked == true || !windowDispatchEligible ||
+                    pickers.contains($0.id) || handoffs.contains($0.id) || suppressed.contains($0.id) || demand[$0.id]?.blocked == true || !windowIntentEligible ||
                     (!$0.primary && $0.content == .hidden)
             }.map(\.id))
             previews.setSystemCoverage(covered, eligible: eligible)

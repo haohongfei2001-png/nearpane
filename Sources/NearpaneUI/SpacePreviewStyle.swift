@@ -3,28 +3,42 @@ import NearpaneCore
 
 private typealias ViewState<Value> = State<Value>
 
-/// One display transform for every member. The empty region is a material, never
-/// a desktop capture; keeping the full display bounds also preserves its reserved strip.
+/// One content transform for the whole group. Fit its full window union, not the
+/// surrounding desktop or reserved strip, without changing any real window frame.
 struct SpacePreviewGeometry {
-    let displayFrame: SurfaceRect
+    let contentFrame: SurfaceRect
     let size: CGSize
 
+    init(contentFrames: [SurfaceRect], size: CGSize) {
+        self.size = size
+        let valid = contentFrames.filter { $0.geometry.isValid }
+        guard let first = valid.first else {
+            contentFrame = .init(width: 0, height: 0)
+            return
+        }
+        let left = valid.reduce(first.x) { min($0, $1.x) }
+        let top = valid.reduce(first.y) { min($0, $1.y) }
+        let right = valid.reduce(first.x + first.width) { max($0, $1.x + $1.width) }
+        let bottom = valid.reduce(first.y + first.height) { max($0, $1.y + $1.height) }
+        contentFrame = .init(x: left, y: top, width: right - left, height: bottom - top)
+    }
+
     var scale: Double {
-        guard displayFrame.geometry.isValid, size.width.isFinite, size.height.isFinite,
+        guard contentFrame.geometry.isValid, size.width.isFinite, size.height.isFinite,
               size.width > 0, size.height > 0 else { return 0 }
-        return min(size.width / displayFrame.width, size.height / displayFrame.height)
+        return min(size.width / contentFrame.width, size.height / contentFrame.height)
     }
 
     var origin: CGPoint {
-        CGPoint(x: (size.width - displayFrame.width * scale) / 2,
-                y: (size.height - displayFrame.height * scale) / 2)
+        CGPoint(x: (size.width - contentFrame.width * scale) / 2,
+                y: (size.height - contentFrame.height * scale) / 2)
     }
 
     func project(_ frame: SurfaceRect) -> CGRect? {
         guard scale > 0, frame.geometry.isValid,
-              frame.geometry.intersection(displayFrame.geometry) != nil else { return nil }
-        return CGRect(x: origin.x + (frame.x - displayFrame.x) * scale,
-                      y: origin.y + (frame.y - displayFrame.y) * scale,
+              frame.geometry.intersection(contentFrame.geometry) != nil else { return nil }
+        return CGRect(x: origin.x + (frame.x - contentFrame.x) * scale,
+                      y: origin.y + (frame.y - contentFrame.y) * scale,
                       width: frame.width * scale, height: frame.height * scale)
     }
 
@@ -62,7 +76,7 @@ struct StageGroupMiniatureFrame: Equatable {
 }
 
 /// A workgroup is one composition, not a collection of independently fitted
-/// window cards. Every member uses the same display transform; front members
+/// window cards. Every member uses the same union transform; front members
 /// paint last and an unavailable position never becomes a guessed tile.
 struct SpacePreviewGroupLayout {
     struct Member: Identifiable {
@@ -70,7 +84,7 @@ struct SpacePreviewGroupLayout {
         let window: WindowObservation
         /// The uncropped image rectangle preserves the observed aspect ratio.
         let frame: CGRect
-        /// Button, drag and AX bounds stop at the canvas, including offscreen members.
+        /// Button, drag and AX bounds use the same fitted rectangle as the image.
         let visibleFrame: CGRect
 
         var pictureOrigin: CGPoint {
@@ -81,14 +95,15 @@ struct SpacePreviewGroupLayout {
     let members: [Member]
 
     init(windows: [WindowObservation], display: DisplayObservation, size: CGSize) {
-        let projection = SpacePreviewGeometry(displayFrame: display.frame, size: size)
         let frontToBack = windows.sorted { ($0.metadata?.frontToBack ?? .max) < ($1.metadata?.frontToBack ?? .max) }
-        members = DesktopWindowRow.rows(frontToBack).reversed().compactMap { row in
-            guard let frame = SpacePreviewGeometry.frame(of: row.window, on: display),
-                  let cropped = StageGroupMiniatureFrame(original: frame, canvas: display.frame),
-                  let rect = projection.project(cropped.original),
-                  let visible = projection.project(cropped.visible) else { return nil }
-            return Member(id: row.id, window: row.window, frame: rect, visibleFrame: visible)
+        let positioned: [(row: DesktopWindowRow, frame: SurfaceRect)] = DesktopWindowRow.rows(frontToBack).reversed().compactMap { row in
+            guard let frame = SpacePreviewGeometry.frame(of: row.window, on: display) else { return nil }
+            return (row, frame)
+        }
+        let projection = SpacePreviewGeometry(contentFrames: positioned.map(\.frame), size: size)
+        members = positioned.compactMap { row, frame in
+            guard let rect = projection.project(frame) else { return nil }
+            return Member(id: row.id, window: row.window, frame: rect, visibleFrame: rect)
         }
     }
 }
@@ -198,7 +213,7 @@ struct SpacePreviewCard<Content: View>: View {
     var body: some View {
         content
             .frame(width: max(0, size.width - 16), height: max(0, size.height - 16))
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .clipped()
             .padding(8)
             .frame(width: size.width, height: size.height)
             .background { SurfaceGlass(radius: 12, settings: settings, role: .space) }

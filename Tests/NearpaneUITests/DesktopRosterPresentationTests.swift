@@ -211,9 +211,9 @@ import NearpaneCore
                 expanded: false, settings: settings, content: content, voiceEnabled: voice, trayEnabled: tray,
                 toolOrder: host.registry.preferences.filter(\.enabled).map(\.id), spaceCount: count,
                 displayAspectRatio: frame.width / frame.height)
-            // V2 gives every Space the full display ratio plus 8pt internal glass.
-            // Window images keep their own size and offset inside that stable canvas;
-            // the old per-window card heights and 18pt captions no longer apply.
+            // Card size stays stable under pressure. Each singleton now fits its
+            // own complete bounds inside that canvas, independently of its old
+            // desktop position; cards still have no extra captions.
             let scale = CGFloat(pixels.pixelsWide) / hosting.bounds.width
             let inset = 8.0, cardWidth = 220.0, rowGap = 8.0
             let displayScale = (cardWidth - 2 * inset) / frame.width
@@ -224,9 +224,10 @@ import NearpaneCore
             let viewportBottom = min(Double(hosting.bounds.height), layout.windowArea.y + layout.windowArea.height)
             let imageFrames: [CGRect] = windows.enumerated().map { index, window in
                 let r = window.bounds
-                return CGRect(x: inset + r.x * displayScale,
-                    y: layout.windowArea.y + Double(index) * (cardHeight + rowGap) + inset + r.y * displayScale,
-                    width: r.width * displayScale, height: r.height * displayScale)
+                let pictureScale = min((cardWidth - 2 * inset) / r.width, (cardHeight - 2 * inset) / r.height)
+                return CGRect(x: (cardWidth - r.width * pictureScale) / 2,
+                    y: layout.windowArea.y + Double(index) * (cardHeight + rowGap) + (cardHeight - r.height * pictureScale) / 2,
+                    width: r.width * pictureScale, height: r.height * pictureScale)
             }
             let visibleImages = imageFrames.prefix { $0.maxY <= viewportBottom }
             let heights = imageFrames.map(\.height)

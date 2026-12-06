@@ -1194,7 +1194,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var overviewAvailable: Bool {
         guard let host, host.isRunning, !sessionUnavailable, terminationTask == nil, passiveDisplayID == nil,
-              panels?.windowDispatchEligible == true else { return false }
+              panels?.windowIntentEligible == true else { return false }
         return host.registry.preferences.contains { $0.id == BuiltinCatalog.desktop && $0.enabled }
     }
 

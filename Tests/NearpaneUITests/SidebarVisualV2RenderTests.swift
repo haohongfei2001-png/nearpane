@@ -275,7 +275,7 @@ struct SidebarVisualV2RenderTests {
                     // This is a rendering-policy fixture, not a system-setting test.
                     content = AnyView(StageGroupHistoryPicture(departure: departure, images: images, displayFrame: display)
                         .frame(width: size.width - 16, height: size.height - 16)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .clipped()
                         .padding(8)
                         .background {
                             SurfaceGlassRendering(radius: 12, settings: .init(), role: .space,
@@ -296,7 +296,7 @@ struct SidebarVisualV2RenderTests {
                     let expected = dark ? 36.0 / 255 : 1.0
                     #expect(abs(Double(empty.redComponent) - expected) < 0.035)
                 }
-                contentSamples.append(try color(rep, at: CGPoint(x: 64, y: 71), logicalSize: size))
+                contentSamples.append(try color(rep, at: CGPoint(x: 120, y: 71), logicalSize: size))
             }
             // Changing glass is forbidden from dimming or recoloring actual window pixels.
             #expect(abs(contentSamples[0].redComponent - contentSamples[1].redComponent) < 0.025)

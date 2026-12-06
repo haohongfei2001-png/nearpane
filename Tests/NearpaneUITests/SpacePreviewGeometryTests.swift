@@ -17,7 +17,7 @@ import Testing
                 onActiveDesktop: true, hasCatalogGeometry: confirmed))
     }
 
-    @Test func workgroupCanvasKeepsTwoTiledMembersInOneDisplayScale() throws {
+    @Test func workgroupCanvasFitsTheWholeTiledGroupWithOneSharedScale() throws {
         let display = DisplayObservation(id: "screen", frame: .init(width: 1920, height: 1080),
             rotationDegrees: 0, backingScale: 2, usable: .init(width: 1920, height: 1080))
         let size = CGSize(width: 224, height: 126)
@@ -35,8 +35,10 @@ import Testing
         #expect(abs(left.minX - complete.minX) < 0.0001 && abs(right.maxX - complete.maxX) < 0.0001)
         #expect(abs(left.height - complete.height) < 0.0001 && abs(right.height - complete.height) < 0.0001)
         #expect(abs(left.width - right.width) < 0.0001)
-        #expect(abs(right.minX - left.maxX - 12 * 224.0 / 1920) < 0.0001)
-        #expect(right.maxX < size.width) // the sidebar reserve is still neutral canvas
+        #expect(abs(right.minX - left.maxX - 12 * 126.0 / 954) < 0.0001)
+        #expect(abs(complete.height - size.height) < 0.0001)
+        #expect(abs(complete.midX - size.width / 2) < 0.0001)
+        #expect(complete.width > 1632 * 224.0 / 1920) // no inherited desktop/sidebar blank strip
     }
 
     @Test func groupCanvasPreservesManualProportionsAndPaintsFrontMembersLast() throws {
@@ -69,7 +71,7 @@ import Testing
     }
 
     @Test(arguments: ["left", "right", "top", "bottom", "allEdges"])
-    func sharedCanvasBoundsMemberHitAreaWithoutResizingTheImage(edge: String) throws {
+    func fullWindowAndHitAreaFitTogetherEvenWhenTheWindowCrossesAScreenEdge(edge: String) throws {
         let display = DisplayObservation(id: "screen", frame: .init(x: -100, y: -50, width: 400, height: 300),
             rotationDegrees: 0, backingScale: 2, usable: .init(width: 400, height: 300))
         let frame: SurfaceRect
@@ -84,45 +86,44 @@ import Testing
             display: display, size: CGSize(width: 200, height: 150))
         let projected = try #require(layout.members.first)
         let viewport = CGRect(x: 0, y: 0, width: 200, height: 150)
-        #expect(viewport.contains(projected.visibleFrame))
-        #expect(projected.visibleFrame == projected.frame.intersection(viewport))
-        // Observed logical bounds can round-trip through normalized metadata;
-        // compare the unchanged half-scale image with the projection tolerance.
-        #expect(abs(projected.frame.width - frame.width / 2) < 0.0001)
-        #expect(abs(projected.frame.height - frame.height / 2) < 0.0001)
-        #expect(projected.pictureOrigin.x == projected.frame.minX - projected.visibleFrame.minX)
-        #expect(projected.pictureOrigin.y == projected.frame.minY - projected.visibleFrame.minY)
-        #expect(projected.pictureOrigin.x <= 0 && projected.pictureOrigin.y <= 0)
+        #expect(projected.visibleFrame == projected.frame)
+        #expect(projected.frame.minX >= -0.0001 && projected.frame.maxX <= viewport.maxX + 0.0001)
+        #expect(projected.frame.minY >= -0.0001 && projected.frame.maxY <= viewport.maxY + 0.0001)
+        let scale = min(200 / frame.width, 150 / frame.height)
+        #expect(abs(projected.frame.width - frame.width * scale) < 0.0001)
+        #expect(abs(projected.frame.height - frame.height * scale) < 0.0001)
+        #expect(projected.pictureOrigin == .zero)
+        #expect(projected.window.metadata?.globalFrame == frame)
     }
 
-    @Test func fullDisplayProjectionPreservesTheReservedStripAndRelativeWindowSizes() throws {
-        let projection = SpacePreviewGeometry(displayFrame: .init(width: 1920, height: 1080),
-                                               size: CGSize(width: 224, height: 126))
-        let work = try #require(projection.project(.init(x: 16, y: 42, width: 1632, height: 954)))
-        #expect(abs(work.minX - 16 * 224.0 / 1920) < 0.0001)
-        #expect(abs(work.width - 1632 * 224.0 / 1920) < 0.0001)
-        #expect(work.maxX < 224)
-        let second = try #require(projection.project(.init(x: 838, y: 42, width: 810, height: 954)))
-        #expect(abs(second.width / work.width - 810.0 / 1632) < 0.0001)
-        #expect(abs(second.maxX - work.maxX) < 0.0001)
+    @Test(arguments: [SurfaceRect(x: 700, y: 300, width: 320, height: 200),
+                      SurfaceRect(x: 900, y: 80, width: 200, height: 800)])
+    func smallAndNarrowWindowsUseTheirOwnBoundsInsteadOfDesktopCoordinates(frame: SurfaceRect) throws {
+        let size = CGSize(width: 224, height: 126)
+        let projection = SpacePreviewGeometry(contentFrames: [frame], size: size)
+        let picture = try #require(projection.project(frame))
+        #expect(abs(picture.midX - size.width / 2) < 0.0001)
+        #expect(abs(picture.midY - size.height / 2) < 0.0001)
+        #expect(abs(picture.width / picture.height - frame.width / frame.height) < 0.0001)
+        #expect(abs(picture.width - size.width) < 0.0001 || abs(picture.height - size.height) < 0.0001)
+        #expect(picture.width > frame.width * 224 / 1920)
     }
 
     @Test func portraitSecondaryDisplayUsesItsActualNegativeOriginAndAspectRatio() throws {
-        let screen = SurfaceRect(x: -1080, y: -120, width: 1080, height: 1920)
-        let projection = SpacePreviewGeometry(displayFrame: screen, size: CGSize(width: 96, height: 176))
-        let window = try #require(projection.project(.init(x: -1064, y: -78, width: 1048, height: 1590)))
-        #expect(abs(projection.scale - 96.0 / 1080) < 0.0001)
-        #expect(abs(window.minX - 16 * projection.scale) < 0.0001)
-        #expect(abs(window.minY - (42 * projection.scale + projection.origin.y)) < 0.0001)
-        #expect(window.maxY < 176)
+        let frame = SurfaceRect(x: -1064, y: -78, width: 1048, height: 1590)
+        let projection = SpacePreviewGeometry(contentFrames: [frame], size: CGSize(width: 96, height: 176))
+        let window = try #require(projection.project(frame))
+        #expect(abs(projection.scale - 96.0 / 1048) < 0.0001)
+        #expect(abs(window.minX) < 0.0001 && abs(window.width - 96) < 0.0001)
+        #expect(abs(window.midY - 88) < 0.0001)
         #expect(abs(window.width / window.height - 1048.0 / 1590) < 0.0001)
     }
 
-    @Test func croppingOccursAtTheCanvasNotByDistortingIndividualWindows() throws {
-        let projection = SpacePreviewGeometry(displayFrame: .init(width: 1920, height: 1080),
-                                               size: CGSize(width: 224, height: 126))
-        let frame = try #require(projection.project(.init(x: -120, y: 30, width: 640, height: 400)))
-        #expect(frame.minX < 0)
+    @Test func projectionKeepsTheCompleteWindowAndRejectsInvalidOrUnrelatedGeometry() throws {
+        let original = SurfaceRect(x: -120, y: 30, width: 640, height: 400)
+        let projection = SpacePreviewGeometry(contentFrames: [original], size: CGSize(width: 224, height: 126))
+        let frame = try #require(projection.project(original))
+        #expect(frame.minX >= 0 && frame.maxX <= 224)
         #expect(abs(frame.width / frame.height - 1.6) < 0.0001)
         #expect(projection.project(.init(x: 2200, y: 30, width: 100, height: 100)) == nil)
         #expect(projection.project(.init(width: 0, height: 100)) == nil)
@@ -134,7 +135,8 @@ import Testing
         let guessed = WindowObservation(id: "one", displayID: screen.id, bounds: .init(width: 800, height: 500),
                                         membership: .unknown, confidence: .unknown)
         #expect(SpacePreviewGeometry.frame(of: guessed, on: screen) == nil)
-        #expect(SpacePreviewGeometry(displayFrame: screen.frame, size: .zero).project(.init(width: 100, height: 100)) == nil)
+        #expect(SpacePreviewGeometry(contentFrames: [screen.frame], size: .zero).project(.init(width: 100, height: 100)) == nil)
+        #expect(SpacePreviewGeometry(contentFrames: [], size: CGSize(width: 224, height: 126)).scale == 0)
     }
 
     @Test func corroboratedCatalogBoundsSurviveWhenLogicalBoundsAPIIsUnavailable() {

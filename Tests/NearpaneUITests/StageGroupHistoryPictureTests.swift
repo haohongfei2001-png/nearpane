@@ -237,10 +237,10 @@ import Testing
         panel.isReleasedWhenClosed = false
         panel.contentView = view
         defer { panel.close() }
-        func send(_ type: NSEvent.EventType, x: CGFloat) throws {
+        func send(_ type: NSEvent.EventType, x: CGFloat, y: CGFloat = 50) throws {
             view.layoutSubtreeIfNeeded()
             view.displayIfNeeded()
-            let location = NSPoint(x: x, y: 50)
+            let location = NSPoint(x: x, y: y)
             let receiver = try #require(view.hitTest(location) as? DesktopMapWindowSelection<StageGroupDeparture.Selection>.MapView)
             let event = try #require(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
@@ -252,13 +252,13 @@ import Testing
             default: Issue.record("Unexpected local test event")
             }
         }
-        func click(_ x: CGFloat) throws {
-            try send(.leftMouseDown, x: x)
-            try send(.leftMouseUp, x: x)
+        func click(_ x: CGFloat, y: CGFloat = 50) throws {
+            try send(.leftMouseDown, x: x, y: y)
+            try send(.leftMouseUp, x: x, y: y)
         }
         try click(35)
         try click(100)
-        try click(190)
+        try click(190, y: 98)
         let rear = try #require(group.members.first), top = try #require(group.members.last)
         #expect(selected == [group.stamp(for: rear), group.stamp(for: top), nil])
         selected.removeAll()
@@ -278,20 +278,23 @@ import Testing
         #expect(!panel.isVisible && !panel.isKeyWindow)
     }
 
-    @Test func fullDisplayHistoryCanvasKeepsReservedBlankAreaOutsideWindowHitTargets() throws {
+    @Test func historyPaintAndMemberSelectionShareTheFittedGroupUnion() throws {
         let picture = try #require(departure())
         let display = SurfaceRect(width: 240, height: 135)
         let canvas = CGSize(width: 224, height: 126)
-        let scale = 224.0 / 240
         let top = try #require(picture.members.last)
-        let selected = picture.selection(at: CGPoint(x: 100 * scale, y: 50 * scale), in: canvas,
-                                          displayFrame: display) { _ in true }
+        let view = StageGroupHistoryPicture(departure: picture, images: [:], displayFrame: display)
+        let painted = try #require(view.memberFrame(top, in: canvas))
+        #expect(abs(painted.original.x - 84) < 0.0001)
+        #expect(abs(painted.original.x + painted.original.width - 224) < 0.0001)
+        // This position used to be empty desktop. It now selects exactly the
+        // enlarged front member drawn here, including its missing-image mask.
+        let selected = picture.selection(at: CGPoint(x: 210, y: 50), in: canvas) { _ in true }
         #expect(selected?.member == picture.stamp(for: top))
-        let blank = picture.selection(at: CGPoint(x: 225 * scale, y: 50 * scale), in: canvas,
-                                       displayFrame: display) { _ in true }
+        let blank = picture.selection(at: CGPoint(x: 5, y: 2), in: canvas) { _ in true }
         #expect(blank?.departure == picture.id && blank?.member == nil)
-        #expect(picture.selection(at: CGPoint(x: 100 * scale, y: 50 * scale), in: canvas,
-                                  displayFrame: display) { $0 != top.id } == nil)
+        #expect(picture.selection(at: CGPoint(x: 210, y: 50), in: canvas) { $0 != top.id } == nil)
+        #expect(top.before.frame == members[1].frame)
     }
 
     @Test func cardGlassMarginSelectsGroupWithoutStealingHistoricalMemberHits() throws {
@@ -480,7 +483,7 @@ import Testing
     }
 
     @Test(arguments: ["left", "right", "outside"], [false, true])
-    func heldMemberControlsCropToTheCanvasWithoutFittingTheWholeImage(edge: String, usesDisplay: Bool) throws {
+    func heldMemberKeepsItsCompletePixelsWhenItsRealFrameExtendsBeyondTheDisplay(edge: String, usesDisplay: Bool) throws {
         let screen = SurfaceRect(x: -200, y: 50, width: 200, height: 100)
         var state = members[0]
         let x: Double = edge == "left" ? -230 : (edge == "right" ? -50 : 10)
@@ -492,20 +495,19 @@ import Testing
         let size = CGSize(width: 200, height: 100)
         var view = StageGroupHistoryPicture(departure: group, images: [:], select: { _ in },
                                            displayFrame: usesDisplay ? screen : nil)
-        if edge == "outside" {
-            #expect(view.memberFrame(member, in: size) == nil)
-            return
-        }
         let frame = try #require(view.memberFrame(member, in: size))
-        let expected = SurfaceRect(x: edge == "left" ? 0 : 150, y: 20,
-                                   width: edge == "left" ? 70 : 50, height: 60)
-        #expect(frame.visible == expected)
-        #expect(frame.original == .init(x: edge == "left" ? -30 : 150, y: 20, width: 100, height: 60))
-        #expect(frame.pictureInVisibleFrame == .init(x: edge == "left" ? -30 : 0, y: 0, width: 100, height: 60))
+        #expect(abs(frame.original.x - 50.0 / 3) < 0.0001)
+        #expect(abs(frame.original.y) < 0.0001)
+        #expect(abs(frame.original.width - 500.0 / 3) < 0.0001)
+        #expect(abs(frame.original.height - 100) < 0.0001)
+        #expect(abs(frame.visible.x - frame.original.x) < 0.0001 && abs(frame.visible.y - frame.original.y) < 0.0001)
+        #expect(abs(frame.visible.width - frame.original.width) < 0.0001 && abs(frame.visible.height - frame.original.height) < 0.0001)
+        #expect(frame.pictureInVisibleFrame.x == 0 && frame.pictureInVisibleFrame.y == 0)
+        #expect(group.members[0].before.frame == state.frame)
         guard edge == "left" else { return }
 
-        // The original image changes color at x=50. Cropping its first 30
-        // points must put that boundary at canvas x=20, not shrink it to x=35.
+        // The half-red/half-blue source must remain complete. Its midpoint is
+        // the fitted card center, even though its real left edge is offscreen.
         let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(data: nil, width: 100, height: 60, bitsPerComponent: 8, bytesPerRow: 0,
             space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
@@ -527,10 +529,11 @@ import Testing
             bitmap.getPixel(&value, atX: x, y: 50)
             return value
         }
-        #expect(rgba(10) == [255, 0, 0, 255])
-        #expect(rgba(30) == [0, 0, 255, 255])
-        #expect(rgba(60) == [0, 0, 255, 255])
-        #expect(rgba(90)[3] == 0)
+        #expect(rgba(30) == [255, 0, 0, 255])
+        #expect(rgba(90) == [255, 0, 0, 255])
+        #expect(rgba(110) == [0, 0, 255, 255])
+        #expect(rgba(170) == [0, 0, 255, 255])
+        #expect(rgba(5)[3] == 0 && rgba(195)[3] == 0)
     }
 
     @Test func productionGroupPictureRendersTheTwoStoredMembersInTheirActualOverlappingSlots() throws {
