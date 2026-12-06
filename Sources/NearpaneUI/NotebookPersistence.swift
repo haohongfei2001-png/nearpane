@@ -1,0 +1,274 @@
+import Foundation
+
+struct NotebookTextAcceptance: Sendable {
+    /// Nil means the accepted edit changed the displayed block boundary (for
+    /// example, midnight writing); refresh from the model on the next update.
+    var revision: UInt64?
+}
+
+/// Native text edits use UTF-16, the same coordinates as NSTextView. Keeping the
+/// replaced span avoids a whole-document comparison for every character.
+struct NotebookTextChange: Sendable {
+    var range: NSRange
+    var replacement: String
+
+    func isValid(in text: String) -> Bool {
+        let value = text as NSString
+        guard range.location >= 0, range.length >= 0, range.location <= value.length,
+              range.length <= value.length - range.location else { return false }
+        func splitsPair(_ index: Int) -> Bool {
+            index > 0 && index < value.length &&
+                (0xD800...0xDBFF).contains(value.character(at: index - 1)) &&
+                (0xDC00...0xDFFF).contains(value.character(at: index))
+        }
+        return !splitsPair(range.location) && !splitsPair(NSMaxRange(range))
+    }
+}
+
+/// `body` decodes existing journals; new entries contain only the replacement.
+/// The base timestamp and UTF-16 length prevent replaying a delta after a missing
+/// or truncated predecessor. Already checkpointed entries are harmless.
+struct NotebookJournalEntry: Codable, Sendable {
+    let blockID: UUID
+    let body: String?
+    let updatedAt: Date
+    let previousUpdatedAt: Date?
+    let previousLength: Int?
+    let location: Int?
+    let length: Int?
+    let replacement: String?
+
+    init(blockID: UUID, change: NotebookTextChange, previousUpdatedAt: Date,
+         previousLength: Int, updatedAt: Date) {
+        self.blockID = blockID
+        self.body = nil
+        self.updatedAt = updatedAt
+        self.previousUpdatedAt = previousUpdatedAt
+        self.previousLength = previousLength
+        location = change.range.location
+        length = change.range.length
+        replacement = change.replacement
+    }
+}
+
+/// All mutable fields and disk operations below belong to `queue`. UI callbacks
+/// return to MainActor only after the journal has been synchronized. This queue
+/// accepts every edit immediately, without a debounce window or a text limit.
+final class NotebookPersistence: @unchecked Sendable {
+    struct Result: Sendable {
+        var sequence: UInt64
+        var error: String?
+        var warning: String?
+        var didWriteSnapshot = false
+    }
+    struct ReplayResult { var applied = false; var invalid = false }
+
+    private let queue = DispatchQueue(label: "com.nearpane.notebook.persistence", qos: .utility)
+    private let file: URL
+    private let recoveryFile: URL
+    private let journalFile: URL
+    private var journalBytes: Int?
+    private var nextCompactionBytes = 1_048_576
+    private var lastResult: Result?
+    private var failure: String?
+
+    init(directory: URL) {
+        file = directory.appendingPathComponent("sidebar-notebook.json")
+        recoveryFile = directory.appendingPathComponent("sidebar-notebook.recovery.json")
+        journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+    }
+
+    func enqueue(_ entry: NotebookJournalEntry, sequence: UInt64,
+                 completion: @escaping @MainActor @Sendable (Result) -> Void) {
+        queue.async {
+            let result = self.appendOnQueue(entry, sequence: sequence)
+            Task { @MainActor in completion(result) }
+        }
+    }
+
+    func append(_ entry: NotebookJournalEntry, sequence: UInt64) -> Result {
+        queue.sync { appendOnQueue(entry, sequence: sequence) }
+    }
+
+    func enqueueSnapshot(_ contents: SidebarNotebook.Contents, original: Data?, legacyVersion: Int, damagedJournal: Data? = nil,
+                         sequence: UInt64, completion: @escaping @MainActor @Sendable (Result) -> Void) {
+        queue.async {
+            let result = self.saveOnQueue(contents, original: original, legacyVersion: legacyVersion, damagedJournal: damagedJournal, sequence: sequence)
+            Task { @MainActor in completion(result) }
+        }
+    }
+
+    func save(_ contents: SidebarNotebook.Contents, original: Data?, legacyVersion: Int, damagedJournal: Data? = nil, sequence: UInt64) -> Result {
+        queue.sync { saveOnQueue(contents, original: original, legacyVersion: legacyVersion, damagedJournal: damagedJournal, sequence: sequence) }
+    }
+
+    func flush() async -> Result? {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: self.lastResult) }
+        }
+    }
+
+    func flushSynchronously() -> Result? { queue.sync { lastResult } }
+
+    private func appendOnQueue(_ entry: NotebookJournalEntry, sequence: UInt64) -> Result {
+        var result = Result(sequence: sequence)
+        if let failure {
+            // Later ranges depend on the failed edit. Keep memory authoritative
+            // until a complete snapshot can restore the durable sequence.
+            result.error = failure
+            lastResult = result
+            return result
+        }
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            if !FileManager.default.fileExists(atPath: journalFile.path) {
+                guard FileManager.default.createFile(atPath: journalFile.path, contents: nil,
+                    attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
+                journalBytes = 0
+            }
+            if journalBytes == nil {
+                let attributes = try FileManager.default.attributesOfItem(atPath: journalFile.path)
+                journalBytes = (attributes[.size] as? NSNumber)?.intValue ?? 0
+            }
+            var bytes = try JSONEncoder().encode(entry)
+            bytes.append(0x0A)
+            let handle = try FileHandle(forWritingTo: journalFile)
+            defer { try? handle.close() }
+            try handle.seekToEnd()
+            try handle.write(contentsOf: bytes)
+            try handle.synchronize()
+            journalBytes = (journalBytes ?? 0) + bytes.count
+            if (journalBytes ?? 0) >= nextCompactionBytes {
+                // This disk-only pass runs on the writer, after the synchronized
+                // edit. No full Contents copy or encoding runs on the input path.
+                do { try compactOnQueue() }
+                catch {
+                    result.warning = "记录已保存，但恢复副本暂时无法更新。"
+                    nextCompactionBytes = (journalBytes ?? 0) + 1_048_576
+                }
+            }
+        } catch {
+            result.error = error.localizedDescription
+            failure = result.error
+        }
+        lastResult = result
+        return result
+    }
+
+    private func saveOnQueue(_ contents: SidebarNotebook.Contents, original: Data?, legacyVersion: Int,
+                             damagedJournal: Data?, sequence: UInt64) -> Result {
+        var result = Result(sequence: sequence)
+        do {
+            try contents.validate()
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            if let original { try preserveLegacy(original, version: legacyVersion) }
+            if let damagedJournal { try preserveJournal(damagedJournal) }
+            else if failure != nil, FileManager.default.fileExists(atPath: journalFile.path) {
+                // A failed write may have left only part of a JSON line. Keep
+                // its bytes before the complete in-memory retry retires the log.
+                try preserveJournal(Data(contentsOf: journalFile))
+            }
+            let bytes = try JSONEncoder().encode(contents)
+            try write(bytes, to: file)
+            failure = nil
+            result.didWriteSnapshot = true
+            do {
+                try write(bytes, to: recoveryFile)
+                try clearJournal()
+            } catch {
+                // The primary is durable. Keep all journal bytes until both
+                // copies are durable so recovery cannot regress after a crash.
+                result.warning = "记录已保存，但恢复副本暂时无法更新。"
+                nextCompactionBytes = (journalBytes ?? 0) + 1_048_576
+            }
+        } catch {
+            result.error = error.localizedDescription
+            failure = result.error
+        }
+        lastResult = result
+        return result
+    }
+
+    private func compactOnQueue() throws {
+        var contents = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: file))
+        let bytes = try Data(contentsOf: journalFile)
+        let replay = Self.replay(bytes, into: &contents)
+        if replay.invalid { try preserveJournal(bytes) }
+        try contents.validate()
+        let snapshot = try JSONEncoder().encode(contents)
+        try write(snapshot, to: file)
+        try write(snapshot, to: recoveryFile)
+        try clearJournal()
+    }
+
+    private func clearJournal() throws {
+        if FileManager.default.fileExists(atPath: journalFile.path) {
+            try FileManager.default.removeItem(at: journalFile)
+        }
+        journalBytes = 0
+        nextCompactionBytes = 1_048_576
+    }
+
+    private func preserveLegacy(_ bytes: Data, version: Int) throws {
+        let base = file.deletingLastPathComponent().appendingPathComponent("sidebar-notebook.v\(version)-backup.json")
+        let destination: URL
+        if FileManager.default.fileExists(atPath: base.path), try Data(contentsOf: base) != bytes {
+            destination = file.deletingLastPathComponent()
+                .appendingPathComponent("sidebar-notebook.v\(version)-backup-" + UUID().uuidString + ".json")
+        } else { destination = base }
+        if !FileManager.default.fileExists(atPath: destination.path) {
+            try bytes.write(to: destination, options: .withoutOverwriting)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+            try synchronize(destination)
+        }
+    }
+
+    private func preserveJournal(_ bytes: Data) throws {
+        let destination = file.deletingLastPathComponent()
+            .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
+        try bytes.write(to: destination, options: .withoutOverwriting)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+        try synchronize(destination)
+    }
+
+    private func write(_ bytes: Data, to destination: URL) throws {
+        try bytes.write(to: destination, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+        try synchronize(destination)
+    }
+
+    private func synchronize(_ destination: URL) throws {
+        let handle = try FileHandle(forWritingTo: destination)
+        defer { try? handle.close() }
+        try handle.synchronize()
+    }
+
+    static func replay(_ bytes: Data, into contents: inout SidebarNotebook.Contents) -> ReplayResult {
+        var result = ReplayResult()
+        for line in bytes.split(separator: 0x0A) where !line.isEmpty {
+            guard let entry = try? JSONDecoder().decode(NotebookJournalEntry.self, from: Data(line)),
+                  entry.updatedAt.timeIntervalSinceReferenceDate.isFinite else {
+                result.invalid = true
+                continue
+            }
+            guard let location = contents.locationForSidebar(entry.blockID) else { continue }
+            contents.mutateForSidebar(location) { block in
+                guard entry.updatedAt > block.updatedAt else { return }
+                if let body = entry.body {
+                    block.body = body
+                } else if let previous = entry.previousUpdatedAt, let previousLength = entry.previousLength,
+                          let start = entry.location, let length = entry.length, let replacement = entry.replacement {
+                    let edit = NotebookTextChange(range: NSRange(location: start, length: length), replacement: replacement)
+                    guard previous == block.updatedAt, previousLength == (block.body as NSString).length,
+                          edit.isValid(in: block.body) else { result.invalid = true; return }
+                    block.body = (block.body as NSString).replacingCharacters(in: edit.range, with: replacement)
+                } else { result.invalid = true; return }
+                block.updatedAt = entry.updatedAt
+                result.applied = true
+            }
+        }
+        return result
+    }
+}

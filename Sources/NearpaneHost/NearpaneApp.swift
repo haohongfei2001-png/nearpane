@@ -948,6 +948,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 pendingMainWindow = true
                 UserDefaults.standard.set(true, forKey: "NearpanePublicWelcomeShown")
             }
+            if testSession == nil { modules.startPermissionGuidance(host: session) }
             if pendingMainWindow { pendingMainWindow = false; showSettings() }
         }
     }
@@ -972,16 +973,17 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The existing termination owns the drain. A second terminate while AppKit is
         // waiting for our reply can bypass the remaining work.
         guard terminationTask == nil else { return .terminateLater }
-        guard modules?.prepareNotebookShutdown() != false else {
-            updater?.terminationWasCancelled()
-            settingsNavigation.showNotebookLibrary()
-            showSettings()
-            return .terminateCancel
-        }
         terminationTask = Task {
             defer {
                 if !terminationCommitted { updater?.terminationWasCancelled() }
                 DesktopOverviewShortcut.shared.refreshOwnership()
+            }
+            guard await modules?.finishNotebookSaving() != false else {
+                settingsNavigation.showNotebookLibrary()
+                showSettings()
+                terminationTask = nil
+                sender.reply(toApplicationShouldTerminate: false)
+                return
             }
             if let updater, !(await updater.permitsTermination()) {
                 terminationTask = nil
@@ -1009,7 +1011,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Every awaited preparation above can yield back to an editor.
             // Check after the last one, then retire all editing surfaces in the
             // same MainActor turn before any remaining asynchronous cleanup.
-            guard modules?.prepareNotebookShutdown() != false else {
+            guard await modules?.finishNotebookSaving() != false else {
                 #if canImport(SaytileKit)
                 await feedback?.resumeAfterDeferredUpdate()
                 #endif
@@ -1029,7 +1031,18 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 sender.reply(toApplicationShouldTerminate: false)
                 return
             }
+            // The writer has already drained off-main. Close the final editing
+            // race in this MainActor turn before releasing the profile; normally
+            // this barrier has no remaining disk work.
+            guard modules?.prepareNotebookShutdown() != false else {
+                settingsNavigation.showNotebookLibrary()
+                showSettings()
+                terminationTask = nil
+                sender.reply(toApplicationShouldTerminate: false)
+                return
+            }
             terminationCommitted = true
+            modules?.stopPermissionGuidance()
             settings?.close()
             settings?.window?.contentView = nil
             settingsWindowOpen = false
@@ -1079,7 +1092,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func installMenu() {
-        let (menu, update) = makeStatusMenu()
+        let menu = makeStatusMenu()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NearpaneMenuBarIcon.image()
         item.button?.toolTip = "Nearpane"
@@ -1088,8 +1101,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
         item.isVisible = host?.configuration.showsMenuBarIcon ?? true
         if let updater {
-            updateMenuObservation = updater.$offeredVersion.combineLatest(updater.$canCheck).sink { [weak item, weak update] version, canCheck in
-                update?.title = version.map { "查看 Nearpane \($0) 更新…" } ?? (canCheck ? "检查更新…" : "更新状态…")
+            updateMenuObservation = updater.$offeredVersion.sink { [weak item] version in
                 item?.length = version == nil ? NSStatusItem.squareLength : 38
                 item?.button?.imagePosition = .imageLeading
                 item?.button?.title = version == nil ? "" : "•"
@@ -1098,7 +1110,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func makeStatusMenu() -> (NSMenu, NSMenuItem) {
+    private func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self
@@ -1108,31 +1120,16 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return entry
         }
         _ = action("打开 Nearpane", #selector(openMainWindow))
-        _ = action("模块…", #selector(showModules))
-        _ = action("仓库…", #selector(showLibrary))
-        _ = action("设置…", #selector(showGeneralSettings))
-        menu.addItem(.separator())
-        if !PublicReleasePreset.isActive {
-            _ = action("显示本屏窗口总览", #selector(showWindowOverview))
-            _ = action("窗口管理…", #selector(showWindowManagement))
-        }
-        _ = action("隐藏侧栏", #selector(toggleSurface))
-        menu.addItem(.separator())
-        let update = action("更新状态…", #selector(checkForUpdates))
-        _ = action("隐藏菜单栏图标", #selector(hideStatusIcon))
-        menu.addItem(.separator())
+        _ = action("设置", #selector(showGeneralSettings))
+        _ = action("侧栏最小化", #selector(toggleSurface))
+        _ = action("检查更新", #selector(checkForUpdates))
         _ = action("退出 Nearpane", #selector(quit))
-        return (menu, update)
+        return menu
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        if let overview = menu.items.first(where: { $0.action == #selector(showWindowOverview) }) {
-            let managed = panels?.systemManagesWindows == true
-            overview.title = managed ? "本屏窗口由台前调度管理" : "显示本屏窗口总览"
-            overview.isEnabled = overviewAvailable
-        }
         guard let entry = menu.items.first(where: { $0.action == #selector(toggleSurface) }) else { return }
-        entry.title = host?.configuration.surfaceHidden == true ? "显示侧栏" : "隐藏侧栏"
+        entry.title = panels?.isSidebarMinimized == true ? "恢复侧栏" : "侧栏最小化"
         entry.isEnabled = host?.isRunning == true
     }
 
@@ -1211,7 +1208,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func checkForUpdates() {
         settingsNavigation.showApplicationServices()
         showSettings()
-        if let updater, updater.canCheck { updater.check() }
+        updater?.check()
     }
 
     @objc private func lockChanged(_ note: Notification) {
@@ -1307,8 +1304,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #if canImport(SaytileKit)
         guard profileSwitch == nil else { return }
         #endif
-        guard let host else { return }
-        host.setSurfaceHidden(!host.configuration.surfaceHidden)
+        guard let panels else { return }
+        panels.toggleSidebarMinimization()
         updatePanels()
     }
 
@@ -1440,11 +1437,14 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let importer: AnyView? = nil
         #endif
         guard let host, let window = settings?.window else { return }
-        let view = NSHostingView(rootView: SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
+        let view = NSHostingView(rootView: VStack(spacing: 0) {
+            if let modules { ProductPermissionGuidance(permissions: modules.permissions) }
+            SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
             requestSecondary: { [weak self] id in self?.panels?.request(id); self?.updatePanels() },
             dismissSpaces: { [weak self] id in self?.panels?.dismiss(id); self?.updatePanels() },
             menuVisibilityChanged: { [weak self] visible in self?.statusItem?.isVisible = visible },
-            placementChanged: { [weak self] in self?.updatePanels() }))
+            placementChanged: { [weak self] in self?.updatePanels() })
+        })
         // The native window owns its bounded outer geometry. Match the existing
         // profile-content path instead of allowing a new host view to grow it.
         view.sizingOptions = []
@@ -1618,7 +1618,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                           userInfo: [NSLocalizedDescriptionKey: "请先完成或取消应用更新，再切换资料。"])
         }
         guard profileSwitch == nil, let root = profileLease?.root, let host, let modules else { throw CancellationError() }
-        guard modules.prepareNotebookShutdown() else {
+        guard await modules.finishNotebookSaving() else {
             settingsNavigation.showNotebookLibrary()
             showSettings()
             throw NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
@@ -1627,7 +1627,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let operation = Task { @MainActor () throws -> ProfileReply in
             // Validate the notebook before entering terminal window restoration.
             // A failed save must leave the current profile fully usable.
-            guard modules.prepareNotebookShutdown() else {
+            guard await modules.finishNotebookSaving() else {
                 profileSwitch = nil
                 settingsNavigation.showNotebookLibrary()
                 showSettings()
@@ -1638,6 +1638,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             replaceProfileContent(ProgressView("正在保存资料并停止模块…").padding())
             panels?.withdrawForTermination()
             surface?.window?.orderOut(nil)
+            modules.stopPermissionGuidance()
             do {
                 // All editing is now withdrawn. Retain the current writer lease
                 // if restoration cannot finish; report the existing restart path.

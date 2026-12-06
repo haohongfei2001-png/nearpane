@@ -11,14 +11,16 @@ public enum DesktopFullscreenObservation: Equatable, Sendable {
 extension DesktopSnapshot {
     public func fullscreenObservation(for displayID: String, now: Date, uptime: Double) -> DesktopFullscreenObservation {
         guard isStructurallyValid, nativeIsFresh(now: now, uptime: uptime), let native,
-              native.accessibility == .available, !native.windowLimitReached,
+              native.accessibility != .denied,
               let display = displays.first(where: { $0.id == displayID }) else { return .unknown }
 
         let visible = windows.filter { $0.metadata?.globalFrame.geometry.intersection(display.frame.geometry) != nil }
         let fullscreen = visible.filter { $0.metadata?.fullScreen == true }
         if let candidate = fullscreen.first {
-            // A background, split-view, cross-display or changing presentation cannot name a single
-            // current fullscreen owner. Screen dimensions alone never establish fullscreen.
+            // A real AX fullscreen flag, window identity and the visible frame
+            // establish this display's presentation. A failed AX read for an
+            // unrelated application or a browser toolbar is not a reason to
+            // withdraw the user's tools. This result grants no window writes.
             guard let usable = display.usable else { return .unknown }
             let workArea = SurfaceRect(x: display.frame.x + usable.x, y: display.frame.y + usable.y,
                                        width: usable.width, height: usable.height).geometry
@@ -27,8 +29,12 @@ extension DesktopSnapshot {
                   display.frame.geometry.intersection(m.globalFrame.geometry) == m.globalFrame.geometry,
                   let coverage = m.globalFrame.geometry.intersection(workArea),
                   coverage.componentError(from: workArea) <= 2,
-                  visible.allSatisfy({ ($0.metadata?.frontToBack ?? -1) >= m.frontToBack ||
-                      $0.isToolbarSurface(of: candidate, identity: window) })
+                  !visible.contains(where: { other in
+                      guard let info = other.metadata, info.frontToBack < m.frontToBack,
+                            info.fullScreen == false, fullscreenSampleIdentity(other) != nil,
+                            let covered = info.globalFrame.geometry.intersection(workArea) else { return false }
+                      return covered.componentError(from: workArea) <= 2
+                  })
             else { return .unknown }
             return .native(window: window)
         }
@@ -45,6 +51,23 @@ extension DesktopSnapshot {
         guard !visible.isEmpty || workspace != nil else { return .unknown }
         if visible.allSatisfy({ $0.metadata?.fullScreen == false && fullscreenSampleIdentity($0) != nil }) {
             return .ordinary(workspace: workspace)
+        }
+
+        // Unknown background windows do not turn a positively identified
+        // ordinary foreground window into an indeterminate global desktop.
+        // Retain unknown when an unrecognized foreground surface could be the
+        // fullscreen owner; only smaller same-app auxiliary surfaces may lead.
+        if let front = visible.filter({ $0.metadata?.fullScreen == false && fullscreenSampleIdentity($0) != nil })
+            .min(by: { ($0.metadata?.frontToBack ?? Int.max) < ($1.metadata?.frontToBack ?? Int.max) }),
+           let main = front.metadata,
+           visible.allSatisfy({ item in
+               guard let info = item.metadata else { return false }
+               return info.frontToBack >= main.frontToBack ||
+                   (info.pid == main.pid && info.launchMicroseconds == main.launchMicroseconds &&
+                    info.globalFrame.geometry.intersection(main.globalFrame.geometry) == info.globalFrame.geometry &&
+                    info.globalFrame != main.globalFrame)
+           }) {
+            return .ordinary(workspace: nil)
         }
 
         // Stage Manager keeps small peripheral CG surfaces without matching AX

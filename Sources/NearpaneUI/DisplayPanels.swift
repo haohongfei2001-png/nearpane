@@ -33,6 +33,15 @@ import NearpaneCore
         !stopped && !withdrawingForTermination && !suspended && !systemManagesWindows && !wallpaperHeld && !wallpaperAwaitingOrdinary && missionControl == .ordinary
     }
     public var missionControlDispatchState: String { missionControl.rawValue }
+    public var isSidebarMinimized: Bool {
+        host.configuration.surfaceHidden || (fullscreen.isVisible && fullscreen.isCollapsed)
+    }
+
+    public func toggleSidebarMinimization() {
+        if host.configuration.surfaceHidden { host.setSurfaceHidden(false) }
+        else if !fullscreen.toggleMinimization() { host.setSurfaceHidden(true) }
+        refresh?()
+    }
     /// Fixed reason only, including incomplete reads on other macOS builds.
     public private(set) var missionControlDispatchEvidence = "waitingForDock"
     public private(set) var missionControlReadInterval: (start: TimeInterval, end: TimeInterval)?
@@ -179,6 +188,9 @@ import NearpaneCore
         missionControl = .unknown
         missionControlDispatchEvidence = "desktopChangedAwaitingOrdinaryRead"
         missionControlReadInterval = nil
+        // A different native Space ends the old fullscreen presentation. The
+        // Host's existing notification handler starts its settling read burst.
+        fullscreen.sessionBoundary(uptime: ProcessInfo.processInfo.systemUptime)
         publishOwnership(previous: previous)
     }
 
@@ -402,6 +414,7 @@ import NearpaneCore
     }
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
+        domains?.boundary?.configurationChanged(screens: screens)
         // A click may unfold the panel once. Later observation ticks must leave it
         // folded if the user subsequently closes the temporary expansion.
         let explicitOpenings = pendingSpaceOpenings

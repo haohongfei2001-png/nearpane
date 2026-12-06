@@ -87,10 +87,13 @@ public final class FileTrayModule: HostModule {
         }
         expiry?.cancel()
         if let duration = fileDisplaySeconds, let oldest = files.last {
-            let seconds = max(0.02, min(60, oldest.savedAt.addingTimeInterval(duration).timeIntervalSince(now)))
+            let seconds = max(0.02, oldest.savedAt.addingTimeInterval(duration).timeIntervalSince(now))
             expiry = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
-                await self?.refresh()
+                guard let self, active else { return }
+                // Expiry changes presentation only. The saved file inventory is
+                // already current; do not rescan it every minute while idle.
+                publishVisibleFiles()
             }
         }
     }

@@ -27,6 +27,8 @@ struct NotebookTextEditor: NSViewRepresentable {
     var startsAtEnd = false
     var onFocusChanged: (Bool) -> Void = { _ in }
     var contextMenuActions: [ContextMenuAction] = []
+    var revision: UInt64? = nil
+    var onTextEdit: ((NotebookTextChange, String) -> NotebookTextAcceptance?)? = nil
 
     @MainActor static func finishMarkedText() {
         guard let editor = NSApp?.keyWindow?.firstResponder as? NSTextView,
@@ -63,6 +65,8 @@ struct NotebookTextEditor: NSViewRepresentable {
         editor.setAccessibilityIdentifier(identifier)
         editor.setAccessibilityLabel(identifier.hasPrefix("task-board") ? "待办正文" : "记事本正文")
         editor.string = text
+        context.coordinator.recordIdentifier = identifier
+        context.coordinator.displayedRevision = revision
         context.coordinator.applyTypographyIfNeeded(to: editor)
         editor.delegate = context.coordinator
         editor.contextMenuOwner = context.coordinator
@@ -80,7 +84,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         guard let editor = scroll.documentView as? NSTextView else { return }
         editor.setAccessibilityIdentifier(identifier)
         var replacedText = false
-        if editor.string != text && !editor.hasMarkedText() {
+        let alreadyCurrent = revision != nil && context.coordinator.displayedRevision == revision &&
+            context.coordinator.recordIdentifier == identifier
+        if !alreadyCurrent && !editor.hasMarkedText() && editor.string != text {
             let selection = editor.selectedRange()
             editor.string = text
             replacedText = true
@@ -90,6 +96,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             // A different record must not inherit the old record's undo actions.
             if context.coordinator.recordIdentifier != identifier { editor.undoManager?.removeAllActions() }
         }
+        if !editor.hasMarkedText() { context.coordinator.displayedRevision = revision }
         context.coordinator.applyTypographyIfNeeded(to: editor, force: replacedText)
         context.coordinator.recordIdentifier = identifier
         if focusRequest != context.coordinator.lastFocusRequest {
@@ -165,6 +172,10 @@ struct NotebookTextEditor: NSViewRepresentable {
         var parent: NotebookTextEditor
         var lastFocusRequest = 0
         var recordIdentifier = ""
+        var displayedRevision: UInt64?
+        private var pendingNativeRange: NSRange?
+        private var pendingOriginalLength = 0
+        private var ambiguousNativeEdit = false
         private var appliedFontSize: CGFloat?
         private var appliedLineSpacing: CGFloat?
         private var appliedForeground: NSColor?
@@ -223,9 +234,42 @@ struct NotebookTextEditor: NSViewRepresentable {
             return parent.contextMenuActions.first(where: { $0.id == id })?.enabled == true
         }
 
+        func textView(_ textView: NSTextView, shouldChangeTextIn affectedCharRange: NSRange,
+                      replacementString: String?) -> Bool {
+            if replacementString != nil {
+                if pendingNativeRange != nil { ambiguousNativeEdit = true }
+                else {
+                    pendingNativeRange = affectedCharRange
+                    pendingOriginalLength = (textView.string as NSString).length
+                }
+            }
+            return true
+        }
+
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
-            parent.text = editor.string
+            let value = editor.string
+            let native = value as NSString
+            var accepted = false
+            if !ambiguousNativeEdit, let range = pendingNativeRange, let accept = parent.onTextEdit {
+                let insertedLength = native.length - pendingOriginalLength + range.length
+                if insertedLength >= 0, range.location <= native.length,
+                   insertedLength <= native.length - range.location {
+                    let replacement = native.substring(with: NSRange(location: range.location, length: insertedLength))
+                    if let acceptance = accept(NotebookTextChange(range: range, replacement: replacement), value) {
+                        displayedRevision = acceptance.revision
+                        accepted = true
+                    }
+                }
+            }
+            pendingNativeRange = nil
+            ambiguousNativeEdit = false
+            if !accepted {
+                // Programmatic replacements and compound native edits retain the
+                // complete-text fallback; ordinary typing uses the exact range.
+                parent.text = value
+                displayedRevision = nil
+            }
             applyTypographyIfNeeded(to: editor)
         }
         func textDidBeginEditing(_ notification: Notification) { parent.onFocusChanged(true) }

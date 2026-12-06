@@ -266,6 +266,9 @@ public final class TrayModule: HostModule {
         }
     }
     private var captureIssue: String?
+    private var captureIssueRequiresPermission = false
+    @ObservationIgnored public var screenCapturePermissionRequired: (() -> Void)?
+    @ObservationIgnored public var attachmentPermissionRequired: (() -> Void)?
     public var issue: String? { captureIssue ?? generalIssue ?? backgroundAttachmentIssue }
     private(set) var menuOrder = TrayCapture.menuCases
     private var hidden = false
@@ -515,6 +518,12 @@ public final class TrayModule: HostModule {
             value.captureIssueChanged = { [weak self] message in
                 guard let self, self.epoch == entry else { return }
                 captureIssue = message
+                captureIssueRequiresPermission = false
+            }
+            value.capturePermissionRequired = { [weak self] in
+                guard let self, self.epoch == entry else { return }
+                captureIssueRequiresPermission = true
+                screenCapturePermissionRequired?()
             }
             value.reviewCaptureWindow = reviewCaptureWindow
             if productAttachments {
@@ -946,9 +955,19 @@ public final class TrayModule: HostModule {
     /// An explicitly opened compact tool uses the same source, process barrier and import queue.
     /// The ordinary tray can remain suppressed throughout the full-screen interaction.
     public func captureFromFullscreen() {
-        guard active, connected, captureEntry, CGPreflightScreenCaptureAccess() else { return }
+        guard active, connected, captureEntry else { return }
         dismissBoardAttachmentFeedback()
         owner?.capture(defaultCapture)
+    }
+
+    /// A grant change clears only an actual permission error. Other capture or
+    /// attachment failures retain their own explanation and retry behavior.
+    public func refreshSystemPermissions() async {
+        if captureIssueRequiresPermission, CGPreflightScreenCaptureAccess() {
+            captureIssueRequiresPermission = false
+            captureIssue = nil
+        }
+        if active, connected { _ = await refreshAttachmentAccess() }
     }
     func thumbnail(_ row: AssetRecord, pixels: Int, completion: @escaping (CGImage?) -> Void) {
         guard let owner else { completion(nil); return }
@@ -1145,6 +1164,7 @@ public final class TrayModule: HostModule {
             mayAttach = false
             automationPermissionState = unavailable.state; checkedAttachmentBrowser = nil
             attachmentAccessNotice = unavailable.state.attachmentNotice
+            if unavailable.state == .denied { attachmentPermissionRequired?() }
             owner.webAdapter?.retirePreparedTargets()
             cancelInteraction()
             observe?.cancel()
@@ -1163,6 +1183,7 @@ public final class TrayModule: HostModule {
             case .nativeEventFailed(-1743):
                 permissionInspection = UUID()
                 automationPermissionState = .denied; checkedAttachmentBrowser = nil
+                attachmentPermissionRequired?()
                 notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器，再点截图重试；原图已保留。"
             case .nativeEventFailed(-1744):
                 permissionInspection = UUID()
@@ -1303,6 +1324,7 @@ public final class TrayModule: HostModule {
                 self.browserJavaScriptDenied = true
                 message = "请在 \(browser)「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
             case .permissionDenied:
+                self.attachmentPermissionRequired?()
                 message = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制 \(browser)，再点截图重试；原图已保留。"
             case .permissionNotRequested:
                 message = "尚未允许 Nearpane 控制 \(browser)。请再点截图，在 macOS 提示中授权后重试；原图已保留。"

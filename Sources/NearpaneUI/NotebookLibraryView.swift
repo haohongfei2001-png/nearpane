@@ -202,11 +202,13 @@ struct NotebookLibraryView: View {
         NotebookTextEditor(
             text: Binding(get: { notebook.record(block.id)?.body ?? "" },
                           set: {
-                              if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0) }
-                              else { _ = notebook.updateRecord(block.id, body: $0) }
+                              if block.id == notebook.activeRecordID { _ = notebook.updateSidebarBody(block.id, body: $0, asynchronously: true) }
+                              else { _ = notebook.journalUpdateRecord(block.id, body: $0, asynchronously: true) }
                           }),
             identifier: "notebook-editor-" + block.id.uuidString,
-            fontSize: 15, lineSpacing: 3, foreground: SidebarTextColor.primary)
+            fontSize: 15, lineSpacing: 3, foreground: SidebarTextColor.primary,
+            revision: notebook.textRevision,
+            onTextEdit: { change, text in notebook.acceptRecordEdit(block.id, change: change, body: text) })
             .frame(height: max(38, min(420, SidebarNotebook.editorHeight(block.body, width: width))))
     }
 

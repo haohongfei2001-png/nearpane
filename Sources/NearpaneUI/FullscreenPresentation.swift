@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import NearpaneCore
 
 /// Presentation owns no AX writer, workspace switcher, speech engine or attachment queue.
@@ -26,6 +27,9 @@ import NearpaneCore
                 suspended: Bool = false, systemOverview: MissionControlVisibility = .unknown) -> Bool {
         let id = screen.id
         var state = transitions[id] ?? .init()
+        if suspended || host.bus.desktop?.native?.accessibility == .denied {
+            state.invalidatePresentation()
+        }
         let reading = suspended ? nil : override ?? host.bus.desktop.flatMap { desktop -> FullscreenDisplaySample? in
             guard let native = desktop.native, native.population == .workWindows else { return nil }
             var observation = desktop.fullscreenObservation(for: id, now: now, uptime: uptime)
@@ -129,10 +133,27 @@ import NearpaneCore
         tools.hide()
     }
 
+    var isVisible: Bool { visibleOn != nil }
+    var isCollapsed: Bool { visibleOn.map { transitions[$0]?.toolsOpen != true } ?? false }
+
+    /// Used by the status menu as well as the rail; both operate the one panel.
+    @discardableResult func toggleMinimization() -> Bool {
+        guard let id = visibleOn, let state = transitions[id],
+              state.permitsTool(at: ProcessInfo.processInfo.systemUptime) else { return false }
+        if state.toolsOpen {
+            transitions[id]?.hideTools(); selection = nil
+        } else {
+            transitions[id]?.clickStatusStrip()
+            selection = (id, .workspace, state.selectionGeneration)
+        }
+        refresh?()
+        return true
+    }
+
     /// Lock, fast user switching, a non-console session, and mirroring
     /// veto the overlay. Third-party application sharing has no universal public indicator.
     private func safe(_ display: String) -> Bool {
-        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+        guard AXIsProcessTrusted(), let session = CGSessionCopyCurrentDictionary() as? [String: Any],
               session[kCGSessionOnConsoleKey as String] as? Bool == true,
               session[kCGSessionLoginDoneKey as String] as? Bool == true,
               session["CGSSessionScreenIsLocked"] as? Bool != true else { return false }

@@ -61,4 +61,44 @@ import Testing
         let paragraph = editor.textStorage?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
         #expect(paragraph?.lineSpacing == 6)
     }
+    @Test func nativeTypingUsesItsRangeAndPreservesUndoAndMarkedText() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-native-range-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.updateContinuousText("原文🧪"))
+        var exactEdits = 0
+        let binding = Binding(get: { notebook.continuousText },
+            set: { _ = notebook.updateContinuousText($0, asynchronously: true) })
+        let coordinator = NotebookTextEditor(text: binding, identifier: "notebook-range-test",
+            revision: notebook.textRevision, onTextEdit: { change, text in
+                exactEdits += 1
+                return notebook.acceptContinuousEdit(change, text: text)
+            }).makeCoordinator()
+        let editor = Editor(frame: NSRect(x: 0, y: 0, width: 280, height: 180))
+        editor.isRichText = false
+        editor.allowsUndo = true
+        editor.string = notebook.continuousText
+        editor.delegate = coordinator
+        editor.history.groupsByEvent = false
+        editor.history.beginUndoGrouping()
+        editor.insertText("继续", replacementRange: NSRange(location: 4, length: 0))
+        editor.history.endUndoGrouping()
+        #expect(exactEdits == 1)
+        #expect(notebook.continuousText == "原文🧪继续")
+        editor.history.undo()
+        #expect(editor.string == "原文🧪" && notebook.continuousText == editor.string)
+        editor.history.beginUndoGrouping()
+        editor.setMarkedText("拼音", selectedRange: NSRange(location: 2, length: 0),
+                             replacementRange: NSRange(location: 4, length: 0))
+        try #require(editor.hasMarkedText())
+        #expect(notebook.continuousText == editor.string)
+        editor.insertText("中文", replacementRange: editor.markedRange())
+        editor.history.endUndoGrouping()
+        #expect(!editor.hasMarkedText())
+        #expect(notebook.continuousText == editor.string)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == editor.string)
+    }
+
 }
