@@ -74,7 +74,7 @@ async function assertRelease(page, expected) {
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--no-first-run', '--disable-extensions']
     });
     const report = { kind: 'isolated-static-site-browser-test', sourceCommit: process.env.NEARPANE_WEBSITE_SOURCE_COMMIT || null, browser: await browser.version(), baseURL: process.env.NEARPANE_WEBSITE_URL || 'http://127.0.0.1:4173/', date: new Date().toISOString(), checks: [], screenshots: [], errors: [] };
-    for (const viewport of [{ name: 'desktop-1440', width: 1440, height: 900 }, { name: 'desktop-1536', width: 1536, height: 960 }, { name: 'mobile', width: 390, height: 844 }]) {
+    for (const viewport of [{ name: 'desktop-1152', width: 1152, height: 900 }, { name: 'desktop-1440', width: 1440, height: 900 }, { name: 'desktop-1536', width: 1536, height: 960 }, { name: 'mobile', width: 390, height: 844 }]) {
       const page = await browser.newPage();
       await page.setViewport({ width: viewport.width, height: viewport.height, deviceScaleFactor: 1 });
       page.on('pageerror', error => report.errors.push(String(error)));
@@ -98,7 +98,9 @@ async function assertRelease(page, expected) {
         imageWidth: row.querySelector('.space-visual img').getBoundingClientRect().width,
         imageHeight: row.querySelector('.space-visual img').getBoundingClientRect().height,
         rowWidth: row.getBoundingClientRect().width,
-        rowHeight: row.getBoundingClientRect().height
+        rowHeight: row.getBoundingClientRect().height,
+        naturalWidth: row.querySelector('.space-visual img').naturalWidth,
+        naturalHeight: row.querySelector('.space-visual img').naturalHeight
       })));
       assert.equal(heroSpaces.length, 4, 'The approved R2 hero must retain all four real workspace preview assets');
       assert.deepEqual(heroSpaces.map(row => row.src), [
@@ -108,9 +110,36 @@ async function assertRelease(page, expected) {
         'assets/spaces/space-build.webp'
       ]);
       assert(heroSpaces.every(row => row.loaded), 'Every R2 workspace preview asset must load successfully');
-      assert(heroSpaces.every(row => row.objectFit === 'contain' && row.rowHeight >= 78 && Math.abs(row.imageWidth - row.rowWidth) < 1 && Math.abs(row.imageHeight - row.rowHeight) < 1),
-        'Each original R2 preview crop must remain fully visible in an adequately tall row; no cropping');
+      assert(heroSpaces.every(row => row.objectFit === 'contain' &&
+        Math.abs(row.imageWidth - row.rowWidth) < 1 &&
+        Math.abs(row.imageHeight - row.rowHeight) < 1 &&
+        Math.abs((row.rowWidth / row.rowHeight) - (row.naturalWidth / row.naturalHeight)) < 0.4),
+        'Each original R2 preview crop must remain uncropped and keep its natural aspect ratio');
       assert.equal(heroSpaces.filter(row => row.selected).length, 1, 'Exactly one original R2 workspace must be selected');
+      if (viewport.width > 980) {
+        const layout = await page.evaluate(() => {
+          const rect = selector => document.querySelector(selector).getBoundingClientRect();
+          const columns = getComputedStyle(document.querySelector('.hero')).gridTemplateColumns.split(' ').map(Number);
+          return {
+            heroColumnRatio: columns[0] / columns[1],
+            machineWidth: rect('.hero-machine').width,
+            sidecarWidth: rect('.sidecar').width,
+            voiceHeight: rect('.voice-mini').height,
+            thumbHeight: rect('.thumb').height,
+            workspaceTopGap: parseFloat(getComputedStyle(document.querySelector('.space-stack')).marginTop)
+          };
+        });
+        assert(layout.heroColumnRatio >= 1.25 && layout.heroColumnRatio <= 1.38,
+          'R2 hero must retain the wider editorial copy column and narrower product panel');
+        assert(layout.sidecarWidth / layout.machineWidth >= 0.27 && layout.sidecarWidth / layout.machineWidth <= 0.33,
+          'The right-side workspace rail must retain the original narrow proportion');
+        assert(layout.voiceHeight >= 80 && layout.voiceHeight <= 105,
+          'The voice preview must remain compact rather than consuming the workspace area');
+        assert(layout.thumbHeight >= 36 && layout.thumbHeight <= 42,
+          'The capture tray must use compact two-row thumbnails');
+        assert(layout.workspaceTopGap >= 28 && layout.workspaceTopGap <= 36,
+          'Keep the deliberate separation between the capture tray and workspace previews');
+      }
       const brand = await page.evaluate(() => {
         const headerLogo = document.querySelector('.header .wordmark img');
         const footerLogo = document.querySelector('.closing-logo img');
