@@ -309,8 +309,11 @@ import NearpaneUI
             guard let positionValue = AXValueCreate(.cgPoint, &position), let sizeValue = AXValueCreate(.cgSize, &size) else {
                 throw Failure("Unable to prepare the owned browser's initial ordinary geometry")
             }
-            let sizeResult = AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
+            // Move first: AppKit constrains a size request to the space left
+            // at the window's current origin. Resizing at the old inset origin
+            // would clip the requested work-area size before the move.
             let positionResult = AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, positionValue)
+            let sizeResult = AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
             receipt["ordinaryInitialPlacement"] = ["requested": NSStringFromRect(seeded),
                 "sizeAXError": sizeResult.rawValue, "positionAXError": positionResult.rawValue,
                 "purpose": "Initial fixture placement only; no manual restoration"]

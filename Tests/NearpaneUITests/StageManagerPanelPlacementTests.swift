@@ -94,8 +94,8 @@ struct StageManagerPanelPlacementTests {
             CGRect(x: -1660, y: 800, width: 100, height: 100), // Centre belongs to the neighbouring screen.
             CGRect(x: -1592, y: 772, width: 0, height: 100),
             CGRect(x: -1592, y: 772, width: -100, height: 100),
-            CGRect(x: .nan, y: 772, width: 100, height: 100),
-            CGRect(x: -1592, y: .infinity, width: 100, height: 100)
+            CGRect(x: CGFloat.nan, y: 772, width: 100, height: 100),
+            CGRect(x: -1592, y: CGFloat.infinity, width: 100, height: 100)
         ]
         #expect(StageManagerPanelPlacement.frame(original, in: screen, avoiding: ignored, horizontal: false) == original)
     }

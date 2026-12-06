@@ -145,11 +145,12 @@ enum SettingsModuleLifecycleAcceptance {
             host.registry.preferences.contains { $0.id == id && $0.enabled }
         }
         func has(_ id: String) -> Bool {
-            UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
+            if searchPlaceholders[id] != nil { return nativeSearchField(id, in: window) != nil }
+            return UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
         }
         func fieldValue(_ id: String) -> String? {
-            UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
-                .first { $0["identifier"] as? String == id && ["AXTextField", "AXSearchField"].contains($0["role"] as? String ?? "") }?["value"] as? String
+            guard let field = nativeSearchField(id, in: window) else { return nil }
+            return field.currentEditor()?.string ?? field.stringValue
         }
         func showsText(_ text: String) -> Bool {
             UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).contains { row in
@@ -212,9 +213,8 @@ enum SettingsModuleLifecycleAcceptance {
             try require("enabled-before-lifecycle-" + id, enabled(id))
             try await openArchive(page)
             if id == BuiltinCatalog.memo {
-                // This SwiftUI button's public AXPress reported success without
-                // an observed transition in the native run. Exercise its real
-                // event path once, then require the actual search field.
+                // Exercise the real event path once. SwiftUI's native field
+                // omits its declared identifier, so read its public placeholder.
                 let opening = try await clickNativeButton("notebook-show-search", in: window, output: output) {
                     has("notebook-search")
                 }
@@ -415,9 +415,46 @@ enum SettingsModuleLifecycleAcceptance {
         return evidence
     }
 
+    private static let searchPlaceholders = ["notebook-search": "搜索记事本",
+        "tasks-search": "搜索待办", "file-archive-search": "搜索文件"]
+
+    /// Plain SwiftUI TextField can expose a real NSTextField / AXTextField with
+    /// no accessibility identifier. Match its exact public placeholder instead;
+    /// never select an arbitrary text field or write its backing SwiftUI state.
+    private static func nativeSearchField(_ identifier: String, in window: NSWindow) -> NSTextField? {
+        guard let placeholder = searchPlaceholders[identifier], window.isVisible,
+              let content = window.contentView else { return nil }
+        var pending = [content]
+        var matches: [NSTextField] = []
+        while let view = pending.popLast() {
+            pending.append(contentsOf: view.subviews)
+            guard let field = view as? NSTextField, field.window === window,
+                  field.isEnabled, field.isEditable, !field.isHiddenOrHasHiddenAncestor,
+                  field.accessibilityIdentifier() == identifier || field.placeholderString == placeholder else { continue }
+            let frame = window.convertToScreen(field.convert(field.bounds, to: nil))
+            guard frame.origin.x.isFinite, frame.origin.y.isFinite, frame.width.isFinite, frame.height.isFinite,
+                  frame.width > 1, frame.height > 1, window.frame.contains(frame),
+                  field.visibleRect.intersects(field.bounds) else { continue }
+            matches.append(field)
+        }
+        return matches.count == 1 ? matches[0] : nil
+    }
+
     private static func enterSearch(_ text: String, identifier: String, in window: NSWindow, output: URL) async throws -> Bool {
-        guard let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window, roles: ["AXTextField", "AXSearchField"]),
-              window.frame.contains(frame) else { return false }
+        var evidence: Facts = ["identifier": identifier, "placeholder": searchPlaceholders[identifier] ?? "",
+            "method": "Unique native NSTextField placeholder, AppKit mouse events and NSTextInputClient.insertText",
+            "directModelWrite": false, "textReadback": false]
+        defer {
+            evidence["nodesAfter"] = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+            if let data = try? JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: output.appendingPathComponent("lifecycle-search-" + identifier + ".json"), options: .atomic)
+            }
+        }
+        guard let field = nativeSearchField(identifier, in: window) else { return false }
+        let frame = window.convertToScreen(field.convert(field.bounds, to: nil))
+        evidence["frame"] = NSStringFromRect(frame)
+        evidence["observedPlaceholder"] = field.placeholderString ?? ""
+        evidence["observedIdentifier"] = field.accessibilityIdentifier() ?? ""
         let point = window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
         var mouseDownObserved = false
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
@@ -436,18 +473,20 @@ enum SettingsModuleLifecycleAcceptance {
                 NSApp.postEvent(event, atStart: false)
             }
         }
-        let focused = await waitUntil { mouseDownObserved && (window.firstResponder as? NSTextView)?.isFieldEditor == true }
+        let focused = await waitUntil {
+            guard mouseDownObserved, let editor = window.firstResponder as? NSTextView else { return false }
+            return editor.isFieldEditor && field.currentEditor() === editor
+        }
+        evidence["nativeMouseDownObserved"] = mouseDownObserved
+        evidence["nativeFieldEditorFocused"] = focused
         guard focused, let editor = window.firstResponder as? NSTextView else { return false }
         editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
         let updated = await waitUntil {
-            UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).contains {
-                $0["identifier"] as? String == identifier && $0["value"] as? String == text
-            }
+            nativeSearchField(identifier, in: window) === field
+                && (field.currentEditor()?.string ?? field.stringValue) == text
         }
-        let evidence: Facts = ["identifier": identifier, "nativeMouseDownObserved": mouseDownObserved, "nativeFieldEditorFocused": focused,
-            "textReadback": updated, "method": "AppKit mouse events and NSTextInputClient.insertText", "directModelWrite": false]
-        try JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys])
-            .write(to: output.appendingPathComponent("lifecycle-search-" + identifier + ".json"))
+        evidence["textReadback"] = updated
+        evidence["observedValue"] = field.currentEditor()?.string ?? field.stringValue
         return updated
     }
 
