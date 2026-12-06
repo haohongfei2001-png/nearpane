@@ -1,0 +1,423 @@
+{
+  "browser" : {
+    "bundleIdentifier" : "com.google.Chrome",
+    "pid" : 21385,
+    "version" : "158.0.8127.89"
+  },
+  "browserContent" : "Nonce-titled local page without external resources",
+  "captureScope" : "Geometry and live input; optional failure-only WindowServer image when existing capture access is available",
+  "checks" : [
+    {
+      "name" : "real-browser-ordinary-before-entry",
+      "passed" : true
+    },
+    {
+      "name" : "browser-reached-native-fullscreen",
+      "passed" : true
+    },
+    {
+      "name" : "44pt-rail-and-32pt-hit-target",
+      "passed" : true
+    },
+    {
+      "name" : "rail-is-actually-onscreen-and-keeps-browser-focus",
+      "passed" : true
+    },
+    {
+      "name" : "real-rail-input-expands-the-same-surface",
+      "passed" : true
+    },
+    {
+      "name" : "real-close-input-restores-the-same-rail",
+      "passed" : true
+    },
+    {
+      "name" : "menu-actions-reuse-panel-without-resizing-browser",
+      "passed" : true
+    },
+    {
+      "name" : "browser-reached-native-exit",
+      "passed" : true
+    },
+    {
+      "name" : "native-exit-restores-original-sidebar-and-browser-focus",
+      "passed" : true
+    }
+  ],
+  "classificationInjected" : false,
+  "display" : "EEBC8EBB-1747-4179-8CB3-7038F756154C",
+  "fullscreenAttribute" : {
+    "settable" : true,
+    "settableQueryAXError" : 0
+  },
+  "fullscreenInput" : "One AXPress on the observed current native View menu command per transition; no AXFullScreen setter or fallback toggle",
+  "nativeMenuRequests" : [
+    {
+      "desiredFullscreen" : true,
+      "duplicateElementReferences" : 0,
+      "expectedMenuTitle" : "Enter Full Screen",
+      "fullscreenCandidates" : [
+        {
+          "actions" : [
+            "AXCancel",
+            "AXPress",
+            "AXPick"
+          ],
+          "additionalModifierBits" : 16,
+          "basicCommandModifiers" : 4,
+          "commandCharacter" : "F",
+          "commandModifiers" : 20,
+          "enabled" : true,
+          "frame" : "{{187, 274}, {340, 24}}",
+          "hidden" : false,
+          "parentRole" : "AXMenu",
+          "role" : "AXMenuItem",
+          "title" : "Enter Full Screen"
+        },
+        {
+          "actions" : [
+            "AXCancel",
+            "AXPress",
+            "AXPick"
+          ],
+          "additionalModifierBits" : 16,
+          "basicCommandModifiers" : 8,
+          "commandCharacter" : "F",
+          "commandModifiers" : 24,
+          "enabled" : true,
+          "frame" : "{{187, 298}, {340, 24}}",
+          "hidden" : false,
+          "parentRole" : "AXMenu",
+          "role" : "AXMenuItem",
+          "title" : "Enter Full Screen"
+        }
+      ],
+      "fullscreenPressCount" : 1,
+      "menuBarTitles" : [
+        "Apple",
+        "Chrome",
+        "File",
+        "Edit",
+        "View",
+        "History",
+        "Bookmarks",
+        "Profiles",
+        "Tab",
+        "Window",
+        "Help"
+      ],
+      "menuItemFrame" : "{{187, 274}, {340, 24}}",
+      "observedActions" : [
+        "AXCancel",
+        "AXPress",
+        "AXPick"
+      ],
+      "observedMenuTitle" : "Enter Full Screen",
+      "openViewMenuAXError" : 0,
+      "pressAXError" : 0,
+      "pressReturnedSuccess" : true,
+      "selectionReason" : "Unique available native Control+Command+F command",
+      "viewMenuTitles" : [
+        "Always Show Bookmarks Bar",
+        "Always Show Toolbar in Full Screen",
+        "Always Show Full URLs",
+        "Always Show Google Lens Shortcut",
+        "Always Show AI Mode",
+        "Show Search Shortcuts",
+        "Show Tabs Vertically",
+        "",
+        "Stop",
+        "Reload This Page",
+        "Force Reload This Page",
+        "",
+        "Enter Full Screen",
+        "Enter Full Screen",
+        "Actual Size",
+        "Zoom In",
+        "Zoom Out",
+        "",
+        "Cast…",
+        "",
+        "Developer"
+      ]
+    },
+    {
+      "desiredFullscreen" : false,
+      "duplicateElementReferences" : 0,
+      "expectedMenuTitle" : "Exit Full Screen",
+      "fullscreenCandidates" : [
+        {
+          "actions" : [
+            "AXCancel",
+            "AXPress",
+            "AXPick"
+          ],
+          "additionalModifierBits" : 16,
+          "basicCommandModifiers" : 4,
+          "commandCharacter" : "F",
+          "commandModifiers" : 20,
+          "enabled" : true,
+          "frame" : "{{187, 250}, {340, 24}}",
+          "hidden" : false,
+          "parentRole" : "AXMenu",
+          "role" : "AXMenuItem",
+          "title" : "Exit Full Screen"
+        },
+        {
+          "actions" : [
+            "AXCancel",
+            "AXPress",
+            "AXPick"
+          ],
+          "additionalModifierBits" : 16,
+          "basicCommandModifiers" : 8,
+          "commandCharacter" : "F",
+          "commandModifiers" : 24,
+          "enabled" : true,
+          "frame" : "{{187, 274}, {340, 24}}",
+          "hidden" : false,
+          "parentRole" : "AXMenu",
+          "role" : "AXMenuItem",
+          "title" : "Exit Full Screen"
+        }
+      ],
+      "fullscreenPressCount" : 1,
+      "menuBarTitles" : [
+        "Apple",
+        "Chrome",
+        "File",
+        "Edit",
+        "View",
+        "History",
+        "Bookmarks",
+        "Profiles",
+        "Tab",
+        "Window",
+        "Help"
+      ],
+      "menuItemFrame" : "{{187, 250}, {340, 24}}",
+      "observedActions" : [
+        "AXCancel",
+        "AXPress",
+        "AXPick"
+      ],
+      "observedMenuTitle" : "Exit Full Screen",
+      "openViewMenuAXError" : 0,
+      "pressAXError" : 0,
+      "pressReturnedSuccess" : true,
+      "selectionReason" : "Unique available native Control+Command+F command",
+      "viewMenuTitles" : [
+        "Always Show Bookmarks Bar",
+        "Always Show Toolbar in Full Screen",
+        "Always Show Full URLs",
+        "Always Show Google Lens Shortcut",
+        "Always Show AI Mode",
+        "Show Search Shortcuts",
+        "",
+        "Stop",
+        "Reload This Page",
+        "Force Reload This Page",
+        "",
+        "Exit Full Screen",
+        "Exit Full Screen",
+        "Actual Size",
+        "Zoom In",
+        "Zoom Out",
+        "",
+        "Cast…",
+        "",
+        "Developer"
+      ]
+    }
+  ],
+  "nonce" : "39fc1746-0bc3-429b-95e4-a117f2c242b3",
+  "normalNativeExitObserved" : true,
+  "preflight" : {
+    "accessibility" : true,
+    "postEvent" : true,
+    "unlockedConsole" : true
+  },
+  "profile" : "Executable-bound disposable Host profile and separate temporary browser profile",
+  "schema" : 1,
+  "scope" : "Actual installed browser native fullscreen; production reader and panel geometry, control input, same-window lifecycle and foreground continuity",
+  "sourceCommit" : "b34ca0dedbf2f9de6c3da5ec5d5c4f706308927c",
+  "states" : [
+    {
+      "browserFrame" : "{{22, 53}, {980, 630}}",
+      "frontPID" : 21385,
+      "hostActive" : false,
+      "hostKey" : false,
+      "name" : "real-browser-ordinary-before-entry",
+      "nativeFullscreen" : false,
+      "observation" : "ordinary(workspace: nil)",
+      "ordinaryVisible" : true,
+      "reader" : {
+        "accessibility" : "available",
+        "freshness" : "fresh",
+        "revision" : 9,
+        "structurallyValid" : true,
+        "topologyConsistent" : true
+      },
+      "windowCount" : 0
+    },
+    {
+      "browserFrame" : "{{0, 88}, {1024, 680}}",
+      "frontPID" : 21385,
+      "hostActive" : false,
+      "hostKey" : false,
+      "name" : "browser-reached-native-fullscreen",
+      "nativeFullscreen" : true,
+      "observation" : "native(window: NearpaneCore.ManagedWindowID(pid: 21385, launch: 1796557705514361, number: 191, element: DA654B82-6FA5-4315-A878-3BA42BE7EC8B))",
+      "ordinaryVisible" : false,
+      "panelFrame" : "{{974, 687}, {44, 44}}",
+      "panelNumber" : 215,
+      "reader" : {
+        "accessibility" : "available",
+        "freshness" : "fresh",
+        "revision" : 14,
+        "structurallyValid" : true,
+        "topologyConsistent" : true
+      },
+      "windowCount" : 1
+    },
+    {
+      "browserFrame" : "{{0, 88}, {1024, 680}}",
+      "frontPID" : 21385,
+      "hostActive" : false,
+      "hostKey" : false,
+      "name" : "44pt-rail-and-32pt-hit-target",
+      "nativeFullscreen" : true,
+      "observation" : "native(window: NearpaneCore.ManagedWindowID(pid: 21385, launch: 1796557705514361, number: 191, element: DA654B82-6FA5-4315-A878-3BA42BE7EC8B))",
+      "ordinaryVisible" : false,
+      "panelFrame" : "{{974, 687}, {44, 44}}",
+      "panelNumber" : 215,
+      "reader" : {
+        "accessibility" : "available",
+        "freshness" : "fresh",
+        "revision" : 14,
+        "structurallyValid" : true,
+        "topologyConsistent" : true
+      },
+      "windowCount" : 1
+    },
+    {
+      "browserFrame" : "{{0, 88}, {1024, 680}}",
+      "frontPID" : 21385,
+      "hostActive" : false,
+      "hostKey" : false,
+      "name" : "rail-is-actually-onscreen-and-keeps-browser-focus",
+      "nativeFullscreen" : true,
+      "observation" : "native(window: NearpaneCore.ManagedWindowID(pid: 21385, launch: 1796557705514361, number: 191, element: DA654B82-6FA5-4315-A878-3BA42BE7EC8B))",
+      "ordinaryVisible" : false,
+      "panelFrame" : "{{974, 687}, {44, 44}}",
+      "panelNumber" : 215,
+      "reader" : {
+        "accessibility" : "available",
+        "freshness" : "fresh",
+        "revision" : 14,
+        "structurallyValid" : true,
+        "topologyConsistent" : true
+      },
+      "windowCount" : 1
+    },
+    {
+      "browserFrame" : "{{0, 88}, {1024, 680}}",
+      "frontPID" : 21385,
+      "hostActive" : false,
+      "hostKey" : false,
+      "name" : "real-rail-input-expands-the-same-surface",
+      "nativeFullscreen" : true,
+      "observation" : "native(window: NearpaneCore.ManagedWindowID(pid: 21385, launch: 1796557705514361, number: 191, element: 8DAAC2F6-BF41-4F1F-B2E0-0FA1837F4937))",
+      "ordinaryVisible" : false,
+      "panelFrame" : "{{778, 575}, {240, 156}}",
+      "panelNumber" : 215,
+      "reader" : {
+        "accessibility" : "available",
+        "freshness" : "fresh",
+        "revision" : 15,
+        "structurallyValid" : true,
+        "topologyConsistent" : true
+      },
+      "windowCount" : 1
+    },
+    {
+      "browserFrame" : "{{0, 88}, {1024, 680}}",
+      "frontPID" : 21385,
+      "hostActive" : false,
+      "hostKey" : false,
+      "name" : "real-close-input-restores-the-same-rail",
+      "nativeFullscreen" : true,
+      "observation" : "native(window: NearpaneCore.ManagedWindowID(pid: 21385, launch: 1796557705514361, number: 191, element: 012009E7-2012-4707-8B03-86FD60E8019F))",
+      "ordinaryVisible" : false,
+      "panelFrame" : "{{974, 687}, {44, 44}}",
+      "panelNumber" : 215,
+      "reader" : {
+        "accessibility" : "available",
+        "freshness" : "fresh",
+        "revision" : 16,
+        "structurallyValid" : true,
+        "topologyConsistent" : true
+      },
+      "windowCount" : 1
+    },
+    {
+      "browserFrame" : "{{0, 88}, {1024, 680}}",
+      "frontPID" : 21385,
+      "hostActive" : false,
+      "hostKey" : false,
+      "name" : "menu-actions-reuse-panel-without-resizing-browser",
+      "nativeFullscreen" : true,
+      "observation" : "native(window: NearpaneCore.ManagedWindowID(pid: 21385, launch: 1796557705514361, number: 191, element: 8EE12EC7-E497-4728-8D60-2CB4D00152FF))",
+      "ordinaryVisible" : false,
+      "panelFrame" : "{{974, 687}, {44, 44}}",
+      "panelNumber" : 215,
+      "reader" : {
+        "accessibility" : "available",
+        "freshness" : "fresh",
+        "revision" : 18,
+        "structurallyValid" : true,
+        "topologyConsistent" : true
+      },
+      "windowCount" : 1
+    },
+    {
+      "browserFrame" : "{{22, 53}, {980, 630}}",
+      "frontPID" : 21385,
+      "hostActive" : false,
+      "hostKey" : false,
+      "name" : "browser-reached-native-exit",
+      "nativeFullscreen" : false,
+      "observation" : "ordinary(workspace: nil)",
+      "ordinaryVisible" : true,
+      "reader" : {
+        "accessibility" : "available",
+        "freshness" : "fresh",
+        "revision" : 23,
+        "structurallyValid" : true,
+        "topologyConsistent" : true
+      },
+      "windowCount" : 0
+    },
+    {
+      "browserFrame" : "{{22, 53}, {980, 630}}",
+      "frontPID" : 21385,
+      "hostActive" : false,
+      "hostKey" : false,
+      "name" : "native-exit-restores-original-sidebar-and-browser-focus",
+      "nativeFullscreen" : false,
+      "observation" : "ordinary(workspace: nil)",
+      "ordinaryVisible" : true,
+      "reader" : {
+        "accessibility" : "available",
+        "freshness" : "fresh",
+        "revision" : 23,
+        "structurallyValid" : true,
+        "topologyConsistent" : true
+      },
+      "windowCount" : 0
+    }
+  ],
+  "status" : "PASS",
+  "systemScope" : "One real connected display; no fabricated hotplug, gesture, paired Split View or browser upload claim",
+  "window" : 191
+}

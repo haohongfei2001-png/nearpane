@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "status": "PASS",
+  "nonce": "5727c881-ca9d-471d-bd48-276306ab181f",
+  "scope": "Ordinary signed Host; real owned-window boundary and normal-exit increment only",
+  "sourceApp": "/Users/runner/work/nearpane/nearpane/build/stable-006/package/Nearpane.app",
+  "isolatedHome": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.z38n0cot/home",
+  "checks": [
+    {
+      "name": "original-signed-host-and-owned-helper-identities",
+      "status": "PASS",
+      "unix": 1796557687.5840461
+    },
+    {
+      "name": "external-visible-ordinary-windows-excluded-before-host-start",
+      "status": "PASS",
+      "unix": 1796557687.6668391
+    },
+    {
+      "name": "normal-no-argument-host-owns-the-new-private-profile",
+      "status": "PASS",
+      "unix": 1796557689.0284731
+    },
+    {
+      "name": "actual-window-avoidance-and-original-journal-agree",
+      "status": "PASS",
+      "unix": 1796557690.0463932
+    },
+    {
+      "name": "real-appexpose-preserved-window-geometry-and-recovery-records",
+      "status": "PASS",
+      "unix": 1796557695.639303
+    },
+    {
+      "name": "real-mc-preserved-window-geometry-and-recovery-records",
+      "status": "PASS",
+      "unix": 1796557701.771853
+    },
+    {
+      "name": "minimizing-one-window-keeps-the-other-correct-window-still",
+      "status": "PASS",
+      "unix": 1796557702.7996778
+    },
+    {
+      "name": "real-minimized-window-has-original-geometry-or-an-intact-recovery-obligation",
+      "status": "PASS",
+      "unix": 1796557702.799993
+    },
+    {
+      "name": "single-normal-quit-restored-both-windows-including-the-minimized-restore-frame",
+      "status": "PASS",
+      "unix": 1796557703.853909
+    },
+    {
+      "name": "original-signed-host-bytes-unchanged",
+      "status": "PASS",
+      "unix": 1796557703.9752371
+    }
+  ],
+  "hostAcceptanceArguments": [],
+  "hostReSigned": false,
+  "launchScope": "engineering-original-host-via-python-child",
+  "launchSourceProcess": {
+    "pid": 20249,
+    "parentPID": 20247,
+    "executable": "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/bin/python3.15",
+    "method": "Popen",
+    "childPID": 20945,
+    "observedHostParentPID": 20249
+  },
+  "hostEnvironmentOverrides": [
+    "CFFIXED_USER_HOME"
+  ],
+  "hostAccessibility": {
+    "state": "granted",
+    "source": "production-host-journal-and-confirmed-AX-CG-window-adjustment",
+    "hostPID": 20945,
+    "helperPermissionIsHostPermission": false,
+    "observationIssue": "The sole Host settings window is not observable for safe cleanup"
+  },
+  "manualAXGeometryRestoration": false,
+  "journalEdited": false,
+  "normalQuitRequests": [
+    {
+      "label": "single-normal-quit",
+      "issued": true,
+      "accepted": true,
+      "unix": 1796557702.846806
+    }
+  ],
+  "temporarilyHideOtherApps": true,
+  "hiddenApplications": [],
+  "cleanup": {
+    "ownedHostChildReaped": true,
+    "targetExitedNormally": true,
+    "unhiddenPIDs": [],
+    "originalProcessEndedPIDs": [],
+    "externalVisibilityIssues": {},
+    "originalForegroundRequested": true,
+    "complete": true,
+    "hostExitConfirmed": true
+  },
+  "build": "123",
+  "version": "0.0.5",
+  "sourceRevision": "b34ca0dedbf2f9de6c3da5ec5d5c4f706308927c",
+  "sourceHashes": {
+    "binary": "efb9c397cd5e985f10865e609e54dbe38c58f179d518ea026d0ef5f5465f4c20",
+    "info": "b74d84ffddc8e9c82ea794d2e1381e63fa3ab8cf548f0b08672038762b572e88"
+  },
+  "signing": "original ad-hoc engineering candidate",
+  "helperSourceSHA256": {
+    "public-boundary-107-native.swift": "4ec58b2ee7167f0d60d617775a9e5eba592cb446f2d7c9f08b5c045f1eb57f07",
+    "public-boundary-107-target.swift": "1f331d9c35968331335cc9e6d8003957989c03e74cc608e21d493266601ef929",
+    "public-000-session.swift": "2b062a0f2cd6c0967e533fedb1c17475c058dcc49e2ee75210a056c8ef42533e",
+    "public-000-ui.swift": "085c2c058cb4dc101bdc3c830eaa565937ceda4f4d82452ff7f4338e339a0566"
+  },
+  "targetBinarySHA256": "049f76ad57a41e4e80bc4684a3a5d75a5987c5cef46f401ff89fb542673f5b4d",
+  "hostIdentity": {
+    "birthMicros": 649804,
+    "birthSeconds": 1796557688,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/Users/runner/work/nearpane/nearpane/build/stable-006/package/Nearpane.app",
+    "executablePath": "/Users/runner/work/nearpane/nearpane/build/stable-006/package/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "35b47a363dabcf5301d02475c50fec88690b0bb8",
+    "liveSignatureValid": true,
+    "pid": 20945,
+    "uid": 501
+  },
+  "targetIdentity": {
+    "birth": 1796557687667438,
+    "bundleID": "com.nearpane.acceptance.boundary107",
+    "bundlePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.z38n0cot/kit/NearpaneBoundaryTarget.app",
+    "executablePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.z38n0cot/kit/NearpaneBoundaryTarget.app/Contents/MacOS/NearpaneBoundaryTarget",
+    "pid": 20892
+  },
+  "isolatedGeneration": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.z38n0cot/home/Library/Application Support/Nearpane Alpha Profiles/generations/2bee9303-98bc-402e-ad8a-b395642ed18e",
+  "originalGeometry": {
+    "166": [
+      0,
+      31,
+      1024,
+      674
+    ],
+    "167": [
+      70,
+      101,
+      954,
+      514
+    ]
+  },
+  "minimizedRecoveryBeforeQuit": {
+    "state": "alreadyRestored",
+    "windowID": 166,
+    "axFrame": [
+      0,
+      31,
+      1024,
+      674
+    ],
+    "appKitMinimized": true,
+    "axMinimized": true,
+    "journalRetainsWindow": false
+  }
+}
