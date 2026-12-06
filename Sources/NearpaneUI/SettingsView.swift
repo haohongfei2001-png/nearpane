@@ -144,7 +144,8 @@ public struct SettingsView: View {
     private var settingsModules: [ModuleManifest] {
         let configurable = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics, BuiltinCatalog.clock])
         return host.registry.preferences.compactMap { preference in
-            host.registry.manifests.first { $0.id == preference.id && configurable.contains($0.id) }
+            guard preference.enabled else { return nil }
+            return host.registry.manifests.first { $0.id == preference.id && configurable.contains($0.id) }
         }.filter { manifest in
             switch manifest.id {
             case BuiltinCatalog.voice: return availablePages.contains(.voice)
