@@ -168,7 +168,9 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     /// Keep AppKit's standard selection/editing menu and add only the actions
     /// supplied by this record's surface. The library's empty default is unchanged.
-    @MainActor final class TextView: NSTextView, NSLayoutManagerDelegate {
+    // This text view owns and lays out its text system on the main actor. The
+    // Objective-C delegate protocol itself does not declare that isolation.
+    @MainActor final class TextView: NSTextView, @MainActor NSLayoutManagerDelegate {
         static let dateMarkerHeight: CGFloat = 27
         var dateMarkers: [DateMarker] = [] {
             didSet {
