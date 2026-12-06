@@ -37,3 +37,8 @@ The browser test serves only this authored local site. It checks the desktop/mob
 ### Original R2 homepage panel
 
 The homepage hero uses `assets/r2-original-product-panel.webp`, a 555×810 crop from the approved 2026-11-10 06:33:08 R2 homepage screenshot. It restores the complete original panel as one visual composition; it is a website design reference image, not a live native macOS capture. The original 4K Music Board screenshots and `assets/music/provenance.json` remain unchanged.
+
+
+## Website restoration baseline
+
+The homepage visual foundation is restored from the approved R2 site and the 2026-11-29 music-board integration (commit 25047b1b2fdb45310b66606e6094b8e66ee4972a). The original HTML/CSS/JS composition is retained rather than replacing the product panel with a screenshot overlay. Current release metadata and signed download routing remain driven by `release.json` and `assets/release.js`. The current continuous-notebook section is added within the restored R2 visual system. The separate help, release-notes, privacy and credits pages remain intact.
