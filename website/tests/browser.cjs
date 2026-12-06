@@ -89,13 +89,33 @@ async function assertRelease(page, expected) {
       assert(await page.$eval('.main-nav a[href="#notebook"]', el => el.textContent.includes('记事本')));
       await assertRelease(page, manifest);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const heroSpaces = await page.evaluate(() => document.querySelectorAll('.space-row').length);
-      assert.equal(heroSpaces, 4, 'Hero must restore the four original R2 workspace previews');
-      const previewImages = await page.evaluate(() => [...document.querySelectorAll('.space-row img')].map(img => ({src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0})));
-      assert.equal(previewImages.length, 4);
-      assert(await page.$eval('.hero-machine', el => el.getBoundingClientRect().width <= 541 || innerWidth < 981), 'Desktop hero product panel must retain the compact R2 width');
-      assert(await page.$eval('.space-row img', img => img.naturalWidth >= 175 && img.naturalHeight >= 97), 'Workspace preview must not be upscaled from a tiny placeholder');
-      assert(previewImages.every(image => image.loaded && image.src.startsWith('assets/spaces/space-')), 'All original R2 workspace preview images must load');
+      const heroSpaces = await page.evaluate(() => [...document.querySelectorAll('.space-row')].map(row => ({
+        src: row.querySelector('.space-visual img')?.getAttribute('src'),
+        loaded: Boolean(row.querySelector('.space-visual img')?.complete && row.querySelector('.space-visual img')?.naturalWidth > 0),
+        selected: row.classList.contains('is-selected'),
+        pressed: row.getAttribute('aria-pressed')
+      })));
+      assert.equal(heroSpaces.length, 4, 'The approved R2 hero must retain all four real workspace preview assets');
+      assert.deepEqual(heroSpaces.map(row => row.src), [
+        'assets/spaces/space-study.webp',
+        'assets/spaces/space-writing.webp',
+        'assets/spaces/space-design.webp',
+        'assets/spaces/space-build.webp'
+      ]);
+      assert(heroSpaces.every(row => row.loaded), 'Every R2 workspace preview asset must load successfully');
+      assert.equal(heroSpaces.filter(row => row.selected).length, 1, 'Exactly one original R2 workspace must be selected');
+      assert.equal(await page.$eval('.hero-machine .mac-surface', el => getComputedStyle(el).display !== 'none'), true,
+        'The original live HTML/CSS hero composition must be rendered; no screenshot overlay substitution');
+      assert.equal(await page.$('.hero-panel-image'), null, 'Do not replace the original R2 hero with a flattened screenshot');
+      assert(await page.evaluate(() => Boolean(document.querySelector('#capture').compareDocumentPosition(document.querySelector('#notebook')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'Notebook section must follow the capture section in document order');
+      assert.equal(await page.$eval('.notebook-caption', el => getComputedStyle(el).position), 'static', 'Notebook caption must stay in normal document flow');
+      await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
+      report.screenshots.push(viewport.name + '-hero.png');
+      await page.click('#try-space');
+      assert.equal(await page.$eval('.space-row[data-space="1"]', el => el.classList.contains('is-selected')), true,
+        'The original R2 workspace switching interaction must remain functional');
+      await page.click('.space-row[data-space="0"]');
+      assert.equal(await page.$eval('.space-row[data-space="0"]', el => el.classList.contains('is-selected')), true);
       const localAnchors = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(link => link.getAttribute('href')).filter(href => href.length > 1));
       assert(await page.evaluate(anchors => anchors.every(id => document.getElementById(id.slice(1))), localAnchors), 'All in-page navigation targets must exist');
       const heroImageRequests = [];
@@ -103,17 +123,15 @@ async function assertRelease(page, expected) {
       assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
       assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
       const heroCaption = await page.$eval('.hero-media-bottom span', node => node.textContent);
-      assert.match(heroCaption, /示意/);
-      assert.match(heroCaption, /尚未开放/, 'The preserved Spaces/voice demo must not imply released capabilities');
+      assert.match(heroCaption, /用手势感受切换/);
+      assert.match(await page.$eval('#spaces', el => el.innerText), /Spaces 模块正在开发中/, 'The full Spaces section must state that the module is still in development');
       assert.equal(await page.$eval('.hero-media-bottom a', node => node.getAttribute('href')), '#spaces');
-      await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
-      report.screenshots.push(viewport.name + '-hero.png');
       await page.$eval('#music', el => el.scrollIntoView());
       await page.$eval('#music-scene', img => img.decode());
       await (await page.$('#music')).screenshot({ path: path.join(out, viewport.name + '-music.png') });
       report.screenshots.push(viewport.name + '-music.png');
-      await page.click('[data-music-view="reading"]');
-      assert.equal(await page.$eval('[data-music-view="reading"]', el => el.getAttribute('aria-pressed')), 'true');
+      await page.$eval('[data-music-view="reading"]', el => el.click());
+      await page.waitForFunction(() => document.querySelector('[data-music-view="reading"]')?.getAttribute('aria-pressed') === 'true');
       assert((await page.$eval('#music-scene', el => el.getAttribute('src'))).endsWith('desktop-reading.webp'));
       await page.$eval('#music-scene', img => img.decode());
       await (await page.$('.music-showcase')).screenshot({ path: path.join(out, viewport.name + '-reading.png') });
