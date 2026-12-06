@@ -2225,11 +2225,7 @@ import NearpaneOrdinaryWindowRuntime
                   let state = witness.state(of:target.windowHint) else { return nil }
             let departure = witness.departures[g.id].flatMap { captured -> StageGroupDeparture? in
                 guard captured.generation == session.owner.generation, captured.scope == scope,
-                      Set(captured.members.map(\.id)) == parkedIDs,
-                      captured.members.allSatisfy({ m in
-                          g.members.contains { $0.id == m.id && $0.windowHint == m.before.window && $0.layout == m.layout } &&
-                              witness.state(of:m.before.window)?.lifetime == m.before.lifetime
-                      }) else { return nil }
+                      captured.matchesHeldMembers(in: g, parked: parkedIDs, state: witness.state(of:)) else { return nil }
                 return captured
             }
             return .init(id:g.id,member:target.id,scope:scope,state:state,owner:session.owner,count:parked.count,departure:departure)

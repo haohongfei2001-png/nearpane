@@ -756,14 +756,15 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     func confirmGroupLifetimes(previous: StageWindowSample?, current: StageWindowSample, inventory: DesktopSnapshot,
-                               previousAppearances: [DesktopWindowKey: UUID], enrolled: [NativeSpaceWindow: UUID]) -> [DesktopWindowKey: UUID] {
+                               previousAppearances: [DesktopWindowKey: UUID], enrolled: [NativeSpaceWindow: UUID],
+                               restoredOriginals: [NativeSpaceWindow: StageWindowState] = [:]) -> [DesktopWindowKey: UUID] {
         let originalCoverage = inventory.revision == nativeRequestRevision &&
             inventory.native?.confirmsBoundWindows(Set(enrolled.keys)) == true
         guard inventory.sessionID == session, (inventory.revision == revision || originalCoverage),
               sessionAvailable() else { return [:] }
         if let previous {
             stageLifetimes.confirm(first: previous, second: current, previousAppearances: previousAppearances,
-                                   appearances: lifetimes, enrolled: enrolled)
+                                   appearances: lifetimes, enrolled: enrolled, restoredOriginals: restoredOriginals)
         }
         return lifetimes.filter { key, _ in enrolled[.init(pid: key.pid, birth: key.birth, number: key.number)] != nil }
     }

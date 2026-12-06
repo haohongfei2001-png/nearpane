@@ -56,6 +56,7 @@ import Testing
     var activeChannel = false, channelEnded = false
     var continuationEnabled = false
     var continuationToken: UUID?, continuationSequence: UInt64?
+    var consumedContinuationReads = [(sequence: UInt64, windows: [NativeSpaceWindow: StageWindowState])]()
     var primitiveObservations = [(StageWindowAction, Bool, UInt64)]()
     var focusPreflightObservations = [StageWindowPhysicalObservation]()
     var focusTerminalObservations = [StageWindowPhysicalObservation]()
@@ -267,6 +268,10 @@ import Testing
     }
     func permits(_ owner: StageEngineOwner, restoring: Bool) -> Bool { restoring ? recovery : health }
     func read(_ scope: StageGroupScope, owner: StageEngineOwner) async throws -> StageWindowSample {
+        if continuationToken != nil { consumedContinuationReads.append((sequence + 1, windows)) }
+        // The production witness takes the completed originals locally, then
+        // revokes the primitive continuation before any full read can suspend.
+        continuationToken = nil; continuationSequence = nil
         beforeRead?()
         try await duringRead?()
         if nextReadFails { nextReadFails = false; throw StageSwitchError.incomplete }
@@ -1503,6 +1508,8 @@ import Testing
             #expect(fixture.focusTerminalObservations.first?.focus == groups[1].members[0].windowHint)
             #expect(Set(reads.map(\.2)) == [preparedSequence])
             #expect(wholeReadsAfterWrites == [preparedSequence + 1])
+            #expect(fixture.consumedContinuationReads.map(\.sequence) == [preparedSequence + 1])
+            #expect(fixture.consumedContinuationReads.last?.windows == fixture.windows)
             #expect(fixture.sequence == preparedSequence + 1 && finalHealthReads == 1)
             #expect(fixture.healthCalls == startingHealth + 2)
         } else {

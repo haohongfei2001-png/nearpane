@@ -78,6 +78,47 @@ import Testing
         #expect(departure(lifetime:UUID()) == nil && departure(closing:snapshot(2,session:UUID())) == nil)
     }
 
+    @Test func heldPicturesKeepActualGeometryAcrossRestorePlanChanges() throws {
+        let picture = try #require(departure())
+        var current = StageGroupDirectory.Group(id: picture.group, members: picture.members.map {
+            .init(id: $0.id, windowHint: $0.before.window, layout: $0.layout)
+        }, nativeSpace: scope.nativeSpace)
+        let parked = Set(picture.members.map(\.id))
+        var states = Dictionary(uniqueKeysWithValues: picture.members.map { member in
+            var state = member.before
+            state.visibility = .stageSpace; state.hiddenSpaceID = 99
+            return (state.window, state)
+        })
+        @MainActor func keepsPicture() -> Bool {
+            picture.matchesHeldMembers(in: current, parked: parked) { states[$0] }
+        }
+        #expect(keepsPicture())
+        // Dock miniaturization can rebase every saved plan while these hidden
+        // originals retain exactly the same geometry and historical pixels.
+        for height in [679.0, 680.0, 679.0] {
+            for index in current.members.indices {
+                let member = picture.members[index]
+                current.members[index].layout = try #require(StageGroupWindow.relativeFrame(member.before.frame,
+                    in: .init(width: area.width, height: height)))
+                #expect(current.members[index].layout != member.layout)
+            }
+            #expect(keepsPicture())
+        }
+        // Even an intentional future restore layout does not rewrite the last
+        // actual image or its member hit map. Activation reads the current plan.
+        current.members[0].layout?.x += 0.25
+        #expect(keepsPicture())
+        let original = try #require(states[back])
+        states[back]?.frame.x += 0.001
+        #expect(!keepsPicture())
+        states[back] = .init(window: back, lifetime: UUID(), frame: original.frame,
+                            visibility: .stageSpace, hiddenSpaceID: 99)
+        #expect(!keepsPicture())
+        states[back] = original
+        current.members.removeAll { $0.id == backMember }
+        #expect(!keepsPicture())
+    }
+
     @Test(arguments: ["stable", "relativeOrder", "optionalRoleFlags", "reordered", "frame", "birth", "lifetime", "home", "onscreen", "session", "appearance"])
     func oneCompletePhysicalWitnessKeepsItsRealPresentationBracket(_ change: String) throws {
         let roster = StageGroupDirectory.Group(id: groupID, members: [

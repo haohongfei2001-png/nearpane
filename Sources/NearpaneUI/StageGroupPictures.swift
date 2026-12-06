@@ -62,6 +62,20 @@ struct StageGroupDeparture: Equatable {
         .init(departure:id,group:group,generation:generation,member:member.id,originalLifetime:member.before.lifetime)
     }
 
+    /// These are historical pixels, not a preview of the next restore plan.
+    /// The caller already verified each hidden claim; only the same originals
+    /// and their actual captured geometry may keep this picture and its hit map.
+    @MainActor func matchesHeldMembers(in current: StageGroupDirectory.Group, parked: Set<UUID>,
+                                      state: @MainActor (NativeSpaceWindow) -> StageWindowState?) -> Bool {
+        guard current.id == group, Set(members.map(\.id)) == parked else { return false }
+        return members.allSatisfy { member in
+            guard current.members.contains(where: { $0.id == member.id && $0.windowHint == member.before.window }),
+                  let observed = state(member.before.window) else { return false }
+            return observed.window == member.before.window && observed.lifetime == member.before.lifetime &&
+                observed.frame == member.before.frame
+        }
+    }
+
     struct Selection: Equatable {
         let departure: UUID, member: Stamp?
     }

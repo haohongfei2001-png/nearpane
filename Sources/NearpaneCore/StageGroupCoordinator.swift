@@ -1429,7 +1429,10 @@ public enum StageSwitchError: LocalizedError, Equatable {
             guard continuationNeedsSettlement else { endContinuation(); return nil }
             guard let value = continuation else { throw StageSwitchError.recoveryRequired }
             let expected = value.windows, focus = value.focus
-            endContinuation()
+            // The witness consumes the completed originals at read entry and
+            // revokes their write continuation before reading again. Keep those
+            // real receipts available to reconcile a restored sidebar appearance.
+            defer { endContinuation() }
             let observed = try await read(within: metadata)
             guard observed.windows == expected, observed.foreignFocusScope == nil,
                   observed.focus == focus || (unfinishedFocusAfterInput && observed.focus == preferred.windowHint) else {

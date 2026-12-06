@@ -2295,6 +2295,15 @@ import NearpaneOrdinaryWindowRuntime
                       transition: MinimizationReadProof? = nil,
                       current: (@MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
         guard current?() != false else { throw StageSwitchError.interrupted }
+        let completedSelection: SelectionContinuation?
+        if candidate == nil, measured == nil, transition == nil, heldPreparationCurrent == nil,
+           coordinatedOpening == nil, let value = selectionContinuation, value.owner == owner,
+           value.pending == nil, !value.written,
+           continuationIsCurrent(value, settling: false, readEnvironment: false) {
+            completedSelection = value
+        } else { completedSelection = nil }
+        // No primitive can reuse this continuation while the full read is in
+        // flight. Its completed original-window receipts are local to this read.
         selectionContinuation = nil; departureObservation = nil
         // An attempt consumes the offer even if acquiring its read scope fails.
         let preparedDirectory = initialDirectory
@@ -2325,6 +2334,7 @@ import NearpaneOrdinaryWindowRuntime
                 return try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
                     within: metadata, heldPreparationCurrent: heldPreparationCurrent,
                     coordinatedOpening: coordinatedOpening, transition: transition, current: current,
+                    completedSelection: completedSelection,
                     initialDirectory: allowingBoundDirectory ? preparedDirectory : nil,
                     allowingBoundDirectory: allowingBoundDirectory, fallbackMS: fallbackMS)
             } invalidating: { discardDirectoryBoundary() }
@@ -2340,6 +2350,7 @@ import NearpaneOrdinaryWindowRuntime
                               coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)?,
                               transition: MinimizationReadProof?,
                               current: (@MainActor () -> Bool)?,
+                              completedSelection: SelectionContinuation?,
                               initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?,
                               allowingBoundDirectory: Bool, fallbackMS: Double) async throws -> StageWindowSample {
         guard current?() != false else { throw StageSwitchError.interrupted }
@@ -3045,8 +3056,21 @@ import NearpaneOrdinaryWindowRuntime
             transition.results.append((sample, last))
         } else if candidate == nil && measured == nil {
             let previousAppearances = lastAppearances
+            let restoredOriginals: [NativeSpaceWindow: StageWindowState]
+            if let value = completedSelection, value.owner == owner, self.owner == owner.backend,
+               releaseInput == nil, value.pending == nil, !value.written,
+               bindings == value.bindings, Set(leases.keys) == value.leases,
+               directoryWriteRevision == value.writeRevision,
+               lastSample?.sequence == value.baseline.sequence, lastStates == value.baseline.windows,
+               sample.scope == value.baseline.scope, sample.generation == value.baseline.generation,
+               sample.nativeID == value.baseline.nativeID, sample.workArea == value.baseline.workArea,
+               sample.windows == value.states, sample.focus == value.focus, sample.foreignFocusScope == nil,
+               feed.hasCurrentR4Selection, value.input == NativeSelectionPermit.inputCounters() {
+                restoredOriginals = value.states
+            } else { restoredOriginals = [:] }
             lastAppearances = feed.confirmGroupLifetimes(previous: lastSample, current: sample, inventory: last,
-                                                         previousAppearances: lastAppearances, enrolled: authorizedLifetimes)
+                previousAppearances: lastAppearances, enrolled: authorizedLifetimes,
+                restoredOriginals: restoredOriginals)
             if let plan = pendingDeparture, let previous = lastSample, previous.sequence > plan.after,
                let opening = lastSnapshot, let gallery = feed.stageGallery {
                 pendingDeparture = nil
