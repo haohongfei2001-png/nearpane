@@ -250,8 +250,13 @@ def pressure_scroll(action, first, edge):
 def pressure_projections(run, edge, read, worker, nonce):
     """Tie the native cards to the signed Host's actual singleton group directory."""
     from r4_lifecycle_gate import check_readback
-    _, before = check_readback(read(run["homeBefore"]), nonce, worker, "home")
-    _, after = check_readback(read(run["homeAfter"]), nonce, worker, "home")
+    folder = Path(run["homeBefore"]).parent
+    baseline = read(str(folder/"before-delivery/engine-result.json"))
+    topology = baseline.get("originalManagedDesktopTopology")
+    require(Path(run["homeAfter"]).parent == folder and baseline.get("nonce") == nonce
+            and isinstance(topology, list) and topology, "pressure return lacks its original managed desktop baseline")
+    _, before = check_readback(read(run["homeBefore"]), nonce, worker, "home", managed_topology=topology)
+    _, after = check_readback(read(run["homeAfter"]), nonce, worker, "home", managed_topology=topology)
     require(len(before) == 3 and before == after, "original frames and membership changed during pressure")
     pids = {(p,b) for p,b,_ in before}
     require(len(pids) == 2, "original two fixture processes required")

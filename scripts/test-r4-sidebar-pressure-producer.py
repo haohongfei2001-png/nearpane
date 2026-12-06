@@ -46,7 +46,8 @@ class PressureArms(unittest.TestCase):
         original={(2,33,44),(2,33,45),(3,22,77)}
         all_docs=original|{(2,33,90+n) for n in range(5)}
         run={"stages":[],"homeBefore":"before","homeAfter":"after"}
-        payload={"before":{},"after":{}}
+        payload={"before":{},"after":{},"before-delivery/engine-result.json":dict(nonce=nonce,
+            originalManagedDesktopTopology=[dict(display="display",spaces=[dict(id=2,kind=0,current=1,uuid="home")])])}
         for i,n in enumerate((0,3,8,0)):
             docs=original if n==3 else all_docs if n==8 else set()
             start=2+i*10
@@ -73,9 +74,13 @@ class PressureArms(unittest.TestCase):
 
     def test_real_receiver_action_and_three_originals_remain_bound_at_every_quantity(self):
         run,payload,worker,nonce,original=self.packet()
-        with patch("r4_lifecycle_gate.check_readback",return_value=([2],{w:([1,2,3,4],2,True) for w in original})):
+        with patch("r4_lifecycle_gate.check_readback",return_value=([2],{w:([1,2,3,4],2,True) for w in original})) as readback:
             pressure_projections(run,"top",payload.__getitem__,worker,nonce)
-            for key,field,value in [("input3","originalGeneration",str(uuid4())),("input2","uptime",1),
+            self.assertEqual([call.kwargs["managed_topology"] for call in readback.call_args_list],
+                             [payload["before-delivery/engine-result.json"]["originalManagedDesktopTopology"]]*2)
+            for key,field,value in [("before-delivery/engine-result.json","nonce",str(uuid4())),
+                    ("before-delivery/engine-result.json","originalManagedDesktopTopology",[]),
+                    ("input3","originalGeneration",str(uuid4())),("input2","uptime",1),
                     ("input2","groups",payload["input1"]["groups"]),("2-A","signedFixtureMode","ordinary"),
                     ("2-B","nonce",str(uuid4())),("sample2","display",[0,0,150,110]),("sample2","additionalOrdinaryCount",1),("sample2","documents",[]),
                     ("scroll","window",201),("scroll","start",0),("scroll","hostPID",510),

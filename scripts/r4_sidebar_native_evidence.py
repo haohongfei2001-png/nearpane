@@ -82,6 +82,20 @@ def selection_input(hid, selected, *, controlled=None):
     require(w>0 and h>0 and action["center"]==[x+w/2,y+h/2], "different original card hit")
 
 
+def returned_windows(opening, closing, baseline, nonce, worker):
+    topology = baseline.get("originalManagedDesktopTopology")
+    require(baseline.get("nonce") == nonce and baseline.get("status") == "FOREIGN_BASELINE_OBSERVED"
+            and baseline.get("engineCreated") is False and baseline.get("cleanup") is True
+            and isinstance(topology, list) and topology, "original native ownership baseline unavailable")
+    expected = {member_identity(row): (tuple(row["frame"]), baseline["ordinaryHome"], True)
+                for row in baseline["enrolledWindows"]}
+    require(len(expected) == len(baseline["enrolledWindows"]) == 3, "original baseline enrollment changed")
+    _, first = check_readback(opening, nonce, worker, "home", managed_topology=topology)
+    _, last = check_readback(closing, nonce, worker, "home", managed_topology=topology)
+    require(first == last == expected, "original windows or managed desktops did not return")
+    return first
+
+
 def verify_native_ownership(packet, root, paths, package, verify_installed_worker):
     worker, nonce = packet["worker"], uuid(packet["nonce"])
     read = lambda name: indexed(root, paths, packet[name])
@@ -108,9 +122,10 @@ def verify_native_ownership(packet, root, paths, package, verify_installed_worke
             and (product["hostPID"], product["hostBirth"]) == (worker["hostPID"], worker["hostBirth"]),
             "original frozen Host session, release or cleanup unavailable")
     opening, closing = read("homeBefore"), read("homeAfter")
-    a, opening_windows = check_readback(opening, nonce, worker, "home")
-    b, closing_windows = check_readback(closing, nonce, worker, "home")
-    require(a == b and opening_windows == closing_windows and original == set(opening_windows), "original windows or desktops did not return")
+    baseline = indexed(root, paths, str(folder/"before-delivery/engine-result.json"))
+    opening_windows = returned_windows(opening, closing, baseline, nonce, worker)
+    require(original == set(opening_windows) and baseline["ordinaryHome"] == ready["home"] == grant["home"],
+            "original windows or desktop enrollment changed")
     record = verify_worker_archive(worker, paths, root, package, verify_installed_worker,
                                    nonce=nonce, phase="product", windows=opening_windows)
     selected, ledger, hid = read("selected"), read("activeWAL"), read("selectionHID")

@@ -236,7 +236,7 @@ def archive(session, folder, report, package, release, observer, product):
         names.update(cardIntent="native-card-intent.json",cardAction="native-card-action.json",cardOpening="native-card-opening.json",modeHID="native-mode-hid.json")
     packet.update({key:keep(folder/value) for key,value in names.items()})
     for name in ("sidebar-observer-enrollment.json","native-original-controls.json","physical-gesture-release.json","physical-gesture-stop.json",
-                 "native-opening-released-wal.json","gesture-home-and-worker-released-wal.json"):
+                 "native-opening-released-wal.json","gesture-home-and-worker-released-wal.json","before-delivery/engine-result.json"):
         keep(folder/name)
     for key in ("path","diagnostic"):
         keep(session/observer.worker[key])

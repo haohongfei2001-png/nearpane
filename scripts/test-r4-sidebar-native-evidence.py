@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 import tempfile
 
-from r4_sidebar_native_evidence import native_state, selected_group, selection_input
+from r4_sidebar_native_evidence import native_state, returned_windows, selected_group, selection_input
 sys.path.insert(0,str(Path(__file__).parent/"acceptance"/"independent-stage"))
 import signed_cohort
 from signed_sidebar_native import checked_observer, frozen_release
@@ -38,6 +38,36 @@ class NativeOwnership(unittest.TestCase):
                 native_state(dict(self.on,nativeThumbnail=dict(self.on["nativeThumbnail"],**change)),True,self.keys,panel)
         with self.assertRaises(ValueError):
             native_state(dict(self.off,cards=self.off["cards"][:2]),False,self.keys,panel)
+
+    def test_home_reads_keep_original_navigation_and_windows_without_global_inventory_equality(self):
+        topology = [dict(display="display",spaces=[dict(id=3,kind=0,current=1,uuid="home")])]
+        worker = dict(pid=80,birth=800)
+        rows = [dict(pid=m["pid"],birth=m["birth"],number=m["number"],frame=[0,31,400,300]) for m in self.members]
+        baseline = dict(nonce="session",status="FOREIGN_BASELINE_OBSERVED",engineCreated=False,cleanup=True,
+                        ordinaryHome=3,originalManagedDesktopTopology=topology,enrolledWindows=rows)
+        windows = [dict(r,verified=True,identityMatches=True,foreignProcess=True,geometryPreserved=True,
+                       expectedFrame=r["frame"],observedFrame=r["frame"],windowSpaceCount=1,spaceContainsWindow=True,
+                       windowSpace=3,expectedSpace=3,expectedOnScreen=True,onScreen=True) for r in rows]
+        observed = dict(worker,requested=True,verified=True,originalIdentityGone=True,
+                        readBytes=0,readErrno=3,observedBirth=0)
+        def read(start, inventory):
+            return dict(schema=1,nonce="session",mode="home",status="INDEPENDENT_READBACK_PASS",windowWrites=0,cleanup=True,
+                observations=[dict(uptime=start+i,verified=True,hostUnchanged=True,worker=observed,windows=windows,
+                    observedSpaceInventory=inventory,originalInventoryRestored=False,originalManagedTopologyRestored=True,
+                    managedBefore=topology,managedAfter=topology) for i in (0,.1)])
+        opening, closing = read(1,[3,90]),read(2,[3,91])
+        self.assertEqual(set(returned_windows(opening,closing,baseline,"session",worker)),self.keys)
+        self.assertFalse(closing["observations"][0]["originalInventoryRestored"])
+        for changed in (dict(baseline,nonce="other"),dict(baseline,originalManagedDesktopTopology=[]),
+                        dict(baseline,enrolledWindows=rows[:2]),dict(baseline,ordinaryHome=4)):
+            with self.subTest(),self.assertRaises(ValueError):
+                returned_windows(opening,closing,changed,"session",worker)
+        wrong = copy.deepcopy(closing)
+        for sample in wrong["observations"]:
+            for key in ("managedBefore","managedAfter"):
+                sample[key] = [dict(display="display",spaces=[dict(id=3,kind=0,current=0,uuid="home")])]
+        with self.assertRaises(ValueError):
+            returned_windows(opening,wrong,baseline,"session",worker)
 
     def test_selection_uses_the_original_journal_and_two_actual_held_members(self):
         owner = dict(backend="spaces",generation="original")
@@ -86,11 +116,14 @@ class NativeOwnership(unittest.TestCase):
                     checked_observer(tool,digest,expected=expected)
 
     def test_no_new_frozen_host_scenario_or_admission(self):
+        plan = dict(cohort=dict(home=3,pair=[dict(id=3),dict(id=4)]),
+                    opening=dict(display="display",protectedTopology=["original"]))
         fields = dict(schema=1,nonce="n",purpose="product",iterations=10,profile="p",output="o",
-                      fixtures=[],r4Controller="c",systemHelper="s")
-        signed_cohort.validate_scenario(dict(fields,productScenario="physicalGestures"),{},None,())
+                      fixtures=[],r4Controller="c",systemHelper="s",operatorRapid=dict(nonce="n",home=3,
+                          pair=plan["cohort"]["pair"],display="display",input=[],protectedTopology=["original"]))
+        signed_cohort.validate_scenario(dict(fields,productScenario="physicalGestures"),plan,None,())
         with self.assertRaises(ValueError):
-            signed_cohort.validate_scenario(dict(fields,productScenario="sidebarNativeOwnership"),{},None,())
+            signed_cohort.validate_scenario(dict(fields,productScenario="sidebarNativeOwnership"),plan,None,())
         self.assertEqual(signed_cohort.disposable_mode("physicalGestures"), signed_cohort.disposable_mode("sidebarNativeOwnership"))
 
     def test_observer_cannot_replace_the_frozen_release_source(self):
