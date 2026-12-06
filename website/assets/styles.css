@@ -27,3 +27,5 @@
 .notebook-paper > p { margin: 0 0 12px; color: #42444a; font-size: 14px; line-height: 1.95; }
 .notebook-caret { display: inline-block; width: 1px; height: 14px; margin-left: 3px; vertical-align: -2px; background: #a58d72; }
 @media (max-width: 760px) { .notebook-inner { grid-template-columns: 1fr; gap: 30px; } .notebook-paper { justify-self: stretch; max-width: none; } .notebook-copy h2 { font-size: clamp(42px, 11vw, 58px); } }
+
+.notebook-caption{position:static;margin:18px 0 0;color:#92939e;font-size:11px;line-height:1.8}
