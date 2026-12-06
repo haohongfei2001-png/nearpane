@@ -245,6 +245,18 @@ int32_t np_stage_occupants(int32_t c,uint64_t space,uint64_t *out,uint32_t cap) 
         return same(c)&&api.occupants&&space ? copyNumbers(copied(api.occupants(c,0,(__bridge CFArrayRef)@[@(space)],7,&set,&clear)),out,cap) : -1;
     } @catch(NSException *e) { return -1; } }
 }
+// Foreground proofs must not depend on delivery of AppKit activation snapshots.
+// Use the public process query for every opening/closing PID check. Its failure
+// stays unknown; a cached NSWorkspace value cannot substitute for it.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static pid_t foregroundPID(void) {
+    ProcessSerialNumber process={0};pid_t pid=0;
+    if(GetFrontProcess(&process)!=noErr || GetProcessPID(&process,&pid)!=noErr || pid<=1)return 0;
+    return pid;
+}
+#pragma clang diagnostic pop
+
 static uint64_t birth(int32_t pid) {
     struct proc_bsdinfo info={0};
     return pid>1 && proc_pidinfo(pid,PROC_PIDTBSDINFO,0,&info,sizeof(info))==sizeof(info) &&
@@ -790,7 +802,7 @@ static void *minimizedFocusObservation(uint32_t n,int32_t pid,uint64_t started,N
         if(!n || pid<=1 || !started || birth(pid)!=started)return NULL;
         if(!readFocusObservation(&front,&generation,&window,&receiver,NULL,readError,YES,postUnhide)) {
             if(getenv("NP_SPACES_LAUNCH_TRACE")) {
-                pid_t current=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+                pid_t current=foregroundPID();
                 fprintf(stderr,"{\"event\":\"spacesMinimizedFocusUnavailable\",\"targetWindow\":%u,\"targetPID\":%d,\"targetBirth\":%llu,\"targetBirthAfter\":%llu,\"frontPIDAfter\":%d,\"frontBirthAfter\":%llu}\n",
                     n,pid,(unsigned long long)started,(unsigned long long)birth(pid),current,(unsigned long long)birth(current));
             }
@@ -806,7 +818,7 @@ static void *minimizedFocusObservation(uint32_t n,int32_t pid,uint64_t started,N
             // positively verified system Finder desktop.
             valid=front!=pid;
         }
-        valid=valid && NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==front &&
+        valid=valid && foregroundPID()==front &&
             birth(front)==generation && birth(pid)==started;
         if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
             "{\"event\":\"spacesMinimizedFocus\",\"targetWindow\":%u,\"targetPID\":%d,\"targetBirth\":%llu,\"frontPID\":%d,\"frontBirth\":%llu,\"focusWindow\":%u,\"hasReceiver\":%s,\"accepted\":%s}\n",
@@ -913,7 +925,7 @@ int32_t np_stage_return_sibling_focus(void *focus,void *target,void *sibling,con
         if(!matchesSiblingSurface(s,sibling,YES))return rejectSiblingRaise(s,"visible-receiver",kAXErrorSuccess);
         if(np_stage_sibling_focus(focus,target,sibling,s)!=2)return rejectSiblingRaise(s,"original-focus",kAXErrorSuccess);
         if(!allowed(authority) || !siblingInputUnchanged(s) ||
-           NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=s->pid || birth(s->pid)!=s->birth)
+           foregroundPID()!=s->pid || birth(s->pid)!=s->birth)
             return rejectSiblingRaise(s,"original-authority",kAXErrorSuccess);
         AXError result=AXUIElementPerformAction((AXUIElementRef)sibling,kAXRaiseAction);
         if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,

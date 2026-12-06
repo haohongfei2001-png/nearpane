@@ -144,20 +144,20 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
            np_stage_check_bound_minimized((void *)original,r->window,r->pid,r->birth,0)!=1||
            np_stage_is_minimized((void *)original)!=1||!ownerReturnAtHome(token))return 0;
         NSArray *receiver=token->returnFocus;
-        pid_t front=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+        pid_t front=foregroundPID();
         if(receiver){
             if(receiver.count!=4)return 0;
             if(front!=[receiver[0] intValue]){
                 uint64_t generation=birth(front);
                 if(generation&&originalOwnerProcess(front,generation)==1&&
-                   NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==front)token->otherReceiverObserved=YES;
+                   foregroundPID()==front)token->otherReceiverObserved=YES;
                 return 0;
             }
             if(originalOwnerProcess(front,[receiver[1] unsignedLongLongValue])!=1)return 0;
         }
         np_stage_input_counts(counts);
         if(memcmp(counts,expectedHID,sizeof(counts))||originalOwnerProcess(r->pid,r->birth)!=1||
-           (receiver&&NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=front))return 0;
+           (receiver&&foregroundPID()!=front))return 0;
         if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
             "{\"event\":\"spacesOwnerVisibilityPending\",\"ticket\":%llu,\"appKitHidden\":%s,\"axHidden\":%d,\"axError\":%d,\"afterUnhide\":%s,\"uptime\":%.9f}\n",
             (unsigned long long)token->ticket,token->application.hidden?"true":"false",axHidden,hiddenRead,
@@ -192,7 +192,7 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
     if(preparing||(waitingForHide&&!externallyReturned&&!pendingHide)){
         uint32_t input[5];np_stage_input_counts(input);
         if(memcmp(input,expectedHID,sizeof(input))||
-           NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=r->pid)return 0;
+           foregroundPID()!=r->pid)return 0;
         raw=NULL;AXError focus=AXUIElementCopyAttributeValue(app,kAXFocusedWindowAttribute,&raw);
         CFArrayRef names=NULL;
         BOOL noFocus=focus==kAXErrorNoValue&&!raw&&
@@ -206,7 +206,7 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
         if(active)CFRelease(active);
         np_stage_input_counts(input);
         if(!noFocus||!originalFront||memcmp(input,expectedHID,sizeof(input))||
-           NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=r->pid)return 0;
+           foregroundPID()!=r->pid)return 0;
     }
     if(pendingHide&&waitingForHide){
         uint32_t input[5];np_stage_input_counts(input);
@@ -214,17 +214,18 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
     }
     NSArray *receiver=token->returnFocus;
     BOOL finderFrontmostGap=NO,waitingForReceiver=NO;
+    pid_t currentFront=0;
     if(hidden||token->unhideAttempted){
         // The external receiver was chosen by macOS. It is sampled, never
         // activated or sent input. Keep the original CFEqual receiver across reads.
         uint32_t counts[5];np_stage_input_counts(counts);
         if(memcmp(counts,expectedHID,sizeof(counts)))return 0;
-        pid_t currentFront=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+        currentFront=foregroundPID();
         if(currentFront<=1)return 0;
         if(receiver&&currentFront!=[receiver[0] intValue]){
             uint64_t generation=birth(currentFront);
             if(generation&&originalOwnerProcess(currentFront,generation)==1&&
-               NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==currentFront)token->otherReceiverObserved=YES;
+               foregroundPID()==currentFront)token->otherReceiverObserved=YES;
             return 0;
         }
         if(currentFront==r->pid){
@@ -259,7 +260,7 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
             // Keep the original short circuit; diagnostics never repeat a skipped read.
             pid_t closingFront=-1;int receiverState=-2;
             if(!sameInput||
-               (closingFront=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier)!=currentFront||
+               (closingFront=foregroundPID())!=currentFront||
                (receiverState=originalOwnerProcess(currentFront,[receiver[1] unsignedLongLongValue]))!=1){
                 if(token->unhideAttempted&&getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
                     "{\"event\":\"spacesOwnerReturnRejected\",\"reason\":\"%s\",\"ticket\":%llu,\"expectedFront\":%d,\"observedFront\":%d,\"receiverBirth\":%llu,\"receiverState\":%d,\"expectedHID\":[%u,%u,%u,%u,%u],\"observedHID\":[%u,%u,%u,%u,%u]}\n",
@@ -298,8 +299,9 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
         uint32_t counts[5];np_stage_input_counts(counts);
         if(memcmp(counts,expectedHID,sizeof(counts)))return 0;
         if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
-            "{\"event\":\"spacesOwnerHidePending\",\"ticket\":%llu,\"axHidden\":%s,\"waitingForReceiver\":%s,\"uptime\":%.9f}\n",
-            (unsigned long long)token->ticket,hidden?"true":"false",waitingForReceiver?"true":"false",NSProcessInfo.processInfo.systemUptime);
+            "{\"event\":\"spacesOwnerHidePending\",\"ticket\":%llu,\"axHidden\":%s,\"waitingForReceiver\":%s,\"directFrontPID\":%d,\"workspaceFrontPID\":%d,\"uptime\":%.9f}\n",
+            (unsigned long long)token->ticket,hidden?"true":"false",waitingForReceiver?"true":"false",currentFront,
+            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier,NSProcessInfo.processInfo.systemUptime);
         return 8;
     }
     if(finderFrontmostGap)return 7; // Incomplete observation, never a visibility or focus confirmation.

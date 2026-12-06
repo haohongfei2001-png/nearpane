@@ -163,6 +163,6 @@ int32_t np_spaces_enrolled_minimized_owner(uint32_t n,int32_t pid,uint64_t gener
            np_stage_membership(scope->connection,n,ids,16)!=1||ids[0]!=home||np_stage_is_minimized((__bridge void *)source)!=1||
            np_stage_original_ax_frame((__bridge void *)source,axFrame)!=1)return 0;
         for(int j=0;j<4;j++)if(!isfinite(axFrame[j])||!isfinite(row.rect[j])||fabs(axFrame[j]-wanted[j])>1||fabs(row.rect[j]-wanted[j])>1)return 0;
-        return birth(pid)==generation&&NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==pid;
+        return birth(pid)==generation&&foregroundPID()==pid;
     }
 }

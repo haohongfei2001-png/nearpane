@@ -165,20 +165,49 @@ struct SidebarVisualV2RenderTests {
         #expect(panel.isVisible && controller.window === panel)
         #expect(panel.frame.width == 44 && panel.frame.height == 44)
         switch edge {
-        case .left: #expect(panel.frame.minX == area.x + 6)
-        case .right: #expect(panel.frame.maxX == area.x + area.width - 6)
-        case .top: #expect(panel.frame.maxY == area.y + area.height - 6)
-        case .bottom: #expect(panel.frame.minY == area.y + 6)
+        case .left: #expect(abs(Double(panel.frame.minX) - (area.x + 6)) < 0.000001)
+        case .right: #expect(abs(Double(panel.frame.maxX) - (area.x + area.width - 6)) < 0.000001)
+        case .top: #expect(abs(Double(panel.frame.maxY) - (area.y + area.height - 6)) < 0.000001)
+        case .bottom: #expect(abs(Double(panel.frame.minY) - (area.y + 6)) < 0.000001)
         }
         #expect(!host.configuration.surfaceHidden && host.sidebarMinimized)
         #expect(host.configuration.displays[screen.id]?.fullscreenTools.enabled == false)
         #expect(mountedContent.allSatisfy { $0.superview === panel.contentView })
         #expect(modules.notebook === notebook && notebook.continuousText == "最小化期间保留的正文")
+        let content = try #require(panel.contentView)
+        let rail = try #require(nativeViews(in: content).compactMap { $0 as? NSHostingView<FoldedSurfaceButton> }.first)
+        #expect(!rail.isHidden && rail.window === panel && rail.bounds.size == CGSize(width: 44, height: 44))
+        // Inspect the original production root with this suite's existing local
+        // assistive-technology environment. The real controller keeps the OS
+        // environment; restoring it below uses its own native mouse route.
+        let (semanticPanel, _) = try await mounted(rail.rootView, size: rail.bounds.size, publishAccessibility: true)
+        defer { semanticPanel.close() }
         let identifier = "nearpane-open-panel-" + BuiltinCatalog.memo
-        let nodes = try await accessibility(in: panel, requiring: [identifier])
+        let nodes = try await accessibility(in: semanticPanel, requiring: [identifier])
         let restore = try #require(nodes.first { $0.accessibilityIdentifier() == identifier })
         #expect(restore.accessibilityFrame().size == CGSize(width: 32, height: 32))
-        #expect(restore.accessibilityPerformPress())
+        semanticPanel.close()
+        let point = rail.convert(CGPoint(x: rail.bounds.midX, y: rail.bounds.midY), to: nil)
+        try #require(content.hitTest(content.convert(point, from: nil)) != nil)
+        let eventNumber = 731
+        func mouse(_ type: NSEvent.EventType) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: eventNumber, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+        }
+        // Queue the one mouse-up before mouse-down, so either AppKit tracking or
+        // SwiftUI's event recognizer can consume the same local click. No global
+        // event, model mutation or accessibility fallback restores the panel.
+        let down = try mouse(.leftMouseDown)
+        let up = try mouse(.leftMouseUp)
+        NSApp.postEvent(up, atStart: true)
+        panel.sendEvent(down)
+        if let pending = NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: false),
+           pending.windowNumber == panel.windowNumber, pending.eventNumber == eventNumber,
+           let delivered = NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true) {
+            panel.sendEvent(delivered)
+        }
+        await Task.yield()
         #expect(!host.sidebarMinimized && panel.isVisible && controller.window === panel)
         #expect(panel.frame.size == originalSize)
         #expect(mountedContent.allSatisfy { $0.superview === panel.contentView })

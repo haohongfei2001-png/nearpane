@@ -122,6 +122,12 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             get { super.scrollerStyle }
             set { super.scrollerStyle = .overlay }
         }
+        override var hasVerticalScroller: Bool {
+            get { super.hasVerticalScroller }
+            // Collection layout can reconfigure its enclosing scroll view after
+            // an update. Indicator visibility belongs to this native viewport.
+            set { super.hasVerticalScroller = false }
+        }
         override func scrollWheel(with event: NSEvent) {
             guard !captureActive else { return } // Keep the live cancel cell reachable.
             deliveringWheel = true
@@ -308,7 +314,6 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             value = next
             scroll.coordinator = self
             scroll.captureActive = next.captureActive
-            scroll.hasVerticalScroller = false
             builder = { slot, size in AnyView(next.content(slot, size)
                 .environment(\.accessibilityEnabled, next.accessibilityEnabled)
                 .environment(\.colorScheme, next.colorScheme).id(slot)) }

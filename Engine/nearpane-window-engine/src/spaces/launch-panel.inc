@@ -208,7 +208,7 @@ static BOOL retainedFrontmostGap(NPSpacesLaunchToken *t, AXUIElementRef app, pid
     }
     BOOL sameOwner=t && t->prepared && t->opened && !t->closed && t->foreground==owner &&
         t->foregroundBirth==generation && t->originalFocus>0 && t->originalReceiver &&
-        NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==owner && birth(owner)==generation;
+        foregroundPID()==owner && birth(owner)==generation;
     BOOL sameReceiver=NO, visible=NO;
     if (sameOwner && originalError==kAXErrorCannotComplete && (system=AXUIElementCreateSystemWide()) &&
         AXUIElementSetMessagingTimeout(system,.04f)==kAXErrorSuccess) {
@@ -244,7 +244,7 @@ static BOOL retainedFrontmostGap(NPSpacesLaunchToken *t, AXUIElementRef app, pid
             }
         }
     }
-    BOOL finalOwner=sameOwner && NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==owner &&
+    BOOL finalOwner=sameOwner && foregroundPID()==owner &&
         birth(owner)==generation && focusSession();
     if(getenv("NP_SPACES_LAUNCH_TRACE")) {
         fprintf(stderr,"{\"event\":\"spacesLaunchFrontmostGap\",\"axError\":%d,\"originalPID\":%d,\"originalBirth\":%llu,\"originalWindow\":%u,\"observedPID\":%d,\"observedBirth\":%llu,\"ownerAtStart\":%d,\"systemAppError\":%d,\"focusError\":%d,\"numberError\":%d,\"receiverPID\":%d,\"focusNumber\":%u,\"retainedReceiverMatched\":%d,\"visibleOrdinary\":%d,\"ownerAtEnd\":%d}\n",
@@ -262,9 +262,9 @@ static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,A
     AXUIElementRef retainedReceiver=NULL;
     BOOL unavailableRole=NO,retainedFinderFrontmostMissing=NO;
     if(!focusSession())return NO;
-    NSRunningApplication *front=NSWorkspace.sharedWorkspace.frontmostApplication;
-    pid_t owner=front.processIdentifier; uint64_t generation=birth(owner); CGWindowID n=0;
+    pid_t owner=foregroundPID();uint64_t generation=birth(owner);CGWindowID n=0;
     if (!generation) return focusFailure("process-birth",kAXErrorSuccess,NO);
+    NSRunningApplication *front=[NSRunningApplication runningApplicationWithProcessIdentifier:owner];
     if (owner==getpid()) {
         NSWindow *key=NSApp.keyWindow;
         if(key && (key.windowNumber<=0 || key.windowNumber>UINT32_MAX)) return focusFailure("own-key-number",kAXErrorSuccess,YES);
@@ -293,7 +293,7 @@ static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,A
                     error,rootPID,rootRead,NSProcessInfo.processInfo.systemUptime);
                 retainedFinderFrontmostMissing=prior.count==4 && [prior[2] unsignedIntValue]==0 &&
                     owner==[prior[0] intValue] && generation==[prior[1] unsignedLongLongValue] &&
-                    front.active && rootRead==kAXErrorSuccess && rootPID==owner;
+                    foregroundPID()==owner && rootRead==kAXErrorSuccess && rootPID==owner;
                 valid=retainedFinderFrontmostMissing;
             }
             if(!valid && !active && error==kAXErrorCannotComplete && expected && readError &&
@@ -346,7 +346,7 @@ static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,A
         if(focused)CFRelease(focused);if(active)CFRelease(active);if(app)CFRelease(app);
         if(!valid)return focusFailure(phase,error,axOwner==owner);
     }
-    if(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=owner || birth(owner)!=generation || !focusSession()) {
+    if(foregroundPID()!=owner || birth(owner)!=generation || !focusSession()) {
         if(retainedReceiver)CFRelease(retainedReceiver);return focusFailure("foreground-changed",kAXErrorSuccess,NO);
     }
     if(retainedFinderFrontmostMissing) {
