@@ -346,6 +346,7 @@ public struct EdgeSurfaceView: View {
                     }
                 }
             }
+            .scrollIndicators(.hidden)
             Spacer(minLength: 0)
         }
         .padding(settings.points(.modulePadding,in:width))
