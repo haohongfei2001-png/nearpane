@@ -485,8 +485,14 @@ struct TrayWarehouseTests {
         #expect(tray.visibleIDs.isEmpty && tray.browsingWarehouse && tray.rowCount == 2)
         #expect(abs(try native.relativeY(ids[4]) - before) <= 0.5)
         #expect(tray.slots.last == .camera)
-        try native.wheel(-3, touch: 2); native.sample(native.latestOffset)
-        try native.wheel(0, touch: 4); serviceNativeScroll(for: 0.3); native.update()
+        // Let AppKit reach the camera end. A direct clip write here can be
+        // overwritten by the native wheel animation that has not run yet.
+        try native.wheel(-Int32(ceil(native.latestOffset + 1)), touch: 1)
+        try native.wheel(0, touch: 4)
+        #expect(serviceNativeScroll(until: {
+            !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
+        }))
+        native.update()
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         #expect(native.visibleItems() == ["camera"])
         tray.stop(); await tray.finishStopping()

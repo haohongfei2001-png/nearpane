@@ -128,12 +128,7 @@ import Testing
     }
 
     @Test func taskBoardEditingAndModuleStopsKeepUsageIndependentFromNotebook() async throws {
-        let application = NSApplication.shared
-        // A SwiftPM test runner can start with prohibited activation. Give this
-        // real keyboard-focus test an activatable app, then restore its policy.
-        let activationPolicy = application.activationPolicy()
-        try #require(application.setActivationPolicy(.accessory))
-        defer { _ = application.setActivationPolicy(activationPolicy) }
+        _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-board-usage-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let modules = EmbeddedModules(support: root, testSession: root)
@@ -143,14 +138,17 @@ import Testing
         let taskFactory = try #require(modules.factories[BuiltinCatalog.tasks])
         let memoFactory = try #require(modules.factories[BuiltinCatalog.memo])
         let taskModule = taskFactory(), memoModule = memoFactory()
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 230),
-            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        // Use the production nonactivating panel: its text editor can become
+        // key without turning the command-line test runner into a foreground app.
+        let window = EdgePanel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 230),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.hidesOnDeactivate = false
+        window.becomesKeyOnlyIfNeeded = true
         window.isReleasedWhenClosed = false
         defer { window.close() }
         let hosting = NSHostingView(rootView: TaskBoardCard(notebook: notebook).frame(width: 260, height: 230))
         window.contentView = hosting
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        window.orderFront(nil)
 
         func editor(_ id: UUID, in view: NSView) -> NSTextView? {
             if let text = view as? NSTextView,
@@ -158,14 +156,14 @@ import Testing
             return view.subviews.lazy.compactMap { editor(id, in: $0) }.first
         }
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-        while (editor(task, in: hosting) == nil || editor(nextTask, in: hosting) == nil || !window.isKeyWindow) && ContinuousClock.now < deadline {
+        while (editor(task, in: hosting) == nil || editor(nextTask, in: hosting) == nil) && ContinuousClock.now < deadline {
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
             try await Task.sleep(for: .milliseconds(20))
         }
         let textView = try #require(editor(task, in: hosting))
         let nextEditor = try #require(editor(nextTask, in: hosting))
-        window.makeKeyAndOrderFront(nil)
+        window.makeKey()
         try #require(window.isKeyWindow)
         #expect(!notebook.isUsingTasksBoard && !notebook.isUsingBoard)
         window.makeFirstResponder(textView)
@@ -196,11 +194,13 @@ import Testing
         memoModule.stop()
         #expect(!notebook.isUsingBoard && notebook.isUsingTasksBoard)
 
-        let otherWindow = NSWindow(contentRect: NSRect(x: 300, y: 0, width: 160, height: 100),
-            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let otherWindow = EdgePanel(contentRect: NSRect(x: 300, y: 0, width: 160, height: 100),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        otherWindow.hidesOnDeactivate = false
         otherWindow.isReleasedWhenClosed = false
         defer { otherWindow.close() }
-        otherWindow.makeKeyAndOrderFront(nil)
+        otherWindow.orderFront(nil)
+        otherWindow.makeKey()
         try #require(otherWindow.isKeyWindow && !window.isKeyWindow)
         #expect(!notebook.isUsingTasksBoard)
         // AppKit may retain this editor as its inactive window's responder.
@@ -208,7 +208,8 @@ import Testing
         #expect(window.firstResponder === nextEditor)
         nextEditor.insertText("补记", replacementRange: NSRange(location: (nextEditor.string as NSString).length, length: 0))
         #expect(!notebook.isUsingTasksBoard)
-        window.makeKeyAndOrderFront(nil)
+        window.makeKey()
+        try #require(window.isKeyWindow && !otherWindow.isKeyWindow)
         #expect(!notebook.isUsingTasksBoard)
         #expect(window.makeFirstResponder(nextEditor))
         nextEditor.insertText("处理", replacementRange: NSRange(location: (nextEditor.string as NSString).length, length: 0))
