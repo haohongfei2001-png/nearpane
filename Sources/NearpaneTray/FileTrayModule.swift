@@ -20,6 +20,7 @@ public final class FileTrayModule: HostModule {
     public private(set) var active = false
     private(set) var imports = 0
     private(set) var issue: String?
+    public private(set) var preferencesIssue: String?
     public private(set) var fileDisplaySeconds: TimeInterval?
     public let savedFilesDirectory: URL
     public var visibleIDs: [UUID] { files.map(\.id) }
@@ -37,7 +38,7 @@ public final class FileTrayModule: HostModule {
         // former combined tray retain their original duration, including nil.
         if FileManager.default.fileExists(atPath: preferencesRoot.appendingPathComponent(TrayDisplayPreferences.filename).path) {
             do { fileDisplaySeconds = try TrayDisplayPreferences.load(in: preferencesRoot).fileSeconds }
-            catch { issue = "文件显示时间暂时无法读取，原设置已保留。" }
+            catch { preferencesIssue = "文件显示时间暂时无法读取，原设置已保留。" }
         }
     }
     public func start() throws {
@@ -63,8 +64,9 @@ public final class FileTrayModule: HostModule {
                 attributes: [.posixPermissions: 0o700])
             try preferences.save(in: parent)
             fileDisplaySeconds = seconds
-            Task { await refresh() }
-        } catch { issue = "文件显示时间未能保存，原设置已保留。" }
+            preferencesIssue = nil
+            if active { Task { await refresh() } }
+        } catch { preferencesIssue = "文件显示时间未能保存，原设置已保留。" }
     }
     func refresh() async {
         let token = generation

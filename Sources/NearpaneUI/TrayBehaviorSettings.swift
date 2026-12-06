@@ -1,0 +1,97 @@
+#if canImport(NearpaneTray)
+import AppKit
+import NearpaneTray
+import SwiftUI
+
+struct TrayBehaviorSettings: View {
+    let module: TrayModule
+    let openPermissions: () -> Void
+
+    var body: some View {
+        Form {
+            Section("截图") {
+                Picker("默认截图方式", selection: Binding(get: { module.defaultCapture }, set: module.setDefaultCapture)) {
+                    Text("窗口").tag(TrayCapture.window)
+                    Text("区域").tag(TrayCapture.region)
+                    Text("全屏").tag(TrayCapture.fullScreen)
+                }.accessibilityIdentifier("settings-tray-mode")
+                Picker("自动收起", selection: Binding(get: { module.screenshotDisplaySeconds }, set: module.setScreenshotDisplaySeconds)) {
+                    ForEach([30.0, 60, 120, 300, 600, 1800], id: \.self) { seconds in
+                        Text(seconds < 60 ? "30 秒后" : "\(Int(seconds / 60)) 分钟后").tag(Optional(seconds))
+                    }
+                    if let saved = module.screenshotDisplaySeconds, ![30.0, 60, 120, 300, 600, 1800].contains(saved) {
+                        Text("\(saved.formatted()) 秒后").tag(Optional(saved))
+                    }
+                    Text("从不").tag(Optional<Double>.none)
+                }.accessibilityIdentifier("settings-tray-duration")
+                if let issue = module.preferencesIssue {
+                    Text(issue).font(.caption).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("settings-tray-save-issue")
+                }
+            }
+            Section("收录系统截图") {
+                if module.collectionEnabled {
+                    LabeledContent("保存文件夹", value: "已连接")
+                    Button("停止收录") { module.stopCollecting() }
+                        .accessibilityIdentifier("settings-tray-stop-collection")
+                } else {
+                    Button("选择截图保存文件夹…", action: chooseFolder)
+                        .disabled(!module.active || !module.connected)
+                        .accessibilityIdentifier("settings-tray-collection-folder")
+                    if module.hasSavedCollection && module.active && module.connected {
+                        Button("重新连接文件夹") { Task { await module.recheckCollection() } }
+                        Button("取消文件夹选择") { module.stopCollecting() }
+                    }
+                    if !module.active {
+                        Text("启用截图板后可连接文件夹。").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if let issue = module.issue, issue != module.preferencesIssue {
+                    Text(issue).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if module.attachmentAccessNotice != nil {
+                Section {
+                    Button("查看浏览器权限…", action: openPermissions)
+                }
+            }
+        }.formStyle(.grouped).controlSize(.small)
+    }
+
+    private func chooseFolder() {
+        let picker = NSOpenPanel()
+        picker.canChooseDirectories = true
+        picker.canChooseFiles = false
+        picker.canCreateDirectories = false
+        picker.allowsMultipleSelection = false
+        picker.prompt = "选择"
+        picker.begin { response in
+            guard response == .OK, let url = picker.url else { return }
+            Task { await module.collect(from: url) }
+        }
+    }
+}
+
+struct FileBehaviorSettings: View {
+    let module: FileTrayModule
+    var body: some View {
+        Form {
+            Section("文件板") {
+                Picker("自动收起", selection: Binding(get: { module.fileDisplaySeconds }, set: module.setFileDisplaySeconds)) {
+                    ForEach([60.0, 300, 600, 1800], id: \.self) { seconds in
+                        Text("\(Int(seconds / 60)) 分钟后").tag(Optional(seconds))
+                    }
+                    if let saved = module.fileDisplaySeconds, ![60.0, 300, 600, 1800].contains(saved) {
+                        Text("\(saved.formatted()) 秒后").tag(Optional(saved))
+                    }
+                    Text("从不").tag(Optional<Double>.none)
+                }.accessibilityIdentifier("settings-file-duration")
+                if let issue = module.preferencesIssue {
+                    Text(issue).font(.caption).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("settings-file-save-issue")
+                }
+            }
+        }.formStyle(.grouped).controlSize(.small)
+    }
+}
+#endif

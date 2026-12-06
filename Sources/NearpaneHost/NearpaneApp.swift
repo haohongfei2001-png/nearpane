@@ -1461,8 +1461,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         app.setActivationPolicy(.regular)
         let desktopVisual = ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent
         if desktopVisual { try await SidebarDesktopAcceptance.prepareAssets(session) }
+        let settingsExperience = ProcessInfo.processInfo.environment["NEARPANE_SETTINGS_EXPERIENCE"] == session.directory.lastPathComponent
+        let settingsInstallation = settingsExperience ? OfficialModuleStore(
+            root: session.support.appendingPathComponent("Nearpane/Modules"), catalog: nil, hostBuild: PublicReleasePreset.build) : nil
         let embedded = EmbeddedModules(support: session.support.appendingPathComponent("Nearpane"),
-                                       testSession: session.directory, candidate: true)
+                                       testSession: session.directory, candidate: true, installation: settingsInstallation)
         modules = embedded
         connectManagementNavigation(embedded)
         let store = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
@@ -1482,7 +1485,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
         do {
-            if experienceV24 {
+            if settingsExperience {
+                try await SettingsExperienceAcceptance.run(session: session, host: host, modules: embedded,
+                    navigation: settingsNavigation, window: window, openMainWindow: { [self] in
+                        showSettings()
+                        return settings?.window
+                    })
+            } else if experienceV24 {
                 try await ExperienceV24Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
             } else if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
                 let menuOnly = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23_MENU_ONLY"] == session.directory.lastPathComponent
@@ -1593,18 +1602,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     #endif
 
     private var applicationServices: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                BundledDomainVersions()
-                if let updater { ApplicationUpdateSettings(updater: updater) }
-                #if canImport(RiftletCore) && canImport(SaytileKit)
-                if let feedback {
-                    Divider()
-                    ProductFeedbackSettings(controller: feedback)
-                }
-                #endif
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28).padding(.bottom, 28)
-        }
+        Form {
+            Section { BundledDomainVersions() }
+            if let updater { ApplicationUpdateSettings(updater: updater) }
+            #if canImport(RiftletCore) && canImport(SaytileKit)
+            if let feedback { Section { ProductFeedbackSettings(controller: feedback) } }
+            #endif
+        }.formStyle(.grouped).toggleStyle(.switch).controlSize(.small)
     }
 
     #if canImport(SaytileKit)
