@@ -64,6 +64,8 @@
 - **问题：** 8 个真实 AppKit 文档窗口同时可见时，生产预览管线只有 7 条活动 SCStream；第 8 个窗口反复请求但没有当前帧、没有可用存储帧，最终以 `no-live-stream` / `storedFramePresent` 拒绝。run 47670592006 中窗口 243 的 captureRequests=61、activeStreamCount=7、deliveredFrameCount=828，native-settings-readback 因真实截图就绪条件不满足而退出 3。
 - **要求：** 从共享窗口预览/SCStream 生命周期解决并发容量、启动失败、重试与公平调度；每个可见窗口必须有符合当前窗口身份和尺寸的有效预览，不能显示旧帧、空白或用缩小验收样本规避问题。必须记录并区分 SCStream 构建失败、startCapture 失败、无帧超时和目标身份变化。
 - **验证：** 保留 8 个真实窗口原生验收，检查所有窗口的实际帧、身份、尺寸、流生命周期和后续变化；不得仅降低 WindowFrameStream.limit 或减少窗口数来制造 PASS。
+- `ca1ba1c2`：原生失败诊断现在区分 SCStream 构建/输出安装失败、startCapture 失败及首帧超时，记录仅含固定原因和系统错误 domain/code，不记录用户内容。
+- `ba2146a2`：修复共享生命周期清理缺陷：即使 SCStream 尚未成功启动或在首帧前被取消，也始终执行 stopCapture/removeStreamOutput 清理。旧实现仅在 start 成功后 stop，可能让失败重试遗留 ScreenCaptureKit 原生资源并挤占后续窗口的流配额。此为根因修复候选，需 8 窗口原生验收证明，不提前标记完成。
 
 ## 4. 下一步开发队列
 
