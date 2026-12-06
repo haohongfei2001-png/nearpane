@@ -41,14 +41,18 @@ def main():
     stage = None
     failed = False
 
-    def control(target):
-        result = subprocess.run([str(helper), "stage", target], capture_output=True, text=True, timeout=30)
+    def control(target, phase):
+        environment = dict(os.environ, NEARPANE_STAGE_MANAGER_DIAGNOSTICS=str(output / ("system-settings-" + phase)))
+        result = subprocess.run([str(helper), "stage", target], capture_output=True, text=True, env=environment, timeout=45)
         if result.stderr:
             with (output / "system-settings.log").open("a") as log:
                 log.write(result.stderr)
         return json.loads(result.stdout.strip().splitlines()[-1])
 
     try:
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        compiled_revision = os.environ.get("NEARPANE_STAGE_MANAGER_COMPILED_REVISION") or revision
+        receipt.update(sourceCommit=revision, compiledSourceRevision=compiled_revision)
         if sys.platform != "darwin" or os.environ.get("GITHUB_ACTIONS") != "true":
             receipt["reason"] = "Requires the disposable macOS GitHub Actions desktop"
             return 0
@@ -57,13 +61,15 @@ def main():
         with (output / "build.log").open("wb") as log:
             subprocess.run(["xcrun", "swiftc", "-swift-version", "5", str(ROOT / "scripts/acceptance/stage-manager-control.swift"),
                             "-o", str(helper)], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=90)
-        setup = control("on")
+        setup = control("on", "setup")
         write(output / "setup.json", setup)
         original = setup.get("original")
         if setup.get("status") != "OK":
             if setup.get("status") == "NOT_RUN":
                 raise NotRun(setup.get("reason", "System Stage Manager is unavailable"))
             raise RuntimeError(setup.get("reason", "Stage Manager setup failed"))
+        if setup.get("current") is not True:
+            raise RuntimeError("System Settings did not read back Stage Manager as on; A/B observation was not run")
         targets = []
         for label in ("A", "B"):
             app = stage / ("Stage fixture " + label + ".app")
@@ -89,16 +95,15 @@ def main():
             target["label"] = label
             targets.append(target)
         write(output / "targets.json", targets)
-        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         environment = dict(os.environ, NEARPANE_STAGE_MANAGER_NATIVE="1", NEARPANE_STAGE_MANAGER_OUTPUT=str(output),
-                           NEARPANE_STAGE_MANAGER_SOURCE=revision)
+                           NEARPANE_STAGE_MANAGER_SOURCE=compiled_revision)
         with (output / "native-test.log").open("wb") as log:
             result = subprocess.run(["bash", "scripts/test.sh", "--skip-build", "--no-parallel",
                                      "--filter", "StageManagerCoexistenceTests"], cwd=ROOT, env=environment,
                                     stdout=log, stderr=subprocess.STDOUT, timeout=120)
         if result.returncode != 0 or not (output / "native-observations.json").exists():
             raise RuntimeError("The production-panel observation fixture failed; see native-test.log")
-        receipt.update(status="OBSERVED", sourceCommit=revision,
+        receipt.update(status="OBSERVED",
                        reason="Review native desktop images before choosing a production collection behavior")
     except NotRun as error:
         receipt.update(status="NOT_RUN", reason=str(error))
@@ -106,6 +111,15 @@ def main():
         receipt.update(status="FAIL", reason=str(error))
         failed = True
     finally:
+        # A helper timeout or malformed stdout must not lose the pre-AXPress state.
+        checkpoint = output / "system-settings-setup/state.json"
+        if original is None and checkpoint.exists():
+            try:
+                value = json.loads(checkpoint.read_text()).get("original")
+                if isinstance(value, bool):
+                    original = value
+            except (OSError, ValueError) as error:
+                receipt["restorationCheckpointError"] = str(error)
         for child, log in children:
             if child.poll() is None:
                 child.terminate()
@@ -117,7 +131,7 @@ def main():
             log.close()
         if helper is not None and original is not None:
             try:
-                restored = control("on" if original else "off")
+                restored = control("on" if original else "off", "restored")
                 write(output / "restored.json", restored)
                 receipt["restored"] = restored.get("status") == "OK" and restored.get("current") is original
                 if not receipt["restored"]:

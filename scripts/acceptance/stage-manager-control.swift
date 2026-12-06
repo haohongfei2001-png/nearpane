@@ -4,7 +4,10 @@ import AppKit
 import ApplicationServices
 
 typealias Facts = [String: Any]
+var diagnosticErrors: [String] = []
 func emit(_ value: Facts) {
+    var value = value
+    if !diagnosticErrors.isEmpty { value["diagnosticErrors"] = diagnosticErrors }
     let data = try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
     FileHandle.standardOutput.write(data + Data([10]))
 }
@@ -15,18 +18,116 @@ func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
 func pump(_ interval: TimeInterval) {
     RunLoop.current.run(until: Date().addingTimeInterval(interval))
 }
-func stageSwitch(_ application: NSRunningApplication) -> AXUIElement? {
-    let root = AXUIElementCreateApplication(application.processIdentifier)
-    AXUIElementSetMessagingTimeout(root, 0.3)
-    var queue = (attribute(root, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+func descendants(_ roots: [AXUIElement]) -> [AXUIElement] {
+    var queue = roots
     var seen = Set<AXUIElement>()
-    var matches: [AXUIElement] = []
+    var result: [AXUIElement] = []
     while let element = queue.popLast(), seen.count < 3000 {
         guard seen.insert(element).inserted else { continue }
-        if attribute(element, kAXIdentifierAttribute) as? String == "stage-manager-on" { matches.append(element) }
+        result.append(element)
         queue.append(contentsOf: attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [])
     }
+    return result
+}
+func settingsElements(_ application: NSRunningApplication) -> [AXUIElement] {
+    let root = AXUIElementCreateApplication(application.processIdentifier)
+    AXUIElementSetMessagingTimeout(root, 0.3)
+    return descendants(attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? [])
+}
+func stageSwitch(_ application: NSRunningApplication) -> AXUIElement? {
+    let matches = settingsElements(application).filter {
+        attribute($0, kAXIdentifierAttribute) as? String == "stage-manager-on"
+    }
     return matches.count == 1 ? matches[0] : nil
+}
+func nodeFacts(_ element: AXUIElement) -> Facts {
+    var facts: Facts = [:]
+    for (key, name) in [("role", kAXRoleAttribute), ("subrole", kAXSubroleAttribute),
+                        ("title", kAXTitleAttribute), ("identifier", kAXIdentifierAttribute),
+                        ("value", kAXValueAttribute), ("enabled", kAXEnabledAttribute), ("modal", kAXModalAttribute)] {
+        let value = attribute(element, name)
+        facts[key] = (value as? String).map { $0 as Any } ?? (value as? NSNumber).map { $0 as Any } ?? NSNull()
+    }
+    return facts
+}
+func observedText(_ elements: [AXUIElement]) -> [String] {
+    var seen = Set<String>()
+    return elements.flatMap { element in
+        [kAXTitleAttribute, kAXValueAttribute, kAXDescriptionAttribute].compactMap {
+            (attribute(element, $0) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }.filter { !$0.isEmpty && seen.insert($0).inserted }
+}
+func mentionsStageManager(_ text: [String]) -> Bool {
+    text.joined(separator: " ").replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        .range(of: "Stage Manager", options: .caseInsensitive) != nil
+}
+struct StageModal {
+    let elements: [AXUIElement]
+    let text: [String]
+    var facts: Facts { ["observedText": text, "elements": elements.map(nodeFacts)] }
+}
+func stageModals(_ elements: [AXUIElement]) -> [StageModal] {
+    var result: [StageModal] = []
+    for element in elements {
+        let role = attribute(element, kAXRoleAttribute) as? String
+        let subrole = attribute(element, kAXSubroleAttribute) as? String
+        guard role == kAXSheetRole || subrole == kAXDialogSubrole || subrole == kAXSystemDialogSubrole
+                || attribute(element, kAXModalAttribute) as? Bool == true else { continue }
+        let contents = descendants([element])
+        let text = observedText(contents)
+        guard mentionsStageManager(text) else { continue }
+        result.append(StageModal(elements: contents, text: text))
+    }
+    // A containing window may also report AXModal; keep the Stage sheet/dialog itself.
+    return result.filter { candidate in
+        !result.contains { other in
+            other.elements[0] != candidate.elements[0] && candidate.elements.contains(other.elements[0])
+        }
+    }
+}
+func saveJSON(_ name: String, _ facts: Facts) {
+    guard let path = ProcessInfo.processInfo.environment["NEARPANE_STAGE_MANAGER_DIAGNOSTICS"] else { return }
+    do {
+        let directory = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let data = try JSONSerialization.data(withJSONObject: facts, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: directory.appendingPathComponent(name), options: .atomic)
+    } catch { diagnosticErrors.append("\(name): \(error)") }
+}
+func diagnose(_ name: String, settings: NSRunningApplication?, details: Facts = [:]) {
+    let elements = settings.map(settingsElements) ?? []
+    let controls = elements.filter {
+        let identifier = attribute($0, kAXIdentifierAttribute) as? String ?? ""
+        return identifier.hasPrefix("stage-manager") || mentionsStageManager(observedText([$0]))
+    }
+    var facts: Facts = ["stageControls": controls.map(nodeFacts), "stageModals": stageModals(elements).map(\.facts),
+                        "details": details, "accessibilityTrusted": AXIsProcessTrusted()]
+    saveJSON(name + ".json", facts)
+    guard let settings, let path = ProcessInfo.processInfo.environment["NEARPANE_STAGE_MANAGER_DIAGNOSTICS"] else { return }
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [Facts] ?? []
+    var captures: [Facts] = []
+    for window in windows where (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == settings.processIdentifier {
+        guard let number = window[kCGWindowNumber as String] as? NSNumber,
+              let bounds = window[kCGWindowBounds as String] as? [String: Any],
+              let width = bounds["Width"] as? NSNumber, let height = bounds["Height"] as? NSNumber,
+              width.doubleValue > 20, height.doubleValue > 20 else { continue }
+        let filename = "\(name)-settings-\(number.uint32Value).png"
+        let capture = Process()
+        capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        capture.arguments = ["-x", "-l", number.stringValue, URL(fileURLWithPath: path).appendingPathComponent(filename).path]
+        capture.standardOutput = FileHandle.nullDevice
+        let errors = Pipe()
+        capture.standardError = errors
+        do {
+            try capture.run()
+            capture.waitUntilExit()
+            captures.append(["file": filename, "windowID": number, "bounds": bounds, "exitStatus": capture.terminationStatus,
+                             "stderr": String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""])
+        } catch { captures.append(["file": filename, "windowID": number, "error": String(describing: error)]) }
+    }
+    facts["screenshots"] = captures
+    saveJSON(name + ".json", facts)
 }
 
 let arguments = CommandLine.arguments
@@ -61,6 +162,7 @@ func controlStage() -> Int {
         return 1
     }
     guard AXIsProcessTrusted() else {
+        diagnose("unavailable", settings: nil, details: ["reason": "Accessibility permission is unavailable"])
         emit(["status": "NOT_RUN", "reason": "The cloud runner has no Accessibility permission for the System Settings control"])
         return 0
     }
@@ -68,6 +170,8 @@ func controlStage() -> Int {
     let originallyOpen = !NSRunningApplication.runningApplications(withBundleIdentifier: identifier).isEmpty
     let pane = URL(string: "x-apple.systempreferences:com.apple.Desktop-Settings.extension?stageManager")!
     guard NSWorkspace.shared.open(pane) else {
+        diagnose("unavailable", settings: NSRunningApplication.runningApplications(withBundleIdentifier: identifier).first,
+                 details: ["reason": "System Settings did not open its Desktop and Dock pane"])
         emit(["status": "NOT_RUN", "reason": "System Settings could not open its Desktop and Dock pane"])
         return 0
     }
@@ -88,10 +192,14 @@ func controlStage() -> Int {
         }
     }
     guard let control, let original = (attribute(control, kAXValueAttribute) as? NSNumber)?.boolValue else {
+        diagnose("unavailable", settings: settings, details: ["reason": "The stage-manager-on switch is unavailable"])
         emit(["status": "NOT_RUN", "reason": "The real stage-manager-on switch is unavailable in System Settings"])
         return 0
     }
     let target = arguments[2] == "read" ? original : arguments[2] == "on"
+    // Persist the original value before any AXPress, including if the caller later times out.
+    saveJSON("state.json", ["original": original, "requested": target, "settingsOriginallyOpen": originallyOpen])
+    diagnose("before", settings: settings, details: ["original": original, "requested": target])
     if original == target {
         emit(["status": "OK", "original": original, "current": original, "changed": false])
         return 0
@@ -103,21 +211,61 @@ func controlStage() -> Int {
     }
     let pressed = AXUIElementPerformAction(control, kAXPressAction as CFString)
     guard pressed == .success else {
+        diagnose("failed", settings: settings, details: ["switchPressError": pressed.rawValue])
         emit(["status": "FAIL", "original": original, "changed": false,
               "reason": "System Settings rejected AXPress", "axError": pressed.rawValue])
         return 1
     }
-    let end = Date().addingTimeInterval(8)
+    var end = Date().addingTimeInterval(8)
+    var lastReadback: Bool?
+    var confirmation: Facts?
+    var observedModal = false
     repeat {
-        if let settings, let fresh = stageSwitch(settings),
-           let current = (attribute(fresh, kAXValueAttribute) as? NSNumber)?.boolValue, current == target {
-            emit(["status": "OK", "original": original, "current": current, "changed": true])
-            return 0
+        if let settings {
+            let elements = settingsElements(settings)
+            let switches = elements.filter { attribute($0, kAXIdentifierAttribute) as? String == "stage-manager-on" }
+            lastReadback = switches.count == 1 ? (attribute(switches[0], kAXValueAttribute) as? NSNumber)?.boolValue : nil
+            let modals = stageModals(elements)
+            if !modals.isEmpty, !observedModal {
+                observedModal = true
+                diagnose("modal-observed", settings: settings)
+            }
+            if target, confirmation == nil, modals.count == 1 {
+                let buttons = modals[0].elements.filter {
+                    let title = (attribute($0, kAXTitleAttribute) as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    return attribute($0, kAXRoleAttribute) as? String == kAXButtonRole
+                        && attribute($0, kAXEnabledAttribute) as? Bool == true
+                        && ["Turn On Stage Manager", "Turn On"].contains(title)
+                }
+                // Never infer a modal from elapsed time or press an ambiguous/general OK button.
+                if buttons.count == 1 {
+                    let button = nodeFacts(buttons[0])
+                    let action = AXUIElementPerformAction(buttons[0], kAXPressAction as CFString)
+                    confirmation = ["observedText": modals[0].text, "button": button, "action": kAXPressAction,
+                                    "axError": action.rawValue]
+                    saveJSON("confirmation-action.json", confirmation!)
+                    if action != .success { break }
+                    end = Date().addingTimeInterval(8)
+                }
+            }
+            if lastReadback == target, modals.isEmpty {
+                var result: Facts = ["status": "OK", "original": original, "current": target, "changed": true,
+                                     "stageManagerModalObserved": observedModal]
+                if let confirmation { result["confirmation"] = confirmation }
+                diagnose("confirmed", settings: settings, details: result)
+                emit(result)
+                return 0
+            }
         }
         pump(0.15)
     } while Date() < end
-    emit(["status": "FAIL", "original": original, "changed": true,
-          "reason": "The requested Stage Manager state was not confirmed by System Settings; a confirmation pane may require attention"])
+    var result: Facts = ["status": "FAIL", "original": original, "changeRequested": true, "requested": target,
+                         "lastReadback": lastReadback.map { $0 as Any } ?? NSNull(),
+                         "stageManagerModalObserved": observedModal,
+                         "reason": "System Settings did not confirm the requested Stage Manager state with its native control and no pending Stage Manager modal"]
+    if let confirmation { result["confirmation"] = confirmation }
+    diagnose("failed", settings: settings, details: result)
+    emit(result)
     return 1
 }
 exit(Int32(controlStage()))

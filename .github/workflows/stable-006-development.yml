@@ -11,6 +11,8 @@ on:
       - 'Resources/**'
       - 'Package.swift'
       - 'scripts/**'
+      - '!scripts/acceptance/stage-manager-coexistence.py'
+      - '!scripts/acceptance/stage-manager-control.swift'
       - 'services/feedback/**'
       - '.github/workflows/stable-006-development.yml'
       - '.github/workflows/quick-notes.yml'
