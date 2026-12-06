@@ -1489,13 +1489,16 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let store = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
         let experienceV24 = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24"] == session.directory.lastPathComponent
         let browserFullscreen = ProcessInfo.processInfo.environment["NEARPANE_BROWSER_FULLSCREEN"] == session.directory.lastPathComponent
-        // These DEBUG fixtures exercise linked Stable tools with the real
-        // desktop reader. Keep their Host independent of the R4 work-rect
-        // controller; normal public module installation is unchanged.
+        // These DEBUG fixtures exercise linked Stable tools, not signed module
+        // installation. Fullscreen uses the real desktop reader; settings needs
+        // no window observation. Production installation and defaults are unchanged.
         let host: HostSession
-        if experienceV24 || browserFullscreen {
+        if experienceV24 || browserFullscreen || settingsExperience {
+            let provider: any DesktopObservationProvider
+            if settingsExperience { provider = UnavailableDesktopProvider() }
+            else { provider = NativeDesktopProvider.packaged(toolsPresentationOnly: true) }
             host = HostSession(store: store,
-                provider: NativeDesktopProvider.packaged(toolsPresentationOnly: true),
+                provider: provider,
                 includeSampleModules: false,
                 coreFactories: embedded.factories.filter { PublicReleasePreset.hostModuleIDs.contains($0.key) },
                 publicRelease: true)

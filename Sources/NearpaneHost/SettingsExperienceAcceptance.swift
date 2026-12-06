@@ -79,8 +79,8 @@ enum SettingsExperienceAcceptance {
             var value: [String: Any] = ["schema": 1, "status": status,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "platform": ProcessInfo.processInfo.operatingSystemVersionString,
-                "scope": "Production native settings window, Stable catalog, disposable data, native AX actions and durable preferences",
-                "excluded": "Release signing, installation, system permission grants, real players, screenshots and window avoidance",
+                "scope": "Production native settings window, linked Stable domains, disposable data, native AX actions and durable preferences",
+                "excluded": "Release signing, signed module installation, system permission grants, real players, screenshots and window avoidance",
                 "publicReleaseHost": host.isPublicRelease,
                 "checks": checks, "screenshots": pictures]
             if let error { value["error"] = error }
@@ -92,6 +92,23 @@ enum SettingsExperienceAcceptance {
         do {
             check("stable-catalog", host.isPublicRelease && Set(host.registry.manifests.map(\.id)).isSubset(of: PublicReleasePreset.hostModuleIDs),
                   "This fixture uses the Stable product catalog and does not qualify or display Beta modules.")
+            // New Stable profiles intentionally leave these modules disabled.
+            // Exercise their pages only after the normal Host action enables
+            // the fixture's linked domains; production defaults stay intact.
+            for id in [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.tasks] {
+                let result = host.handle(.setEnabled(id, true))
+                let ready = result == .accepted
+                    && host.registry.preferences.contains { $0.id == id && $0.enabled }
+                    && host.registry.states[id] == .resident
+                check("fixture-module-enabled-" + id, ready,
+                      "The normal Host enable action must accept the request and start this fixture module before its settings or archive is exercised.")
+                guard ready else { throw Failure("Settings fixture could not enable module: " + id) }
+            }
+            await modules.tray.connect()
+            check("fixture-screenshot-library-connected", modules.tray.connected,
+                  "The explicitly enabled screenshot domain connects to the generated archive before navigation.")
+            guard modules.tray.connected else { throw Failure("Settings fixture screenshot archive did not connect.") }
+            await Task.yield()
             check("single-window-initial", window.isVisible && singleWindow(), "The production retained main window is visible.")
             navigation.showGeneral()
             try await picture("01-general-light")

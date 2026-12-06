@@ -34,40 +34,87 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
 
 
+def group_members(pgid):
+    # A sandboxed helper can reject killpg, including signal 0. Inspect the
+    # process table instead; zombies cannot run or keep writing the profile.
+    table = subprocess.check_output(["ps", "-axo", "pid=,pgid=,uid=,stat=,lstart="],
+                                    text=True, timeout=5)
+    if not table.strip():
+        raise RuntimeError("ps returned no process table")
+    members = []
+    for line in table.splitlines():
+        pid, group, uid, state, started = line.split(None, 4)
+        if int(group) == pgid:
+            members.append({"pid": int(pid), "uid": int(uid), "state": state, "started": started})
+    return members
+
+
 def stop_owned(child):
     if child is None:
         return {"started": False, "groupExited": True}
+    report = {"started": True, "processGroup": child.pid, "forced": False, "groupExited": False,
+              "signalErrors": [], "remainingProcesses": [], "zombiePIDs": []}
 
-    def group_exists():
-        child.poll()  # Reap the group leader if it has already exited.
-        try:
-            os.killpg(child.pid, 0)
-            return True
-        except ProcessLookupError:
-            return False
+    def observe():
+        exit_code = child.poll()  # Reap our direct child before inspecting its helpers.
+        members = group_members(child.pid)
+        if exit_code is not None and any(p["pid"] == child.pid for p in members):
+            raise RuntimeError("The exited group leader PID was reused; ownership cannot be established")
+        report["zombiePIDs"] = [p["pid"] for p in members if p["state"].startswith("Z")]
+        report["remainingProcesses"] = [p for p in members if not p["state"].startswith("Z")]
+        return report["remainingProcesses"]
 
     def drain(seconds):
         deadline = time.monotonic() + seconds
-        while group_exists() and time.monotonic() < deadline:
+        while True:
+            if not observe() and child.poll() is not None:
+                return True
+            if time.monotonic() >= deadline:
+                return False
             time.sleep(0.1)
-        return not group_exists()
 
-    # Both children start a fresh session/process group. A browser's leader can
-    # exit before its own helpers stop writing the temporary profile, so drain
-    # this exact owned group even when Popen.poll() already has an exit code.
+    def signal_remaining(sig):
+        for process in observe():
+            if process["uid"] != os.geteuid():
+                continue  # Unknown ownership remains a cleanup failure, never a signal target.
+            # Recheck group, user and start time immediately before each signal.
+            # An exited PID must not authorize signalling a replacement process.
+            current = next((p for p in group_members(child.pid) if p["pid"] == process["pid"]), None)
+            if current is None or current["state"].startswith("Z") or any(
+                    current[key] != process[key] for key in ("uid", "started")):
+                continue
+            try:
+                os.kill(process["pid"], sig)
+            except ProcessLookupError:
+                pass
+            except OSError as error:
+                report["signalErrors"].append({"phase": "helpers", "pid": process["pid"], "signal": int(sig),
+                                              "errno": error.errno, "error": str(error)})
+
     try:
-        os.killpg(child.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
-    forced = not drain(8)
-    if forced:
+        # Give the browser itself the first opportunity to shut down its helpers.
+        # Popen.terminate targets only our direct child and rechecks its exit state.
         try:
-            os.killpg(child.pid, signal.SIGKILL)
+            if child.poll() is None:
+                child.terminate()
         except ProcessLookupError:
             pass
-    exited = drain(5) if forced else True
-    return {"started": True, "processGroup": child.pid, "exitCode": child.poll(),
-            "forced": forced, "groupExited": exited}
+        except OSError as error:
+            report["signalErrors"].append({"phase": "parent", "pid": child.pid, "signal": int(signal.SIGTERM),
+                                          "errno": error.errno, "error": str(error)})
+        exited = drain(8)
+        if not exited:
+            signal_remaining(signal.SIGTERM)
+            exited = drain(2)
+        if not exited:
+            report["forced"] = True
+            signal_remaining(signal.SIGKILL)
+            exited = drain(5)
+        report["groupExited"] = exited
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        report["inspectionError"] = str(error)
+    report["exitCode"] = child.poll()
+    return report
 
 
 def main():
