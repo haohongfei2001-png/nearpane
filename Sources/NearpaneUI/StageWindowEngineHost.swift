@@ -1668,7 +1668,8 @@ import NearpaneOrdinaryWindowRuntime
                 (prepared ? feed.stillGroups(member, in: selected.group, appearance: appearance)
                     : feed.stillIntendsGroup(member, group: group, appearance: appearance))
         }
-        let opening = try await feed.prepareGroupSelection(member, group: group, appearance: appearance, current: targetIsCurrent)
+        let opening = try await feed.prepareGroupSelection(member, group: group, appearance: appearance,
+            opening: fresh, current: targetIsCurrent)
         guard targetIsCurrent() else { throw StageSwitchError.interrupted }
         prepared = true
         initialObservationCompleted()

@@ -519,6 +519,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// must already be discharged; two new complete roster/AX/CG/home reads then
     /// establish current lifetimes for all participating groups together.
     func prepareGroupSelection(_ member: NativeSidebarMember, group: StageGroupDirectory.Group, appearance: UUID,
+                               opening suppliedOpening: DesktopSnapshot? = nil,
                                current: @escaping @MainActor () -> Bool,
                                measure supplied: (@MainActor (NativeSpaceWindow, OrdinaryDesktopIdentity) async throws -> StageWindowPhysicalObservation?)? = nil) async throws -> DesktopSnapshot {
         let originalEpoch = epoch, started = ProcessInfo.processInfo.systemUptime
@@ -638,7 +639,19 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         // management consumer. This is the first cold foreground read only.
         let staging: InitialDirectoryStaging? = coldHost != nil && coldCurrent()
             ? .coldOpening(eligible: { coldCandidate($0) != nil }) : nil
-        guard let opening = await readDirectory("first-directory", staging: staging), valid() else { throw StageSwitchError.interrupted }
+        let opening: DesktopSnapshot
+        if let suppliedOpening {
+            // A returned selection already obtained two new complete directory
+            // and retained-AX samples in this same user job. Keep its latest
+            // publication; a third read adds no binding evidence.
+            step = "prepared-directory"
+            guard valid(), suppliedOpening.sessionID == session, suppliedOpening.revision == revision,
+                  managementSnapshot == suppliedOpening else { throw StageSwitchError.interrupted }
+            opening = suppliedOpening
+        } else {
+            guard let fresh = await readDirectory("first-directory", staging: staging), valid() else { throw StageSwitchError.interrupted }
+            opening = fresh
+        }
         let first: DesktopSnapshot
         if let staging, staging.stagedRevision == opening.revision {
             guard let candidate = coldCandidate(opening) else { throw StageSwitchError.interrupted }

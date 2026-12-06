@@ -260,11 +260,28 @@ private final class ProjectionReadProbe: @unchecked Sendable {
             #expect(fresh.revision > sample.revision)
             #expect(current.allSatisfy { !feed.groups.needsRebinding($0) })
             #expect(feed.visibleGroups(in: fresh, on: fresh.displays[0]).count == 3)
-            // A normal bound click keeps the existing fast path and never starts a new binding read.
-            _ = try await feed.prepareGroupSelection(member, group: requested, appearance: appearance, current: { true }) { _, _ in
+            // The returned-selection path carries its just-verified directory
+            // through preparation without another native or binding read.
+            let preparedRevision = feed.revision
+            let prepared = try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
+                opening: fresh, current: { true }) { _, _ in
                 Issue.record("Already bound selection unexpectedly repeated cold binding")
                 return nil
             }
+            #expect(prepared == fresh && feed.revision == preparedRevision)
+            await #expect(throws: StageSwitchError.interrupted) {
+                try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
+                    opening: sample, current: { true })
+            }
+            await #expect(throws: StageSwitchError.interrupted) {
+                try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
+                    opening: fresh, current: { false })
+            }
+            await #expect(throws: StageSwitchError.interrupted) {
+                try await feed.prepareGroupSelection(member, group: requested, appearance: UUID(),
+                    opening: fresh, current: { true })
+            }
+            #expect(feed.revision == preparedRevision)
         } catch {
             #expect(change != "none" && error is StageSwitchError)
             #expect(current.allSatisfy(feed.groups.needsRebinding))
