@@ -2,7 +2,7 @@
 //! Extracted from Eugene Tiutiunnyk's stage-manager (MIT); see origins/spaces.json.
 //! All live state is confined to the WM worker. Durable member and intent authority stays with Swift.
 use crate::contract::*;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 #[cfg(target_os = "macos")]
@@ -28,10 +28,6 @@ const AX_UNAVAILABLE_RECOVERY_BUDGET: Duration = Duration::from_millis(1000);
 // An active AppKit deminiaturization includes the system animation and two full
 // settled observations. It is distinct from passive AX health and Space move ack.
 const MINIMIZE_COMPLETION_BUDGET: Duration = Duration::from_millis(1000);
-#[cfg(not(test))]
-const GRACE: Duration = Duration::from_millis(40);
-const STRIKE_WINDOW: Duration = Duration::from_secs(60);
-const STRIKES: usize = 3;
 
 // Stable values for the bounded ABI receipt; no window title or private data.
 #[repr(u32)]
@@ -442,9 +438,8 @@ struct State<P: Platform> {
     visible: BTreeMap<Window, Remembered<P::Witness>>,
     slots: BTreeMap<Slot, Space>,
     seen_intents: BTreeSet<Id>,
-    strikes: VecDeque<Instant>,
     failed: bool,
-    // A passive budget expired without contrary evidence. No health or normal
+    // A passive observation was incomplete without contrary evidence. No health or normal
     // write is granted until command_health completes the full current proof.
     pending_health: bool,
     next_tick: Option<Instant>,
@@ -462,7 +457,6 @@ impl<P: Platform> State<P> {
             visible: BTreeMap::new(),
             slots: BTreeMap::new(),
             seen_intents: BTreeSet::new(),
-            strikes: VecDeque::new(),
             failed: false,
             pending_health: false,
             next_tick: None,
@@ -762,10 +756,6 @@ impl<P: Platform> State<P> {
             return Err(unknown(Why::Identity));
         }
         self.scope(c, lease.slot.home, top, a)?;
-        #[cfg(test)]
-        let grace = Duration::from_millis(4);
-        #[cfg(not(test))]
-        let grace = GRACE;
         let latest = self.sys.see(lease.window, &bound.witness)?;
         if latest.visible != original.visible || latest.rect != original.rect {
             trace_geometry("before-move", lease, original, latest);
@@ -794,7 +784,6 @@ impl<P: Platform> State<P> {
         let confirmation_until = started + MOVE_CONFIRMATION_BUDGET;
         let mut timing = MoveConfirmationTiming::new(lease.window, target, started,
             MOVE_CONFIRMATION_BUDGET, MOVE_CONFIRMATION_BUDGET);
-        let mut missed = false;
         let other = if hidden { lease.slot.home.id } else { sid };
         let number = u64::from(lease.window.number);
         let clock = || self.sys.now();
@@ -839,9 +828,7 @@ impl<P: Platform> State<P> {
                     timing.acknowledged(now);
                     break;
                 }
-                Err(Fault(_, Why::Membership | Why::Readback | Why::AXCannotComplete)) => {
-                    missed |= self.sys.now().saturating_duration_since(started) >= grace;
-                }
+                Err(Fault(_, Why::Membership | Why::Readback | Why::AXCannotComplete)) => {}
                 Err(e) => {
                     self.failed = true;
                     return Err(e);
@@ -896,7 +883,6 @@ impl<P: Platform> State<P> {
                     // original 120 ms retry deadline even after a timely ACK.
                     hit = 0;
                     retrying_miss = true;
-                    missed |= self.sys.now().saturating_duration_since(started) >= grace;
                     if self.sys.now() >= until {
                         self.failed = true;
                         return Err(Fault(TIMEOUT, Why::Uncertain));
@@ -922,9 +908,6 @@ impl<P: Platform> State<P> {
         bound.pending_target.set(None);
         a.fixture_membership_receipt(lease.window, target, hidden)?;
         timing.completed();
-        if missed {
-            self.record_late(self.sys.now());
-        }
         Ok(confirmed)
     }
     fn hide(
@@ -1394,94 +1377,42 @@ impl<P: Platform> State<P> {
         }
         let mut phase = "health-preparation";
         let mut parking = 0;
-        let mut deadline = Passive { until: now + AX_OBSERVATION_BUDGET,
+        let deadline = Passive { until: now + AX_OBSERVATION_BUDGET,
             exhausted: std::cell::Cell::new(false) };
-        let mut unavailable = None;
-        let mut confirmed = 0;
-        let result = loop {
-            if let Err(fault) = deadline.observation_at(self.sys.now()) {
-                break Err(unavailable.unwrap_or(fault));
+        let result = (|| -> Check<()> {
+            deadline.observation_at(self.sys.now())?;
+            deadline.observation()?;
+            phase = "health-connection";
+            let c = self.connection.ok_or(unknown(Why::Connection))?;
+            let sid = self.slots.get(&lease.slot).ok_or(unknown(Why::Unowned))?.id;
+            parking = sid;
+            phase = "health-occupants";
+            self.occupants(c, lease.slot, sid)?;
+            phase = "health-owned-readback";
+            if !self.read(c, lease, &deadline)?.1 {
+                return Err(unknown(Why::Membership));
             }
-            let sample = (|| -> Check<()> {
-                deadline.observation()?;
-                phase = "health-connection";
-                let c = self.connection.ok_or(unknown(Why::Connection))?;
-                let sid = self.slots.get(&lease.slot).ok_or(unknown(Why::Unowned))?.id;
-                parking = sid;
-                phase = "health-occupants";
-                self.occupants(c, lease.slot, sid)?;
-                phase = "health-owned-readback";
-                if !self.read(c, lease, &deadline)?.1 {
-                    return Err(unknown(Why::Membership));
-                }
-                Ok(())
-            })();
-            match sample {
-                Err(fault @ Fault(_, Why::AXCannotComplete)) => {
-                    // AppKit's minimize animation can temporarily stop answering
-                    // AX for a different, already hidden window in the same app.
-                    // Retry only this absent transport observation, on the original
-                    // witness, inside one bounded recovery interval. Never resend
-                    // a move or interpret the absent response as healthy.
-                    if unavailable.is_none() { deadline.until = now + AX_UNAVAILABLE_RECOVERY_BUDGET; }
-                    trace_fault("health-ax-unavailable", lease, parking, fault);
-                    if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                        eprintln!("{{\"event\":\"spacesHealthReadUnavailable\",\"window\":{},\"pid\":{},\"parking\":{parking},\"elapsedMS\":{},\"budgetMS\":{}}}",
-                            lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),deadline.until.saturating_duration_since(now).as_millis());
-                    }
-                    unavailable = Some(fault);
-                    confirmed = 0;
-                }
-                Ok(()) => {
-                    // A native call can finish after its permit was checked.
-                    // A late complete view is not a completed passive sample.
-                    if let Err(fault) = deadline.observation_at(self.sys.now()) {
-                        break Err(unavailable.unwrap_or(fault));
-                    }
-                    if unavailable.is_none() { break Ok(()); }
-                    confirmed += 1;
-                    if confirmed == 2 {
-                        if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                            eprintln!("{{\"event\":\"spacesHealthReadRecovered\",\"window\":{},\"pid\":{},\"completeObservations\":2,\"elapsedMS\":{},\"budgetMS\":{}}}",
-                                lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),deadline.until.saturating_duration_since(now).as_millis());
-                        }
-                        break Ok(());
-                    }
-                }
-                Err(Fault(TIMEOUT, Why::Readback)) if unavailable.is_some() => break Err(unavailable.unwrap()),
-                // Positive minimization, identity replacement, changed membership
-                // and every other fault still stop immediately, without a retry.
-                other => break other,
-            }
-            self.sys.wait(Duration::from_millis(4).min(deadline.until.saturating_duration_since(self.sys.now())));
-        };
+            // A native call can finish after its permit was checked. A late
+            // complete view still cannot count as a completed passive sample.
+            deadline.observation_at(self.sys.now())
+        })();
         // A slow native read must not make the next idle tick immediately due.
         self.next_tick = Some(self.sys.now() + Duration::from_millis(350));
         if let Err(fault) = result {
-            let deferred = matches!(fault, Fault(TIMEOUT, Why::Readback))
-                && deadline.exhausted.get() && unavailable.is_none();
-            // Preserve actual failures, including persistent AX unavailability.
-            // Pure budget exhaustion grants no health and dispatches no return.
+            let deferred = matches!(fault, Fault(_, Why::AXCannotComplete)) ||
+                (deadline.exhausted.get() && matches!(fault, Fault(TIMEOUT, Why::Readback)));
+            // An absent AX reply ends this passive tick without a recovery loop.
+            // Keep the complete owner proof pending; the next explicit command
+            // must freshly read every original before it can grant a write.
+            // Native identity/membership/readback faults still stop immediately.
             if !deferred { trace_fault(phase, lease, parking, fault); }
             if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                eprintln!("{{\"event\":\"{}\",\"window\":{},\"pid\":{},\"parking\":{parking},\"detail\":{},\"completeObservations\":{confirmed},\"elapsedMS\":{},\"budgetMS\":{}}}",
+                eprintln!("{{\"event\":\"{}\",\"window\":{},\"pid\":{},\"parking\":{parking},\"detail\":{},\"completeObservations\":0,\"elapsedMS\":{},\"budgetMS\":{}}}",
                     if deferred { "spacesHealthReadDeferred" } else { "spacesHealthReadFailed" },
                     lease.window.number,lease.window.pid,fault.1 as u32,self.sys.now().saturating_duration_since(now).as_millis(),deadline.until.saturating_duration_since(now).as_millis());
             }
             if deferred { self.pending_health = true; }
             else { self.failed = true; }
-        }
-    }
-
-    fn record_late(&mut self, now: Instant) {
-        self.strikes
-            .retain(|t| now.duration_since(*t) < STRIKE_WINDOW);
-        self.strikes.push_back(now);
-        if self.strikes.len() >= STRIKES {
-            if !self.failed && std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                eprintln!("{{\"event\":\"spacesLateHealthFailure\",\"strikes\":{}}}", self.strikes.len());
-            }
-            self.failed = true;
         }
     }
 

@@ -1,6 +1,7 @@
 // Synthetic system implementing the same single-window reverse and forward membership reads as Darwin.
 use super::*;
 use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 struct Guard {
@@ -1051,15 +1052,44 @@ fn minimized_changes_takeover_and_connection_loss_do_not_authorize_a_move() {
 }
 
 #[test]
-fn health_is_revoked_on_three_late_observations_in_one_minute() {
-    let (mut s, _) = setup();
-    let now = Instant::now();
-    s.record_late(now);
-    s.record_late(now + Duration::from_secs(1));
-    s.record_late(now + Duration::from_secs(60));
-    assert!(!s.failed);
-    s.record_late(now + Duration::from_secs(60));
-    assert!(s.failed);
+fn repeatedly_confirmed_slow_moves_remain_healthy_and_return_the_original_windows() {
+    for late_ack in [false, true] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        let originals = state.sys.windows.clone();
+        let began = state.sys.now();
+        for (index, operation) in [HIDE, SHOW, HIDE, SHOW, HIDE, SHOW, HIDE].into_iter().enumerate() {
+            state.sys.move_read_probe = Some(if late_ack {
+                MoveReadProbe { missing_forward_for: Duration::from_millis(48), ..Default::default() }
+            } else {
+                MoveReadProbe {
+                    see_costs: RefCell::new(VecDeque::from([Duration::from_millis(48)])),
+                    fault_on_see: Some((1, Why::AXCannotComplete)), ..Default::default()
+                }
+            });
+            let writes = state.sys.moved.len();
+            let result = state.run(&request(1, operation, index as u8 + 2), &guard);
+            let probe = state.sys.move_read_probe.as_ref().unwrap();
+            assert_eq!(result.status, PASS, "step {index}, late acknowledgement {late_ack}");
+            assert_eq!(probe.see_calls.get(), if late_ack { 4 } else { 5 },
+                "every successful move still completes both original-window views after the temporary miss");
+            assert!(state.sys.now() - probe.began.get().unwrap() >= Duration::from_millis(48));
+            assert_eq!(state.sys.moved.len(), writes + 1, "a completed move is never resent");
+            assert!(!state.failed, "confirmed slow operations do not accumulate a permanent failure");
+            assert_eq!(state.run(&request(1, HEALTH, index as u8 + 32), &guard).status, PASS);
+            assert_eq!(state.sys.moved.len(), writes + 1, "fresh health observation never writes a window");
+        }
+        assert!(state.sys.now() - began < Duration::from_secs(60));
+        assert_eq!(state.owned.len(), 1, "the last successfully hidden original still needs a real return");
+        let writes = state.sys.moved.len();
+        state.sys.move_read_probe = Some(MoveReadProbe::default());
+        let result = state.run(&launch_request(RELEASE_SPACES), &guard);
+        assert_eq!((result.status, result.owned), (PASS, 0));
+        assert_eq!(state.sys.moved.len(), writes + 1);
+        assert_eq!(state.sys.windows, originals);
+        assert_eq!(state.sys.spaces, Rows::from([10]));
+        assert!(state.owned.is_empty() && state.slots.is_empty() && !state.failed);
+    }
 }
 #[test]
 fn source_drift_is_refused_before_creator_or_window_operations() {
@@ -1278,16 +1308,28 @@ fn every_normal_visibility_write_reproves_all_pending_originals_before_dispatch(
 }
 
 #[test]
-fn a_normal_write_can_complete_pending_health_on_all_originals_then_use_its_own_write_proof() {
-    for operation in [HIDE, SHOW] {
+fn a_normal_request_completes_pending_health_on_all_originals_before_its_own_write_proof() {
+    for (unavailable, operation) in [(false, HIDE), (false, SHOW), (true, HEALTH), (true, HIDE), (true, SHOW)] {
         let (mut state, guard) = setup();
         assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
         assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
         assert_eq!(state.run(&request(2, HIDE, 3), &guard).status, PASS);
-        state.sys.departure_read_costs.insert(1, Duration::from_millis(700));
+        if unavailable {
+            // One absent AX reply must release the worker immediately, leaving
+            // the complete proof to the next fresh command.
+            state.sys.cannot_complete_minimized_reads.set(1);
+            state.sys.cannot_complete_read_cost = Duration::from_millis(300);
+            state.sys.surface_read_cost = Duration::from_millis(400);
+        } else {
+            state.sys.departure_read_costs.insert(1, Duration::from_millis(700));
+        }
+        let observed_at = state.sys.now();
         state.observe_health();
         assert!(state.pending_health && !state.failed);
+        if unavailable { assert_eq!(state.sys.now() - observed_at, Duration::from_millis(300)); }
         state.sys.departure_read_costs.clear();
+        state.sys.cannot_complete_read_cost = Duration::ZERO;
+        state.sys.surface_read_cost = Duration::ZERO;
         state.sys.bound_reads.borrow_mut().clear();
         let originals: Vec<_> = state.owned.keys().copied().flat_map(|window| [window, window]).collect();
         let writes = state.sys.moved.len();
@@ -1295,6 +1337,13 @@ fn a_normal_write_can_complete_pending_health_on_all_originals_then_use_its_own_
         let result = state.run(&request(target, operation, 4), &guard);
         assert_eq!(result.status, PASS);
         assert!(!state.pending_health && !state.failed);
+        if operation == HEALTH {
+            assert_eq!(result.flags & HEALTHY, HEALTHY);
+            assert_eq!(*state.sys.bound_reads.borrow(), originals,
+                "the Host's next HEALTH must prove every retained original, not replay the passive miss");
+            assert_eq!(state.sys.moved.len(), writes);
+            continue;
+        }
         let before_move = &state.sys.bound_reads_before_move;
         assert!(before_move.starts_with(&originals),
             "whole-owner pairs must precede the setter: operation {operation}, actual {before_move:?}, expected prefix {originals:?}");
@@ -1350,63 +1399,63 @@ fn pending_health_keeps_exact_readback_and_recovery_available_without_claiming_w
 }
 
 #[test]
-fn health_rereads_only_cannot_complete_on_the_original_witness_until_two_complete_samples() {
-    let (mut state, guard) = setup();
-    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
-    assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
-    let window = state.sys.windows[&1].0;
-    let witness = state.owned[&window].witness;
-    let writes = state.sys.moved.len();
-    state.sys.minimized_observations.set(0);
-    state.sys.cannot_complete_minimized_reads.set(1);
-    state.observe_health();
-    assert!(!state.failed);
-    assert_eq!(state.sys.minimized_observations.get(), 3, "one unavailable read then two complete positive samples");
-    assert_eq!(state.owned[&window].witness, witness);
-    assert_eq!(state.sys.moved.len(), writes);
-    assert!(state.sys.minimize_writes.is_empty());
+fn passive_ax_unavailability_keeps_the_original_without_waiting_or_resampling() {
+    for read_cost in [Duration::ZERO, Duration::from_millis(300)] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        let window = state.sys.windows[&1].0;
+        let witness = state.owned[&window].witness;
+        let writes = state.sys.moved.len();
+        state.sys.minimized_observations.set(0);
+        state.sys.cannot_complete_minimized_reads.set(2);
+        state.sys.cannot_complete_read_cost = read_cost;
+        let started = state.sys.now();
+        state.observe_health();
+        assert!(!state.failed && state.pending_health);
+        assert_eq!(state.sys.now() - started, read_cost, "only the actual native read consumes time");
+        assert_eq!(state.sys.minimized_observations.get(), 1);
+        assert_eq!(state.sys.cannot_complete_minimized_reads.get(), 1, "no recovery sampling inside this tick");
+        assert_eq!(state.next_tick, Some(state.sys.now() + Duration::from_millis(350)));
+        state.observe_health();
+        assert_eq!(state.sys.minimized_observations.get(), 1, "an unavailable tick is not immediately due again");
+        assert_eq!(state.owned[&window].witness, witness);
+        assert_eq!(state.sys.moved.len(), writes);
+        assert!(state.sys.minimize_writes.is_empty());
+    }
 }
 
 #[test]
-fn native_animation_transport_time_includes_both_complete_health_samples() {
-    let (mut state, guard) = setup();
-    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
-    assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
-    let window = state.sys.windows[&1].0;
-    let witness = state.owned[&window].witness;
-    let writes = state.sys.moved.len();
-    state.sys.minimized_observations.set(0);
-    state.sys.cannot_complete_minimized_reads.set(2);
-    state.sys.cannot_complete_read_cost = Duration::from_millis(300);
-    state.sys.surface_read_cost = Duration::from_millis(20);
-    let started = state.sys.now();
-    state.observe_health();
-    let elapsed = state.sys.now() - started;
-    assert!(!state.failed);
-    assert!(elapsed > AX_OBSERVATION_BUDGET && elapsed < AX_UNAVAILABLE_RECOVERY_BUDGET);
-    assert_eq!(state.sys.minimized_observations.get(), 4, "two transport timeouts then two complete physical samples");
-    assert_eq!(state.owned[&window].witness, witness);
-    assert_eq!(state.sys.moved.len(), writes);
-    assert!(state.sys.minimize_writes.is_empty());
-}
-
-#[test]
-fn persistent_ax_unavailability_keeps_the_original_lease_and_exhausts_only_the_health_budget() {
+fn persistent_ax_unavailability_defers_passive_health_but_cannot_pass_a_fresh_command() {
     let (mut state, guard) = setup();
     assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
     assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
     let writes = state.sys.moved.len();
     let window = state.sys.windows[&1].0;
     state.sys.cannot_complete_minimized_reads.set(u32::MAX);
+    state.sys.cannot_complete_read_cost = Duration::from_millis(250);
     let start = state.sys.now();
     state.observe_health();
-    assert!(state.failed && state.owned.contains_key(&window));
-    assert_eq!(state.sys.now().duration_since(start), AX_UNAVAILABLE_RECOVERY_BUDGET);
+    assert!(!state.failed && state.pending_health && state.owned.contains_key(&window));
+    assert_eq!(state.sys.now().duration_since(start), Duration::from_millis(250));
     assert_eq!(state.sys.moved.len(), writes);
+    let probe = state.run(&request(1, PROBE, 3), &guard);
+    assert_eq!((probe.status, probe.flags & HEALTHY), (UNKNOWN, 0));
+    // This fresh explicit request still cannot observe the original. It fails
+    // its own proof and retains the old owner's recovery obligation.
+    let health = state.run(&request(1, HEALTH, 4), &guard);
+    assert_eq!((health.status, health.detail, health.flags & HEALTHY),
+        (UNKNOWN, Why::AXCannotComplete as u32, 0));
+    assert!(state.failed && state.pending_health && state.owned.contains_key(&window));
+    assert_eq!(state.sys.moved.len(), writes);
+    state.sys.cannot_complete_minimized_reads.set(0);
+    assert_eq!(state.run(&launch_request(RELEASE_SPACES), &guard).status, PASS);
+    assert!(state.owned.is_empty() && state.slots.is_empty());
+    assert_eq!(state.sys.windows[&1].1, 10);
 }
 
 #[test]
-fn a_positive_bad_health_observation_stops_even_after_a_transport_retry() {
+fn a_positive_bad_health_observation_stops_after_an_earlier_deferred_tick() {
     for unavailable in [0, 1] {
         for changed in 0..3 {
             let (mut state, guard) = setup();
@@ -1416,6 +1465,12 @@ fn a_positive_bad_health_observation_stops_even_after_a_transport_retry() {
             state.sys.minimized_observations.set(0);
             state.sys.cannot_complete_minimized_reads.set(unavailable);
             state.sys.cannot_complete_read_cost = Duration::from_millis(300);
+            if unavailable > 0 {
+                state.observe_health();
+                assert!(!state.failed && state.pending_health);
+                assert_eq!(state.sys.minimized_observations.get(), 1);
+                state.sys.advance(Duration::from_millis(350));
+            }
             match changed {
                 0 => state.sys.confirmed_document_minimized = true,
                 1 => state.sys.windows.get_mut(&1).unwrap().2 += 1,
@@ -1717,7 +1772,6 @@ fn move_ack_and_two_complete_positive_views_share_the_total_budget() {
             assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(ack_ms + 336),
                 "both independent positive views run without an artificial scheduling interval");
             assert_eq!(state.sys.moved.len(), writes + 1);
-            assert!(state.strikes.is_empty(), "slow all-positive observations are not membership/AX misses");
             assert!(!state.failed);
             assert_eq!(state.owned.is_empty(), !hidden);
         }
@@ -1816,7 +1870,6 @@ fn an_overslept_membership_poll_reobserves_the_same_original_move() {
             "retry reads a fresh scope before ACK and both views; SHOW also checks the empty slot before cleanup");
         assert_eq!(probe.see_calls.get(), 4, "both complete views retain their before/after original AX reads");
         assert_eq!(state.sys.moved.len(), writes + 1, "the original move is never resent");
-        assert!(state.strikes.is_empty(), "an unobserved scheduling gap is not an observed late membership miss");
         assert!(!state.failed);
         assert_eq!(state.owned.is_empty(), !hidden);
     }
@@ -2061,17 +2114,6 @@ fn recovered_full_view_must_return_before_the_original_retry_deadline() {
     assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(264));
     assert_eq!(state.sys.moved.len(), writes + 1);
     assert!(state.owned.is_empty() && state.slots.is_empty() && !state.failed);
-}
-
-#[test]
-fn acknowledgement_misses_keep_the_original_late_health_strike() {
-    let (mut state, guard) = move_probe_fixture(false, MoveReadProbe {
-        missing_forward_for: Duration::from_millis(8),
-        ..Default::default()
-    });
-    assert_eq!(state.run(&request(1, SHOW, 3), &guard).status, PASS);
-    assert_eq!(state.strikes.len(), 1, "the miss at test GRACE still records the original health strike");
-    assert_eq!(state.sys.move_read_probe.as_ref().unwrap().see_calls.get(), 4);
 }
 
 fn launch_request(op: u32) -> Request {
