@@ -196,6 +196,7 @@ struct ConfigurationTests {
         await host.start()
         let before = host.configuration
         #expect(!host.setPlacement(edge: .left, displayID: "missing-display"))
+        #expect(!host.setSurfaceMinimized(true))
         #expect(host.configurationSaveFailed)
         #expect(host.isRunning)
         #expect(host.configuration == before)

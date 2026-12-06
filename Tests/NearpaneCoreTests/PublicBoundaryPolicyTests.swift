@@ -144,6 +144,8 @@ struct PublicBoundaryPolicyTests {
         // be moved fully into a usable area, not left overlapping the second display.
         let crossing = SurfaceRect(x: 1200, y: 100, width: 600, height: 500)
         let crossingCorrection = try #require(PublicBoundaryPolicy.correction(crossing, reservations: reservations))
+        let reversedCorrection = try #require(PublicBoundaryPolicy.correction(crossing, reservations: Array(reservations.reversed())))
+        #expect(crossingCorrection == reversedCorrection)
         #expect(crossingCorrection.x >= secondaryReservation.ordinary.x)
 
         configuration.displays["secondary"]?.placement = .floating
