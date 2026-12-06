@@ -454,6 +454,76 @@ class UpgradeTests(unittest.TestCase):
         self.assertNotEqual(subprocess.run(args).returncode, 0)
 
 
+class PublicModuleCycleTests(unittest.TestCase):
+    def test_continues_the_original_upgrade_through_the_existing_module_phase(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = Path(temporary)
+            installed = dict(candidate=dict(identity=dict(cdhash="a" * 40)),
+                             before=dict(generation=[1, 2]),
+                             restart=dict(moduleState=dict(installed={}, removed=[upgrade.TRAY])))
+            cycle = dict(candidate=installed["candidate"], generation=[1, 2],
+                         initial=installed["restart"]["moduleState"])
+            session = Mock()
+            live = dict(pid=123, birthSeconds=456, birthMicros=7)
+            session.start.return_value = live
+            session.state.return_value = dict(hosts=[])
+            session.ui.side_effect = lambda target, window, action, *args: (
+                dict(issued=True, axError=0) if action == "press" else
+                dict(nodes=[dict(identifier="module-download-" + upgrade.SPACES)]))
+            driver = ["python3", "r4_install_upgrade.py"]
+            common = ["--candidate", evidence / "candidate", "--evidence", evidence]
+
+            def modules(command, **kwargs):
+                self.assertEqual(command, [*driver, "modules", *map(str, common), "--window", "99"])
+                self.assertTrue(kwargs["check"])
+                (evidence / "module-cycle.json").write_text(json.dumps(cycle))
+
+            with patch.object(upgrade, "cmd") as command, \
+                 patch.object(public_upgrade, "module_window", return_value=(99, {"main-nav-modules"})), \
+                 patch.object(public_upgrade.subprocess, "run", side_effect=modules) as phase:
+                self.assertEqual(public_upgrade.complete_module_cycle(session, installed, driver, common, evidence), cycle)
+            session.start.assert_called_once_with(installed["candidate"]["identity"])
+            command.assert_called_once_with("/usr/bin/open", upgrade.APP)
+            session.ui.assert_any_call(live, 99, "press", "main-nav-modules")
+            session.quit.assert_not_called()  # The successful modules phase already quit this Host.
+            phase.assert_called_once()
+
+            for changed in (dict(generation=[1, 3]), dict(initial=dict(installed={}, removed=[])),
+                            dict(candidate=dict(identity=dict(cdhash="b" * 40)))):
+                altered = dict(cycle, **changed)
+                with self.subTest(changed=changed), patch.object(upgrade, "cmd"), \
+                     patch.object(public_upgrade, "module_window", return_value=(99, {"module-download-" + upgrade.SPACES})), \
+                     patch.object(public_upgrade.subprocess, "run", side_effect=lambda *a, **kw:
+                                  (evidence / "module-cycle.json").write_text(json.dumps(altered))), \
+                     self.assertRaisesRegex(ValueError, "original upgraded profile"):
+                    public_upgrade.complete_module_cycle(session, installed, driver, common, evidence)
+
+    def test_failed_module_input_keeps_the_failure_and_normally_closes_the_original_host(self):
+        session = Mock()
+        live = dict(pid=123)
+        session.start.return_value = live
+        session.state.return_value = dict(hosts=[live])
+        session.ui.return_value = dict(issued=False, axError=-25204)
+        installed = dict(candidate=dict(identity=dict(cdhash="a" * 40)))
+        with patch.object(upgrade, "cmd"), \
+             patch.object(public_upgrade, "module_window", return_value=(99, {"main-nav-modules"})), \
+             patch.object(public_upgrade.subprocess, "run") as phase, \
+             self.assertRaisesRegex(ValueError, "did not accept module navigation"):
+            public_upgrade.complete_module_cycle(session, installed, [], [], Path("/unused"))
+        phase.assert_not_called()
+        session.quit.assert_called_once_with(installed["candidate"]["identity"], live)
+
+    def test_only_101_can_request_the_linked_module_cycle(self):
+        environment = dict(GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted",
+                           GITHUB_REPOSITORY=public_upgrade.REPO, NEARPANE_PUBLIC_PRESET="spaces-r4")
+        with patch.object(public_upgrade.sys, "platform", "darwin"), \
+             patch.object(public_upgrade.platform, "machine", return_value="arm64"), \
+             patch.object(public_upgrade.os, "geteuid", return_value=501), patch.dict(os.environ, environment):
+            for build in (105, 123):
+                with self.subTest(build=build), self.assertRaisesRegex(ValueError, "original 101 upgrade"):
+                    public_upgrade.measure(SimpleNamespace(build=build, hosted_management=False, module_cycle=True))
+
+
 class CurrentPublishedZIPTests(unittest.TestCase):
     def test_current_manifest_comes_from_the_candidate_seal(self):
         with tempfile.TemporaryDirectory() as temporary:

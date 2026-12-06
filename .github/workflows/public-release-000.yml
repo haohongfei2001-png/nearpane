@@ -33,6 +33,10 @@ on:
         description: Observe the existing normal R4 manager and bounded health during the 105 upgrade
         type: boolean
         default: false
+      complete_101_module_cycle:
+        description: After Beta modules are public, complete the Spaces download/delete in the same 101 upgrade profile
+        type: boolean
+        default: false
       module_release_id:
         description: Optional other draft for the historical e8 module enclosure only
         type: string
@@ -269,6 +273,7 @@ jobs:
     with:
       only_105: ${{ inputs.validation_mode == 'r4-ordinary-105' }}
       observe_ordinary_105: ${{ inputs.observe_ordinary_105 || inputs.validation_mode == 'r4-ordinary-105' }}
+      complete_101_module_cycle: ${{ inputs.complete_101_module_cycle }}
       frozen_source: ${{ inputs.expected_source }}
       install_draft: ${{ inputs.engineering_release_id }}
       dmg_asset: ${{ inputs.dmg_asset_id }}

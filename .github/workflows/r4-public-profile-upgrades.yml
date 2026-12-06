@@ -4,6 +4,7 @@ on:
     inputs:
       only_105: {required: false, type: boolean, default: false}
       observe_ordinary_105: {required: false, type: boolean, default: false}
+      complete_101_module_cycle: {required: false, type: boolean, default: false}
       frozen_source: {required: true, type: string}
       install_draft: {required: true, type: string}
       dmg_asset: {required: true, type: string}
@@ -60,10 +61,12 @@ jobs:
           TARGET_SOURCE: ${{ inputs.frozen_source }}
           NEARPANE_PUBLIC_PRESET: spaces-r4
           OBSERVE_ORDINARY: ${{ inputs.observe_ordinary_105 && matrix.build == 105 }}
+          MODULE_CYCLE: ${{ inputs.complete_101_module_cycle && matrix.build == 101 }}
           PREVIOUS_BUILD: ${{ matrix.build }}
         run: |
           extra=()
           if [[ "$OBSERVE_ORDINARY" == true ]]; then extra+=(--hosted-management); fi
+          if [[ "$MODULE_CYCLE" == true ]]; then extra+=(--module-cycle); fi
           python3 -B scripts/acceptance/r4_public_upgrade_cloud.py --build "$PREVIOUS_BUILD" \
             --frozen build/frozen-r4 --prior build/original-lyrics --seed build/previous-import/.build/debug/Seed "${extra[@]}"
       - name: Retain original receipt files

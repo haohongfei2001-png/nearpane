@@ -192,6 +192,39 @@ def module_window(session, live):
     return None
 
 
+def complete_module_cycle(session, installed, driver, common, evidence):
+    """Continue the original 101 upgrade through its normal download/delete UI."""
+    identity = installed["candidate"]["identity"]
+    live = session.start(identity)
+    try:
+        upgrade.cmd("/usr/bin/open", upgrade.APP)
+        window, ids = upgrade.until(lambda: module_window(session, live), 40)
+        download = "module-download-" + upgrade.SPACES
+        if download not in ids:
+            nav = session.ui(live, window, "press", "main-nav-modules")
+            require(nav["issued"] is True and nav["axError"] == 0,
+                    "Upgraded Host did not accept module navigation")
+        upgrade.until(lambda: any(row["identifier"] == download
+                                 for row in session.ui(live, window, "tree")["nodes"]), 30)
+        # This existing phase reads the same before/installed receipts, verifies
+        # the original generation, performs the real network download and delete,
+        # then normally quits the Host and checks the preserved profile.
+        subprocess.run([str(value) for value in (*driver, "modules", *common, "--window", window)],
+                       check=True, timeout=330)
+        cycle = upgrade.document(evidence / "module-cycle.json")
+        require(cycle["candidate"] == installed["candidate"]
+                and cycle["generation"] == installed["before"]["generation"]
+                and cycle["initial"] == installed["restart"]["moduleState"],
+                "Module cycle did not continue the original upgraded profile")
+        return cycle
+    finally:
+        # The modules phase owns the normal successful exit. If an input or
+        # download fails first, return only this original Host through the same
+        # signature/process-bound quit; never leave a running disposable app.
+        if session.state()["hosts"]:
+            session.quit(identity, live)
+
+
 def prepare_predecessor(session, identity, release, work):
     catalog = upgrade.catalog_for(upgrade.APP)
     if identity["build"] == 101:
@@ -297,6 +330,7 @@ def measure(args):
             and os.environ.get("GITHUB_REPOSITORY") == REPO and os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4",
             "A fresh hosted macOS job is required")
     require(not args.hosted_management or args.build==105, "Use a single ordinary 105 upgrade session")
+    require(not args.module_cycle or args.build == 101, "The module cycle must continue the original 101 upgrade")
     source = os.environ["TARGET_SOURCE"]
     token = os.environ.pop("GH_TOKEN")
     frozen = args.frozen.resolve(strict=True)
@@ -351,8 +385,19 @@ def measure(args):
                 require(installed["before"]["moduleState"]["removed"] == [upgrade.TRAY], "Prior deletion was not observed")
             else:
                 upgrade.verify_published_predecessor(installed["prior"], upgrade.document(work / "package-verification.json"))
-            upgrade.dump(OUTPUT / "result.json", dict(status="PASS_PUBLIC_PREDECESSOR_UPGRADE", prior=args.build,
-                         source=source, run=installed["run"], scope="direct DMG install, same profile and two normal exits"))
+            if args.module_cycle:
+                stage = "modules"
+                try:
+                    complete_module_cycle(session, installed, driver, common, evidence)
+                finally:
+                    for file in evidence.glob("*.json"):
+                        if not (OUTPUT / file.name).exists():
+                            shutil.copyfile(file, OUTPUT / file.name)
+            result = dict(status="PASS_PUBLIC_PREDECESSOR_UPGRADE", prior=args.build,
+                          source=source, run=installed["run"], scope="direct DMG install, same profile and two normal exits")
+            if args.module_cycle:
+                result["moduleCycle"] = "module-cycle.json"
+            upgrade.dump(OUTPUT / "result.json", result)
             if args.hosted_management:
                 stage="ordinary-management-and-bounded-resources"
                 reviewed=verify_ordinary(evidence,installed)
@@ -372,4 +417,6 @@ if __name__ == "__main__":
     parser.add_argument("--prior", required=True, type=Path)
     parser.add_argument("--seed", required=True, type=Path)
     parser.add_argument("--hosted-management",action="store_true",help="Also read the second ordinary signed R4 session after the public 105 upgrade")
+    parser.add_argument("--module-cycle", action="store_true",
+                        help="After public module assets are available, download/delete Spaces in this same 101 profile")
     measure(parser.parse_args())
