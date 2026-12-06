@@ -33,6 +33,11 @@ import NearpaneUI
     private static func near(_ a: CGRect, _ b: CGRect) -> Bool {
         max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.width - b.width), abs(a.height - b.height)) <= 2
     }
+    private static func actionNames(_ element: AXUIElement) -> [String] {
+        var names: CFArray?
+        guard AXUIElementCopyActionNames(element, &names) == .success else { return [] }
+        return names as? [String] ?? []
+    }
 
     static func run(session: NativeAcceptanceSession, host: HostSession, modules: EmbeddedModules,
                     mainWindow: NSWindow) async throws {
@@ -42,16 +47,18 @@ import NearpaneUI
         }
         let output = session.directory.appendingPathComponent("browser-fullscreen")
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        var checks: [[String: Any]] = [], states: [[String: Any]] = []
+        var checks: [[String: Any]] = [], states: [[String: Any]] = [], menuRequests: [[String: Any]] = []
         var receipt: [String: Any] = ["schema": 1, "status": "RUNNING", "nonce": nonce,
             "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
             "scope": "Actual installed browser native fullscreen; production reader and panel geometry, control input, same-window lifecycle and foreground continuity",
             "profile": "Executable-bound disposable Host profile and separate temporary browser profile",
             "classificationInjected": false, "browserContent": "Nonce-titled local page without external resources",
             "systemScope": "One real connected display; no fabricated hotplug, gesture, paired Split View or browser upload claim",
-            "captureScope": "Geometry and live input only; no screenshot or screen-recording permission required"]
+            "captureScope": "Geometry and live input only; no screenshot or screen-recording permission required",
+            "fullscreenInput": "One AXPress on the observed current native View menu command per transition; no AXFullScreen setter or fallback toggle"]
         func save(_ status: String, reason: String? = nil) {
             receipt["status"] = status; receipt["checks"] = checks; receipt["states"] = states
+            receipt["nativeMenuRequests"] = menuRequests
             if let reason { receipt["reason"] = reason }
             if let data = try? JSONSerialization.data(withJSONObject: receipt, options: [.sortedKeys, .prettyPrinted]) {
                 try? data.write(to: output.appendingPathComponent("receipt.json"), options: .atomic)
@@ -97,9 +104,10 @@ import NearpaneUI
         guard let element else { save("NOT_RUN", reason: "The owned browser local page did not expose its native window"); return }
         AXUIElementSetMessagingTimeout(element, 0.2)
         var settable = DarwinBoolean(false)
-        guard AXUIElementIsAttributeSettable(element, "AXFullScreen" as CFString, &settable) == .success, settable.boolValue,
-              attribute(element, "AXFullScreen") as? Bool == false else {
-            save("NOT_RUN", reason: "The owned browser did not expose an ordinary, settable native AXFullScreen window")
+        let settableResult = AXUIElementIsAttributeSettable(element, "AXFullScreen" as CFString, &settable)
+        receipt["fullscreenAttribute"] = ["settableQueryAXError": settableResult.rawValue, "settable": settable.boolValue]
+        guard attribute(element, "AXFullScreen") as? Bool == false else {
+            save("NOT_RUN", reason: "The owned browser did not expose an ordinary readable native AXFullScreen window")
             return
         }
         guard let original = frame(element),
@@ -126,7 +134,6 @@ import NearpaneUI
         let primary = EdgeWindowController(host: host, modules: modules)
         let panels = DisplayPanels(host: host, primary: primary, domains: modules)
         let priorRefresh = host.presentationChanged, pointer = NSEvent.mouseLocation
-        var entered = false
         func refresh() { panels.update(screens: SystemScreens.geometry(), presentingOnly: displayID) }
         func panel() -> NSWindow? { NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" } }
         func observation() -> DesktopFullscreenObservation {
@@ -177,9 +184,63 @@ import NearpaneUI
         func focusRetained() -> Bool {
             NSWorkspace.shared.frontmostApplication?.processIdentifier == target.pid && !NSApp.isActive && NSApp.keyWindow == nil
         }
+        func requestNativeFullscreen(_ fullscreen: Bool) async throws {
+            let expectedTitle = fullscreen ? "Enter Full Screen" : "Exit Full Screen"
+            var request: [String: Any] = ["desiredFullscreen": fullscreen, "expectedMenuTitle": expectedTitle,
+                "fullscreenPressCount": 0]
+            defer {
+                menuRequests.append(request)
+                save("RUNNING")
+            }
+            guard browserState()?.fullscreen == !fullscreen, focusRetained(),
+                  let rawMenuBar = attribute(root, kAXMenuBarAttribute),
+                  CFGetTypeID(rawMenuBar) == AXUIElementGetTypeID() else {
+                throw Failure("The owned browser is not in the expected state for its native menu command")
+            }
+            let menuBar = rawMenuBar as! AXUIElement
+            let topItems = attribute(menuBar, kAXChildrenAttribute) as? [AXUIElement] ?? []
+            request["menuBarTitles"] = topItems.compactMap { attribute($0, kAXTitleAttribute) as? String }
+            let viewItems = topItems.filter { attribute($0, kAXTitleAttribute) as? String == "View" }
+            guard viewItems.count == 1 else { throw Failure("The running browser has no unique native View menu") }
+            let viewMenu = viewItems[0]
+            AXUIElementSetMessagingTimeout(viewMenu, 0.5)
+            request["openViewMenuAXError"] = AXUIElementPerformAction(viewMenu, kAXPressAction as CFString).rawValue
+            var selected: AXUIElement?
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while ContinuousClock.now < deadline {
+                let children = attribute(viewMenu, kAXChildrenAttribute) as? [AXUIElement] ?? []
+                let items = children.flatMap { child -> [AXUIElement] in
+                    attribute(child, kAXRoleAttribute) as? String == kAXMenuRole
+                        ? (attribute(child, kAXChildrenAttribute) as? [AXUIElement] ?? []) : [child]
+                }
+                request["viewMenuTitles"] = items.compactMap { attribute($0, kAXTitleAttribute) as? String }
+                let matches = items.filter { attribute($0, kAXTitleAttribute) as? String == expectedTitle }
+                guard matches.count <= 1 else { throw Failure("The native View menu exposes duplicate fullscreen commands") }
+                if let item = matches.first, attribute(item, kAXEnabledAttribute) as? Bool == true,
+                   actionNames(item).contains(kAXPressAction) {
+                    selected = item
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            guard let selected else { throw Failure("The running browser did not expose an enabled " + expectedTitle + " menu command") }
+            request["observedMenuTitle"] = attribute(selected, kAXTitleAttribute) as? String
+            request["observedActions"] = actionNames(selected)
+            if let rect = frame(selected) { request["menuItemFrame"] = NSStringFromRect(rect) }
+            AXUIElementSetMessagingTimeout(selected, 0.5)
+            // An AX action may time out after starting the native animation. Do
+            // not repeat or toggle it based on the synchronous return code: the
+            // existing AX + WindowServer + production-reader waits decide whether
+            // this one observed command actually reached the requested state.
+            let result = AXUIElementPerformAction(selected, kAXPressAction as CFString)
+            request["fullscreenPressCount"] = 1
+            request["pressAXError"] = result.rawValue
+            request["pressReturnedSuccess"] = result == .success
+        }
         host.presentationChanged = refresh; panels.refresh = refresh
         defer {
-            if entered, !browser.isTerminated { AXUIElementSetAttributeValue(element, "AXFullScreen" as CFString, kCFBooleanFalse) }
+            // The runner closes its own disposable browser process on failure;
+            // do not send a second fullscreen command during an uncertain transition.
             panels.stop(); primary.close(); host.presentationChanged = priorRefresh
             CGWarpMouseCursorPosition(CGPoint(x: pointer.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - pointer.y))
         }
@@ -195,10 +256,10 @@ import NearpaneUI
             try await wait("ordinary") { if case .ordinary = observation() { return browserState()?.fullscreen == false && primary.window?.isVisible == true && focusRetained() }; return false }
             let ordinaryNumber = primary.window?.windowNumber
             try require("real-browser-ordinary-before-entry", panels.fixtureFullscreen == nil && panel() == nil)
-            entered = true
-            try require("browser-accepted-native-fullscreen", AXUIElementSetAttributeValue(element, "AXFullScreen" as CFString, kCFBooleanTrue) == .success)
+            try await requestNativeFullscreen(true)
             try await wait("compact-rail") { ownsNativePresentation() && browserState()?.fullscreen == true && panel().map {
                 UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: $0) } == true }
+            try require("browser-reached-native-fullscreen", ownsNativePresentation() && browserState()?.fullscreen == true)
             guard let surface = panel(), let initialFull = browserState()?.frame else { throw Failure("No live browser rail") }
             let railNumber = surface.windowNumber
             let control = UnifiedWorkbenchAcceptance.nativeControlFrame("np.fullscreen.open.notes", in: surface)
@@ -218,9 +279,9 @@ import NearpaneUI
             try await wait("menu-collapsed") { panel() === surface && panels.isSidebarMinimized }
             try require("menu-actions-reuse-panel-without-resizing-browser", surface.windowNumber == railNumber && focusRetained() &&
                 browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
-            try require("browser-accepted-native-exit", AXUIElementSetAttributeValue(element, "AXFullScreen" as CFString, kCFBooleanFalse) == .success)
+            try await requestNativeFullscreen(false)
             try await wait("ordinary-return") { if case .ordinary = observation() { return browserState()?.fullscreen == false && panel() == nil && primary.window?.isVisible == true }; return false }
-            entered = false
+            try require("browser-reached-native-exit", browserState()?.fullscreen == false && panel() == nil)
             try require("native-exit-restores-original-sidebar-and-browser-focus", primary.window?.windowNumber == ordinaryNumber && focusRetained())
             receipt["normalNativeExitObserved"] = true
             save("PASS")

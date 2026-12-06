@@ -344,6 +344,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private var recoveryReasons: [String: PublicBoundaryRecoveryReason] = [:]
     private var recoveryCommitPending = false
     private var fullscreenObservations = Set<String>()
+    private var accessibilityWindowNumbers: [Int32: (numbers: Set<UInt32>, complete: Bool)] = [:]
     private var unmatchedVisibleFrames: [SurfaceRect] = []
     private var desktopProbe = MissionControlVisibilityProbe()
     private var desktopGate = PublicBoundaryDesktopGate()
@@ -726,25 +727,30 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         try retireCompletedRecoveries(windows: windows, visibleAreas: visibleAreas)
         let matches = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
         for (key, record) in entries {
-            if record.isClosed(windowLookup(record.window)) {
+            let element = matches[key]?.element ?? retained[key]
+            if record.isClosed(windowLookup(record.window),
+                               accessibilityWindowExists: accessibilityWindowExists(record, retained: element)) {
                 entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue
             }
             // Read failure is not proof that the process ended. Retain its
             // journal until the original window's absence or PID reuse is known.
             guard let processImage = try? OrdinaryProcessImage.read(record.pid) else {
+                if Darwin.kill(record.pid, 0) != 0 && errno == ESRCH {
+                    entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue
+                }
                 recoveryReasons[key] = .identityUnavailable; continue
             }
             if processImage.launch != record.launch {
                 entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue
             }
             guard ordinaryDesktop() else { recoveryReasons[key] = .desktopUnavailable; continue }
-            guard let element = matches[key]?.element ?? retained[key] else {
+            guard let element else {
                 recoveryReasons[key] = fullscreenObservations.contains(key) ? .fullscreen : .inaccessible; continue
             }
             if (attribute(element, "AXFullScreen") as? Bool) == true {
                 recoveryReasons[key] = .fullscreen; continue
             }
-            guard ordinary(element, forRecovery: true), let current = frame(element) else {
+            guard recoverable(element, record: record), let current = frame(element) else {
                 recoveryReasons[key] = .inaccessible; continue
             }
             // Preserve a real later user move, but never retire the recovery
@@ -771,10 +777,10 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             entries[key]?.prepareRecovery(from: current, to: target)
             try save()
             do {
-                try write(element, target, expectedCurrent: current)
+                try write(element, target, expectedCurrent: current, recovery: record)
                 guard ordinaryDesktop() else { recoveryReasons[key] = .desktopUnavailable; continue }
                 if let actual = frame(element) {
-                    guard ordinary(element, forRecovery: true), ordinaryDesktop() else {
+                    guard recoverable(element, record: record), ordinaryDesktop() else {
                         recoveryReasons[key] = .desktopUnavailable; continue
                     }
                     // A minimized/off-Space window's AX restore frame remains
@@ -902,6 +908,26 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         return .present(owner: owner)
     }
 
+    private func accessibilityWindowExists(_ record: PublicBoundaryRecord, retained element: AXUIElement?) -> Bool? {
+        let inventory = accessibilityWindowNumbers[record.pid]
+        if inventory?.numbers.contains(record.window) == true { return true }
+        if let element {
+            var role: CFTypeRef?
+            let result = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
+            var pid: pid_t = 0
+            if result == .success, role as? String == kAXWindowRole,
+               AXUIElementGetPid(element, &pid) == .success, pid == record.pid {
+                let number = windowNumber(element)
+                if number == record.window || (number == 0 && retained[record.id].map({ CFEqual($0, element) }) == true) { return true }
+            }
+            if result == .invalidUIElement { return false }
+            return nil
+        }
+        // Incomplete AX enumeration or a busy AX server says nothing about a
+        // missing CG row. Keep recovery until the live window can be resolved.
+        return inventory?.complete == true ? false : nil
+    }
+
     private func liveSurfaceMatches(_ window: Window) -> Bool {
         guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, window.number) as? [[String: Any]], rows.count == 1,
               let row = rows.first, (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == window.pid,
@@ -914,6 +940,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private func snapshot(_ processes: [PublicBoundaryProcess]) -> [Window] {
         unmatchedVisibleFrames = []
         fullscreenObservations.removeAll()
+        accessibilityWindowNumbers.removeAll()
         guard let raw = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] else { return [] }
         let surfaces: [Surface] = raw.compactMap { row in
             guard (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
@@ -935,13 +962,27 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 unmatchedVisibleFrames += owned.filter { $0.onScreen }.map(\.frame); continue
             }
             var used = Set<UInt32>()
+            var observedNumbers = Set<UInt32>()
+            var completeNumbers = elements.count <= 128
             for element in elements.prefix(128) {
                 AXUIElementSetMessagingTimeout(element, 0.15)
+                let number = windowNumber(element)
+                if number > 0 { observedNumbers.insert(number) } else { completeNumbers = false }
                 guard let rectangle = frame(element) else { continue }
                 // Geometry alone is ambiguous for two stacked browser windows.
                 // Use the window's real AX number first; retain a unique geometry
                 // fallback for apps which cannot expose that read-only attribute.
-                let number = windowNumber(element)
+                let key = "\(process.pid):\(birth):\(number)"
+                if number > 0, let record = entries[key],
+                   (attribute(element, kAXMinimizedAttribute) as? Bool) == true,
+                   recoverable(element, record: record), used.insert(number).inserted {
+                    // A known minimized window may have no CG row and AppKit
+                    // may expose AXDialog while it is in the Dock. Its exact
+                    // AX window number retains recovery, never new avoidance.
+                    result.append(.init(pid: process.pid, launch: birth, number: number, bundle: process.bundle,
+                        element: element, frame: rectangle, onScreen: false))
+                    continue
+                }
                 let candidates = number > 0 ? owned.filter { $0.number == number }
                     : owned.filter { PublicBoundaryPolicy.close($0.frame, rectangle, tolerance: 2) }
                 guard candidates.count == 1, let candidate = candidates.first else { continue }
@@ -954,6 +995,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 result.append(.init(pid: process.pid, launch: birth, number: candidate.number, bundle: process.bundle,
                     element: element, frame: rectangle, onScreen: candidate.onScreen))
             }
+            accessibilityWindowNumbers[process.pid] = (observedNumbers, completeNumbers)
             unmatchedVisibleFrames += owned.filter { $0.onScreen && !used.contains($0.number) }.map(\.frame)
         }
         return result
@@ -975,6 +1017,20 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
               attribute(element, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole,
               (attribute(element, "AXFullScreen") as? Bool) == false else { return false }
         return forRecovery || (attribute(element, kAXMinimizedAttribute) as? Bool) == false
+    }
+    private func recoverable(_ element: AXUIElement, record: PublicBoundaryRecord) -> Bool {
+        if ordinary(element, forRecovery: true) { return true }
+        // This exception is restricted to a journaled, originally standard
+        // window. A new dialog never acquires an adjustment or recovery record.
+        var pid: pid_t = 0
+        let number = windowNumber(element)
+        let sameWindow = number == record.window ||
+            (number == 0 && retained[record.id].map({ CFEqual($0, element) }) == true)
+        return entries[record.id] != nil && AXUIElementGetPid(element, &pid) == .success && pid == record.pid &&
+            sameWindow && attribute(element, kAXRoleAttribute) as? String == kAXWindowRole &&
+            attribute(element, kAXSubroleAttribute) as? String == kAXDialogSubrole &&
+            (attribute(element, kAXMinimizedAttribute) as? Bool) == true &&
+            (attribute(element, "AXFullScreen") as? Bool) == false
     }
     private func settable(_ element: AXUIElement, from: SurfaceRect, to: SurfaceRect) -> Bool {
         var position = DarwinBoolean(false), size = DarwinBoolean(false)
@@ -1009,7 +1065,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         }
     }
 
-    private func write(_ element: AXUIElement, _ rect: SurfaceRect, expectedCurrent: SurfaceRect, adjustment: Bool = false) throws {
+    private func write(_ element: AXUIElement, _ rect: SurfaceRect, expectedCurrent: SurfaceRect,
+                       adjustment: Bool = false, recovery: PublicBoundaryRecord? = nil) throws {
         if adjustment && !preference.permits(currentPreferenceRevision) { throw WindowWriteError.desktopUnavailable }
         guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
         var size = CGSize(width: rect.width, height: rect.height), point = CGPoint(x: rect.x, y: rect.y)
@@ -1018,7 +1075,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
               !CGEventSource.buttonState(.combinedSessionState, button: .left) else { throw WindowWriteError.desktopUnavailable }
         if current.width != rect.width || current.height != rect.height {
             if adjustment && !preference.permits(currentPreferenceRevision) { throw WindowWriteError.desktopUnavailable }
-            guard ordinary(element, forRecovery: true), ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
+            guard recovery.map({ recoverable(element, record: $0) }) ?? ordinary(element, forRecovery: true),
+                  ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
             // A busy/unresponsive AX server is retryable. Only a successful
             // setter followed by a different AX/CG-confirmed frame establishes
             // an application clamp. Later geometry changes reconsider it.
@@ -1028,7 +1086,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         guard let afterSize = frame(element) else { throw WindowWriteError.inaccessible }
         if afterSize.x != rect.x || afterSize.y != rect.y {
             if adjustment && !preference.permits(currentPreferenceRevision) { throw WindowWriteError.desktopUnavailable }
-            guard ordinary(element, forRecovery: true), ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
+            guard recovery.map({ recoverable(element, record: $0) }) ?? ordinary(element, forRecovery: true),
+                  ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
             guard AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, p) == .success else { throw WindowWriteError.inaccessible }
         }
     }

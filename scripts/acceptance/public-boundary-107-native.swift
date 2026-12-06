@@ -249,17 +249,27 @@ private struct Refusal: Error {
                     }
                     sample["elements"] = values
                     let matches = values.indices.filter {
-                        values[$0][kAXIdentifierAttribute] as? String == identifier || values[$0][kAXTitleAttribute] as? String == title
+                        values[$0][kAXIdentifierAttribute] as? String == identifier && values[$0][kAXTitleAttribute] as? String == title
                     }
                     sample["matchingIndices"] = matches
                     reason = "ownedAXWindowNotUnique"
                     if matches.count == 1, let index = matches.first {
                         let value = values[index]
                         reason = "ownedAXWindowIdentityChanged"
+                        let subrole = value[kAXSubroleAttribute] as? String
+                        // The target's nonce-bound manifest retains the same
+                        // NSWindow and WindowServer number across miniaturize.
+                        // macOS 26 exposes that minimized standard window as
+                        // AXDialog and may omit its CG row. Require both the
+                        // target's real AppKit state and its actual AX state;
+                        // this observer never writes geometry or adopts dialogs.
+                        let knownMinimized = window["minimized"] as? Bool == true &&
+                            value[kAXMinimizedAttribute] as? Bool == true &&
+                            value["AXFullScreen"] as? Bool == false && subrole == kAXDialogSubrole
                         if value["pidStatus"] as? Int32 == AXError.success.rawValue,
                            value["pid"] as? Int32 == app.processIdentifier,
                            value[kAXRoleAttribute] as? String == kAXWindowRole,
-                           value[kAXSubroleAttribute] as? String == kAXStandardWindowSubrole {
+                           subrole == kAXStandardWindowSubrole || knownMinimized {
                             selected = (elements[index], value)
                         }
                     }
@@ -273,6 +283,7 @@ private struct Refusal: Error {
             var row: [String: Any] = ["windowID": number, "identifier": identifier,
                 "axFrame": axFrame(element) as Any? ?? NSNull(),
                 "axFullscreen": value["AXFullScreen"] ?? NSNull(),
+                "axSubrole": value[kAXSubroleAttribute] ?? NSNull(),
                 "axMinimized": value[kAXMinimizedAttribute] ?? NSNull(),
                 "cgPresent": exact.count == 1, "cgOnScreen": false,
                 "cgFrame": NSNull(), "appKitMinimized": window["minimized"] ?? NSNull()]

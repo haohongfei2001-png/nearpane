@@ -6,7 +6,9 @@ struct PublicBoundaryPolicyTests {
     @Test func closedWindowProofDoesNotDiscardUnreadableRecovery() {
         let record = PublicBoundaryRecord(pid: 42, launch: 1, window: 7, bundle: "test.application",
                                           original: .init(width: 800, height: 600), applied: .init(width: 700, height: 600))
-        #expect(record.isClosed(.absent))
+        #expect(record.isClosed(.absent, accessibilityWindowExists: false))
+        #expect(!record.isClosed(.absent))
+        #expect(!record.isClosed(.absent, accessibilityWindowExists: true))
         #expect(record.isClosed(.present(owner: 43)))
         #expect(!record.isClosed(.present(owner: 42)))
         #expect(!record.isClosed(.unavailable))
