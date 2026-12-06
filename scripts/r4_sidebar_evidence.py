@@ -337,9 +337,19 @@ def cards(sample, prefix):
     return by_id
 
 
-def verify_member_frame(tile, original, canvas, display):
+def member_bounds(members):
+    frames = [rect(row["frame"]) for row in members]
+    require(frames, "missing original group geometry")
+    left, top = min(r[0] for r in frames), min(r[1] for r in frames)
+    right, bottom = max(r[0] + r[2] for r in frames), max(r[1] + r[3] for r in frames)
+    return rect([left, top, right - left, bottom - top])
+
+
+def verify_member_frame(tile, original, canvas, content):
     cx, cy, cw, ch = rect(canvas["frame"])
-    dx, dy, dw, dh = rect(display)
+    # SpacePreviewGeometry fits this group's complete window union. Display
+    # bounds neither add empty desktop margins nor crop an offscreen portion.
+    dx, dy, dw, dh = content
     x, y, w, h = rect(original["frame"])
     require(all(abs(a - b) <= 1 for a, b in zip(rect(original["cgFrame"]), (x, y, w, h))),
             "CG and AX disagree on the visible original")
@@ -371,6 +381,7 @@ def projection_kind(sample, native_order, tiles):
 
 
 def visible_pair_layout(sample, group):
+    rect(sample["display"])
     actual = [row for row in sample["members"] if row["visible"] is True and row["atHome"] is True
               and row["space"] == sample["home"] and row["minimized"] is False]
     containers = cards(sample,"native-window-group:")
@@ -378,9 +389,16 @@ def visible_pair_layout(sample, group):
     members = cards(sample,"native-space-window:")
     require(len(actual) == 2 and set(containers) == set(choices) == {group} and len(members) == 2
             and not cards(sample,"current-desktop-window:"), "one composed visible card and two physical members required")
-    container, canvas = containers[group], choices[group]
-    require((canvas.get("parentGroup") or "").lower() == container["identifier"].lower()
-            and canvas["panel"] == container["panel"], "group choice outside the original visible card")
+    container, choice = containers[group], choices[group]
+    cx, cy, cw, ch = rect(choice["frame"])
+    require((choice.get("parentGroup") or "").lower() == container["identifier"].lower()
+            and choice["panel"] == container["panel"] and min(cw, ch) > 16
+            and all(abs(a - b) <= 1.5 for a, b in zip(rect(container["frame"]), (cx, cy, cw, ch))),
+            "group choice outside the original visible card")
+    # The visible background button spans the outer card, including its 8pt
+    # margin; member images occupy the inner SpacePreviewCard canvas.
+    canvas = dict(choice, frame=[cx + 8, cy + 8, cw - 16, ch - 16])
+    content = member_bounds(actual)
     display = uuid(sample["displayID"])
     projected = {}
     for row in actual:
@@ -388,7 +406,7 @@ def visible_pair_layout(sample, group):
         tile = members.get(key)
         require(tile and (tile.get("parentGroup") or "").lower() == container["identifier"].lower(),
                 "missing original visible member in its composed card")
-        verify_member_frame(tile, row, canvas, sample["display"])
+        verify_member_frame(tile, row, canvas, content)
         projected[row["number"]] = tile
     require(len(projected) == 2, "two distinct original windows required")
     return projection_kind(sample, sample["frontToBack"], projected)
@@ -398,6 +416,7 @@ def group_layout(before, held, ledger, group):
     require(before["end"] < held["start"] and before["home"] == held["home"]
             and before["display"] == held["display"] and not before["stageManagerEnabled"]
             and not held["stageManagerEnabled"], "changed desktop during group measurement")
+    rect(before["display"])
     original = {member_identity(r): r for r in before["members"]}
     parked = {member_identity(r): r for r in held["members"]}
     require(original.keys() == parked.keys() and len(original) == 3, "original fixture census")
@@ -407,6 +426,7 @@ def group_layout(before, held, ledger, group):
     require(group in group_cards and group not in cards(held, "observed-window-group:"), "visible and held cards overlap")
     card = group_cards[group]
     tiles = cards(held, "held-window:")
+    content = member_bounds([original[member_identity(row["original"]["window"])] for row in records])
     numbers = {}
     for record in records:
         key = member_identity(record["original"]["window"])
@@ -417,7 +437,8 @@ def group_layout(before, held, ledger, group):
                 and uuid(record["original"]["lifetime"]) == uuid(record["hidden"]["lifetime"]), "held member correspondence")
         member = uuid(record["member"])
         require(member in tiles and tiles[member]["panel"] == card["panel"], "original member control")
-        verify_member_frame(tiles[member], src, card, held["display"])
+        # The held group button is already inside SpacePreviewCard's padding.
+        verify_member_frame(tiles[member], src, card, content)
         numbers[key[-1]] = tiles[member]
     return projection_kind(held, before["frontToBack"], numbers)
 

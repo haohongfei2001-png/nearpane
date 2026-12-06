@@ -1024,14 +1024,25 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     /// A changing bystander roster does not transfer ownership of already held
-    /// windows. This checks only the current native environment, never a window
-    /// identity, layout, completed witness or permission to issue a new write.
+    /// windows. This retains only the current native environment, never a
+    /// completed witness or permission to write. Returning from Show Desktop
+    /// additionally rejects contradictions in already held window rows.
     static func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, after previous: DesktopSnapshot,
-        scope: StageGroupScope, permissionsAvailable: Bool, retained: Set<NativeSpaceWindow> = [], now: Date = .now,
+        scope: StageGroupScope, permissionsAvailable: Bool, retained: Set<NativeSpaceWindow> = [],
+        preserving expected: [NativeSpaceWindow: StageWindowState]? = nil, now: Date = .now,
         uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
         guard permissionsAvailable, snapshot.revision > previous.revision else { return false }
-        return matchesOwnedNativeEnvironment(snapshot, after: previous, scope: scope, retained: retained,
-            now: now, uptime: uptime)
+        guard matchesOwnedNativeEnvironment(snapshot, after: previous, scope: scope, retained: retained,
+            now: now, uptime: uptime) else { return false }
+        if let expected {
+            let numbers = Set(retained.map(\.number))
+            guard !retained.isEmpty, Set(expected.keys) == retained,
+                  snapshot.native?.catalogIssueWindows?.contains(where: { numbers.contains($0.number) }) != true,
+                  let originalScope = previous.scopes.first(where: { UUID(uuidString: $0.displayID) == scope.display }),
+                  let home = originalScope.records.first(where: \.isCurrent)?.id,
+                  heldRowsMatch(snapshot, display: originalScope.displayID, home: home, expected: expected) else { return false }
+        }
+        return true
     }
 
     private static func matchesOwnedNativeEnvironment(_ snapshot: DesktopSnapshot, after previous: DesktopSnapshot,
@@ -1106,7 +1117,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, owner: StageEngineOwner,
-        verifying: Bool = false, minimization: StageWindowMinimization? = nil) -> Bool {
+        verifying: Bool = false, minimization: StageWindowMinimization? = nil, preservingWindowRows: Bool = false) -> Bool {
         // Reserving a read-only witness and draining an earlier observer do not
         // release this owner. Read/write permits still require the ready scope;
         // this check only retains its unchanged native environment.
@@ -1134,7 +1145,8 @@ import NearpaneOrdinaryWindowRuntime
         }
         return Self.retainsEnvironmentDuringIncompleteCatalog(snapshot, after: previous, scope: scope,
             permissionsAvailable: AXIsProcessTrusted() && WindowContentPreview.sessionAvailable() &&
-                !StageManagerPreference.ownsWindowDispatch, retained: Set(bindings.keys))
+                !StageManagerPreference.ownsWindowDispatch, retained: Set(bindings.keys),
+            preserving: preservingWindowRows ? lastStates : nil)
     }
 
     /// A usable-area expansion may change ratios, but cannot move a physical

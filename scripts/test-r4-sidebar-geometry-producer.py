@@ -10,10 +10,23 @@ from uuid import uuid4
 
 sys.path.insert(0,str(Path(__file__).parent/"acceptance/independent-stage"))
 from signed_cohort import disposable_mode, validate_scenario
-from r4_sidebar_evidence import actual_visible_and_held, verify_geometry_cases
+from r4_sidebar_evidence import actual_visible_and_held, member_bounds, verify_geometry_cases, verify_member_frame
 
 
 class GeometryCases(unittest.TestCase):
+    def test_single_window_fills_the_canvas_without_cropping_its_offscreen_pixels(self):
+        original = dict(frame=[-230,70,100,60],cgFrame=[-230,70,100,60])
+        canvas = dict(panel=9,frame=[40,80,200,100])
+        tile = dict(panel=9,frame=[40+50/3,80,500/3,100])
+        content = member_bounds([original])
+        verify_member_frame(tile,original,canvas,content)
+        for changed in (dict(tile,panel=10),dict(tile,frame=[40+50/3+2,80,500/3,100]),
+                        dict(tile,frame=[40+50/3,80,400/3,100])):
+            with self.subTest(changed=changed),self.assertRaises(ValueError):
+                verify_member_frame(changed,original,canvas,content)
+        with self.assertRaises(ValueError):
+            verify_member_frame(tile,dict(original,cgFrame=[-228,70,100,60]),canvas,content)
+
     def test_visible_pair_uses_actual_group_control_and_two_live_members(self):
         group,held_id,generation=(str(uuid4()) for _ in range(3))
         member_ids=[str(uuid4()) for _ in range(3)]
@@ -36,15 +49,22 @@ class GeometryCases(unittest.TestCase):
                 actual_visible_and_held(row,original,later,group,generation)
 
     def test_signed_scope_requires_product_phase_with_original_fields(self):
+        display = str(uuid4())
+        plan = dict(cohort=dict(home=11,pair=[dict(id=11,uuid=str(uuid4())),dict(id=12,uuid=str(uuid4()))]),
+                    opening=dict(display=display,protectedTopology=dict(screens=[
+                        dict(display=display,bounds=[0,0,1920,1080],scale=2,rotation=0)],otherDisplays=[])))
+        counters = (1,2,3,4,5)
         base = dict(schema=1,nonce=str(uuid4()),purpose="product",iterations=10,profile="profile",output="phase",
                     fixtures=[],r4Controller="Controller",systemHelper="SplitViewHelper")
+        base["operatorRapid"] = dict(nonce=base["nonce"],home=11,pair=plan["cohort"]["pair"],display=display,
+                                     input=list(counters),protectedTopology=plan["opening"]["protectedTopology"])
         for name in ("sidebarPairGeometry","sidebarOverlapGeometry"):
             self.assertEqual(disposable_mode(name),("signed-cohort-geometry","geometry"))
             config = dict(base,productScenario=name)
-            validate_scenario(config,{},None,())
+            validate_scenario(config,plan,None,counters)
             for bad in (dict(config,purpose="restartLifecycle"),dict(config,stageWriter=True)):
                 with self.assertRaises(ValueError):
-                    validate_scenario(bad,{},None,())
+                    validate_scenario(bad,plan,None,counters)
 
     def test_original_case_owner_press_and_geometry(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -64,6 +84,13 @@ class GeometryCases(unittest.TestCase):
                           hostCDHash="1"*40,generation=generation)
             owner = dict(generation=generation)
             boxes = [[0,0,35,40], [14 if kind=="overlap" else 50,12,44,50], [5,62,20,30]]
+            # Explicit expected image bounds for a 100x100 inner canvas. Each
+            # composition shares one transform; the unrelated third window is excluded.
+            projected = {
+                "singleton": [[6.25,0,87.5,100],boxes[1]],
+                "pair": [[0,17.0213,37.2340,42.5532],[53.1915,29.7872,46.8085,53.1915]],
+                "overlap": [[3.2258,0,56.4516,64.5161],[25.8065,19.3548,70.9677,80.6452]],
+            }[kind]
             members = [dict(pid=101+i,birth=80+i,number=21+i,frame=r,cgFrame=r,visible=True,atHome=True,
                             minimized=False,space=10) for i,r in enumerate(boxes)]
             selected = 0 if kind=="singleton" else 1
@@ -74,7 +101,7 @@ class GeometryCases(unittest.TestCase):
                 life = str(uuid4())
                 records.append(dict(group=group,member=ids[i],original=dict(lifetime=life,window=window),
                                     hidden=dict(lifetime=life,window=window,hiddenSpaceID=13)))
-                tiles.append(dict(panel=9,identifier="held-window:"+ids[i],frame=boxes[i]))
+                tiles.append(dict(panel=9,identifier="held-window:"+ids[i],frame=projected[i]))
             ledger = dict(owner=owner,pending=None,owned=records)
             base = dict(schema=1,event="sidebarGroupRead",nonce=nonce,home=10,stageManagerEnabled=False,
                         display=[0,0,100,100],**{k:v for k,v in worker.items() if k!="generation"})
@@ -82,16 +109,16 @@ class GeometryCases(unittest.TestCase):
             container = "native-window-group:" + group
             children = ["native-space-window:" + f"{display}:10:{m['pid']}:{m['number']}" for m in members[:2]]
             visible_cards = [dict(identifier=container,panel=9,frame=[-8,-8,116,116]),
-                             dict(identifier="stage-group-select:"+group,parentGroup=container,panel=9,frame=[0,0,100,100])]
-            visible_cards.extend(dict(identifier=child,parentGroup=container,panel=9,frame=boxes[i])
+                             dict(identifier="stage-group-select:"+group,parentGroup=container,panel=9,frame=[-8,-8,116,116])]
+            visible_cards.extend(dict(identifier=child,parentGroup=container,panel=9,frame=projected[i])
                                  for i,child in enumerate(children))
             before = dict(base,start=1,end=2,displayID=display,frontToBack=[21,22,23],
                           members=[dict(m,visible=i in parked,atHome=i in parked) for i,m in enumerate(members)],
-                          cards=visible_cards,intersections=[dict(members=children,point=[20,20],axStatus=0,receiver=children[0])])
+                          cards=visible_cards,intersections=[dict(members=children,point=[40,30],axStatus=0,receiver=children[0])])
             held = dict(base,start=3,end=4,frontToBack=[],members=[
                 dict(m,visible=i not in parked,atHome=i not in parked,space=13 if i in parked else 10) for i,m in enumerate(members)],
                 cards=[dict(panel=9,identifier="native-held-group:"+group,frame=[0,0,100,100]),*tiles],intersections=[
-                    dict(members=["held-window:"+m for m in ids[:2]],point=[20,20],axStatus=0,receiver="held-window:"+ids[0])])
+                    dict(members=["held-window:"+m for m in ids[:2]],point=[40,30],axStatus=0,receiver="held-window:"+ids[0])])
             restored = dict(base,start=7,end=8,frontToBack=[members[selected]["number"],21] if selected else [21],
                             members=[dict(m,focused=i==selected,visible=i in parked,atHome=i in parked) for i,m in enumerate(members)])
             restored2 = dict(restored,start=9,end=10)
@@ -128,12 +155,24 @@ class GeometryCases(unittest.TestCase):
                 ("pair", lambda r: r["cards"][-1].update(identifier="native-space-window:other:10:102:22")),
                 ("pair", lambda r: r["cards"][-1].update(frame=r["cards"][-2]["frame"])),
                 ("pair", lambda r: r["cards"][-1].update(panel=12)),
+                ("pair", lambda r: r.update(display=[0,0,0,100])),
+                ("pair", lambda r: r["cards"][1].update(frame=[0,0,100,100])),
+                ("pair", lambda r: r["cards"][-1].update(frame=r["members"][1]["frame"])),
                 ("overlap", lambda r: r["intersections"][0].update(receiver=r["cards"][-1]["identifier"])),
             ):
                 with self.subTest(case=case,mutation=mutation):
                     path = case + "-visible.json"
                     changed = copy.deepcopy(indexed[path])
                     mutation(changed)
+                    (root/path).write_text(json.dumps(changed))
+                    with self.assertRaises(ValueError): replay()
+                    (root/path).write_text(json.dumps(indexed[path]))
+            for kind in ("singleton","pair","overlap"):
+                with self.subTest(old_display_projection=kind):
+                    path = kind + "-held.json"
+                    changed = copy.deepcopy(indexed[path])
+                    for tile, original in zip(changed["cards"][1:],indexed[kind+"-visible.json"]["members"]):
+                        tile["frame"] = original["frame"]
                     (root/path).write_text(json.dumps(changed))
                     with self.assertRaises(ValueError): replay()
                     (root/path).write_text(json.dumps(indexed[path]))

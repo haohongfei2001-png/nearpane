@@ -429,13 +429,14 @@ import NearpaneOrdinaryWindowRuntime
 
     private func hasRetainedIdleOwner(_ engine: StageWindowEngineController, session: StageEngineSession,
                                       granted: Consent, witness: StageWindowEngineWitness,
-                                      allowingRefresh: Bool = false) -> Bool {
+                                      allowingRefresh: Bool = false, allowingWallpaperReturn: Bool = false) -> Bool {
         let owner = session.owner
         return !session.isFrozen && !engine.coordinator.requiresRecovery &&
             engine.coordinator.retainedOwner == owner && granted.scope == witness.scope && granted.evidence == owner.evidence &&
             (heldRefresh == nil || allowingRefresh) && minimizeTask == nil && pendingMinimized.isEmpty &&
             !releasing && !recoveryRequested && !terminationOwnsLane && !unreadableLedger &&
-            !wallpaperPaused && releaseInput == nil && heldSuccessor == nil &&
+            (!wallpaperPaused || (allowingWallpaperReturn && wallpaperState == .returning)) &&
+            releaseInput == nil && heldSuccessor == nil &&
             coldReturnTask == nil && !coldReturnPending && !resumeEnqueued
     }
 
@@ -460,19 +461,20 @@ import NearpaneOrdinaryWindowRuntime
 
     func retainsIdleOwnerDuringIncompleteCatalog(_ snapshot: DesktopSnapshot) -> Bool {
         let verifying = isVerifyingIdleGroup
+        let returning = verifying && wallpaperState == .returning
         guard snapshot.native?.catalogComplete == false,
               NativeSidebarNavigation.shared.idleGeneration != nil,
               let engine, let session = engine.session, let witness, let granted,
               !session.backendFailed,
               hasRetainedIdleOwner(engine, session: session, granted: granted, witness: witness,
-                  allowingRefresh: true) else { return false }
+                  allowingRefresh: true, allowingWallpaperReturn: returning) else { return false }
         // canObserve includes the complete management catalogue. That remains
         // necessary for a new witness, not for retaining this unchanged owner
         // while an idle observer publishes an incomplete window list. The same
         // owner also remains held throughout its existing HEALTH/read refresh;
         // that refresh still reports its own health and original-window failures.
         guard witness.retainsEnvironmentDuringIncompleteCatalog(snapshot, owner: session.owner,
-            verifying: verifying) else { return false }
+            verifying: verifying, preservingWindowRows: returning) else { return false }
         retainedIdleCatalog = .init(snapshot: snapshot, revision: revision, owner: session.owner,
             session: ObjectIdentifier(session), witness: ObjectIdentifier(witness), granted: granted,
             navigationEpoch: NativeSidebarNavigation.shared.ownershipEpoch)
@@ -1079,14 +1081,34 @@ import NearpaneOrdinaryWindowRuntime
             return
         }
         guard engine.canObserve else { return }
+        let navigation = NativeSidebarNavigation.shared
+        guard let idle = navigation.idleGeneration else { return }
         let token = revision, scope = witness.scope
+        let navigationEpoch = navigation.ownershipEpoch, input = NativeSelectionPermit.inputCounters()
+        let originalGrant = granted
         heldRefresh = Task { [weak self, weak feed] in
             guard let self, let feed else { return }
-            defer { heldRefresh = nil }
+            defer { idleVerificationCurrent = nil; heldRefresh = nil }
+            idleVerificationCurrent = { [weak self, weak feed] in
+                guard let self, let feed, let originalGrant else { return false }
+                return !Task.isCancelled && self.wallpaperState == .returning && self.revision == token &&
+                    navigation.idleGeneration == idle && navigation.ownershipEpoch == navigationEpoch &&
+                    NativeSelectionPermit.inputCounters() == input && self.feed === feed &&
+                    self.engine === engine && engine.session === session && self.witness === witness &&
+                    self.granted == originalGrant && !session.backendFailed && self.heldRefresh != nil &&
+                    self.hasRetainedIdleOwner(engine, session: session, granted: originalGrant,
+                        witness: witness, allowingRefresh: true, allowingWallpaperReturn: true)
+            }
             do {
                 var previous: StageWindowSample?
                 for _ in 0..<2 {
-                    let sample = try await session.read(scope)
+                    // A bystander can appear during the native return animation.
+                    // Wait for the next ordinary publication when its directory
+                    // is incomplete; every original still needs the full read.
+                    guard let sample = try await Self.readIdleGroup(scope: scope,
+                        current: { self.isVerifyingIdleGroup },
+                        retains: { self.retainsIdleOwnerDuringIncompleteCatalog($0) },
+                        read: { try await session.read(scope, current: { self.isVerifyingIdleGroup }) }) else { return }
                     guard !Task.isCancelled, wallpaperState == .returning, token == revision,
                           engine.coordinator.observesActiveGroup(sample, owner: session.owner,
                               mayManage: session.mayManage, requiringActiveFocus: false),
@@ -1097,7 +1119,7 @@ import NearpaneOrdinaryWindowRuntime
                     previous = sample
                 }
                 try await session.checkHealth()
-                guard !Task.isCancelled, wallpaperState == .returning, token == revision else { return }
+                guard isVerifyingIdleGroup else { throw StageSwitchError.interrupted }
                 wallpaperState = .ordinary
                 needsReassessment = true
                 observedCapability = nil
@@ -2210,12 +2232,12 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     /// A directory miss during a healthy idle read is not an original-window
-    /// failure. Refresh that directory once, then repeat the full witness only
-    /// after complete native evidence returns. Repeated misses wait for the
-    /// existing observer; physical errors are never converted into a retry.
+    /// failure. When requested, refresh that directory once before repeating the
+    /// full witness. Otherwise, or after repeated misses, wait for the existing
+    /// observer; physical errors are never converted into a retry.
     static func readIdleGroup(scope: StageGroupScope, current: @MainActor () -> Bool,
         retains: @MainActor (DesktopSnapshot) -> Bool,
-        readDirectory: @MainActor () async -> DesktopSnapshot?,
+        readDirectory: (@MainActor () async -> DesktopSnapshot?)? = nil,
         read: @MainActor () async throws -> StageWindowSample) async throws -> StageWindowSample? {
         for attempt in 0..<2 {
             guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
@@ -2226,7 +2248,7 @@ import NearpaneOrdinaryWindowRuntime
             }
             catch let pending as StageWindowEngineWitness.IdleCatalogUnavailable {
                 guard !Task.isCancelled, current(), retains(pending.snapshot) else { throw pending }
-                guard attempt == 0 else { return nil }
+                guard attempt == 0, let readDirectory else { return nil }
                 let original = pending.snapshot
                 let began = Date(), uptime = ProcessInfo.processInfo.systemUptime
                 let next = await readDirectory()

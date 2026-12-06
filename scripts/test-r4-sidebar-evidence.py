@@ -135,7 +135,10 @@ class SidebarReceipts(unittest.TestCase):
                 member = ids[num - 1]
                 original = {"window": identity, "lifetime": member}
                 records.append({"group": group, "member": member, "original": original, "hidden": dict(original, hiddenSpaceID=17)})
-                cards.append({"identifier": "held-window:" + member, "frame": [x / 2, 0, 30, 25], "panel": 90})
+                # The two owned members span 80x50; the third window is not in
+                # this group. Fit that union into the observed 50x50 canvas.
+                cards.append({"identifier": "held-window:" + member,
+                              "frame": [x * .625, 9.375, 37.5, 31.25], "panel": 90})
         base = {"home": 12, "stageManagerEnabled": False, "display": [0, 0, 100, 100]}
         before = dict(base, end=10, members=source, frontToBack=[2, 1, 3])
         cards.append({"identifier": "native-held-group:" + group, "frame": [0, 0, 50, 50], "panel": 90})

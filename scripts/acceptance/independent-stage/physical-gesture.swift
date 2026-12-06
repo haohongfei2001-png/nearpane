@@ -162,16 +162,31 @@ private func fixtureCards(_ pid: pid_t, numbers: Set<String>) -> Row? {
             let id = attr(item, kAXIdentifierAttribute) as? String ?? ""
             if numbers.contains(id), attr(item, kAXRoleAttribute) as? String == kAXButtonRole,
                attr(item, kAXEnabledAttribute) as? Bool == true, let frame = bounds(item) {
-                var actions: CFArray?, hit: AXUIElement?
+                var actions: CFArray?
                 if AXUIElementCopyActionNames(item, &actions) == .success,
-                   (actions as? [String])?.contains(kAXPressAction) == true,
-                   AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(frame.midX), Float(frame.midY), &hit) == .success,
-                   var current = hit {
-                    for _ in 0..<14 {
-                        guard owner(current) == pid else { break }
-                        if CFEqual(current, item) { cards.append(id); break }
-                        guard let parent = element(attr(current, kAXParentAttribute)) else { break }
-                        current = parent
+                   (actions as? [String])?.contains(kAXPressAction) == true {
+                    // A composed group's center belongs to its member pixels.
+                    // Probe only its actual 8 pt outer glass, retaining the same
+                    // original AX button as the required receiver at every point.
+                    let points = id.hasPrefix("stage-group-select:") ? [
+                        CGPoint(x: frame.minX + min(4, frame.width / 2), y: frame.midY),
+                        CGPoint(x: frame.maxX - min(4, frame.width / 2), y: frame.midY),
+                        CGPoint(x: frame.midX, y: frame.minY + min(4, frame.height / 2)),
+                        CGPoint(x: frame.midX, y: frame.maxY - min(4, frame.height / 2))
+                    ] : [CGPoint(x: frame.midX, y: frame.midY)]
+                    let system = AXUIElementCreateSystemWide()
+                    var matched = false
+                    for point in points {
+                        var hit: AXUIElement?
+                        guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit) == .success,
+                              var current = hit else { continue }
+                        for _ in 0..<14 {
+                            guard owner(current) == pid else { break }
+                            if CFEqual(current, item) { matched = true; break }
+                            guard let parent = element(attr(current, kAXParentAttribute)) else { break }
+                            current = parent
+                        }
+                        if matched { cards.append(id); break }
                     }
                 }
             }
@@ -192,7 +207,13 @@ private func origin(_ host: pid_t, cards: Set<String>, appKitPoint: CGPoint? = n
         for _ in 0..<14 {
             guard owner(current) == pid else { break }
             let id = attr(current, kAXIdentifierAttribute) as? String ?? ""
-            if cards.contains(id) || ["desktop-reserved-region", "sidebar-module-scroll", "sidebar-clock", "nearpane-open-panel"].contains(id) { return "sidebar" }
+            // Member buttons and the background are siblings. Only the exact
+            // ancestor of an enrolled group may identify a member as sidebar.
+            let groupPrefix = "native-window-group:"
+            let enrolledGroup = id.hasPrefix(groupPrefix) &&
+                cards.contains("stage-group-select:" + String(id.dropFirst(groupPrefix.count)))
+            if cards.contains(id) || enrolledGroup ||
+               ["desktop-reserved-region", "sidebar-module-scroll", "sidebar-clock", "nearpane-open-panel"].contains(id) { return "sidebar" }
             guard let parent = element(attr(current, kAXParentAttribute)) else { break }
             current = parent
         }

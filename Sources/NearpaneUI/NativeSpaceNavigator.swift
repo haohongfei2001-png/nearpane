@@ -155,6 +155,7 @@ struct NativeWindowGroupCard: View {
                         }
                         .menuStyle(.borderlessButton).fixedSize().padding(3)
                         .accessibilityLabel("另有 " + String(unplaced.count) + " 扇窗口的位置尚未确认")
+                        .accessibilityIdentifier("native-group-unplaced:" + id.uuidString)
                     }
                 }
             }

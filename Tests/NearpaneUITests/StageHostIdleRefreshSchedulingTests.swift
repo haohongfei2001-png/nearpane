@@ -164,6 +164,55 @@ import Testing
             ["idle read completed", "new selection requires fresh proof"]))
     }
 
+    @Test(arguments: ["bystander", "closed", "replaced", "space", "input", "ownership"])
+    func wallpaperReturnWaitsForTheNextObservationOnlyWithoutOriginalContradictions(_ change: String) async throws {
+        let fixture = StageHostGroupProjectionTests()
+        let previous = fixture.snapshot([fixture.window(8)], accessibility: .available)
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        let key = NativeSpaceWindow(pid: 614, birth: 3400, number: 8)
+        let state = StageWindowState(window: key, lifetime: UUID(), frame: fixture.rect, visibility: .visible)
+        let expected = StageWindowSample(scope: scope, generation: UUID(), sequence: 70,
+            workArea: fixture.rect, windows: [key: state], focus: key, nativeID: 4)
+        var pending = fixture.snapshot([fixture.window(8)], complete: false,
+            request: .init(session: previous.sessionID, revision: previous.revision + 1, parentPID: 1,
+                fixtureWindows: nil, anchors: [], experimentalSpaces: false), accessibility: .partial)
+        pending.native?.catalogIssues = ["windowRosterChanged", "windowIdentityOrBounds:pid=614,window=152"]
+        switch change {
+        case "closed": pending.windows = []
+        case "replaced": pending.windows[0].metadata = .init(number: key.number, pid: key.pid,
+            launchMicroseconds: key.birth + 1, element: nil, globalFrame: fixture.rect, frontToBack: 0,
+            minimized: false, fullScreen: false, isOnscreen: true, onActiveDesktop: true, overviewSpaceID: "4")
+        case "space": pending.scopes = [.init(id: "scope", displayID: fixture.display,
+            records: [.init(id: "5", isCurrent: true, ordinaryUUID: UUID())])]
+        default: break
+        }
+        var current = true, reads = 0, returned = false, completed: StageWindowSample?
+        do {
+            completed = try await StageWindowEngineHost.readIdleGroup(scope: scope, current: { current }, retains: {
+                StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog($0, after: previous,
+                    scope: scope, permissionsAvailable: true, retained: [key], preserving: expected.windows)
+            }, read: {
+                reads += 1
+                if change == "input" { current = false }
+                if change == "ownership" { throw StageSwitchError.ownership }
+                throw StageWindowEngineWitness.IdleCatalogUnavailable(snapshot: pending)
+            })
+        } catch { returned = true }
+        // The return-confirmation caller keeps the old group only for this
+        // typed directory miss. It neither repeats the read nor confirms it.
+        #expect(reads == 1 && completed == nil)
+        #expect(returned == (change != "bystander"))
+        if change == "bystander" {
+            let nextObservation = try await StageWindowEngineHost.readIdleGroup(scope: scope,
+                current: { current }, retains: { _ in false }, read: {
+                    reads += 1
+                    return expected
+                })
+            #expect(reads == 2 && nextObservation?.sequence == expected.sequence)
+            #expect(nextObservation?.windows == expected.windows)
+        }
+    }
+
     @Test(arguments: ["complete", "recovered", "directoryStillMissing", "witnessStillMissing"])
     func aHealthyIdleReadKeepsItsOwnerAcrossOnlyOneDirectoryRetry(_ outcome: String) async throws {
         let fixture = StageHostGroupProjectionTests()
