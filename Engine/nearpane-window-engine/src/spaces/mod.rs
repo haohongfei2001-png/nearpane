@@ -503,10 +503,10 @@ impl<P: Platform> State<P> {
             if d.id == 0
                 || d.display == [0; 16]
                 || !ids.insert(d.id)
-                // An uninitialized inactive Desktop remains part of the exact
-                // topology, but cannot be the current or retained home scope.
-                || (d.uuid == [0; 16] && (d.current != 0 ||
-                    (d.display == home.display && d.id == home.id)))
+                // An uninitialized Desktop can become current through normal
+                // system navigation. Observe it exactly without allowing it to
+                // become the retained home of any managed window transaction.
+                || (d.uuid == [0; 16] && d.display == home.display && d.id == home.id)
                 || (d.uuid != [0; 16] && !scopes.insert((d.display, d.uuid)))
             {
                 return Err(unknown(Why::Topology));
@@ -572,7 +572,7 @@ impl<P: Platform> State<P> {
         let before = self.sys.all(c)?;
         self.scope(c, slot.home, top, a)?;
         if from_minimized { self.minimized_view(c, lease, witness, 0)?; }
-        else { self.view(c, lease, witness, 0, false)?; }
+        else { self.view(c, lease, witness, 0, false, None)?; }
         a.active()?;
         let sid = self.sys.create(c).inspect_err(|_| self.failed = true)?;
         // Never claim or destroy a pre-existing ID, even when creation returned it.
@@ -648,7 +648,8 @@ impl<P: Platform> State<P> {
             self.sys.wait(Duration::from_millis(4));
         }
     }
-    fn view(&self, c: i32, lease: Lease, w: &P::Witness, sid: u64, hidden: bool) -> Check<Seen> {
+    fn view(&self, c: i32, lease: Lease, w: &P::Witness, sid: u64, hidden: bool,
+            overview_frame: Option<[f64; 4]>) -> Check<Seen> {
         let window = lease.window;
         let mut timing = ReadTiming::new("view", window, "minimized");
         if self.sys.minimized(w).inspect_err(|&fault| trace_fault("view-minimized-read", lease, sid, fault))? {
@@ -681,18 +682,28 @@ impl<P: Platform> State<P> {
         }
         timing.stage("second-see");
         let b = self.sys.see(window, w)?;
-        timing.stage("managed-desktops");
-        let home_visible = self.sys.desktops(c)?.iter().any(|d| {
-            d.display == lease.slot.home.display && d.id == lease.slot.home.id && d.current == 1
-        });
-        timing.stage("geometry-and-visibility");
-        if a.rect != b.rect
-            || a.visible != b.visible
-            || (!self.sys.transparent_canary(w)
-                && b.visible == hidden
-                && (hidden || (home_visible && !self.sys.enrolled_transparent_fixture(window))))
-        {
-            return Err(unknown(Why::Readback));
+        if let Some(expected) = overview_frame {
+            timing.stage("original-ax-layout");
+            // OP13 returns real windows to macOS while its overview controls
+            // their CG presentation. App Expose can keep another app offscreen;
+            // membership and the original AX layout still prove its return.
+            if hidden || self.sys.restored_document_frame(w)? != expected {
+                return Err(unknown(Why::Identity));
+            }
+        } else {
+            timing.stage("managed-desktops");
+            let home_visible = self.sys.desktops(c)?.iter().any(|d| {
+                d.display == lease.slot.home.display && d.id == lease.slot.home.id && d.current == 1
+            });
+            timing.stage("geometry-and-visibility");
+            if a.rect != b.rect
+                || a.visible != b.visible
+                || (!self.sys.transparent_canary(w)
+                    && b.visible == hidden
+                    && (hidden || (home_visible && !self.sys.enrolled_transparent_fixture(window))))
+            {
+                return Err(unknown(Why::Readback));
+            }
         }
         timing.completed();
         Ok(b)
@@ -736,7 +747,7 @@ impl<P: Platform> State<P> {
             return Err(fail(Why::Identity));
         }
         self.occupants(c, lease.slot, sid)?;
-        let original = self.view(c, lease, &bound.witness, sid, !hidden)?;
+        let original = self.view(c, lease, &bound.witness, sid, !hidden, None)?;
         // Only OP13 may interpret a signed system overview presentation. The
         // retained original AX receiver must still expose its unchanged logical
         // layout; a CG thumbnail is never adopted as the window's new layout.
@@ -860,14 +871,7 @@ impl<P: Platform> State<P> {
                 return Err(Fault(TIMEOUT, Why::Uncertain));
             }
             timing.begin_full_view();
-            let observation = self.view(c, lease, &bound.witness, sid, hidden).and_then(|seen| {
-                if let Some(expected) = overview_frame {
-                    if self.sys.restored_document_frame(&bound.witness)? != expected {
-                        return Err(unknown(Why::Identity));
-                    }
-                }
-                Ok(seen)
-            });
+            let observation = self.view(c, lease, &bound.witness, sid, hidden, overview_frame);
             match observation {
                 Ok(seen) if overview_frame.is_some() || seen.rect == original.rect => {
                     timing.positive_full_view();
@@ -948,7 +952,7 @@ impl<P: Platform> State<P> {
             return Err(fail(Why::Conflict));
         }
         let witness = match self.remembered(lease) { Some(w) => w, None => self.sys.bind(lease.window)? };
-        let original = self.view(c, lease, &witness, 0, false)?;
+        let original = self.view(c, lease, &witness, 0, false, None)?;
         if original.rect != expected {
             return Err(unknown(Why::Identity));
         }
@@ -991,7 +995,7 @@ impl<P: Platform> State<P> {
             let frame = [q.frame.x, q.frame.y, q.frame.width, q.frame.height];
             let hid = request.hid;
             if self.sys.physical_input()? != hid { return Err(unknown(Why::MinimizedFocus)); }
-            if self.view(c, named, &saved.witness, 0, false)?.rect != frame { return Err(unknown(Why::Identity)); }
+            if self.view(c, named, &saved.witness, 0, false, None)?.rect != frame { return Err(unknown(Why::Identity)); }
             Some((named, saved.witness.clone(), SiblingScope {
                 connection: c, pid: lease.window.pid, birth: lease.window.birth, home: lease.slot.home.id, hidden: 0,
                 target: lease.window.number, receiver: named.window.number, target_rect: before.rect, receiver_rect: frame, hid,
@@ -1006,7 +1010,7 @@ impl<P: Platform> State<P> {
                 let saved = self.visible.get(&receiver).filter(|saved|
                     saved.lease.slot.home == lease.slot.home && saved.lease.generation == lease.generation
                     && !self.owned.contains_key(&receiver)).ok_or(unknown(Why::MinimizedFocus))?;
-                if !self.view(c, saved.lease, &saved.witness, 0, false)?.visible {
+                if !self.view(c, saved.lease, &saved.witness, 0, false, None)?.visible {
                     return Err(unknown(Why::MinimizedFocus));
                 }
                 self.sys.confirm_original_receiver(&focus, receiver, &saved.witness)?;
@@ -1053,7 +1057,7 @@ impl<P: Platform> State<P> {
         original_input(&self.sys)?;
         let sibling = sibling.map(|(named, receiver, mut proof)| { proof.hidden = sid; (named, receiver, proof) });
         if let Some((named, receiver, proof)) = &sibling {
-            if self.view(c, *named, receiver, sid, false)?.rect != proof.receiver_rect ||
+            if self.view(c, *named, receiver, sid, false, None)?.rect != proof.receiver_rect ||
                self.sys.sibling_focus(&focus, &bound.witness, receiver, proof)? != SiblingFocus::Receiver {
                 return Err(unknown(Why::MinimizedFocus));
             }
@@ -1117,13 +1121,13 @@ impl<P: Platform> State<P> {
             let sample = match (surface, minimized) {
                 (Err(fault), _) | (_, Err(fault)) => Err(fault),
                 (_, Ok(true)) => Err(unknown(Why::MinimizedOrAX)),
-                (Ok(_), Ok(false)) if confined => self.view(c, lease, &bound.witness, sid, true),
+                (Ok(_), Ok(false)) if confined => self.view(c, lease, &bound.witness, sid, true, None),
                 _ => Err(unknown(Why::Readback)),
             };
             match sample {
                 Ok(seen) if seen.rect == before.rect => {
                     if let Some((named, receiver, proof)) = &sibling {
-                        if self.view(c, *named, receiver, sid, false)?.rect != proof.receiver_rect {
+                        if self.view(c, *named, receiver, sid, false, None)?.rect != proof.receiver_rect {
                             return Err(unknown(Why::Identity));
                         }
                         match self.sys.sibling_focus(&focus, &bound.witness, receiver, proof)? {
@@ -1229,15 +1233,13 @@ impl<P: Platform> State<P> {
         if overview_return && self.sys.restored_document_frame(&saved.witness)? != saved.original {
             return Err(unknown(Why::Identity));
         }
+        let overview_frame = overview_return.then_some(saved.original);
         let confirmed = if self
-            .view(c, lease, &saved.witness, sid, false)
+            .view(c, lease, &saved.witness, sid, false, overview_frame)
             .is_ok()
         {
             self.scope(c, lease.slot.home, top, a)?;
-            self.view(c, lease, &saved.witness, sid, false)?;
-            if overview_return && self.sys.restored_document_frame(&saved.witness)? != saved.original {
-                return Err(unknown(Why::Identity));
-            }
+            self.view(c, lease, &saved.witness, sid, false, overview_frame)?;
             // Recovery of an already completed move still uses normal READBACK.
             None
         } else {
@@ -1271,7 +1273,7 @@ impl<P: Platform> State<P> {
             let m = self.sys.spaces(c, lease.window.number)?;
             let hidden = m == Rows::from([sid]);
             timing.stage("paired-window-observation");
-            let seen = self.view(c, lease, &saved.witness, sid, hidden)?;
+            let seen = self.view(c, lease, &saved.witness, sid, hidden, None)?;
             timing.stage("closing-scope");
             self.scope(c, lease.slot.home, &top, a)?;
             timing.completed();
@@ -1296,7 +1298,7 @@ impl<P: Platform> State<P> {
                 (match self.remembered(lease) { Some(w) => w, None => self.sys.bind(lease.window)? }, 0)
             };
             timing.stage("paired-window-observation");
-            let seen = self.view(c, lease, &w, parking, false)?;
+            let seen = self.view(c, lease, &w, parking, false, None)?;
             if let Some(shown) = shown {
                 if !seen.visible || seen.rect != shown.original_frame || self.sys.restored_document_frame(&w)? != seen.rect {
                     return Err(unknown(Why::Identity));
@@ -1602,7 +1604,7 @@ impl<P: Platform> State<P> {
             if others.next().is_some() || named.slot.home != lease.slot.home || named.generation != lease.generation ||
                 named.member == lease.member || named.lifetime == lease.lifetime || named.slot.group == lease.slot.group ||
                 space.destroy_issued || bound.pending_target.get().is_some() || space.id == 0 || space.id == r.native_id ||
-                self.view(c,named,&bound.witness,space.id,true)?.rect != bound.original { return Err(unknown(Why::Conflict)); }
+                self.view(c,named,&bound.witness,space.id,true,None)?.rect != bound.original { return Err(unknown(Why::Conflict)); }
             let descriptor=a.original_held_peer().ok_or(unknown(Why::Unowned))?;
             if !r.names_held_minimization_peer(&descriptor) || descriptor.native_id!=space.id ||
                 descriptor.window!=named.window.number || descriptor.group!=named.slot.group || descriptor.member!=named.member ||

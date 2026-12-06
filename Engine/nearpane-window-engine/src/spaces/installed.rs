@@ -338,7 +338,7 @@ fn proof<P: Platform>(
         if !hidden {
             a.fixture_home_ax()?;
         }
-        let seen = state.view(c, lease, witness, parking, hidden)?;
+        let seen = state.view(c, lease, witness, parking, hidden, None)?;
         if seen.rect != expected.rect
             || (hidden && seen.visible)
             || (!hidden && seen.visible != expected.visible)
@@ -475,7 +475,7 @@ fn cycle<P: Platform>(
         return Err(unknown(Why::Topology));
     }
     let witness = state.sys.bind(window)?;
-    let before = state.view(c, lease, &witness, 0, false)?;
+    let before = state.view(c, lease, &witness, 0, false, None)?;
     let original_members = state.sys.members(c, home_id)?;
     if !original_members.contains(&u64::from(window.number)) {
         return Err(unknown(Why::Membership));
@@ -515,7 +515,7 @@ fn cycle<P: Platform>(
             for _ in 0..2 {
                 state.scope(c, home, &top, a)?;
                 a.fixture_home_ax()?;
-                let observed = state.view(c, lease, &witness, 0, false)?;
+                let observed = state.view(c, lease, &witness, 0, false, None)?;
                 if observed.rect != before.rect
                     || observed.visible != before.visible
                     || state.sys.all(c)? != inventory

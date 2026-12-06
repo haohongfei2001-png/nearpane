@@ -156,7 +156,9 @@ int32_t np_stage_desktops(int32_t c,NPStageDesktop *out,uint32_t cap) {
             uint64_t current=nc_space_number(front).unsignedLongLongValue;
             NSNumber *currentKind=nc_integer(front[@"type"]);
             NSUUID *currentUUID=nc_uuid(front[@"uuid"]);
-            if (!current || !currentUUID || !currentKind) return topologyFailure("current-record-identity",(int32_t)list.count,-1);
+            BOOL absentCurrentUUID=!front[@"uuid"] || ([front[@"uuid"] isKindOfClass:NSString.class] && ![front[@"uuid"] length]);
+            if (!current || (!currentUUID && !absentCurrentUUID) || !currentKind)
+                return topologyFailure("current-record-identity",(int32_t)list.count,-1);
             if (nc_direct_home(c,token)!=current) return topologyFailure("current-direct-readback",(int32_t)list.count,-1);
             unsigned found=0;
             for (id record in spaces) {
@@ -167,18 +169,20 @@ int32_t np_stage_desktops(int32_t c,NPStageDesktop *out,uint32_t cap) {
                 NSUUID *uuid=nc_uuid(row[@"uuid"]);
                 BOOL absentUUID=!row[@"uuid"] || ([row[@"uuid"] isKindOfClass:NSString.class] && ![row[@"uuid"] length]);
                 s->current=(s->id==current);
-                // Fresh macOS VM accounts can retain an uninitialized, inactive
-                // Desktop 1 with uuid="" after the system creates a real Desktop 2.
-                // Preserve it as an ID/type/order observation, never invent a UUID
-                // or allow it to authorize a current/home window transaction.
-                if (!s->id || (!uuid && (s->current || !absentUUID)) ||
+                // The system can navigate to an original Desktop with uuid="".
+                // Preserve its real ID/type/current state; this catalogue alone
+                // cannot authorize a managed home, which still needs its UUID.
+                if (!s->id || (!uuid && !absentUUID) ||
                     !exactNumber(row[@"type"],&kind,YES) || kind>INT32_MAX)
                     return topologyFailure("roster-record-identity",(int32_t)list.count,-1);
                 if(uuid)[uuid getUUIDBytes:s->uuid];
                 [display getUUIDBytes:s->display];
                 s->kind=(int32_t)kind;
-                if (s->current && (![uuid isEqual:currentUUID] || kind!=currentKind.unsignedLongLongValue))
-                    return topologyFailure("current-roster-disagreement",(int32_t)list.count,-1);
+                if (s->current) {
+                    BOOL sameUUID=(!uuid && !currentUUID) || [uuid isEqual:currentUUID];
+                    if (!sameUUID || kind!=currentKind.unsignedLongLongValue)
+                        return topologyFailure("current-roster-disagreement",(int32_t)list.count,-1);
+                }
                 found+=s->current;
             }
             if (found!=1 || nc_direct_home(c,token)!=current ||

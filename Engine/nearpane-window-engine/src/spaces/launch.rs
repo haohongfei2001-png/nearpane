@@ -265,7 +265,7 @@ impl<P: Platform> State<P> {
                 return Err(fail(Why::TrialOwnWindow));
             }
             phase = "initial-visible-view";
-            let original = self.view(c, lease, &w, 0, false)?;
+            let original = self.view(c, lease, &w, 0, false, None)?;
             self.launch.as_mut().unwrap().frame = Some(original.rect);
             phase = "hide";
             let hidden = self.hide(c, lease, original.rect, route, a);
@@ -274,7 +274,7 @@ impl<P: Platform> State<P> {
             hidden?;
             let sid = sid.ok_or(unknown(Why::Unowned))?;
             phase = "hidden-view";
-            let read = self.view(c, lease, &w, sid, true)?;
+            let read = self.view(c, lease, &w, sid, true, None)?;
             if read.rect != original.rect {
                 return Err(unknown(Why::Identity));
             }
@@ -360,7 +360,7 @@ impl<P: Platform> State<P> {
                     return Err(fail(Why::TrialOwnWindow));
                 }
                 for _ in 0..2 {
-                    let seen = self.view(c, lease, &w, 0, false).inspect_err(|&fault| trace_fault("canary-returned-view", lease, 0, fault))?;
+                    let seen = self.view(c, lease, &w, 0, false, None).inspect_err(|&fault| trace_fault("canary-returned-view", lease, 0, fault))?;
                     if frame.is_some_and(|original| seen.rect != original) {
                         trace_geometry("canary-returned-frame", lease, Seen { rect: frame.unwrap(), ..seen }, seen);
                         return Err(unknown(Why::Identity));

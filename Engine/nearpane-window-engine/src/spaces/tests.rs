@@ -147,6 +147,7 @@ struct Fake {
     document_read_error: Option<Why>,
     restored_ax_frame: Option<[f64; 4]>,
     overview_cg_frame: Option<[f64; 4]>,
+    overview_visible: Option<bool>,
     overview_ax_after_move: Option<Check<[f64; 4]>>,
     overview_ax_change_at: u32,
     overview_ax_reads: Cell<u32>,
@@ -542,8 +543,9 @@ impl Platform for Fake {
             let animated = self.transition_space(w.number).is_some();
             if animated { self.unminimize_animated_reads.set(self.unminimize_animated_reads.get() + 1); }
             Ok(Seen {
-                visible: animated || (!t.3 && w.number != 77 && if self.managed_roster.is_empty() { t.1 == 10 }
-                    else { self.managed_roster.iter().any(|d| d.id == t.1 && d.current == 1) }),
+                visible: self.overview_visible.filter(|_| t.1 == 10).unwrap_or(
+                    animated || (!t.3 && w.number != 77 && if self.managed_roster.is_empty() { t.1 == 10 }
+                        else { self.managed_roster.iter().any(|d| d.id == t.1 && d.current == 1) })),
                 rect: if animated { [439., 530., 512., 203.] }
                     else if t.1 == 10 { self.overview_cg_frame.unwrap_or([0., 0., 100., 100.]) }
                     else { [0., 0., 100., 100.] },
@@ -906,7 +908,7 @@ fn uninitialized_inactive_desktop_is_observed_without_becoming_an_authorized_hom
     assert_eq!(s.sys.moved.len(), count);
 }
 #[test]
-fn unknown_uuid_never_authorizes_current_or_retained_home_and_stays_in_the_baseline() {
+fn unknown_uuid_never_authorizes_a_retained_home_and_stays_in_the_baseline() {
     let (mut s, a) = setup();
     let home = s.sys.desktops(1).unwrap()[0];
     let bound = Lease::from(&request(1, HIDE, 1)).unwrap().slot.home;
@@ -918,6 +920,58 @@ fn unknown_uuid_never_authorizes_current_or_retained_home_and_stays_in_the_basel
         s.sys.managed_roster = vec![Desktop { uuid: [0; 16], current, ..home },
             Desktop { id: 11, uuid: [8; 16], current: 1-current, ..home }];
         assert!(s.topology(1, bound).is_err(), "unknown current={current} home is never actionable");
+    }
+    assert!(s.sys.moved.is_empty());
+}
+#[test]
+fn switching_to_an_uninitialized_desktop_keeps_health_and_returns_only_the_original_home() {
+    let (mut s, a) = setup();
+    let home = s.sys.desktops(1).unwrap()[0];
+    let bound = Lease::from(&request(1, HIDE, 1)).unwrap().slot.home;
+    s.sys.managed_roster = vec![Desktop { id: 1, uuid: [0; 16], current: 0, ..home }, home];
+    s.sys.spaces.insert(1);
+    assert_eq!(s.run(&request(1, TRIAL, 1), &a).status, PASS);
+    assert_eq!(s.run(&request(1, HIDE, 2), &a).status, PASS);
+    assert_eq!(s.run(&request(2, HIDE, 3), &a).status, PASS);
+    let original_topology = s.topology(1, bound).unwrap();
+    let writes = s.sys.moved.len();
+    s.sys.managed_roster[0].current = 1;
+    s.sys.managed_roster[1].current = 0;
+    assert!(s.scope(1, bound, &original_topology, &a).is_err(),
+        "a system desktop change still interrupts a transaction using the old topology");
+    let switched = s.topology(1, bound).unwrap();
+    s.observe_health();
+    assert!(!s.failed);
+    assert_eq!(s.run(&request(1, HEALTH, 4), &a).status, PASS);
+    assert_eq!(s.sys.moved.len(), writes, "observing an unrelated current Desktop does not move windows");
+    let result = s.run(&launch_request(RELEASE_SPACES), &a);
+    assert_eq!((result.status, result.owned), (PASS, 0));
+    assert!(s.owned.is_empty() && s.slots.is_empty());
+    assert_eq!(s.sys.moved.len(), writes + 2);
+    assert!(s.sys.moved[writes..].iter().all(|(_, number, destination, _)|
+        [1, 2].contains(number) && *destination == home.id));
+    assert!(s.sys.windows.values().all(|window| window.1 == home.id));
+    assert_eq!(s.sys.spaces, Rows::from([1, home.id]));
+    assert_eq!(s.sys.desktops(1).unwrap(), switched, "no UUID is synthesized and the user's Desktop stays current");
+}
+#[test]
+fn an_uninitialized_current_desktop_does_not_hide_topology_or_bound_home_changes() {
+    let (mut s, a) = setup();
+    let home = s.sys.desktops(1).unwrap()[0];
+    let bound = Lease::from(&request(1, HIDE, 1)).unwrap().slot.home;
+    let roster = vec![Desktop { id: 1, uuid: [0; 16], current: 1, ..home }, Desktop { current: 0, ..home }];
+    s.sys.managed_roster = roster.clone();
+    let baseline = s.topology(1, bound).unwrap();
+    for change in ["uuid", "id", "kind", "home"] {
+        s.sys.managed_roster = roster.clone();
+        match change {
+            "uuid" => s.sys.managed_roster[0].uuid = [7; 16],
+            "id" => s.sys.managed_roster[0].id = 2,
+            "kind" => s.sys.managed_roster[0].kind = 4,
+            "home" => s.sys.managed_roster[1].uuid = [8; 16],
+            _ => unreachable!(),
+        }
+        assert!(s.scope(1, bound, &baseline, &a).is_err(), "{change}");
     }
     assert!(s.sys.moved.is_empty());
 }
@@ -2052,41 +2106,74 @@ fn same_app_siblings_and_a_foreign_app_share_a_hidden_group_without_moving_the_b
 
 #[test]
 fn overview_release_uses_two_real_views_and_the_original_logical_ax_layout() {
+    for presentation in ["onscreen", "offscreen", "animating"] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        state.sys.overview_cg_frame = Some([18., 79., 48., 42.]);
+        state.sys.overview_visible = Some(presentation != "offscreen");
+        state.sys.move_read_probe = Some(MoveReadProbe::default());
+        if presentation == "animating" {
+            state.sys.move_read_probe.as_mut().unwrap().changed_frame_on_see = Some(2);
+        }
+        let writes = state.sys.moved.len();
+        let mut release = launch_request(RELEASE_SPACES);
+        release.flags = SPACES_OVERVIEW_RETURN;
+        assert!(release.valid());
+        let result = state.run(&release, &guard);
+        assert_eq!((result.status, result.owned), (PASS, 0), "{presentation}");
+        assert!(state.owned.is_empty() && state.slots.is_empty());
+        assert_eq!(state.sys.windows[&1].1, 10);
+        assert_eq!(state.sys.moved.len(), writes + 1, "only the original return is written");
+        assert!(state.sys.move_read_probe.as_ref().unwrap().see_calls.get() >= 4,
+            "each of the two full views reads the real original twice");
+        assert!(state.sys.overview_ax_reads.get() >= 4,
+            "pre-move and both post-move logical frames are actually read");
+    }
+}
+
+#[test]
+fn overview_release_reconciles_an_already_returned_invisible_original_without_another_move() {
     let (mut state, guard) = setup();
     assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
     assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+    let original = state.sys.windows[&1].0;
+    state.sys.windows.get_mut(&1).unwrap().1 = 10;
+    state.owned[&original].pending_target.set(Some(10));
     state.sys.overview_cg_frame = Some([18., 79., 48., 42.]);
-    state.sys.move_read_probe = Some(MoveReadProbe::default());
+    state.sys.overview_visible = Some(false);
     let writes = state.sys.moved.len();
     let mut release = launch_request(RELEASE_SPACES);
     release.flags = SPACES_OVERVIEW_RETURN;
-    assert!(release.valid());
     let result = state.run(&release, &guard);
     assert_eq!((result.status, result.owned), (PASS, 0));
     assert!(state.owned.is_empty() && state.slots.is_empty());
     assert_eq!(state.sys.windows[&1].1, 10);
-    assert_eq!(state.sys.moved.len(), writes + 1, "only the original return is written");
-    assert!(state.sys.move_read_probe.as_ref().unwrap().see_calls.get() >= 4,
-        "each of the two full views reads the real original twice");
-    assert!(state.sys.overview_ax_reads.get() >= 4,
-        "pre-move and both post-move logical frames are actually read");
+    assert_eq!(state.sys.moved.len(), writes, "the confirmed original return is never replayed");
+    assert!(state.sys.overview_ax_reads.get() >= 3,
+        "both reconciliation views check the retained original logical frame");
 }
 
 #[test]
 fn ordinary_show_and_release_do_not_accept_overview_geometry() {
     for operation in [SHOW, RELEASE_SPACES] {
-        let (mut state, guard) = setup();
-        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
-        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
-        let original = state.sys.windows[&1].0;
-        state.sys.overview_cg_frame = Some([18., 79., 48., 42.]);
-        let writes = state.sys.moved.len();
-        let input = if operation == SHOW { request(1, SHOW, 3) } else { launch_request(operation) };
-        let result = state.run(&input, &guard);
-        assert_eq!((result.status, result.detail), (UNKNOWN, Why::Identity as u32));
-        assert_eq!(state.sys.overview_ax_reads.get(), 0, "ordinary paths do not add the overview probe");
-        assert_eq!(state.sys.moved.len(), writes + 1);
-        assert_eq!(state.owned[&original].pending_target.get(), Some(10));
+        for presentation in ["geometry", "offscreen"] {
+            let (mut state, guard) = setup();
+            assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+            assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+            let original = state.sys.windows[&1].0;
+            if presentation == "geometry" { state.sys.overview_cg_frame = Some([18., 79., 48., 42.]); }
+            else { state.sys.overview_visible = Some(false); }
+            let writes = state.sys.moved.len();
+            let input = if operation == SHOW { request(1, SHOW, 3) } else { launch_request(operation) };
+            let result = state.run(&input, &guard);
+            let expected = if presentation == "geometry" { (UNKNOWN, Why::Identity as u32) }
+                else { (TIMEOUT, Why::Uncertain as u32) };
+            assert_eq!((result.status, result.detail), expected, "{presentation}");
+            assert_eq!(state.sys.overview_ax_reads.get(), 0, "ordinary paths do not add the overview probe");
+            assert_eq!(state.sys.moved.len(), writes + 1);
+            assert_eq!(state.owned[&original].pending_target.get(), Some(10));
+        }
     }
 }
 
@@ -2098,6 +2185,7 @@ fn overview_release_keeps_real_identity_layout_and_membership_failures_unresolve
         assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
         let original = state.sys.windows[&1].0;
         state.sys.overview_cg_frame = Some([18., 79., 48., 42.]);
+        state.sys.overview_visible = Some(false);
         state.sys.move_read_probe = Some(MoveReadProbe::default());
         match fault {
             "logical-before" => state.sys.restored_ax_frame = Some([1., 0., 100., 100.]),
