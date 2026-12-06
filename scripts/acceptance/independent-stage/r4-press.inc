@@ -926,14 +926,21 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
             report[@"discoveryBudgetMS"]=@6000;report[@"attributeTimeoutMS"]=@250;report[@"prePressRediscoveries"]=@0;
             do {
                 if(!r4HostMatches(host)){report[@"reason"]=@"parentChanged";break;}
-                if(panel){CFRelease(panel);panel=NULL;}
-                [report removeObjectForKey:@"discoveredPanelIdentity"];
-                NSMutableDictionary *binding=[NSMutableDictionary dictionary];
-                AXError error=kAXErrorFailure;panel=r4CopyPanel(application,host,reader,&error,binding);report[@"windowListRead"]=@(error);
-                if(panel)report[@"discoveredPanelIdentity"]=binding;
+                AXError error=kAXErrorFailure;
+                // Keep the uniquely discovered original while its geometry or
+                // children are temporarily unreadable. No action has been sent;
+                // every attempt still reads fresh CG/AX bounds and the full tree.
+                if(!panel) {
+                    [report removeObjectForKey:@"discoveredPanelIdentity"];
+                    NSMutableDictionary *binding=[NSMutableDictionary dictionary];
+                    panel=r4CopyPanel(application,host,reader,&error,binding);report[@"windowListRead"]=@(error);
+                    if(panel)report[@"discoveredPanelIdentity"]=binding;
+                }
+                frame=CGRectNull;
                 if(panel && r4CGPanel(host,&frame)) {
                     CGRect axFrame=CGRectNull;AXUIElementSetMessagingTimeout(panel,.25f);
-                    if(r4Rect(panel,&axFrame,&error) && r4SameFrame(axFrame,frame)) {
+                    BOOL framed=r4Rect(panel,&axFrame,&error);report[@"panelFrameRead"]=@(error);
+                    if(framed && r4SameFrame(axFrame,frame)) {
                         report[@"panelFrame"]=r4Frame(frame);
                         NSMutableDictionary *tree=[NSMutableDictionary dictionary];
                         NSSet<NSString *> *expected=selectedIdentifier?[NSSet setWithObject:selectedIdentifier]:identifiers;
@@ -954,8 +961,17 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                             report[@"selectedIdentifier"]=selectedIdentifier;
                         }
                         report[@"reason"]=buttons?@"buttonMissingOrAmbiguous":@"accessibilityTreeIncomplete";
-                    } else {report[@"reason"]=@"panelAXGeometryUnconfirmed";report[@"panelFrameRead"]=@(error);}
-                } else report[@"reason"]=@"panelIdentityOrVisibilityUnconfirmed";
+                    } else {
+                        report[@"reason"]=@"panelAXGeometryUnconfirmed";
+                        if(error==kAXErrorInvalidUIElement) {
+                            CFRelease(panel);panel=NULL;[report removeObjectForKey:@"discoveredPanelIdentity"];
+                        }
+                    }
+                } else {
+                    report[@"reason"]=@"panelIdentityOrVisibilityUnconfirmed";
+                    if(panel){CFRelease(panel);panel=NULL;}
+                    [report removeObjectForKey:@"discoveredPanelIdentity"];
+                }
                 if(selected && (scrolls.count || [selectedIdentifier hasPrefix:@"task-board-toggle-"]) && ![selected[@"offscreen"] boolValue]) {
                     NSDictionary *container=r4ScrollContainer((__bridge AXUIElementRef)selected[@"element"],panel,host,frame,deadline);
                     CGRect bounds=CGRectNull;
