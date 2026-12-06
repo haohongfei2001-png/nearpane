@@ -665,16 +665,28 @@ static BOOL r4ReturnedFromSplit(NSString *output, NSDictionary *config, NSMutabl
     return [observed[@"verified"] isEqual:@YES];
 }
 
-// Read the system hit target at an actual exported control's center. Keep only
-// enrolled identifiers, and require a retained control in the hit's ancestry.
-static NSDictionary *r4SidebarHit(CGRect bounds, AXUIElementRef panel, pid_t pid,
-                                  NSDictionary *buttons, NSSet *allowed, double deadline) {
-    CGPoint point=CGPointMake(CGRectGetMidX(bounds),CGRectGetMidY(bounds));
+// AX exports a control's full frame even when its scroll ancestors clip it.
+// Probe the actually visible interior, then require the original retained
+// control in the system hit's ancestry; never press or scroll an invisible one.
+static NSDictionary *r4SidebarHit(CGRect bounds, AXUIElementRef control, AXUIElementRef panel,
+                                  NSDictionary *host, CGRect panelFrame, NSDictionary *buttons,
+                                  NSSet *allowed, double deadline) {
+    NSMutableDictionary *sample=[@{@"requestedFrame":r4Frame(bounds),@"matched":@NO} mutableCopy];
+    NSDictionary *container=r4ScrollContainer(control,panel,host,panelFrame,deadline);
+    if(!container){sample[@"reason"]=@"scrollViewportUnconfirmed";return sample;}
+    CGRect viewport=[container[@"viewport"] rectValue],visible=CGRectIntersection(bounds,viewport);
+    sample[@"scrollViewport"]=r4Frame(viewport);
+    sample[@"visibleFrame"]=CGRectIsNull(visible)?NSNull.null:r4Frame(visible);
+    // Keep the center at least one point inside both axes, not on a clipped edge.
+    if(CGRectIsNull(visible) || CGRectIsEmpty(visible) || visible.size.width<2 || visible.size.height<2) {
+        sample[@"status"]=@"NOT_VISIBLE";sample[@"reason"]=@"controlHasNoVisibleInterior";return sample;
+    }
+    CGPoint point=CGPointMake(CGRectGetMidX(visible),CGRectGetMidY(visible));
     AXUIElementRef system=AXUIElementCreateSystemWide(),hit=NULL;
     AXUIElementSetMessagingTimeout(system,.25f);
     AXError status=AXUIElementCopyElementAtPosition(system,point.x,point.y,&hit);
     CFRelease(system);
-    NSMutableDictionary *sample=[@{@"point":@[@(point.x),@(point.y)],@"hitRead":@(status),@"matched":@NO} mutableCopy];
+    sample[@"point"]=@[@(point.x),@(point.y)];sample[@"hitRead"]=@(status);
     id cursor=CFBridgingRelease(hit);
     if(status!=kAXErrorSuccess || !r4Element(cursor))return sample;
     AXUIElementRef element=(__bridge AXUIElementRef)cursor;
@@ -682,6 +694,7 @@ static NSDictionary *r4SidebarHit(CGRect bounds, AXUIElementRef panel, pid_t pid
     pid_t owner=0;
     AXError ownerRead=AXUIElementGetPid(element,&owner);
     sample[@"ownerRead"]=@(ownerRead);sample[@"ownerPID"]=@(owner);
+    pid_t pid=[host[@"pid"] intValue];
     if(ownerRead!=kAXErrorSuccess || owner!=pid)return sample;
     id window=r4Attribute(element,kAXWindowAttribute,NULL);
     BOOL mapped=r4Element(window) && CFEqual((__bridge CFTypeRef)window,panel);
@@ -748,9 +761,13 @@ static BOOL r4ObserveSidebar(AXUIElementRef panel,NSDictionary *host,NSSet *iden
     report[@"heldControlFrame"]=r4Frame(heldBounds);
     BOOL disjoint=!CGRectIntersectsRect(visibleBounds,heldBounds);
     report[@"groupControlFramesDisjoint"]=@(disjoint);
-    NSDictionary *visibleHit=r4SidebarHit(memberBounds,panel,pid,elements,[NSSet setWithObject:member],deadline);
-    NSDictionary *heldHit=r4SidebarHit(heldBounds,panel,pid,elements,[NSSet setWithObjects:held,parked,nil],deadline);
+    NSDictionary *visibleHit=r4SidebarHit(memberBounds,(__bridge AXUIElementRef)elements[member],panel,host,panelFrame,
+                                         elements,[NSSet setWithObject:member],deadline);
+    NSDictionary *heldHit=r4SidebarHit(heldBounds,(__bridge AXUIElementRef)elements[held],panel,host,panelFrame,
+                                      elements,[NSSet setWithObjects:held,parked,nil],deadline);
     report[@"visibleHit"]=visibleHit;report[@"heldHit"]=heldHit;
+    if([visibleHit[@"status"] isEqual:@"NOT_VISIBLE"] || [heldHit[@"status"] isEqual:@"NOT_VISIBLE"])
+        report[@"reason"]=@"sidebarControlNotVisible";
     NSString *parent=[@"native-window-group:" stringByAppendingString:[visible substringFromIndex:@"stage-group-select:".length]];
     BOOL oneCard=parents.count==2;
     for(NSDictionary *card in parents.allValues)oneCard=oneCard && [card[@"identifier"] isEqual:parent] &&
@@ -766,7 +783,8 @@ static BOOL r4ObserveSidebar(AXUIElementRef panel,NSDictionary *host,NSSet *iden
             CGRect intersection=CGRectIntersection(memberBounds,rectangles[other].rectValue);
             if(!CGRectIsEmpty(intersection)) {
                 report[@"memberIntersection"]=r4Frame(intersection);
-                report[@"memberIntersectionHit"]=r4SidebarHit(intersection,panel,pid,elements,pair,deadline);
+                report[@"memberIntersectionHit"]=r4SidebarHit(intersection,(__bridge AXUIElementRef)elements[member],
+                                                              panel,host,panelFrame,elements,pair,deadline);
             }
         }
     }

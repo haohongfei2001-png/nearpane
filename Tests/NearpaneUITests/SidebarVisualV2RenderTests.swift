@@ -148,14 +148,17 @@ struct SidebarVisualV2RenderTests {
             // were inside their pixels, but AX returned stage-group-select.
             frames = [.init(x: 0, y: 31, width: 389, height: 678), .init(x: 389, y: 31, width: 389, height: 678)]
         }
-        let enrolledWindows = frames.enumerated().map { index, frame in
-            WindowObservation(id: "member-\(index)", displayID: displayID, bounds: frame,
-                membership: .known(recordIDs: ["4"]), confidence: .unknown,
-                metadata: .init(number: UInt32(52 + index), pid: 610 + Int32(index), launchMicroseconds: 100,
-                    element: nil, globalFrame: frame, frontToBack: frames.count - index - 1, minimized: false, fullScreen: false,
-                    isOnscreen: true, onActiveDesktop: true, overviewSpaceID: "4", hasCatalogGeometry: true,
-                    overviewOrdinaryRole: true))
+        func observedWindows(unplaced: Bool) -> [WindowObservation] {
+            frames.enumerated().map { index, frame in
+                WindowObservation(id: "member-\(index)", displayID: displayID, bounds: frame,
+                    membership: .known(recordIDs: ["4"]), confidence: .unknown,
+                    metadata: .init(number: UInt32(52 + index), pid: 610 + Int32(index), launchMicroseconds: 100,
+                        element: nil, globalFrame: frame, frontToBack: frames.count - index - 1, minimized: false, fullScreen: false,
+                        isOnscreen: true, onActiveDesktop: true, overviewSpaceID: "4", hasCatalogGeometry: !(unplaced && index == 2),
+                        overviewOrdinaryRole: true))
+            }
         }
+        let enrolledWindows = observedWindows(unplaced: false)
         let feed = CurrentDesktopWindows(read: { request in
             let now = Date(), uptime = ProcessInfo.processInfo.systemUptime
             return .observed(request, from: now, to: now, build: "fixture", topology: "fixture", consistent: true,
@@ -179,8 +182,7 @@ struct SidebarVisualV2RenderTests {
         let groupID = "stage-group-select:" + group.id.uuidString
         let memberIDs = choices.prefix(2).map { "native-space-window:\(displayID):4:\($0.member.key.pid):\($0.member.key.number)" }
         let menuID = "native-group-unplaced:" + group.id.uuidString
-        var windows = enrolledWindows
-        if layout == "unplacedMember" { windows[2].metadata?.hasCatalogGeometry = false }
+        let windows = layout == "unplacedMember" ? observedWindows(unplaced: true) : enrolledWindows
         var selected = [UInt32](), groupSelections = 0, placements = 0
         let card = NativeWindowGroupCard(destination: source, display: display, feed: feed, badges: [:], gallery: nil,
             permitted: false, workArea: screen, select: { member, _ in selected.append(member.key.number) },
