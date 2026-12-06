@@ -99,16 +99,22 @@ import LyricPlayback
         let host = modules.makeHost(store: MemoryConfigurationStore())
         await host.start()
         defer { host.stop() }
+        let navigation = SettingsNavigation()
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
-            previewExposure: SettingsPreviewExposure(), domains: modules, placementChanged: {})
+            previewExposure: SettingsPreviewExposure(), navigation: navigation, domains: modules, placementChanged: {})
 
         #expect(settings.availablePages.contains(.memoArchive))
         #expect(!settings.availablePages.contains(.tasksArchive))
         #expect(host.registry.states[BuiltinCatalog.tasks] == .disabled)
+        navigation.showModule(BuiltinCatalog.memo)
+        #expect(settings.availablePages.contains(.module))
 
         #expect(host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .accepted)
         #expect(!settings.availablePages.contains(.memoArchive))
         #expect(!settings.availablePages.contains(.wordArchive))
+        #expect(!settings.availablePages.contains(.module))
+        navigation.recoverUnavailableDestination(availablePages: settings.availablePages)
+        #expect(navigation.page != .module)
 
         #expect(host.handle(.setEnabled(BuiltinCatalog.tasks, true)) == .accepted)
         #expect(settings.availablePages.contains(.tasksArchive))
@@ -124,10 +130,14 @@ import LyricPlayback
         let host = modules.makeHost(store: MemoryConfigurationStore())
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
             previewExposure: SettingsPreviewExposure(), domains: modules, placementChanged: {})
-        for page in [SettingsPage.tray, .files, .lyrics, .general, .dimensions, .displays, .permissions] {
+        for page in [SettingsPage.lyrics, .memoArchive, .general, .dimensions, .displays, .permissions] {
             #expect(settings.availablePages.contains(page))
         }
-        for page in [SettingsPage.voice, .voiceArchive, .wordArchive, .windowManagement, .windowRules, .desktop, .diagnostics, .data] {
+        // The official screenshot package is not preinstalled in this fixture and
+        // the file module is disabled. Their repositories must remain unavailable.
+        for page in [SettingsPage.tray, .files, .screenshotArchive, .fileArchive,
+                     .voice, .voiceArchive, .wordArchive, .windowManagement, .windowRules,
+                     .desktop, .diagnostics, .data] {
             #expect(!settings.availablePages.contains(page))
         }
     }
