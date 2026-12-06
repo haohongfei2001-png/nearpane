@@ -92,6 +92,12 @@ package final class OrdinaryOwnerIdentity {
     /// verify its live process, application state and signature independently.
     package var retainedApplication: (any OrdinaryApplicationReference)? { bound?.app }
 
+    /// The immutable result of the last successful verify. Callers use it
+    /// immediately after a fresh verify; reading it performs no new check.
+    package var verifiedIdentity: (image: OrdinaryProcessImage, digest: Data)? {
+        bound.map { ($0.image, $0.digest) }
+    }
+
     package func verify(_ pid: pid_t, launch: UInt64, bundle: String,
                 kernel: (pid_t) throws -> OrdinaryProcessImage = OrdinaryProcessImage.read,
                 signing: (pid_t) throws -> Data = OrdinaryProcessImage.signingDigest,

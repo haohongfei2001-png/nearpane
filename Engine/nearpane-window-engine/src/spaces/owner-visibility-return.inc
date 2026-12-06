@@ -144,8 +144,8 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
            token->externalReturnObserved||token->otherReceiverObserved)return 0;
         uint32_t counts[5];np_stage_input_counts(counts);
         if(memcmp(counts,expectedHID,sizeof(counts))||
-           np_stage_check_bound_minimized((__bridge void *)original,r->window,r->pid,r->birth,0)!=1||
-           np_stage_is_minimized((__bridge void *)original)!=1||!ownerReturnAtHome(token))return 0;
+           np_stage_check_bound_minimized((void *)original,r->window,r->pid,r->birth,0)!=1||
+           np_stage_is_minimized((void *)original)!=1||!ownerReturnAtHome(token))return 0;
         NSArray *receiver=token->returnFocus;
         pid_t front=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
         if(receiver){

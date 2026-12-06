@@ -28,11 +28,15 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
         try OrdinaryProcessImage.signingDigest(getpid()).map { String(format: "%02x", $0) }.joined()
     }
 
-    package init(expectedCDHash: String) throws {
+    package convenience init(expectedCDHash: String) throws {
+        try self.init(requiredCDHash: expectedCDHash)
+    }
+
+    private init(requiredCDHash: String?) throws {
         let before = try OrdinaryProcessImage.read(getpid()), digest = try Self.signing()
         guard Bundle.main.executableURL?.resolvingSymlinksInPath() == before.executable,
               Self.matches(bundle: Bundle.main.bundleIdentifier, root: Bundle.main.bundleURL.resolvingSymlinksInPath().path,
-                  executable: before.executable.path, expected: expectedCDHash, actual: digest),
+                  executable: before.executable.path, expected: requiredCDHash ?? digest, actual: digest),
               try OrdinaryProcessImage.read(getpid()) == before, AXIsProcessTrusted() else { throw StageSwitchError.unavailable }
         self.image = before
     }
@@ -64,7 +68,7 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
     /// Expose only a read closure. Possessing the canonical Host's AX permission cannot mint a writer.
     package static func directoryReader() throws -> @Sendable (NativeSpaceWindow, OrdinaryDesktopIdentity) throws -> StageWindowPhysicalObservation? {
         guard signedDirectoryReader || IndependentStagePolicy.candidateRequested else { throw StageSwitchError.unavailable }
-        let access = try StageHostAccess(expectedCDHash: signing())
+        let access = try StageHostAccess(requiredCDHash: nil)
         return { window, home in try access.currentSurface(window, home: home) }
     }
 
@@ -73,7 +77,7 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
     /// old lifetime and never a source of focus, geometry or visibility writes.
     package static func confirmsColdSpacesReturn(_ returned: [StageWindowReturn], hiddenSpaces: [UInt64]) async -> Bool {
         guard returned.count <= 64, Set(returned.map { $0.original.window }).count == returned.count,
-              let access = try? StageHostAccess(expectedCDHash: signing()) else { return false }
+              let access = try? StageHostAccess(requiredCDHash: nil) else { return false }
         var retained = [NativeSpaceWindow: (owner: OrdinaryOwnerIdentity, bundle: String, element: AXUIElement, frame: SurfaceRect)]()
         var absent = Set<NativeSpaceWindow>()
 
@@ -463,10 +467,6 @@ private struct StagePreparedHostWindow: Sendable {
                 try Task.checkCancellation()
                 phase = "preparation-access"
                 try access.check()
-                phase = "preparation-image-before"
-                let image = try OrdinaryProcessImage.read(window.pid)
-                phase = "preparation-signature-before"
-                let digest = try OrdinaryProcessImage.signingDigest(window.pid)
                 let originalDiagnostic: ((String, Int?, [String: Any]?) -> Void)? = tracing ? { step, _, _ in
                     phase = "original-" + step
                 } : nil
@@ -478,18 +478,15 @@ private struct StagePreparedHostWindow: Sendable {
                 let observed = try StageWindowPhysicalReader.read(id, original: element, home: home, retainedStandardWindow: true)
                 phase = "preparation-owner-after"
                 try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle)
-                phase = "preparation-image-after"
-                guard try OrdinaryProcessImage.read(window.pid) == image else { throw StageSwitchError.ownership }
-                phase = "preparation-signature-after"
-                guard try OrdinaryProcessImage.signingDigest(window.pid) == digest else { throw StageSwitchError.ownership }
                 phase = "preparation-access-after"
                 try access.check()
                 phase = "preparation-retained-application"
-                guard let application = owner.retainedApplication as? NSRunningApplication else {
+                guard let application = owner.retainedApplication as? NSRunningApplication,
+                      let identity = owner.verifiedIdentity else {
                     throw StageSwitchError.ownership
                 }
                 return StagePreparedHostWindow(id: id, original: .init(element: element), bundle: bundle,
-                    application: application, image: image, digest: digest, observation: observed)
+                    application: application, image: identity.image, digest: identity.digest, observation: observed)
             } catch {
                 traceBindingFailure(window, phase: phase, error: error)
                 throw error
@@ -510,10 +507,14 @@ private struct StagePreparedHostWindow: Sendable {
         phase = "handoff-owner"
         try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: prepared.bundle,
                        find: { $0 == window.pid ? prepared.application : nil })
+        guard let identity = owner.verifiedIdentity else { throw StageSwitchError.ownership }
+        // verify already bracketed this live digest with kernel image reads.
+        // Compare that same complete observation with the prepared one instead
+        // of asking Security and the kernel for a second identical observation.
         phase = "handoff-image"
-        guard try OrdinaryProcessImage.read(window.pid) == prepared.image else { throw StageSwitchError.ownership }
+        guard identity.image == prepared.image else { throw StageSwitchError.ownership }
         phase = "handoff-signature"
-        guard try OrdinaryProcessImage.signingDigest(window.pid) == prepared.digest else { throw StageSwitchError.ownership }
+        guard identity.digest == prepared.digest else { throw StageSwitchError.ownership }
         completed = true
         return StageHostWindow(id: prepared.id, original: prepared.original.element, bundle: prepared.bundle,
             owner: owner, lifetime: lifetime, home: home, engine: engine, access: access)

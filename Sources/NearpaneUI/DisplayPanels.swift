@@ -45,7 +45,12 @@ import NearpaneCore
     /// awaits a replacement observation. Each click still confirms dispatch
     /// before it writes; real system boundaries immediately revoke this intent.
     public var windowIntentEligible: Bool {
-        !stopped && !withdrawingForTermination && !suspended && !systemManagesWindows &&
+        !withdrawingForTermination && windowContextAvailable
+    }
+    /// Withdrawing the UI ends new input, while shutdown still needs the same
+    /// ordinary context to return its windows. System takeovers affect both.
+    private var windowContextAvailable: Bool {
+        !stopped && !suspended && !systemManagesWindows &&
             !wallpaperHeld && !wallpaperAwaitingOrdinary && ordinaryContextEstablished && missionControl != .exposed
     }
     public var missionControlDispatchState: String { missionControl.rawValue }
@@ -147,7 +152,7 @@ import NearpaneCore
             workRect?.desktopTiling.confirmDispatch = { [weak self] in await self?.confirmWindowDispatch() == true }
         }
         navigation.setDispatchAvailable(windowIntentEligible)
-        workRect?.setOrdinaryHold("systemWindowDispatch", active: !windowIntentEligible)
+        workRect?.setOrdinaryHold("systemWindowDispatch", active: !windowContextAvailable)
         host.glassPreviewChanged = { [weak self] id in
             self?.primary.refreshGlass(on: id)
             self?.secondary[id]?.refreshGlass(on: id)
@@ -479,7 +484,7 @@ import NearpaneCore
         // witnesses. A missing background sample must not suspend an operation
         // that already confirmed the Dock. New choices still confirmDispatch;
         // positive system boundaries revoke both the intent and this context.
-        workRect?.setOrdinaryHold("systemWindowDispatch", active: !intentEligible)
+        workRect?.setOrdinaryHold("systemWindowDispatch", active: !windowContextAvailable)
         if navigation.dispatchAvailable != intentEligible {
             navigation.setDispatchAvailable(intentEligible)
             if !intentEligible {
@@ -499,7 +504,7 @@ import NearpaneCore
                 stopObservingClicks()
             }
         }
-        if eligible {
+        if windowContextAvailable && missionControl == .ordinary {
             if dispositionChanged { stage?.setWallpaperHeld(false) }
             stage?.ordinaryContextObserved()
         }

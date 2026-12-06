@@ -114,5 +114,15 @@ import Testing
         #expect(layout() == area)
         panels.setSuspended(true)
         #expect(!lane.dispatchAvailable && layout() == nil)
+
+        panels.setSuspended(false)
+        panels.setMissionControl(.ordinary)
+        panels.withdrawForTermination()
+        panels.setMissionControl(.unknown)
+        #expect(!lane.dispatchAvailable && layout() == area)
+        panels.setMissionControl(.exposed)
+        #expect(!lane.dispatchAvailable && layout() == nil)
+        panels.setMissionControl(.ordinary)
+        #expect(!lane.dispatchAvailable && layout() == area)
     }
 }

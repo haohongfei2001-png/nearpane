@@ -121,6 +121,9 @@ jobs:
           source scripts/build-paths.sh
           NEARPANE_ENGINE_ARCHIVE="$(bash scripts/build-window-engine.sh)"
           export NEARPANE_ENGINE_ARCHIVE
+          if [[ "$NEARPANE_PUBLIC_PRESET" == spaces-r4 ]]; then
+            printf 'NEARPANE_ENGINE_ARCHIVE=%s\n' "$NEARPANE_ENGINE_ARCHIVE" >> "$GITHUB_ENV"
+          fi
           python3 scripts/prepare-domains.py
           python3 scripts/prepare-update-runtime.py
           swift build --build-system native --manifest-cache none --disable-build-manifest-caching -c release --disable-sandbox \
@@ -172,7 +175,45 @@ jobs:
               issuer = root / 'NearpanePhysicalIssuer'
               receipt['physicalIssuer'] = {'file': issuer.name, 'byteCount': issuer.stat().st_size,
                                           'sha256': hashlib.file_digest(issuer.open('rb'), 'sha256').hexdigest()}
+              engine = pathlib.Path(os.environ['NEARPANE_ENGINE_ARCHIVE'])
+              receipt['engineArchiveSHA256'] = hashlib.file_digest(engine.open('rb'), 'sha256').hexdigest()
           (root / 'native-input.json').write_text(json.dumps(receipt, indent=2) + '\n')
+          PY
+      - name: Build and preserve the complete Beta measurement kit
+        if: ${{ env.NEARPANE_PUBLIC_PRESET == 'spaces-r4' }}
+        env:
+          NP_ENGINE_FIXTURE_SIGN_IDENTITY: '-'
+        run: |
+          set -o pipefail
+          kit="$RUNNER_TEMP/nearpane-r4-measurement-kit"
+          python3 -B scripts/acceptance/independent-stage/build.py --signed-measurement "$NEARPANE_ENGINE_ARCHIVE" "$kit" \
+            2>&1 | tee build/public-000-evidence/measurement-kit-build.log
+          cp "$kit/build.json" build/public-000-native-input/measurement-kit-build.json
+          ditto --norsrc --noextattr --noacl -c -k --keepParent "$kit" \
+            build/public-000-native-input/${{ steps.release.outputs.prefix }}-measurement-kit.zip
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          root = pathlib.Path('build/public-000-native-input')
+          kit = (pathlib.Path(os.environ['RUNNER_TEMP']) / 'nearpane-r4-measurement-kit').resolve(strict=True)
+          receipt_path = root / 'native-input.json'
+          receipt = json.loads(receipt_path.read_text())
+          manifest_path = root / 'measurement-kit-build.json'
+          manifest = json.loads(manifest_path.read_text())
+          expected = {'FixtureA', 'FixtureB', 'Controller', 'SplitViewHelper', 'CIWorkspace', 'FeedbackFrames'}
+          assert manifest['sourceRevision'] == receipt['sourceRevision'] and manifest['sourceState'] == 'clean'
+          assert manifest['archiveSHA256'] == receipt['engineArchiveSHA256']
+          assert set(manifest['apps']) == expected
+          for tool in manifest['apps'].values():
+              executable = pathlib.Path(tool['executable']).resolve(strict=True)
+              assert executable.is_relative_to(kit)
+              assert hashlib.file_digest(executable.open('rb'), 'sha256').hexdigest() == tool['sha256']
+          archive = root / ('Nearpane-' + receipt['version'] + '-' + str(receipt['build']) + '-measurement-kit.zip')
+          receipt['measurementKit'] = {'archive': archive.name, 'byteCount': archive.stat().st_size,
+              'sha256': hashlib.file_digest(archive.open('rb'), 'sha256').hexdigest(),
+              'buildManifest': manifest_path.name, 'buildManifestSHA256': hashlib.file_digest(manifest_path.open('rb'), 'sha256').hexdigest(),
+              'sourceRevision': manifest['sourceRevision'], 'engineArchiveSHA256': manifest['archiveSHA256'],
+              'signing': 'ad-hoc', 'qualificationGranted': False}
+          receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
           PY
       - name: Package both modules and the public Host preset
         # R4 distribution packaging uses the real qualification pin and installed
