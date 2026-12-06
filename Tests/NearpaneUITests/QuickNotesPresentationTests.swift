@@ -170,7 +170,7 @@ import Testing
         #expect(reopened.contents.words.first?.source == "idea")
         let data = try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.json"))
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(object["schemaVersion"] as? Int == 4)
+        #expect(object["schemaVersion"] as? Int == 5)
         #expect(object["notebookID"] as? String != nil)
         #expect(object["records"] == nil)
         #expect(object["activeRecordID"] == nil)

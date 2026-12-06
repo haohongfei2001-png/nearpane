@@ -1437,14 +1437,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let importer: AnyView? = nil
         #endif
         guard let host, let window = settings?.window else { return }
-        let view = NSHostingView(rootView: VStack(spacing: 0) {
-            if let modules { ProductPermissionGuidance(permissions: modules.permissions) }
-            SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
+        let view = NSHostingView(rootView: SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
             requestSecondary: { [weak self] id in self?.panels?.request(id); self?.updatePanels() },
             dismissSpaces: { [weak self] id in self?.panels?.dismiss(id); self?.updatePanels() },
             menuVisibilityChanged: { [weak self] visible in self?.statusItem?.isVisible = visible },
             placementChanged: { [weak self] in self?.updatePanels() })
-        })
+            .modifier(ProductPermissionGuidanceOverlay(permissions: modules?.permissions)))
         // The native window owns its bounded outer geometry. Match the existing
         // profile-content path instead of allowing a new host view to grow it.
         view.sizingOptions = []
@@ -1467,8 +1465,20 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         connectManagementNavigation(embedded)
         let store = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
         let experienceV24 = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24"] == session.directory.lastPathComponent
-        let host = embedded.makeHost(store: store, provider: experienceV24
-            ? NativeDesktopProvider.packaged(toolsPresentationOnly: true) : UnavailableDesktopProvider())
+        let browserFullscreen = ProcessInfo.processInfo.environment["NEARPANE_BROWSER_FULLSCREEN"] == session.directory.lastPathComponent
+        // These DEBUG fixtures exercise linked Stable tools with the real
+        // desktop reader. Keep their Host independent of the R4 work-rect
+        // controller; normal public module installation is unchanged.
+        let host: HostSession
+        if experienceV24 || browserFullscreen {
+            host = HostSession(store: store,
+                provider: NativeDesktopProvider.packaged(toolsPresentationOnly: true),
+                includeSampleModules: false,
+                coreFactories: embedded.factories.filter { PublicReleasePreset.hostModuleIDs.contains($0.key) },
+                publicRelease: true)
+        } else {
+            host = embedded.makeHost(store: store, provider: UnavailableDesktopProvider())
+        }
         self.host = host
         await host.start()
         await embedded.voice.waitForTransition()
@@ -1482,7 +1492,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
         do {
-            if experienceV24 {
+            if browserFullscreen {
+                try await BrowserFullscreenAcceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+            } else if experienceV24 {
                 try await ExperienceV24Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
             } else if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
                 let menuOnly = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23_MENU_ONLY"] == session.directory.lastPathComponent
@@ -1512,14 +1524,15 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     })
             } else {
                 try await UnifiedWorkbenchAcceptance.run(session: session, host: host, modules: embedded,
-                    navigation: settingsNavigation, window: window, menu: makeStatusMenu().0, openMainWindow: { [self] in
+                    navigation: settingsNavigation, window: window, menu: makeStatusMenu(), openMainWindow: { [self] in
                         showSettings()
                         return settings?.window
                     })
             }
-            let (menu, _) = makeStatusMenu()
+            let menu = makeStatusMenu()
             let entries = menu.items.filter { !$0.isSeparatorItem }
-            guard entries.allSatisfy({ $0.target === self && $0.action.map { self.responds(to: $0) } == true }) else {
+            guard entries.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "检查更新", "退出 Nearpane"],
+                  entries.allSatisfy({ $0.target === self && $0.action.map { self.responds(to: $0) } == true }) else {
                 throw CocoaError(.featureUnsupported)
             }
             try JSONEncoder().encode(entries.map(\.title)).write(to: session.directory.appendingPathComponent("status-menu.json"), options: .atomic)

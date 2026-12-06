@@ -51,6 +51,33 @@ struct DesktopFullscreenObservationTests {
         #expect(observe(fixture.sample([])) == .unknown)
     }
 
+    @Test func completedNativeSplitViewPresentsToolsWhileHalfPickerAndOverlappingFullscreenDoNot() throws {
+        let left = window(full: true, frame: .init(x: -800, y: 0, width: 394, height: 1280))
+        let right = window(full: true, number: 9, axNumber: 9, z: 1,
+                           frame: .init(x: -394, y: 0, width: 394, height: 1280))
+        let element = try #require(left.metadata?.element)
+        let anchor = ManagedWindowID(pid: 120, launch: 995, number: 7, element: element)
+        let together = fixture.sample([left, right])
+        #expect(observe(together) == .native(window: anchor))
+        #expect(ManagedWindowID(left) == nil && ManagedWindowID(right) == nil)
+        var otherFocused = together
+        otherFocused.windows[0].metadata?.frontToBack = 1
+        otherFocused.windows[1].metadata?.frontToBack = 0
+        #expect(observe(otherFocused) == .native(window: anchor))
+        #expect(observe(fixture.sample([left])) == .unknown)
+        for flag in [false, nil] as [Bool?] {
+            var picker = together
+            picker.windows[1].metadata?.fullScreen = flag
+            #expect(observe(picker) == .unknown)
+        }
+        let separated = window(full: true, number: 9, axNumber: 9, z: 1,
+                               frame: .init(x: -300, y: 0, width: 300, height: 1280))
+        #expect(observe(fixture.sample([left, separated])) == .unknown)
+        let overlap = window(full: true, number: 9, axNumber: 9, z: 1,
+                             frame: .init(x: -500, y: 0, width: 500, height: 1280))
+        #expect(observe(fixture.sample([left, overlap])) == .unknown)
+    }
+
     func toolbar(owner: ManagedWindowID?, pid: Int32 = 120, launch: UInt64 = 995,
                  display: String = "portrait", frame: SurfaceRect? = nil, number: UInt32 = 8) -> WindowObservation {
         let parent = fixture.portrait.frame

@@ -167,7 +167,11 @@ public final class EmbeddedModules {
 
     private func permissionRequirements(host: HostSession, preparing moduleID: String? = nil) -> [ProductPermissionRequirement] {
         var enabled = Set(host.registry.preferences.filter {
-            $0.enabled && (installation?.permitsStart($0.id) ?? true)
+            // Embedded file/notebook/task boards have no downloadable package.
+            // Package integrity is checked once by the real module-start path;
+            // permission UI refreshes must not rehash signed payloads on main.
+            $0.enabled && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
+                (installation?.isInstalled($0.id) ?? true))
         }.map(\.id))
         if let moduleID, installation?.isInstalled(moduleID) == true { enabled.insert(moduleID) }
         var requirements: [ProductPermissionRequirement] = []

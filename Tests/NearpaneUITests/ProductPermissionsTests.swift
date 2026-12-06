@@ -121,4 +121,50 @@ struct ProductPermissionsTests {
         await permissions.refresh()
         #expect(permissions.requirements.map(\.id) == [.accessibility])
     }
+
+    @Test func initialGuidanceIsRecordedOnlyAfterPendingSnapshotCompletes() async throws {
+        var first = true, shown = false, marks = 0
+        var resume: CheckedContinuation<Void, Never>?
+        let permissions = ProductPermissions(read: { _ in
+            if first {
+                first = false
+                await withCheckedContinuation { resume = $0 }
+            }
+            return .notGranted
+        }, request: { _ in }, open: { _ in }, initialGuideWasShown: { shown }, markInitialGuideShown: {
+            shown = true; marks += 1
+        })
+        permissions.start { [capture] }
+        defer { permissions.stop() }
+        for _ in 0..<100 where resume == nil { await Task.yield() }
+        let complete = try #require(resume)
+        permissions.scheduleRefresh()
+        #expect(marks == 0)
+        #expect(!permissions.isGuidancePresented)
+        complete.resume()
+        await permissions.refresh()
+        #expect(marks == 1)
+        #expect(permissions.isGuidancePresented)
+        #expect(permissions.guidanceRequirements.map(\.id) == [.screenCapture])
+    }
+
+    @Test func stoppingDuringPermissionReadCannotPresentNativePrompt() async throws {
+        var pause = false, requests = 0
+        var resume: CheckedContinuation<Void, Never>?
+        let permissions = ProductPermissions(read: { _ in
+            if pause { await withCheckedContinuation { resume = $0 } }
+            return .notGranted
+        }, request: { _ in requests += 1 }, open: { _ in })
+        permissions.start { [capture] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        pause = true
+        let action = Task { await permissions.authorize(.screenCapture) }
+        for _ in 0..<100 where resume == nil { await Task.yield() }
+        let complete = try #require(resume)
+        permissions.stop()
+        complete.resume()
+        await action.value
+        #expect(requests == 0)
+    }
 }

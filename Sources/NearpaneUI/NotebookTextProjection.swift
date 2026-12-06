@@ -32,8 +32,10 @@ struct NotebookTextProjection {
         let delta = length - sections[index].bodyRange.length
         next.text = text
         next.sections[index].bodyRange.length = length
-        for following in next.sections.indices where following > index {
-            next.sections[following].bodyRange.location += delta
+        if index + 1 < next.sections.count {
+            for following in (index + 1)..<next.sections.count {
+                next.sections[following].bodyRange.location += delta
+            }
         }
         return next
     }

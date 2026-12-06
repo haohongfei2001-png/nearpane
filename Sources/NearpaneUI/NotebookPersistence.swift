@@ -25,10 +25,12 @@ struct NotebookTextChange: Sendable {
     }
 }
 
-/// `body` decodes existing journals; new entries contain only the replacement.
+/// Version 1 entries contain `body`; explicit version 2 entries contain only
+/// the replacement and are stored separately in journal-v2.jsonl.
 /// The base timestamp and UTF-16 length prevent replaying a delta after a missing
 /// or truncated predecessor. Already checkpointed entries are harmless.
 struct NotebookJournalEntry: Codable, Sendable {
+    let schemaVersion: Int?
     let blockID: UUID
     let body: String?
     let updatedAt: Date
@@ -40,6 +42,7 @@ struct NotebookJournalEntry: Codable, Sendable {
 
     init(blockID: UUID, change: NotebookTextChange, previousUpdatedAt: Date,
          previousLength: Int, updatedAt: Date) {
+        schemaVersion = 2
         self.blockID = blockID
         self.body = nil
         self.updatedAt = updatedAt
@@ -67,15 +70,18 @@ final class NotebookPersistence: @unchecked Sendable {
     private let file: URL
     private let recoveryFile: URL
     private let journalFile: URL
+    private let legacyJournalFile: URL
     private var journalBytes: Int?
     private var nextCompactionBytes = 1_048_576
     private var lastResult: Result?
     private var failure: String?
+    private var recoveryWarning: String?
 
     init(directory: URL) {
         file = directory.appendingPathComponent("sidebar-notebook.json")
         recoveryFile = directory.appendingPathComponent("sidebar-notebook.recovery.json")
-        journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
     }
 
     func enqueue(_ entry: NotebookJournalEntry, sequence: UInt64,
@@ -90,16 +96,16 @@ final class NotebookPersistence: @unchecked Sendable {
         queue.sync { appendOnQueue(entry, sequence: sequence) }
     }
 
-    func enqueueSnapshot(_ contents: SidebarNotebook.Contents, original: Data?, legacyVersion: Int, damagedJournal: Data? = nil,
+    func enqueueSnapshot(_ contents: SidebarNotebook.Contents, original: Data?, legacyVersion: Int, damagedJournals: [Data] = [],
                          sequence: UInt64, completion: @escaping @MainActor @Sendable (Result) -> Void) {
         queue.async {
-            let result = self.saveOnQueue(contents, original: original, legacyVersion: legacyVersion, damagedJournal: damagedJournal, sequence: sequence)
+            let result = self.saveOnQueue(contents, original: original, legacyVersion: legacyVersion, damagedJournals: damagedJournals, sequence: sequence)
             Task { @MainActor in completion(result) }
         }
     }
 
-    func save(_ contents: SidebarNotebook.Contents, original: Data?, legacyVersion: Int, damagedJournal: Data? = nil, sequence: UInt64) -> Result {
-        queue.sync { saveOnQueue(contents, original: original, legacyVersion: legacyVersion, damagedJournal: damagedJournal, sequence: sequence) }
+    func save(_ contents: SidebarNotebook.Contents, original: Data?, legacyVersion: Int, damagedJournals: [Data] = [], sequence: UInt64) -> Result {
+        queue.sync { saveOnQueue(contents, original: original, legacyVersion: legacyVersion, damagedJournals: damagedJournals, sequence: sequence) }
     }
 
     func flush() async -> Result? {
@@ -111,7 +117,7 @@ final class NotebookPersistence: @unchecked Sendable {
     func flushSynchronously() -> Result? { queue.sync { lastResult } }
 
     private func appendOnQueue(_ entry: NotebookJournalEntry, sequence: UInt64) -> Result {
-        var result = Result(sequence: sequence)
+        var result = Result(sequence: sequence, warning: recoveryWarning)
         if let failure {
             // Later ranges depend on the failed edit. Keep memory authoritative
             // until a complete snapshot can restore the durable sequence.
@@ -142,9 +148,13 @@ final class NotebookPersistence: @unchecked Sendable {
             if (journalBytes ?? 0) >= nextCompactionBytes {
                 // This disk-only pass runs on the writer, after the synchronized
                 // edit. No full Contents copy or encoding runs on the input path.
-                do { try compactOnQueue() }
-                catch {
-                    result.warning = "记录已保存，但恢复副本暂时无法更新。"
+                do {
+                    try compactOnQueue()
+                    recoveryWarning = nil
+                    result.warning = nil
+                } catch {
+                    recoveryWarning = "记录已保存，但恢复副本暂时无法更新。"
+                    result.warning = recoveryWarning
                     nextCompactionBytes = (journalBytes ?? 0) + 1_048_576
                 }
             }
@@ -157,18 +167,20 @@ final class NotebookPersistence: @unchecked Sendable {
     }
 
     private func saveOnQueue(_ contents: SidebarNotebook.Contents, original: Data?, legacyVersion: Int,
-                             damagedJournal: Data?, sequence: UInt64) -> Result {
-        var result = Result(sequence: sequence)
+                             damagedJournals: [Data], sequence: UInt64) -> Result {
+        var result = Result(sequence: sequence, warning: recoveryWarning)
         do {
             try contents.validate()
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             if let original { try preserveLegacy(original, version: legacyVersion) }
-            if let damagedJournal { try preserveJournal(damagedJournal) }
-            else if failure != nil, FileManager.default.fileExists(atPath: journalFile.path) {
+            for damaged in damagedJournals { try preserveJournal(damaged) }
+            if damagedJournals.isEmpty, failure != nil {
                 // A failed write may have left only part of a JSON line. Keep
                 // its bytes before the complete in-memory retry retires the log.
-                try preserveJournal(Data(contentsOf: journalFile))
+                for source in [legacyJournalFile, journalFile] where FileManager.default.fileExists(atPath: source.path) {
+                    try preserveJournal(Data(contentsOf: source))
+                }
             }
             let bytes = try JSONEncoder().encode(contents)
             try write(bytes, to: file)
@@ -177,10 +189,13 @@ final class NotebookPersistence: @unchecked Sendable {
             do {
                 try write(bytes, to: recoveryFile)
                 try clearJournal()
+                recoveryWarning = nil
+                result.warning = nil
             } catch {
                 // The primary is durable. Keep all journal bytes until both
                 // copies are durable so recovery cannot regress after a crash.
-                result.warning = "记录已保存，但恢复副本暂时无法更新。"
+                recoveryWarning = "记录已保存，但恢复副本暂时无法更新。"
+                result.warning = recoveryWarning
                 nextCompactionBytes = (journalBytes ?? 0) + 1_048_576
             }
         } catch {
@@ -193,9 +208,11 @@ final class NotebookPersistence: @unchecked Sendable {
 
     private func compactOnQueue() throws {
         var contents = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: file))
-        let bytes = try Data(contentsOf: journalFile)
-        let replay = Self.replay(bytes, into: &contents)
-        if replay.invalid { try preserveJournal(bytes) }
+        for source in [legacyJournalFile, journalFile] where FileManager.default.fileExists(atPath: source.path) {
+            let bytes = try Data(contentsOf: source)
+            let replay = Self.replay(bytes, into: &contents)
+            if replay.invalid { try preserveJournal(bytes) }
+        }
         try contents.validate()
         let snapshot = try JSONEncoder().encode(contents)
         try write(snapshot, to: file)
@@ -204,8 +221,8 @@ final class NotebookPersistence: @unchecked Sendable {
     }
 
     private func clearJournal() throws {
-        if FileManager.default.fileExists(atPath: journalFile.path) {
-            try FileManager.default.removeItem(at: journalFile)
+        for source in [legacyJournalFile, journalFile] where FileManager.default.fileExists(atPath: source.path) {
+            try FileManager.default.removeItem(at: source)
         }
         journalBytes = 0
         nextCompactionBytes = 1_048_576
@@ -250,6 +267,11 @@ final class NotebookPersistence: @unchecked Sendable {
         for line in bytes.split(separator: 0x0A) where !line.isEmpty {
             guard let entry = try? JSONDecoder().decode(NotebookJournalEntry.self, from: Data(line)),
                   entry.updatedAt.timeIntervalSinceReferenceDate.isFinite else {
+                result.invalid = true
+                continue
+            }
+            let version = entry.schemaVersion ?? 1
+            guard (version == 1 && entry.body != nil) || (version == 2 && entry.body == nil) else {
                 result.invalid = true
                 continue
             }

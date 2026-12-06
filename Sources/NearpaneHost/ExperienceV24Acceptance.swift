@@ -807,7 +807,7 @@ import RiftletCore
         }
     }
 
-    private static func click(_ identifier: String, in window: NSWindow,
+    static func click(_ identifier: String, in window: NSWindow,
                               afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
         func same(_ a: CGRect, _ b: CGRect) -> Bool {

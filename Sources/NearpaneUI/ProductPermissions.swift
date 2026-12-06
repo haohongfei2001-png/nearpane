@@ -73,6 +73,7 @@ public final class ProductPermissions {
     @ObservationIgnored private var followup: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var generation: UInt64 = 0
+    @ObservationIgnored private var lifecycle = UUID()
     private var requested = Set<ProductPermission>()
     private var guidanceKeys = Set<ProductPermission>()
     private var installationRequirements: [ProductPermissionRequirement] = []
@@ -99,12 +100,17 @@ public final class ProductPermissions {
         states[permission] ?? .unavailable
     }
 
+    public func authorizationActionTitle(for permission: ProductPermission) -> String {
+        state(for: permission) == .denied || requested.contains(permission) ? "打开系统设置" : "允许…"
+    }
+
     public var guidanceRequirements: [ProductPermissionRequirement] {
         requirements.filter { guidanceKeys.contains($0.id) && state(for: $0.id) != .granted }
     }
 
     public func start(requirements: @escaping () -> [ProductPermissionRequirement]) {
         guard source == nil else { return }
+        lifecycle = UUID()
         source = requirements
         let appCenter = NotificationCenter.default
         let workspace = NSWorkspace.shared.notificationCenter
@@ -122,29 +128,36 @@ public final class ProductPermissions {
 
     public func stop() {
         generation &+= 1
+        lifecycle = UUID()
         source = nil
         refreshTask?.cancel(); refreshTask = nil
         followup?.cancel(); followup = nil
         for (center, token) in observers { center.removeObserver(token) }
         observers.removeAll()
-        isGuidancePresented = false
+        dismissGuidance()
+        requirements.removeAll(); states.removeAll()
+        requested.removeAll(); offered.removeAll(); hasSnapshot = false
     }
 
     /// The module is already installed/enabled when this is called. Its missing
     /// runtime permission cannot roll back that choice or stop other modules.
     public func guide(moduleID: String, preparing additional: [ProductPermissionRequirement] = []) {
         installationRequirements = additional.filter { $0.modules.contains(moduleID) }
+        let currentLifecycle = lifecycle
         Task { @MainActor [weak self] in
-            guard let self, source != nil else { return }
+            guard let self, source != nil, lifecycle == currentLifecycle else { return }
             await refresh()
+            guard lifecycle == currentLifecycle else { return }
             presentMissing(in: requirements.filter { $0.modules.contains(moduleID) }.map(\.id))
         }
     }
 
     public func guide(_ permission: ProductPermission) {
+        let currentLifecycle = lifecycle
         Task { @MainActor [weak self] in
-            guard let self, source != nil else { return }
+            guard let self, source != nil, lifecycle == currentLifecycle else { return }
             await refresh()
+            guard lifecycle == currentLifecycle else { return }
             presentMissing(in: [permission])
         }
     }
@@ -157,6 +170,7 @@ public final class ProductPermissions {
     }
 
     private func presentMissing(in keys: [ProductPermission]) {
+        guard source != nil else { return }
         let missing = Set(keys.filter { state(for: $0).needsAuthorization })
         guard !missing.isEmpty else { return }
         guidanceKeys.formUnion(missing)
@@ -169,10 +183,11 @@ public final class ProductPermissions {
         guard source != nil else { return }
         refreshAgain = true
         guard refreshTask == nil else { return }
+        let currentLifecycle = lifecycle
         refreshTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            defer { refreshTask = nil }
-            while refreshAgain && !Task.isCancelled {
+            defer { if lifecycle == currentLifecycle { refreshTask = nil } }
+            while refreshAgain && lifecycle == currentLifecycle && !Task.isCancelled {
                 refreshAgain = false
                 await readSnapshot()
             }
@@ -206,6 +221,7 @@ public final class ProductPermissions {
         hasSnapshot = true
         requirements = next
         states = snapshot
+        requested.formIntersection(Set(snapshot.keys))
         requested.subtract(Set(snapshot.filter { $0.value == .granted }.map(\.key)))
         let changes = Set(snapshot.keys.filter { previous[$0] != nil && previous[$0] != snapshot[$0] })
         if !changes.isEmpty { changed?(changes) }
@@ -233,10 +249,12 @@ public final class ProductPermissions {
               !requesting.contains(permission) else { return }
         requesting.insert(permission)
         defer { requesting.remove(permission) }
+        let currentLifecycle = lifecycle
         // Never trust a button drawn before the user granted permission in
         // System Settings or in another module's original native prompt.
         let live = await read(permission)
-        guard let source, (source() + installationRequirements).contains(where: { $0.id == permission }) else { return }
+        guard lifecycle == currentLifecycle, let source,
+              (source() + installationRequirements).contains(where: { $0.id == permission }) else { return }
         guard live.needsAuthorization else { await refresh(); return }
         let useSettings = live == .denied || requested.contains(permission)
         requested.insert(permission)
@@ -245,11 +263,13 @@ public final class ProductPermissions {
         } else {
             await requestAccess(permission)
         }
+        guard lifecycle == currentLifecycle else { return }
         await refresh()
         observeAuthorizationChange()
     }
 
     public func openSystemSettings(for permission: ProductPermission) {
+        guard let source, (source() + installationRequirements).contains(where: { $0.id == permission }) else { return }
         requested.insert(permission)
         openSettings(permission)
         observeAuthorizationChange()
@@ -257,7 +277,7 @@ public final class ProductPermissions {
 
     private func observeAuthorizationChange() {
         followup?.cancel()
-        guard !requested.isEmpty else { followup = nil; return }
+        guard source != nil, !requested.isEmpty else { followup = nil; return }
         followup = Task { @MainActor [weak self] in
             // No lifetime polling. This short observation runs only following
             // an explicit permission action; app activation also refreshes.
@@ -275,13 +295,14 @@ public final class ProductPermissions {
         case .accessibility: return AXIsProcessTrusted() ? .granted : .notGranted
         case .screenCapture: return CGPreflightScreenCaptureAccess() ? .granted : .notGranted
         case .automation(let bundle):
-            guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first(where: { !$0.isTerminated }) else {
+            guard NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains(where: { !$0.isTerminated }) else {
                 return .targetNotRunning
             }
-            let pid = app.processIdentifier
             return await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .utility).async {
-                    let target = NSAppleEventDescriptor(processIdentifier: pid)
+                    // TCC automation grants belong to the application identity;
+                    // a PID can be reused while this off-main read is queued.
+                    let target = NSAppleEventDescriptor(bundleIdentifier: bundle)
                     let result = AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false)
                     continuation.resume(returning: automationState(result))
                 }
@@ -309,13 +330,12 @@ public final class ProductPermissions {
             _ = CGRequestScreenCaptureAccess()
             WindowPermissionProbe.screen.invalidate()
         case .automation(let bundle):
-            guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first(where: { !$0.isTerminated }) else { return }
-            let pid = app.processIdentifier
+            guard NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains(where: { !$0.isTerminated }) else { return }
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 // A native consent dialog may remain open for minutes. It must
                 // never block the main actor, rendering or other modules.
                 DispatchQueue.global(qos: .userInitiated).async {
-                    let target = NSAppleEventDescriptor(processIdentifier: pid)
+                    let target = NSAppleEventDescriptor(bundleIdentifier: bundle)
                     _ = AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, true)
                     continuation.resume()
                 }

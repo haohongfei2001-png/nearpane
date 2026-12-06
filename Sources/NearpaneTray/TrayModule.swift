@@ -963,7 +963,7 @@ public final class TrayModule: HostModule {
     /// A grant change clears only an actual permission error. Other capture or
     /// attachment failures retain their own explanation and retry behavior.
     public func refreshSystemPermissions() async {
-        if captureIssueRequiresPermission, CGPreflightScreenCaptureAccess() {
+        if captureIssueRequiresPermission, owner?.hasScreenCaptureAccess == true {
             captureIssueRequiresPermission = false
             captureIssue = nil
         }

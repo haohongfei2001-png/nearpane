@@ -51,14 +51,57 @@ jobs:
           set -o pipefail
           bash scripts/build-app.sh debug 2>&1 | tee build/stable-006/build.log
           python3 scripts/verify-packages.py build/debug/Nearpane.app > build/stable-006/package.json
-          ditto -c -k --keepParent build/debug/Nearpane.app build/stable-006/Nearpane-development-only.zip
           git rev-parse HEAD > build/stable-006/source-revision.txt
+      - name: Assemble the Stable preset for isolated native use
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: |
+          set -o pipefail
+          python3 scripts/public-release.py prepare build/debug/Nearpane.app build/stable-006/package --identity - 2>&1 | tee build/stable-006/prepare.log
+          ditto -c -k --keepParent build/stable-006/package/Nearpane.app build/stable-006/Nearpane-Stable-development-only.zip
+      - name: Verify native notebook editing, recovery and normal exit
+        if: ${{ success() }}
+        timeout-minutes: 10
+        run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
+      - name: Exercise native fullscreen presentation and same-surface tools
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 10
+        run: |
+          # This fixture uses linked screenshot/music domains and the real native
+          # fullscreen reader. It does not claim signed module-install validation.
+          python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --empty-desktop --output build/stable-006/fullscreen-native
+      - name: Exercise ordinary window avoidance and restoration
+        if: ${{ !cancelled() && hashFiles('build/stable-006/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 10
+        run: |
+          python3 - <<'PY'
+          import pathlib, plistlib, subprocess
+          app = pathlib.Path('build/stable-006/package/Nearpane.app')
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          subprocess.run(['python3', '-B', 'scripts/acceptance/public-boundary-107.py', str(app),
+              '--version', info['CFBundleShortVersionString'], '--build', info['CFBundleVersion'],
+              '--expected-source', subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+              '--engineering-candidate', '--temporarily-hide-other-apps',
+              '--output', 'build/stable-006/boundary-native'], check=True)
+          PY
+      - name: Exercise a real browser native fullscreen window
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 5
+        run: python3 -B scripts/acceptance/browser-fullscreen.py build/debug/Nearpane.app --output build/stable-006/fullscreen-browser
       - name: Preserve scoped diagnostics and development candidate
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Nearpane-stable-006-development-${{ github.sha }}
-          path: build/stable-006
+          path: |
+            build/stable-006/*.log
+            build/stable-006/*.json
+            build/stable-006/*.txt
+            build/stable-006/*development-only.zip
+            build/stable-006/package/*.json
+            build/stable-006/fullscreen-native
+            build/stable-006/boundary-native
+            build/stable-006/fullscreen-browser
+            build/quick-notes-evidence
           retention-days: 14
           if-no-files-found: warn
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830

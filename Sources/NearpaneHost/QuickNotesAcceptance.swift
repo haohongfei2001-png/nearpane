@@ -193,7 +193,7 @@ import NearpaneUI
             let tailTyped = try await UnifiedWorkbenchAcceptance.replaceText(tailText, identifier: "notebook-editor-" + tailID.uuidString, in: main, diagnostics: output)
             try check("crash-write-tail", tailTyped && state().records.first(where: { $0.id == tailID })?.body == tailText,
                 "The final native edit is synchronised before the crash marker is written.", evidence: "AppKit-NSTextView-input")
-            let journal = notebookDirectory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+            let journal = notebookDirectory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
             let journalBytes = try Data(contentsOf: journal)
             let journalObjects = journalBytes.split(separator: 0x0A).compactMap {
                 (try? JSONSerialization.jsonObject(with: Data($0))) as? [String: Any]
@@ -237,7 +237,7 @@ import NearpaneUI
             let primary = notebookDirectory.appendingPathComponent("sidebar-notebook.json")
             let bytes = try Data(contentsOf: primary)
             let object = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
-            try check("schema-four-primary", object?["schemaVersion"] as? Int == 4 &&
+            try check("schema-five-primary", object?["schemaVersion"] as? Int == 5 &&
                 object?["records"] == nil && object?["notebookID"] != nil,
                 "The migrated primary preserves notebook dates and the separate task collection.")
             writeReceipt("PASS")

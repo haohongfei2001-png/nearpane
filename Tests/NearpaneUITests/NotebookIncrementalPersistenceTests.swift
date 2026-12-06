@@ -30,7 +30,7 @@ import Testing
         #expect(await notebook.finishSaving())
         #expect(!notebook.hasUnsavedChanges)
         #expect(try Data(contentsOf: file) == before)
-        let journal = try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl"))
+        let journal = try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl"))
         #expect(journal.count < 100_000)
         #expect(journal.split(separator: 0x0A).count == 120)
         print("Notebook native-range submission: 120 edits, \(inputDuration), journal \(journal.count) bytes, checkpoint \(before.count) bytes")
@@ -63,7 +63,7 @@ import Testing
         let notebook = SidebarNotebook(directory: root)
         #expect(notebook.updateContinuousText("原文"))
         let primary = root.appendingPathComponent("sidebar-notebook.json")
-        let journal = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
         try FileManager.default.removeItem(at: primary)
         try FileManager.default.createDirectory(at: primary, withIntermediateDirectories: false)
         try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: false)
@@ -91,7 +91,7 @@ import Testing
         #expect(notebook.acceptContinuousEdit(.init(range: NSRange(location: 3, length: 0), replacement: "乙"),
                                               text: "原文甲乙") != nil)
         #expect(await notebook.finishSaving())
-        let journal = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
         let lines = try Data(contentsOf: journal).split(separator: 0x0A)
         try #require(lines.count == 2)
         var broken = Data("{ truncated predecessor\n".utf8)
@@ -129,4 +129,62 @@ import Testing
         #expect(try Data(contentsOf: primary) == Data(contentsOf: root.appendingPathComponent("sidebar-notebook.recovery.json")))
         #expect(SidebarNotebook(directory: root).continuousText == text)
     }
+    @Test(arguments: [false, true])
+    func v1JournalUpgradeEstablishesV5BeforeDeltaAndReplaysInterruptedMirrorsOnce(blockRecovery: Bool) async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let now = Date()
+        let record = SidebarNotebook.Record(body: "旧正文", createdAt: now,
+            localDayKey: SidebarNotebook.localDayKey(for: now), timeZoneIdentifier: TimeZone.current.identifier)
+        var old = SidebarNotebook.Contents()
+        old.records = [record]
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as? [String: Any])
+        object["schemaVersion"] = 4 // Actual Stable 0.0.5 checkpoint format.
+        let original = try JSONSerialization.data(withJSONObject: object)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let v1 = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let v2 = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        try original.write(to: primary)
+        if blockRecovery { try FileManager.default.createDirectory(at: recovery, withIntermediateDirectories: false) }
+        else { try original.write(to: recovery) }
+        let legacyEntry: [String: Any] = ["blockID": record.id.uuidString, "body": "旧正文已恢复",
+            "updatedAt": now.addingTimeInterval(1).timeIntervalSinceReferenceDate]
+        var oldLog = try JSONSerialization.data(withJSONObject: legacyEntry)
+        oldLog.append(0x0A)
+        try oldLog.write(to: v1)
+        let notebook = SidebarNotebook(directory: root, migrateOnLoad: false)
+        #expect(notebook.continuousText == "旧正文已恢复")
+        #expect(try Data(contentsOf: primary) == original)
+        var text = notebook.continuousText
+        for suffix in ["甲", "乙"] {
+            let change = NotebookTextChange(range: NSRange(location: (text as NSString).length, length: 0), replacement: suffix)
+            text += suffix
+            #expect(notebook.acceptContinuousEdit(change, text: text) != nil)
+        }
+        #expect(await notebook.finishSaving())
+        let current = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: primary)) as? [String: Any])
+        // The old reader's existing 1...4 gate refuses this rather than silently
+        // ignoring v2 edits and later overwriting their checkpoint.
+        #expect(current["schemaVersion"] as? Int == 5)
+        #expect(try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.v4-backup.json")) == original)
+        let lines = try Data(contentsOf: v2).split(separator: 0x0A)
+        try #require(lines.count == 1)
+        let delta = try #require(JSONSerialization.jsonObject(with: Data(lines[0])) as? [String: Any])
+        #expect(delta["schemaVersion"] as? Int == 2 && delta["body"] == nil)
+        if blockRecovery {
+            #expect(try Data(contentsOf: v1) == oldLog)
+            #expect(notebook.issue?.contains("恢复副本") == true)
+            try FileManager.default.removeItem(at: recovery)
+        } else { #expect(!FileManager.default.fileExists(atPath: v1.path)) }
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == "旧正文已恢复甲乙")
+        #expect(!reopened.hasUnsavedChanges)
+        #expect(!FileManager.default.fileExists(atPath: v1.path))
+        #expect(!FileManager.default.fileExists(atPath: v2.path))
+        #expect(try Data(contentsOf: primary) == Data(contentsOf: recovery))
+        #expect(SidebarNotebook(directory: root).continuousText == "旧正文已恢复甲乙")
+    }
+
 }

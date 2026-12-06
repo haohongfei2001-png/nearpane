@@ -38,6 +38,7 @@ import SwiftUI
     private let recoveryFile: URL
     private let legacyFile: URL
     private let journalFile: URL
+    private let legacyJournalFile: URL
     private let migrateOnLoad: Bool
     @ObservationIgnored private let persistence: NotebookPersistence
     @ObservationIgnored private var saveSequence: UInt64 = 0
@@ -46,7 +47,7 @@ import SwiftUI
     @ObservationIgnored private var needsSnapshotAfterFailure = false
     private(set) var textRevision: UInt64 = 0
     private var pendingLegacyBackup: Data?
-    private var pendingDamagedJournal: Data?
+    private var pendingDamagedJournals: [Data] = []
     private var journalNeedsCheckpoint = false
     private var pendingLegacyVersion = 1
     private var hasUnpersistedBlocks = false
@@ -67,7 +68,8 @@ import SwiftUI
         file = directory.appendingPathComponent("sidebar-notebook.json")
         recoveryFile = directory.appendingPathComponent("sidebar-notebook.recovery.json")
         legacyFile = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
-        journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
         do {
             let data = try Data(contentsOf: file)
             let decoder = JSONDecoder()
@@ -93,7 +95,8 @@ import SwiftUI
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // A missing primary beside an existing recovery copy is not a new notebook.
             if FileManager.default.fileExists(atPath: recoveryFile.path) ||
-                FileManager.default.fileExists(atPath: journalFile.path) {
+                FileManager.default.fileExists(atPath: journalFile.path) ||
+                FileManager.default.fileExists(atPath: legacyJournalFile.path) {
                 readable = false
                 issue = "记录文件暂时不可用。恢复副本和增量写入记录均已保留。"
                 findRecoveryCopy()
@@ -274,7 +277,7 @@ import SwiftUI
             }
             if result.didWriteSnapshot {
                 pendingLegacyBackup = nil
-                pendingDamagedJournal = nil
+                pendingDamagedJournals = []
                 journalNeedsCheckpoint = false
                 contents.migratedFromLegacy = false
             }
@@ -289,7 +292,7 @@ import SwiftUI
         needsSnapshotAfterFailure = false
         hasUnsavedChanges = true
         persistence.enqueueSnapshot(contents, original: pendingLegacyBackup, legacyVersion: pendingLegacyVersion,
-            damagedJournal: pendingDamagedJournal, sequence: saveSequence) { [weak self] result in self?.completeSave(result) }
+            damagedJournals: pendingDamagedJournals, sequence: saveSequence) { [weak self] result in self?.completeSave(result) }
         return true
     }
 
@@ -297,7 +300,7 @@ import SwiftUI
         guard readable else { return false }
         saveSequence &+= 1
         let result = persistence.save(contents, original: pendingLegacyBackup,
-            legacyVersion: pendingLegacyVersion, damagedJournal: pendingDamagedJournal, sequence: saveSequence)
+            legacyVersion: pendingLegacyVersion, damagedJournals: pendingDamagedJournals, sequence: saveSequence)
         if result.error == nil {
             hasUnpersistedBlocks = false
             contents.migratedFromLegacy = false
@@ -346,7 +349,7 @@ import SwiftUI
             }
             saveSequence &+= 1
             let result = persistence.save(recovered, original: nil, legacyVersion: 1,
-                damagedJournal: pendingDamagedJournal, sequence: saveSequence)
+                damagedJournals: pendingDamagedJournals, sequence: saveSequence)
             guard result.error == nil else {
                 issue = "暂时无法恢复记录：" + (result.error ?? "")
                 return false
@@ -373,24 +376,30 @@ import SwiftUI
     }
 
     @discardableResult private func applyJournal(to target: inout Contents) -> Bool {
-        guard let data = try? Data(contentsOf: journalFile), !data.isEmpty else { return false }
-        let result = NotebookPersistence.replay(data, into: &target)
-        if result.invalid {
-            let preserved = journalFile.deletingLastPathComponent()
-                .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
-            journalNeedsCheckpoint = true
-            needsSnapshotAfterFailure = true
-            do {
-                try data.write(to: preserved, options: .withoutOverwriting)
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: preserved.path)
-                try synchronizeFile(preserved)
-            } catch {
-                // Do not clear an invalid original if its preservation failed.
-                // The serialized snapshot writer retries this copy first.
-                pendingDamagedJournal = data
+        var applied = false
+        // Replay the former full-body journal first. A v5 snapshot already
+        // contains those entries; timestamps make interrupted upgrades idempotent.
+        for source in [legacyJournalFile, journalFile] {
+            guard let data = try? Data(contentsOf: source), !data.isEmpty else { continue }
+            let result = NotebookPersistence.replay(data, into: &target)
+            applied = applied || result.applied
+            if result.invalid {
+                let preserved = source.deletingLastPathComponent()
+                    .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
+                journalNeedsCheckpoint = true
+                needsSnapshotAfterFailure = true
+                do {
+                    try data.write(to: preserved, options: .withoutOverwriting)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: preserved.path)
+                    try synchronizeFile(preserved)
+                } catch {
+                    // Neither journal may be cleared until the original bytes
+                    // have been preserved. The writer retries these copies first.
+                    pendingDamagedJournals.append(data)
+                }
             }
         }
-        return result.applied
+        return applied
     }
 
     private func replayJournalIfNeeded() {
@@ -407,12 +416,6 @@ import SwiftUI
             issue = "增量写入记录无法合并：" + error.localizedDescription
             hasUnsavedChanges = true
         }
-    }
-
-    private func writeDocument(_ data: Data, to destination: URL) throws {
-        try data.write(to: destination, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
-        try synchronizeFile(destination)
     }
 
     private func synchronizeFile(_ destination: URL) throws {

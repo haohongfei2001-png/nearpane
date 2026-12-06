@@ -58,6 +58,7 @@ final class TrayOwner {
     var arrived: ((TrayArrival) -> Void)?
     var exposureChanged: (Bool) -> Void = { _ in }
     private var hasCapturePermission: () -> Bool = { true }
+    var hasScreenCaptureAccess: Bool { hasCapturePermission() }
     private let makeSystemCapture: @MainActor () -> any SystemCaptureProcess
     var reviewCaptureWindow: (@MainActor () throws -> UInt32)?
     private var systemCapture: SystemCaptureJob?
@@ -203,6 +204,7 @@ final class TrayOwner {
          captureEntry: Bool, defaultMode: ScreenshotMode = .window, ownership: ApplicationInstanceOwnership? = nil, magnetEnabled: Bool = false,
          makeSystemCapture: @escaping @MainActor () -> any SystemCaptureProcess = { MacSystemCaptureProcess() },
          makeInteractiveCapture: @escaping @MainActor (URL) -> any TrayInteractiveCapture = { InteractiveScreenshotController(outputDirectory: $0) },
+         screenCaptureAccess: @escaping @MainActor () -> Bool = { true },
          pin: @escaping () throws -> Task<TargetLease, Error>, permission: @escaping (Bool, String?) async -> AutomationPermissionState,
          permissionAtInput: Bool = false,
          notify: @escaping @MainActor () async -> Void, report: @escaping @MainActor (String) -> Void) {
@@ -211,6 +213,7 @@ final class TrayOwner {
         self.defaultMode = defaultMode; self.pinTarget = pin; self.checkPermission = permission
         self.makeSystemCapture = makeSystemCapture
         self.makeInteractiveCapture = makeInteractiveCapture
+        self.hasCapturePermission = screenCaptureAccess
         self.magnetEnabled = magnetEnabled
         self.notify = notify; self.report = report
         let authority = SelectionAuthority()

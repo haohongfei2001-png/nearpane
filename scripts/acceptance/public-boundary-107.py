@@ -220,7 +220,8 @@ class Runner:
         require(self.app.is_dir() and self.app.name == "Nearpane.app", "An original signed Nearpane.app is required", Blocked)
         info = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())
         require(info.get("CFBundleIdentifier") == HOST_ID and str(info.get("CFBundleVersion")) == self.args.build
-                and info.get("CFBundleShortVersionString") == "0.0.2", "The candidate is not the requested 0.0.2 build", Blocked)
+                and info.get("CFBundleShortVersionString") == self.args.version,
+                "The candidate is not the requested version/build", Blocked)
         revision = info.get("NearpaneStageEngineSourceRevision") or info.get("NearpaneSourceRevision")
         require(isinstance(revision, str) and re.fullmatch(r"[0-9a-f]{40}", revision), "Candidate source revision missing", Blocked)
         if self.args.expected_source:
@@ -228,12 +229,19 @@ class Runner:
         self.command(["/usr/bin/codesign", "--verify", "--deep", "--strict", self.app])
         signature = subprocess.run(["/usr/bin/codesign", "-dv", "--verbose=4", str(self.app)],
                                    capture_output=True, text=True, env=self.env, timeout=15)
-        require(signature.returncode == 0 and "Authority=Developer ID Application:" in signature.stderr,
-                "The Host must retain its Developer ID signature", Blocked)
+        developer_id = "Authority=Developer ID Application:" in signature.stderr
+        require(signature.returncode == 0 and (developer_id or
+                (self.args.engineering_candidate and "Signature=adhoc" in signature.stderr)),
+                "The Host must retain its requested original signature", Blocked)
+        if self.args.engineering_candidate:
+            require(self.args.expected_source == revision and revision == subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+                "The engineering candidate must match the explicitly selected checkout source", Blocked)
         self.binary = self.app / "Contents/MacOS" / info["CFBundleExecutable"]
         self.initial_hashes = {"binary": digest(self.binary), "info": digest(self.app / "Contents/Info.plist")}
-        self.receipt.update(build=self.args.build, version="0.0.2", sourceRevision=revision,
-                            sourceHashes=self.initial_hashes, signing="original Developer ID")
+        self.receipt.update(build=self.args.build, version=self.args.version, sourceRevision=revision,
+                            sourceHashes=self.initial_hashes,
+                            signing="original Developer ID" if developer_id else "original ad-hoc engineering candidate")
         for source, binary in [("public-boundary-107-native.swift", "native"),
                                ("public-000-session.swift", "session"), ("public-000-ui.swift", "ui")]:
             self.command(["xcrun", "swiftc", "-parse-as-library", SCRIPTS / source, "-o", self.kit / binary], timeout=90)
@@ -766,7 +774,10 @@ def main():
     parser.add_argument("app", type=Path, nargs="?")
     parser.add_argument("--output", type=Path, default=ROOT / "build/public-boundary-107/native")
     parser.add_argument("--build", default="107")
+    parser.add_argument("--version", default="0.0.2")
     parser.add_argument("--expected-source")
+    parser.add_argument("--engineering-candidate", action="store_true",
+                        help="Validate an original ad-hoc cloud candidate against --expected-source; not release qualification")
     parser.add_argument("--fixture-identity", default="-", help="Signs only the new independent target; never the Host")
     parser.add_argument("--temporarily-hide-other-apps", action="store_true")
     parser.add_argument("--self-test", action="store_true")

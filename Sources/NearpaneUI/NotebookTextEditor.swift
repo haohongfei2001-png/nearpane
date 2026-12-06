@@ -240,7 +240,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                 if pendingNativeRange != nil { ambiguousNativeEdit = true }
                 else {
                     pendingNativeRange = affectedCharRange
-                    pendingOriginalLength = (textView.string as NSString).length
+                    pendingOriginalLength = textView.textStorage?.length ?? (textView.string as NSString).length
                 }
             }
             return true
@@ -249,7 +249,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
             let value = editor.string
-            let native = value as NSString
+            let native: NSString = editor.textStorage?.mutableString ?? (value as NSString)
             var accepted = false
             if !ambiguousNativeEdit, let range = pendingNativeRange, let accept = parent.onTextEdit {
                 let insertedLength = native.length - pendingOriginalLength + range.length
