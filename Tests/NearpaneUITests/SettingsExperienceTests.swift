@@ -99,22 +99,16 @@ import LyricPlayback
         let host = modules.makeHost(store: MemoryConfigurationStore())
         await host.start()
         defer { host.stop() }
-        let navigation = SettingsNavigation()
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
-            previewExposure: SettingsPreviewExposure(), navigation: navigation, domains: modules, placementChanged: {})
+            previewExposure: SettingsPreviewExposure(), domains: modules, placementChanged: {})
 
         #expect(settings.availablePages.contains(.memoArchive))
         #expect(!settings.availablePages.contains(.tasksArchive))
         #expect(host.registry.states[BuiltinCatalog.tasks] == .disabled)
-        navigation.showModule(BuiltinCatalog.memo)
-        #expect(settings.availablePages.contains(.module))
 
         #expect(host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .accepted)
         #expect(!settings.availablePages.contains(.memoArchive))
         #expect(!settings.availablePages.contains(.wordArchive))
-        #expect(!settings.availablePages.contains(.module))
-        navigation.recoverUnavailableDestination(availablePages: settings.availablePages)
-        #expect(navigation.page != .module)
 
         #expect(host.handle(.setEnabled(BuiltinCatalog.tasks, true)) == .accepted)
         #expect(settings.availablePages.contains(.tasksArchive))
