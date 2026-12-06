@@ -81,7 +81,8 @@ public struct SettingsView: View {
             else { domains?.permissions.scheduleRefresh() }
         }
         .onChange(of: host.configuration.displays.mapValues { $0.fullscreenTools.enabled }) { previous, current in
-            if current.contains(where: { previous[$0.key] != true && $0.value }) {
+            // Saving width or appearance can materialize an existing default.
+            if current.contains(where: { !(previous[$0.key] ?? DisplaySettings().fullscreenTools.enabled) && $0.value }) {
                 domains?.permissions.guide(.accessibility)
             } else {
                 domains?.permissions.scheduleRefresh()
