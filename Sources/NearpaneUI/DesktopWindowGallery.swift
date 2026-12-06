@@ -1330,7 +1330,10 @@ struct DesktopWindowTarget: Equatable {
         audit?.record(key, .lifecycle, .ended, epoch: pipe.epoch, sequence: live.sequence)
         live.cancelled = true
         pipe.finishOutput()
-        if started { await pipe.stop() }
+        // A failed or pre-empted start still owns a ScreenCaptureKit output and
+        // stream object. Always release it; skipping stop on start failure leaks
+        // native capture resources across retries and can starve later windows.
+        await pipe.stop()
         if streams[key] === live {
             streams.removeValue(forKey: key)
             changes[target.display]?.yield(())
