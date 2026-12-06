@@ -224,15 +224,31 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
         if(!finderFrontmostGap){
             if(now.count!=4||[now[0] intValue]!=currentFront)return 0;
             if(receiver&&!CFEqual((__bridge CFTypeRef)receiver,(__bridge CFTypeRef)now)){
-                token->otherReceiverObserved=YES;return 0;
+                token->otherReceiverObserved=YES;
+                if(token->unhideAttempted&&getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+                    "{\"event\":\"spacesOwnerReturnRejected\",\"reason\":\"receiver-cfequal\",\"ticket\":%llu,\"expectedPID\":%d,\"expectedBirth\":%llu,\"expectedWindow\":%u,\"observedPID\":%d,\"observedBirth\":%llu,\"observedWindow\":%u}\n",
+                    (unsigned long long)token->ticket,[receiver[0] intValue],[receiver[1] unsignedLongLongValue],
+                    [receiver[2] unsignedIntValue],[now[0] intValue],[now[1] unsignedLongLongValue],[now[2] unsignedIntValue]);
+                return 0;
             }
             receiver=now;
         }
         if(!returnReceiverOnOriginalDesktop(token,receiver))return 0;
         np_stage_input_counts(counts);
-        if(memcmp(counts,expectedHID,sizeof(counts))||
-           NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=currentFront||
-           originalOwnerProcess(currentFront,[receiver[1] unsignedLongLongValue])!=1)return 0;
+        BOOL sameInput=memcmp(counts,expectedHID,sizeof(counts))==0;
+        // Keep the original short circuit; diagnostics never repeat a skipped read.
+        pid_t closingFront=-1;int receiverState=-2;
+        if(!sameInput||
+           (closingFront=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier)!=currentFront||
+           (receiverState=originalOwnerProcess(currentFront,[receiver[1] unsignedLongLongValue]))!=1){
+            if(token->unhideAttempted&&getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+                "{\"event\":\"spacesOwnerReturnRejected\",\"reason\":\"%s\",\"ticket\":%llu,\"expectedFront\":%d,\"observedFront\":%d,\"receiverBirth\":%llu,\"receiverState\":%d,\"expectedHID\":[%u,%u,%u,%u,%u],\"observedHID\":[%u,%u,%u,%u,%u]}\n",
+                !sameInput?"receiver-input":(closingFront!=currentFront?"receiver-front":"receiver-birth"),
+                (unsigned long long)token->ticket,currentFront,closingFront,[receiver[1] unsignedLongLongValue],receiverState,
+                expectedHID[0],expectedHID[1],expectedHID[2],expectedHID[3],expectedHID[4],
+                counts[0],counts[1],counts[2],counts[3],counts[4]);
+            return 0;
+        }
     }
     if(originalOwnerProcess(r->pid,r->birth)!=1)return 0;
     AXError closingError=kAXErrorSuccess;
