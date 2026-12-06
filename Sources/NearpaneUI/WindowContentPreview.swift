@@ -112,9 +112,9 @@ struct PreviewWindowBinding: Equatable {
             pictureAppearance: { feed?.pictureAppearance(of: $0) }, lifetime: { feed?.lifetime(of: $0) })
         feed?.stageGallery = gallery
         if feed != nil {
+            NativeSidebarNavigation.shared.prepareStageNavigation = { [weak self] in self?.endPicking() }
             NativeSidebarNavigation.shared.beginStageCaptureSuspension = { [weak self] in
                 guard let self else { return .init(drain: { false }, resume: {}) }
-                endPicking()
                 return gallery.suspendStageCaptures()
             }
         }

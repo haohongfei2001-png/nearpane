@@ -63,13 +63,43 @@ package enum StageWindowEngineAttestation {
         return try read()
     }
 
-    static func currentPermissions() -> Set<StageVisibilityPermission> {
+    static func currentPermissions(includeEventAccess: Bool = true) -> Set<StageVisibilityPermission> {
         var permissions = Set<StageVisibilityPermission>()
         if measured("permission-accessibility", { AXIsProcessTrusted() }) { permissions.insert(.accessibility) }
-        if measured("permission-listen-event", { CGPreflightListenEventAccess() }) { permissions.insert(.listenEvent) }
-        if measured("permission-post-event", { CGPreflightPostEventAccess() }) { permissions.insert(.postEvent) }
+        if includeEventAccess {
+            if measured("permission-listen-event", { CGPreflightListenEventAccess() }) { permissions.insert(.listenEvent) }
+            if measured("permission-post-event", { CGPreflightPostEventAccess() }) { permissions.insert(.postEvent) }
+        }
         if measured("permission-screen-capture", { CGPreflightScreenCaptureAccess() }) { permissions.insert(.screenCapture) }
         return permissions
+    }
+
+    private struct ProcessIdentity {
+        let build, revision, hardware, hostCDHash: String
+        let sipEnabled: Bool
+    }
+    @MainActor private static var processIdentity: ProcessIdentity?
+
+    @MainActor private static func installedProcessIdentity() -> ProcessIdentity? {
+        // These facts cannot change in this running image. An exec/relaunch gets
+        // a new cache, and each worker still validates its actual signed parent.
+        // Failed reads are retried; live permissions and displays stay uncached.
+        if let processIdentity { return processIdentity }
+        guard measured("bundle-path", { Bundle.main.bundleURL.resolvingSymlinksInPath().path == "/Applications/Nearpane.app" || IndependentStagePolicy.candidateRequested }),
+              let revision = measured("source-revision", { Bundle.main.object(forInfoDictionaryKey:"NearpaneSourceRevision") as? String }),
+              let build = measured("os-build", { systemString("kern.osversion") }),
+              let hardware = measured("hardware", { systemString("hw.model") }),
+              let image = try? measured("self-signing", { try OrdinaryProcessImage.signingDigest(getpid()) }),
+              let process = measured("process-symbols", { dlopen(nil,RTLD_LAZY) }) else { return nil }
+        defer { dlclose(process) }
+        guard let fn = measured("sip-symbol", { dlsym(process,"csr_get_active_config") }) else { return nil }
+        let sip = unsafeBitCast(fn,to:(@convention(c)(UnsafeMutablePointer<UInt32>)->Int32).self)
+        var posture: UInt32 = .max
+        guard measured("sip-posture", { sip(&posture) }) == 0, posture == 0 || IndependentStagePolicy.candidateRequested else { return nil }
+        let identity = ProcessIdentity(build: build, revision: revision, hardware: hardware,
+            hostCDHash: image.map { String(format:"%02x",$0) }.joined(), sipEnabled: posture == 0)
+        processIdentity = identity
+        return identity
     }
 
     /// Sample the same environment used for normal admission, without opening a profile or a worker.
@@ -85,17 +115,7 @@ package enum StageWindowEngineAttestation {
 
     @MainActor static func installedEnvironment(_ snapshot: DesktopSnapshot) -> StageEngineEnvironment? {
         measured("installed-environment") {
-            guard measured("bundle-path", { Bundle.main.bundleURL.resolvingSymlinksInPath().path == "/Applications/Nearpane.app" || IndependentStagePolicy.candidateRequested }),
-                  let revision = measured("source-revision", { Bundle.main.object(forInfoDictionaryKey:"NearpaneSourceRevision") as? String }),
-                  let build = measured("os-build", { systemString("kern.osversion") }),
-                  let hardware = measured("hardware", { systemString("hw.model") }),
-                  let image = try? measured("self-signing", { try OrdinaryProcessImage.signingDigest(getpid()) }),
-                  let process = measured("process-symbols", { dlopen(nil,RTLD_LAZY) }) else { return nil }
-            defer { dlclose(process) }
-            guard let fn = measured("sip-symbol", { dlsym(process,"csr_get_active_config") }) else { return nil }
-            let sip = unsafeBitCast(fn,to:(@convention(c)(UnsafeMutablePointer<UInt32>)->Int32).self)
-            var posture: UInt32 = .max
-            guard measured("sip-posture", { sip(&posture) }) == 0, posture == 0 || IndependentStagePolicy.candidateRequested else { return nil }
+            guard let identity = installedProcessIdentity() else { return nil }
             let topology: String? = measured("display-topology") {
                 var parts = [String]()
                 for screen in NSScreen.screens {
@@ -116,8 +136,11 @@ package enum StageWindowEngineAttestation {
                 return SHA256.hash(data:Data(parts.sorted().joined(separator:"|").utf8)).map { String(format:"%02x",$0) }.joined()
             }
             guard let topology else { return nil }
-            return .init(osBuild:build,engineRevision:revision,hostCDHash:image.map { String(format:"%02x",$0) }.joined(),
-                         hardware:hardware,topology:topology,windowClass:"ordinary-standard",sipEnabled:posture == 0,permissions:currentPermissions())
+            // Spaces never intercepts or posts the user's events. Only the
+            // archived Corner path needs the additional event-access probes.
+            let permissions = currentPermissions(includeEventAccess: !PublicReleasePreset.isR4 && !IndependentStagePolicy.candidateRequested)
+            return .init(osBuild:identity.build,engineRevision:identity.revision,hostCDHash:identity.hostCDHash,
+                         hardware:identity.hardware,topology:topology,windowClass:"ordinary-standard",sipEnabled:identity.sipEnabled,permissions:permissions)
         }
     }
 }

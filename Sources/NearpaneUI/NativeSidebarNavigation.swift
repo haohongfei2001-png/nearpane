@@ -180,8 +180,8 @@ struct CrossSpaceFocusContinuity {
     typealias ReportOutcome = @MainActor (Outcome) -> Void
     typealias ActivityCompletion = @MainActor () -> Void
     typealias BeginUserActivity = @MainActor () -> ActivityCompletion
-    /// Acquiring a preview suspension closes admission synchronously. The job
-    /// retains its cleanup before awaiting the real capture create/start/stop
+    /// Acquiring a preview suspension closes admission synchronously. Management
+    /// retains this cleanup before awaiting the real capture create/start/stop
     /// drain, so cancellation cannot abandon an acquired suspension.
     @MainActor final class StageCaptureSuspension {
         let drain: @MainActor () async -> Bool
@@ -206,6 +206,7 @@ struct CrossSpaceFocusContinuity {
             completion?()
         }
     }
+    @ObservationIgnored var prepareStageNavigation: (@MainActor () -> Void)?
     @ObservationIgnored var beginStageCaptureSuspension: (@MainActor () -> StageCaptureSuspension)?
     @ObservationIgnored private var runningCaptureSuspension: StageCaptureSuspension?
     @ObservationIgnored private let beginUserActivity: BeginUserActivity
@@ -295,10 +296,8 @@ struct CrossSpaceFocusContinuity {
         let stamp: R4DisplayStamp
         let date: Date, uptime: TimeInterval
         let input: [UInt32]
-        let captureDrainedDate: Date?
-        let captureDrainedUptime: TimeInterval?
-        var afterDate: Date { max(date, captureDrainedDate ?? date) }
-        var afterUptime: TimeInterval { max(uptime, captureDrainedUptime ?? uptime) }
+        var afterDate: Date { date }
+        var afterUptime: TimeInterval { uptime }
     }
     private struct R4DisplayCompletion {
         let stamp: R4DisplayStamp
@@ -495,8 +494,7 @@ struct CrossSpaceFocusContinuity {
         if userActivity { lastAcceptedUserRequest = generation }
         let initialReadBoundary = selection && stage && needsInitialObservation && holdsObserverAdmissionUntilCompletion
             ? R4InitialReadBoundary(stamp: .init(job: generation, epoch: ownershipEpoch), date: Date(),
-                uptime: ProcessInfo.processInfo.systemUptime, input: NativeSelectionPermit.inputCounters(),
-                captureDrainedDate: nil, captureDrainedUptime: nil) : nil
+                uptime: ProcessInfo.processInfo.systemUptime, input: NativeSelectionPermit.inputCounters()) : nil
         if let initialReadBoundary { lastAcceptedR4Selection = initialReadBoundary.stamp }
         IndependentStageTrace.record("navigation-selection-accepted", [
             "job": generation.uuidString, "stage": stage, "selection": selection,
@@ -551,9 +549,14 @@ struct CrossSpaceFocusContinuity {
                       job.stage || !stageOwnsWindowDispatch() else { continue }
                 var executionStep = "capture-admission"
                 do {
-                    var captureDrain: Task<(confirmed: Bool, date: Date, uptime: TimeInterval), Never>?
-                    @MainActor func beginCaptureDrain() {
-                        guard job.stage, let beginStageCaptureSuspension else { return }
+                    if job.stage { prepareStageNavigation?() }
+                    var captureDrain: Task<Bool, Never>?
+                    // Window selection owns the action lane immediately. Gallery
+                    // admission yields to that lane and rechecks the original
+                    // window afterwards; its read-only streams keep their pixels.
+                    // Actual returns own teardown in the engine host. Only an
+                    // explicit management job drains captures here.
+                    if job.stage, !job.selection, let beginStageCaptureSuspension {
                         let suspension = beginStageCaptureSuspension()
                         captureSuspension = suspension
                         runningCaptureSuspension = suspension
@@ -568,17 +571,12 @@ struct CrossSpaceFocusContinuity {
                         captureDrain = Task {
                             defer { finishDrain?() }
                             let drained = await suspension.drain()
-                            let date = Date(), uptime = ProcessInfo.processInfo.systemUptime
                             IndependentStageTrace.record("navigation-preview-drain-ended", [
                                 "job": job.token.uuidString, "drained": drained,
                                 "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000])
-                            return (drained && !Task.isCancelled, date, uptime)
+                            return drained && !Task.isCancelled
                         }
                     }
-                    // Ordinary group jobs keep native teardown and Dock
-                    // confirmation concurrent. Only an exact visible focus
-                    // may complete while its existing preview streams continue.
-                    if job.tryVisibleMemberFocus == nil { beginCaptureDrain() }
                     if let confirmDispatch {
                         executionStep = "system-confirmation"
                         let began = ProcessInfo.processInfo.systemUptime
@@ -600,37 +598,26 @@ struct CrossSpaceFocusContinuity {
                             result = .success(())
                             continue
                         }
-                        // False means no AX write was attempted. Every fallback,
-                        // including another display's original-window return,
-                        // still waits for the same native capture drain below.
+                        // False means no AX write was attempted. The same current
+                        // choice may continue through the normal group route.
                         guard !Task.isCancelled, dispatchAvailable, job.epoch == ownershipEpoch,
                               isCurrent(job.token) else { throw StageSwitchError.interrupted }
-                        executionStep = "capture-admission"
-                        beginCaptureDrain()
                     }
-                    var captureBoundary: (date: Date, uptime: TimeInterval)?
                     if let captureDrain {
                         executionStep = "capture-drain"
                         let drained = await captureDrain.value
-                        // Teardown is scheduling, never window authority. A
-                        // newer choice or system takeover still revokes this job.
-                        // The first window directory still starts only after all
-                        // original create/start/stop work has actually completed.
-                        guard !Task.isCancelled, dispatchAvailable, job.epoch == ownershipEpoch,
-                              !job.selection || isCurrent(job.token) else { throw StageSwitchError.interrupted }
-                        guard drained.confirmed else { throw StageSwitchError.unavailable }
-                        captureBoundary = (drained.date, drained.uptime)
+                        guard drained else { throw StageSwitchError.unavailable }
                     }
+                    guard !Task.isCancelled, dispatchAvailable, job.epoch == ownershipEpoch,
+                          !job.selection || isCurrent(job.token) else { throw StageSwitchError.interrupted }
                     if let input = job.initialReadBoundary, var active = activeObservationJob,
                        active.token == job.token, active.epoch == job.epoch {
-                        active.initialReadBoundary = .init(stamp: input.stamp, date: input.date, uptime: input.uptime,
-                            input: input.input, captureDrainedDate: captureBoundary?.date,
-                            captureDrainedUptime: captureBoundary?.uptime)
+                        active.initialReadBoundary = input
                         activeObservationJob = active
                     }
                     executionStep = "selection"
                     IndependentStageTrace.record("navigation-selection-began", [
-                        "job": job.token.uuidString, "route": "drained-selection"])
+                        "job": job.token.uuidString, "route": captureDrain == nil ? "selection" : "drained-management"])
                     try await job.run(job.token)
                     result = .success(())
                 }

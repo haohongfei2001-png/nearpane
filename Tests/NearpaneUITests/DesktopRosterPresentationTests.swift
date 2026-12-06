@@ -31,7 +31,11 @@ import NearpaneCore
         defer { host.stop() }
         host.handle(.setEnabled(BuiltinCatalog.desktop, true))
         let originalCaptureSuspension = NativeSidebarNavigation.shared.beginStageCaptureSuspension
-        defer { NativeSidebarNavigation.shared.beginStageCaptureSuspension = originalCaptureSuspension }
+        let originalPreviewPreparation = NativeSidebarNavigation.shared.prepareStageNavigation
+        defer {
+            NativeSidebarNavigation.shared.beginStageCaptureSuspension = originalCaptureSuspension
+            NativeSidebarNavigation.shared.prepareStageNavigation = originalPreviewPreparation
+        }
         let previews = WindowContentPreview(readOverview: { _ in throw CancellationError() })
         let replacement = WindowContentPreview(readOverview: { _ in throw CancellationError() })
         let feed = try #require(previews.currentDesktop)

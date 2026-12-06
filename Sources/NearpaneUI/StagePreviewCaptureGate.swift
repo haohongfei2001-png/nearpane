@@ -2,7 +2,7 @@ import Foundation
 
 /// Native capture resources belong to a drain from construction through stop.
 /// Metadata queries carry only a revocable epoch: they cannot start a capture
-/// after a Stage job, and do not make that job wait for a read-only query.
+/// after a management suspension, and do not make it wait for a read-only query.
 /// An empty published-stream dictionary is not a native teardown proof.
 @MainActor final class StagePreviewCaptureGate {
     static let shared = StagePreviewCaptureGate()
@@ -136,8 +136,8 @@ import Foundation
     }
 
     /// Called after the original framework work and its stop request return.
-    /// An uncertain stop cannot license a window transaction. Keep its native
-    /// observer so the existing bounded drain can join the terminal witness.
+    /// An uncertain stop cannot reopen capture admission. Keep its native
+    /// observer so a management drain can join the terminal witness.
     func finish(_ ticket: Ticket, stopped: Bool = true, observeStop: StopObservation? = nil) {
         guard entries.removeValue(forKey: ticket) != nil else { return }
         if !stopped {

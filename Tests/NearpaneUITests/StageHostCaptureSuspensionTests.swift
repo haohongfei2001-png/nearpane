@@ -19,7 +19,7 @@ import Testing
 @MainActor private final class CaptureNavigationRace {
     let drain = CaptureNavigationLatch(), work = CaptureNavigationLatch()
     private let changes = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    var activities = 0, endedActivities = 0, acquired = 0, drainEntered = 0, resumed = 0, active = 0
+    var activities = 0, endedActivities = 0, prepared = 0, acquired = 0, drainEntered = 0, resumed = 0, active = 0
     var runs = [UUID](), outcomes = [NativeSidebarNavigation.Outcome]()
     var drainResult = true, cancelDuringDrain = false, failWork = false
     var retainRelease = false
@@ -30,6 +30,7 @@ import Testing
     })
 
     init() {
+        navigation.prepareStageNavigation = { [weak self] in self?.prepared += 1 }
         navigation.beginStageCaptureSuspension = { [weak self] in
             guard let self else { return .init(drain: { false }, resume: {}) }
             acquired += 1; active += 1; signal()
@@ -49,9 +50,9 @@ import Testing
         }
     }
     @discardableResult
-    func submit(stage: Bool = true, userActivity: Bool = true,
+    func submit(stage: Bool = true, selection: Bool = true, userActivity: Bool = true,
                 tryVisibleMemberFocus: NativeSidebarNavigation.VisibleMemberFocus? = nil) throws -> UUID {
-        let token = navigation.submit(stage: stage, userActivity: userActivity,
+        let token = navigation.submit(selection: selection, stage: stage, userActivity: userActivity,
             needsInitialObservation: stage, holdsObserverAdmissionUntilCompletion: stage,
             tryVisibleMemberFocus: tryVisibleMemberFocus,
             outcome: { [weak self] in self?.outcomes.append($0); self?.signal() }) { [weak self] token in
@@ -98,11 +99,11 @@ import Testing
         if case .failure = race.outcomes[0] { Issue.record("The exact visible member was focused") }
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-    func unavailableVisibleFocusMustDrainBeforeAnyGroupFallback(_ drainSucceeds: Bool) async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func unavailableVisibleFocusContinuesToItsGroupWithoutStoppingPreviews() async throws {
         let race = CaptureNavigationRace()
         defer { race.close() }
-        race.drainResult = drainSucceeds
+        race.drainResult = false
         var confirmed = false, attempts = 0
         race.navigation.confirmDispatch = { confirmed = true; return true }
         let token = try race.submit(tryVisibleMemberFocus: { _ in
@@ -110,14 +111,12 @@ import Testing
             attempts += 1
             return false // No AX primitive was attempted.
         })
-        try await race.until { race.drainEntered == 1 }
-        #expect(attempts == 1 && race.runs.isEmpty && race.active == 1)
-        race.drain.open(); race.work.open()
+        try await race.until { race.runs == [token] }
+        #expect(attempts == 1 && race.prepared == 1 && race.acquired == 0 && race.drainEntered == 0)
+        race.work.open()
         try await race.until { race.outcomes.count == 1 }
-        #expect(race.runs == (drainSucceeds ? [token] : []))
-        #expect(race.acquired == 1 && race.resumed == 1 && race.active == 0)
-        if case .success = race.outcomes[0] { #expect(drainSucceeds) }
-        else { #expect(!drainSucceeds) }
+        #expect(race.resumed == 0 && race.active == 0 && race.endedActivities == 1)
+        if case .failure = race.outcomes[0] { Issue.record("Read-only preview teardown cannot block a group choice") }
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -156,12 +155,12 @@ import Testing
         try await race.until { race.outcomes.count == (replacement == nil ? 1 : 2) }
         #expect(attempts == 0 && !race.runs.contains(original))
         #expect(race.runs == (replacement.map { [$0] } ?? []))
-        #expect(race.acquired == (replacement == nil ? 0 : 1) && race.resumed == race.acquired)
+        #expect(race.acquired == 0 && race.resumed == 0)
         if case .success = race.outcomes[0] { Issue.record("The original focus lost dispatch authority") }
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func nativeCaptureDrainAndDockConfirmationOverlapBeforeWindowWork() async throws {
+    func nativeCaptureDrainAndDockConfirmationOverlapForManagementWork() async throws {
         let race = CaptureNavigationRace(), confirmation = CaptureNavigationLatch()
         defer { confirmation.open(); race.close() }
         var confirming = false
@@ -171,7 +170,7 @@ import Testing
             await confirmation.wait()
             return true
         }
-        let token = try race.submit()
+        let token = try race.submit(selection: false)
         try await race.until { confirming && race.drainEntered == 1 }
         #expect(race.runs.isEmpty && race.resumed == 0)
         race.drain.open()
@@ -186,11 +185,11 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func rejectingDockNeverStartsWindowWorkOrAbandonsConcurrentTeardown() async throws {
+    func rejectingDockNeverStartsManagementWorkOrAbandonsConcurrentTeardown() async throws {
         let race = CaptureNavigationRace(), confirmation = CaptureNavigationLatch()
         defer { confirmation.open(); race.close() }
         race.navigation.confirmDispatch = { await confirmation.wait(); return false }
-        try race.submit()
+        try race.submit(selection: false)
         try await race.until { race.drainEntered == 1 }
         confirmation.open()
         try await race.until { race.outcomes.count == 1 }
@@ -203,23 +202,23 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func acceptedInputRespondsBeforeDrainAndFreshWorkWaitsForActualTeardown() async throws {
+    func ordinaryGroupChoiceDoesNotWaitForOrFailWithPreviewTeardown() async throws {
         let race = CaptureNavigationRace()
         defer { race.close() }
+        race.drainResult = false
         let token = try race.submit()
-        // submit has responded synchronously, without waiting for stream teardown.
+        // The action lane closes preview admission immediately. The deliberately
+        // blocked, failing preview drain must never become a prerequisite.
         #expect(race.activities == 1 && race.navigation.isDispatching && race.acquired == 0)
-        try await race.until { race.drainEntered == 1 }
-        #expect(race.active == 1 && race.runs.isEmpty && race.resumed == 0)
-        #expect(race.navigation.blocksObserverAdmission)
-        race.drain.open()
         try await race.until { race.runs == [token] }
-        #expect(race.active == 1 && race.resumed == 0)
+        #expect(race.prepared == 1 && race.acquired == 0 && race.drainEntered == 0 && race.active == 0)
+        #expect(race.navigation.blocksObserverAdmission)
+        #expect(race.navigation.initialR4ReadBoundary(for: token) != nil)
         race.work.open()
         try await race.until { race.outcomes.count == 1 }
-        #expect(race.resumed == 1 && race.active == 0 && race.endedActivities == 1)
+        #expect(race.resumed == 0 && race.endedActivities == 1)
         #expect(!race.navigation.isDispatching)
-        if case .failure = race.outcomes[0] { Issue.record("The drained current job should complete") }
+        if case .failure = race.outcomes[0] { Issue.record("The current group choice should complete") }
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: ["drain-failure", "work-failure", "cancelled-drain"])
@@ -230,7 +229,7 @@ import Testing
         race.cancelDuringDrain = failure == "cancelled-drain"
         race.failWork = failure == "work-failure"
         race.drain.open(); race.work.open()
-        try race.submit()
+        try race.submit(selection: false)
         try await race.until { race.outcomes.count == 1 }
         #expect(race.acquired == 1 && race.resumed == 1 && race.active == 0)
         #expect(race.runs.count == (failure == "work-failure" ? 1 : 0))
@@ -238,25 +237,18 @@ import Testing
         if case .success = race.outcomes[0] { Issue.record("Rejected teardown/work must fail its job") }
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-    func supersessionOrSystemRevocationDuringDrainCannotStartOldWindowWork(_ revoke: Bool) async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func systemRevocationDuringManagementDrainCannotStartWindowWork() async throws {
         let race = CaptureNavigationRace()
         defer { race.close() }
-        let first = try race.submit()
+        try race.submit(selection: false)
         try await race.until { race.drainEntered == 1 }
-        var replacement: UUID?
-        if revoke { race.navigation.setDispatchAvailable(false) }
-        else { replacement = try race.submit() }
+        race.navigation.setDispatchAvailable(false)
         #expect(race.resumed == 0 && race.active == 1 && race.runs.isEmpty)
         race.drain.open()
-        if let replacement {
-            try await race.until { race.runs == [replacement] }
-            #expect(race.acquired == 2 && race.resumed == 1 && race.active == 1)
-        }
         race.work.open()
-        try await race.until { race.outcomes.count == (revoke ? 1 : 2) }
-        #expect(!race.runs.contains(first))
-        #expect(race.acquired == race.resumed && race.active == 0)
+        try await race.until { race.outcomes.count == 1 }
+        #expect(race.runs.isEmpty && race.acquired == 1 && race.resumed == 1 && race.active == 0)
         if case .success = race.outcomes[0] { Issue.record("The revoked original job must not run") }
     }
 
@@ -266,7 +258,7 @@ import Testing
         defer { race.close() }
         race.retainRelease = true
         race.drain.open(); race.work.open()
-        try race.submit(userActivity: userActivity)
+        try race.submit(selection: false, userActivity: userActivity)
         try await race.until { race.outcomes.count == 1 }
         let complete = try #require(race.releaseCompletion)
         #expect(!race.navigation.isDispatching && race.active == 1 && race.resumed == 0)
@@ -288,6 +280,6 @@ import Testing
         race.work.open()
         try race.submit(stage: false)
         try await race.until { race.outcomes.count == 1 }
-        #expect(race.runs.count == 1 && race.acquired == 0 && race.drainEntered == 0 && race.resumed == 0)
+        #expect(race.runs.count == 1 && race.prepared == 0 && race.acquired == 0 && race.drainEntered == 0 && race.resumed == 0)
     }
 }

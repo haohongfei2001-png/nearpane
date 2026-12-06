@@ -1166,9 +1166,13 @@ struct DesktopWindowTarget: Equatable {
                     guard let pipe = await WindowFrameStream(window: window, target: target, audit: audit) else {
                         captureGate.finish(ticket); continue
                     }
-                    // This construction ticket existed before the await. A Stage
-                    // hold can revoke it even though no Live stream was published.
-                    guard captureGate.current(ticket), currentRun() else {
+                    // A click can arrive during detached construction. Defer new
+                    // physical admission until it finishes without making the
+                    // window action wait for this read-only capture. A real
+                    // teardown can still revoke the construction ticket.
+                    guard await Self.awaitDispatchTurn(current: {
+                        captureGate.current(ticket) && currentRun()
+                    }) else {
                         captureGate.mark(ticket, .stopping)
                         let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
                         continue

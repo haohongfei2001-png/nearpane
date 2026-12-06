@@ -796,7 +796,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
 
     /// An admitted observer must drain its actual producer, but a newer R4
     /// input ends its right to mutate the roster or publish an old failure.
-    /// Only a complete sample actually begun after that input and capture drain
+    /// Only a complete sample actually begun after that accepted input
     /// may still serve the existing one-shot initial-selection read.
     private func acceptsObserverResult(_ publication: ObserverReadReceipt?, _ value: DesktopSnapshot?) -> Bool {
         guard let publication else { return true }
@@ -1575,8 +1575,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 let expected = epoch
                 // A directory observation does not write windows. Revoking the
                 // preview here repeatedly stopped cold streams before their first
-                // frame. Navigation, minimization and return own their actual
-                // capture drain before issuing any window writes.
+                // frame. Gallery admission yields to navigation; minimization
+                // and return own their actual capture teardown.
                 guard let observer = await admitObserver() else { continue }
                 defer {
                     if admittedObserver == observer { admittedObserver = nil }

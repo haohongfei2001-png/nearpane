@@ -35,7 +35,7 @@ TEAM = "ZB9D4T66QB"
 LYRICS = "com.holdsnow.nearpane.lyrictile"
 RIFTLET = "com.holdsnow.nearpane.riftlet"
 SPACES = "com.holdsnow.nearpane.desktop"
-R4_FEED = "https://nearpane.com/updates/nearpane/appcast.xml"
+R4_FEED = "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-beta-updates/appcast.xml"
 NOTEBOOK = "com.holdsnow.nearpane.memo"
 FILES = "com.holdsnow.nearpane.files"
 TASKS = "com.holdsnow.nearpane.tasks"
@@ -232,7 +232,7 @@ class Smoke:
             sys.path.insert(0, str(SCRIPTS.parent))
             self.release = importlib.import_module("public-release")
             preset = self.release.release_versions.reviewed_preset(frozen)
-            self.channel = json.loads((frozen / "Dependencies/nearpane-update-channel.json").read_bytes())
+            self.channel = json.loads((frozen / "Dependencies/nearpane-beta-update-channel.json").read_bytes())
             require(self.channel["feedURL"] == R4_FEED and self.channel["bundleIdentifier"] == HOST, "Frozen update channel differs")
             data = committed_package(SCRIPTS.parents[1], self.args.expected_source, preset)
             self.version, self.build = preset[0], str(preset[1])

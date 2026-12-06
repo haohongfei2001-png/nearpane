@@ -83,6 +83,15 @@ stage="$staging_dir/Nearpane.app"
 mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources"
 cp "$binary_dir/NearpaneHost" "$stage/Contents/MacOS/NearpaneHost"
 cp Resources/Info.plist "$stage/Contents/Info.plist"
+if [[ "${NEARPANE_PUBLIC_PRESET:-}" == spaces-r4 ]]; then
+  # Preserve the Beta identity in native build inputs and UI fixtures. The
+  # development bundle keeps its full resources; public-release.py installs the
+  # signed product preset and downloadable modules during distribution packaging.
+  preset="$(python3 -B scripts/r4_release_versions.py)"
+  read -r version build <<<"$preset"
+  /usr/bin/plutil -replace CFBundleShortVersionString -string "$version" "$stage/Contents/Info.plist"
+  /usr/bin/plutil -replace CFBundleVersion -string "$build" "$stage/Contents/Info.plist"
+fi
 mkdir -p "$stage/Contents/Resources/Upstream/window-engine"
 cp Engine/nearpane-window-engine/LICENSE.upstream "$stage/Contents/Resources/Upstream/window-engine/LICENSE"
 cp Engine/nearpane-window-engine/upstream.json "$stage/Contents/Resources/Upstream/window-engine/source.json"

@@ -61,7 +61,7 @@ fileprivate enum PendingReadCase: String, CaseIterable, Sendable {
 }
 
 @MainActor struct StageHostAfterActionReadTests {
-    @Test(.timeLimit(.minutes(1)), arguments: ["afterInput", "beforeInput", "afterDrain", "beforeDrain", "wallClockOnly", "uptimeOnly",
+    @Test(.timeLimit(.minutes(1)), arguments: ["afterInput", "beforeInput", "wallClockOnly", "uptimeOnly",
         "expired", "superseded", "initialComplete", "feedEpoch"])
     func onlyTheSameInitialInputCanJoinItsAlreadyStartedNativeSample(_ change: String) async throws {
         let reader = AfterActionReader(), fixture = StageHostGroupProjectionTests()
@@ -85,15 +85,6 @@ fileprivate enum PendingReadCase: String, CaseIterable, Sendable {
             Issue.record("The original observer must own a pending producer."); return
         }
         let earlier = fixture.snapshot([fixture.window(17)], request: pending.request)
-        var beforeDrain: DesktopSnapshot?
-        if change == "beforeDrain" || change == "afterDrain" {
-            navigation.beginStageCaptureSuspension = {
-                .init(drain: {
-                    beforeDrain = fixture.snapshot([fixture.window(17)], request: pending.request)
-                    return true
-                }, resume: {})
-            }
-        }
         let job = try #require(navigation.submit(stage: true, needsInitialObservation: true,
             holdsObserverAdmissionUntilCompletion: true) { token in
                 guard let boundary = navigation.initialR4ReadBoundary(for: token) else {
@@ -107,11 +98,6 @@ fileprivate enum PendingReadCase: String, CaseIterable, Sendable {
         while enter == nil { await Task.yield() }
         let input = try #require(accepted)
         var sample = change == "beforeInput" ? earlier : fixture.snapshot([fixture.window(17)], request: pending.request)
-        if change == "beforeDrain" {
-            sample = try #require(beforeDrain)
-            #expect(sample.sampledFrom > input.date && sample.sampledFrom <= input.afterDate)
-            #expect(try #require(sample.native).beganUptime > input.uptime)
-        }
         if change == "wallClockOnly", let native = sample.native {
             sample.native = .init(population: native.population, accessibility: native.accessibility, spaces: native.spaces,
                 rows: native.rows, windowLimitReached: native.windowLimitReached,
@@ -150,7 +136,7 @@ fileprivate enum PendingReadCase: String, CaseIterable, Sendable {
         #expect(returned)
         if ["superseded", "initialComplete", "feedEpoch"].contains(change) {
             #expect(result == nil)
-        } else if change == "afterInput" || change == "afterDrain" {
+        } else if change == "afterInput" {
             #expect(result == sample && result?.revision == pending.request.revision)
         } else {
             #expect(try #require(result).revision > pending.request.revision)

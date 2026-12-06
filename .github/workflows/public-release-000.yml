@@ -54,6 +54,8 @@ jobs:
     if: ${{ (github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'candidate') && (github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24') }}
     runs-on: macos-26
     timeout-minutes: 90
+    env:
+      NEARPANE_PUBLIC_PRESET: ${{ (github.head_ref || github.ref_name) == 'pro/independent-stage-engine-20261126' && 'spaces-r4' || 'first-release' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -63,11 +65,18 @@ jobs:
         id: release
         run: |
           python3 - <<'PY'
-          import os, pathlib, plistlib, re
+          import os, pathlib, plistlib, re, sys
           info = plistlib.loads(pathlib.Path('Resources/Info.plist').read_bytes())
           version, build = info['CFBundleShortVersionString'], info['CFBundleVersion']
+          if os.environ.get('NEARPANE_PUBLIC_PRESET') == 'spaces-r4':
+              sys.path.insert(0, 'scripts')
+              from r4_release_versions import reviewed_preset
+              version, build = reviewed_preset(pathlib.Path.cwd())
+              build = str(build)
           assert re.fullmatch(r'\d+\.\d+\.\d+', version) and re.fullmatch(r'\d+', build)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'version={version}\n')
+              output.write(f'build={build}\n')
               output.write(f'prefix=Nearpane-{version}-{build}\n')
               output.write(f'package=build/public-{version}-{build}\n')
           PY
@@ -96,11 +105,15 @@ jobs:
             public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-
       - name: Verify public release rejection gates
+        env:
+          # These policy fixtures select each channel themselves; they do not build Stable.
+          NEARPANE_PUBLIC_PRESET: first-release
         run: |
           python3 scripts/test-update-runtime.py
           python3 scripts/test-public-release.py
           python3 scripts/test-public-install-smoke.py
           python3 scripts/test-update-appcast.py
+          python3 scripts/test-r4-release.py
       - name: Verify optimized application compilation before the full suite
         run: |
           mkdir -p build/public-000-evidence
@@ -115,6 +128,8 @@ jobs:
             --config-path "$build_root/config" --security-path "$build_root/security" \
             2>&1 | tee build/public-000-evidence/optimized-application.log
       - name: Test integrated source
+        env:
+          NEARPANE_PUBLIC_PRESET: first-release
         run: |
           mkdir -p build/public-000-evidence
           set -o pipefail
@@ -124,29 +139,51 @@ jobs:
           set -o pipefail
           bash scripts/build-app.sh release 2>&1 | tee build/public-000-evidence/native-build.log
       - name: Preserve the exact native input for authorized Mac signing
+        env:
+          EXPECTED_VERSION: ${{ steps.release.outputs.version }}
+          EXPECTED_BUILD: ${{ steps.release.outputs.build }}
         run: |
           mkdir -p build/public-000-native-input
           ditto --norsrc --noextattr --noacl -c -k --keepParent build/release/Nearpane.app build/public-000-native-input/${{ steps.release.outputs.prefix }}-native-input.zip
+          if [[ "$NEARPANE_PUBLIC_PRESET" == spaces-r4 ]]; then
+            source scripts/build-paths.sh
+            binary_dir="$(swift build --build-system native --manifest-cache none --disable-build-manifest-caching -c release --disable-sandbox \
+              --scratch-path "$build_root/app-native" --cache-path "$build_root/cache" \
+              --config-path "$build_root/config" --security-path "$build_root/security" --show-bin-path)"
+            /usr/bin/codesign --verify --strict "$binary_dir/NearpanePhysicalIssuer"
+            install -m 755 "$binary_dir/NearpanePhysicalIssuer" build/public-000-native-input/NearpanePhysicalIssuer
+          fi
           python3 - <<'PY'
-          import hashlib, json, pathlib, plistlib, subprocess
+          import hashlib, json, os, pathlib, plistlib, subprocess
           root = pathlib.Path('build/public-000-native-input')
           info = plistlib.loads(pathlib.Path('build/release/Nearpane.app/Contents/Info.plist').read_bytes())
           archive = root / ('Nearpane-' + info['CFBundleShortVersionString'] + '-' + info['CFBundleVersion'] + '-native-input.zip')
           revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
           assert info['NearpaneStageEngineSourceRevision'] == revision
           assert info['NearpaneStageEngineSourceState'] == 'clean'
+          assert (info['CFBundleShortVersionString'], info['CFBundleVersion']) == (os.environ['EXPECTED_VERSION'], os.environ['EXPECTED_BUILD'])
           receipt = {'format': 1, 'scope': 'native_build_input_not_distribution', 'sourceRevision': revision,
                      'sourceState': 'clean', 'archive': archive.name, 'byteCount': archive.stat().st_size,
+                     'version': info['CFBundleShortVersionString'], 'build': int(info['CFBundleVersion']),
+                     'channel': 'beta' if os.environ.get('NEARPANE_PUBLIC_PRESET') == 'spaces-r4' else 'stable',
                      'sha256': hashlib.file_digest(archive.open('rb'), 'sha256').hexdigest(),
                      'sdk': subprocess.check_output(['xcrun', '--show-sdk-version'], text=True).strip()}
+          if receipt['channel'] == 'beta':
+              issuer = root / 'NearpanePhysicalIssuer'
+              receipt['physicalIssuer'] = {'file': issuer.name, 'byteCount': issuer.stat().st_size,
+                                          'sha256': hashlib.file_digest(issuer.open('rb'), 'sha256').hexdigest()}
           (root / 'native-input.json').write_text(json.dumps(receipt, indent=2) + '\n')
           PY
       - name: Package both modules and the public Host preset
+        # R4 distribution packaging uses the real qualification pin and installed
+        # predecessor on the authorized signing Mac, from the preserved native input.
+        if: ${{ env.NEARPANE_PUBLIC_PRESET != 'spaces-r4' }}
         run: |
           set -o pipefail
           python3 scripts/public-release.py prepare build/release/Nearpane.app ${{ steps.release.outputs.package }} --identity - 2>&1 | tee build/public-000-evidence/package.log
           python3 scripts/public-release.py dmg ${{ steps.release.outputs.package }} --identity -
       - name: Inspect the actual packaged application
+        if: ${{ env.NEARPANE_PUBLIC_PRESET != 'spaces-r4' }}
         run: |
           python3 scripts/public-release.py verify ${{ steps.release.outputs.package }}/Nearpane.app > build/public-000-evidence/package-integrity.json
       - name: Preserve engineering artifacts and explicit acceptance boundaries
@@ -229,7 +266,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /Sources/NearpaneCore/PublicReleasePreset.swift
-            /Dependencies/nearpane-update-channel.json
+            /Dependencies/nearpane-beta-update-channel.json
       # Intentionally no cache restore, build/signing credentials, fixture flags,
       # home override, TCC edits or quarantine removal in this fresh runner job.
       - name: Install and start the exact notarized engineering candidate

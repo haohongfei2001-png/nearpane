@@ -161,33 +161,31 @@ import Testing
 }
 
 @MainActor struct StageHostForegroundPublicationTests {
-    @Test(.timeLimit(.minutes(1)), arguments: ["beforeInput", "captureDrain", "incomplete", "nil",
+    @Test(.timeLimit(.minutes(1)), arguments: ["beforeInput", "incomplete", "nil",
         "newChoice", "jobFinished", "ownership", "session"])
     func anOldObserverDrainsWithoutReplacingTheNewSelectionsRosterOrEnvironment(_ change: String) async throws {
-        let race = ForegroundPublicationRace(blockHints: true), drain = ForegroundPublicationHold()
-        defer { drain.open(); race.close() }
+        let race = ForegroundPublicationRace(blockHints: true), confirmation = ForegroundPublicationHold()
+        defer { confirmation.open(); race.close() }
         let seed = try await race.start(), callbacks = race.didSample
         let original = try #require(seed.windows.first)
         let key = try #require(DesktopWindowKey(original))
         let appearance = try #require(race.feed.lifetime(of: key))
         race.feed.changed()
         let old = try await race.nextRequest(after: seed.revision)
-        let beforeInput = race.sample(old)
-        var draining = false
-        race.navigation.beginStageCaptureSuspension = {
-            .init(drain: {
-                draining = true; race.signal()
-                await drain.wait()
-                return true
-            }, resume: {})
+        var stale = race.sample(old, complete: change != "incomplete")
+        var confirming = false
+        race.navigation.confirmDispatch = {
+            confirming = true; race.signal()
+            await confirmation.wait()
+            return true
         }
         let job = try race.submit()
-        try await race.until { draining }
-        var stale = change == "beforeInput" ? beforeInput : race.sample(old, complete: change != "incomplete")
+        try await race.until { confirming }
         // The unconfirmed roster cannot retire even a missing original. Its
-        // actual native bracket precedes completion of this input's drain.
+        // actual native bracket precedes this input, regardless of when the
+        // older producer delivers its result.
         stale.windows.removeAll()
-        drain.open()
+        confirmation.open()
         try await race.until { race.started.contains(job) }
         let boundary = try #require(race.navigation.initialR4ReadBoundary(for: job))
         #expect(stale.native!.beganUptime < boundary.afterUptime)
@@ -212,7 +210,7 @@ import Testing
         #expect(race.feed.managementSnapshot == (["ownership", "session"].contains(change) ? nil : seed))
         #expect(race.feed.prepareInitialDirectory(seed, current: { true }) == nil)
         #expect(race.foregroundPublished.isEmpty)
-        if ["beforeInput", "captureDrain", "incomplete", "nil"].contains(change) {
+        if ["beforeInput", "incomplete", "nil"].contains(change) {
             #expect(race.navigation.isCurrent(job) && race.navigation.issue == nil)
             let action = race.action(afterSelection: boundary)
             let current = try await race.nextRequest(after: old.revision), fresh = race.sample(current)

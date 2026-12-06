@@ -672,10 +672,12 @@ import NearpaneCore
         let visiblePlans = plans.filter { displayID == nil || $0.id == displayID }
         let spacesPlans = visiblePlans.filter { !$0.primary && $0.content != .hidden }
         let spaceIDs = Set(spacesPlans.map(\.id))
+        let nativeSplitDisplays = pickers.union(paired).union(handoffs)
         for id in Array(secondary.keys) where !spaceIDs.contains(id) {
-            let panel = secondary.removeValue(forKey: id)
-            panel?.removePlacement()
-            panel?.close()
+            if let panel = secondary.removeValue(forKey: id) {
+                withdraw(panel, on: id)
+                panel.close()
+            }
         }
         guard let main = plans.first(where: \.primary) else {
             stopObservingClicks()
@@ -686,7 +688,7 @@ import NearpaneCore
         if visiblePlans.contains(main), main.content != .hidden,
            let screen = identified.first(where: { $0.id == main.id }) {
             place(primary, on: screen, plan: main)
-        } else { primary.removePlacement() }
+        } else { withdraw(primary, on: main.id) }
         for plan in spacesPlans {
             guard let screen = identified.first(where: { $0.id == plan.id }) else { continue }
             let controller: EdgeWindowController
@@ -723,16 +725,22 @@ import NearpaneCore
                 controller.toggleTemporaryExpansion()
             }
             present(controller)
-            if pickers.contains(screen.id), plan.content == .hidden, let panel = controller.window,
-               !panel.isVisible, let number = UInt32(exactly: panel.windowNumber), number > 0 {
-                var id = number
-                let visible = NPReadVisibleWindowDescriptions(&id, 1) as? [[String: Any]]
-                let displays = NSScreen.screens.compactMap {
-                    ($0.deviceDescription[.init("NSScreenNumber")] as? NSNumber).map { CGDisplayBounds($0.uint32Value) }
-                }
-                if Self.pickerPanelOnScreen(number: number, owner: getpid(), visible: visible, displays: displays) {
-                    panel.orderOut(nil)
-                }
+        }
+
+        func withdraw(_ controller: EdgeWindowController, on display: String) {
+            controller.removePlacement()
+            // During a native Split View transition AppKit can already report
+            // hidden while our panel's WindowServer surface remains on screen.
+            // Hidden plans never enter place(), so complete that withdrawal here.
+            guard nativeSplitDisplays.contains(display), let panel = controller.window,
+                  !panel.isVisible, let number = UInt32(exactly: panel.windowNumber), number > 0 else { return }
+            var id = number
+            let visible = NPReadVisibleWindowDescriptions(&id, 1) as? [[String: Any]]
+            let displays = NSScreen.screens.compactMap {
+                ($0.deviceDescription[.init("NSScreenNumber")] as? NSNumber).map { CGDisplayBounds($0.uint32Value) }
+            }
+            if Self.pickerPanelOnScreen(number: number, owner: getpid(), visible: visible, displays: displays) {
+                panel.orderOut(nil)
             }
         }
     }
