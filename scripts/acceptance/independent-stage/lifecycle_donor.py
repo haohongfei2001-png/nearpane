@@ -127,12 +127,13 @@ def main():
         # run does not add code identity and must not force another full build.
         prefix = f"runs/{run}"
         proof = provenance(run, revision, api(prefix), api(prefix + "/attempts/1/jobs?per_page=100")["jobs"],
-                           api(prefix + "/artifacts?per_page=100")["artifacts"])
+                           api(prefix + "/artifacts?per_page=100")["artifacts"],
+                           lifecycle_replay=not args.rapid_takeover)
         if subprocess.run(["git", "cat-file", "-e", revision + "^{commit}"], cwd=ROOT, capture_output=True).returncode:
             subprocess.run(["git", "fetch", "--no-tags", "--depth=1", f"https://github.com/{REPO}.git", revision],
                            cwd=ROOT, check=True)
         proof["identicalControllerEngineInputs"] = engine_inputs(revision, harness)
-        summary.update(revision=revision, harnessRevision=harness)
+        summary.update(revision=revision, harnessRevision=harness, sourceChecks=proof["sourceChecks"])
         with tempfile.TemporaryDirectory(dir=out.parent, prefix="lifecycle-donor-") as folder:
             private = Path(folder).resolve()
             outer = private / "artifact.zip"
@@ -140,7 +141,7 @@ def main():
                 subprocess.run(["gh", "api", f"repos/{REPO}/actions/artifacts/{proof['artifactID']}/zip"], stdout=stream, check=True)
             for key in ("GH_TOKEN", "GITHUB_TOKEN"):
                 os.environ.pop(key, None)
-            workspace, details = extract_candidate(outer, private, proof)
+            workspace, details = extract_candidate(outer, private, proof, lifecycle_replay=not args.rapid_takeover)
             app = private / "product" / APP
             files, original = restore_original(outer, workspace, app)
             product = FrozenProduct(app, revision, files)

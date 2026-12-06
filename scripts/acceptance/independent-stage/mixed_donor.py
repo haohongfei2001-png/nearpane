@@ -44,7 +44,7 @@ def donor_spec(spec):
     return int(match[1]), match[2]
 
 
-def provenance(run_id, revision, run, jobs, artifacts, *, split=False):
+def provenance(run_id, revision, run, jobs, artifacts, *, split=False, lifecycle_replay=False):
     repo = run["repository"]
     lane = "full" if any(job.get("name") == "Independent Stage (full)" for job in jobs) else ("native-split-host" if split else LANE)
     branches = {BRANCH}
@@ -64,8 +64,17 @@ def provenance(run_id, revision, run, jobs, artifacts, *, split=False):
             "donor job identity mismatch")
     steps = selected[0]["steps"]
     required_steps = ("Build complete candidate with embedded tools", "Preserve every terminal result and candidate")
+    source_checks = "NOT_RUN"
+    # This engineering replay keeps a real source failure in its receipt; it
+    # cannot turn an unexecuted check into evidence or grant release qualification.
+    require(not lifecycle_replay or (lane == "full" and not split),
+            "lifecycle replay requires an executed full source result")
     if lane == "full":
-        required_steps = ("Rust, FFI, group lifecycle and R4 integration source tests",) + required_steps
+        source = [step["conclusion"] for step in steps
+                  if step["name"] == "Rust, FFI, group lifecycle and R4 integration source tests"]
+        require(source == ["success"] or (lifecycle_replay and source == ["failure"]),
+                "missing completed donor source result" if lifecycle_replay else "missing successful donor source tests")
+        source_checks = "PASS" if source == ["success"] else "FAIL"
     for name in required_steps:
         require([step["conclusion"] for step in steps if step["name"] == name] == ["success"],
                 f"missing successful donor step: {name}")
@@ -81,6 +90,7 @@ def provenance(run_id, revision, run, jobs, artifacts, *, split=False):
             "artifact origin, expiry or digest mismatch")
     return {"runID": run_id, "runAttempt": 1, "productRevision": revision, "workflow": WORKFLOW,
             "lane": lane, "sourceBranch": run["head_branch"], "jobID": selected[0]["id"], "jobConclusion": selected[0]["conclusion"],
+            "sourceChecks": source_checks, "qualificationGranted": False,
             "artifactID": item["id"], "artifactName": name, "artifactSHA256": item["digest"][7:],
             "artifactSize": item["size_in_bytes"]}
 
@@ -114,7 +124,7 @@ def verify_archive_names(zipped):
             "candidate ZIP contains an entry under a symlink")
 
 
-def extract_candidate(outer, private, receipt):
+def extract_candidate(outer, private, receipt, *, lifecycle_replay=False):
     require(outer.stat().st_size == receipt["artifactSize"] and digest(outer) == receipt["artifactSHA256"],
             "downloaded Actions artifact digest mismatch")
     with zipfile.ZipFile(outer) as artifacts:
@@ -122,8 +132,15 @@ def extract_candidate(outer, private, receipt):
             name = BASE + suffix
             require(artifacts.namelist().count(name) == 1, "missing or duplicate original release file: " + name)
         manifest = json.loads(artifacts.read(BASE + ".json"))
+        source_checks = "PASS" if receipt["lane"] == "full" else "NOT_RUN"
+        if lifecycle_replay:
+            require(receipt["lane"] == "full" and receipt.get("sourceChecks") in ("PASS", "FAIL"),
+                    "lifecycle replay requires an executed full source result")
+            source_checks = receipt["sourceChecks"]
+        else:
+            require(receipt.get("sourceChecks", source_checks) == source_checks, "donor source result mismatch")
         require(manifest == {"schema": 1, "revision": receipt["productRevision"],
-                             "sourceChecks": "PASS" if receipt["lane"] == "full" else "NOT_RUN",
+                             "sourceChecks": source_checks,
                              "fullBuild": "PASS", "bundleSignature": "PASS", "qualificationGranted": False},
                 "candidate build manifest mismatch")
         checksum = artifacts.read(BASE + ".sha256").decode().splitlines()

@@ -82,6 +82,58 @@ class MixedDonorTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, reason):
                             donor.extract_candidate(outer, base, receipt)
 
+    def test_only_lifecycle_replay_accepts_an_executed_failed_source_check(self):
+        self.job.update(name="Independent Stage (full)", status="completed")
+        self.artifact["name"] = f"nearpane-independent-stage-{self.sha}-full"
+        source = {"name": "Rust, FFI, group lifecycle and R4 integration source tests", "conclusion": "failure"}
+        self.job["steps"].insert(0, source)
+        replay = lambda: donor.provenance(4, self.sha, self.run, [self.job], [self.artifact], lifecycle_replay=True)
+        for conclusion, expected in (("success", "PASS"), ("failure", "FAIL")):
+            with self.subTest(conclusion=conclusion), patch.dict(source, {"conclusion": conclusion}):
+                proof = replay()
+                self.assertEqual(proof["sourceChecks"], expected)
+                self.assertIs(proof["qualificationGranted"], False)
+        with self.assertRaises(ValueError):
+            self.check()
+        for conclusion in ("skipped", "cancelled", "timed_out", "neutral", None):
+            with self.subTest(conclusion=conclusion), patch.dict(source, {"conclusion": conclusion}), self.assertRaises(ValueError):
+                replay()
+        for step in self.job["steps"][1:]:
+            with self.subTest(step=step["name"]), patch.dict(step, {"conclusion": "failure"}), self.assertRaises(ValueError):
+                replay()
+        for obj, key, value in ((self.job, "status", "in_progress"), (self.artifact, "digest", ""),
+                                (self.run, "head_sha", "a" * 40), (self.job, "steps", self.job["steps"][1:])):
+            with self.subTest(key=key), patch.dict(obj, {key: value}), self.assertRaises(ValueError):
+                replay()
+        with patch.dict(self.job, {"name": "Independent Stage (product-lifecycle)"}), self.assertRaisesRegex(ValueError, "executed full source"):
+            replay()
+
+    def test_lifecycle_manifest_preserves_failure_and_still_requires_the_original_archive(self):
+        cases = (("PASS", "PASS", "checksum filename mismatch"),
+                 ("FAIL", "FAIL", "checksum filename mismatch"),
+                 ("FAIL", "PASS", "build manifest mismatch"),
+                 ("PASS", "FAIL", "build manifest mismatch"),
+                 ("NOT_RUN", "NOT_RUN", "executed full source"),
+                 ("UNKNOWN", "UNKNOWN", "executed full source"))
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            for observed, declared, reason in cases:
+                with self.subTest(observed=observed, declared=declared):
+                    outer = base / f"{observed}-{declared}.zip"
+                    manifest = dict(schema=1, revision=self.sha, sourceChecks=declared,
+                                    fullBuild="PASS", bundleSignature="PASS", qualificationGranted=False)
+                    with ZipFile(outer, "w") as zipped:
+                        zipped.writestr(donor.BASE + ".json", json.dumps(manifest))
+                        zipped.writestr(donor.BASE + ".sha256", "invalid checksum")
+                        zipped.writestr(donor.BASE + ".zip", b"")
+                    receipt = dict(lane="full", productRevision=self.sha, sourceChecks=observed,
+                                   artifactSize=outer.stat().st_size, artifactSHA256=donor.digest(outer))
+                    with self.assertRaisesRegex(ValueError, reason):
+                        donor.extract_candidate(outer, base, receipt, lifecycle_replay=True)
+                    if observed == "FAIL":
+                        with self.assertRaisesRegex(ValueError, "donor source result mismatch"):
+                            donor.extract_candidate(outer, base, receipt)
+
     def test_other_workflows_refs_forks_lanes_and_retry_attempts_do_not_count(self):
         for obj, key, invalid in [(self.run, "path", "other"), (self.run, "head_repository", {"id": 3, "full_name": "other"}),
                                   (self.run, "head_branch", "main"), (self.job, "name", "Independent Stage (r4-fast)"),
