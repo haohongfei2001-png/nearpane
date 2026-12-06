@@ -161,6 +161,15 @@ enum UnifiedWorkbenchAcceptance {
                 }
             }
             guard let moduleRoute = modules.openManagementPage else { throw Failure("Module management navigation was not connected.") }
+            // Module pages follow the actual enabled state. The initial fixture
+            // enables screenshots and voice, so enable lyrics before exercising
+            // its production routes; the original preferences are restored below.
+            if !enabled(BuiltinCatalog.lyrics) {
+                let result = host.handle(.setEnabled(BuiltinCatalog.lyrics, true))
+                try check("lyrics-module-enabled-for-navigation", result == .accepted && enabled(BuiltinCatalog.lyrics),
+                          detail: "The fixture explicitly enables the lyric module before opening its pages.", required: true)
+                await Task.yield()
+            }
             for (moduleID, page, expected) in [
                 (BuiltinCatalog.voice, "library", "voiceArchive"),
                 (BuiltinCatalog.screenshots, "library", "screenshotArchive"),

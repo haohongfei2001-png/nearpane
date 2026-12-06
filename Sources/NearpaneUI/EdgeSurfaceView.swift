@@ -265,7 +265,7 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var screenshots: some View {
         #if canImport(NearpaneTray)
         if let tray = modules?.tray, host.registry.states[BuiltinCatalog.screenshots] == .resident {
-            TraySurface(tray, left: selectedEdge == .left, settings: settings)
+            TraySurface(tray, left: selectedEdge == .left, settings: settings, edge: selectedEdge)
         } else { unavailableTray }
         #else
         unavailableTray

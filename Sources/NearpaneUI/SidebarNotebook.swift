@@ -218,15 +218,18 @@ import SwiftUI
     /// the full document nor serializes the complete daily block. The synchronous
     /// path remains available for explicit data operations and older callers.
     @discardableResult func journalUpdateRecord(_ id: UUID, body: String,
-        change: NotebookTextChange? = nil, asynchronously: Bool = false) -> Bool {
+        change: NotebookTextChange? = nil, asynchronously: Bool = false,
+        at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
         guard readable, var current = blockRecords[id] else { return false }
         if change == nil, current.body == body { return asynchronously || finishSavingSynchronously() }
         let edit = change ?? NotebookTextProjection.difference(from: current.body, to: body)
         guard edit.isValid(in: current.body) else { return false }
+        if edit.range.length == 0, edit.replacement.isEmpty { return true }
+        if current.kind == .note { contents.writingSession = writingSessionForEdit(at: now, timeZone: timeZone) }
         let previousUpdatedAt = current.updatedAt
         let previousLength = (current.body as NSString).length
         let updatedAt = Date(timeIntervalSinceReferenceDate:
-            max(Date().timeIntervalSinceReferenceDate, previousUpdatedAt.timeIntervalSinceReferenceDate.nextUp))
+            max(now.timeIntervalSinceReferenceDate, previousUpdatedAt.timeIntervalSinceReferenceDate.nextUp))
         if let location = blockLocations[id] {
             contents.days[location.day].blocks[location.block].body = body
             contents.days[location.day].blocks[location.block].updatedAt = updatedAt
@@ -251,7 +254,8 @@ import SwiftUI
         saveSequence &+= 1
         let sequence = saveSequence
         let entry = NotebookJournalEntry(blockID: id, change: edit,
-            previousUpdatedAt: previousUpdatedAt, previousLength: previousLength, updatedAt: updatedAt)
+            previousUpdatedAt: previousUpdatedAt, previousLength: previousLength, updatedAt: updatedAt,
+            writingSession: current.kind == .note ? contents.writingSession : nil)
         if asynchronously {
             persistence.enqueue(entry, sequence: sequence) { [weak self] result in self?.completeSave(result) }
             return true

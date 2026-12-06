@@ -167,7 +167,7 @@ import Testing
         let current = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: primary)) as? [String: Any])
         // The old reader's existing 1...4 gate refuses this rather than silently
         // ignoring v2 edits and later overwriting their checkpoint.
-        #expect(current["schemaVersion"] as? Int == 5)
+        #expect(current["schemaVersion"] as? Int == 6)
         #expect(try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.v4-backup.json")) == original)
         let lines = try Data(contentsOf: v2).split(separator: 0x0A)
         try #require(lines.count == 1)

@@ -38,7 +38,7 @@ struct TrayWarehouseTests {
         return condition()
     }
 
-    @Test func fractionalBoardWidthsKeepTwoNativeColumnsAndTheCameraVisible() throws {
+    @Test func nativeColumnsFollowTheBoardDirectionAndKeepTheCameraVisible() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-fractional-columns-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let tray = module(root, store: try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation))
@@ -59,24 +59,45 @@ struct TrayWarehouseTests {
         window.contentView?.addSubview(scroll)
         defer { window.close() }
         let slots: [TrayContentSlot] = [.shot(UUID()), .shot(UUID()), .shot(UUID()), .camera]
+        for columns in [1, 2] {
         for scale: CGFloat in [1, 2] {
             for width: CGFloat in [240, 205 + 1.0 / 3, 204 + 2.0 / 3, 216, 220, 420] {
                 let cell = CGSize(width: TrayLayout.warehouseCellWidth(viewport: width, padding: 6, gap: 6,
-                                                                      displayScale: scale), height: 63)
+                                                                      displayScale: scale, columns: columns), height: 63)
                 coordinator.update(TrayWarehouseScroll(module: tray, slots: slots, viewport: NSSize(width: width, height: 144),
                     cell: cell, columnGap: 6, rowGap: 6, padding: 6, compactEntryHeight: nil,
-                    hasOverflow: false, captureActive: false) { _, size in
+                    hasOverflow: false, captureActive: false, columns: columns) { _, size in
                         AnyView(Color.clear.frame(width: size.width, height: size.height))
                     }, in: scroll)
                 collection.layoutSubtreeIfNeeded(); scroll.layoutSubtreeIfNeeded()
                 let frames = try (0..<4).map {
                     try #require(layout.layoutAttributesForItem(at: IndexPath(item: $0, section: 0))).frame
                 }
-                #expect(frames[0].minY == frames[1].minY && frames[2].minY == frames[3].minY)
-                #expect(frames[1].minX > frames[0].minX && frames[3].minX > frames[2].minX)
+                if columns == 2 {
+                    #expect(frames[0].minY == frames[1].minY && frames[2].minY == frames[3].minY)
+                    #expect(frames[1].minX > frames[0].minX && frames[3].minX > frames[2].minX)
+                } else {
+                    #expect(frames.allSatisfy { $0.minX == frames[0].minX && $0.height == 63 })
+                    #expect(zip(frames, frames.dropFirst()).allSatisfy { $0.maxY < $1.minY })
+                }
                 #expect(scroll.contentView.bounds.contains(frames[3]))
             }
         }
+        }
+    }
+
+    @Test func changingColumnCountPreservesTheHistoricalImageAnchor() throws {
+        let shots = (0..<7).map { _ in TrayContentSlot.shot(UUID()) } + [.camera]
+        let pair = TrayWarehouseScrollGeometry(slots: shots, cell: .init(width: 114, height: 63),
+            gap: 6, padding: 6)
+        let single = TrayWarehouseScrollGeometry(slots: shots, cell: .init(width: 114, height: 63),
+            gap: 6, padding: 6, columns: 1)
+        let anchor = try #require(pair.anchor(at: 85))
+        #expect(anchor.slot == shots[2])
+        let offset = try #require(single.offset(for: anchor))
+        #expect(single.anchor(at: offset) == anchor)
+        #expect(single.captureOffset(viewport: 144) == 414)
+        #expect(single.size(at: 7) == .init(width: 114, height: 63))
     }
 
 

@@ -82,9 +82,10 @@ extension SidebarNotebook {
 
     var continuousText: String { continuousProjection.text }
 
-    @discardableResult func updateContinuousText(_ text: String, asynchronously: Bool = false) -> Bool {
+    @discardableResult func updateContinuousText(_ text: String, asynchronously: Bool = false,
+        at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
         guard text != continuousText else { return true }
-        return applyContinuousEdit(continuousProjection.difference(from: text), text: text, asynchronously: asynchronously)
+        return applyContinuousEdit(continuousProjection.difference(from: text), text: text, asynchronously: asynchronously, at: now, timeZone: timeZone)
     }
 
     /// The native editor already knows the affected range. Returning its accepted
@@ -94,30 +95,28 @@ extension SidebarNotebook {
     }
 
     @discardableResult func applyContinuousEdit(_ change: NotebookTextChange, text: String,
-                                                asynchronously: Bool = true) -> Bool {
+                                                asynchronously: Bool = true,
+                                                at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
         guard readable else { return false }
-        var projection = continuousProjection
+        let projection = continuousProjection
         guard change.isValid(in: projection.text),
               (text as NSString).length == (projection.text as NSString).length - change.range.length +
                 (change.replacement as NSString).length else { return false }
         if change.range.length == 0, change.replacement.isEmpty { return true }
-        if projection.sections.isEmpty {
-            guard ensureCurrentWritingBlock() != nil else { return false }
-            projection = continuousProjection
-        }
         let old = projection.text as NSString
-
-        // Only newly appended writing gets today's date. Editing an earlier
-        // sentence retains that sentence's original identity and placement.
-        if change.range.length == 0, change.range.location == old.length,
-           let last = projection.sections.last, let previous = record(last.id),
-           previous.localDayKey != Self.localDayKey(for: Date()) ||
-                previous.timeZoneIdentifier != TimeZone.current.identifier {
-            guard let today = ensureCurrentWritingBlock(), let current = record(today) else { return false }
-            let local = NotebookTextChange(range: NSRange(location: (current.body as NSString).length, length: 0),
-                                           replacement: change.replacement)
-            return journalUpdateRecord(today, body: current.body + change.replacement,
-                                       change: local, asynchronously: asynchronously)
+        let session = writingSessionForEdit(at: now, timeZone: timeZone)
+        // Opening/focusing never creates a dated paragraph. The first actual
+        // edit creates it, and a new date is added only after editing inactivity.
+        let previous = projection.sections.last.flatMap { record($0.id) }
+        let appends = change.range.length == 0 && change.range.location == old.length
+        if projection.sections.isEmpty || (appends && previous?.localDayKey != session.localDayKey) {
+            let item = Record(body: change.replacement, createdAt: now, updatedAt: now,
+                localDayKey: session.localDayKey, timeZoneIdentifier: session.timeZoneIdentifier,
+                joinsPrevious: true)
+            return edit(asynchronously: asynchronously) { data in
+                data.writingSession = session
+                data.appendForSidebar(item, at: session.startedAt)
+            }
         }
 
         guard let first = projection.sections.lastIndex(where: { $0.bodyRange.location <= change.range.location }),
@@ -133,7 +132,7 @@ extension SidebarNotebook {
                 (current.body as NSString).replacingCharacters(in: localRange, with: change.replacement)
             let saved = journalUpdateRecord(id, body: body,
                 change: NotebookTextChange(range: localRange, replacement: change.replacement),
-                asynchronously: asynchronously)
+                asynchronously: asynchronously, at: now, timeZone: timeZone)
             // Even a disk error keeps the accepted edit in memory.
             continuousProjectionCache = projection.replacingBody(at: first, with: body, text: text)
             return saved
@@ -147,13 +146,15 @@ extension SidebarNotebook {
         let suffix = old.substring(with: NSRange(location: NSMaxRange(change.range),
             length: lastEnd - NSMaxRange(change.range)))
         var values = notebookRecords
-        let now = Date()
         values[first].body = prefix + change.replacement
         values[first].updatedAt = now
         values[last].body = suffix
         values[last].updatedAt = now
         values[last].joinsPrevious = true
         if last > first + 1 { values.removeSubrange((first + 1)..<last) }
-        return edit(asynchronously: asynchronously) { $0.records = values + $0.taskRecords }
+        return edit(asynchronously: asynchronously) {
+            $0.records = values + $0.taskRecords
+            $0.writingSession = session
+        }
     }
 }
