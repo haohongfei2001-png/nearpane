@@ -40,6 +40,7 @@ public enum PublicBoundaryPolicy {
             .init(x: rect.x, y: first.frame.y + first.frame.height - rect.y - rect.height,
                   width: rect.width, height: rect.height)
         }
+        // Explicit optional element type keeps the throwing compactMap result unambiguous.
         let resolved: [PublicBoundaryReservation] = try screens.compactMap { selected -> PublicBoundaryReservation? in
             let screen = quartz(selected.frame), usable = quartz(selected.visibleFrame)
             let settings = (configuration.displays[selected.id] ?? .init()).applyingWorkbenchVisualPolicy()
