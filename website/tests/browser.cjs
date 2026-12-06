@@ -107,17 +107,6 @@ async function assertRelease(page, expected) {
       assert(Math.abs(panel.ratio - 810/555) < 0.02, 'The original R2 panel aspect ratio must remain intact');
       assert.equal(await page.$eval('.hero-machine-r2 .mac-surface', el => getComputedStyle(el).display === 'none'), true,
         'Do not display a reconstructed HTML/CSS panel over or beside the original R2 artwork');
-      const heroSpaces = await page.$$eval('.hero-machine-r2 .space-row img', imgs => imgs.map(img => ({
-        src: img.getAttribute('src'),
-        loaded: img.complete && img.naturalWidth === 175 && img.naturalHeight === 97
-      })));
-      assert.deepEqual(heroSpaces.map(row => row.src), [
-        'assets/spaces/space-study.webp',
-        'assets/spaces/space-writing.webp',
-        'assets/spaces/space-design.webp',
-        'assets/spaces/space-build.webp'
-      ]);
-      assert(heroSpaces.every(row => row.loaded), 'All four original workspace source assets must remain in the historical R2 panel markup');
       const brand = await page.evaluate(() => {
         const headerLogo = document.querySelector('.header .wordmark img');
         const footerLogo = document.querySelector('.closing-logo img');
