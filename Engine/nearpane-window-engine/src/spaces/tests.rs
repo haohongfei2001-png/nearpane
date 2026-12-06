@@ -95,6 +95,9 @@ struct Fake {
     spaces: Rows,
     moved: Vec<(Route, u32, u64, u32)>,
     destroyed: Vec<u64>,
+    unrelated_space_on_create: Option<u64>,
+    unrelated_space_on_destroy: Option<u64>,
+    defer_space_destroy: bool,
     next: u64,
     connection: i32,
     no_effect: bool,
@@ -489,7 +492,9 @@ impl Platform for Fake {
             }
         }
         let exists = self.windows.contains_key(&n);
-        let (focus_same, focus_read_error) = if op == launch::PanelOp::Read {
+        let (focus_same, focus_read_error) = if matches!(op, launch::PanelOp::Identity | launch::PanelOp::Close) {
+            (0, 0) // These operations never supply a positive focus observation.
+        } else if op == launch::PanelOp::Read {
             self.probe_read_focus.pop_front().unwrap_or(((!self.focus_changed) as u32, 0))
         } else { ((!self.focus_changed) as u32, 0) };
         let mut panel = launch::Panel {
@@ -506,7 +511,7 @@ impl Platform for Fake {
                 self.probe_gap_windows.pop_front().unwrap_or(0)
             } else { 0 },
         };
-        if op == launch::PanelOp::Read {
+        if matches!(op, launch::PanelOp::Read | launch::PanelOp::Identity) {
             if let Some(changed) = self.probe_read_window {
                 panel.number = changed.number; panel.pid = changed.pid; panel.birth = changed.birth;
             }
@@ -608,6 +613,7 @@ impl Platform for Fake {
     fn create(&mut self, _: i32) -> Check<u64> {
         self.next += 1;
         self.spaces.insert(self.next);
+        if let Some(unrelated) = self.unrelated_space_on_create { self.spaces.insert(unrelated); }
         Ok(self.next)
     }
     fn destroy(&mut self, _: i32, s: u64) -> Delivery {
@@ -616,7 +622,8 @@ impl Platform for Fake {
             "the owned probe must disappear in AppKit and CG before destroying its Space"
         );
         self.destroyed.push(s);
-        self.spaces.remove(&s);
+        if !self.defer_space_destroy { self.spaces.remove(&s); }
+        if let Some(unrelated) = self.unrelated_space_on_destroy { self.spaces.insert(unrelated); }
         Delivery::Accepted
     }
     fn move_window(&mut self, _: i32, route: Route, w: Window, s: u64, mask: u32) -> Delivery {
@@ -721,7 +728,10 @@ fn full_inventory_multiplicity_must_survive_create_and_cleanup_before_external_a
         let result = installed::replay_panel(&mut s, &guard);
         if lose {
             assert_ne!(result.0, PASS);
-            assert!(s.sys.moved.is_empty() && s.route.is_none());
+            // This isolated receipt keeps its complete inventory requirement,
+            // but an unrelated raw change does not invalidate our own canary.
+            assert!(s.sys.moved.iter().all(|(_, number, _, _)| *number == 77));
+            assert_eq!(s.sys.destroyed, vec![101]);
         } else {
             assert_eq!(result, (PASS, 2, 1));
             assert_eq!(s.sys.all(1).unwrap(), vec![10, 11, 11]);
@@ -2997,9 +3007,11 @@ fn one_over_budget_panel_read_never_gets_a_new_home_discovery_deadline() {
         let result = s.run(&launch_request(LAUNCH), &guard);
         assert_eq!((result.status, result.detail, result.owned), (UNKNOWN, Why::Membership as u32, 0));
         assert!(s.sys.moved.is_empty() && s.sys.destroyed.is_empty() && s.route.is_none());
-        // Exactly one discovery read, then the existing cleanup's four reads;
+        // Exactly one discovery read, then three focus observations in cleanup;
+        // its pre-close main-queue barrier needs only the retained panel identity.
         // the expired observation cannot start another discovery attempt.
-        assert_eq!(s.sys.probe_operations.iter().filter(|op| **op == launch::PanelOp::Read).count(), 5);
+        assert_eq!(s.sys.probe_operations.iter().filter(|op| **op == launch::PanelOp::Read).count(), 4);
+        assert_eq!(s.sys.probe_operations.iter().filter(|op| **op == launch::PanelOp::Identity).count(), 1);
         assert_eq!(s.sys.probe_closes, 1);
         assert_eq!(s.sys.probe_operations.iter().filter(|op| **op == launch::PanelOp::Open).count(), 1);
         assert_eq!(s.sys.next, 100);
@@ -3048,6 +3060,57 @@ fn approved_launch_arms_only_its_evidence_route_after_its_own_canary_dies() {
         assert_eq!(s.run(&launch_request(LAUNCH), &guard).status, FAIL);
         assert_eq!(s.sys.moved.len(), 2);
     }
+}
+#[test]
+fn unrelated_raw_spaces_do_not_own_or_block_our_canary_and_window_return() {
+    for during_create in [true, false] {
+        let (mut s, mut guard) = setup();
+        guard.approved = Some(Route::Bridge);
+        let originals = s.sys.windows.clone();
+        if during_create { s.sys.unrelated_space_on_create = Some(900); }
+        else { s.sys.unrelated_space_on_destroy = Some(900); }
+        let launched = s.run(&launch_request(LAUNCH), &guard);
+        assert_eq!((launched.status, launched.owned), (PASS, 0));
+        assert_eq!(s.sys.spaces, Rows::from([10, 900]));
+        assert_eq!(s.sys.moved, vec![(Route::Bridge, 77, 101, 7), (Route::Bridge, 77, 10, 15)]);
+        assert_eq!(s.sys.destroyed, vec![101]);
+        assert!(originals.iter().all(|(n, w)| s.sys.windows.get(n) == Some(w)));
+
+        s.sys.unrelated_space_on_create = None;
+        s.sys.unrelated_space_on_destroy = None;
+        assert_eq!(s.run(&request(1, HIDE, 2), &guard).status, PASS);
+        s.sys.spaces.remove(&900);
+        s.sys.spaces.insert(901);
+        let released = s.run(&launch_request(RELEASE_SPACES), &guard);
+        assert_eq!((released.status, released.owned), (PASS, 0));
+        assert_eq!(s.sys.spaces, Rows::from([10, 901]));
+        assert_eq!(s.sys.destroyed, vec![101, 102]);
+        assert!(originals.iter().all(|(n, w)| s.sys.windows.get(n) == Some(w)));
+    }
+}
+#[test]
+fn owned_space_requires_observed_absence_even_after_canary_return_and_close() {
+    let (mut s, mut guard) = setup();
+    guard.approved = Some(Route::Bridge);
+    s.sys.defer_space_destroy = true;
+    s.sys.unrelated_space_on_destroy = Some(900);
+    let waiting = s.run(&launch_request(LAUNCH), &guard);
+    assert_eq!((waiting.status, waiting.detail), (UNKNOWN, Why::Cleanup as u32));
+    assert!(waiting.owned > 0 && s.route.is_none());
+    assert_eq!(s.sys.probe_closes, 1);
+    assert_eq!(s.sys.destroyed, vec![101]);
+    assert!(!s.sys.windows.contains_key(&77));
+    assert!(s.sys.spaces.contains(&101) && !s.slots.is_empty());
+    assert_ne!(s.run(&request(1, HIDE, 2), &guard).status, PASS);
+
+    // The one issued destroy completes; its observation clears only our debt.
+    s.sys.spaces.remove(&101);
+    let closed = s.run(&launch_request(CLEAN_LAUNCH), &guard);
+    assert_eq!((closed.status, closed.owned), (PASS, 0));
+    assert_eq!(s.sys.probe_closes, 1);
+    assert_eq!(s.sys.destroyed, vec![101]);
+    assert_eq!(s.sys.spaces, Rows::from([10, 900]));
+    assert!(s.route.is_none() && s.slots.is_empty());
 }
 #[test]
 fn cleanup_waits_for_delayed_probe_close_without_reissuing_or_arming_backend() {
@@ -3190,10 +3253,19 @@ fn release_after_host_loss_cleans_the_original_canary_without_focus_or_route_qua
     s.sys.lose_focus_on_hide = true;
     assert_ne!(s.run(&launch_request(LAUNCH), &guard).status, PASS);
     assert!(s.sys.focus_changed && !s.owned.is_empty());
+    // A stale foreground's AX read could take longer than a main-call budget.
+    // Physical return needs our retained panel identity, not that unrelated read.
+    s.sys.probe_read_focus = vec![(0, -25204); 8].into();
+    s.sys.probe_read_costs = vec![Duration::from_millis(335); 8].into();
+    let reads = s.sys.probe_operations.len();
     let released = s.run(&launch_request(RELEASE_SPACES), &guard);
     assert_eq!((released.status, released.owned), (PASS, 0));
     assert_eq!(released.flags & (HEALTHY | OWNED), 0);
     assert!(s.sys.focus_changed, "cleanup must not steal focus back from the user");
+    assert_eq!(s.sys.probe_read_focus.len(), 8);
+    assert_eq!(s.sys.probe_read_costs.len(), 8);
+    assert!(s.sys.probe_operations[reads..].iter().all(|op|
+        matches!(op, launch::PanelOp::Identity | launch::PanelOp::Close)));
     assert!(s.owned.is_empty() && s.slots.is_empty() && s.route.is_none());
     assert!(s.sys.moved.iter().all(|row| row.1 == 77));
     assert!(!s.sys.windows.contains_key(&77));

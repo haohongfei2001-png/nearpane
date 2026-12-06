@@ -15,6 +15,9 @@ pub(super) enum PanelOp {
     Open = 1,
     Read = 2,
     Close = 3,
+    // The retained AppKit panel's identity is independent of external focus.
+    // This stays on the same main queue, including after an uncertain write.
+    Identity = 4,
 }
 #[derive(Copy, Clone, Default)]
 #[repr(C)]
@@ -303,9 +306,8 @@ impl<P: Platform> State<P> {
             let before = self.sys.all(c)?;
             let top = self.sys.desktops(c)?;
             let panel = self.sys.canary(PanelOp::Prepare, a)?;
-            let after = self.sys.canary(PanelOp::Read, a)?;
+            let after = self.sys.canary(if require_focus { PanelOp::Read } else { PanelOp::Identity }, a)?;
             if before.is_empty()
-                || self.sys.all(c)? != before
                 || !fixed(&top, &self.sys.desktops(c)?)
                 || [panel, after]
                     .iter()
@@ -337,7 +339,7 @@ impl<P: Platform> State<P> {
         }
         let (lease, frame) = (run.lease, run.frame);
         if !run.restored {
-            let p = self.sys.canary(PanelOp::Read, a)?;
+            let p = self.sys.canary(if require_focus { PanelOp::Read } else { PanelOp::Identity }, a)?;
             if require_focus && !p.focus_confirmed() {
                 return Err(unknown(Why::ProbeFocus));
             }
@@ -372,7 +374,7 @@ impl<P: Platform> State<P> {
             self.launch.as_mut().unwrap().restored = true;
         }
         let pending = self.launch.as_ref().unwrap();
-        let before_close = self.sys.canary(PanelOp::Read, a)?;
+        let before_close = self.sys.canary(PanelOp::Identity, a)?;
         // A serialized main-thread read can prove an earlier queued callback expired
         // before it called close. An issued close is only observed, never resent.
         if before_close.absent != 1 && (!pending.close_sent || before_close.close_issued == 0) {
@@ -380,15 +382,15 @@ impl<P: Platform> State<P> {
             self.launch.as_mut().unwrap().close_sent = true;
             self.sys.canary(PanelOp::Close, a)?;
         }
-        // A close is never reissued. Recheck the original Space set and independently
-        // prove the exact AppKit window and its CG number both disappeared.
+        // A close is never reissued. Prove the exact AppKit window, its CG number
+        // and our parking Space disappeared; unrelated raw Spaces are not ours.
         let end = self.sys.now() + DEADLINE;
         let mut streak = 0;
         let mut last_absence_fault = None;
         loop {
             a.observation()?;
             let run = self.launch.as_ref().unwrap();
-            let p = self.sys.canary(PanelOp::Read, a)?;
+            let p = self.sys.canary(if require_focus { PanelOp::Read } else { PanelOp::Identity }, a)?;
             let number = lease.map_or(p.number, |l| l.window.number);
             if require_focus && !p.focus_confirmed() {
                 return Err(unknown(Why::ProbeFocus));
@@ -427,7 +429,11 @@ impl<P: Platform> State<P> {
                     self.cleanup(c, l.slot, &top, a)?;
                 }
                 let run = self.launch.as_ref().unwrap();
-                if self.sys.all(c)? == run.initial && self.slots.is_empty() && self.owned.is_empty()
+                let parking_absent = match run.parking {
+                    Some(sid) => !self.sys.all(c)?.contains(&sid),
+                    None => true,
+                };
+                if parking_absent && self.slots.is_empty() && self.owned.is_empty()
                 {
                     streak += 1;
                     if streak == 2 {

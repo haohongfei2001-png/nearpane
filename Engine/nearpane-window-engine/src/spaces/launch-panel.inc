@@ -315,7 +315,15 @@ static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,A
                 valid=error==kAXErrorSuccess && focused && CFGetTypeID(focused)==AXUIElementGetTypeID();
                 if(valid){phase="focused-window-owner";error=AXUIElementGetPid((AXUIElementRef)focused,&axOwner);
                     valid=error==kAXErrorSuccess && axOwner==owner;}
-                if(valid){phase="focused-window-number";error=number?number((AXUIElementRef)focused,&n):kAXErrorNotImplemented;
+                if(valid && expected && expected->prepared && expected->originalFocus==0 &&
+                   expected->originalReceiver && expected->foreground==owner && expected->foregroundBirth==generation &&
+                   CFEqual(expected->originalReceiver,focused)) {
+                    // Preparation established this exact Finder desktop endpoint.
+                    // Fresh foreground, birth and AXFocusedWindow still name that
+                    // retained object; its full role/parent/window-list structure
+                    // need not be rediscovered for every preserved-focus check.
+                    retainedReceiver=(AXUIElementRef)CFRetain(focused);n=0;
+                } else if(valid){phase="focused-window-number";error=number?number((AXUIElementRef)focused,&n):kAXErrorNotImplemented;
                     valid=error==kAXErrorSuccess && n>0;
                     if(valid && retainWindow)retainedReceiver=(AXUIElementRef)CFRetain(focused);
                     if(!valid){
@@ -366,7 +374,7 @@ static BOOL readFocus(pid_t *pid,uint64_t *started,uint32_t *window,AXUIElementR
 static BOOL originalFocusRead(NPSpacesLaunchToken *t,int32_t *readError) {
     if(readError)*readError=0;
     pid_t pid=0;uint64_t started=0;uint32_t number=0;AXUIElementRef desktop=NULL;
-    BOOL same=t->prepared && readFocusObservation(&pid,&started,&number,&desktop,readError?t:NULL,readError,YES,nil) && pid==t->foreground &&
+    BOOL same=t->prepared && readFocusObservation(&pid,&started,&number,&desktop,t,readError,YES,nil) && pid==t->foreground &&
         started==t->foregroundBirth && number==t->originalFocus &&
         ((!t->originalReceiver && !desktop) || (t->originalReceiver && desktop && CFEqual(t->originalReceiver,desktop)));
     if(desktop)CFRelease(desktop);return same;
@@ -431,14 +439,17 @@ static int panelCall(NPSpacesLaunchToken *t,unsigned op,NPSpacesMainCall *call,v
     call->read=(NPStageCanary){.number=t->window,.pid=getpid(),.birth=birth(getpid()),
         .opened=t->opened,.registered=truePanel(t),.absent=absent};
     t->verifiedFrontmostGapWindow=0;
-    call->read.focus_same=op==2?originalFocusRead(t,&focusReadError):originalFocus(t);
+    // Close and identity-only reads need no external focus proof. The latter
+    // also form the main-queue barrier for an earlier uncertain open/close.
+    // Launch qualification reads focus explicitly again after the close.
+    if(op<=2)call->read.focus_same=op==2?originalFocusRead(t,&focusReadError):originalFocus(t);
     call->read.close_issued=t->closeIssued;
     call->read.focus_read_error=focusReadError;
     call->read.frontmost_gap_window=t->verifiedFrontmostGapWindow;
     return launchTrace(t,op,1,"complete",call->traceID);
 }
 int32_t np_stage_launch_call(void *handle,uint32_t op,void *ctx,NPStageGuard guard,NPStageFree release,NPStageCanary *out) {
-    if(!handle || !out || op>3 || ((op==1 || op==3) && (!guard || !ctx || !release))) {
+    if(!handle || !out || op>4 || ((op==1 || op==3) && (!guard || !ctx || !release))) {
         if(ctx && release)release(ctx);return 0;
     }
     NPSpacesLaunchToken *token=(__bridge NPSpacesLaunchToken *)handle;

@@ -582,10 +582,9 @@ impl<P: Platform> State<P> {
                 owner: lease,
             },
         );
-        let mut expected = before;
-        expected.push(sid);
-        expected.sort_unstable();
-        if self.sys.all(c)? != expected || !self.sys.members(c, sid)?.is_empty() {
+        // The native call returned this new, previously absent ID. Other apps
+        // may create private Spaces concurrently; they do not grant us ownership.
+        if !self.sys.all(c)?.contains(&sid) || !self.sys.members(c, sid)?.is_empty() {
             return Err(unknown(Why::Conflict));
         }
         self.scope(c, slot.home, top, a)?;
@@ -627,12 +626,10 @@ impl<P: Platform> State<P> {
             self.slots.get_mut(&slot).unwrap().destroy_issued = false;
             return Err(fail(Why::NoDelivery));
         }
-        let mut expected = before;
-        expected.retain(|id| *id != sid);
         let until = self.sys.now() + DEADLINE;
         loop {
             self.scope(c, slot.home, top, a)?;
-            if self.sys.all(c)? == expected {
+            if !self.sys.all(c)?.contains(&sid) {
                 self.slots.remove(&slot);
                 return Ok(());
             }

@@ -200,7 +200,7 @@ mod mac {
                     np_stage_check_bound_status(reference.0.as_ptr(), w.number, w.pid, w.birth, on_screen, 1)
                 },
                 Witness::Canary(token) => {
-                    let p = panel_read(token, launch::PanelOp::Read, None)?;
+                    let p = panel_read(token, launch::PanelOp::Identity, None)?;
                     // Focus is a launch-qualification observation, not part of
                     // this exact retained panel's identity. Release must still
                     // restore it after the Host or old foreground has disappeared.
@@ -373,7 +373,7 @@ mod mac {
         fn bind(&self, w: Window) -> Check<Witness> {
             if let Some(token) = &self.token {
                 if self.canary_number == Some(w.number) {
-                    let p = panel_read(token, launch::PanelOp::Read, None)?;
+                    let p = panel_read(token, launch::PanelOp::Identity, None)?;
                     if p.window() == Some(w) && p.registered == 1 {
                         return Ok(Witness::Canary(token.clone()));
                     }
