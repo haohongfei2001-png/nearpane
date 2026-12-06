@@ -42,9 +42,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -f website/assets/r2-original-product-panel.webp ]; then exit 0; fi
-          if git diff --quiet -- website/assets/r2-original-product-panel.webp; then exit 0; fi
+          if [ -z "$(git status --porcelain --untracked-files=all)" ]; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add website/assets/r2-original-product-panel.webp website/.restore-r2
+          git add -A -- website/assets/r2-original-product-panel.webp website/.restore-r2
           git commit -m "Add exact original R2 product panel asset"
           git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
