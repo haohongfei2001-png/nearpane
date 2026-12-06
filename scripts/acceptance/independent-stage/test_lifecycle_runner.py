@@ -52,7 +52,7 @@ class LifecycleRunnerTests(unittest.TestCase):
 
     def test_resource_worker_comes_only_from_the_current_wal_and_same_host(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); support = root / "profile/Nearpane"; support.mkdir(parents=True)
+            root = Path(directory).resolve(); support = root / "profile/Nearpane"; support.mkdir(parents=True)
             owner = dict(backend="spaces", generation="12345678-1234-1234-1234-123456789012")
             (support / "stage-visibility-v1.json").write_text(json.dumps(dict(owner=owner)))
             path = support / ("spaces-lifecycle-" + owner["generation"] + ".json")

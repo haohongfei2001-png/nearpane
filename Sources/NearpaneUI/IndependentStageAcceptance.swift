@@ -2570,14 +2570,17 @@ import Security
             hidden[target.window.number] = space
         }
         let mouse = CGEvent(source: nil)?.location
-        func issue(_ operation: String) async -> [String: Any] {
+        var lastIssuedPoint: CGPoint?
+        func issue(_ operation: String, at inputPoint: CGPoint) async -> [String: Any] {
             let marker = Int64.random(in: 1...Int64.max)
             panels.armWallpaperTestClick(marker)
-            return await splitInput(operation, targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort,
-                wallpaper: (marker, point, activePoint))
+            let response = await splitInput(operation, targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort,
+                wallpaper: (marker, inputPoint, activePoint))
+            if response["issued"] as? Bool == true { lastIssuedPoint = inputPoint }
+            return response
         }
         defer { panels.armWallpaperTestClick(nil) }
-        let sent = await issue("wallpaperEnter")
+        let sent = await issue("wallpaperEnter", at: point)
         if sent["issued"] as? Bool == false {
             return ["status": "BLOCKED", "reason": sent["reason"] ?? "blankDesktopChangedBeforeClick", "inputIssued": false, "entryInput": sent]
         }
@@ -2633,7 +2636,10 @@ import Security
         // If this preference is disabled, the original active window remains in place.
         let entryReceipt = panels.wallpaperTestClick
         let stillRevealed = stablePhysical >= 2 && sampleReveal()
-        let returning = stillRevealed ? await issue("wallpaperReturn") : nil
+        // Native reveal can cover the entry edge with WindowManager surfaces.
+        // sampleReveal just confirmed the original center is now blank desktop;
+        // the helper independently binds and checks that actual return point.
+        let returning = stillRevealed ? await issue("wallpaperReturn", at: activePoint) : nil
         var returned = false
         let returnDeadline = ContinuousClock.now.advanced(by: .seconds(8))
         while ContinuousClock.now < returnDeadline {
@@ -2647,7 +2653,8 @@ import Security
             try? await Task.sleep(for: .milliseconds(80))
         }
         if !returned { _ = await ownerCommand(active, action: "focus", nonce: nonce) }
-        if let mouse, let present = CGEvent(source: nil)?.location, abs(present.x - point.x) <= 1, abs(present.y - point.y) <= 1 {
+        if let mouse, let lastIssuedPoint, let present = CGEvent(source: nil)?.location,
+           abs(present.x - lastIssuedPoint.x) <= 1, abs(present.y - lastIssuedPoint.y) <= 1 {
             CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: mouse, mouseButton: .left)?.post(tap: .cghidEventTap)
         }
         let returnReceipt = returning == nil ? nil : panels.wallpaperTestClick
