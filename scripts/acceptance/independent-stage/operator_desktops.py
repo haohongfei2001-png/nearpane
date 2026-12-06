@@ -115,14 +115,53 @@ def enroll(folder, tool):
     return {**plan, "freshEmptyReads": reads}
 
 
+def signed_cohort_return(run, report, result, plan):
+    # The signed supervisor already checks the original windows, every worker
+    # and its WAL before closing either fixture. Read that original return;
+    # product success and physical trackpad feel are separate observations.
+    from physical_gestures import quiet_authority
+    session = result.parent
+    nonce = str(uuid.UUID(report["nonce"]))
+    support = session / "profile/Nearpane"
+    opening = receipt(session, "operator-opening")
+    phases = report.get("phases", [])
+    ids = [s["id"] for s in plan["cohort"]["pair"]]
+    reads, exits = report.get("returnedDesktops", []), report.get("fixtureExit", [])
+    if (run.get("result") != str(result) or result.name != "supervisor-result.json" or
+            session.name != "nearpane-r4-product." + nonce or run.get("fixtureNonce") != nonce or
+            run.get("subject") != plan["subject"] or run.get("cohort") != plan["cohort"] or
+            opening.get("subject") != plan["subject"] or opening.get("cohort") != plan["cohort"] or
+            opening.get("opening") != plan["opening"] or
+            any(run.get(k) != report.get(k) for k in ("sourceRevision", "hostCDHash", "workerSHA256", "hostExecutable")) or
+            report.get("physicalReturn") is not True or quiet_authority(support) is None or
+            len(exits) != 2 or {x.get("role") for x in exits} != {"A", "B"} or
+            not all(x.get("exit") == 0 and x.get("command") in ("ownedWindowQuit", "alreadyExited") for x in exits) or
+            len(reads) != 2 or not all(empty_pair(r, plan["opening"], ids) and r.get("stageManagerPreference") == 0 for r in reads) or
+            reads[1]["uptime"] <= reads[0]["uptime"]):
+        raise ValueError("signedCohortReturnUnconfirmed")
+    for phase in phases:
+        directory = Path(phase["directory"])
+        identity = phase.get("runningHost")
+        if (directory.parent != session or directory.name != "host." + str(uuid.UUID(directory.name.removeprefix("host."))) or
+                type(phase.get("pid")) is not int or phase["pid"] <= 1 or
+                identity is not None and (identity.get("pid") != phase["pid"] or
+                    identity.get("executable") != run["hostExecutable"] or identity.get("source") != run["sourceRevision"] or
+                    identity.get("cdhash") != run["hostCDHash"] or
+                    phase.get("hostBirth", identity.get("birth")) != identity.get("birth"))):
+            raise ValueError("signedCohortPhaseChanged")
+    return nonce
+
+
 def measured_return(folder, path, plan):
     result = path.resolve(strict=True)
     entry = result.lstat()
     if not stat.S_ISREG(entry.st_mode) or entry.st_uid != os.getuid() or stat.S_IMODE(entry.st_mode) != 0o600:
-        raise ValueError("expectedPrivateGestureMeasurement")
+        raise ValueError("expectedPrivateMeasurement")
     report = json.loads(result.read_bytes())
-    nonce = str(uuid.UUID(report["fixtureNonce"]))
+    nonce = str(uuid.UUID(report.get("fixtureNonce", report.get("nonce"))))
     run = receipt(folder, "measurement-" + nonce)
+    if run.get("kind") == "signedCohortReturn":
+        return signed_cohort_return(run, report, result, plan)
     observed = report.get("operatorWorkspace", {})
     if "signedCohort" in run:
         original = run["signedCohort"]
@@ -198,5 +237,5 @@ if __name__ == "__main__":
     parser.add_argument("--measurement", type=Path)
     opts = parser.parse_args()
     if opts.phase == "release" and not opts.measurement:
-        parser.error("release requires --measurement <physical-gestures/result.json>")
+        parser.error("release requires --measurement <gesture result.json or signed cohort supervisor-result.json>")
     main(opts)

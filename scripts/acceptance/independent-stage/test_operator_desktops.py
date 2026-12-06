@@ -3,10 +3,12 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import uuid
 
-from operator_desktops import empty_pair, identify_pair, measured_return, receipt, twice
+from operator_desktops import empty_pair, identify_pair, main, measured_return, receipt, twice
 from physical_gestures import Cycle
 
 
@@ -131,5 +133,91 @@ class OperatorDesktopTests(unittest.TestCase):
                 (root / "alias.json").symlink_to(root / "original.json")
                 with self.assertRaises(ValueError):
                     receipt(root, "alias")
+            finally:
+                os.umask(old)
+
+    def signed_return(self, folder):
+        nonce = str(uuid.uuid4())
+        session = folder / ("nearpane-r4-product." + nonce)
+        session.mkdir(mode=0o700)
+        support = session / "profile/Nearpane"
+        support.mkdir(parents=True, mode=0o700)
+        opening = copy.deepcopy(self.opening)
+        opening["display"] = "2ff84e4c-e734-41cf-b4d0-753a3c5b919e"
+        opening["ordinary"][-2]["uuid"] = "cb5e4895-b320-4093-95aa-42410a95c759"
+        opening["ordinary"][-1]["uuid"] = "4cf48a41-1710-46fd-a292-67ac6949289e"
+        original = dict(self.original, display=opening["display"])
+        plan = {"subject": {"boot": "884a97e5-a512-4c06-8639-2cdc4f3083e3"}, "opening": opening,
+                "cohort": identify_pair(original, opening)}
+        receipt(session, "operator-opening", plan)
+        receipt(support, "stage-visibility-v1", {"version": 1, "owned": [], "owner": None, "pending": None})
+        directory = session / ("host." + str(uuid.uuid4()))
+        directory.mkdir(mode=0o700)
+        identity = {"pid": 21, "birth": 77, "executable": "/private/tmp/Candidate.app/Contents/MacOS/NearpaneHost",
+                    "source": "a" * 40, "cdhash": "b" * 40}
+        phase = {"phase": "product", "directory": str(directory), "pid": 21, "hostBirth": 77, "runningHost": identity}
+        counts = {"empty": True, "ordinaryCount": 0, "unresolved": 0, "otherVerifiedSystem": True}
+        reads = [{"status": "OBSERVED", "desktop": opening, "stageManagerPreference": 0, "uptime": value,
+                  "occupancy": {"4": counts, "5": counts}} for value in (1., 1.2)]
+        plan["freshEmptyReads"] = reads
+        result = session / "supervisor-result.json"
+        record = {"kind": "signedCohortReturn", "fixtureNonce": nonce, "result": str(result),
+                  "subject": plan["subject"], "cohort": plan["cohort"], "hostExecutable": identity["executable"],
+                  "sourceRevision": identity["source"], "hostCDHash": identity["cdhash"], "workerSHA256": "c" * 64}
+        receipt(folder, "measurement-" + nonce, record)
+        report = {"nonce": nonce, "status": "UNKNOWN", "reason": "product assertion failed", "physicalReturn": True,
+                  **{k: record[k] for k in ("sourceRevision", "hostCDHash", "workerSHA256", "hostExecutable")}, "phases": [phase],
+                  "fixtureExit": [{"role": role, "exit": 0, "command": "ownedWindowQuit"} for role in ("A", "B")],
+                  "returnedDesktops": reads}
+        result.write_text(json.dumps(report))
+        return plan, result, report, support
+
+    def test_signed_product_failure_can_return_without_claiming_gesture_or_product_success(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name).resolve()
+            old = os.umask(0o077)
+            try:
+                plan, result, report, support = self.signed_return(folder)
+                self.assertEqual(measured_return(folder, result, plan), report["nonce"])
+                self.assertEqual(json.loads(result.read_bytes())["status"], "UNKNOWN")
+                self.assertNotIn("physicalGestures", json.loads(result.read_bytes()))
+                # A request/DER timeout still has a real child and return, but
+                # no grant. Closing our empty desktops must not demand one.
+                phase = report["phases"][0]
+                ungranted = dict(report, phases=[{k: phase[k] for k in ("phase", "directory", "pid")}])
+                result.write_text(json.dumps(ungranted))
+                self.assertEqual(measured_return(folder, result, plan), report["nonce"])
+                for change in ({"physicalReturn": False}, {"fixtureExit": []}, {"returnedDesktops": report["returnedDesktops"][:1]},
+                               {"sourceRevision": "d" * 40}, {"phases": [dict(report["phases"][0], hostBirth=78)]}):
+                    result.write_text(json.dumps(dict(report, **change)))
+                    with self.subTest(change=change), self.assertRaises(ValueError):
+                        measured_return(folder, result, plan)
+                result.write_text(json.dumps(report))
+                (support / "stage-visibility-v1.json").write_text(json.dumps({"version": 1, "owned": [{"number": 42}]}))
+                with self.assertRaisesRegex(ValueError, "signedCohortReturnUnconfirmed"):
+                    measured_return(folder, result, plan)
+            finally:
+                os.umask(old)
+
+    def test_release_checks_every_registered_signed_attempt_not_only_the_latest_successful_return(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name).resolve()
+            old = os.umask(0o077)
+            try:
+                plan, first, bad, _ = self.signed_return(folder)
+                _, last, _, _ = self.signed_return(folder)
+                first.write_text(json.dumps(dict(bad, physicalReturn=False)))
+                observer = folder / "observer"
+                observer.touch()
+                args = SimpleNamespace(phase="release", directory=folder, observer=observer, measurement=last)
+                baseline = {"subject": plan["subject"], "opening": {"desktop": self.original}}
+                with patch("operator_desktops.verified", return_value=baseline), patch("operator_desktops.enroll", return_value=plan), \
+                        patch("operator_mixed.prior_mixed_returns"):
+                    with self.assertRaisesRegex(ValueError, "signedCohortReturnUnconfirmed"):
+                        main(args)
+                    self.assertFalse((folder / "returned-pair.json").exists())
+                    first.write_text(json.dumps(bad))
+                    main(args)
+                    self.assertEqual(receipt(folder, "returned-pair")["returnedAttachments"], 2)
             finally:
                 os.umask(old)

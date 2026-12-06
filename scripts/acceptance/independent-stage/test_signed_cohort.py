@@ -1,5 +1,7 @@
 import copy
+from contextlib import ExitStack, nullcontext, redirect_stdout
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -8,6 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 import uuid
@@ -17,6 +20,76 @@ import signed_cohort as cohort
 
 
 class SignedCohortTests(unittest.TestCase):
+    def test_fixture_copies_keep_the_original_candidate_for_launch_and_abort_return(self):
+        with tempfile.TemporaryDirectory() as temporary, ExitStack() as mocks:
+            root = Path(temporary).resolve()
+            app = root / "Candidate.app"
+            host = app / "Contents/MacOS/NearpaneHost"
+            host.parent.mkdir(parents=True)
+            host.write_bytes(b"candidate")
+            candidate = root / "package"
+            candidate.mkdir()
+            package = {"sourceRevision": "a" * 40, "app": {"bundleTreeSHA256": "tree", "hostCDHash": "b" * 40,
+                       "executableSHA256": "bytes"}}
+            (candidate / "package-verification.json").write_text(json.dumps(package))
+            operator = root / "operator"
+            operator.mkdir(mode=0o700)
+            subject = {"hostCDHash": "b" * 40, "workerSHA256": "c" * 64}
+            plan = {"subject": {"boot": str(uuid.uuid4())}, "opening": {"display": str(uuid.uuid4()), "protectedTopology": {}},
+                    "cohort": {"home": 4, "neighbor": 5, "pair": [{"id": 4}, {"id": 5}]}}
+            release, publisher = Mock(), Mock()
+            release.qualification_subject.return_value = subject
+            release.inventory_digest.return_value = "tree"
+            release.sha.return_value = "bytes"
+            release.arm64_cdhash.return_value = "signed"
+            release.R4_PIN_KEY = "pin"
+            release.info.return_value = {"pin": {}}
+            def stage(_candidate, support):
+                support.mkdir(mode=0o700)
+                return subject
+            release.stage_qualification_fixture.side_effect = stage
+            tools = {name: {"bundle": root / (name + ".app"), "binary": root / name, "sha256": "bytes", "cdhash": "signed"}
+                     for name in cohort.IDS}
+            launch = Mock(side_effect=ValueError("stop after real fixture setup"), history=[])
+            launcher = Mock(return_value=launch)
+            returned = Mock(return_value=True)
+            processes = [Mock(pid=i, poll=lambda: 0, returncode=0) for i in (21, 22)]
+            def fixture(directory, process, nonce, count):
+                return {"birth": 77, "bundle": cohort.IDS["Fixture" + directory.name], "signedFixtureMode": "ordinary",
+                        "windows": [{"index": i, "number": process.pid * 10 + i} for i in range(count)]}
+            args = SimpleNamespace(app=app, scenario="full", native_card_driver=None, native_card_sha256=None,
+                    candidate=candidate, kit=root / "kit", kit_manifest_sha256="kit", operator=operator,
+                    observer=root / "observer", check_only=False)
+            replacements = {"Path": lambda value: root if value == "/private/tmp" else Path(value),
+                    "os": SimpleNamespace(getuid=lambda: 501, geteuid=lambda: 501, environ={"NEARPANE_PUBLIC_PRESET": "spaces-r4"}, umask=os.umask),
+                    "exclusive_activity": lambda _: nullcontext(), "quiet_enrollment": lambda *_: (plan, (0, 0)),
+                    "sign_identity": lambda *_: subject["hostCDHash"], "kit_subject": lambda *_a, **_k: tools,
+                    "quiet_authority": lambda _: {}, "hardware": lambda: (0, 0), "wait_fixture": fixture,
+                    "stamp": lambda *_: 77, "baseline": lambda *_: {"original": True}, "PhaseLauncher": launcher,
+                    "aborted_return": returned, "readback_configuration": lambda *_: {},
+                    "close_fixture": lambda *_: {"command": "ownedWindowQuit", "exit": 0}, "twice": lambda *_: [{}, {}]}
+            original_mask = os.umask(0o077)
+            try:
+                for key, value in replacements.items():
+                    mocks.enter_context(patch.object(cohort, key, value))
+                mocks.enter_context(patch.object(cohort.importlib, "import_module", side_effect=lambda name: release if name == "public-release" else publisher))
+                mocks.enter_context(patch.object(cohort.subprocess, "run"))
+                mocks.enter_context(patch.object(cohort.subprocess, "Popen", side_effect=processes))
+                mocks.enter_context(patch.object(cohort.subprocess, "check_output", side_effect=["Mac17,3", "26A428", "System Integrity Protection status: enabled."]))
+                mocks.enter_context(redirect_stdout(io.StringIO()))
+                with self.assertRaisesRegex(ValueError, "see signed cohort receipts"):
+                    cohort.run(args)
+                self.assertEqual(launcher.call_args.kwargs["app"], app)
+                self.assertEqual(returned.call_args.kwargs["app"], app)
+                record = json.loads(next(operator.glob("measurement-*.json")).read_bytes())
+                self.assertEqual(record["hostExecutable"], str(host))
+                result = json.loads(Path(record["result"]).read_bytes())
+                self.assertEqual(result["hostExecutable"], str(host))
+                self.assertTrue(result["physicalReturn"])
+                self.assertEqual(result["status"], "UNKNOWN")
+            finally:
+                os.umask(original_mask)
+
     def test_candidate_app_uses_the_actual_bundle_without_redirecting_to_the_daily_install(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()

@@ -432,14 +432,14 @@ def independent_review(phase_directory, candidate, kit, kit_manifest_sha256, ope
         for role, fixture in zip(("A","B"),config["fixtures"],strict=True):
             directory = session/role
             name = "Fixture"+role
-            app = directory/(name+".app")
-            exe = app/"Contents/MacOS"/name
+            fixture_app = directory/(name+".app")
+            exe = fixture_app/"Contents/MacOS"/name
             state = json.loads(raw_file(directory/"state.json",limit=65536,private=True))
             require(state["nonce"] == nonce and state.get("signedFixtureMode") == disposable_mode(config["productScenario"])[1]
                     and all("text" not in w for w in state["windows"]), "wrong disposable fixture mode")
             require(exe == exe.resolve(strict=True) and fixture["directory"] == str(directory) and fixture["executable"] == str(exe)
-                    and release.sha(exe) == vetted[name]["sha256"] and release.arm64_cdhash(app) == vetted[name]["cdhash"]
-                    and release.inventory_digest(app) == release.inventory_digest(vetted[name]["bundle"])
+                    and release.sha(exe) == vetted[name]["sha256"] and release.arm64_cdhash(fixture_app) == vetted[name]["cdhash"]
+                    and release.inventory_digest(fixture_app) == release.inventory_digest(vetted[name]["bundle"])
                     and fixture["cdhash"] == vetted[name]["cdhash"]
                     and live_identity(fixture["pid"],exe) == (fixture["birth"],supervisor),"unrelated fixture image or process")
     live()
@@ -598,7 +598,7 @@ def run(args):
         profile = session/"profile"
         profile.mkdir(mode=0o700)
         report = {"schema":1,"nonce":nonce,"status":"UNKNOWN","qualificationGranted":False,"sourceRevision":package["sourceRevision"],
-                  "hostCDHash":subject["hostCDHash"],"workerSHA256":subject["workerSHA256"],"staged":False,
+                  "hostCDHash":subject["hostCDHash"],"workerSHA256":subject["workerSHA256"],"hostExecutable":str(host),"staged":False,
                   "kitSHA256":args.kit_manifest_sha256,"physicalReturn":False,"fixtureExit":[]}
         children, engine, launcher, product, crash, child = [],None,None,{},None,None
         fixture_closure_safe = True
@@ -651,13 +651,13 @@ def run(args):
                 directory.mkdir(mode=0o700)
                 name = "Fixture"+role
                 tool = tools[name]
-                app = directory/(name+".app")
-                subprocess.run(["/usr/bin/ditto",tool["bundle"],app],check=True)
-                exe = app/"Contents/MacOS"/name
-                require(release.sha(exe) == tool["sha256"] and release.inventory_digest(app) == release.inventory_digest(tool["bundle"]),
+                fixture_app = directory/(name+".app")
+                subprocess.run(["/usr/bin/ditto",tool["bundle"],fixture_app],check=True)
+                exe = fixture_app/"Contents/MacOS"/name
+                require(release.sha(exe) == tool["sha256"] and release.inventory_digest(fixture_app) == release.inventory_digest(tool["bundle"]),
                         "copied fixture differs")
-                subprocess.run(["/usr/bin/codesign","--verify","--deep","--strict",app],check=True)
-                require(release.arm64_cdhash(app) == tool["cdhash"] and hardware() == hid,"fixture signature or console changed")
+                subprocess.run(["/usr/bin/codesign","--verify","--deep","--strict",fixture_app],check=True)
+                require(release.arm64_cdhash(fixture_app) == tool["cdhash"] and hardware() == hid,"fixture signature or console changed")
                 log = files.enter_context((directory/"fixture.log").open("x"))
                 mode, expected_mode = disposable_mode(args.scenario)
                 fixture = subprocess.Popen([exe,directory,nonce,str(count),str(offset),mode],env=env,
@@ -669,6 +669,13 @@ def run(args):
                 config["fixtures"].append({"directory":str(directory),"executable":str(exe),"pid":fixture.pid,"birth":state["birth"],
                                            "windows":state["windows"],"cdhash":tool["cdhash"]})
             engine = baseline(session/"baseline",config,tools["Controller"]["binary"],env,home)
+            if not gesture:
+                # The three original fixture windows now exist. Keep every
+                # supervised attempt, including product failures that return.
+                receipt(args.operator, "measurement-" + nonce, {
+                    "kind":"signedCohortReturn", "fixtureNonce":nonce, "subject":plan["subject"], "cohort":plan["cohort"],
+                    "result":str(session/"supervisor-result.json"), "hostExecutable":str(host),
+                    "sourceRevision":package["sourceRevision"], "hostCDHash":subject["hostCDHash"], "workerSHA256":subject["workerSHA256"]})
             launcher = PhaseLauncher(session,env,pin,dict(subject,sourceRevision=package["sourceRevision"]),plan,tools,
                                      children,engine,hid,release,args.observer,capture if geometry or pressure or native or args.scenario == "mixedSelection" else None,app=app)
             fixture_closure_safe = False
