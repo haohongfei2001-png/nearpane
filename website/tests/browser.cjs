@@ -119,7 +119,7 @@ async function assertRelease(page, expected) {
       if (viewport.width > 980) {
         const layout = await page.evaluate(() => {
           const rect = selector => document.querySelector(selector).getBoundingClientRect();
-          const columns = getComputedStyle(document.querySelector('.hero')).gridTemplateColumns.split(' ').map(Number);
+          const columns = getComputedStyle(document.querySelector('.hero')).gridTemplateColumns.split(' ').map(value => parseFloat(value));
           return {
             heroColumnRatio: columns[0] / columns[1],
             machineWidth: rect('.hero-machine').width,
