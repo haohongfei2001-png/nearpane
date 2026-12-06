@@ -31,6 +31,14 @@ import NearpaneUI
 
         func state() -> QuickNotesVerificationState { modules.quickNotesVerificationState }
 
+        func enableTaskRepository() throws {
+            let result = host.handle(.setEnabled(BuiltinCatalog.tasks, true))
+            guard result == .accepted,
+                  host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.tasks && $0.enabled }) else {
+                throw Failure("The isolated acceptance profile could not enable the independent task module.")
+            }
+        }
+
         func waitForAutomaticSaving() async throws {
             // Observe the ordinary background writer; do not call a graceful
             // flush or create a snapshot before the separate SIGKILL process.
@@ -87,6 +95,7 @@ import NearpaneUI
         switch mode {
         case "ui":
             _ = host // The app lifecycle starts the Host before this native acceptance hook.
+            try enableTaskRepository()
             let firstID = try require(modules.quickNotesEnsureCurrentWritingBlock(), "No writable paragraph was created.")
             navigation.showNotebookLibrary()
             let main = openMainWindow() ?? window
@@ -174,6 +183,7 @@ import NearpaneUI
             receiptWritten = true
 
         case "crash-write":
+            try enableTaskRepository()
             let firstID = try require(modules.quickNotesEnsureCurrentWritingBlock(), "Crash fixture paragraph unavailable.")
             navigation.showNotebookLibrary(recordID: firstID)
             let main = openMainWindow() ?? window
