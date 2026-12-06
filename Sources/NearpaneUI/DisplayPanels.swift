@@ -128,6 +128,7 @@ import NearpaneCore
         }
         pointer.windowPreviews?.currentDesktop?.splitPresentationChanged = { [weak self] in self?.refresh?() }
         primary.usePointer(pointer)
+        primary.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id) }
         #if canImport(NearpaneLyricsModule)
         domains?.lyrics?.heightDidChange = { [weak self] in self?.refresh?() }
         #endif
@@ -368,6 +369,13 @@ import NearpaneCore
         refresh?()
     }
 
+    private func publishPanelPlacement(_ frame: CGRect, on display: String) {
+        guard !stopped, !suspended, !withdrawingForTermination else { return }
+        domains?.boundary?.updatePresentationFrame(
+            .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
+            on: display, screens: SystemScreens.geometry())
+    }
+
     private func publishOwnership(previous: Bool) {
         let eligible = windowDispatchEligible
         let disposition: StageDisposition
@@ -555,6 +563,7 @@ import NearpaneCore
                 // instances owned by the unique primary workbench.
                 controller = EdgeWindowController(host: host, openManagement: openManagement)
                 controller.nativeStageThumbnailFrames = nativeStageThumbnailFrames
+                controller.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id) }
                 if displayID != nil { controller.window?.ignoresMouseEvents = true }
                 controller.usePointer(pointer)
                 secondary[plan.id] = controller

@@ -122,6 +122,7 @@ public struct EdgeSurfaceView: View {
                 #endif
             }
         }
+        .scrollIndicators(.hidden)
         .productAccent(host.configuration.accent)
         .nativeVerificationAccessibility()
     }

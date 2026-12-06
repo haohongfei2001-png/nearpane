@@ -80,6 +80,7 @@ public final class EdgeWindowController: NSWindowController {
     private var folded = false
     private var interactionHidden: Bool?
     var nativeStageThumbnailFrames: [CGRect] = []
+    var placementDidChange: ((String, CGRect) -> Void)?
     private(set) var temporarilyExpanded = false
     public init(host: HostSession, modules: EmbeddedModules? = nil,
                 openManagement: ((String, String?) -> Void)? = nil) {
@@ -381,9 +382,12 @@ public final class EdgeWindowController: NSWindowController {
         let frame = StageManagerPanelPlacement.frame(desiredFrame,
             in: CGRect(x: safe.x, y: safe.y, width: safe.width, height: safe.height),
             avoiding: nativeStageThumbnailFrames, horizontal: horizontal)
-        if frame.width < desiredFrame.width { display.referenceWidth = min(display.referenceWidth, frame.width) }
+        if frame.width < desiredFrame.width {
+            display.referenceWidth = min(display.referenceWidth ?? Double(desiredFrame.width), Double(frame.width))
+        }
         // AppKit can round a fractional point when placing an NSPanel. Remember both values:
         // repeating the same request every observation tick would keep resizing that panel.
+        let previousFrame = window?.frame
         if (window as? EdgePanel)?.draggingFloating != true && (requestedFrame != frame || window?.frame != placedFrame) {
             window?.setFrame(frame,display:false)
             requestedFrame = frame
@@ -410,6 +414,9 @@ public final class EdgeWindowController: NSWindowController {
             displayAspectRatio: display.displayAspectRatio)
         material.configure(size: size, layout: materialLayout, settings: config)
         hasPlacement = true
+        if let window, window.isVisible, !nativeStageThumbnailFrames.isEmpty, window.frame != previousFrame {
+            placementDidChange?(screen.id, window.frame)
+        }
     }
 
     private func minimizedRailFrame(from frame: SurfaceRect, on screen: ScreenGeometry,

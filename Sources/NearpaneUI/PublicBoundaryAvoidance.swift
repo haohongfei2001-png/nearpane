@@ -143,6 +143,12 @@ public final class PublicBoundaryAvoidance {
         configurationChanged(screens: screens)
     }
 
+    func updatePresentationFrame(_ frame: SurfaceRect, on display: String, screens: [ScreenGeometry]) {
+        var next = presentationFrames
+        next[display] = frame
+        setPresentationFrames(next, screens: screens)
+    }
+
     private func scheduleRefresh(immediate: Bool = false, settling: Bool = false) {
         guard !finishing else { return }
         scheduledRefresh?.cancel()

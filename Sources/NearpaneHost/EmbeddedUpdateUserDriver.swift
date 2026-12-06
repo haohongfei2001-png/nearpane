@@ -265,6 +265,7 @@ struct EmbeddedUpdateProgress: View {
                 }
             }
         }
+        .scrollIndicators(.hidden)
         .accessibilityIdentifier("np.update.embedded")
     }
 }

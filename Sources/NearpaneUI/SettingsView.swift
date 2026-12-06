@@ -73,6 +73,7 @@ public struct SettingsView: View {
                 .background(Color(nsColor: .windowBackgroundColor))
             }
         }
+        .scrollIndicators(.hidden)
         .onAppear(perform: recoverUnavailableDestination)
         .onChange(of: navigation.page) { _, _ in recoverUnavailableDestination() }
         .onChange(of: availablePages) { _, _ in recoverUnavailableDestination() }
