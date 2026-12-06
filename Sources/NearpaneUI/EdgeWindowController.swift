@@ -361,7 +361,7 @@ public final class EdgeWindowController: NSWindowController {
         display.usesDefaultExpandedRim = usesDefaultExpandedRim
         display.referenceWidth = layout.referenceWidth
         display.referenceHeight = referenceHeight
-        updateControls(form: form)
+        updateControls(form: form, edge: config.edge ?? host.configuration.edge)
         if let panel = window as? EdgePanel {
             let safe = screen.visibleFrame
             panel.floatBounds = floating && !temporarilyExpanded && !userMinimized
@@ -457,7 +457,7 @@ public final class EdgeWindowController: NSWindowController {
         place(on: placement.screen, primary: placement.primary, content: placement.content)
     }
 
-    private func updateControls(form: PanelSizeForm) {
+    private func updateControls(form: PanelSizeForm, edge: SurfaceEdge) {
         let shouldFold = form != .full && !temporarilyExpanded
         if shouldFold && foldedView == nil {
             let view = FoldedHostingView(rootView: FoldedSurfaceButton(host: host, modules: modules, display: display) { [weak self] in
@@ -473,7 +473,7 @@ public final class EdgeWindowController: NSWindowController {
             foldedView = view
         }
         if temporarilyExpanded && closeExpansion == nil {
-            let close = NSButton(image: NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)!,
+            let close = NSButton(image: NSImage(systemSymbolName: edge.sidebarCollapseGlyph, accessibilityDescription: nil)!,
                                  target: self, action: #selector(toggleTemporaryExpansion))
             close.isBordered = false
             close.toolTip = "收起 Nearpane"
@@ -489,6 +489,7 @@ public final class EdgeWindowController: NSWindowController {
             ])
             closeExpansion = close
         }
+        closeExpansion?.image = NSImage(systemSymbolName: edge.sidebarCollapseGlyph, accessibilityDescription: nil)
         if shouldFold != folded {
             if shouldFold { display.revealModuleID = nil }
             if shouldFold, let window, window.isKeyWindow {

@@ -360,14 +360,7 @@ private struct FullscreenToolPanelView: View {
         false
         #endif
     }
-    private var collapseGlyph: String {
-        switch state.edge {
-        case .left: "chevron.left"
-        case .right: "chevron.right"
-        case .top: "chevron.up"
-        case .bottom: "chevron.down"
-        }
-    }
+    private var collapseGlyph: String { state.edge.sidebarCollapseGlyph }
 
     var body: some View {
         Group {

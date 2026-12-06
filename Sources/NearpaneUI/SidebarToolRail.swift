@@ -4,6 +4,17 @@ import NearpaneCore
 import NearpaneTray
 #endif
 
+extension SurfaceEdge {
+    var sidebarCollapseGlyph: String {
+        switch self {
+        case .left: "chevron.left"
+        case .right: "chevron.right"
+        case .top: "chevron.up"
+        case .bottom: "chevron.down"
+        }
+    }
+}
+
 /// Desktop minimization and fullscreen use the same module controls. Only the
 /// presentation owner decides when to show the rail or expand its existing view.
 struct SidebarToolRail: View {
