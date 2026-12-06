@@ -167,17 +167,29 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
     // NSRunningApplication.hidden/active are main-run-loop caches. They cannot
     // veto a fresh read from this retained, PID-checked application AX object.
     BOOL hidden=axHidden==1;
+    BOOL pendingHide=!preparing&&!releasing&&token->durable&&token->mayHaveDispatched&&
+        token->hideAttempted&&!token->unhideAttempted&&!token->returnFocus&&
+        !token->externalReturnObserved&&!token->otherReceiverObserved;
     if(hidden&&(preparing||!token->mayHaveDispatched||!token->hideAttempted||token->externalReturnObserved||token->otherReceiverObserved))return 0;
     if(!ownerScopeMatches(token->scope,app,original,hidden,NO)||
        np_stage_check_bound_minimized((__bridge void *)token->originalAX,r->window,r->pid,r->birth,0)!=1||
-       np_stage_is_minimized((__bridge void *)token->originalAX)!=1||!ownerReturnAtHome(token))return 0;
+       np_stage_is_minimized((__bridge void *)token->originalAX)!=1)return 0;
+    if(!ownerReturnAtHome(token)){
+        if(token->hideAttempted&&getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+            "{\"event\":\"spacesOwnerReturnRejected\",\"reason\":\"original-home\",\"ticket\":%llu,\"window\":%u,\"afterUnhide\":%s}\n",
+            (unsigned long long)token->ticket,r->window,token->unhideAttempted?"true":"false");
+        return 0;
+    }
     BOOL waitingForHide=!preparing&&!hidden&&token->hideAttempted&&!token->unhideAttempted;
     // The retained receiver exists only after an actual, fully observed hide.
     // If someone else returned the source before our unhide, release may
     // acknowledge its visibility without stealing the current user's focus.
     BOOL externallyReturned=waitingForHide&&token->returnFocus.count==4;
     if(externallyReturned&&!releasing)return 0;
-    if(preparing||(waitingForHide&&!externallyReturned)){
+    // The strict original-front proof authorizes the one hide. After dispatch,
+    // AXHidden and macOS's foreground handoff can arrive in either order. An
+    // unfinished observation grants neither a receiver nor a window operation.
+    if(preparing||(waitingForHide&&!externallyReturned&&!pendingHide)){
         uint32_t input[5];np_stage_input_counts(input);
         if(memcmp(input,expectedHID,sizeof(input))||
            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=r->pid)return 0;
@@ -196,8 +208,12 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
         if(!noFocus||!originalFront||memcmp(input,expectedHID,sizeof(input))||
            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=r->pid)return 0;
     }
+    if(pendingHide&&waitingForHide){
+        uint32_t input[5];np_stage_input_counts(input);
+        if(memcmp(input,expectedHID,sizeof(input)))return 0;
+    }
     NSArray *receiver=token->returnFocus;
-    BOOL finderFrontmostGap=NO;
+    BOOL finderFrontmostGap=NO,waitingForReceiver=NO;
     if(hidden||token->unhideAttempted){
         // The external receiver was chosen by macOS. It is sampled, never
         // activated or sent input. Keep the original CFEqual receiver across reads.
@@ -211,61 +227,80 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
                NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==currentFront)token->otherReceiverObserved=YES;
             return 0;
         }
-        if(currentFront==r->pid)return 0;
-        if(!receiver&&(!hidden||token->unhideAttempted))return 0;
-        BOOL afterUnhide=classifyFinderGap&&!token->finderFrontmostGapAttempted&&!preparing&&!releasing&&!hidden&&
-            token->unhideAttempted&&token->hideAttempted&&
-            token->durable&&token->mayHaveDispatched&&!token->otherReceiverObserved&&!token->externalReturnObserved&&
-            receiver.count==4&&[receiver[2] unsignedIntValue]==0;
-        int32_t readError=0;
-        NSArray *now=CFBridgingRelease(minimizedFocusObservation(r->window,r->pid,r->birth,
-            afterUnhide?token:nil,afterUnhide?&readError:NULL));
-        finderFrontmostGap=afterUnhide&&!now&&readError==kAXErrorCannotComplete;
-        if(!finderFrontmostGap){
-            if(now.count!=4||[now[0] intValue]!=currentFront)return 0;
-            if(receiver&&!CFEqual((__bridge CFTypeRef)receiver,(__bridge CFTypeRef)now)){
-                token->otherReceiverObserved=YES;
+        if(currentFront==r->pid){
+            if(!pendingHide)return 0;
+            waitingForReceiver=YES;
+        }
+        if(!waitingForReceiver){
+            if(!receiver&&(!hidden||token->unhideAttempted))return 0;
+            BOOL afterUnhide=classifyFinderGap&&!token->finderFrontmostGapAttempted&&!preparing&&!releasing&&!hidden&&
+                token->unhideAttempted&&token->hideAttempted&&
+                token->durable&&token->mayHaveDispatched&&!token->otherReceiverObserved&&!token->externalReturnObserved&&
+                receiver.count==4&&[receiver[2] unsignedIntValue]==0;
+            int32_t readError=0;
+            NSArray *now=CFBridgingRelease(minimizedFocusObservation(r->window,r->pid,r->birth,
+                afterUnhide?token:nil,afterUnhide?&readError:NULL));
+            finderFrontmostGap=afterUnhide&&!now&&readError==kAXErrorCannotComplete;
+            if(!finderFrontmostGap){
+                if(now.count!=4||[now[0] intValue]!=currentFront)return 0;
+                if(receiver&&!CFEqual((__bridge CFTypeRef)receiver,(__bridge CFTypeRef)now)){
+                    token->otherReceiverObserved=YES;
+                    if(token->unhideAttempted&&getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+                        "{\"event\":\"spacesOwnerReturnRejected\",\"reason\":\"receiver-cfequal\",\"ticket\":%llu,\"expectedPID\":%d,\"expectedBirth\":%llu,\"expectedWindow\":%u,\"observedPID\":%d,\"observedBirth\":%llu,\"observedWindow\":%u}\n",
+                        (unsigned long long)token->ticket,[receiver[0] intValue],[receiver[1] unsignedLongLongValue],
+                        [receiver[2] unsignedIntValue],[now[0] intValue],[now[1] unsignedLongLongValue],[now[2] unsignedIntValue]);
+                    return 0;
+                }
+                receiver=now;
+            }
+            if(!returnReceiverOnOriginalDesktop(token,receiver))return 0;
+            np_stage_input_counts(counts);
+            BOOL sameInput=memcmp(counts,expectedHID,sizeof(counts))==0;
+            // Keep the original short circuit; diagnostics never repeat a skipped read.
+            pid_t closingFront=-1;int receiverState=-2;
+            if(!sameInput||
+               (closingFront=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier)!=currentFront||
+               (receiverState=originalOwnerProcess(currentFront,[receiver[1] unsignedLongLongValue]))!=1){
                 if(token->unhideAttempted&&getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
-                    "{\"event\":\"spacesOwnerReturnRejected\",\"reason\":\"receiver-cfequal\",\"ticket\":%llu,\"expectedPID\":%d,\"expectedBirth\":%llu,\"expectedWindow\":%u,\"observedPID\":%d,\"observedBirth\":%llu,\"observedWindow\":%u}\n",
-                    (unsigned long long)token->ticket,[receiver[0] intValue],[receiver[1] unsignedLongLongValue],
-                    [receiver[2] unsignedIntValue],[now[0] intValue],[now[1] unsignedLongLongValue],[now[2] unsignedIntValue]);
+                    "{\"event\":\"spacesOwnerReturnRejected\",\"reason\":\"%s\",\"ticket\":%llu,\"expectedFront\":%d,\"observedFront\":%d,\"receiverBirth\":%llu,\"receiverState\":%d,\"expectedHID\":[%u,%u,%u,%u,%u],\"observedHID\":[%u,%u,%u,%u,%u]}\n",
+                    !sameInput?"receiver-input":(closingFront!=currentFront?"receiver-front":"receiver-birth"),
+                    (unsigned long long)token->ticket,currentFront,closingFront,[receiver[1] unsignedLongLongValue],receiverState,
+                    expectedHID[0],expectedHID[1],expectedHID[2],expectedHID[3],expectedHID[4],
+                    counts[0],counts[1],counts[2],counts[3],counts[4]);
                 return 0;
             }
-            receiver=now;
-        }
-        if(!returnReceiverOnOriginalDesktop(token,receiver))return 0;
-        np_stage_input_counts(counts);
-        BOOL sameInput=memcmp(counts,expectedHID,sizeof(counts))==0;
-        // Keep the original short circuit; diagnostics never repeat a skipped read.
-        pid_t closingFront=-1;int receiverState=-2;
-        if(!sameInput||
-           (closingFront=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier)!=currentFront||
-           (receiverState=originalOwnerProcess(currentFront,[receiver[1] unsignedLongLongValue]))!=1){
-            if(token->unhideAttempted&&getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
-                "{\"event\":\"spacesOwnerReturnRejected\",\"reason\":\"%s\",\"ticket\":%llu,\"expectedFront\":%d,\"observedFront\":%d,\"receiverBirth\":%llu,\"receiverState\":%d,\"expectedHID\":[%u,%u,%u,%u,%u],\"observedHID\":[%u,%u,%u,%u,%u]}\n",
-                !sameInput?"receiver-input":(closingFront!=currentFront?"receiver-front":"receiver-birth"),
-                (unsigned long long)token->ticket,currentFront,closingFront,[receiver[1] unsignedLongLongValue],receiverState,
-                expectedHID[0],expectedHID[1],expectedHID[2],expectedHID[3],expectedHID[4],
-                counts[0],counts[1],counts[2],counts[3],counts[4]);
-            return 0;
         }
     }
     if(originalOwnerProcess(r->pid,r->birth)!=1)return 0;
     AXError closingError=kAXErrorSuccess;
     int closingHidden=ownerAXHiddenState(app,r->pid,&closingError);
     if(closingHidden!=(hidden?1:0)){
-        // Our unhide may complete while this same original/receiver proof is
+        // Our hide or unhide may complete while this same original proof is
         // being read. That unfinished observation grants no visibility or write;
         // the existing transaction deadline must still yield a complete visible
         // owner census before a window can move or clear its minimization.
         BOOL pending=!preparing&&!releasing&&token->durable&&token->mayHaveDispatched&&
-            token->hideAttempted&&token->unhideAttempted&&!token->externalReturnObserved&&!token->otherReceiverObserved&&
-            ((hidden&&closingHidden==0)||(closingHidden<0&&closingError==kAXErrorCannotComplete));
+            token->hideAttempted&&!token->externalReturnObserved&&!token->otherReceiverObserved&&
+            ((token->unhideAttempted&&hidden&&closingHidden==0)||
+             (pendingHide&&!hidden&&closingHidden==1)||
+             ((pendingHide||token->unhideAttempted)&&closingHidden<0&&closingError==kAXErrorCannotComplete));
+        if(pending&&pendingHide){
+            uint32_t input[5];np_stage_input_counts(input);
+            if(memcmp(input,expectedHID,sizeof(input)))return 0;
+        }
         if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
             "{\"event\":\"spacesOwnerVisibilityClosing\",\"ticket\":%llu,\"openingHidden\":%s,\"closingHidden\":%d,\"axError\":%d,\"afterUnhide\":%s,\"pending\":%s,\"uptime\":%.9f}\n",
             (unsigned long long)token->ticket,hidden?"true":"false",closingHidden,closingError,
             token->unhideAttempted?"true":"false",pending?"true":"false",NSProcessInfo.processInfo.systemUptime);
         return pending?8:0;
+    }
+    if(pendingHide&&(waitingForHide||waitingForReceiver)){
+        uint32_t counts[5];np_stage_input_counts(counts);
+        if(memcmp(counts,expectedHID,sizeof(counts)))return 0;
+        if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+            "{\"event\":\"spacesOwnerHidePending\",\"ticket\":%llu,\"axHidden\":%s,\"waitingForReceiver\":%s,\"uptime\":%.9f}\n",
+            (unsigned long long)token->ticket,hidden?"true":"false",waitingForReceiver?"true":"false",NSProcessInfo.processInfo.systemUptime);
+        return 8;
     }
     if(finderFrontmostGap)return 7; // Incomplete observation, never a visibility or focus confirmation.
     if(hidden&&!token->returnFocus)token->returnFocus=receiver;

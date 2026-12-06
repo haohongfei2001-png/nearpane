@@ -3388,6 +3388,11 @@ fn original_handoff_requires_the_measured_external_receiver_before_clearing_mini
     for (reads, hid, hides, unhides, retired) in [
         (vec![4,3,3,3,1,1,1], [7;5], 1, 1, true),
         (vec![8,3,3,1,1,1], [7;5], 1, 1, true),
+        // AXHidden and the native foreground receiver can settle on separate
+        // observations of the same dispatched hide. Neither pending result
+        // may repeat hide/unhide or clear minimization before the full return.
+        (vec![8,8,8,3,3,1,1,1], [7;5], 1, 1, true),
+        (vec![8,8,3,3,8,1,1,1], [7;5], 1, 1, true),
         (vec![3,3,8,1,1,1], [7;5], 1, 1, true),
         (vec![3,3,8,8,1,1,1], [7;5], 1, 1, true),
         (vec![3,3,7,1,1,1], [7;5], 1, 1, true),
@@ -3442,7 +3447,8 @@ fn pending_owner_visibility_cannot_outlive_its_deadline_or_a_changed_identity() 
         state.sys.owner_prepare_durable = true;
         state.sys.windows.get_mut(&1).unwrap().3 = true;
         let mut reads = if after_unhide { vec![3, 3] } else { vec![] };
-        // 8 is an unavailable or changing AX visibility read after our own write.
+        // 8 includes the original hide's unfinished AXHidden/foreground handoff,
+        // as well as an unavailable or changing AX visibility read after our write.
         // A later invalid original/receiver remains 0 and cannot extend it.
         reads.extend(if changed_identity { vec![8, 0] } else { vec![8; 20] });
         *state.sys.owner_return_reads.borrow_mut() = reads.into();
