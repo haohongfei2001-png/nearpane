@@ -1,5 +1,19 @@
 name: Nearpane public candidate
 on:
+  # The long-lived Beta PR can have base conflicts without invalidating its
+  # independent product branch. Build that branch directly in the cloud.
+  push:
+    branches: [pro/independent-stage-engine-20261126]
+    paths:
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Engine/**'
+      - 'Resources/**'
+      - 'Products/LyricTile/**'
+      - 'Dependencies/**'
+      - 'Package.swift'
+      - 'scripts/**'
+      - '.github/workflows/public-release-000.yml'
   pull_request:
     branches: [main]
     paths:
@@ -54,7 +68,7 @@ concurrency:
 jobs:
   candidate:
     # Experience iterations run the focused native gate first. Dispatch this complete
-    # release build explicitly on the frozen passing revision before signing.
+    # release build on Beta source pushes or explicitly before signing.
     if: ${{ (github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'candidate') && (github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24') }}
     runs-on: macos-26
     timeout-minutes: 90
