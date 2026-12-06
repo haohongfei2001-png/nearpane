@@ -5,6 +5,7 @@ import CryptoKit
 import Foundation
 import ImageIO
 import ScreenCaptureKit
+import SwiftUI
 import NearpaneCore
 import NearpaneUI
 import RiftletCore
@@ -599,6 +600,65 @@ import RiftletCore
             }
             try require("ordinary-native-observation", ordinaryObserved(), detail: evidence())
             if let window = primary.window { try await picture("01-ordinary-before-fullscreen", window) }
+
+            guard let ordinaryWindow = primary.window,
+                  let mountedBoards = ordinaryWindow.contentView?.subviews.first(where: { $0 is NSHostingView<EdgeSurfaceView> }) else {
+                throw Failure("The ordinary sidebar has no retained module surface")
+            }
+            let preferencesBeforeMinimize = host.registry.preferences
+            let statesBeforeMinimize = host.registry.states
+            let settingsBeforeMinimize = host.configuration.displays
+            // This fixture owns its DisplayPanels rather than the app delegate's
+            // menu target. Invoke that same production command explicitly; the
+            // subsequent open/close operations must be physical control hits.
+            await panels.toggleSidebarMinimization()
+            try await waitFor("ordinary-minimized-visible-rail", refreshProvider: true) {
+                ordinaryObserved() && fullscreenPanel() == nil && primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
+                    host.configuration.surfaceMinimized && !host.configuration.surfaceHidden &&
+                    UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: ordinaryWindow) != nil
+            }
+            let minimizedFrame = ordinaryWindow.frame
+            try require("ordinary-minimize-command-keeps-visible-44pt-rail",
+                abs(minimizedFrame.width - 44) <= 0.5 && abs(minimizedFrame.height - 82) <= 0.5 && mountedBoards.isHidden,
+                detail: ["entry": "Production DisplayPanels.toggleSidebarMinimization; same command used by the menu",
+                    "nativeMenuInvoked": false, "windowNumber": ordinaryWindow.windowNumber,
+                    "frame": NSStringFromRect(minimizedFrame)])
+            try await picture("01a-ordinary-minimized-rail", ordinaryWindow)
+            for cycle in 1...2 {
+                try await click("nearpane-open-panel", in: ordinaryWindow)
+                try await waitFor("ordinary-rail-expanded-\(cycle)") {
+                    primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
+                        !mountedBoards.isHidden && UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-close-panel", in: ordinaryWindow) != nil
+                }
+                try require("ordinary-rail-physical-click-retains-sidebar-\(cycle)",
+                    ordinaryObserved() && fullscreenPanel() == nil && mountedBoards.superview === ordinaryWindow.contentView &&
+                    ordinaryWindow.frame.width > 44 && host.configuration.surfaceMinimized && !host.configuration.surfaceHidden,
+                    detail: ["input": "Observed CGEvent mouse-down/up on the actual rail control",
+                        "windowNumber": ordinaryWindow.windowNumber, "frame": NSStringFromRect(ordinaryWindow.frame)])
+                try continuity("ordinary-rail-expansion-retains-domains-\(cycle)", baseline: baseline)
+                if cycle == 1 { try await picture("01b-ordinary-click-expanded", ordinaryWindow) }
+                try await click("nearpane-close-panel", in: ordinaryWindow)
+                try await waitFor("ordinary-rail-refolded-\(cycle)") {
+                    primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
+                        mountedBoards.isHidden && ordinaryWindow.frame == minimizedFrame &&
+                        UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: ordinaryWindow) != nil
+                }
+                try require("ordinary-physical-close-restores-same-rail-\(cycle)",
+                    mountedBoards.superview === ordinaryWindow.contentView && host.configuration.surfaceMinimized,
+                    detail: ["windowNumber": ordinaryWindow.windowNumber, "frame": NSStringFromRect(ordinaryWindow.frame)])
+            }
+            try await picture("01c-ordinary-click-refolded", ordinaryWindow)
+            await panels.toggleSidebarMinimization()
+            try await waitFor("ordinary-minimization-command-restored") {
+                !host.configuration.surfaceMinimized && !mountedBoards.isHidden &&
+                    primary.window === ordinaryWindow && ordinaryWindow.isVisible && fullscreenPanel() == nil
+            }
+            let retainedAssets = try await store.assets(includeUsed: true).map(\.id).sorted { $0.uuidString < $1.uuidString }
+            try require("ordinary-minimization-keeps-preferences-and-content",
+                host.registry.preferences == preferencesBeforeMinimize && host.registry.states == statesBeforeMinimize &&
+                host.configuration.displays == settingsBeforeMinimize && retainedAssets == originalAssets &&
+                modules.tray.visibleIDs == originalVisible && modules.tray.captureSelection == nil && modules.tray.defaultCapture == .window)
+            try continuity("ordinary-minimization-restores-original-domains", baseline: baseline)
 
             try await targetCommand("enter", finalPhase: "fullscreen")
             var window = try await verifyRail(.right, "02-right-rail")

@@ -466,8 +466,9 @@ enum SettingsModuleLifecycleAcceptance {
         var observations: [Facts] = []
         while let view = pending.popLast() {
             pending.append(contentsOf: view.subviews)
-            guard let editor = view as? NSTextView, editor.window === window,
-                  let identifier = editor.accessibilityIdentifier(), identifier.hasPrefix("task-board-editor-") else { continue }
+            guard let editor = view as? NSTextView, editor.window === window else { continue }
+            let identifier = editor.accessibilityIdentifier()
+            guard identifier.hasPrefix("task-board-editor-") else { continue }
             let frame = window.convertToScreen(editor.convert(editor.bounds, to: nil))
             let clipped = editor.visibleRect.intersection(editor.bounds)
             let visible = window.isVisible && !editor.isHiddenOrHasHiddenAncestor
