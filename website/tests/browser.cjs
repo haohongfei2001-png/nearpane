@@ -123,7 +123,7 @@ async function assertRelease(page, expected) {
       assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
       assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
       const heroCaption = await page.$eval('.hero-media-bottom span', node => node.textContent);
-      assert.match(heroCaption, /完整产品演示/);
+      assert.match(heroCaption, /设计制作的演示画面/);
       assert.match(heroCaption, /尚未公开/, 'The preserved Spaces/voice demo must not imply released capabilities');
       assert.equal(await page.$eval('.hero-media-bottom a', node => node.getAttribute('href')), '#spaces');
       await page.$eval('#music', el => el.scrollIntoView());
