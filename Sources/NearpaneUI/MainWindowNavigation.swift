@@ -92,9 +92,23 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         var lyricsPage = "settings"
         var notebookFilter = "all"
         var notebookRecordID: UUID?
+        var notebookLinkRevision: UInt64?
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            // Repeating a link refocuses the record without adding a Back step.
+            lhs.page == rhs.page && lhs.moduleID == rhs.moduleID && lhs.lyricsPage == rhs.lyricsPage
+                && lhs.notebookFilter == rhs.notebookFilter && lhs.notebookRecordID == rhs.notebookRecordID
+        }
+    }
+    struct NotebookBookmark {
+        var query: String
+        var selectedDate: Date?
+        var targetBlockID: UUID?
+        var handledLinkRevision: UInt64?
     }
     private var destination = Destination(page: .modules)
     private var history: [Destination] = []
+    private var notebookBookmarks: [SettingsPage: NotebookBookmark] = [:]
     #if canImport(NearpaneTray)
     let screenshotArchive = ScreenshotArchiveNavigationState()
     let fileArchive = FileArchiveNavigationState()
@@ -110,6 +124,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var lyricsPage: String { destination.lyricsPage }
     public var notebookFilter: String { destination.notebookFilter }
     public var selectedNotebookRecordID: UUID? { destination.notebookRecordID }
+    var notebookLinkRevision: UInt64? { destination.notebookLinkRevision }
     /// Repeating an exact deep link refocuses its record after local selection changes.
     public private(set) var notebookNavigationRevision: UInt64 = 0
     public var routeID: String { page.rawValue }
@@ -150,7 +165,11 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
     private func navigate(_ next: Destination, rememberingOrigin: Bool = true) {
         if !rememberingOrigin { history.removeAll() }
-        guard next != destination else { return }
+        guard next != destination else {
+            destination = next
+            remember(next)
+            return
+        }
         if rememberingOrigin { history.append(destination) }
         destination = next
         remember(next)
@@ -188,6 +207,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     public func showApplicationServices() { navigate(Destination(page: .app)) }
     public func showDesktop() { navigate(Destination(page: .desktop)) }
     public func showWindowManagement() { navigate(Destination(page: .windowManagement)) }
+    func notebookBookmark(for page: SettingsPage) -> NotebookBookmark? {
+        notebookBookmarks[page]
+    }
+    func rememberNotebookBookmark(_ bookmark: NotebookBookmark, for page: SettingsPage) {
+        guard page == .memoArchive || page == .tasksArchive else { return }
+        notebookBookmarks[page] = bookmark
+    }
     public func showNotebookLibrary(_ kind: String = "all", recordID: UUID? = nil) {
         if kind == "words" || kind == "vocabulary" {
             navigate(Destination(page: .wordArchive))
@@ -205,7 +231,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
         let isTask = ["tasks", "pending", "unfinished", "completed"].contains(kind)
         navigate(Destination(page: isTask ? .tasksArchive : .memoArchive,
-            notebookFilter: selectedID == nil ? filter : "all", notebookRecordID: selectedID))
+            notebookFilter: selectedID == nil ? filter : "all", notebookRecordID: selectedID,
+            notebookLinkRevision: selectedID == nil ? nil : notebookNavigationRevision))
     }
     public func showNotebookRecord(_ id: UUID) { showNotebookLibrary(recordID: id) }
     public func showModule(_ id: String) {
