@@ -386,7 +386,9 @@ public final class EdgeWindowController: NSWindowController {
                                     settings: DisplaySettings) -> SurfaceRect {
         let safe = screen.visibleFrame
         let edge = settings.edge ?? host.configuration.edge
-        let thickness = min(PanelSizeMetrics.minimumSide, edge.isHorizontal ? safe.height : safe.width)
+        // Product rail geometry is fixed at 44 pt; minimumSide is a separate
+        // content-layout threshold and must not shrink the minimized affordance.
+        let thickness = min(44.0, edge.isHorizontal ? safe.height : safe.width)
         let inset = settings.edgeInset(in: edge.isHorizontal ? safe.height : safe.width)
         switch edge {
         case .left:

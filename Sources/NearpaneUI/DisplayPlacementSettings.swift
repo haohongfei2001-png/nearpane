@@ -101,6 +101,7 @@ struct SidebarThicknessSetting: View {
     let host: HostSession
     let screen: ScreenGeometry
     let stillCurrent: (ScreenGeometry) -> Bool
+    @State private var draftValue: Double?
 
     var body: some View {
         let settings = host.configuration.displays[screen.id] ?? .init()
@@ -109,14 +110,22 @@ struct SidebarThicknessSetting: View {
         LabeledContent(horizontal ? "高度" : "宽度") {
             VStack(alignment: .leading, spacing: 8) {
                 Slider(value: Binding(get: {
-                    horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings)
-                }, set: { value in
-                    guard stillCurrent(screen) else { return }
-                    var next = host.configuration.displays[screen.id] ?? .init()
-                    next.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
-                    next.measures[.reservedWidth] = nil
-                    host.setDisplaySettings(next, id: screen.id)
-                }), in: horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent), step: 10)
+                    draftValue ?? (horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings))
+                }, set: { draftValue = $0 }),
+                    in: horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent),
+                    step: 10, onEditingChanged: { editing in
+                        guard !editing else {
+                            draftValue = horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings)
+                            return
+                        }
+                        let value = draftValue ?? (horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings))
+                        draftValue = nil
+                        guard stillCurrent(screen) else { return }
+                        var next = host.configuration.displays[screen.id] ?? .init()
+                        next.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
+                        next.measures[.reservedWidth] = nil
+                        host.setDisplaySettings(next, id: screen.id)
+                    })
                     .accessibilityLabel(horizontal ? "侧栏高度" : "侧栏宽度").accessibilityIdentifier("sidebar-width")
                 HStack { Text("紧凑"); Spacer(); Text("宽松") }.font(.caption).foregroundStyle(.secondary)
             }.frame(maxWidth: 360)
