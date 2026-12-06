@@ -485,16 +485,16 @@ struct TrayWarehouseTests {
         #expect(tray.visibleIDs.isEmpty && tray.browsingWarehouse && tray.rowCount == 2)
         #expect(abs(try native.relativeY(ids[4]) - before) <= 0.5)
         #expect(tray.slots.last == .camera)
-        // Let AppKit reach the camera end. A direct clip write here can be
-        // overwritten by the native wheel animation that has not run yet.
-        try native.wheel(-Int32(ceil(native.latestOffset + 1)), touch: 1)
-        try native.wheel(0, touch: 4)
+        // Use the same native mouse-wheel return as the gesture test. This
+        // sequence covers arrivals, expiry and resizing, not trackpad phases.
+        let returnStart = native.scroll.contentView.bounds.minY, cameraEnd = native.latestOffset
+        try native.wheel(-Int32(ceil(cameraEnd + 1)))
         #expect(serviceNativeScroll(until: {
             !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
-        }))
+        }), "Camera return from \(returnStart) to \(cameraEnd): clip=\(native.scroll.contentView.bounds.minY), latest=\(native.latestOffset), document=\(native.collection.frame.height), viewport=\(native.scroll.contentView.bounds.height)")
         native.update()
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
-        #expect(native.visibleItems() == ["camera"])
+        #expect(native.scroll.contentView.bounds.minY == native.latestOffset && native.visibleItems() == ["camera"])
         tray.stop(); await tray.finishStopping()
     }
 
