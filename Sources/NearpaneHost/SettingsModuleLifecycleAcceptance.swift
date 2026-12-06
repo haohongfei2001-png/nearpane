@@ -343,11 +343,11 @@ enum SettingsModuleLifecycleAcceptance {
         try require("native-removal-confirmation-visible", confirmationReady)
         guard let confirmation = confirmationWindow(main: window) else { throw Failure("The actual uninstall confirmation is unavailable.") }
         try await image("lifecycle-uninstall-confirmation", target: confirmation)
-        let confirmed = try await UnifiedWorkbenchAcceptance.performSettingsAction("module-uninstall-confirmation",
-            in: confirmation, diagnostics: output, named: ["卸载模块"], roles: ["AXButton"], expecting: {
+        let confirmed = try await clickRemovalConfirmation(in: confirmation, owner: window, output: output, expecting: {
                 !installation.isInstalled(BuiltinCatalog.screenshots) && !enabled(BuiltinCatalog.screenshots)
             })
-        try require("native-confirmation-removes-installed-module", confirmed.passed, confirmed.diagnostic)
+        try await image("lifecycle-uninstall-result", target: confirmation.isVisible ? confirmation : window)
+        try require("native-confirmation-removes-installed-module", confirmed["passed"] as? Bool == true, confirmed)
         await modules.tray.finishStopping()
         let tombstone = installation.root.appendingPathComponent(BuiltinCatalog.screenshots + ".removed")
         let removed = !FileManager.default.fileExists(atPath: container.path)
@@ -610,6 +610,72 @@ enum SettingsModuleLifecycleAcceptance {
                 ["label", "title", "value"].contains { (row[$0] as? String) == "只移除模块程序，不删除本机已保存的用户资料。" }
             }
         }
+    }
+
+    /// The actual AppKit confirmation button can have AXUnknown on its NSButton
+    /// wrapper. Resolve only the exact destructive title in this owner's sheet;
+    /// do not broaden the shared AX role matcher or invoke the removal model.
+    private static func clickRemovalConfirmation(in sheet: NSWindow, owner: NSWindow, output: URL,
+                                                  expecting expected: () -> Bool) async throws -> Facts {
+        let before = expected()
+        let attached = sheet !== owner && (sheet.sheetParent === owner || owner.attachedSheet === sheet)
+        var evidence: Facts = ["passed": false, "expectedBeforeAction": before, "attachedToSettingsWindow": attached,
+            "method": "One AppKit mouse event pair at the unique enabled NSButton in the verified uninstall sheet",
+            "constructedDialog": false, "directRemoveCall": false,
+            "nodesBefore": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: sheet)]
+        defer {
+            evidence["sheetVisibleAfter"] = sheet.isVisible
+            evidence["nodesAfter"] = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: sheet)
+            if let data = try? JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: output.appendingPathComponent("lifecycle-native-removal-confirmation.json"), options: .atomic)
+            }
+        }
+        guard !before, attached, confirmationWindow(main: owner) === sheet, let content = sheet.contentView else { return evidence }
+        func buttons(named title: String) -> [(button: NSButton, frame: NSRect)] {
+            var pending = [content]
+            var result: [(button: NSButton, frame: NSRect)] = []
+            while let view = pending.popLast() {
+                pending.append(contentsOf: view.subviews)
+                guard let button = view as? NSButton, button.window === sheet, button.isEnabled,
+                      !button.isHiddenOrHasHiddenAncestor, button.visibleRect.intersects(button.bounds),
+                      button.title == title || button.accessibilityLabel() == title else { continue }
+                let frame = sheet.convertToScreen(button.convert(button.bounds, to: nil))
+                guard frame.width > 1, frame.height > 1, frame.width.isFinite, frame.height.isFinite,
+                      sheet.frame.contains(frame) else { continue }
+                result.append((button, frame))
+            }
+            return result
+        }
+        var destructive: [(button: NSButton, frame: NSRect)] = []
+        var cancel: [(button: NSButton, frame: NSRect)] = []
+        _ = await waitUntil {
+            destructive = buttons(named: "卸载模块"); cancel = buttons(named: "取消")
+            return destructive.count == 1 && cancel.count == 1
+        }
+        evidence["destructiveButtonCount"] = destructive.count
+        evidence["cancelButtonCount"] = cancel.count
+        guard destructive.count == 1, cancel.count == 1 else { return evidence }
+        let frame = destructive[0].frame
+        evidence["buttonFrame"] = NSStringFromRect(frame)
+        var delivered = false
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated {
+                if event.window === sheet, frame.contains(sheet.convertPoint(toScreen: event.locationInWindow)) { delivered = true }
+            }
+            return event
+        }
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        let point = sheet.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
+        let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap { type in
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sheet.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+        }
+        guard events.count == 2 else { return evidence }
+        for event in events { NSApp.postEvent(event, atStart: false) }
+        let removed = await waitUntil { delivered && expected() }
+        evidence.merge(["nativeMouseDownObserved": delivered, "observedExpectedResult": removed, "passed": removed]) { _, new in new }
+        return evidence
     }
 
     @MainActor private final class MenuProbe: NSObject {

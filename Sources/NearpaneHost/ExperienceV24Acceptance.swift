@@ -639,7 +639,7 @@ import RiftletCore
                 try await click("nearpane-open-panel", in: ordinaryWindow)
                 try await waitFor("ordinary-rail-expanded-\(cycle)") {
                     primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
-                        !mountedBoards.isHidden && UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-close-panel", in: ordinaryWindow) != nil
+                        !mountedBoards.isHidden && physicalControlFrame("nearpane-close-panel", in: ordinaryWindow) != nil
                 }
                 try require("ordinary-rail-physical-click-retains-sidebar-\(cycle)",
                     ordinaryObserved() && fullscreenPanel() == nil && mountedBoards.superview === ordinaryWindow.contentView &&
@@ -879,6 +879,28 @@ import RiftletCore
         }
     }
 
+    /// AppKit may expose the identifier on NSButton and its AXButton role on
+    /// NSButtonCell. Read the unique native control without changing AX roles.
+    private static func physicalControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {
+        if let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window) { return frame }
+        guard window.isVisible, let content = window.contentView else { return nil }
+        var pending = [content]
+        var frames: [NSRect] = []
+        while let view = pending.popLast() {
+            pending.append(contentsOf: view.subviews)
+            guard let button = view as? NSButton, button.window === window,
+                  button.accessibilityIdentifier() == identifier, button.isEnabled,
+                  !button.isHiddenOrHasHiddenAncestor else { continue }
+            let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+            let visible = button.visibleRect.intersection(button.bounds)
+            guard frame.origin.x.isFinite, frame.origin.y.isFinite, frame.width.isFinite, frame.height.isFinite,
+                  frame.width > 1, frame.height > 1, visible.width > 1, visible.height > 1,
+                  window.frame.contains(frame) else { continue }
+            frames.append(frame)
+        }
+        return frames.count == 1 ? frames[0] : nil
+    }
+
     static func click(_ identifier: String, in window: NSWindow,
                               afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
@@ -887,14 +909,14 @@ import RiftletCore
                 abs(a.width - b.width) <= 0.5 && abs(a.height - b.height) <= 0.5
         }
         while ContinuousClock.now < deadline {
-            guard window.isVisible, let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
+            guard window.isVisible, let frame = physicalControlFrame(identifier, in: window),
                   frame.width >= 20, frame.height >= 20, window.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame) else {
                 try await Task.sleep(for: .milliseconds(40)); continue
             }
             let before = window.frame, point = NSPoint(x: frame.midX, y: frame.midY)
             guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else { throw Failure("Pointer did not reach " + identifier) }
             try await Task.sleep(for: .milliseconds(60))
-            guard let current = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
+            guard let current = physicalControlFrame(identifier, in: window),
                   same(frame, current), same(before, window.frame),
                   hypot(NSEvent.mouseLocation.x - point.x, NSEvent.mouseLocation.y - point.y) <= 1 else { continue }
             let expectedWindowNumber = window.windowNumber
@@ -922,7 +944,7 @@ import RiftletCore
                     guard isDown ? !downReceived : !upReceived else { return }
                     let received = ProcessInfo.processInfo.systemUptime
                     let screenPoint = event.window?.convertPoint(toScreen: event.locationInWindow)
-                    let liveFrame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window)
+                    let liveFrame = physicalControlFrame(identifier, in: window)
                     let sameWindow = event.windowNumber == expectedWindowNumber
                     events.append([
                         "type": isDown ? "mouseDown" : "mouseUp", "windowNumber": event.windowNumber,
