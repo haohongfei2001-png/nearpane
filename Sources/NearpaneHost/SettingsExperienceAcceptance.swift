@@ -102,6 +102,21 @@ enum SettingsExperienceAcceptance {
             visible("sidebar-position", "position-content-loaded")
             visible("sidebar-width", "width-control-loaded")
             if let screen = SystemScreens.geometry().first(where: { $0.id == host.configuration.preferredDisplayID }) ?? SystemScreens.geometry().first {
+                let widthBefore = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
+                    settings: host.configuration.displays[screen.id] ?? DisplaySettings())
+                let widthAction = incrementSidebarWidth(in: window)
+                try await Task.sleep(for: .milliseconds(180))
+                let widthAfter = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
+                    settings: host.configuration.displays[screen.id] ?? DisplaySettings())
+                let widthSaved = try FileConfigurationStore(url: configFile).load()
+                let savedWidth = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
+                    settings: widthSaved.displays[screen.id] ?? DisplaySettings())
+                checks.append(["check": "native-width-increment-and-save",
+                    "passed": widthAction && widthAfter > widthBefore && savedWidth == widthAfter,
+                    "identifier": "sidebar-width", "actionDispatched": widthAction,
+                    "evidenceKind": "NSSlider.accessibilityPerformIncrement",
+                    "widthBefore": widthBefore, "widthAfter": widthAfter, "widthSaved": savedWidth,
+                    "detail": "The actual visible slider increments its bound value; effective Host width and disk configuration must both change. No model setter is called by this test."])
                 let before = (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled
                 try await input("np.fullscreen.enabled", "fullscreen-preference", expected: {
                     (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled != before
@@ -193,6 +208,27 @@ enum SettingsExperienceAcceptance {
             receipt("FAIL", error: error.localizedDescription)
             throw error
         }
+    }
+
+    /// Match the existing semantic slider to its visible AppKit control. The
+    /// public accessibility action follows the normal control target/binding.
+    private static func incrementSidebarWidth(in window: NSWindow) -> Bool {
+        guard let content = window.contentView,
+              let frame = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window)
+                .first(where: { $0.identifier == "sidebar-width" && $0.role == "AXSlider" })?.frame,
+              window.frame.contains(frame) else { return false }
+        var pending = [content]
+        while let view = pending.popLast() {
+            pending.append(contentsOf: view.subviews)
+            guard let slider = view as? NSSlider, slider.window === window,
+                  slider.isEnabled, !slider.isHiddenOrHasHiddenAncestor else { continue }
+            let visible = slider.visibleRect.intersection(slider.bounds)
+            guard visible.width > 1, visible.height > 1 else { continue }
+            let nativeFrame = window.convertToScreen(slider.convert(visible, to: nil))
+            guard frame.intersects(nativeFrame) else { continue }
+            return slider.accessibilityPerformIncrement()
+        }
+        return false
     }
 }
 #endif

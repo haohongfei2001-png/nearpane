@@ -103,9 +103,14 @@ import LyricPlayback
         host.setAccent(.blue)
         _ = host.setShowsMenuBarIcon(false)
         #expect(host.registry.preferences.allSatisfy { !$0.enabled })
+        #expect(try store.load() == host.configuration)
         host.stop()
-        let restored = HostSession(store: FileConfigurationStore(url: file), includeSampleModules: false, publicRelease: true)
-        #expect(!host.isRunning && !restored.isRunning)
+        let restored = HostSession(store: FileConfigurationStore(url: file), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false, publicRelease: true)
+        await restored.start()
+        defer { restored.stop() }
+        #expect(!host.isRunning && restored.isRunning)
+        #expect(restored.registry.preferences.allSatisfy { !$0.enabled })
         #expect(restored.configuration.modules == modulePreferences)
         #expect(restored.configuration.accent == .blue)
         #expect(!restored.configuration.showsMenuBarIcon)

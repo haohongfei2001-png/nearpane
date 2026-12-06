@@ -18,51 +18,20 @@ struct InstalledBuild {
     var label: String { "版本 " + version + "（" + build + "）" }
 }
 
-struct BundledDomainSource: Decodable {
-    struct UpstreamBuild: Decodable {
-        let version, channel: String
-        let build: Int
-    }
-    let releaseTag: String?
-    let upstreamBuild: UpstreamBuild?
-    let commit: String
-
-    var label: String {
-        if let upstreamBuild {
-            let channel = switch upstreamBuild.channel {
-            case "internal": "内测"
-            case "development": "开发"
-            case "beta": "测试"
-            case "release": "正式"
-            default: upstreamBuild.channel
-            }
-            return "\(upstreamBuild.version)（\(upstreamBuild.build)，\(channel)） · \(commit.prefix(8))"
-        }
-        return (releaseTag ?? "源码") + " · " + commit.prefix(8)
-    }
-}
-
-/// Display the releases actually present in this signed bundle, including when running offline.
+/// The application version belongs to About, without implementation component versions.
 public struct BundledDomainVersions: View {
     public init() {}
-
-    private func version(_ name: String) -> String {
-        guard let file = Bundle.main.url(forResource: "source", withExtension: "json", subdirectory: "Upstream/" + name),
-              let bytes = try? Data(contentsOf: file),
-              let source = try? JSONDecoder().decode(BundledDomainSource.self, from: bytes) else { return "版本信息不可用" }
-        return source.label
-    }
 
     public var body: some View {
         LabeledContent("Nearpane", value: InstalledBuild(bundle: .main).label)
             .textSelection(.enabled)
+            .accessibilityIdentifier("settings-installed-version")
     }
 }
 
 public struct SettingsView: View {
     private let host: HostSession
     private let navigation: SettingsNavigation
-    private let installedBuild = InstalledBuild(bundle: .main)
     private let domains: EmbeddedModules?
     private let moduleSwitches: ModuleSwitchCoordinator
     private let profileImport: AnyView?
@@ -163,10 +132,6 @@ public struct SettingsView: View {
                     }
                 }.padding(.horizontal, 10)
             }.accessibilityLabel("Nearpane 页面导航")
-            Text(installedBuild.label)
-                .font(.system(size: 10)).foregroundStyle(.tertiary)
-                .textSelection(.enabled).padding(18)
-                .accessibilityIdentifier("settings-installed-version")
         }
     }
 
