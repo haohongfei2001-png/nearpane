@@ -1,14 +1,18 @@
 import copy
+import hashlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import subprocess
 import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import Mock, patch
 import uuid
 
+import build as fixture_build
 import signed_cohort as cohort
 
 
@@ -134,6 +138,112 @@ class SignedCohortTests(unittest.TestCase):
             other.unlink();os.link(p,other)
             with self.assertRaises(ValueError):
                 cohort.raw_file(p,limit=8,private=True)
+
+
+class ResignMeasurementKitTests(unittest.TestCase):
+    def kit(self, root):
+        apps = {}
+        for name, identifier in fixture_build.KIT_IDENTIFIERS.items():
+            app = name in ("FixtureA", "FixtureB", "Controller")
+            bundle = root / (name + ".app" if app else name)
+            executable = bundle / "Contents/MacOS" / name if app else bundle
+            executable.parent.mkdir(parents=True, exist_ok=True)
+            executable.write_bytes((name + " cloud input").encode())
+            row = {"bundle": identifier, "executable": "/unavailable/runner/" + name,
+                   "sha256": cohort.sha(executable.read_bytes())}
+            if app:
+                row["app"] = "/unavailable/runner/" + name + ".app"
+                (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps({
+                    "CFBundleIdentifier": identifier, "CFBundleExecutable": name}))
+            apps[name] = row
+        manifest = {"schema": 1, "apps": apps, "sourceRevision": "a" * 40, "sourceState": "clean",
+                    "archiveSHA256": "b" * 64}
+        (root / "build.json").write_text(json.dumps(manifest))
+        return manifest
+
+    def release(self, root):
+        raw = (root / "build.json").read_bytes()
+        def seal(bundle, identifier):
+            self.assertEqual((root / "build.json").read_bytes(), raw)
+            executable = bundle / "Contents/MacOS" / bundle.stem if bundle.suffix == ".app" else bundle
+            executable.write_bytes(executable.read_bytes() + b" Developer ID seal")
+        release = Mock()
+        release.require = cohort.require
+        release.source_state.return_value = ("a" * 40, "clean")
+        release.sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+        release.signer.return_value = (Mock(side_effect=seal), True)
+        release.arm64_cdhash.return_value = "c" * 40
+        return release
+
+    def test_relocated_kit_is_signed_without_compiling_and_accepted_by_the_existing_subject(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            before = self.kit(root)
+            original = (root / "build.json").read_bytes()
+            release = self.release(root)
+            with patch.object(fixture_build.importlib, "import_module", return_value=release), \
+                    patch.object(fixture_build.subprocess, "run") as run:
+                result = fixture_build.resign(root, cohort.sha(original))
+                run.assert_not_called()
+                tools = cohort.kit_subject(root, result["buildManifestSHA256"], "a" * 40, release, feedback=True)
+            after = json.loads((root / "build.json").read_bytes())
+            self.assertEqual(after["signing"], "DEVELOPER_ID")
+            self.assertEqual(result["archiveSHA256"], before["archiveSHA256"])
+            self.assertEqual(after["sourceRevision"], before["sourceRevision"])
+            self.assertEqual(release.signer.call_args.args, ("installed-product",))
+            self.assertEqual(release.signer.return_value[0].call_count, 6)
+            self.assertEqual(set(tools), set(cohort.IDS) | {"FeedbackFrames"})
+            for name, row in after["apps"].items():
+                self.assertTrue(Path(row["executable"]).is_relative_to(root))
+                self.assertEqual(row["sha256"], release.sha(Path(row["executable"])))
+                self.assertNotEqual(row["sha256"], before["apps"][name]["sha256"])
+                if "app" in row:
+                    self.assertEqual(Path(row["app"]), root / (name + ".app"))
+
+    def test_invalid_cloud_input_is_rejected_before_any_signing(self):
+        for case in ("digest", "source", "dirty", "missing", "bytes", "redirected", "adhoc"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary).resolve()
+                manifest = self.kit(root)
+                if case == "source":
+                    manifest["sourceRevision"] = "d" * 40
+                elif case == "missing":
+                    del manifest["apps"]["FeedbackFrames"]
+                (root / "build.json").write_text(json.dumps(manifest))
+                original = (root / "build.json").read_bytes()
+                release = self.release(root)
+                if case == "dirty":
+                    release.source_state.return_value = ("a" * 40, "modified")
+                elif case == "bytes":
+                    (root / "FeedbackFrames").write_bytes(b"changed")
+                elif case == "redirected":
+                    (root / "FeedbackFrames").rename(root / "redirected-binary")
+                    (root / "FeedbackFrames").symlink_to(root / "redirected-binary")
+                with patch.object(fixture_build.importlib, "import_module", return_value=release), self.assertRaises(ValueError):
+                    fixture_build.resign(root, "0" * 64 if case == "digest" else cohort.sha(original),
+                                         "-" if case == "adhoc" else "installed-product")
+                release.signer.assert_not_called()
+                self.assertEqual((root / "build.json").read_bytes(), original)
+
+    def test_signing_failure_keeps_the_original_manifest_for_recovery(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            self.kit(root)
+            original = (root / "build.json").read_bytes()
+            release = self.release(root)
+            seal = release.signer.return_value[0].side_effect
+            count = 0
+            def fail_second(bundle, identifier):
+                nonlocal count
+                count += 1
+                if count == 2:
+                    raise subprocess.CalledProcessError(1, "codesign")
+                seal(bundle, identifier)
+            release.signer.return_value[0].side_effect = fail_second
+            with patch.object(fixture_build.importlib, "import_module", return_value=release), self.assertRaises(subprocess.CalledProcessError):
+                fixture_build.resign(root, cohort.sha(original))
+            self.assertEqual((root / "build.json").read_bytes(), original)
+            self.assertEqual(list(root.glob(".build-*.json")), [])
 
 
 if __name__=="__main__":

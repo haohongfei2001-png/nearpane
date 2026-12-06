@@ -85,6 +85,24 @@ struct StageGroupMemberChoice: Identifiable {
     }
 }
 
+/// Group selection belongs to the glass outside the projected members. Keep
+/// the outer card margin so even a composition that fills the entire canvas
+/// still has a real group control, without covering a member's AX hit target.
+private struct NativeWindowGroupBackground: Shape {
+    let windows: [WindowObservation]
+    let display: DisplayObservation
+
+    func path(in rect: CGRect) -> Path {
+        let canvas = rect.insetBy(dx: 8, dy: 8)
+        let layout = SpacePreviewGroupLayout(windows: windows, display: display, size: canvas.size)
+        var path = RoundedRectangle(cornerRadius: 12, style: .continuous).path(in: rect)
+        for member in layout.members {
+            path = path.subtracting(Path(member.visibleFrame.offsetBy(dx: canvas.minX, dy: canvas.minY)))
+        }
+        return path
+    }
+}
+
 struct NativeWindowGroupCard: View {
     let destination: NativeSidebarDestination
     let display: DisplayObservation
@@ -115,12 +133,6 @@ struct NativeWindowGroupCard: View {
         SpacePreviewCard(size: previewSize, settings: glass, selected: selected, pending: pending,
                          hoverEnabled: selectGroup != nil, selectBackground: selectGroup) {
             ZStack(alignment: .topLeading) {
-                if let selectGroup {
-                    Button(action: selectGroup) { Color.clear.contentShape(Rectangle()) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(name.map { "切换到窗口组合 " + $0 } ?? "切换到此窗口组合")
-                        .accessibilityIdentifier("stage-group-select:" + id.uuidString)
-                }
                 SpacePreviewGroupCanvas(windows: windows, display: display) { projected in
                     let window = projected.window
                     if let choice = byKey[projected.id] {
@@ -145,6 +157,16 @@ struct NativeWindowGroupCard: View {
                         .accessibilityLabel("另有 " + String(unplaced.count) + " 扇窗口的位置尚未确认")
                     }
                 }
+            }
+        }
+        .background {
+            if let selectGroup {
+                Button(action: selectGroup) {
+                    Color.clear.contentShape(.interaction, NativeWindowGroupBackground(windows: windows, display: display))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(name.map { "切换到窗口组合 " + $0 } ?? "切换到此窗口组合")
+                .accessibilityIdentifier("stage-group-select:" + id.uuidString)
             }
         }
         .accessibilityElement(children: .contain)
