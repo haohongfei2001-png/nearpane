@@ -111,8 +111,8 @@ async function assertRelease(page, expected) {
       await page.$eval('#music-scene', img => img.decode());
       await (await page.$('#music')).screenshot({ path: path.join(out, viewport.name + '-music.png') });
       report.screenshots.push(viewport.name + '-music.png');
-      await page.click('[data-music-view="reading"]');
-      assert.equal(await page.$eval('[data-music-view="reading"]', el => el.getAttribute('aria-pressed')), 'true');
+      await page.$eval('[data-music-view="reading"]', el => el.click());
+      await page.waitForFunction(() => document.querySelector('[data-music-view="reading"]')?.getAttribute('aria-pressed') === 'true');
       assert((await page.$eval('#music-scene', el => el.getAttribute('src'))).endsWith('desktop-reading.webp'));
       await page.$eval('#music-scene', img => img.decode());
       await (await page.$('.music-showcase')).screenshot({ path: path.join(out, viewport.name + '-reading.png') });
