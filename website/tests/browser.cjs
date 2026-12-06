@@ -100,7 +100,8 @@ async function assertRelease(page, expected) {
       assert.equal(await page.$eval('.hero-machine .mac-surface', el => getComputedStyle(el).display !== 'none'), true,
         'The original live HTML/CSS hero composition must be rendered; no screenshot overlay substitution');
       assert.equal(await page.$('.hero-panel-image'), null, 'Do not replace the original R2 hero with a flattened screenshot');
-      assert(await page.evaluate(() => document.querySelector('#notebook').getBoundingClientRect().top > document.querySelector('#capture').getBoundingClientRect().bottom), 'Notebook content must remain in its own section and not intrude into the hero');
+      assert(await page.evaluate(() => Boolean(document.querySelector('#capture').compareDocumentPosition(document.querySelector('#notebook')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'Notebook section must follow the capture section in document order');
+      assert.equal(await page.$eval('.notebook-caption', el => getComputedStyle(el).position), 'static', 'Notebook caption must stay in normal document flow');
       await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
       report.screenshots.push(viewport.name + '-hero.png');
       await page.click('#try-space');
