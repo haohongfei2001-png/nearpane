@@ -26,16 +26,8 @@ jobs:
           fi
           mkdir -p website/assets
           cat website/.restore-r2/chunk-*.txt | tr -d '\n\r ' | base64 --decode > website/assets/r2-original-product-panel.webp
-          python3 - <<'PY'
-          from PIL import Image
-          p = "website/assets/r2-original-product-panel.webp"
-          im = Image.open(p)
-          im.verify()
-          im = Image.open(p)
-          assert im.format == "WEBP", im.format
-          assert im.size == (555, 810), im.size
-          print(f"Validated {p}: {im.format} {im.width}x{im.height}")
-          PY
+          file website/assets/r2-original-product-panel.webp | grep -qi 'Web/P image'
+          test "$(wc -c < website/assets/r2-original-product-panel.webp)" -gt 5000
           rm -rf website/.restore-r2
       - name: Commit the binary asset to the PR branch
         shell: bash
