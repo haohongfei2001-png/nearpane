@@ -225,10 +225,13 @@ import NearpaneUI
                     let visible = attribute(item, "AXVisible") as? Bool
                     let key = attribute(item, kAXMenuItemCmdCharAttribute) as? String
                     let modifiers = (attribute(item, kAXMenuItemCmdModifiersAttribute) as? NSNumber)?.intValue
+                    let basicModifiers = modifiers.map { $0 & 0x0F }
                     var row: [String: Any] = ["title": expectedTitle, "actions": actions]
                     row["role"] = attribute(item, kAXRoleAttribute) as? String
                     row["enabled"] = enabled; row["hidden"] = hidden; row["visible"] = visible
                     row["commandCharacter"] = key; row["commandModifiers"] = modifiers
+                    row["basicCommandModifiers"] = basicModifiers
+                    row["additionalModifierBits"] = modifiers.map { $0 & ~0x0F }
                     row["commandVirtualKey"] = attribute(item, kAXMenuItemCmdVirtualKeyAttribute) as? NSNumber
                     row["commandGlyph"] = attribute(item, kAXMenuItemCmdGlyphAttribute) as? NSNumber
                     if let rect = frame(item) { row["frame"] = NSStringFromRect(rect) }
@@ -237,12 +240,13 @@ import NearpaneUI
                         row["parentRole"] = attribute(parent, kAXRoleAttribute) as? String
                         row["parentTitle"] = attribute(parent, kAXTitleAttribute) as? String
                     }
-                    // AX menu modifiers encode Control as bit 2; Command is
-                    // implicit unless bit 3 (NoCommand) is present. Exact 4 is
-                    // the browser's Control+Command+F native fullscreen command,
-                    // distinct from another same-titled system/alternate item.
+                    // The four standard AX modifier bits are Shift, Option,
+                    // Control and NoCommand. Newer macOS also reports additional
+                    // bits (the observed commands were 0x14 and 0x18). Preserve
+                    // those raw flags while selecting Control with Command,
+                    // rather than mistaking extra bits for a different shortcut.
                     return (item, row, enabled == true && hidden != true && visible != false && actions.contains(kAXPressAction),
-                            key?.lowercased() == "f" && modifiers == 4)
+                            key?.lowercased() == "f" && basicModifiers == 4)
                 }
                 request["fullscreenCandidates"] = candidates.map { $0.evidence }
                 let available = candidates.filter { $0.available }

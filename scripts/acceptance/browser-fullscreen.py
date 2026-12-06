@@ -6,6 +6,7 @@ page is uploaded, no installed Host is replaced and no TCC permission is changed
 Missing browser/console/AX authority is NOT_RUN, never an inferred product pass.
 """
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -16,6 +17,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,25 +36,38 @@ def write_json(path, value):
 
 def stop_owned(child):
     if child is None:
-        return {"started": False}
-    forced = False
-    if child.poll() is None:
-        # Each child starts a fresh process group. This only closes the owned
-        # browser profile / candidate, including its own helper subprocesses.
+        return {"started": False, "groupExited": True}
+
+    def group_exists():
+        child.poll()  # Reap the group leader if it has already exited.
         try:
-            os.killpg(child.pid, signal.SIGTERM)
+            os.killpg(child.pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+
+    def drain(seconds):
+        deadline = time.monotonic() + seconds
+        while group_exists() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        return not group_exists()
+
+    # Both children start a fresh session/process group. A browser's leader can
+    # exit before its own helpers stop writing the temporary profile, so drain
+    # this exact owned group even when Popen.poll() already has an exit code.
+    try:
+        os.killpg(child.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    forced = not drain(8)
+    if forced:
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        try:
-            child.wait(timeout=8)
-        except subprocess.TimeoutExpired:
-            forced = True
-            try:
-                os.killpg(child.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            child.wait(timeout=5)
-    return {"started": True, "exitCode": child.returncode, "forced": forced}
+    exited = drain(5) if forced else True
+    return {"started": True, "processGroup": child.pid, "exitCode": child.poll(),
+            "forced": forced, "groupExited": exited}
 
 
 def main():
@@ -147,9 +162,8 @@ def main():
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         status, reason, result = "FAIL", str(error), 3
     finally:
-        runner["hostCleanup"] = stop_owned(host)
-        runner["browserCleanup"] = stop_owned(browser)
-        # Preserve a failure receipt that the Host emitted before an outer timeout.
+        # Preserve the primary result before cleanup. A helper's late profile
+        # write must not replace the native receipt with an rmtree traceback.
         if session is not None:
             receipt = session / "browser-fullscreen/receipt.json"
             if receipt.is_file() and not (output / "receipt.json").exists():
@@ -157,11 +171,38 @@ def main():
         runner.update(status=status, reason=reason, exitCode=result)
         if not (output / "receipt.json").exists():
             write_json(output / "receipt.json", {"schema": 1, "status": status, "reason": reason, "checks": []})
-        if stage is not None:
-            shutil.rmtree(stage)
-        runner["temporaryBrowserProfileRemoved"] = stage is not None and not stage.exists()
         write_json(output / "runner.json", runner)
-        print(json.dumps({"status": status, "reason": reason, "receipt": str(output / "receipt.json")}))
+        cleanup_ok = True
+        for name, child in (("hostCleanup", host), ("browserCleanup", browser)):
+            try:
+                runner[name] = stop_owned(child)
+                cleanup_ok = runner[name]["groupExited"] and cleanup_ok
+            except (OSError, subprocess.SubprocessError) as error:
+                runner[name] = {"started": child is not None, "error": str(error)}
+                cleanup_ok = False
+        if stage is not None:
+            for attempt in range(3):
+                try:
+                    shutil.rmtree(stage)
+                    break
+                except FileNotFoundError:
+                    break
+                except OSError as error:
+                    if error.errno == errno.ENOTEMPTY and attempt < 2:
+                        time.sleep(0.1)
+                        continue
+                    runner["temporaryDirectoryCleanupError"] = str(error)
+                    cleanup_ok = False
+                    break
+        runner["temporaryBrowserProfileRemoved"] = stage is not None and not stage.exists()
+        cleanup_ok = cleanup_ok and (stage is None or runner["temporaryBrowserProfileRemoved"])
+        runner["cleanupStatus"] = "PASS" if cleanup_ok else "FAIL"
+        if not cleanup_ok:
+            result = result or 3
+        runner["exitCode"] = result
+        write_json(output / "runner.json", runner)
+        print(json.dumps({"status": status, "reason": reason, "cleanupStatus": runner["cleanupStatus"],
+                          "receipt": str(output / "receipt.json")}))
     return result
 
 
