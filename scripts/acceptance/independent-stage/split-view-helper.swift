@@ -196,15 +196,19 @@ private func membership(_ number: UInt32, _ space: UInt64) -> Bool {
     (NPReadWindowSpaces(number) as? [UInt64]) == [space] &&
         (NPReadCatalogSpaceWindowNumbers(space) as? [UInt32])?.contains(number) == true
 }
+private func originalWindowAttributes(_ found: AXUIElement, request r: SplitRequest, index: Int) -> Bool {
+    var pid: pid_t = 0
+    return AXUIElementGetPid(found, &pid) == .success && pid == r.fixturePID &&
+        value(found, kAXRoleAttribute) as? String == kAXWindowRole &&
+        value(found, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole &&
+        value(found, kAXMinimizedAttribute) as? Bool == false &&
+        value(found, kAXTitleAttribute) as? String == title(r, index: index)
+}
 private func window(_ r: SplitRequest, index: Int, root: AXUIElement) -> AXUIElement? {
     guard let windows = value(root, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
     let matches = windows.filter { NPReadAXWindowNumber($0) == r.numbers[index] }
-    var pid: pid_t = 0
-    guard matches.count == 1, let found = matches.first, AXUIElementGetPid(found, &pid) == .success,
-          pid == r.fixturePID, value(found, kAXRoleAttribute) as? String == kAXWindowRole,
-          value(found, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole,
-          value(found, kAXMinimizedAttribute) as? Bool == false,
-          value(found, kAXTitleAttribute) as? String == title(r, index: index) else { return nil }
+    guard matches.count == 1, let found = matches.first,
+          originalWindowAttributes(found, request: r, index: index) else { return nil }
     return found
 }
 private func sourceFocused(_ r: SplitRequest, root: AXUIElement, source: AXUIElement,
@@ -843,11 +847,12 @@ private final class OriginalPanelObservation: @unchecked Sendable {
                 let reverse = (NPReadCatalogSpaceWindowNumbers(r.home) as? [UInt32])?.filter { $0 == r.numbers[0] }.count
                 return reject("originalMembership", ["recheckForward": forward as Any? ?? NSNull(), "recheckReverseCount": reverse as Any? ?? NSNull()])
             }
-            guard let retained = window(r, index: 0, root: root), CFEqual(retained, source) else {
-                var raw: CFTypeRef?
-                let status = AXUIElementCopyAttributeValue(root, kAXWindowsAttribute as CFString, &raw)
-                let numbers = (raw as? [AXUIElement])?.map { NPReadAXWindowNumber($0) }
-                return reject("originalWindow", ["windowsRead": status.rawValue, "windowNumbers": numbers as Any? ?? NSNull()])
+            // The source was uniquely enrolled before opening the menu. AppKit
+            // can stop servicing whole-app window enumeration during tracking;
+            // continue checking the retained original, not a newly discovered proxy.
+            let retained = source, number = NPReadAXWindowNumber(source)
+            guard number == r.numbers[0], originalWindowAttributes(retained, request: r, index: 0) else {
+                return reject("originalWindow", ["originalSourceNumber": number])
             }
             guard value(retained, "AXFullScreen") as? Bool == false else { return reject("ordinaryWindow") }
             guard let physical = liveFrame(r, index: 0), let logical = splitFrame(retained),
