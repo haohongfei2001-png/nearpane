@@ -111,20 +111,20 @@ class SignedCohortTests(unittest.TestCase):
                 cohort.candidate_app(app)
 
     def test_live_process_generation_comes_from_kernel(self):
-        import sys
-        child=subprocess.Popen([sys.executable,"-c","import time;time.sleep(20)"])
+        executable=Path("/bin/sleep")
+        child=subprocess.Popen([str(executable),"20"])
         try:
-            stamp,parent=cohort.live_identity(child.pid,Path(sys.executable).resolve())
+            stamp,parent=cohort.live_identity(child.pid,executable)
             self.assertGreater(stamp,0)
             self.assertEqual(parent,os.getpid())
-            self.assertEqual(cohort.stamp(child,Path(sys.executable).resolve()),stamp)
+            self.assertEqual(cohort.stamp(child,executable),stamp)
             with self.assertRaises(ValueError):
                 cohort.stamp(child,Path("/usr/bin/false"))
         finally:
             child.terminate()
             child.wait()
         with self.assertRaises(ValueError):
-            cohort.stamp(child,Path(sys.executable).resolve())
+            cohort.stamp(child,executable)
 
     def test_signature_and_exclusive_atomic_handoff(self):
         with tempfile.TemporaryDirectory() as t:
