@@ -27,8 +27,10 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
     public var version = schemaVersion
     public var edge: SurfaceEdge = .right
     public var preferredDisplayID: String?
-    /// Missing in early v1 configurations, which always opened visible.
+    /// Transient withdrawal is distinct from the user's persistent 44 pt rail state.
     public var surfaceHidden: Bool = false
+    /// The sidebar remains visible as its edge rail when minimized.
+    public var surfaceMinimized: Bool = false
     public var showsMenuBarIcon = true
     public var overviewShortcut: OverviewShortcutChoice = .nearpane
     public var candidateTrayConnected = true
@@ -49,7 +51,11 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
         edge = try c.decode(SurfaceEdge.self, forKey: .edge)
         preferredDisplayID = try c.decodeIfPresent(String.self, forKey: .preferredDisplayID)
         candidateTrayConnected = try c.decodeIfPresent(Bool.self, forKey: .candidateTrayConnected) ?? true
-        surfaceHidden = try c.decodeIfPresent(Bool.self, forKey: .surfaceHidden) ?? false
+        let legacyHidden = try c.decodeIfPresent(Bool.self, forKey: .surfaceHidden) ?? false
+        // Before the rail state existed, the status-menu "minimize" action wrote
+        // surfaceHidden. Migrate that persisted user intent to the visible rail.
+        surfaceMinimized = try c.decodeIfPresent(Bool.self, forKey: .surfaceMinimized) ?? legacyHidden
+        surfaceHidden = c.contains(.surfaceMinimized) ? legacyHidden : false
         showsMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showsMenuBarIcon) ?? true
         overviewShortcut = try c.decodeIfPresent(OverviewShortcutChoice.self, forKey: .overviewShortcut) ?? .nearpane
         showsWindowThumbnails = try c.decodeIfPresent(Bool.self, forKey: .showsWindowThumbnails) ?? true

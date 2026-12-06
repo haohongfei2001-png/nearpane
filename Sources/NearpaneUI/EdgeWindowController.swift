@@ -265,9 +265,13 @@ public final class EdgeWindowController: NSWindowController {
                                            displayAspectRatio: display.displayAspectRatio) else {
             hasPlacement = false; hide(); return
         }
-        let form = layout.form
+        let userMinimized = host.configuration.surfaceMinimized
+        let form: PanelSizeForm = userMinimized && !temporarilyExpanded ? .compact : layout.form
         var r = layout.frame, referenceHeight = layout.referenceHeight
-        if form == .full { temporarilyExpanded = false }
+        if layout.form == .full && !userMinimized { temporarilyExpanded = false }
+        if userMinimized && !temporarilyExpanded {
+            r = minimizedRailFrame(from: r, on: screen, settings: config)
+        }
         display.sizeForm = form
         var usesDefaultExpandedRim = false
         if temporarilyExpanded {
@@ -334,7 +338,8 @@ public final class EdgeWindowController: NSWindowController {
         updateControls(form: form)
         if let panel = window as? EdgePanel {
             let safe = screen.visibleFrame
-            panel.floatBounds = floating && !temporarilyExpanded ? NSRect(x:safe.x,y:safe.y,width:safe.width,height:safe.height) : nil
+            panel.floatBounds = floating && !temporarilyExpanded && !userMinimized
+                ? NSRect(x:safe.x,y:safe.y,width:safe.width,height:safe.height) : nil
             let generation = placementGeneration
             panel.floatMoved = { [weak self] point in
                 guard let self, generation == placementGeneration, hasPlacement, !temporarilyExpanded,
@@ -375,6 +380,26 @@ public final class EdgeWindowController: NSWindowController {
             displayAspectRatio: display.displayAspectRatio)
         material.configure(size: size, layout: materialLayout, settings: config)
         hasPlacement = true
+    }
+
+    private func minimizedRailFrame(from frame: SurfaceRect, on screen: ScreenGeometry,
+                                    settings: DisplaySettings) -> SurfaceRect {
+        let safe = screen.visibleFrame
+        let edge = settings.edge ?? host.configuration.edge
+        let thickness = min(PanelSizeMetrics.minimumSide, edge.isHorizontal ? safe.height : safe.width)
+        let inset = settings.edgeInset(in: edge.isHorizontal ? safe.height : safe.width)
+        switch edge {
+        case .left:
+            return .init(x: safe.x + inset, y: frame.y, width: thickness, height: frame.height)
+        case .right:
+            return .init(x: safe.x + safe.width - inset - thickness, y: frame.y,
+                         width: thickness, height: frame.height)
+        case .top:
+            return .init(x: frame.x, y: safe.y + safe.height - inset - thickness,
+                         width: frame.width, height: thickness)
+        case .bottom:
+            return .init(x: frame.x, y: safe.y + inset, width: frame.width, height: thickness)
+        }
     }
 
     private func notebookHeight(width: Double, content: PanelContent) -> Double {

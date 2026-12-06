@@ -116,6 +116,44 @@ struct PublicBoundaryPolicyTests {
         }
     }
 
+    @Test func eachDockedDisplayGetsItsOwnReservationAndFloatingDisplaysStayUntouched() throws {
+        let primary = ScreenGeometry(id: "primary", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
+        let secondary = ScreenGeometry(id: "secondary", frame: .init(x: 1440, y: 0, width: 1920, height: 1080),
+            visibleFrame: .init(x: 1440, y: 30, width: 1920, height: 1020))
+        var configuration = HostConfiguration()
+        configuration.preferredDisplayID = "primary"
+        var primarySettings = DisplaySettings(); primarySettings.edge = .right
+        var secondarySettings = DisplaySettings(); secondarySettings.edge = .left; secondarySettings.placement = .docked
+        configuration.displays["primary"] = primarySettings
+        configuration.displays["secondary"] = secondarySettings
+
+        let reservations = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary])
+        #expect(reservations.count == 2)
+        let primaryReservation = try #require(reservations.first(where: { $0.displayID == "primary" }))
+        let secondaryReservation = try #require(reservations.first(where: { $0.displayID == "secondary" }))
+        #expect(primaryReservation.ordinary.width < primaryReservation.usable.width)
+        #expect(secondaryReservation.ordinary.width < secondaryReservation.usable.width)
+
+        let primaryCorrection = try #require(PublicBoundaryPolicy.correction(primaryReservation.usable, reservations: reservations))
+        let secondaryCorrection = try #require(PublicBoundaryPolicy.correction(secondaryReservation.usable, reservations: reservations))
+        #expect(primaryCorrection == primaryReservation.ordinary)
+        #expect(secondaryCorrection == secondaryReservation.ordinary)
+
+        // A single window spanning the two inward-facing reserved strips must
+        // be moved fully into a usable area, not left overlapping the second display.
+        let crossing = SurfaceRect(x: 1200, y: 100, width: 600, height: 500)
+        let crossingCorrection = try #require(PublicBoundaryPolicy.correction(crossing, reservations: reservations))
+        let reversedCorrection = try #require(PublicBoundaryPolicy.correction(crossing, reservations: Array(reservations.reversed())))
+        #expect(crossingCorrection == reversedCorrection)
+        #expect(crossingCorrection.x >= secondaryReservation.ordinary.x)
+
+        configuration.displays["secondary"]?.placement = .floating
+        let floating = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary])
+        #expect(floating.count == 1 && floating[0].displayID == "primary")
+        #expect(try PublicBoundaryPolicy.correction(secondary.visibleFrame, reservations: floating) == nil)
+    }
+
     @Test func anotherDisplayIsNotDraggedIntoTheReservedDisplay() throws {
         let configuration = HostConfiguration()
         let reservation = try #require(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
