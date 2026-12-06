@@ -71,7 +71,7 @@ jobs:
           python3 scripts/public-release.py prepare build/debug/Nearpane.app build/stable-006/package --identity - 2>&1 | tee build/stable-006/prepare.log
           ditto -c -k --keepParent build/stable-006/package/Nearpane.app build/stable-006/Nearpane-Stable-development-only.zip
       - name: Verify native notebook editing, recovery and normal exit
-        if: ${{ success() }}
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
       - name: Exercise native fullscreen presentation and same-surface tools

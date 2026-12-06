@@ -482,7 +482,13 @@ struct TrayWarehouseTests {
         #expect(abs(try native.relativeY(ids[4]) - before) <= 0.5)
         #expect(tray.slots.last == .camera)
         try native.wheel(-3, touch: 2); native.sample(native.latestOffset)
-        try native.wheel(0, touch: 4); serviceNativeScroll(for: 0.3); native.update()
+        try native.wheel(0, touch: 4)
+        // Native scroll completion can schedule another settle timer; observe
+        // the same bounded completion condition as the single-image case.
+        #expect(serviceNativeScroll(until: {
+            !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
+        }))
+        native.update()
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         #expect(native.visibleItems() == ["camera"])
         tray.stop(); await tray.finishStopping()
