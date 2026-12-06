@@ -126,8 +126,47 @@ extension Reader {
         return order.compactMap { pid in numbers[pid].map { .init(pid: pid, numbers: $0) } }
     }
 
-    nonisolated static func overviewRosterIssue(_ first: List, _ second: List) -> String? {
-        if Set(first.windows.map(\.windowID)) != Set(second.windows.map(\.windowID)) {
+    nonisolated static func overviewClosingRoleTargets(_ first: List, _ second: List) -> [OverviewWindowRole.Target] {
+        let original = Set(first.windows.map(\.windowID))
+        let added = second.windows.filter { !original.contains($0.windowID) && $0.process.hasLifecycleEvidence }
+        return Dictionary(grouping: added, by: { $0.process.pid }).sorted { $0.key < $1.key }.compactMap { pid, rows in
+            guard let birth = rows.first?.process.launchEpochMicroseconds,
+                  rows.allSatisfy({ $0.process.launchEpochMicroseconds == birth }) else { return nil }
+            return .init(pid: pid, numbers: Set(rows.map(\.windowID)), birth: birth)
+        }
+    }
+
+    /// A regular application also owns transient panels and backing surfaces.
+    /// Only this read's complete AX number inventory can distinguish those
+    /// changes from a new work window; size, title and owner alone cannot.
+    nonisolated static func overviewNonordinaryAdditions(_ first: List, _ second: List,
+        activeAfter: Set<UInt32>?, closingRoles: [Int32: OverviewWindowRole.Owner]) -> Set<UInt32> {
+        let opening = Dictionary(grouping: first.windows, by: { $0.process.pid })
+        let closing = Dictionary(grouping: second.windows, by: { $0.process.pid })
+        let before = Set(first.windows.map(\.windowID))
+        return Set(second.windows.compactMap { row in
+            guard !before.contains(row.windowID), let owner = closingRoles[row.process.pid] else { return nil }
+            guard row.process.hasLifecycleEvidence, owner.everyNumberKnown,
+                  owner.birth == row.process.launchEpochMicroseconds,
+                  (opening[row.process.pid] ?? []).allSatisfy({ $0.process == row.process }),
+                  (closing[row.process.pid] ?? []).allSatisfy({ $0.process == row.process }) else { return nil }
+            let current = second.unhiddenOwners.contains(row.process.pid) && row.isOnscreen == true &&
+                second.observedOnscreen?.contains(row.windowID) == true && activeAfter?.contains(row.windowID) == true
+            return OverviewWindowRole.classification(of: row.windowID, owner: owner, current: current) == false ? row.windowID : nil
+        })
+    }
+
+    nonisolated static func overviewRosterIssue(_ first: List, _ second: List, excluding: Set<UInt32> = []) -> String? {
+        let before = Set(first.windows.map(\.windowID)), after = Set(second.windows.map(\.windowID))
+        if !after.subtracting(before).subtracting(excluding).isEmpty { return "windowRosterChanged" }
+        let removed = before.subtracting(after)
+        // Publish only the remaining double-checked rows. A document or panel
+        // which truly left the complete closing census gets no new authority.
+        // A row lost to owner lookup/filtering, or still reported by either
+        // independent number source, is unresolved rather than a closed window.
+        if !removed.isEmpty && (second.enumeratedWindowNumbers?.isDisjoint(with: removed) != true ||
+            second.observedOnscreen?.isDisjoint(with: removed) != true ||
+            second.observedAcrossSpaces?.isDisjoint(with: removed) != true) {
             return "windowRosterChanged"
         }
         return first.unresolvedOwnerCollapse || second.unresolvedOwnerCollapse ? "applicationOwnerCensusUnavailable" : nil
@@ -135,10 +174,16 @@ extension Reader {
 
     /// The existing per-window issue facts require a closing row. Preserve
     /// both sides of a failed roster comparison for opt-in diagnostics.
-    private func traceRosterChange(first: List, second: List, opening: SpaceBoundary?, closing: SpaceBoundary?) {
+    private func traceRosterChange(first: List, second: List, opening: SpaceBoundary?, closing: SpaceBoundary?,
+        activeBefore: Set<UInt32>?, activeAfter: Set<UInt32>?,
+        roles: [Int32: OverviewWindowRole.Owner], closingRoles: [Int32: OverviewWindowRole.Owner]) {
         struct Row: Encodable {
             let number: UInt32, pid: Int32, birth: UInt64?
             let frame: SurfaceRect, reportedOnscreen: Bool?, membership: WindowMembership?
+            let observedOnscreen: Bool?, active: Bool?, ownerUnhidden: Bool
+            let otherRawCensusContains: Bool?, otherOnscreenContains: Bool?, otherOrderedContains: Bool?
+            let axOwnerRead: Bool, axNumberListed: Bool?, axNumbersComplete: Bool?, ordinary: Bool?
+            let axOwnerBirth: UInt64?
         }
         struct Difference: Encodable {
             let count: Int, rows: [Row]
@@ -148,17 +193,26 @@ extension Reader {
             let readSession: UUID, requestRevision: UInt64
             let onlyAtOpening: Difference, onlyAtClosing: Difference
         }
-        func difference(_ from: List, _ to: List, at boundary: SpaceBoundary?) -> Difference {
+        func difference(_ from: List, _ to: List, at boundary: SpaceBoundary?, active: Set<UInt32>?,
+                        owners: [Int32: OverviewWindowRole.Owner]) -> Difference {
             let other = Set(to.windows.map(\.windowID))
             let changed = from.windows.filter { !other.contains($0.windowID) }
-            return Difference(count: changed.count, rows: changed.prefix(8).map {
-                Row(number: $0.windowID, pid: $0.process.pid, birth: $0.process.launchEpochMicroseconds,
-                    frame: SurfaceRect($0.frame), reportedOnscreen: $0.isOnscreen, membership: boundary?.membership[$0.windowID])
+            return Difference(count: changed.count, rows: changed.prefix(8).map { row in
+                let owner = owners[row.process.pid]
+                return Row(number: row.windowID, pid: row.process.pid, birth: row.process.launchEpochMicroseconds,
+                    frame: SurfaceRect(row.frame), reportedOnscreen: row.isOnscreen, membership: boundary?.membership[row.windowID],
+                    observedOnscreen: from.observedOnscreen.map { $0.contains(row.windowID) }, active: active.map { $0.contains(row.windowID) },
+                    ownerUnhidden: from.unhiddenOwners.contains(row.process.pid),
+                    otherRawCensusContains: to.enumeratedWindowNumbers.map { $0.contains(row.windowID) },
+                    otherOnscreenContains: to.observedOnscreen.map { $0.contains(row.windowID) },
+                    otherOrderedContains: to.observedAcrossSpaces.map { $0.contains(row.windowID) }, axOwnerRead: owner != nil,
+                    axNumberListed: owner?.windowNumbers.contains(row.windowID), axNumbersComplete: owner?.everyNumberKnown,
+                    ordinary: owner?.windows[row.windowID]?.ordinary, axOwnerBirth: owner?.birth)
             })
         }
         let trace = Trace(readSession: request.session, requestRevision: request.revision,
-                          onlyAtOpening: difference(first, second, at: opening),
-                          onlyAtClosing: difference(second, first, at: closing))
+                          onlyAtOpening: difference(first, second, at: opening, active: activeBefore, owners: roles),
+                          onlyAtClosing: difference(second, first, at: closing, active: activeAfter, owners: closingRoles))
         if var bytes = try? JSONEncoder().encode(trace) {
             bytes.append(0x0a)
             try? FileHandle.standardError.write(contentsOf: bytes)
@@ -334,6 +388,16 @@ extension Reader {
         let second = try windowList(overview: true, backgroundInventory: backgroundInventory,
                                     ownerDeadline: roleBudgetStart + 1, traceOwnerBoundary: diagnostic == nil ? nil : "closing", openingList: first,
                                     diagnostic: diagnostic)
+        // New closing surfaces were not covered by the original requested role
+        // details. Read only that difference within the existing absolute budget;
+        // unchanged inventories add no AX query, and an expired read stays unknown.
+        let closingTargets = trusted ? Self.overviewClosingRoleTargets(first, second) : []
+        let closingRoles: [Int32: OverviewWindowRole.Owner]
+        if closingTargets.isEmpty { closingRoles = [:] }
+        else {
+            diagnostic?("closing-changed-window-roles")
+            closingRoles = OverviewWindowRole.read(targets: closingTargets, revision: request.revision, deadline: roleBudgetStart + 1)
+        }
         diagnostic?("second-active")
         let activeAfterRead = observedActiveNumbers()
         let activeAfter = activeAfterRead ?? []
@@ -399,12 +463,15 @@ extension Reader {
         if inventory == nil { incomplete("nativeInventoryUnavailable") }
         if hasBackground && (!first.backgroundCollectionComplete || !second.backgroundCollectionComplete ||
                              backgroundInventory != inventory) { incomplete("backgroundRosterIncomplete") }
-        if let reason = Self.overviewRosterIssue(first, second) { incomplete(reason) }
+        let nonordinaryAdditions = Self.overviewNonordinaryAdditions(first, second,
+            activeAfter: activeAfterRead, closingRoles: closingRoles)
+        if let reason = Self.overviewRosterIssue(first, second, excluding: nonordinaryAdditions) { incomplete(reason) }
         let admitted = inventory?.scopes.flatMap(\.records).filter { $0.ordinaryUUID != nil || $0.fullscreenUUID != nil } ?? []
         let supported = Set(admitted.map(\.id))
         diagnostic?("window-classification")
         let ranks = Self.overviewRanks(windows: second.windows, onscreen: second.observedOnscreenOrder)
         for entry in second.windows {
+            if nonordinaryAdditions.contains(entry.windowID) { continue }
             guard let before = previous[entry.windowID], let birth = entry.process.launchEpochMicroseconds, birth > 0,
                   before.process == entry.process,
                   min(entry.frame.width, entry.frame.height) > 1 else { incomplete("windowIdentityOrBounds", window: entry); continue }
@@ -562,6 +629,10 @@ extension Reader {
                 return .init(key, flags: flags)
             }
         }
+        if diagnostic != nil, Set(first.windows.map(\.windowID)) != Set(second.windows.map(\.windowID)) {
+            traceRosterChange(first: first, second: second, opening: firstBoundary, closing: lastBoundary,
+                activeBefore: activeBeforeRead, activeAfter: activeAfterRead, roles: roles, closingRoles: closingRoles)
+        }
         let ownerLookupsComplete = [first.census, second.census].allSatisfy {
             $0?.ownersUnavailable == 0 && $0?.ownersMissingBundle == 0
         }
@@ -577,9 +648,6 @@ extension Reader {
                     return role.ordinary == true && role.minimized != nil
                 }
             }
-        }
-        if diagnostic != nil, issues.rosterChanges > 0 {
-            traceRosterChange(first: first, second: second, opening: firstBoundary, closing: lastBoundary)
         }
         let currentRolesComplete = completeRoles(targets, roles, current: true)
         let backgroundRolesComplete = completeRoles(others, otherRoles, current: false)

@@ -77,7 +77,104 @@ struct OverviewRoleSchedulingTests {
         #expect(detailed == [1,2,5])  // No role query for the other desktop's window or the duplicate.
         #expect(owner.windows[20]?.ordinary == true && owner.windows[23]?.ordinary == true)
         #expect(owner.windows[21]?.ordinary == false && owner.windows[22] == nil)
+        #expect(owner.windowNumbers == [20, 21, 22, 23])
         #expect(now < 0.6)
+    }
+
+    @Test func unrequestedAXNumberRemainsUnknownInsteadOfBecomingAnAbsentPanel() {
+        let owner = OverviewWindowRole.readRows([10, 11], wanted: [10], deadline: 1, now: { 0 },
+            number: { value, _ in UInt32(value) }, role: { _, _ in .init(ordinary: true, minimized: false, fullscreen: false) })
+        #expect(owner.everyNumberKnown && owner.windowNumbers == [10, 11])
+        #expect(OverviewWindowRole.classification(of: 11, owner: owner, current: true) == nil)
+    }
+
+    private func changingSurface(adding: Bool) -> (Reader.List, Reader.List) {
+        let process = ProcessIdentity(pid: 41, launchEpochMicroseconds: 100)
+        var stable = Reader.List()
+        stable.windows = [.init(process: process, windowID: 10, title: nil, frame: Rect(0, 0, 500, 400))]
+        stable.unhiddenOwners = [41]; stable.observedOnscreen = [10]
+        stable.enumeratedWindowNumbers = [10]; stable.observedAcrossSpaces = [10]
+        var extra = stable
+        // An ordinary document can be small, and a nonordinary panel large.
+        // Classification must come from AX, never either rectangle.
+        extra.windows.append(.init(process: process, windowID: 20, title: nil, frame: Rect(6, 6, 66, 20)))
+        extra.observedOnscreen = [10, 20]
+        extra.enumeratedWindowNumbers = [10, 20]; extra.observedAcrossSpaces = [10, 20]
+        return adding ? (stable, extra) : (extra, stable)
+    }
+
+    @Test(arguments: [false, true])
+    func explicitNonordinaryChangesLeaveTheOrdinaryRosterIntact(adding: Bool) {
+        let (first, second) = changingSurface(adding: adding)
+        var owner = OverviewWindowRole.Owner()
+        owner.windowNumbers = [10, 20]; owner.birth = 100
+        owner.windows[20] = .init(ordinary: false, minimized: false, fullscreen: false)
+        let excluded = Reader.overviewNonordinaryAdditions(first, second, activeAfter: [10, 20], closingRoles: [41: owner])
+        #expect(excluded == (adding ? [20] : []))
+        #expect(Reader.overviewRosterIssue(first, second, excluding: excluded) == nil)
+        #expect(Reader.overviewClosingRoleTargets(first, first).isEmpty)
+        #expect(Reader.overviewClosingRoleTargets(first, second) ==
+            (adding ? [.init(pid: 41, numbers: [20], birth: 100)] : []))
+    }
+
+    @Test(arguments: ["ordinary", "unknownRole", "unrequested", "unreadableNumbers", "reusedOwner"])
+    func newOrdinaryOrUnclassifiedWindowsStillInvalidateTheRoster(_ defect: String) {
+        let (first, originalSecond) = changingSurface(adding: true)
+        var second = originalSecond
+        var owner = OverviewWindowRole.Owner()
+        owner.windowNumbers = [10, 20]; owner.birth = 100
+        owner.windows[20] = .init(ordinary: false, minimized: false, fullscreen: false)
+        switch defect {
+        case "ordinary": owner.windows[20] = .init(ordinary: true, minimized: false, fullscreen: false)
+        case "unknownRole": owner.windows[20] = .init(ordinary: nil, minimized: nil, fullscreen: nil)
+        case "unrequested": owner.windows.removeValue(forKey: 20)
+        case "unreadableNumbers": owner.everyNumberKnown = false
+        default:
+            let original = second.windows[0]
+            second.windows[0] = .init(process: .init(pid: 41, launchEpochMicroseconds: 101),
+                windowID: original.windowID, title: nil, frame: original.frame)
+        }
+        let excluded = Reader.overviewNonordinaryAdditions(first, second, activeAfter: [10, 20], closingRoles: [41: owner])
+        #expect(excluded.isEmpty)
+        #expect(Reader.overviewRosterIssue(first, second, excluding: excluded) == "windowRosterChanged")
+    }
+
+    @Test func aDocumentCanLeaveTheClosingRosterWithoutBeingReclassifiedAsAPanel() {
+        let (first, second) = changingSurface(adding: false)
+        var owner = OverviewWindowRole.Owner()
+        owner.windowNumbers = [10]
+        let excluded = Reader.overviewNonordinaryAdditions(first, second, activeAfter: [10], closingRoles: [:])
+        #expect(excluded.isEmpty)
+        #expect(Reader.overviewRosterIssue(first, second, excluding: excluded) == nil)
+        #expect(OverviewWindowRole.classification(of: 20, owner: owner, current: false) == nil)
+    }
+
+    @Test(arguments: ["rawStillPresent", "onscreenStillPresent", "orderedStillPresent", "unknownRaw", "unknownOnscreen", "unknownOrdered"])
+    func aFilteredOrUnreadableClosingRowIsNotAWindowDeparture(_ defect: String) {
+        let (first, originalSecond) = changingSurface(adding: false)
+        var second = originalSecond
+        switch defect {
+        case "rawStillPresent":
+            second.enumeratedWindowNumbers = [10, 20]
+            second.census = .init(); second.census?.ownersUnavailable = 1
+        case "onscreenStillPresent": second.observedOnscreen = [10, 20]
+        case "orderedStillPresent": second.observedAcrossSpaces = [10, 20]
+        case "unknownRaw": second.enumeratedWindowNumbers = nil
+        case "unknownOnscreen": second.observedOnscreen = nil
+        default: second.observedAcrossSpaces = nil
+        }
+        #expect(Reader.overviewRosterIssue(first, second) == "windowRosterChanged")
+    }
+
+    @Test(arguments: ["current", "closedAfterCG", "missingGeneration", "expiredRead"])
+    func aNewUnlistedSurfaceNeedsTheSameLiveOwnerAndPostAXCurrentPresence(_ state: String) {
+        let (first, second) = changingSurface(adding: true)
+        var owner = OverviewWindowRole.Owner()
+        owner.windowNumbers = [10]; owner.birth = state == "missingGeneration" ? nil : 100
+        let active: Set<UInt32> = state == "closedAfterCG" ? [10] : [10, 20]
+        let excluded = Reader.overviewNonordinaryAdditions(first, second, activeAfter: active,
+            closingRoles: state == "expiredRead" ? [:] : [41: owner])
+        #expect(excluded == (state == "current" ? [20] : []))
     }
 
     @Test func onlyRequestRoleDetailsForWindowsWhichCouldBeDisplayed() {

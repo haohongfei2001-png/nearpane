@@ -95,6 +95,9 @@ struct Reader {
         var unresolvedOwnerCollapse = false
         var audit = [UInt32: [String: Bool]]()
         var orderedAcrossSpaces = Set<UInt32>()
+        // Complete raw number census before owner, layer or visibility filtering.
+        // A missing accepted row is not itself evidence that its window left.
+        var enumeratedWindowNumbers: Set<UInt32>?
         var observedAcrossSpaces: Set<UInt32>?
         var observedOnscreen: Set<UInt32>?
         var observedOnscreenOrder: [UInt32]?
@@ -169,6 +172,8 @@ struct Reader {
             }
         }
         if overview {
+            let rawNumbers = list.compactMap { $0[kCGWindowNumber as String] as? NSNumber }
+            if rawNumbers.count == list.count { result.enumeratedWindowNumbers = Self.windowNumberSet(rawNumbers) }
             for w in requestedAudit {
                 var flags = result.audit[w.number] ?? [:]
                 let row = list.first { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == w.number &&

@@ -12,19 +12,24 @@ struct OverviewWindowRole: Sendable {
 
     struct Owner: Sendable {
         var windows: [UInt32: OverviewWindowRole] = [:]
+        // AXWindows is enumerated once; role details are requested only for the
+        // planned numbers. An unrequested number is not an absent window.
+        var windowNumbers = Set<UInt32>()
         var everyNumberKnown = true
         var allRolesRead = true
+        var birth: UInt64? = nil
     }
 
     static func classification(of number: UInt32, owner: Owner?, current: Bool) -> Bool? {
         if let row = owner?.windows[number] { return row.ordinary }
         // AXWindows may return a complete, empty list after the owner’s Space becomes inactive.
-        return current && owner?.everyNumberKnown == true ? false : nil
+        return current && owner?.everyNumberKnown == true && owner?.windowNumbers.contains(number) == false ? false : nil
     }
 
     struct Target: Equatable, Sendable {
         let pid: Int32
         var numbers: Set<UInt32>
+        var birth: UInt64? = nil
     }
 
     static func schedule(_ targets: [Target], deadline: Double, now: () -> Double,
@@ -86,6 +91,9 @@ struct OverviewWindowRole: Sendable {
 
     private static func readOwner(_ target: Target, revision: UInt64, deadline: Double, includeFrame: Bool) -> Owner? {
         let clock = ProcessInfo.processInfo
+        // Only the changed closing rows use this additional binding. Ordinary
+        // reads already bracket AX with the two original CG owner generations.
+        if let birth = target.birth, Reader.OwnerProcessRead.read(target.pid).liveBirth != birth { return nil }
         func setTimeout(_ element: AXUIElement, until limit: Double) -> Bool {
             let remaining = limit - clock.systemUptime
             guard remaining > 0 else { return false }
@@ -96,7 +104,7 @@ struct OverviewWindowRole: Sendable {
         guard let windows = AXWindowList.read(app, limit: 128, canRead: { setTimeout(app, until: deadline) }).windows else { return nil }
         var attributes = [kAXRoleAttribute, kAXSubroleAttribute, kAXMinimizedAttribute, "AXFullScreen", kAXModalAttribute]
         if includeFrame { attributes += [kAXPositionAttribute, kAXSizeAttribute] }
-        return readRows(rotated(windows, revision: revision), wanted: target.numbers, deadline: deadline,
+        var result = readRows(rotated(windows, revision: revision), wanted: target.numbers, deadline: deadline,
                         now: { clock.systemUptime }, number: { window, limit in
             var pid: pid_t = 0
             guard setTimeout(window, until: limit), AXUIElementGetPid(window, &pid) == .success, pid == target.pid,
@@ -124,21 +132,25 @@ struct OverviewWindowRole: Sendable {
             }
             return Self(ordinary: ordinary, minimized: fields[2] as? Bool, fullscreen: fields[3] as? Bool, frame: frame)
         })
+        if let birth = target.birth, Reader.OwnerProcessRead.read(target.pid).liveBirth != birth { return nil }
+        result.birth = target.birth
+        return result
     }
 
     static func readRows<Row>(_ rows: [Row], wanted: Set<UInt32>, deadline: Double, now: () -> Double,
                               number: (Row, Double) -> UInt32?, role: (Row, Double) -> Self?) -> Owner {
-        var snapshot = Owner(), seen = Set<UInt32>()
+        var snapshot = Owner()
         for (index, row) in rows.enumerated() {
             let start = now()
             guard start < deadline else { snapshot.everyNumberKnown = false; break }
             let limit = start + (deadline - start) / Double(rows.count - index)
             guard let n = number(row, limit) else { snapshot.everyNumberKnown = false; continue }
-            guard wanted.contains(n) else { continue }
-            guard seen.insert(n).inserted else {
-                snapshot.windows[n] = Self(ordinary: false, minimized: nil, fullscreen: nil)
+            guard snapshot.windowNumbers.insert(n).inserted else {
+                snapshot.everyNumberKnown = false
+                if wanted.contains(n) { snapshot.windows[n] = Self(ordinary: false, minimized: nil, fullscreen: nil) }
                 continue
             }
+            guard wanted.contains(n) else { continue }
             guard now() < limit, let result = role(row, limit), now() <= limit else {
                 snapshot.allRolesRead = false
                 snapshot.windows[n] = Self(ordinary: nil, minimized: nil, fullscreen: nil)
