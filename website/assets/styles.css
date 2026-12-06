@@ -19,7 +19,7 @@
 
 
 /* Each original R2 crop already contains its row frame. Render it as the row itself, without a second padded card. */
-.space-row{padding:0;min-height:66px;background:transparent;border:0;border-radius:5px;overflow:hidden;flex:1;display:block;transition:box-shadow .2s}
+.space-row{padding:0;min-height:78px;background:transparent;border:0;border-radius:5px;overflow:hidden;flex:1;display:block;transition:box-shadow .2s}
 .space-row:hover{background:transparent}
 .space-row.is-selected{background:transparent;box-shadow:0 0 0 2px #a59be9}
 .space-visual{display:block;width:100%;height:100%;min-height:0;overflow:hidden}
