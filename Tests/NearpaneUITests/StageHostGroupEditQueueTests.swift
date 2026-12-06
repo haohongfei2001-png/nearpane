@@ -112,7 +112,14 @@ import Testing
         let selected = try returnedSelection(fixture, before: before, original: original)
         let row: WindowObservation
         switch change {
-        case "returnStillMoving": row = fixture.window(8, member: "88")
+        case "returnStillMoving":
+            var away = fixture.window(8, member: "88")
+            // This directory still places the original away from home. It must
+            // not also claim an overview match to the current ordinary Space.
+            away.metadata = .init(number: 8, pid: 614, launchMicroseconds: 3400, element: nil,
+                globalFrame: fixture.rect, frontToBack: 0, minimized: false, fullScreen: false,
+                isOnscreen: true, onActiveDesktop: false, overviewSpaceID: nil, overviewOrdinaryRole: true)
+            row = away
         case "ownerStillHidden": row = displaySelectionWindow(fixture, change: "offscreen")
         case "stillMinimized": row = displaySelectionWindow(fixture, change: "minimized")
         default: row = displaySelectionWindow(fixture)
