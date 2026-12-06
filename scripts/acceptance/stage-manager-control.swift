@@ -178,6 +178,60 @@ func scrollStageViewport(_ settings: NSRunningApplication, _ viewport: CGRect?) 
     facts["posted"] = true // CGEvent.post has no return status; subsequent AX geometry verifies its effect.
     return facts
 }
+func clickStageSwitch(_ settings: NSRunningApplication, original: Bool) -> Facts {
+    var facts: Facts = ["action": "CGEventMouseClick", "posted": false,
+                        "postEventPermitted": CGPreflightPostEventAccess(), "settingsPID": settings.processIdentifier,
+                        "frontmostPID": NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1]
+    guard CGPreflightPostEventAccess(),
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == settings.processIdentifier,
+          let previous = CGEvent(source: nil)?.location,
+          let control = stageSwitch(settings), let bounds = frame(control), !bounds.isEmpty else {
+        facts["reason"] = "Existing event permission, the unique Stage switch or frontmost Settings is unavailable"
+        return facts
+    }
+    let viewport = stageViewport(control)
+    facts["control"] = nodeFacts(control)
+    facts["visibleFrame"] = viewport.visible.map(NSStringFromRect) ?? "unavailable"
+    guard viewport.visible?.contains(bounds) == true,
+          attribute(control, kAXEnabledAttribute) as? Bool == true,
+          (attribute(control, kAXValueAttribute) as? NSNumber)?.boolValue == original else {
+        facts["reason"] = "The Stage switch is no longer visible, enabled or at its observed original value"
+        return facts
+    }
+    let point = CGPoint(x: bounds.midX, y: bounds.midY)
+    facts["point"] = [point.x, point.y]
+    facts["previousCursor"] = [previous.x, previous.y]
+    guard let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left),
+          let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
+          let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else {
+        facts["reason"] = "The public mouse click events could not be allocated"
+        return facts
+    }
+    defer {
+        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: previous, mouseButton: .left)?.post(tap: .cghidEventTap)
+    }
+    move.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.05)
+    guard let actual = CGEvent(source: nil)?.location, bounds.contains(actual),
+          hypot(actual.x - point.x, actual.y - point.y) <= 2,
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == settings.processIdentifier,
+          let latest = stageSwitch(settings), frame(latest) == bounds,
+          stageViewport(latest).visible?.contains(bounds) == true,
+          attribute(latest, kAXEnabledAttribute) as? Bool == true,
+          (attribute(latest, kAXValueAttribute) as? NSNumber)?.boolValue == original else {
+        facts["reason"] = "The pointer or latest visible Stage switch no longer matches the intended click"
+        return facts
+    }
+    for event in [down, up] {
+        event.flags = []
+        event.setIntegerValueField(.mouseEventClickState, value: 1)
+    }
+    down.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.05)
+    up.post(tap: .cghidEventTap)
+    facts["posted"] = true // Posting is an attempt; only the later native value readback establishes the result.
+    return facts
+}
 func revealStageSwitch(_ settings: NSRunningApplication) -> AXUIElement? {
     var steps: [Facts] = []
     var triedScrollToVisible = false
@@ -338,7 +392,7 @@ func controlStage() -> Int {
         return 0
     }
     let target = arguments[2] == "read" ? original : arguments[2] == "on"
-    // Persist the original value before any AXPress, including if the caller later times out.
+    // Persist the original value before any action, including if the caller later times out.
     saveJSON("state.json", ["original": original, "requested": target, "settingsOriginallyOpen": originallyOpen])
     diagnose("before", settings: settings, details: ["original": original, "requested": target])
     if original == target {
@@ -357,14 +411,26 @@ func controlStage() -> Int {
           (attribute(visibleControl, kAXValueAttribute) as? NSNumber)?.boolValue == original else {
         diagnose("failed", settings: settings, details: ["reason": "Stage Manager switch could not be safely revealed; see reveal.json"])
         emit(["status": "FAIL", "original": original, "changed": false,
-              "reason": "Stage Manager switch was not confirmed inside its scroll area and Settings window before AXPress"])
+              "reason": "Stage Manager switch was not confirmed inside its scroll area and Settings window before interaction"])
         return 1
     }
-    let pressed = AXUIElementPerformAction(visibleControl, kAXPressAction as CFString)
-    guard pressed == .success else {
-        diagnose("failed", settings: settings, details: ["switchPressError": pressed.rawValue])
+    let switchAction: Facts
+    let submitted: Bool
+    if CGPreflightPostEventAccess() {
+        // Choose one interaction. Never AXPress and then click a switch whose
+        // first request may still be in flight and toggle it back off.
+        switchAction = clickStageSwitch(settingsForReveal, original: original)
+        submitted = switchAction["posted"] as? Bool == true
+    } else {
+        let pressed = AXUIElementPerformAction(visibleControl, kAXPressAction as CFString)
+        switchAction = ["action": kAXPressAction, "axError": pressed.rawValue, "control": nodeFacts(visibleControl)]
+        submitted = pressed == .success
+    }
+    saveJSON("switch-action.json", switchAction)
+    guard submitted else {
+        diagnose("failed", settings: settings, details: ["switchAction": switchAction])
         emit(["status": "FAIL", "original": original, "changed": false,
-              "reason": "System Settings rejected AXPress", "axError": pressed.rawValue])
+              "reason": "The native Stage Manager switch interaction could not be submitted", "switchAction": switchAction])
         return 1
     }
     var end = Date().addingTimeInterval(8)
@@ -401,7 +467,7 @@ func controlStage() -> Int {
             }
             if lastReadback == target, modals.isEmpty {
                 var result: Facts = ["status": "OK", "original": original, "current": target, "changed": true,
-                                     "stageManagerModalObserved": observedModal]
+                                     "stageManagerModalObserved": observedModal, "switchAction": switchAction]
                 if let confirmation { result["confirmation"] = confirmation }
                 diagnose("confirmed", settings: settings, details: result)
                 emit(result)
@@ -412,7 +478,7 @@ func controlStage() -> Int {
     } while Date() < end
     var result: Facts = ["status": "FAIL", "original": original, "changeRequested": true, "requested": target,
                          "lastReadback": lastReadback.map { $0 as Any } ?? NSNull(),
-                         "stageManagerModalObserved": observedModal,
+                         "stageManagerModalObserved": observedModal, "switchAction": switchAction,
                          "reason": "System Settings did not confirm the requested Stage Manager state with its native control and no pending Stage Manager modal"]
     if let confirmation { result["confirmation"] = confirmation }
     diagnose("failed", settings: settings, details: result)
