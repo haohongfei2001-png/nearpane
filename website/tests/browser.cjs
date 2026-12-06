@@ -119,8 +119,6 @@ async function assertRelease(page, expected) {
       assert.match(heroCaption, /完整产品演示/);
       assert.match(heroCaption, /尚未公开/, 'The preserved Spaces/voice demo must not imply released capabilities');
       assert.equal(await page.$eval('.hero-media-bottom a', node => node.getAttribute('href')), '#spaces');
-      await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
-      report.screenshots.push(viewport.name + '-hero.png');
       await page.$eval('#music', el => el.scrollIntoView());
       await page.$eval('#music-scene', img => img.decode());
       await (await page.$('#music')).screenshot({ path: path.join(out, viewport.name + '-music.png') });
