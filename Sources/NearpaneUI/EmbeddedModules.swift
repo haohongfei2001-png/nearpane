@@ -186,12 +186,13 @@ public final class EmbeddedModules {
             requirements.append(.init(.screenCapture, title: "屏幕录制",
                 purpose: "使用窗口、区域和全屏截图；不会自动录制或上传。", modules: [BuiltinCatalog.screenshots]))
         }
-        let attachmentModules = enabled.intersection([BuiltinCatalog.screenshots, BuiltinCatalog.files])
-        if !attachmentModules.isEmpty {
+        // The independent file board currently uses native file dragging only.
+        // Browser Automation belongs to the screenshot click-to-attach path.
+        if enabled.contains(BuiltinCatalog.screenshots) {
             for (bundle, title) in [("com.google.Chrome", "Chrome"), ("com.microsoft.edgemac", "Microsoft Edge")]
             where !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty {
                 requirements.append(.init(.automation(bundle), title: title + " 自动化",
-                    purpose: "将你点击的截图或文件附加到浏览器草稿；不会发送消息。", modules: attachmentModules))
+                    purpose: "将你点击的截图附加到浏览器草稿；不会发送消息。", modules: [BuiltinCatalog.screenshots]))
             }
         }
         if enabled.contains(BuiltinCatalog.lyrics) {

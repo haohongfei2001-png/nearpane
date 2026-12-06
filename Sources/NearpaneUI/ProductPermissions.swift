@@ -205,8 +205,8 @@ public final class ProductPermissions {
     private func readSnapshot() async {
         guard let source else { return }
         let current = generation
-        // Deduplicate real grants (for example browser automation shared by
-        // screenshot and file boards), retaining every consumer's explanation.
+        // Deduplicate real grants required by more than one capability,
+        // retaining every consumer without introducing another consent.
         var next: [ProductPermissionRequirement] = []
         for item in source() + installationRequirements {
             if let index = next.firstIndex(where: { $0.id == item.id }) {

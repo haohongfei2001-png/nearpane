@@ -84,13 +84,13 @@ struct ProductPermissionsTests {
 
     @Test func sharedAutomationGrantHasOneRowAndBothConsumers() async {
         let first = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加", modules: [BuiltinCatalog.screenshots])
-        let second = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加", modules: [BuiltinCatalog.files])
+        let second = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加", modules: ["fixture.other-consumer"])
         let permissions = ProductPermissions(read: { _ in .granted }, request: { _ in }, open: { _ in })
         permissions.start { [first, second] }
         defer { permissions.stop() }
         await settled(permissions)
         #expect(permissions.requirements.count == 1)
-        #expect(permissions.requirements.first?.modules == [BuiltinCatalog.screenshots, BuiltinCatalog.files])
+        #expect(permissions.requirements.first?.modules == [BuiltinCatalog.screenshots, "fixture.other-consumer"])
     }
 
     @Test func revocationAndGrantAreLiveAndDoNotChangeModuleRequirements() async {
