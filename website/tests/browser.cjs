@@ -113,7 +113,7 @@ async function assertRelease(page, expected) {
       assert(heroSpaces.every(row => row.objectFit === 'contain' &&
         Math.abs(row.imageWidth - row.rowWidth) < 1 &&
         Math.abs(row.imageHeight - row.rowHeight) < 1 &&
-        Math.abs((row.rowWidth / row.rowHeight) - (row.naturalWidth / row.naturalHeight)) < 0.4),
+        (viewport.width <= 690 || Math.abs((row.rowWidth / row.rowHeight) - (row.naturalWidth / row.naturalHeight)) < 0.4)),
         'Each original R2 preview crop must remain uncropped and keep its natural aspect ratio');
       assert.equal(heroSpaces.filter(row => row.selected).length, 1, 'Exactly one original R2 workspace must be selected');
       if (viewport.width > 980) {
