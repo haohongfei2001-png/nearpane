@@ -1438,9 +1438,10 @@ import Testing
         }
     }
 
-    @Test(arguments: ["warm", "cold", "coldFallback"])
+    @Test(arguments: ["warm", "cold", "coldFallback", "coldDesktop", "coldUnknownFocus", "coldEmptyApplication"])
     func aSelectionContinuationKeepsTargetReceiptsSeparateFromItsFinalWholeWindowPair(_ opening: String) async throws {
-        let cold = opening != "warm", continuing = opening != "coldFallback"
+        let cold = opening != "warm"
+        let continuing = opening == "warm" || opening == "cold" || opening == "coldDesktop"
         let (profile, store, _, fixture, groups) = try setup(cold ? 3 : 2)
         defer { try? FileManager.default.removeItem(at: profile) }
         let controller = try await spacesController(profile, store, fixture)
@@ -1448,7 +1449,15 @@ import Testing
         let original = fixture.windows
         if !cold { try await activate(groups[0], controller, fixture) }
         let session = try #require(controller.session)
-        fixture.activeChannel = true; fixture.continuationEnabled = continuing
+        fixture.activeChannel = true; fixture.continuationEnabled = opening != "coldFallback"
+        if opening == "coldDesktop" || opening == "coldUnknownFocus" || opening == "coldEmptyApplication" {
+            fixture.focus = nil
+            if opening == "coldDesktop" { fixture.nativeFocusEndpoint = .finderDesktop(pid: 77, birth: 770) }
+            if opening == "coldEmptyApplication" { fixture.nativeFocusEndpoint = .noFocusedWindow(.init(pid: 77, birth: 770)) }
+            fixture.afterOrdinaryWrite = { command in
+                if command.action == .focus { fixture.nativeFocusEndpoint = .window(command.before.window) }
+            }
+        }
         session.armFinalMinimizationRead = { _, metadata in
             .init(current: { fixture.metadataActive.contains(metadata) }, begin: { nil }, end: {})
         }
@@ -1496,7 +1505,7 @@ import Testing
         #expect(Array(fixture.effects.dropFirst(startingWrites)).map(\.0) == (cold ? [3, 3] : [4, 3]))
         #expect(try readJournal(profile).pending == nil && store.activeGroup(in: fixture.scope) == groups[1].id)
         #expect(fixture.focus == groups[1].members[0].windowHint && fixture.continuationToken == nil)
-        fixture.beforeWrite = nil; fixture.beforeRead = nil; fixture.beforeHealth = nil
+        fixture.beforeWrite = nil; fixture.beforeRead = nil; fixture.beforeHealth = nil; fixture.afterOrdinaryWrite = nil
         try await controller.release()
         #expect(fixture.windows == original)
     }
@@ -3412,7 +3421,7 @@ import Testing
         try await controller.release()
     }
 
-    @Test(arguments: ["unscoped", "scoped", "continuation", "coldContinuation"], [false, true])
+    @Test(arguments: ["unscoped", "scoped", "continuation", "coldContinuation", "desktopColdContinuation"], [false, true])
     func aRequiredLayoutWriteKeepsTheFinalChecksAfterTheActualPlacement(_ route: String, _ inset: Bool) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)
         defer { try? FileManager.default.removeItem(at: profile) }
@@ -3425,10 +3434,13 @@ import Testing
         let target = groups[0].members[0].windowHint
         var actualFrame = fixture.displayArea
         if inset { actualFrame.height -= 1 }
-        if route == "continuation" || route == "coldContinuation" {
-            let cold = route == "coldContinuation"
+        if route == "continuation" || route == "coldContinuation" || route == "desktopColdContinuation" {
+            let cold = route != "continuation"
             fixture.activeChannel = true
             if !cold { try await activate(groups[1], controller, fixture) }
+            if route == "desktopColdContinuation" {
+                fixture.focus = nil; fixture.nativeFocusEndpoint = .finderDesktop(pid: 77, birth: 770)
+            }
             fixture.continuationEnabled = true
             let original = try #require(fixture.windows[target])
             let startingSequence = fixture.sequence, startingCommands = fixture.ordinaryCommands.count
@@ -3449,6 +3461,9 @@ import Testing
                 #expect(fixture.expectedFocuses[command.intent] == target && fixture.coordinatedReadbacks[command.intent] == true)
             }
             fixture.afterOrdinaryWrite = { command in
+                if command.action == .focus, route == "desktopColdContinuation" {
+                    fixture.nativeFocusEndpoint = .window(command.before.window)
+                }
                 if case .place = command.action { fixture.windows[target]?.frame = actualFrame }
             }
             fixture.beforeRead = {

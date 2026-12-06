@@ -845,9 +845,18 @@ package struct PreparedStageActivation {
     }
 
     func beginSelectionContinuation(_ baseline: StageWindowSample) -> StageSelectionContinuation? {
+        // A first click may start at the real Finder desktop. Keep that observed
+        // endpoint through the ordinary focus writer instead of focusing early
+        // or repeating every whole-group read. Unknown focus still falls back.
+        let observedFocus: Bool
+        if let focus = baseline.focus {
+            observedFocus = baseline.windows[focus]?.visibility == .visible
+        } else if case let .finderDesktop(pid, birth) = baseline.nativeFocusEndpoint {
+            observedFocus = pid > 0 && birth > 0
+        } else { observedFocus = false }
         guard selectionContinuation == nil, hasActiveSpacesChannel, !minimizationPending(), intentIsCurrent(),
               !Task.isCancelled, baseline.generation == owner.generation, baseline.foreignFocusScope == nil,
-              baseline.focus.map({ baseline.windows[$0]?.visibility == .visible }) == true,
+              observedFocus,
               preparedBackendHome?.scope == baseline.scope, preparedBackendHome?.nativeID == baseline.nativeID,
               baseline.windows.values.allSatisfy({ $0.visibility == .visible || $0.visibility == .stageSpace }) else { return nil }
         let value = StageSelectionContinuation(baseline: baseline, session: dispatchSession, owner: owner)

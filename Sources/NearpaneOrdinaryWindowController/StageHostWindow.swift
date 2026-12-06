@@ -792,9 +792,11 @@ private struct StagePreparedHostWindow: Sendable {
     @discardableResult
     package func perform(_ command: StageWindowCommand, scope: OrdinaryFocusScope, coordinatedReadback: Bool = false,
                          expectedFocus: NativeSpaceWindow? = nil,
+                         expectedFocusEndpoint: StageNativeFocusEndpoint? = nil,
                          current: @escaping @MainActor () -> Bool) async throws -> StageWindowPhysicalObservation {
         guard case .place(let target) = command.action else {
             guard let observed = try performFocus(command, scope: scope, expectedFocus: expectedFocus,
+                                                   expectedFocusEndpoint: expectedFocusEndpoint,
                                                    deferringVisibleFocus: false, current: current)
             else { throw StageSwitchError.incomplete }
             return observed
@@ -803,6 +805,7 @@ private struct StagePreparedHostWindow: Sendable {
         accessPhase = .writing
         defer { accessPhase = .idle }
         guard let prepared = try preparePrimitive(command, scope: scope, expectedFocus: expectedFocus,
+                                                   expectedFocusEndpoint: expectedFocusEndpoint,
                                                    deferringVisibleFocus: false, current: current)
         else { throw StageSwitchError.incomplete }
         let first = prepared.first
@@ -827,6 +830,7 @@ private struct StagePreparedHostWindow: Sendable {
                                     expectedFocus: NativeSpaceWindow, current: @escaping @MainActor () -> Bool) throws -> Bool {
         guard command.action == .focus else { throw StageSwitchError.ownership }
         return try performFocus(command, scope: scope, expectedFocus: expectedFocus,
+                                expectedFocusEndpoint: nil,
                                 deferringVisibleFocus: true, current: current) != nil
     }
 
@@ -844,7 +848,8 @@ private struct StagePreparedHostWindow: Sendable {
     }
 
     private func preparePrimitive(_ command: StageWindowCommand, scope: OrdinaryFocusScope,
-                                  expectedFocus: NativeSpaceWindow?, deferringVisibleFocus: Bool,
+                                  expectedFocus: NativeSpaceWindow?, expectedFocusEndpoint: StageNativeFocusEndpoint?,
+                                  deferringVisibleFocus: Bool,
                                   current: @MainActor () -> Bool) throws -> (first: StageWindowPhysicalObservation, fence: PrimitiveFence)? {
         guard Self.matches(command, id: id, lifetime: lifetime, home: home, owner: engine), scope.desktop == home,
               current() else { throw StageSwitchError.ownership }
@@ -861,19 +866,24 @@ private struct StagePreparedHostWindow: Sendable {
         if let expectedFocus {
             guard first.focus == expectedFocus else { throw StageSwitchError.interrupted }
         }
+        if let expectedFocusEndpoint {
+            guard first.nativeFocusEndpoint == expectedFocusEndpoint else { throw StageSwitchError.interrupted }
+        }
         guard first.onscreen, !first.minimized, first.id == id, first.membership == command.nativeID,
               first.frame == command.before.frame, spent.insert(command.intent).inserted else { throw StageSwitchError.ownership }
         return (first, fence)
     }
 
     private func performFocus(_ command: StageWindowCommand, scope: OrdinaryFocusScope,
-                              expectedFocus: NativeSpaceWindow?, deferringVisibleFocus: Bool,
+                              expectedFocus: NativeSpaceWindow?, expectedFocusEndpoint: StageNativeFocusEndpoint?,
+                              deferringVisibleFocus: Bool,
                               current: @escaping @MainActor () -> Bool) throws -> StageWindowPhysicalObservation? {
         guard command.action == .focus else { throw StageSwitchError.ownership }
         guard accessPhase == .idle else { throw StageSwitchError.interrupted }
         accessPhase = .writing
         defer { accessPhase = .idle }
         guard let prepared = try preparePrimitive(command, scope: scope, expectedFocus: expectedFocus,
+                                                   expectedFocusEndpoint: expectedFocusEndpoint,
                                                    deferringVisibleFocus: deferringVisibleFocus, current: current) else { return nil }
         let first = prepared.first
         var fence = prepared.fence

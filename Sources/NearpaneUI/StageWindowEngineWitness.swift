@@ -178,6 +178,7 @@ import NearpaneOrdinaryWindowRuntime
         let token: UUID, owner: StageEngineOwner, baseline: StageWindowSample, snapshot: DesktopSnapshot
         let bindings: [NativeSpaceWindow: Binding], leases: Set<NativeSpaceWindow>, input: [UInt32], inventory: NSArray
         var states: [NativeSpaceWindow: StageWindowState], focus: NativeSpaceWindow?, writeRevision: UInt64
+        var focusEndpoint: StageNativeFocusEndpoint?
         var pending: StageWindowCommand?, written = false
         init(token: UUID, owner: StageEngineOwner, baseline: StageWindowSample, snapshot: DesktopSnapshot,
              bindings: [NativeSpaceWindow: Binding], leases: Set<NativeSpaceWindow>, inventory: NSArray,
@@ -185,6 +186,7 @@ import NearpaneOrdinaryWindowRuntime
             self.token = token; self.owner = owner; self.baseline = baseline; self.snapshot = snapshot
             self.bindings = bindings; self.leases = leases; self.inventory = inventory
             self.writeRevision = writeRevision; states = baseline.windows; focus = baseline.focus
+            focusEndpoint = baseline.nativeFocusEndpoint
             input = NativeSelectionPermit.inputCounters()
         }
     }
@@ -212,6 +214,7 @@ import NearpaneOrdinaryWindowRuntime
               !hasPendingBoundArrival, owner.backend == .spaces, self.owner == .spaces, owner.generation == generation,
               let sample = lastSample, sample.sequence == baseline.sequence, sample.windows == baseline.windows,
               sample.focus == baseline.focus, sample.scope == baseline.scope, sample.generation == baseline.generation,
+              sample.nativeFocusEndpoint == baseline.nativeFocusEndpoint,
               sample.nativeID == baseline.nativeID, sample.workArea == baseline.workArea,
               sample.frontToBack == baseline.frontToBack, baseline.foreignFocusScope == nil,
               sequence == sample.sequence, lastStates == sample.windows,
@@ -309,7 +312,7 @@ import NearpaneOrdinaryWindowRuntime
               actual.id.pid == expected.window.pid,
               actual.id.launch == expected.window.birth, actual.id.number == expected.window.number,
               Self.continuationFrameMatches(actual.frame, expected: expected.frame, command: command, settling: settling),
-              actual.focus == focus, !actual.minimized,
+              actual.focus == focus, focus != nil || actual.nativeFocusEndpoint == value.focusEndpoint, !actual.minimized,
               actual.membership == (expected.hiddenSpaceID ?? command.nativeID),
               actual.onscreen == (expected.visibility == .visible),
               expected.visibility == .visible || expected.visibility == .stageSpace,
@@ -319,6 +322,7 @@ import NearpaneOrdinaryWindowRuntime
             value.states[expected.window] = .init(window: expected.window, lifetime: expected.lifetime, frame: actual.frame,
                 visibility: expected.visibility, hiddenSpaceID: expected.hiddenSpaceID)
             value.focus = actual.focus
+            value.focusEndpoint = actual.nativeFocusEndpoint
             value.pending = nil; value.written = false
         } else { value.pending = command }
         return actual
@@ -346,7 +350,7 @@ import NearpaneOrdinaryWindowRuntime
         }
         let (binding, focusScope) = try ordinaryReceiver(command, continuedState: command.before)
         let actual = try await binding.monitor.perform(command, scope: focusScope, coordinatedReadback: placing,
-            expectedFocus: expectedFocus, current: {
+            expectedFocus: expectedFocus, expectedFocusEndpoint: expectedFocus == nil ? value.focusEndpoint : nil, current: {
                 valid() && self.continuationIsCurrent(value, settling: false, readEnvironment: false)
             })
         var after = command.before
