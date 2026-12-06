@@ -121,15 +121,22 @@ struct PublicBoundaryPolicyTests {
             visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
         let secondary = ScreenGeometry(id: "secondary", frame: .init(x: 1440, y: 0, width: 1920, height: 1080),
             visibleFrame: .init(x: 1440, y: 30, width: 1920, height: 1020))
+        let tertiary = ScreenGeometry(id: "tertiary", frame: .init(x: 3360, y: 0, width: 1280, height: 1024),
+            visibleFrame: .init(x: 3360, y: 24, width: 1280, height: 976))
         var configuration = HostConfiguration()
         configuration.preferredDisplayID = "primary"
         var primarySettings = DisplaySettings(); primarySettings.edge = .right
         var secondarySettings = DisplaySettings(); secondarySettings.edge = .left; secondarySettings.placement = .docked
+        var tertiarySettings = DisplaySettings(); tertiarySettings.edge = .bottom; tertiarySettings.placement = .docked
         configuration.displays["primary"] = primarySettings
         configuration.displays["secondary"] = secondarySettings
+        configuration.displays["tertiary"] = tertiarySettings
 
-        let reservations = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary])
-        #expect(reservations.count == 2)
+        let reservations = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary, tertiary])
+        #expect(reservations.count == 3)
+        #expect(reservations.map(\.displayID) == ["primary", "secondary", "tertiary"])
+        let reordered = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, tertiary, secondary])
+        #expect(reordered == reservations)
         let primaryReservation = try #require(reservations.first(where: { $0.displayID == "primary" }))
         let secondaryReservation = try #require(reservations.first(where: { $0.displayID == "secondary" }))
         #expect(primaryReservation.ordinary.width < primaryReservation.usable.width)
@@ -149,8 +156,8 @@ struct PublicBoundaryPolicyTests {
         #expect(crossingCorrection.x >= secondaryReservation.ordinary.x)
 
         configuration.displays["secondary"]?.placement = .floating
-        let floating = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary])
-        #expect(floating.count == 1 && floating[0].displayID == "primary")
+        let floating = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary, tertiary])
+        #expect(floating.count == 2 && !floating.contains(where: { $0.displayID == "secondary" }))
         #expect(try PublicBoundaryPolicy.correction(secondary.visibleFrame, reservations: floating) == nil)
     }
 
