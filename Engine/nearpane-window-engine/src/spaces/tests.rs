@@ -3389,6 +3389,7 @@ fn original_handoff_requires_the_measured_external_receiver_before_clearing_mini
         (vec![4,3,3,3,1,1,1], [7;5], 1, 1, true),
         (vec![8,3,3,1,1,1], [7;5], 1, 1, true),
         (vec![3,3,8,1,1,1], [7;5], 1, 1, true),
+        (vec![3,3,8,8,1,1,1], [7;5], 1, 1, true),
         (vec![3,3,7,1,1,1], [7;5], 1, 1, true),
         (vec![7,3,3,1,1,1], [7;5], 1, 0, false),
         (vec![3,7,1,1,1], [7;5], 1, 0, false),
@@ -3433,7 +3434,7 @@ fn original_handoff_requires_the_measured_external_receiver_before_clearing_mini
 
 #[test]
 fn pending_owner_visibility_cannot_outlive_its_deadline_or_a_changed_identity() {
-    for (after_unhide, changed_identity) in [(false, false), (true, false), (false, true)] {
+    for (after_unhide, changed_identity) in [(false, false), (true, false), (false, true), (true, true)] {
         let (mut state, mut guard) = setup();
         assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
         guard.original_ticket = Some((22, 1));
@@ -3441,8 +3442,8 @@ fn pending_owner_visibility_cannot_outlive_its_deadline_or_a_changed_identity() 
         state.sys.owner_prepare_durable = true;
         state.sys.windows.get_mut(&1).unwrap().3 = true;
         let mut reads = if after_unhide { vec![3, 3] } else { vec![] };
-        // 8 is an unavailable AX visibility read after our own write. A later
-        // invalid original/receiver remains 0 and cannot extend that permission.
+        // 8 is an unavailable or changing AX visibility read after our own write.
+        // A later invalid original/receiver remains 0 and cannot extend it.
         reads.extend(if changed_identity { vec![8, 0] } else { vec![8; 20] });
         *state.sys.owner_return_reads.borrow_mut() = reads.into();
         let mut r = request(1, HIDE_MINIMIZED, 2);

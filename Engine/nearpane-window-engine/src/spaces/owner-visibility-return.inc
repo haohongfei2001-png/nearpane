@@ -234,7 +234,23 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=currentFront||
            originalOwnerProcess(currentFront,[receiver[1] unsignedLongLongValue])!=1)return 0;
     }
-    if(originalOwnerProcess(r->pid,r->birth)!=1||!ownerAXHiddenMatches(app,r->pid,hidden))return 0;
+    if(originalOwnerProcess(r->pid,r->birth)!=1)return 0;
+    AXError closingError=kAXErrorSuccess;
+    int closingHidden=ownerAXHiddenState(app,r->pid,&closingError);
+    if(closingHidden!=(hidden?1:0)){
+        // Our unhide may complete while this same original/receiver proof is
+        // being read. That unfinished observation grants no visibility or write;
+        // the existing transaction deadline must still yield a complete visible
+        // owner census before a window can move or clear its minimization.
+        BOOL pending=!preparing&&!releasing&&token->durable&&token->mayHaveDispatched&&
+            token->hideAttempted&&token->unhideAttempted&&!token->externalReturnObserved&&!token->otherReceiverObserved&&
+            ((hidden&&closingHidden==0)||(closingHidden<0&&closingError==kAXErrorCannotComplete));
+        if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+            "{\"event\":\"spacesOwnerVisibilityClosing\",\"ticket\":%llu,\"openingHidden\":%s,\"closingHidden\":%d,\"axError\":%d,\"afterUnhide\":%s,\"pending\":%s,\"uptime\":%.9f}\n",
+            (unsigned long long)token->ticket,hidden?"true":"false",closingHidden,closingError,
+            token->unhideAttempted?"true":"false",pending?"true":"false",NSProcessInfo.processInfo.systemUptime);
+        return pending?8:0;
+    }
     if(finderFrontmostGap)return 7; // Incomplete observation, never a visibility or focus confirmation.
     if(hidden&&!token->returnFocus)token->returnFocus=receiver;
     // A dispatched hide may still arrive. The original visible state cannot
