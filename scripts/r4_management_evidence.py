@@ -193,7 +193,7 @@ def run(args):
     rows=[json.loads(line) for line in (output/packet["reads"]).read_bytes().splitlines()]
     host=verify_reads(rows,nonce,subject["hostCDHash"])
     closing=installed()
-    born,_ = live_identity(host["hostPID"],Path(CANON))
+    born,_ = live_identity(host["hostPID"],app/"Contents/MacOS/NearpaneHost")
     require(closing==inventory and born==host["hostBirth"], "ordinary Host process or installation changed during observation")
     write(output/packet["closingSeal"],dict(nonce=nonce,hostCDHash=host["hostCDHash"],hostPID=host["hostPID"],
           hostBirth=host["hostBirth"],window=host["window"],bundleTreeSHA256=inventory_hash(closing),
