@@ -144,7 +144,18 @@ import Testing
         #expect(focused && order == ["read", "focus", "prepare-group"])
     }
 
-    @Test func changedScopeOrNewInputCannotStartEarlyFocusAndWritesNeverFallBack() async {
+    @Test func failedEarlyFocusLeavesFreshGroupPreparationAvailable() async throws {
+        var writes = 0, order = [String]()
+        let focused = try await DesktopWindowSelection.focusIfCurrentScopeConfirmed(current: { true },
+            inspect: { order.append("read"); return .confirmed }, focus: {
+                writes += 1; order.append("focus")
+                throw OrdinaryWindowFailure("focus acknowledgement unavailable")
+            })
+        order.append("prepare-group")
+        #expect(!focused && writes == 1 && order == ["read", "focus", "prepare-group"])
+    }
+
+    @Test func changedScopeOrNewInputCannotStartOrCompleteEarlyFocus() async {
         var writes = 0, current = true
         await #expect(throws: StageSwitchError.self) {
             _ = try await DesktopWindowSelection.focusIfCurrentScopeConfirmed(current: { true },
@@ -164,9 +175,13 @@ import Testing
                 inspect: { throw CancellationError() }, focus: { writes += 1 })
         }
         #expect(writes == 0)
-        await #expect(throws: OrdinaryWindowFailure.self) {
-            _ = try await DesktopWindowSelection.focusIfCurrentScopeConfirmed(current: { true },
-                inspect: { .confirmed }, focus: { writes += 1; throw OrdinaryWindowFailure("uncertain write") })
+        current = true
+        await #expect(throws: StageSwitchError.self) {
+            _ = try await DesktopWindowSelection.focusIfCurrentScopeConfirmed(current: { current },
+                inspect: { .confirmed }, focus: {
+                    writes += 1; current = false
+                    throw OrdinaryWindowFailure("focus interrupted")
+                })
         }
         #expect(writes == 1)
         current = true
@@ -175,5 +190,9 @@ import Testing
                 inspect: { .confirmed }, focus: { writes += 1; current = false })
         }
         #expect(writes == 2)
+        await #expect(throws: CancellationError.self) {
+            _ = try await DesktopWindowSelection.focusIfCurrentScopeConfirmed(current: { true },
+                inspect: { .confirmed }, focus: { throw CancellationError() })
+        }
     }
 }

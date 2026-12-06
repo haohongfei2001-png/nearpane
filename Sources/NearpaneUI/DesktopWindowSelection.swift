@@ -134,9 +134,10 @@ extension DesktopWindowTarget {
         return (target, scope)
     }
 
-    /// Missing read-only preparation leaves the normal R4 path available. A
-    /// positive contradiction or new intent stops; an attempted AX write is never
-    /// swallowed and replayed through the group path.
+    /// Early focus is optional. An unavailable read or failed ordinary focus
+    /// leaves the full R4 preparation available while the original intent is
+    /// current. That preparation binds a fresh directory and verifies final
+    /// focus; a positive contradiction or new intent still stops here.
     static func focusIfCurrentScopeConfirmed(current: () -> Bool,
                                              inspect: () async throws -> OrdinaryFocusScopeEvidence,
                                              focus: () async throws -> Void) async throws -> Bool {
@@ -154,7 +155,8 @@ extension DesktopWindowTarget {
         case .changed: throw StageSwitchError.interrupted
         case .confirmed: break
         }
-        try await focus()
+        do { try await focus() }
+        catch is OrdinaryWindowFailure { try requireCurrent(); return false }
         try requireCurrent()
         return true
     }
