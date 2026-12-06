@@ -362,6 +362,10 @@ struct TrayWarehouseTests {
         try native.wheel(-2, momentum: 1)
         native.sample(native.latestOffset)
         #expect(tray.browsingWarehouse)
+        try native.wheel(-1, momentum: 2)
+        native.sample(native.latestOffset)
+        serviceNativeScroll(for: 0.3) // A quiet gap during inertia is not the end phase.
+        #expect(tray.browsingWarehouse)
         try native.wheel(0, momentum: 3)
         #expect(serviceNativeScroll(until: {
             !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil

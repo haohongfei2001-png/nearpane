@@ -171,8 +171,16 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         }
         func didHandleWheel(_ event: NSEvent, in scroll: CaptureAwareScrollView) {
             userScrolled(in: scroll)
-            let phase = event.momentumPhase.isEmpty ? event.phase : event.momentumPhase
-            if phase.isEmpty || !phase.intersection([.ended, .cancelled]).isEmpty || !event.momentumPhase.isEmpty {
+            let completed: NSEvent.Phase = [.ended, .cancelled]
+            if !event.momentumPhase.isEmpty {
+                // Momentum .began/.changed is still native scrolling. Do not let
+                // a quiet gap between inertial events fold the history early.
+                if !event.momentumPhase.intersection(completed).isEmpty { scheduleSettle() }
+            } else if !event.phase.isEmpty {
+                if !event.phase.intersection(completed).isEmpty { scheduleSettle() }
+            } else {
+                // Ordinary mouse-wheel events have no phase; settle their burst
+                // only after the native wheel stream becomes quiet.
                 scheduleSettle()
             }
         }
