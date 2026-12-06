@@ -108,8 +108,8 @@ async function assertRelease(page, expected) {
         'assets/spaces/space-build.webp'
       ]);
       assert(heroSpaces.every(row => row.loaded), 'Every R2 workspace preview asset must load successfully');
-      assert(heroSpaces.every(row => row.objectFit === 'cover' && Math.abs(row.imageWidth - row.rowWidth) < 1 && Math.abs(row.imageHeight - row.rowHeight) < 1),
-        'Each original R2 preview crop must fill its row; no nested padding or contain-shrinking');
+      assert(heroSpaces.every(row => row.objectFit === 'cover' && row.rowHeight >= 78 && Math.abs(row.imageWidth - row.rowWidth) < 1 && Math.abs(row.imageHeight - row.rowHeight) < 1),
+        'Each original R2 preview crop must fill an adequately tall row; no nested padding or contain-shrinking');
       assert.equal(heroSpaces.filter(row => row.selected).length, 1, 'Exactly one original R2 workspace must be selected');
       const brand = await page.evaluate(() => {
         const headerLogo = document.querySelector('.header .wordmark img');
