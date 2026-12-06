@@ -168,6 +168,12 @@ def main():
             receipt = session / "browser-fullscreen/receipt.json"
             if receipt.is_file() and not (output / "receipt.json").exists():
                 shutil.copyfile(receipt, output / "receipt.json")
+            failure_image = session / "browser-fullscreen/failure-desktop.png"
+            if failure_image.is_file():
+                try:
+                    shutil.copyfile(failure_image, output / failure_image.name)
+                except OSError as error:
+                    runner["failureScreenshotCopyError"] = str(error)
         runner.update(status=status, reason=reason, exitCode=result)
         if not (output / "receipt.json").exists():
             write_json(output / "receipt.json", {"schema": 1, "status": status, "reason": reason, "checks": []})

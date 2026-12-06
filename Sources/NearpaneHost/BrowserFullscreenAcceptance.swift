@@ -54,7 +54,7 @@ import NearpaneUI
             "profile": "Executable-bound disposable Host profile and separate temporary browser profile",
             "classificationInjected": false, "browserContent": "Nonce-titled local page without external resources",
             "systemScope": "One real connected display; no fabricated hotplug, gesture, paired Split View or browser upload claim",
-            "captureScope": "Geometry and live input only; no screenshot or screen-recording permission required",
+            "captureScope": "Geometry and live input; optional failure-only WindowServer image when existing capture access is available",
             "fullscreenInput": "One AXPress on the observed current native View menu command per transition; no AXFullScreen setter or fallback toggle"]
         func save(_ status: String, reason: String? = nil) {
             receipt["status"] = status; receipt["checks"] = checks; receipt["states"] = states
@@ -326,7 +326,20 @@ import NearpaneUI
             receipt["normalNativeExitObserved"] = true
             save("PASS")
         } catch {
-            save("FAIL", reason: error.localizedDescription)
+            let reason = error.localizedDescription
+            save("FAIL", reason: reason)
+            if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true", CGPreflightScreenCaptureAccess() {
+                do {
+                    receipt["failureScreenshot"] = try SidebarDesktopAcceptance.captureDisplay(displayNumber.uint32Value,
+                        name: "failure-desktop", to: output)
+                } catch let captureError {
+                    receipt["failureScreenshot"] = ["status": "UNAVAILABLE", "reason": captureError.localizedDescription]
+                }
+            } else {
+                receipt["failureScreenshot"] = ["status": "UNAVAILABLE",
+                    "reason": "A disposable CI desktop and existing screen-capture access are required; no permission was requested"]
+            }
+            save("FAIL", reason: reason)
             throw error
         }
     }

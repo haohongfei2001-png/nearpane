@@ -15,41 +15,27 @@ extension DesktopSnapshot {
               let display = displays.first(where: { $0.id == displayID }) else { return .unknown }
 
         let visible = windows.filter { $0.metadata?.globalFrame.geometry.intersection(display.frame.geometry) != nil }
-        let fullscreen = visible.filter { $0.metadata?.fullScreen == true }
+        let fullscreen = visible.filter { item in
+            guard item.displayID == displayID, let info = item.metadata, info.fullScreen == true,
+                  info.onActiveDesktop != false, fullscreenSampleIdentity(item) != nil else { return false }
+            return display.frame.geometry.intersection(info.globalFrame.geometry) == info.globalFrame.geometry
+        }
         if let candidate = fullscreen.min(by: { ($0.metadata?.number ?? 0) < ($1.metadata?.number ?? 0) }) {
             // A real AX fullscreen flag, window identity and the visible frame
             // establish this display's presentation. A failed AX read for an
             // unrelated application or a browser toolbar is not a reason to
             // withdraw the user's tools. This result grants no window writes.
-            guard let usable = display.usable else { return .unknown }
-            let workArea = SurfaceRect(x: display.frame.x + usable.x, y: display.frame.y + usable.y,
-                                       width: usable.width, height: usable.height).geometry
-            guard (1...2).contains(fullscreen.count), let window = fullscreenSampleIdentity(candidate),
-                  fullscreen.allSatisfy({ item in
-                      guard item.displayID == displayID, let info = item.metadata,
-                            fullscreenSampleIdentity(item) != nil else { return false }
-                      return display.frame.geometry.intersection(info.globalFrame.geometry) == info.globalFrame.geometry
-                  }) else { return .unknown }
-            let frames = fullscreen.compactMap { $0.metadata?.globalFrame.geometry.intersection(workArea) }
-                .sorted { $0.x < $1.x }
-            let coversDisplay: Bool
-            if frames.count == 1 {
-                coversDisplay = fullscreen.count == 1 && frames[0].componentError(from: workArea) <= 2
-            } else if frames.count == 2 {
-                // Completed native Split View has two independently identified
-                // AXFullScreen windows, each full-height, with only the system
-                // divider between them. A single half and its picker cannot
-                // qualify. Keep a stable member as the presentation anchor so
-                // focusing the other half does not collapse the user's tools.
-                let left = frames[0], right = frames[1], gap = right.x - left.maxX
-                coversDisplay = abs(left.x - workArea.x) <= 2 && abs(right.maxX - workArea.maxX) <= 2 &&
-                    gap >= 0 && gap <= 24 && frames.allSatisfy {
-                        abs($0.y - workArea.y) <= 2 && abs($0.maxY - workArea.maxY) <= 2
-                    }
-            } else { coversDisplay = false }
+            let workArea = display.usable.map {
+                SurfaceRect(x: display.frame.x + $0.x, y: display.frame.y + $0.y,
+                            width: $0.width, height: $0.height).geometry
+            } ?? display.frame.geometry
+            guard let window = fullscreenSampleIdentity(candidate) else { return .unknown }
+            // AXFullScreen describes the system mode independently for each
+            // window. Native content may leave room for other system surfaces;
+            // its size, count and arrangement do not grant presentation. The
+            // lowest window number keeps the anchor stable between split panes.
             let front = fullscreen.compactMap { $0.metadata?.frontToBack }.min() ?? Int.max
-            guard coversDisplay,
-                  !visible.contains(where: { other in
+            guard !visible.contains(where: { other in
                       guard let info = other.metadata, info.frontToBack < front,
                             info.fullScreen == false, fullscreenSampleIdentity(other) != nil,
                             let covered = info.globalFrame.geometry.intersection(workArea) else { return false }

@@ -430,6 +430,22 @@ import SaytileKit
         return result
     }
 
+    /// Optional failure diagnostics for another isolated native acceptance path.
+    /// This uses WindowServer pixels, without requiring a surviving Host panel.
+    static func captureDisplay(_ display: CGDirectDisplayID, name: String, to output: URL) throws -> [String: Any] {
+        let bounds = CGDisplayBounds(display).integral
+        guard display != kCGNullDirectDisplay, !bounds.isEmpty, !bounds.isInfinite else {
+            throw Failure("The diagnostic display is unavailable.")
+        }
+        let url = output.appendingPathComponent(name + ".png")
+        let region = "\(Int(bounds.minX)),\(Int(bounds.minY)),\(Int(bounds.width)),\(Int(bounds.height))"
+        try capture(arguments: ["-x", "-R" + region, url.path], target: url)
+        var receipt = try imageReceipt(url)
+        receipt["method"] = "WindowServer screenshot of the actual display"
+        receipt["displayID"] = display; receipt["bounds"] = NSStringFromRect(bounds)
+        return receipt
+    }
+
     private static func capture(arguments: [String], target: URL) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
