@@ -928,9 +928,12 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     private func initialSelectionDirectoryIsCurrent(_ value: DesktopSnapshot,
         after boundary: NativeSidebarNavigation.R4InitialReadBoundary) -> Bool {
         let now = directoryBoundaryClock?() ?? ProcessInfo.processInfo.systemUptime
+        // This offer precedes the job's first write. Projection/AX work does not
+        // create an earlier expiry than the directory's own freshness contract;
+        // the same input and the subsequent Witness still authorize every write.
         guard navigation.isCurrentInitialR4ReadBoundary(boundary), let native = value.native,
               value.sampledFrom > boundary.afterDate, native.beganUptime > boundary.afterUptime,
-              now >= native.endedUptime, now - native.endedUptime <= 0.1 else { return false }
+              value.nativeIsFresh(now: .now, uptime: now) else { return false }
         return true
     }
 

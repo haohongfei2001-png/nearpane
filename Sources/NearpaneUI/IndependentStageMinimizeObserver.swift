@@ -81,12 +81,11 @@ struct IndependentStageMinimizeOrder {
         let observer: AXObserver
         let keys: Set<DesktopWindowKey>
         let elements: [DesktopWindowKey: AXUIElement]
-        let initial: [DesktopWindowKey: Reading]
         let existingNumbers: Set<UInt32>?
         var createdNumbers = Set<UInt32>()
         init(observer: AXObserver, keys: Set<DesktopWindowKey>, elements: [DesktopWindowKey: AXUIElement],
-             initial: [DesktopWindowKey: Reading], existingNumbers: Set<UInt32>?) {
-            self.observer = observer; self.keys = keys; self.elements = elements; self.initial = initial
+             existingNumbers: Set<UInt32>?) {
+            self.observer = observer; self.keys = keys; self.elements = elements
             self.existingNumbers = existingNumbers
         }
     }
@@ -121,7 +120,7 @@ struct IndependentStageMinimizeOrder {
             guard preparing[pid] == nil else { continue }
             let token = UUID(); preparing[pid] = token
             queue.async { @Sendable [weak self] in
-                let prepared = Self.prepare(pid, keys: keys)
+                let (prepared, failure) = Self.prepare(pid, keys: keys)
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
                     defer { self.preparationChanged() }
@@ -134,12 +133,10 @@ struct IndependentStageMinimizeOrder {
                     let desiredMatches = self.desired[pid] == keys
                     Self.trace("minimize-registration-prepared", ["pid": pid, "preparation": token.uuidString,
                         "desiredMatches": desiredMatches, "prepared": prepared != nil,
+                        "reason": failure.map { $0 as Any } ?? NSNull(),
                         "targets": Self.keysFacts(Array(keys))])
                     guard desiredMatches, let prepared else { return }
                     self.registrations[pid] = prepared
-                    for (key, state) in prepared.initial {
-                        _ = self.observe(key, event: .snapshot, state: state, source: "registration")
-                    }
                     let destination = Destination(); destination.value = self
                     Self.destinations[ObjectIdentifier(prepared.observer)] = destination
                     CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(prepared.observer), .commonModes)
@@ -423,11 +420,19 @@ struct IndependentStageMinimizeOrder {
         return Reading(minimized: minimized, onscreen: onscreen)
     }
 
-    private nonisolated static func prepare(_ pid: pid_t, keys: Set<DesktopWindowKey>) -> Registration? {
-        guard let birth = keys.first?.birth, let image = try? OrdinaryProcessImage.read(pid), image.launch == birth else { return nil }
+    private nonisolated static func prepare(_ pid: pid_t, keys: Set<DesktopWindowKey>) -> (Registration?, String?) {
+        guard let birth = keys.first?.birth else { return (nil, "empty-targets") }
+        let image: OrdinaryProcessImage
+        do { image = try OrdinaryProcessImage.read(pid) }
+        catch { return (nil, "owner-opening: \(error)") }
+        guard image.launch == birth else { return (nil, "owner-birth: expected=\(birth), observed=\(image.launch)") }
         let app = AXUIElementCreateApplication(pid)
-        guard AXUIElementSetMessagingTimeout(app, 0.08) == .success else { return nil }
-        guard let windows = AXWindowList.read(app, limit: 256).windows else { return nil }
+        let appTimeout = AXUIElementSetMessagingTimeout(app, 0.08)
+        guard appTimeout == .success else { return (nil, "app-timeout: status=\(appTimeout.rawValue)") }
+        let list = AXWindowList.read(app, limit: 256)
+        guard let windows = list.windows else {
+            return (nil, "ax-windows: status=\(String(describing: list.arrayStatus?.rawValue)), count=\(String(describing: list.actualCount))")
+        }
         // Preserve the pre-subscription inventory once. A later catalogue row,
         // repeated AX event or an old surface becoming accessible is not creation.
         var numbers = [UInt32](repeating: 0, count: 4096)
@@ -449,27 +454,44 @@ struct IndependentStageMinimizeOrder {
             }
         }
         var observer: AXObserver?
-        guard AXObserverCreate(pid, callback, &observer) == .success, let observer else { return nil }
-        var elements = [DesktopWindowKey: AXUIElement](), states = [DesktopWindowKey: Reading]()
-        var duplicates = Set<DesktopWindowKey>()
+        let created = AXObserverCreate(pid, callback, &observer)
+        guard created == .success, let observer else { return (nil, "observer-create: status=\(created.rawValue)") }
+        var elements = [DesktopWindowKey: AXUIElement]()
         for element in windows {
             let key = DesktopWindowKey(pid: pid, birth: birth, number: number(element))
-            guard keys.contains(key), !duplicates.contains(key) else { continue }
-            if elements[key] != nil { elements.removeValue(forKey: key); states.removeValue(forKey: key); duplicates.insert(key); continue }
-            guard let state = read(key, element: element) else { continue }
-            guard AXObserverAddNotification(observer, element, kAXWindowMiniaturizedNotification as CFString, nil) == .success else { continue }
+            guard keys.contains(key) else { continue }
+            guard elements[key] == nil else { return (nil, "duplicate-original: window=\(key.number)") }
+            let timeout = AXUIElementSetMessagingTimeout(element, 0.06)
+            guard timeout == .success else { return (nil, "window-timeout: window=\(key.number), status=\(timeout.rawValue)") }
+            var observedPID: pid_t = 0
+            let ownerStatus = AXUIElementGetPid(element, &observedPID)
+            guard ownerStatus == .success, observedPID == pid else {
+                return (nil, "window-owner: window=\(key.number), status=\(ownerStatus.rawValue), observedPID=\(observedPID)")
+            }
+            // Subscription retains the exact receiver; it does not grant a
+            // window write. The following Witness supplies the visible baseline,
+            // and a real notice still needs its own fresh AX/CG minimization read.
+            let subscribed = AXObserverAddNotification(observer, element, kAXWindowMiniaturizedNotification as CFString, nil)
+            guard subscribed == .success else {
+                return (nil, "mini-subscribe: window=\(key.number), status=\(subscribed.rawValue)")
+            }
             for notification in [kAXWindowDeminiaturizedNotification, kAXUIElementDestroyedNotification,
                                  kAXWindowMovedNotification, kAXWindowResizedNotification] {
                 _ = AXObserverAddNotification(observer, element, notification as CFString, nil)
             }
-            elements[key] = element; states[key] = state
+            elements[key] = element
         }
         for notification in [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification,
                              kAXMenuOpenedNotification, kAXMenuClosedNotification, kAXMenuItemSelectedNotification] {
             _ = AXObserverAddNotification(observer, app, notification as CFString, nil)
         }
-        guard Set(elements.keys) == keys, (try? OrdinaryProcessImage.read(pid)) == image else { return nil }
-        return Registration(observer: observer, keys: keys, elements: elements, initial: states, existingNumbers: existingNumbers)
+        guard Set(elements.keys) == keys else {
+            return (nil, "missing-originals: windows=\(keys.subtracting(elements.keys).map(\.number).sorted()), count=\(windows.count)")
+        }
+        do {
+            guard try OrdinaryProcessImage.read(pid) == image else { return (nil, "owner-closing-image-changed") }
+        } catch { return (nil, "owner-closing: \(error)") }
+        return (Registration(observer: observer, keys: keys, elements: elements, existingNumbers: existingNumbers), nil)
     }
 
     private func refresh(_ registration: Registration, pid: pid_t) {

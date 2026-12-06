@@ -251,7 +251,7 @@ import Testing
             #expect(race.navigation.completeInitialObservation(for: job, in: boundary.stamp.epoch))
         case "superseded": _ = try race.submit()
         case "age":
-            race.feed.directoryBoundaryClock = { finished + 0.101 }
+            race.feed.directoryBoundaryClock = { finished + 12.001 }
         case "producer":
             let next = race.action(within: metadata)
             let newer = try await race.nextRequest(after: sample.revision)

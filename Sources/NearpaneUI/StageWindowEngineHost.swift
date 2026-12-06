@@ -1577,27 +1577,60 @@ import NearpaneOrdinaryWindowRuntime
     /// Two new directory publications already read the retained original AX
     /// receivers through observeReturnedLifetimes. Reuse those physical samples;
     /// a stopped worker or an empty ledger cannot substitute for either read.
-    static func readReturnedSelection(_ selected: OwnedMemberSelection, current: @MainActor () -> Bool,
-        read: @MainActor () async -> DesktopSnapshot?,
+    static func readReturnedSelection(_ selected: OwnedMemberSelection,
+        afterSelection boundary: NativeSidebarNavigation.R4InitialReadBoundary? = nil,
+        current: @MainActor () -> Bool,
+        read: @MainActor (NativeSidebarNavigation.R4InitialReadBoundary?) async -> DesktopSnapshot?,
         sample: @MainActor (DesktopSnapshot) -> StageWindowSample?) async throws -> DesktopSnapshot {
-        var previous: (snapshot: DesktopSnapshot, sample: StageWindowSample, states: [NativeSpaceWindow: StageWindowState])?
-        for _ in 0..<2 {
-            guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
-            let began = Date(), uptime = ProcessInfo.processInfo.systemUptime
-            guard let fresh = await read(), !Task.isCancelled, current(), fresh.sampledFrom > began,
+        typealias ReturnedRead = (snapshot: DesktopSnapshot, sample: StageWindowSample, states: [NativeSpaceWindow: StageWindowState])
+        @MainActor func observed(_ fresh: DesktopSnapshot?, after date: Date, uptime: TimeInterval) -> ReturnedRead? {
+            guard let fresh, fresh.sampledFrom > date,
                   fresh.native.map({ $0.beganUptime > uptime }) == true,
                   let catalog = StageWindowEngineWitness.homeCatalog(fresh, display: selected.identity.scope.display.uuidString,
                       space: selected.identity.scope.nativeSpace, session: selected.identity.session, topology: selected.identity.topology),
                   UInt64(catalog.current.id) == selected.identity.home,
-                  let measured = sample(fresh), let states = selected.returnedStates(in: measured)
-            else { throw StageSwitchError.interrupted }
-            if let previous {
-                guard fresh.revision > previous.snapshot.revision, measured.sequence > previous.sample.sequence,
-                      measured.workArea == previous.sample.workArea, states == previous.states
-                else { throw StageSwitchError.interrupted }
-                return fresh
+                  let measured = sample(fresh), let states = selected.returnedStates(in: measured) else { return nil }
+            return (fresh, measured, states)
+        }
+        func directoryIncludesReturnedOriginals(_ read: ReturnedRead) -> Bool {
+            read.sample.windows.keys.allSatisfy { original in
+                let key = DesktopWindowKey(pid: original.pid, birth: original.birth, number: original.number)
+                let rows = read.snapshot.windows.filter { DesktopWindowKey($0) == key }
+                return rows.count == 1 && rows[0].displayID == selected.identity.scope.display.uuidString &&
+                    rows[0].membership == .known(recordIDs: [String(selected.identity.home)]) &&
+                    rows[0].metadata?.isOnscreen != false && rows[0].metadata?.minimized != true
             }
-            previous = (fresh, measured, states)
+        }
+        var previous: ReturnedRead?
+        for _ in 0..<2 {
+            guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+            let began = Date(), uptime = ProcessInfo.processInfo.systemUptime
+            let initial = previous == nil ? boundary : nil
+            let fresh = await read(initial)
+            guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+            var reading = observed(fresh, after: initial?.afterDate ?? began, uptime: initial?.afterUptime ?? uptime)
+            let joined = initial != nil && fresh.map {
+                $0.sampledFrom <= began || ($0.native?.beganUptime ?? 0) <= uptime
+            } == true
+            // A click may arrive while the old owner is still returning. A
+            // borrowed directory must itself put the now-proven originals at
+            // home without contrary visibility; later AX reads cannot repair
+            // its older Space membership or a still-hidden return transition.
+            // Rejecting only this offer takes the existing fresh path once.
+            if joined && (reading.map(directoryIncludesReturnedOriginals) != true) {
+                let freshDate = Date(), freshUptime = ProcessInfo.processInfo.systemUptime
+                let replacement = await read(nil)
+                guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+                reading = observed(replacement, after: freshDate, uptime: freshUptime)
+            }
+            guard let reading else { throw StageSwitchError.interrupted }
+            if let previous {
+                guard reading.snapshot.revision > previous.snapshot.revision, reading.sample.sequence > previous.sample.sequence,
+                      reading.sample.workArea == previous.sample.workArea, reading.states == previous.states
+                else { throw StageSwitchError.interrupted }
+                return reading.snapshot
+            }
+            previous = reading
         }
         throw StageSwitchError.incomplete
     }
@@ -1647,8 +1680,10 @@ import NearpaneOrdinaryWindowRuntime
                 witness == nil && !blocksWindowDispatch && !recoveryRequested && !wallpaperPaused &&
                 returnedWitnesses[scope] === returning && originalGroup() != nil
         }
-        let fresh = try await Self.readReturnedSelection(selected, current: returnIsCurrent,
-            read: { await feed.readAfterAction() }, sample: { returning.returnedSelectionSample(selected.identity, in: $0) })
+        let fresh = try await Self.readReturnedSelection(selected,
+            afterSelection: navigation.initialR4ReadBoundary(for: selectionToken), current: returnIsCurrent,
+            read: { await feed.readAfterAction(afterSelection: $0) },
+            sample: { returning.returnedSelectionSample(selected.identity, in: $0) })
         let key = DesktopWindowKey(pid: selected.identity.window.pid, birth: selected.identity.window.birth,
                                    number: selected.identity.window.number)
         guard returnIsCurrent(), let group = originalGroup(), returning.returnedMembersAreBound(in: feed),
@@ -2634,6 +2669,7 @@ import NearpaneOrdinaryWindowRuntime
         // visible sample. This is not permission to retire or write a window.
         guard let baseline = witness.visibleMinimizationBaseline(window: window, lifetime: lifetime,
             owner: session.owner, requiresIdle: false) else { return false }
+        minimizeObserver.rememberVisibleOriginal(key)
         let input = NativeSelectionPermit.inputCounters()
         let deadline = ProcessInfo.processInfo.systemUptime + 0.25
         let sibling: NativeSpaceWindow?

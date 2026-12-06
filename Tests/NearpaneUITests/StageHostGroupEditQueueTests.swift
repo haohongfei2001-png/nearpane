@@ -75,7 +75,7 @@ import Testing
         let selected = try returnedSelection(fixture, before: before, original: original)
         var current = true, reads = 0, samples = 0, completed = false
         do {
-            _ = try await StageWindowEngineHost.readReturnedSelection(selected, current: { current }, read: {
+            _ = try await StageWindowEngineHost.readReturnedSelection(selected, current: { current }, read: { _ in
                 reads += 1
                 // This fixture represents a new asynchronous native directory,
                 // not a same-clock snapshot reused across the freshness boundary.
@@ -105,6 +105,69 @@ import Testing
         if change == "missingPhysical" || change == "home" { #expect(reads == 1 && samples == 1) }
     }
 
+    @Test(arguments: ["home", "returnStillMoving", "ownerStillHidden", "stillMinimized", "missingPhysical", "newInput"])
+    func aPostInputReturnDirectoryCanSupplyOnlyTheFirstIndependentSample(_ change: String) async throws {
+        let fixture = StageHostGroupProjectionTests(), original = EditQueueLatch()
+        let before = fixture.snapshot([displaySelectionWindow(fixture)], accessibility: .available)
+        let selected = try returnedSelection(fixture, before: before, original: original)
+        let row: WindowObservation
+        switch change {
+        case "returnStillMoving": row = fixture.window(8, member: "88")
+        case "ownerStillHidden": row = displaySelectionWindow(fixture, change: "offscreen")
+        case "stillMinimized": row = displaySelectionWindow(fixture, change: "minimized")
+        default: row = displaySelectionWindow(fixture)
+        }
+        var borrowed = fixture.snapshot([row], request: .init(session: before.sessionID,
+                revision: before.revision + 1, parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false),
+            accessibility: .available)
+        if change == "returnStillMoving" {
+            let scope = try #require(borrowed.scopes.first)
+            borrowed.scopes = [.init(id: scope.id, displayID: scope.displayID, records: scope.records +
+                [.init(id: "88", isCurrent: false, ordinaryUUID: UUID())])]
+        }
+        #expect(borrowed.isStructurallyValid)
+        let input = NativeSidebarNavigation.R4InitialReadBoundary(stamp: .init(job: UUID(), epoch: UUID()),
+            date: borrowed.sampledFrom.addingTimeInterval(-0.1),
+            uptime: try #require(borrowed.native).beganUptime - 0.1, input: [])
+        var current = true, reads = 0, samples = 0, completed = false
+        do {
+            let final = try await StageWindowEngineHost.readReturnedSelection(selected, afterSelection: input,
+                current: { current }, read: { boundary in
+                    reads += 1
+                    if reads == 1 {
+                        #expect(boundary == input)
+                        if change == "newInput" { current = false }
+                        return borrowed
+                    }
+                    // Neither a rejected offer nor the second physical sample
+                    // can reuse the original input's earlier native directory.
+                    #expect(boundary == nil)
+                    await Task.yield()
+                    return fixture.snapshot([displaySelectionWindow(fixture)], request: .init(session: before.sessionID,
+                        revision: before.revision + UInt64(reads), parentPID: 1, fixtureWindows: nil,
+                        anchors: [], experimentalSpaces: false), accessibility: .available)
+                }, sample: { _ in
+                    samples += 1
+                    if change == "missingPhysical", samples == 1 { return nil }
+                    // Even a later positive AX return cannot replace an older
+                    // directory's contrary Space or visible/minimized evidence.
+                    let state = StageWindowState(window: selected.identity.window, lifetime: selected.identity.lifetime,
+                        frame: fixture.rect, visibility: .visible)
+                    return .init(scope: selected.identity.scope, generation: selected.owner.generation,
+                        sequence: UInt64(samples), workArea: .init(width: 900, height: 700),
+                        windows: [state.window: state], focus: nil, nativeID: 4)
+                })
+            #expect(final.revision == before.revision + UInt64(reads))
+            completed = true
+        } catch { #expect(error as? StageSwitchError == .interrupted) }
+        #expect(completed == (change != "newInput"))
+        if change == "home" { #expect(reads == 2 && samples == 2) }
+        if ["returnStillMoving", "ownerStillHidden", "stillMinimized", "missingPhysical"].contains(change) {
+            #expect(reads == 3 && samples == 3)
+        }
+        if change == "newInput" { #expect(reads == 1 && samples == 0) }
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
     func theLatestQueuedChoiceWaitsForActualReturnAndNeverUsesAWorkerExitAlone(workerOnly: Bool) async throws {
         let fixture = StageHostGroupProjectionTests(), hold = EditQueueLatch(), signal = EditQueueSignal()
@@ -125,7 +188,7 @@ import Testing
         navigation.submit(stage: true) { _ in discardedRan = true }
         navigation.submit(stage: true, outcome: { _ in finished = true; signal.changed() }) { token in
             guard returned else { throw StageSwitchError.recoveryRequired }
-            _ = try await StageWindowEngineHost.readReturnedSelection(selected, current: { navigation.isCurrent(token) }, read: {
+            _ = try await StageWindowEngineHost.readReturnedSelection(selected, current: { navigation.isCurrent(token) }, read: { _ in
                 reads += 1
                 try? await Task.sleep(for: .milliseconds(1))
                 return fixture.snapshot([displaySelectionWindow(fixture)], request: .init(session: before.sessionID,

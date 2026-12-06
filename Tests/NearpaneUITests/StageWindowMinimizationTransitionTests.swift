@@ -71,6 +71,38 @@ import Testing
         #expect(!allows(sample(visible, focus: visible.window, work: .init(width: 0, height: 679))))
     }
 
+    @Test(arguments: ["minimized", "unreadable", "onscreen", "restored", "noWitness", "replacedLifetime", "replacedProcess"])
+    func aFirstOriginalNoticeUsesTheCompletedWitnessWithoutARegistrationSnapshot(_ change: String) {
+        let visible = StageWindowState(window: .init(pid: 42, birth: 17, number: 100), lifetime: UUID(),
+            frame: .init(x: 120, y: 386, width: 250, height: 202), visibility: .visible)
+        let window = NativeSpaceWindow(pid: visible.window.pid,
+            birth: change == "replacedProcess" ? 18 : visible.window.birth, number: visible.window.number)
+        let key = DesktopWindowKey(pid: window.pid, birth: window.birth, number: window.number)
+        let intent = StageWindowMinimization(event: UUID(), window: window,
+            lifetime: change == "replacedLifetime" ? UUID() : visible.lifetime)
+        let sample = StageWindowSample(scope: .init(display: UUID(), nativeSpace: UUID()), generation: UUID(),
+            sequence: 25, workArea: .init(width: 1024, height: 768),
+            windows: change == "noWitness" ? [:] : [visible.window: visible], focus: visible.window)
+        var order = IndependentStageMinimizeOrder()
+        #expect(!order.hasVisibleOriginal(key))
+
+        // The original notice reaches Host before its independent read returns.
+        // Only the completed same-window Witness can supply that visible arm;
+        // subscription itself supplied no initial snapshot.
+        if StageWindowEngineWitness.minimizationBaselineHasVisibleTarget(sample, intent: intent) {
+            #expect(!order.observe(key, event: .snapshot, minimized: false, onscreen: true))
+        }
+        let readback: (minimized: Bool, onscreen: Bool)? = change == "unreadable" ? nil :
+            (change != "restored", change == "onscreen" || change == "restored")
+        let requested = readback.map {
+            order.observe(key, event: .miniaturized, minimized: $0.minimized, onscreen: $0.onscreen)
+        } ?? false
+        #expect(requested == (change == "minimized"))
+        if requested {
+            #expect(!order.observe(key, event: .miniaturized, minimized: true, onscreen: false))
+        }
+    }
+
     @Test func confirmedNoticeWithoutVisibleBaselineCanRetireOnlyAtItsUnchangedTopology() {
         let window = NativeSpaceWindow(pid: 42, birth: 17, number: 100), lifetime = UUID()
         let intent = StageWindowMinimization(event: UUID(), window: window, lifetime: lifetime)

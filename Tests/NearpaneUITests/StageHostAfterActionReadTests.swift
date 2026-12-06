@@ -61,7 +61,7 @@ fileprivate enum PendingReadCase: String, CaseIterable, Sendable {
 }
 
 @MainActor struct StageHostAfterActionReadTests {
-    @Test(.timeLimit(.minutes(1)), arguments: ["afterInput", "beforeInput", "wallClockOnly", "uptimeOnly",
+    @Test(.timeLimit(.minutes(1)), arguments: ["afterInput", "processingDelay", "beforeInput", "wallClockOnly", "uptimeOnly",
         "expired", "superseded", "initialComplete", "feedEpoch"])
     func onlyTheSameInitialInputCanJoinItsAlreadyStartedNativeSample(_ change: String) async throws {
         let reader = AfterActionReader(), fixture = StageHostGroupProjectionTests()
@@ -113,8 +113,10 @@ fileprivate enum PendingReadCase: String, CaseIterable, Sendable {
         }
         #expect(boundary.date == input.afterDate && boundary.uptime == input.afterUptime)
         switch change {
+        case "processingDelay":
+            feed.directoryBoundaryClock = { finished + 0.25 }
         case "expired":
-            feed.directoryBoundaryClock = { finished + 0.101 }
+            feed.directoryBoundaryClock = { finished + 12.001 }
         case "superseded": navigation.submit(stage: true) { _ in }
         case "initialComplete": #expect(navigation.completeInitialObservation(for: job, in: input.stamp.epoch))
         case "feedEpoch": feed.invalidate(reason: "initial-input-read-test")
@@ -136,7 +138,7 @@ fileprivate enum PendingReadCase: String, CaseIterable, Sendable {
         #expect(returned)
         if ["superseded", "initialComplete", "feedEpoch"].contains(change) {
             #expect(result == nil)
-        } else if change == "afterInput" {
+        } else if change == "afterInput" || change == "processingDelay" {
             #expect(result == sample && result?.revision == pending.request.revision)
         } else {
             #expect(try #require(result).revision > pending.request.revision)
