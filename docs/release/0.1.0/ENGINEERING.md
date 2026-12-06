@@ -16,6 +16,8 @@ Beta 使用独立签名更新地址 `https://github.com/haohongfei2001-png/nearp
 
 自动更新保留独立 `application_automatic_update` 检查，不再要求模块迁移项重复执行一次 Sparkle 安装。可继承的真实原件为 [`r4-108-private-sparkle-46861487370`](../../../engineering/verification/independent-stage/r4-108-private-sparkle-46861487370)：受测版本是 **0.1.0（108）**，源码为 `90e5166c344625d0afe19972a2f578e208b3c422`，结果为 `PASS_PRIVATE_SIGNED_SPARKLE`，当时产品发行仍为 `HOLD`。原 ZIP、安装收据、版本、源码和结果保持原样；该证据只支持经 Stable 123 保持未变的 Sparkle 2.10.1 安装、正常退出和重开核心，不能声明 124 已执行自动安装，也不能证明非空用户资料迁移。124 的独立 Beta feed、公钥、实际 ZIP 签名及包身份仍须重新核验；从原签名 Stable 123 到 124 的非空资料、模块状态及正常重开仍须实际验证。
 
+原生系统协同按实际行为验收：同一完整 Host 原件须证明桌面切换、Mission Control、App Exposé 的进入与退出、原窗归还、组恢复和准确焦点；原生 Split View 的配对与取消另按实际场景核验。系统快捷键和原生控件产生的结果保留真实输入来源，不声称执行过物理三指操作。依据现行产品宪章和开发规范，不再把历史物理三指全矩阵作为发行的额外前提；连续触控半程保持、反向取消及主观手感未实测时明确记录 `NOT_RUN`。真实物理原件若被提供，仍按原解析器验证。已知的原生行为或窗口恢复失败继续阻止发行。
+
 ### 同一签名候选的独立物理资格
 
 构建前由独立物理验收签发方预分配一个 UUID 和 P-256 签名公钥。创建只含 `evidenceID` 和 `publicKeyDER`（X9.62 uncompressed SPKI DER 的 Base64）的 JSON，将其路径作为 `--qualification-pin <pin.json>` 传入 `build-public-release.sh <candidate>`。Developer ID 构建要求此输入。工程 ad hoc 包可不提供 pin，此时正式能力保持未授权。只交接公钥，Sparkle 更新签名账户继续专用于既有通道。

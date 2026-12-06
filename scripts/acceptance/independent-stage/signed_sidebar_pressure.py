@@ -316,7 +316,9 @@ def assemble(candidate, sessions, output, candidate_source=None):
     evidence["public-pressure-edges.json"]=release.sha(output/"public-pressure-edges.json")
     write(output/"public-pressure-index.json",{"evidence":[dict(path=k,sha256=v) for k,v in sorted(evidence.items())],
           "publicPressure":"public-pressure-edges.json",
-          "separateEvidence":["release-preset","twoAndThreeGroups","visibleHeldDisjoint","nativeThreeFingerGesture"]})
+          "separateEvidence":["release-preset","twoAndThreeGroups","visibleHeldDisjoint"],
+          "physicalTrackpadFeel":{"status":"NOT_RUN","scope":"continuous three-finger partial progress and reverse cancellation feel"},
+          "nativeInteractionEvidence":"original full Host lifecycle; Mission Control application/Escape and existing Control-arrow system shortcuts"})
 
 
 if __name__=="__main__":

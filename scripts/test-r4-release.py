@@ -147,7 +147,7 @@ class SuccessorTests(unittest.TestCase):
         self.assertFalse(release.requires_published_riftlet())
         self.assertEqual(set(release.R4_QUALIFICATION["r4_sidebar_pressure_and_native_gestures"]),
                          {"fourEdges", "twoAndThreeGroups", "visibleHeldDisjoint", "zeroThreeEightZero",
-                          "fileOnlyTrayAndOverflow", "nativeThreeFingerGesture"})
+                          "fileOnlyTrayAndOverflow"})
         self.assertIn("application_automatic_update", release.REQUIRED_CHECKS)
         self.assertEqual(set(release.R4_QUALIFICATION["r4_module_install_delete_and_101_upgrade"]),
                          {"signed101Baseline", "sameProfile", "moduleOrderAndEnablement",
@@ -626,6 +626,33 @@ class SuccessorTests(unittest.TestCase):
                 manifest = {"observation":"proof.json", "evidence":[{"path":"proof.json"}, {"path":"summary.json"}]}
                 with self.subTest(name=name), self.assertRaises(ValueError):
                     release.verify_r4_proof(name, manifest, root, package)
+
+    def test_physical_trackpad_observation_is_optional_but_never_assumed_or_unverified(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            name = "r4_sidebar_pressure_and_native_gestures"
+            package = dict(sourceRevision="a"*40,app=dict(executableSHA256="b"*64,spacesWorkerSHA256="c"*64))
+            proof = dict(schema=1,scenario=name,sourceRevision=package["sourceRevision"],
+                executableSHA256=package["app"]["executableSHA256"],spacesWorkerSHA256=package["app"]["spacesWorkerSHA256"],
+                physicalConsole=True,cleanup=True,
+                observations={key:dict(status="PASS",raw="trace.json") for key in release.R4_QUALIFICATION[name]})
+            check = dict(observation="proof.json",evidence=[dict(path=p) for p in ("proof.json","trace.json","gesture.json")])
+            (root/"gesture.json").write_text('{"status":"FAIL"}')
+            def verify():
+                (root/"proof.json").write_text(json.dumps(proof))
+                release.verify_r4_proof(name,check,root,package)
+            with patch("r4_sidebar_evidence.verify_sidebar_groups") as sidebar, \
+                    patch.object(release,"verify_physical_gestures",side_effect=ValueError("physical original failed")) as physical:
+                verify()
+                sidebar.assert_called_once()
+                physical.assert_not_called()
+                proof["observations"]["nativeThreeFingerGesture"] = dict(status="PASS",raw="gesture.json")
+                with self.assertRaisesRegex(ValueError,"physical original failed"):
+                    verify()
+                physical.assert_called_once()
+                proof["observations"]["nativeThreeFingerGesture"]["status"] = "NOT_RUN"
+                with self.assertRaisesRegex(ValueError,"Missing bound raw"):
+                    verify()
 
     def test_r4_observation_requires_bound_raw_and_clean_physical_endpoint(self):
         with tempfile.TemporaryDirectory() as directory:

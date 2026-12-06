@@ -117,6 +117,32 @@ class LifecycleGateTests(unittest.TestCase):
         self.full = dict(common, purpose="product", productScenario="full", status="PRODUCT_R4_PASS", hostPID=100,
                          hostBirth=150, yellowButtonRouting="PASS", groupMergeSplit="PASS", hostCrashRecovery="PASS",
                          sameProfileRestart="PASS", hostCrashReceipt=self.crash, lifecycleReceipt=self.life, lifecycleProcess=dict(exit=0))
+        native = []
+        for index, phase in enumerate(("missionControl", "nativeDesktopSwitch", "appExpose")):
+            start = .1 + index * .2
+            def pair(entering):
+                rows = []
+                for i, pid in enumerate((30,30,40)):
+                    visible = phase == "missionControl" if entering else i == 0
+                    rows.append(dict(pid=pid,number=60+i,home=11,space=11 if entering or visible else 11+i,
+                        homeRequired=entering or visible,onScreen=visible,visibilityMatched=True,
+                        frameRequired=not entering,framePreserved=not entering,frame=[100,100,200,300]))
+                receiver = dict(focus, expectedWindow=60, focusedWindow=60) if not entering else dict(required=False)
+                return [dict(uptime=start+(.01 if entering else .05)+offset,
+                             windows=copy.deepcopy(rows),focus=receiver) for offset in (0,.02)]
+            event = dict(phase=phase,uptime=start+.08,focusedGroupAutomaticallyResumed=True,
+                         focusedWindow=60,entryObservations=pair(True),resumeObservations=pair(False))
+            if phase == "nativeDesktopSwitch":
+                event.update(source=11,destination=1,outboundInputIssued=True,arrivedAtDestination=True,
+                             inboundInputIssued=True,returnedToSource=True,sourceWindowMembershipPreserved=True,
+                             input="existing Control-arrow system shortcut; physical trackpad gesture not asserted")
+            else:
+                event.update(realWindowsReturned=True,overviewReading=dict(mode=1,
+                    evidence="signedDockMCIdentifier" if phase == "missionControl" else "signedDockAppExposeIdentifier"))
+                event.update(dict(exposed=True,ordinaryReturned=True) if phase == "missionControl" else
+                             dict(inputIssued=True,nativeOverviewObserved=True,appExposeSubtypeConfirmed=True))
+            native.append(event)
+        self.full.update(events=native,desktopGestures="NOT_RUN",missionControl="PASS",nativeDesktopSwitch="PASS",appExpose="PASS")
     def check(self):
         for name, value in (("full",self.full), ("crash",self.crash), ("return",self.after),
                             ("last",self.last), ("life",self.life), ("restart",self.restart)):
@@ -125,6 +151,43 @@ class LifecycleGateTests(unittest.TestCase):
         verify_lifecycle({k:{"raw":v} for k,v in self.paths.items()}, self.root, set(self.paths.values()) | self.raw_paths, {}, lambda worker, _: verified.append(worker["pid"]))
         self.assertEqual(verified, [203,103,303])
     def test_complete_three_hosts_and_three_physical_returns(self):
+        self.check()
+
+    def test_native_automation_never_claims_physical_trackpad_feel(self):
+        self.check()
+        self.assertEqual(self.full["desktopGestures"], "NOT_RUN")
+        self.full["desktopGestures"] = "PASS"
+        with self.assertRaisesRegex(ValueError,"physical trackpad"):
+            self.check()
+
+    def test_each_native_transition_requires_its_original_entry_return_and_exact_focus(self):
+        for event in self.full["events"]:
+            phase = event["phase"]
+            for obj, field, value in ((self.full,phase,"NOT_RUN"), (event,"entryObservations",[]),
+                    (event,"resumeObservations",[]), (event,"focusedGroupAutomaticallyResumed",False),
+                    (event["entryObservations"][0]["windows"][0],"pid",99),
+                    (event["entryObservations"][1]["windows"][1],"space",99),
+                    (event["resumeObservations"][0]["windows"][0],"home",99),
+                    (event["resumeObservations"][1]["windows"][1],"visibilityMatched",False),
+                    (event["resumeObservations"][1]["focus"],"focusedWindow",62)):
+                with self.subTest(phase=phase,field=field):
+                    saved = obj[field]; obj[field] = value
+                    with self.assertRaises(ValueError): self.check()
+                    obj[field] = saved
+        for phase, field, value in (("missionControl","ordinaryReturned",False),
+                ("nativeDesktopSwitch","sourceWindowMembershipPreserved",False),
+                ("nativeDesktopSwitch","source",99), ("nativeDesktopSwitch","destination",11),
+                ("appExpose","appExposeSubtypeConfirmed",False)):
+            event = next(e for e in self.full["events"] if e["phase"] == phase)
+            with self.subTest(phase=phase,field=field),patch.dict(event,{field:value}),self.assertRaises(ValueError):
+                self.check()
+
+    def test_overview_animation_is_not_an_original_window_identity_change(self):
+        for event in self.full["events"]:
+            if event["phase"] == "nativeDesktopSwitch": continue
+            for sample in event["entryObservations"]:
+                for row in sample["windows"]:
+                    row.update(frame=[18,208,322,281],framePreserved=False,frameRequired=False)
         self.check()
 
     def add_returned_phase_baseline(self):

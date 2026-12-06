@@ -254,6 +254,68 @@ def phase_window_baselines(full, crash, inventory, windows):
     return first
 
 
+def check_native_transitions(full, originals):
+    """Replay existing native automation, without claiming physical trackpad feel."""
+    homes = {(pid, number): value[1] for (pid, _, number), value in originals.items()}
+    require(full.get("desktopGestures") == "NOT_RUN", "native automation cannot claim physical trackpad input")
+    for phase in ("missionControl", "nativeDesktopSwitch", "appExpose"):
+        events = [e for e in full.get("events", []) if e.get("phase") == phase]
+        require(full.get(phase) == "PASS" and len(events) == 1, "missing or failed native transition " + phase)
+        event = events[0]
+        require(event.get("focusedGroupAutomaticallyResumed") is True, "native transition did not resume the focused group")
+        focused = [(pid, number) for pid, number in homes if number == event.get("focusedWindow")]
+        require(len(focused) == 1, "native transition selected an unrelated window")
+        if phase == "nativeDesktopSwitch":
+            require(all(event.get(k) is True for k in ("outboundInputIssued", "arrivedAtDestination", "inboundInputIssued",
+                    "returnedToSource", "sourceWindowMembershipPreserved"))
+                    and set(homes.values()) == {event.get("source")} and type(event.get("destination")) is int
+                    and event["destination"] > 0 and event["destination"] != event["source"]
+                    and event.get("input") == "existing Control-arrow system shortcut; physical trackpad gesture not asserted",
+                    "original native desktop round trip unavailable")
+        else:
+            reading = event.get("overviewReading", {})
+            require(reading.get("mode") == 1 and isinstance(reading.get("evidence"), str) and reading["evidence"]
+                    and event.get("realWindowsReturned") is True, "native overview or original return unavailable")
+            if phase == "missionControl":
+                require(event.get("exposed") is True and event.get("ordinaryReturned") is True, "Mission Control did not enter and exit")
+            else:
+                require(event.get("inputIssued") is True and event.get("nativeOverviewObserved") is True
+                        and event.get("appExposeSubtypeConfirmed") is True and reading["evidence"] == "signedDockAppExposeIdentifier",
+                        "App Expose was not independently identified")
+        entry, resumed = (twice(event.get(key)) for key in ("entryObservations", "resumeObservations"))
+        require(entry[-1]["uptime"] < resumed[0]["uptime"], "native entry and resumption reads are out of order")
+        for entering, pair in ((True, entry), (False, resumed)):
+            for sample in pair:
+                rows = sample.get("windows", [])
+                require(len(rows) == len(homes) and {(r.get("pid"), r.get("number")) for r in rows} == set(homes),
+                        "native transition lost an original window identity")
+                for row in rows:
+                    home = homes[(row["pid"], row["number"])]
+                    require(row.get("home") == home and row.get("visibilityMatched") is True
+                            and type(row.get("onScreen")) is bool and type(row.get("space")) is int and row["space"] > 0
+                            and "failure" not in row, "native window visibility or membership unavailable")
+                    if entering:
+                        require(row.get("homeRequired") is True and row["space"] == home,
+                                "native takeover did not return an original window home")
+                        if phase != "appExpose":
+                            require(row["onScreen"] is (phase == "missionControl"), "native takeover visibility disagrees")
+                    else:
+                        require(row.get("homeRequired") is row["onScreen"] and (row["space"] == home) is row["onScreen"]
+                                and row.get("frameRequired") is True and row.get("framePreserved") is True,
+                                "focused group did not resume its original geometry and membership")
+                    # System overviews transform CG presentation frames. Their
+                    # entry pixels are not the original AX geometry authority.
+                if not entering:
+                    focus = sample.get("focus", {})
+                    pid, number = focused[0]
+                    require(all(focus.get(k) is True for k in ("required", "verified", "frontUnchanged", "focusedElementTypeConfirmed"))
+                            and focus.get("expectedPID") == focus.get("frontPIDBefore") == focus.get("frontPID") == pid
+                            and focus.get("focusedWindow") == focus.get("expectedWindow") == number
+                            and all(focus.get(k) == 0 for k in ("rootTimeoutSetError", "focusedWindowRead", "focusedTimeoutSetError"))
+                            and next(r for r in rows if r["number"] == number)["onScreen"] is True,
+                            "native transition did not restore the exact original keyboard receiver")
+
+
 def verify_lifecycle(facts, root, paths, package, verify_worker):
     def raw(fact):
         return json.loads((root / facts[fact]["raw"]).read_bytes())
@@ -298,6 +360,7 @@ def verify_lifecycle(facts, root, paths, package, verify_worker):
     original = terminal["workers"][0]
     inventory, windows = check_readback(after, nonce, original, "home")
     initial_windows = phase_window_baselines(full, crash, inventory, windows)
+    check_native_transitions(full, initial_windows)
     original_lifecycle = verify_worker_archive(original, paths, root, package, verify_worker, nonce=nonce, phase="hostCrash", windows=windows)
     ledger = json.loads(archived_path(root, paths, "ledger-before-crash.json", retained["ledgerSHA256"]).read_bytes())
     require(ledger["owner"] == original_lifecycle["owner"] and isinstance(ledger["owned"], list) and ledger["owned"],

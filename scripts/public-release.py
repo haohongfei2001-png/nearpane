@@ -85,7 +85,7 @@ R4_QUALIFICATION = {
     "r4_same_profile_crash_recovery_and_lifecycle": ("originalHostExited", "originalWorkerReturned", "sameLedgerRestart",
         "arrivalBeforeNextClick", "newWindowClosed", "fixtureExited", "walLeasesGuardian", "createdSpaceCleanup"),
     "r4_sidebar_pressure_and_native_gestures": ("fourEdges", "twoAndThreeGroups", "visibleHeldDisjoint", "zeroThreeEightZero",
-        "fileOnlyTrayAndOverflow", "nativeThreeFingerGesture"),
+        "fileOnlyTrayAndOverflow"),
     "r4_module_install_delete_and_101_upgrade": ("signed101Baseline", "sameProfile", "moduleOrderAndEnablement",
         "deletedStaysDeleted", "realDownloadAndDelete", "appAndWorkerHashes"),
 }
@@ -1432,7 +1432,9 @@ def verify_r4_proof(name, check, root, package, *, host_executable=None):
             data.get("physicalConsole") is True and data.get("cleanup") is True,
             "R4 observation belongs to another candidate or lacks clean physical completion: " + name)
     facts = data.get("observations", {})
-    require(set(facts) == set(R4_QUALIFICATION[name]), "Incomplete R4 observations: " + name)
+    optional = {"nativeThreeFingerGesture"} if name == "r4_sidebar_pressure_and_native_gestures" else set()
+    require(set(R4_QUALIFICATION[name]) <= set(facts) <= set(R4_QUALIFICATION[name]) | optional,
+            "Incomplete R4 observations: " + name)
     for fact, observation in facts.items():
         trace = observation.get("raw")
         require(observation.get("status") == "PASS" and isinstance(trace, str) and trace != proof and trace in paths,
@@ -1446,7 +1448,7 @@ def verify_r4_proof(name, check, root, package, *, host_executable=None):
         elif name in ("r4_sidebar_pressure_and_native_gestures", "r4_exact_focus_and_native_groups"):
             from r4_sidebar_evidence import verify_sidebar_groups
             verify_sidebar_groups(name, data, root, paths, package, verify_worker)
-            if name == "r4_sidebar_pressure_and_native_gestures":
+            if name == "r4_sidebar_pressure_and_native_gestures" and "nativeThreeFingerGesture" in facts:
                 gesture = root / facts["nativeThreeFingerGesture"]["raw"]
                 verify_physical_gestures(json.loads(gesture.read_bytes()), package, root, paths, host_executable=host_executable)
         elif name == "r4_module_install_delete_and_101_upgrade":

@@ -1948,7 +1948,7 @@ import Security
                     "reason": !outboundIssued ? "nativeDesktopShortcutUnavailable" : (!arrived ? "nativeDesktopEntryUnconfirmed" :
                         (yielded == nil ? "originalWindowReturnUnconfirmed" :
                             (returned == nil ? "focusedGroupResumeUnconfirmed" : "nativeDesktopRoundTripConfirmed"))),
-                    "sourceWindowMembershipPreserved": yielded != nil, "focusedGroupAutomaticallyResumed": returned != nil,
+                    "sourceWindowMembershipPreserved": yielded != nil, "entryObservations": yielded ?? [], "focusedGroupAutomaticallyResumed": returned != nil,
                     "focusedWindow": returned?.window ?? 0, "resumeObservations": returned?.observations ?? [],
                     "input": "existing Control-arrow system shortcut; physical trackpad gesture not asserted"])
             } else { report["nativeDesktopSwitch"] = "BLOCKED" }
