@@ -276,7 +276,7 @@ public struct SettingsView: View {
             case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
             case .lyrics:
                 #if canImport(NearpaneLyricsModule)
-                return domains?.lyrics != nil
+                return domains?.lyrics != nil && moduleEnabled(BuiltinCatalog.lyrics)
                 #else
                 return false
                 #endif
