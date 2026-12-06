@@ -14,7 +14,7 @@ import unittest
 import uuid
 from contextlib import redirect_stderr
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
@@ -136,7 +136,9 @@ class SuccessorTests(unittest.TestCase):
                 retry.assert_not_called()
 
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 121, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 124, "nearpane-v0.1.0"))
+        self.assertIn("beta_download_readback", release.REQUIRED_CHECKS)
+        self.assertNotIn("website_download_readback", release.REQUIRED_CHECKS)
         self.assertEqual(len(release.MODULES), 3)
         self.assertEqual([m[0] for m in release.MODULES if m[3]], ["lyrics"])
         self.assertIn("NearpaneSpacesEngine", release.FORBIDDEN_HELPERS)
@@ -453,15 +455,16 @@ class SuccessorTests(unittest.TestCase):
             core.mkdir(parents=True)
             preset = (release.ROOT / "Sources/NearpaneCore/PublicReleasePreset.swift").read_text()
             preset, version_count = re.subn(r'static let currentVersion = "[^"]+"',
-                                            'static let currentVersion = "0.0.4"', preset)
+                                            'static let currentVersion = "0.0.6"', preset)
             preset, build_count = re.subn(r'static let currentBuild = [0-9]+',
-                                          'static let currentBuild = 120', preset)
+                                          'static let currentBuild = 126', preset)
             self.assertEqual((version_count, build_count), (1, 1))
             (core / "PublicReleasePreset.swift").write_text(preset)
             source = (release.ROOT / "Sources/NearpaneCore/OfficialModules.swift").read_text()
             catalog = core / "OfficialModules.swift"
             catalog.write_text(source)
             versions = tools.reviewed_predecessors(root)
+            self.assertEqual(versions[126], "0.0.6")
             self.assertEqual(versions[120], "0.0.4")
             self.assertEqual(versions[117], "0.0.3")
             self.assertNotIn(119, versions)
@@ -510,6 +513,43 @@ class SuccessorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "Missing detached"):
                 release.qualification_gate(Path(directory), prepublish=True)
+
+    def test_beta_final_gate_reads_beta_assets_without_replacing_stable_website(self):
+        import r4_public_assets
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            artifacts = {}
+            names = [f"Nearpane-{release.VERSION}-{release.BUILD}-arm64.{ext}" for ext in ("dmg", "zip")]
+            names += [f"Nearpane-{release.VERSION}-{release.BUILD}-{slug}.zip" for slug, *_ in release.MODULES]
+            for name in names:
+                path = output / name; path.write_bytes(name.encode())
+                artifacts[name] = {"sha256": release.sha(path), "byteCount": path.stat().st_size}
+            package = dict(version=release.VERSION, build=release.BUILD, tag=release.TAG, moduleTag=release.MODULE_TAG,
+                           sourceRevision="a" * 40, signing="DEVELOPER_ID", sourceState="clean",
+                           notarization="ACCEPTED_APP_MODULE_AND_DMG", gatekeeper="PASS", app={}, artifacts=artifacts)
+            (output / "package-verification.json").write_text(json.dumps(package))
+            acceptance = output / "acceptance.json"
+            acceptance.write_text(json.dumps({"r4Environment": {"hostCDHash": "b" * 40, "evidenceID": "accepted"}}))
+            qualification = {"hostCDHash": "b" * 40, "evidenceID": "accepted"}
+            readback = Mock(side_effect=[{"assets": {release.R4_SIDECAR: {"anonymousReadback": "PASS"}}},
+                                        {"assets": {name: artifacts[name] for name in names[:2]}}])
+            with patch.object(release, "info", return_value={"NearpaneSourceRevision": "a" * 40}), \
+                    patch.object(release, "verify_app", return_value={}), \
+                    patch.object(release.release_versions, "release_inventory", return_value={}) as inventory, \
+                    patch.object(release.release_versions, "verify_predecessor"), \
+                    patch.object(release, "validate_acceptance", return_value=[]), \
+                    patch.object(release, "verify_r4_module_set"), \
+                    patch.object(release, "qualification_gate", return_value=qualification), \
+                    patch.object(release, "r4_module_assets", return_value={}), \
+                    patch.object(r4_public_assets, "readback", readback), \
+                    patch.object(r4_public_assets, "website_readback") as website:
+                result = release.final_gate(output, acceptance)
+            inventory.assert_called_once_with(release.ROOT, (release.VERSION, release.BUILD))
+            website.assert_not_called()
+            self.assertTrue(all(call.kwargs == {"prerelease": True} for call in readback.call_args_list))
+            self.assertEqual(result["decision"], "GO")
+            self.assertEqual(result["publication"], {"channel": "beta", "prerelease": True, "makeLatest": False,
+                "feedURL": release.signing.gate.update_runtime.BETA_FEED_URL})
 
     def test_all_r4_families_read_original_evidence(self):
         with tempfile.TemporaryDirectory() as directory:

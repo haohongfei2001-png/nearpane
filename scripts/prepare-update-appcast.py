@@ -96,7 +96,7 @@ def verify_tools(tools, archive, channel):
 
 
 def validate_public_release(metadata, expected, source, tag_object):
-    require(metadata.get('draft') is False and metadata.get('prerelease') is False and
+    require(metadata.get('draft') is False and metadata.get('prerelease') is release.R4 and
             metadata.get('tag_name') == release.TAG and metadata.get('target_commitish') == source and
             metadata.get('published_at') and
             metadata.get('html_url') == 'https://github.com/' + REPOSITORY + '/releases/tag/' + release.TAG,
@@ -206,9 +206,9 @@ def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=Non
     require(sys.platform == 'darwin', 'Feed signing requires the authorized macOS Keychain')
     require(not output.exists(), 'Output already exists; preserve the previous signed feed')
     if release.R4:
-        require(candidate is not None, 'R4 requires an accepted release before replacing the current feed')
+        require(candidate is not None, 'Beta requires an accepted release before advertising a Beta update')
     require((candidate is None) == (acceptance is None), 'Release feed needs both candidate and acceptance')
-    channel = runtime.load_channel_config()
+    channel = runtime.load_channel_config(beta=release.R4)
     report, public = None, None
     if candidate is not None:
         # This reruns the real gate, including all evidence hashes and the new
@@ -220,8 +220,7 @@ def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=Non
         require(expected is not None, 'Final Host archive is absent')
         verify_host_archive(candidate / name, candidate / 'Nearpane.app')
         if release.R4:
-            # The full gate just read the two exact public tags, including the
-            # website's DMG and this ZIP. Keep that same download receipt.
+            # The full gate just read the independent Beta tag's DMG and ZIP.
             public = report["publicHostRelease"]["assets"][name]
         else:
             public = public_host_asset(report, expected)
@@ -264,7 +263,7 @@ def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=Non
             receipt['r4Qualification'] = report['r4Qualification']
             receipt['publicModuleRelease'] = report['publicModuleRelease']
             receipt['publicHostRelease'] = report['publicHostRelease']
-            receipt['publicWebsiteManifest'] = report['publicWebsiteManifest']
+            receipt['publication'] = report['publication']
         output.mkdir(mode=0o700)
         shutil.copyfile(feed, output / 'appcast.xml')
         release.write_json(output / 'appcast-verification.json', receipt)

@@ -210,6 +210,13 @@ import Security
         return .init(display: display, nativeSpace: uuid)
     }
 
+    static func acceptedR4Input(_ navigation: NativeSidebarNavigation, after previous: UUID) -> NativeSidebarNavigation.R4DisplayStamp? {
+        guard let accepted = navigation.lastAcceptedR4Selection,
+              accepted.job != previous, accepted.job == navigation.generation,
+              accepted.epoch == navigation.ownershipEpoch, navigation.dispatchAvailable else { return nil }
+        return accepted
+    }
+
     static func r4ButtonIdentifiers(pid: Int32, number: UInt32, verifiedDisplay: String,
                                     verifiedHome: UInt64, group: UUID, exactMember: Bool) -> Set<String> {
         let window = "current-desktop-window:\(pid):\(number)"
@@ -700,7 +707,7 @@ import Security
                     if let diagnostic = search.diagnostic { report["lastR4ButtonSearch"] = diagnostic }
                 }
                 let navigation = NativeSidebarNavigation.shared
-                let inputEpoch = navigation.ownershipEpoch, priorGeneration = navigation.generation
+                let priorGeneration = navigation.generation
                 var pressedAt = ProcessInfo.processInfo.systemUptime
                 var route = "inProcessAccessibilityButton"
                 var selectedIdentifier: String?
@@ -737,7 +744,15 @@ import Security
                        inputUptime >= pressedAt, inputUptime <= ProcessInfo.processInfo.systemUptime { pressedAt = inputUptime }
                     route = "externalAXPress"
                 }
-                let selectionGeneration = navigation.generation
+                // The external helper may spend time discovering the real AX
+                // button before it presses. A system transition during that
+                // discovery belongs to the period before the user's input.
+                // Bind settlement to the job actually admitted by the button;
+                // never renew an epoch after that job itself was revoked.
+                guard let acceptedInput = Self.acceptedR4Input(navigation, after: priorGeneration) else {
+                    throw Failure(reason: "R4InputAdmissionUnconfirmed")
+                }
+                let selectionGeneration = acceptedInput.job, inputEpoch = acceptedInput.epoch
                 // The action acknowledgement consumes this same physical-readback
                 // allowance. Do not start another eight seconds after its receipt.
                 let physicalDeadline = pressedAt + 8

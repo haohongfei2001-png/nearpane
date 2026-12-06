@@ -621,15 +621,21 @@ struct OfficialModulesTests {
         #expect(try Data(contentsOf: destination.appendingPathComponent(entry)) == payload)
     }
 
-    @Test(arguments: [true, false])
-    func r4UpgradeReplacesOnlyAnExistingVerified101Riftlet(previouslyInstalled: Bool) async throws {
+    @Test(arguments: [101, 103, 118, 120], [true, false])
+    func r4RetainsCompatibleResourcesOfflineWithoutAReplacementArchive(previousBuild: Int, previouslyInstalled: Bool) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
         let old = fixture.store()
         await old.prepare()
+        try await old.install(BuiltinCatalog.screenshots)
+        try fixture.markRiftletAsPublished(previousBuild)
+        let priorReceipt = try Data(contentsOf: fixture.receipt(fixture.riftlet))
+        let priorPayload = try Data(contentsOf: fixture.payload(fixture.riftlet))
+        let personal = fixture.userData.appendingPathComponent("retained-screenshot.png")
+        let personalBytes = Data([0x89, 0x50, 0x4e, 0x47, 9, 8, 7])
+        try personalBytes.write(to: personal)
         if previouslyInstalled {
-            try await old.install(BuiltinCatalog.screenshots)
-            try fixture.markRiftletAsPublished(101)
+            #expect(old.isInstalled(BuiltinCatalog.screenshots))
         } else {
             try old.remove(BuiltinCatalog.screenshots)
         }
@@ -637,29 +643,35 @@ struct OfficialModulesTests {
         let items = fixture.successorModules()
         let catalog = OfficialModuleCatalog(format: 1, hostBuild: PublicReleasePreset.r4Build, modules: items)
         #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: 101) }
-        let upgrade = fixture.bundled.deletingLastPathComponent().appendingPathComponent("UpgradeModules")
-        try FileManager.default.createDirectory(at: upgrade, withIntermediateDirectories: true)
-        try fixture.archiveBytes.write(to: upgrade.appendingPathComponent(items[1].archiveName))
         try fixture.archiveBytes.write(to: fixture.seed(items[0]))
+        let probe = ModuleInstallProbe()
         let store = OfficialModuleStore(root: fixture.root, catalog: catalog, hostBuild: PublicReleasePreset.r4Build,
             bundledDirectory: fixture.bundled, verifySignature: { _, _ in },
-            fetch: { _ in throw OfficialModuleError.unavailable }, extract: ModuleInstallFixture.extractValidBundle)
+            fetch: { _ in probe.fetched(); throw OfficialModuleError.unavailable }, extract: ModuleInstallFixture.extractValidBundle)
         await store.prepare()
         #expect(store.state(BuiltinCatalog.lyrics) == .installed(version: "0.1.0"))
-        #expect(store.state(BuiltinCatalog.screenshots) == (previouslyInstalled ? .installed(version: "0.1.0") : .notInstalled))
+        #expect(store.state(BuiltinCatalog.screenshots) == (previouslyInstalled
+            ? .installed(version: ModuleInstallFixture.publishedVersion(previousBuild)) : .notInstalled))
+        #expect(store.permitsStart(BuiltinCatalog.screenshots) == previouslyInstalled)
+        #expect(probe.fetches == 0)
+        if previouslyInstalled {
+            #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == priorReceipt)
+            #expect(try Data(contentsOf: fixture.payload(fixture.riftlet)) == priorPayload)
+        }
+        #expect(try Data(contentsOf: personal) == personalBytes)
         #expect(store.state(BuiltinCatalog.desktop) == .notInstalled)
         #expect(!store.hasBundledArchive(BuiltinCatalog.screenshots))
         #expect(store.spacesWorker() == nil)
     }
 
-    @Test(arguments: [107, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 120])
+    @Test(arguments: [107, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 120, 123])
     func currentPublicCatalogsRemainValidAlongsideTheR4Preset(_ build: Int) throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
         let catalog = OfficialModuleCatalog(format: 1, hostBuild: build, modules: fixture.successorModules(build: build))
         let valid = try catalog.validated(for: build)
         #expect(valid.modules.count == 2)
-        let version = build == 120 ? "0.0.4" : (build == 107 ? "0.0.2" : "0.0.3")
+        let version = build == 123 ? "0.0.5" : (build == 120 ? "0.0.4" : (build == 107 ? "0.0.2" : "0.0.3"))
         #expect(valid.modules.allSatisfy { $0.version == version })
         #expect(!valid.modules.contains { $0.id == BuiltinCatalog.desktop })
         #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: PublicReleasePreset.r4Build) }
@@ -688,7 +700,7 @@ struct OfficialModulesTests {
         #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: build) }
     }
 
-    @Test(arguments: [102, 103, 104, 105, 107, 113, 118, 120], ["verified", "missing", "wrongDigest", "wrongBuild", "inherited103", "inherited118", "signature"])
+    @Test(arguments: [102, 120, 123], ["verified", "missing", "wrongDigest", "wrongBuild", "signature"])
     func r4UpgradesOnlyTheOriginalSignedPredecessorRiftlet(_ build: Int, _ scenario: String) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -697,8 +709,6 @@ struct OfficialModulesTests {
             bundledDirectory: fixture.bundled, verifySignature: { _, _ in },
             fetch: { try fixture.download(for: $0) }, extract: ModuleInstallFixture.extractValidBundle)
         try await store.install(BuiltinCatalog.screenshots)
-        if scenario == "inherited103" { try fixture.markRiftletAsPublished(103) }
-        if scenario == "inherited118" { try fixture.markRiftletAsPublished(118) }
         let priorReceipt = try Data(contentsOf: fixture.receipt(fixture.riftlet))
         let priorPayload = try Data(contentsOf: fixture.payload(fixture.riftlet))
         let personal = fixture.userData.appendingPathComponent("retained-screenshot.png")
@@ -712,11 +722,10 @@ struct OfficialModulesTests {
         let bytes = try JSONEncoder().encode(previous)
         let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         if scenario != "missing" { try bytes.write(to: migration.appendingPathComponent("PredecessorOfficialModules.json")) }
-        // The original signed donor must precede this successor, including the
-        // latest public Host and its retained, immutable older module payload.
-        let trusted = build < PublicReleasePreset.r4Build && (scenario == "verified" ||
-            (scenario == "inherited103" && [105, 107, 113, 118, 120].contains(build)) ||
-            (scenario == "inherited118" && build == 120))
+        // Unlike the compatible published resources above, this different
+        // package needs the authenticated donor's catalog before replacement.
+        // Include the latest Stable Host: its build must precede this Beta.
+        let trusted = build < PublicReleasePreset.r4Build && scenario == "verified"
         try fixture.archiveBytes.write(to: migration.appendingPathComponent(next[1].archiveName))
         let updated = OfficialModuleStore(root: fixture.root, catalog: catalog, hostBuild: PublicReleasePreset.r4Build,
             bundledDirectory: fixture.bundled, predecessor: (scenario == "wrongBuild" ? 101 : build, scenario == "wrongDigest" ? String(repeating: "0", count: 64) : hash),
@@ -947,7 +956,7 @@ private struct ModuleInstallFixture: Sendable {
     func successorModules(build: Int = PublicReleasePreset.r4Build) -> [OfficialModuleArtifact] {
         let isR4 = build == PublicReleasePreset.r4Build
         let version = isR4 ? PublicReleasePreset.r4Version :
-            (build == 120 ? "0.0.4" : (build == 101 ? "0.0.0" : (build <= 105 ? "0.0.1" : (build == 107 ? "0.0.2" : "0.0.3"))))
+            (build == 123 ? "0.0.5" : (build == 120 ? "0.0.4" : (build == 101 ? "0.0.0" : (build <= 105 ? "0.0.1" : (build == 107 ? "0.0.2" : "0.0.3")))))
         let definitions = [(BuiltinCatalog.lyrics, "lyrics", "LyricTile"), (BuiltinCatalog.screenshots, "riftlet", "Riftlet"),
                            (BuiltinCatalog.desktop, "spaces", "Spaces")]
         return definitions.prefix(isR4 ? 3 : 2).map { id, slug, name in

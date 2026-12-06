@@ -518,7 +518,7 @@ package struct PreparedStageActivation {
     private var selectionContinuation: StageSelectionContinuation?
     /// Worker registration is a retained original AX binding, not a physical
     /// visibility proof. A new selection still reads the complete Host sample;
-    /// unchanged originals do not need to be registered twice again on every click.
+    /// unchanged originals do not need to be registered again on every click.
     private struct VisibleRegistration: Equatable {
         let group, member: UUID
         let scope: StageGroupScope
@@ -789,16 +789,16 @@ package struct PreparedStageActivation {
         let registration = VisibleRegistration(command, state: command.before)
         if visibleRegistrations[command.before.window] == registration { return }
         visibleRegistrations.removeValue(forKey: command.before.window)
-        // NP_READBACK performs no Space, AX, geometry or focus mutation. The
-        // second receipt must still name the same original visible window.
-        for _ in 0..<2 {
-            let reply = try await transport.submit(2, owner: owner, command)
-            guard !closed, !frozen, !recovering, !Task.isCancelled, intentIsCurrent(),
-                  mayManage(command.before), witness.permits(owner, restoring: false),
-                  reply.verifies(command.intent, 1 | 4 | 8 | 32), reply.flags & 2 == 0,
-                  reply.nativeID == native, reply.frame == command.before.frame
-            else { throw StageSwitchError.incomplete }
-        }
+        // One complete NP_READBACK binds the worker's original AX receiver and
+        // verifies its identity, visible frame and home membership. Registration
+        // changes no window; repeating that same read added a round trip per
+        // member without strengthening the later write's own preflight/readback.
+        let reply = try await transport.submit(2, owner: owner, command)
+        guard !closed, !frozen, !recovering, !Task.isCancelled, intentIsCurrent(),
+              mayManage(command.before), witness.permits(owner, restoring: false),
+              reply.verifies(command.intent, 1 | 4 | 8 | 32), reply.flags & 2 == 0,
+              reply.nativeID == native, reply.frame == command.before.frame
+        else { throw StageSwitchError.incomplete }
         visibleRegistrations[command.before.window] = registration
     }
 

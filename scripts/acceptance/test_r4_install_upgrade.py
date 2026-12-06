@@ -144,7 +144,7 @@ class UpgradeTests(unittest.TestCase):
             upgrade.user_data(self.generation, self.salt)
 
     def test_wrong_hash_or_installer_not_qualified(self):
-        ident = {"id":upgrade.HOST, "team":upgrade.TEAM,"feed":upgrade.FEED,"source":"a"*40, "version":"0.1.0",
+        ident = {"id":upgrade.HOST, "team":upgrade.TEAM,"feed":upgrade.BETA_FEED,"source":"a"*40, "version":"0.1.0",
                  "build":106,"host":"b"*64,"tree":"c"*64,"cdhash":"d"*40}
         expected = {"identity":ident,"dmgSHA256":"1"*64,"workerSHA256":"2"*64}
         package = {"version":"0.1.0","build":106,"sourceRevision":ident["source"],
@@ -371,7 +371,7 @@ class UpgradeTests(unittest.TestCase):
     def test_direct_upgrade_and_sparkle_are_separate_executions(self):
         prior = {"id":upgrade.HOST,"team":upgrade.TEAM,"feed":upgrade.FEED,"version":"0.0.0","build":101,
                  "source":"1"*40,"host":"2"*64,"cdhash":"3"*40,"publicKey":"test-key","tree":"4"*64}
-        ident = dict(prior,version="0.1.0",build=106,source="5"*40,host="6"*64,cdhash="7"*40,tree="8"*64)
+        ident = dict(prior,feed=upgrade.BETA_FEED,version="0.1.0",build=106,source="5"*40,host="6"*64,cdhash="7"*40,tree="8"*64)
         subject = {"identity":ident,"dmgSHA256":"9"*64,"workerSHA256":"a"*64,"modules":{}}
         package = {"version":"0.1.0","build":106,"sourceRevision":ident["source"],
                    "app":{"executableSHA256":ident["host"],"bundleTreeSHA256":ident["tree"],"hostCDHash":ident["cdhash"],

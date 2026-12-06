@@ -22,7 +22,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 PIN = json.loads((ROOT / 'Dependencies/update-runtime.json').read_text())
 FEED_URL = 'https://nearpane.com/updates/nearpane/appcast.xml'
+BETA_FEED_URL = 'https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-beta-updates/appcast.xml'
 CHANNEL_CONFIG = ROOT / 'Dependencies/nearpane-update-channel.json'
+BETA_CHANNEL_CONFIG = ROOT / 'Dependencies/nearpane-beta-update-channel.json'
 AUTOMATIC_SETTINGS = {
     'SUFeedURL': FEED_URL, 'SURequireSignedFeed': True,
     'SUVerifyUpdateBeforeExtraction': True, 'SUSignedFeedFailureExpirationInterval': 0,
@@ -54,15 +56,17 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def load_channel_config(path=None):
+def load_channel_config(path=None, *, beta=None):
     """Public configuration only; signing credentials stay in the macOS Keychain."""
-    channel = json.loads((path or CHANNEL_CONFIG).read_bytes())
+    if beta is None:
+        beta = os.environ.get('NEARPANE_PUBLIC_PRESET') == 'spaces-r4'
+    channel = json.loads((path or (BETA_CHANNEL_CONFIG if beta else CHANNEL_CONFIG)).read_bytes())
     if (set(channel) != {'schemaVersion', 'product', 'bundleIdentifier', 'feedURL',
                         'ed25519PublicKey', 'keychainAccount'} or
             type(channel.get('schemaVersion')) is not int or channel['schemaVersion'] != 1 or
             channel.get('product') != 'Nearpane' or
             channel.get('bundleIdentifier') != 'com.holdsnow.nearpane.alpha' or
-            channel.get('feedURL') != FEED_URL or
+            channel.get('feedURL') != (BETA_FEED_URL if beta else FEED_URL) or
             channel.get('keychainAccount') != 'com.holdsnow.nearpane.updates'):
         raise ValueError('Unexpected Nearpane production update channel')
     encoded = channel.get('ed25519PublicKey')
@@ -82,13 +86,21 @@ def configure_info(metadata, channel=None):
         if key.startswith('SU') or key == 'NearpaneManualUpdateURL':
             metadata.pop(key)
     metadata.update(AUTOMATIC_SETTINGS)
-    metadata.update(SUPublicEDKey=channel['ed25519PublicKey'], NearpaneUpdateMode='automatic')
+    metadata.pop('NearpaneUpdateChannel', None)
+    if channel['feedURL'] == BETA_FEED_URL:
+        metadata['NearpaneUpdateChannel'] = 'beta'
+    metadata.update(SUFeedURL=channel['feedURL'], SUPublicEDKey=channel['ed25519PublicKey'], NearpaneUpdateMode='automatic')
     validate_configuration(metadata, channel)
 
 
 def validate_configuration(metadata, channel=None):
-    channel = channel or load_channel_config()
-    expected = dict(AUTOMATIC_SETTINGS, SUPublicEDKey=channel['ed25519PublicKey'])
+    channel_id = metadata.get('NearpaneUpdateChannel')
+    if channel_id not in (None, 'beta'):
+        raise ValueError('Unknown Nearpane update channel')
+    channel = channel or load_channel_config(beta=channel_id == 'beta')
+    if (channel_id == 'beta') != (channel['feedURL'] == BETA_FEED_URL):
+        raise ValueError('Nearpane update channel differs from the release preset')
+    expected = dict(AUTOMATIC_SETTINGS, SUFeedURL=channel['feedURL'], SUPublicEDKey=channel['ed25519PublicKey'])
     if metadata.get('NearpaneUpdateMode') != 'automatic' or 'NearpaneManualUpdateURL' in metadata:
         raise ValueError('Nearpane automatic update mode is not configured')
     if {key for key in metadata if key.startswith('SU')} != set(expected):
@@ -207,10 +219,11 @@ def validate_layout(app):
         raise ValueError('Unexpected Sparkle provenance')
     if sha(app / 'Contents/Resources/Updates/SPARKLE-LICENSE.txt') != PIN['licenseSHA256']:
         raise ValueError('Missing or modified Sparkle license')
-    channel = load_channel_config()
+    metadata = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+    channel = load_channel_config(beta=metadata.get('NearpaneUpdateChannel') == 'beta')
     if json.loads((app / 'Contents/Resources/Updates/channel.json').read_bytes()) != channel:
         raise ValueError('Unexpected embedded production update channel')
-    validate_configuration(plistlib.loads((app / 'Contents/Info.plist').read_bytes()), channel)
+    validate_configuration(metadata, channel)
 
 
 def embed(app, source):

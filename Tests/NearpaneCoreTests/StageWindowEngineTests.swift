@@ -1085,7 +1085,7 @@ import Testing
     @Test func unchangedVisibleRegistrationDoesNotRepeatWorkerReadsOnEachSelection() async throws {
         let (session, fixture, _, original) = try await focusPreflight()
         try await session.rememberVisible(original)
-        #expect(fixture.readbackCommands.count == 2)
+        #expect(fixture.readbackCommands.count == 1)
         // The caller still obtains a new complete physical sample for the next
         // click. Its different intent does not change the retained worker binding.
         let fresh = try await session.read(fixture.scope)
@@ -1093,7 +1093,7 @@ import Testing
             generation: original.generation, scope: original.scope, nativeID: original.nativeID,
             action: .show, before: try #require(fresh.windows[original.before.window]), restoring: false, restoreFrame: nil)
         try await session.rememberVisible(next)
-        #expect(fixture.readbackCommands.count == 2)
+        #expect(fixture.readbackCommands.count == 1)
         #expect(fixture.sequence == fresh.sequence && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
     }
 
@@ -1113,7 +1113,7 @@ import Testing
             generation: original.generation, scope: original.scope, nativeID: original.nativeID,
             action: .show, before: try #require(fresh.windows[original.before.window]), restoring: false, restoreFrame: nil)
         try await receiver.rememberVisible(next)
-        #expect(fixture.readbackCommands.count == 4)
+        #expect(fixture.readbackCommands.count == 2)
         #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
     }
 
@@ -1136,7 +1136,7 @@ import Testing
             generation: original.generation, scope: original.scope, nativeID: original.nativeID,
             action: .show, before: before, restoring: false, restoreFrame: nil)
         await #expect(throws: StageSwitchError.ownership) { try await session.rememberVisible(next) }
-        #expect(fixture.readbackCommands.count == 2 && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+        #expect(fixture.readbackCommands.count == 1 && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
     }
 
     @Test func failedVisibleRegistrationCannotBeReused() async throws {
@@ -1146,7 +1146,7 @@ import Testing
         #expect(fixture.readbackCommands.count == 1)
         fixture.badReadback = nil
         try await session.rememberVisible(command)
-        #expect(fixture.readbackCommands.count == 3)
+        #expect(fixture.readbackCommands.count == 2)
     }
 
     @Test func warmSwitchReusesShowRegistrationButKeepsEveryVisibilityReadback() async throws {
@@ -1159,7 +1159,7 @@ import Testing
         }
         try await activate(groups[0], controller, fixture)
         let initialRegistrations = fixture.readbackCommands.filter { !fixture.writeIntents.contains($0.intent) }.count
-        #expect(initialRegistrations == groups.flatMap(\.members).count * 2)
+        #expect(initialRegistrations == groups.flatMap(\.members).count)
         for group in [groups[1], groups[0], groups[1]] { try await activate(group, controller, fixture) }
         let laterRegistrations = fixture.readbackCommands.filter { !fixture.writeIntents.contains($0.intent) }.count
         #expect(laterRegistrations == initialRegistrations)
@@ -3891,7 +3891,7 @@ import Testing
         }
         try await activate(groups[0], controller, fixture)
         for member in groups.flatMap(\.members) {
-            #expect(fixture.observationsBeforeFirstWrite.filter { $0 == member.windowHint }.count == 2)
+            #expect(fixture.observationsBeforeFirstWrite.filter { $0 == member.windowHint }.count == 1)
         }
         let initiallyCurrent = Set(groups[0].members.map(\.windowHint))
         #expect(!fixture.effects.contains { $0.0 == 3 && initiallyCurrent.contains($0.1) })

@@ -1,4 +1,4 @@
-# Nearpane 0.1.0 隐私说明
+# Nearpane Beta 0.1.0 隐私说明
 
 Nearpane 无需账户。模块选择、偏好、截图原图与操作记录、歌词缓存及导入歌词保存在这台 Mac 的 Nearpane 资料目录中。卸载模块不会默认删除个人资料。
 
@@ -18,7 +18,7 @@ Nearpane 无需账户。模块选择、偏好、截图原图与操作记录、�
 
 ## 下载与更新
 
-官方模块从本项目 GitHub Release 下载，经 SHA-256、大小、应用兼容范围及 Developer ID 签名验证后安装。GitHub 可接收处理下载所需的网络信息。0.1.0 从 Nearpane 官网的固定签名通道检查自动更新。应用不使用通用 GitHub latest 地址，也不从独立 LyricTile 更新通道获取 Nearpane 安装包。
+官方模块从本项目 GitHub Release 下载，经 SHA-256、大小、应用兼容范围及 Developer ID 签名验证后安装。GitHub 可接收处理下载所需的网络信息。Beta 0.1.0 从本项目 GitHub Release 的固定 Beta 地址检查已签名的自动更新，与 Stable 官网更新通道分开；首次加入 Beta 由用户主动安装。应用不使用通用 GitHub latest 地址，也不从独立 LyricTile 更新通道获取 Nearpane 安装包。
 
 ## 资料与反馈
 

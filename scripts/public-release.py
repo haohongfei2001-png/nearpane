@@ -90,7 +90,8 @@ R4_QUALIFICATION = {
         "deletedStaysDeleted", "realDownloadAndDelete", "appAndWorkerHashes", "signedSparkleUpgrade"),
 }
 if R4:
-    REQUIRED_CHECKS += tuple(R4_QUALIFICATION)
+    REQUIRED_CHECKS = tuple("beta_download_readback" if name == "website_download_readback" else name
+                            for name in REQUIRED_CHECKS) + tuple(R4_QUALIFICATION)
 
 PUBLIC_ENTITLEMENTS = {"com.apple.security.automation.apple-events": True}
 # Public resource release 462167680. These bytes have already been downloaded
@@ -951,7 +952,8 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         "NSAppleEventsUsageDescription": "音乐板在你连接播放器时读取歌曲和播放状态，并执行你选择的播放控制。截图板在你点击附加时访问浏览器草稿，不发送消息。"})
     # A development build must already contain the reviewed production channel;
     # packaging validates it instead of silently repairing a different feed/key.
-    signing.gate.update_runtime.validate_configuration(metadata)
+    signing.gate.update_runtime.validate_configuration(metadata,
+        signing.gate.update_runtime.load_channel_config(beta=R4))
     require(not {"NearpaneR4Predecessor", "NearpaneR4Prior102CatalogSHA256"}.intersection(original), "Unexpected predecessor pin in native input")
     if prior_catalog:
         (resources / "UpgradeModules/PredecessorOfficialModules.json").write_bytes(prior_catalog)
@@ -1023,7 +1025,8 @@ def verify_app(app, *, distribution):
     require((metadata.get("CFBundleIdentifier"), metadata.get("CFBundleShortVersionString"), metadata.get("CFBundleVersion"))
             == (HOST_ID, VERSION, str(BUILD)), "Incorrect public application identity")
     require(metadata.get("NearpaneReleasePreset") == VERSION, "Incorrect public preset")
-    signing.gate.update_runtime.validate_configuration(metadata)
+    signing.gate.update_runtime.validate_configuration(metadata,
+        signing.gate.update_runtime.load_channel_config(beta=R4))
     signing.gate.update_runtime.validate_layout(app)
     require(not any(key in metadata for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices")),
             "Unreleased permissions or Services remain in the public application")
@@ -1442,7 +1445,7 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
                     "Unsupported or incomplete accepted limitation: " + name)
             limitation = {"check": name, "status": "PARTIAL",
                           **{key: decision[key] for key in ("scope", "rationale", "decidedBy")}}
-        if prepublish and name == "website_download_readback" and check.get("status") == "NOT_RUN":
+        if prepublish and name in ("website_download_readback", "beta_download_readback") and check.get("status") == "NOT_RUN":
             continue
         require((check.get("status") == "PASS" or limitation is not None) and check.get("evidence"),
                 "Acceptance is incomplete: " + name)
@@ -1526,9 +1529,9 @@ def final_gate(output, acceptance, *, prepublish=False):
     verified = verify_app(output / "Nearpane.app", distribution=True)
     require(verified == report["app"], "Packaged App differs from the verified candidate")
     if R4:
-        dmg = report["artifacts"][f"Nearpane-{VERSION}-{BUILD}-arm64.dmg"]
-        live_inventory = release_versions.release_inventory(ROOT, (VERSION, BUILD),
-            website_download=None if prepublish else (report["sourceRevision"], dmg))
+        # Beta keeps the existing Stable website and feed as predecessor inputs.
+        # Its own signed artifacts are read back from the independent Beta tag.
+        live_inventory = release_versions.release_inventory(ROOT, (VERSION, BUILD))
         release_versions.verify_predecessor(live_inventory, info(output / "Nearpane.app").get("NearpaneR4Predecessor"),
                                             measured_revision=report["sourceRevision"])
         report["r4CurrentReleaseTracks"] = live_inventory
@@ -1549,12 +1552,11 @@ def final_gate(output, acceptance, *, prepublish=False):
             r4_module_assets(report, report["r4Qualification"]), prerelease=True)
         report["r4Qualification"]["publicReadback"] = report["publicModuleRelease"]["assets"][R4_SIDECAR]["anonymousReadback"]
         if not prepublish:
-            from r4_public_assets import website_readback
-            website = next(r for r in live_inventory["sources"] if r["source"] == "publicWebsite")
-            report["publicWebsiteManifest"] = website_readback(website["sha256"])
             host_names = [f"Nearpane-{VERSION}-{BUILD}-arm64.{ext}" for ext in ("zip", "dmg")]
             report["publicHostRelease"] = readback(TAG, report["sourceRevision"],
-                {name: report["artifacts"][name] for name in host_names}, prerelease=False)
+                {name: report["artifacts"][name] for name in host_names}, prerelease=True)
+        report["publication"] = {"channel": "beta", "prerelease": True, "makeLatest": False,
+            "feedURL": signing.gate.update_runtime.BETA_FEED_URL}
         require(receipt["r4Environment"].get("hostCDHash") == report["r4Qualification"]["hostCDHash"] and
                 receipt["r4Environment"].get("evidenceID") == report["r4Qualification"]["evidenceID"],
                 "Physical release acceptance and signed qualification must identify the same measured Host and evidence")

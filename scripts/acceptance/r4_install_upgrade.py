@@ -30,6 +30,7 @@ APP = Path("/Applications/Nearpane.app")
 HOST = "com.holdsnow.nearpane.alpha"
 TEAM = "ZB9D4T66QB"
 FEED = "https://nearpane.com/updates/nearpane/appcast.xml"
+BETA_FEED = "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-beta-updates/appcast.xml"
 MUSIC = "com.holdsnow.nearpane.lyrictile"
 TRAY = "com.holdsnow.nearpane.riftlet"
 SPACES = "com.holdsnow.nearpane.desktop"
@@ -768,7 +769,7 @@ def install_dmg(session, output, package, base, release):
 def compare_target(subject, package):
     identity = subject["identity"]
     app = package["app"]
-    require(identity["id"] == HOST and identity["team"] == TEAM and identity["feed"] == FEED
+    require(identity["id"] == HOST and identity["team"] == TEAM and identity["feed"] == BETA_FEED
             and identity["source"] == package["sourceRevision"] and identity["version"] == package["version"]
             and identity["build"] == package["build"] and identity["host"] == app["executableSHA256"]
             and identity["tree"] == app["bundleTreeSHA256"] and identity["cdhash"] == app["hostCDHash"]

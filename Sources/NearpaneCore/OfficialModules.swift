@@ -34,6 +34,7 @@ public struct OfficialModuleCatalog: Codable, Sendable {
         case 102...105: "0.0.1"
         case 107: "0.0.2"
         case 109...118: "0.0.3"
+        case 120: "0.0.4"
         default: nil
         }
     }
@@ -330,31 +331,21 @@ public final class OfficialModuleStore {
     }
 
     private func validateInstalledRiftletForUpgrade(_ item: OfficialModuleArtifact, migration: URL) throws {
-        let receiptURL = installedContainer(item).appendingPathComponent("install-receipt.json")
-        try checkPath(receiptURL)
-        let receipt = try JSONDecoder().decode(OfficialModuleReceipt.self, from: Data(contentsOf: receiptURL))
-        if receipt.version != "0.0.0" {
-            // This catalog is copied from the authenticated predecessor into the
-            // new signed Host. The profile's receipt cannot supply its own pin.
-            let source = migration.appendingPathComponent("PredecessorOfficialModules.json")
-            guard let predecessor, OfficialModuleCatalog.predecessorVersion(for: predecessor.build) != nil,
-                  predecessor.build < (catalog?.hostBuild ?? 0) else { throw OfficialModuleError.integrity }
-            try checkPath(source)
-            let bytes = try Data(contentsOf: source)
-            guard bytes.count <= 65536, SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == predecessor.catalogSHA256
-            else { throw OfficialModuleError.integrity }
-            let catalog = try JSONDecoder().decode(OfficialModuleCatalog.self, from: bytes)
-            guard let previous = try catalog.validated(for: predecessor.build).modules.first(where: { $0.id == item.id })
-            else { throw OfficialModuleError.integrity }
-            try validateInstalled(previous)
-        } else {
-            let original = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier,
-                version: "0.0.0", bundleName: item.bundleName, archiveName: "Nearpane-0.0.0-101-riftlet.zip",
-                sha256: "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
-                byteCount: 284533, url: item.url, teamID: item.teamID,
-                minimumHostBuild: 101, maximumHostBuild: 101, preinstalled: false)
-            try validateInstalled(original)
-        }
+        // Published compatible resources, including 101, have already passed
+        // validateAvailable and stay in place. Only a different authenticated
+        // predecessor needs replacement. Its catalog is sealed into this Host;
+        // a profile receipt cannot grant itself an upgrade source identity.
+        let source = migration.appendingPathComponent("PredecessorOfficialModules.json")
+        guard let predecessor, OfficialModuleCatalog.predecessorVersion(for: predecessor.build) != nil,
+              predecessor.build < (catalog?.hostBuild ?? 0) else { throw OfficialModuleError.integrity }
+        try checkPath(source)
+        let bytes = try Data(contentsOf: source)
+        guard bytes.count <= 65536, SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == predecessor.catalogSHA256
+        else { throw OfficialModuleError.integrity }
+        let catalog = try JSONDecoder().decode(OfficialModuleCatalog.self, from: bytes)
+        guard let previous = try catalog.validated(for: predecessor.build).modules.first(where: { $0.id == item.id })
+        else { throw OfficialModuleError.integrity }
+        try validateInstalled(previous)
     }
 
     @discardableResult

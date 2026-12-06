@@ -95,6 +95,26 @@ class UpdateRuntimeTests(unittest.TestCase):
             with self.subTest(missing=key), self.assertRaises(ValueError):
                 runtime.validate_configuration(missing)
 
+    def test_beta_packaging_keeps_stable_channel_and_signed_donors_independent(self):
+        stable = runtime.load_channel_config(beta=False)
+        beta = runtime.load_channel_config(beta=True)
+        self.assertEqual(stable['feedURL'], runtime.FEED_URL)
+        self.assertNotEqual(beta['feedURL'], stable['feedURL'])
+        self.assertEqual(beta['ed25519PublicKey'], stable['ed25519PublicKey'])
+        with patch.dict(runtime.os.environ, {'NEARPANE_PUBLIC_PRESET': 'spaces-r4'}):
+            metadata = {}; runtime.configure_info(metadata)
+            self.assertEqual(metadata['SUFeedURL'], runtime.BETA_FEED_URL)
+            self.assertEqual(metadata['NearpaneUpdateChannel'], 'beta')
+            runtime.validate_configuration(metadata, beta)
+            donor = {}; runtime.configure_info(donor, stable)
+            runtime.validate_configuration(donor)
+            self.assertNotIn('NearpaneUpdateChannel', donor)
+        for metadata, channel in ((metadata, stable), (donor, beta)):
+            with self.assertRaises(ValueError):
+                runtime.validate_configuration(metadata, channel)
+        with self.assertRaises(ValueError):
+            runtime.validate_configuration(dict(donor, SUFeedURL=runtime.BETA_FEED_URL))
+
     def test_channel_rejects_placeholder_key_or_unreviewed_endpoint(self):
         channel = runtime.load_channel_config()
         with tempfile.TemporaryDirectory() as work:

@@ -7,6 +7,35 @@ struct IndependentStageAcceptanceScopeTests {
     private let first = StageGroupScope(display: UUID(), nativeSpace: UUID())
     private let second = StageGroupScope(display: UUID(), nativeSpace: UUID())
 
+    @MainActor @Test func externalButtonDiscoveryDoesNotBindASelectionToTheEarlierOwnershipPeriod() throws {
+        let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
+        let beforeDiscovery = navigation.generation, oldEpoch = navigation.ownershipEpoch
+        // Discovery has not clicked yet. A completed native handoff and return
+        // must not poison the next genuine user action.
+        navigation.setDispatchAvailable(false)
+        navigation.setDispatchAvailable(true)
+        let token = try #require(navigation.submit(stage: true, needsInitialObservation: true,
+            holdsObserverAdmissionUntilCompletion: true) { _ in })
+        let admitted = try #require(IndependentStageAcceptance.acceptedR4Input(navigation, after: beforeDiscovery))
+        #expect(admitted.job == token && admitted.epoch == navigation.ownershipEpoch && admitted.epoch != oldEpoch)
+        #expect(IndependentStageAcceptance.acceptedR4Input(navigation, after: token) == nil)
+        // A system takeover after the actual click still revokes that input,
+        // even if the desktop has returned before the helper acknowledgement.
+        navigation.setDispatchAvailable(false)
+        navigation.setDispatchAvailable(true)
+        #expect(IndependentStageAcceptance.acceptedR4Input(navigation, after: beforeDiscovery) == nil)
+    }
+
+    @MainActor @Test func anUnrelatedRequestCannotBorrowTheLastAcceptedR4Selection() throws {
+        let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
+        let previous = navigation.generation
+        _ = try #require(navigation.submit(stage: true, needsInitialObservation: true,
+            holdsObserverAdmissionUntilCompletion: true) { _ in })
+        _ = try #require(navigation.submit(selection: false) { _ in })
+        #expect(IndependentStageAcceptance.acceptedR4Input(navigation, after: previous) == nil)
+        navigation.setDispatchAvailable(false)
+    }
+
     @MainActor @Test func productionTimingRetainsExistingDurationsWithoutWindowContents() throws {
         let fields: [String: Any] = ["sequence": UInt64(7), "durationMS": 31.2, "physicalWindowsMS": 8.4,
             "boundDirectory": true, "windowTitle": "private", "openingRosterMetrics": ["title": "private"],
