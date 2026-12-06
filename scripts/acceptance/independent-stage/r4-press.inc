@@ -950,7 +950,19 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                     NSMutableDictionary *step=[@{@"identifier":selectedIdentifier} mutableCopy];[scrolls addObject:step];
                     BOOL scrolled=r4ScrollButton(selected,panel,host,currentPanel,config,deadline,scrollState,step);
                     selected=nil;
-                    if(!scrolled && ![step[@"rediscoverForScrollbar"] isEqual:@YES] && ![step[@"rediscoverForWheel"] isEqual:@YES]) {
+                    // SwiftUI can discard the discovered card before its scroll
+                    // preparation read. No AXPress has been sent. Reacquire the
+                    // same pinned identifier through the complete loop below;
+                    // keep its original parent, input checks and deadline.
+                    BOOL rediscoverControl=[report[@"issued"] isEqual:@NO] &&
+                        [step[@"reason"] isEqual:@"scrollTargetChanged"] &&
+                        [step[@"target"][@"batchRead"] isEqual:@(kAXErrorInvalidUIElement)];
+                    if(rediscoverControl) {
+                        step[@"rediscoverForControl"]=@YES;
+                        report[@"prePressRediscoveries"]=@([report[@"prePressRediscoveries"] unsignedIntegerValue]+1);
+                    }
+                    if(!scrolled && ![step[@"rediscoverForScrollbar"] isEqual:@YES] &&
+                       ![step[@"rediscoverForWheel"] isEqual:@YES] && !rediscoverControl) {
                         report[@"reason"]=step[@"reason"] ?: @"scrollUnconfirmed";break;
                     }
                     // Re-enumerate the exact pinned semantic target. No retained

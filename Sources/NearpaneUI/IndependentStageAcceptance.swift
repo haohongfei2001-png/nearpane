@@ -1969,7 +1969,13 @@ import Security
                     }
                     try await Task.sleep(for: .milliseconds(80))
                 }
-                let yielded = exposed ? await waitForState(targets, visible: nil, focus: nil, seconds: 5, allAtHome: true) : nil
+                var lastEntryFailure = [String: Any]()
+                // App Exposé owns presentation geometry until it exits, just
+                // like Mission Control. Ordinary frames remain a resume proof.
+                let yielded = exposed ? await waitForState(targets, visible: nil, focus: nil, seconds: 5,
+                    allAtHome: true, preservingFrames: false, diagnostic: { observation in
+                        if observation["verified"] as? Bool == false { lastEntryFailure = observation }
+                    }) : nil
                 let overviewTree = exposed ? readOverviewTree(targets) : ["status": "NOT_RUN"]
                 if exposed { sendEscape() }
                 let returned = await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 8)
@@ -1985,6 +1991,7 @@ import Security
                                 (returned == nil ? "focusedGroupResumeUnconfirmed" : "nativeAppExposeRoundTripConfirmed")))),
                     "appExposeSubtypeConfirmed": subtypeConfirmed,
                     "overviewReading": overviewReading, "dockOverviewTree": overviewTree, "entryObservations": yielded ?? [],
+                    "lastEntryFailure": lastEntryFailure,
                     "focusedGroupAutomaticallyResumed": returned != nil, "focusedWindow": returned?.window ?? 0,
                     "resumeObservations": returned?.observations ?? []])
             } else { report["appExpose"] = "BLOCKED" }
@@ -2469,7 +2476,7 @@ import Security
         return NSWindow.windowNumber(at: appKit, belowWindowWithWindowNumber: 0)
     }
 
-    private static func blankDesktopPoint() -> CGPoint? {
+    private static func blankDesktopPoint(beside frame: CGRect) -> CGPoint? {
         guard let bounds = targetBounds() else { return nil }
         for y in [0.25, 0.5, 0.75, 0.15, 0.85] {
             for x in [0.25, 0.5, 0.75, 0.15, 0.85] {
@@ -2480,13 +2487,26 @@ import Security
                 if WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: physicalWindow(at: point)) { return point }
             }
         }
+        // An automatically laid-out window can cover every interior grid point.
+        // Try the actual margins without moving any window or assuming they are blank.
+        let bottom = (frame.maxY + bounds.maxY) / 2
+        for candidate in [
+            CGPoint(x: frame.minX + frame.width / 4, y: bottom),
+            CGPoint(x: frame.maxX - frame.width / 4, y: bottom),
+            CGPoint(x: (bounds.minX + frame.minX) / 2, y: frame.midY),
+            CGPoint(x: (frame.maxX + bounds.maxX) / 2, y: frame.midY)
+        ] {
+            let point = CGPoint(x: candidate.x.rounded(), y: candidate.y.rounded())
+            guard bounds.contains(point), !frame.contains(point) else { continue }
+            if WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: physicalWindow(at: point)) { return point }
+        }
         return nil
     }
 
     private static func exerciseDesktopReveal(_ targets: [Target], nonce: UUID, feed: CurrentDesktopWindows,
                                               panels: DisplayPanels, helper: String?, output: URL,
                                               cohort: SignedStageProductCohort?) async -> [String: Any] {
-        guard let active = targets.first, let helper, let point = blankDesktopPoint(), currentDesktop()?.id == active.home else {
+        guard let active = targets.first, let helper, let point = blankDesktopPoint(beside: active.frame), currentDesktop()?.id == active.home else {
             return ["status": "BLOCKED", "reason": "nativeBlankDesktopClickUnavailable", "inputIssued": false]
         }
         let activePoint = CGPoint(x: active.frame.midX, y: active.frame.midY)
