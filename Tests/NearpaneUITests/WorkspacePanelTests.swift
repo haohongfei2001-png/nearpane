@@ -50,10 +50,10 @@ import Testing
             controller.place(on: screen, primary: screen.id, content: .full)
             let frame = try #require(controller.requestedFrame)
             switch edge {
-            case .left: #expect(frame.width == 44 && abs(frame.minX - (rect.x + settings.edgeInset(in: rect.width))) < 0.01)
-            case .right: #expect(frame.width == 44 && abs(frame.maxX - (rect.x + rect.width - settings.edgeInset(in: rect.width))) < 0.01)
-            case .top: #expect(frame.height == 44 && abs(frame.maxY - (rect.y + rect.height - settings.edgeInset(in: rect.height))) < 0.01)
-            case .bottom: #expect(frame.height == 44 && abs(frame.minY - (rect.y + settings.edgeInset(in: rect.height))) < 0.01)
+            case .left: #expect(frame.width == 44 && abs(Double(frame.minX) - (rect.x + settings.edgeInset(in: rect.width))) < 0.01)
+            case .right: #expect(frame.width == 44 && abs(Double(frame.maxX) - (rect.x + rect.width - settings.edgeInset(in: rect.width))) < 0.01)
+            case .top: #expect(frame.height == 44 && abs(Double(frame.maxY) - (rect.y + rect.height - settings.edgeInset(in: rect.height))) < 0.01)
+            case .bottom: #expect(frame.height == 44 && abs(Double(frame.minY) - (rect.y + settings.edgeInset(in: rect.height))) < 0.01)
             }
         }
     }
