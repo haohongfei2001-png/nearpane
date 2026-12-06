@@ -143,7 +143,7 @@ import LyricPlayback
         let store = FileConfigurationStore(url: file)
         var configuration = HostConfiguration()
         configuration.modules = PublicReleasePreset.hostModuleIDs.sorted().map { .init(id: $0, enabled: false) }
-        try store.save(configuration)
+        try await store.save(configuration)
         let host = HostSession(store: store, provider: UnavailableDesktopProvider(), includeSampleModules: false, publicRelease: true)
         await host.start()
         let modulePreferences = host.configuration.modules
@@ -156,7 +156,7 @@ import LyricPlayback
         await host.setAccent(.blue)
         _ = await host.setShowsMenuBarIcon(false)
         #expect(host.registry.preferences.allSatisfy { !$0.enabled })
-        #expect(try store.load() == host.configuration)
+        #expect(try await store.load() == host.configuration)
         host.stop()
         let restored = HostSession(store: FileConfigurationStore(url: file), provider: UnavailableDesktopProvider(),
             includeSampleModules: false, publicRelease: true)

@@ -212,7 +212,14 @@ enum SettingsModuleLifecycleAcceptance {
             try require("enabled-before-lifecycle-" + id, enabled(id))
             try await openArchive(page)
             if id == BuiltinCatalog.memo {
-                try await action("notebook-show-search", "show-notebook-bookmark-search") { has("notebook-search") }
+                // This SwiftUI button's public AXPress reported success without
+                // an observed transition in the native run. Exercise its real
+                // event path once, then require the actual search field.
+                let opening = try await clickNativeButton("notebook-show-search", in: window, output: output) {
+                    has("notebook-search")
+                }
+                try await image("lifecycle-notebook-search-expanded")
+                try require("show-notebook-bookmark-search", opening["passed"] as? Bool == true, opening)
             }
             if !search.isEmpty {
                 let typed = try await enterSearch("Lifecycle", identifier: search, in: window, output: output)
@@ -364,6 +371,48 @@ enum SettingsModuleLifecycleAcceptance {
         }
         document.scrollToVisible(document.convert(window.convertFromScreen(target), from: nil))
         try await Task.sleep(for: .milliseconds(100))
+    }
+
+    private static func clickNativeButton(_ identifier: String, in window: NSWindow, output: URL,
+                                          expecting expected: () -> Bool) async throws -> Facts {
+        let before = expected()
+        let controls = UnifiedWorkbenchAcceptance.nativeControlObservations(identifier, named: [], roles: ["AXButton"], in: window)
+        var evidence: Facts = ["identifier": identifier, "passed": false, "expectedBeforeAction": before,
+            "method": "One AppKit mouse event pair at the unique visible native button", "directModelWrite": false,
+            "controlMatches": controls, "nodesBefore": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)]
+        defer {
+            evidence["nodesAfter"] = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+            if let data = try? JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: output.appendingPathComponent("lifecycle-click-" + identifier + ".json"), options: .atomic)
+            }
+        }
+        guard !before, controls.count == 1, controls[0]["visible"] as? Bool == true,
+              controls[0]["enabled"] as? Bool == true,
+              let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window, roles: ["AXButton"]),
+              window.frame.contains(frame) else { return evidence }
+        let point = window.convertPoint(fromScreen: .init(x: frame.midX, y: frame.midY))
+        var delivered = false
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated {
+                if event.window === window, frame.contains(window.convertPoint(toScreen: event.locationInWindow)) {
+                    delivered = true
+                }
+            }
+            return event
+        }
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap { type in
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+        }
+        guard events.count == 2 else { return evidence }
+        for event in events { NSApp.postEvent(event, atStart: false) }
+        let transitioned = await waitUntil { delivered && expected() }
+        evidence["nativeMouseDownObserved"] = delivered
+        evidence["observedExpectedResult"] = transitioned
+        evidence["passed"] = delivered && transitioned
+        return evidence
     }
 
     private static func enterSearch(_ text: String, identifier: String, in window: NSWindow, output: URL) async throws -> Bool {

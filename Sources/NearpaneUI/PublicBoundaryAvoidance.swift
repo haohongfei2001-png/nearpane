@@ -32,6 +32,7 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored private var refreshInProgress = false
     @ObservationIgnored private var refreshRequested = false
     @ObservationIgnored private var observedReservations: [PublicBoundaryReservation]?
+    @ObservationIgnored private var presentationFrames: [String: SurfaceRect] = [:]
 
     private struct Preferences: Codable { var format = 1; var enabled: Bool; var migratedFrom: String? = nil }
 
@@ -127,10 +128,19 @@ public final class PublicBoundaryAvoidance {
     /// The shared Host calls this after a location, thickness or display change.
     /// Module visibility does not change the reservation.
     public func configurationChanged(screens: [ScreenGeometry]) {
-        guard let host, let next = try? PublicBoundaryPolicy.reservations(configuration: host.configuration, screens: screens),
+        guard let host, let next = try? PublicBoundaryPolicy.reservations(configuration: host.configuration, screens: screens,
+                                                                         presentationFrames: presentationFrames),
               next != observedReservations else { return }
         observedReservations = next
         scheduleRefresh(immediate: true)
+    }
+
+    /// Actual ordinary-panel frames, in AppKit global points. Clearing this
+    /// transient input restores the configured reservation without editing it.
+    public func setPresentationFrames(_ frames: [String: SurfaceRect], screens: [ScreenGeometry]) {
+        guard !finishing, frames != presentationFrames else { return }
+        presentationFrames = frames
+        configurationChanged(screens: screens)
     }
 
     private func scheduleRefresh(immediate: Bool = false, settling: Bool = false) {
@@ -171,7 +181,8 @@ public final class PublicBoundaryAvoidance {
             do {
                 let screens = SystemScreens.geometry()
                 // Keep one reservation per docked display; the worker applies each to windows on that screen.
-                let reservations = try PublicBoundaryPolicy.reservations(configuration: host.configuration, screens: screens)
+                let reservations = try PublicBoundaryPolicy.reservations(configuration: host.configuration, screens: screens,
+                                                                         presentationFrames: presentationFrames)
                 observedReservations = reservations
                 let trusted = AXIsProcessTrusted(), applications = processes()
                 if enabled || pendingRecoveryCount > 0 { observation.update(processes: applications, trusted: trusted) }

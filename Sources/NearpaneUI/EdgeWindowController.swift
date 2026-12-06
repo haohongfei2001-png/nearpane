@@ -79,6 +79,7 @@ public final class EdgeWindowController: NSWindowController {
     private var savedPanelEdge: SurfaceEdge?
     private var folded = false
     private var interactionHidden: Bool?
+    var nativeStageThumbnailFrames: [CGRect] = []
     private(set) var temporarilyExpanded = false
     public init(host: HostSession, modules: EmbeddedModules? = nil,
                 openManagement: ((String, String?) -> Void)? = nil) {
@@ -375,7 +376,12 @@ public final class EdgeWindowController: NSWindowController {
                 Task { await host.updateDisplaySettings(id: screen.id) { $0.floatingPosition = .init(x: point.x, y: point.y) } }
             }
         }
-        let frame = NSRect(x:r.x, y:r.y, width:r.width, height:r.height)
+        let desiredFrame = NSRect(x:r.x, y:r.y, width:r.width, height:r.height)
+        let safe = screen.visibleFrame
+        let frame = StageManagerPanelPlacement.frame(desiredFrame,
+            in: CGRect(x: safe.x, y: safe.y, width: safe.width, height: safe.height),
+            avoiding: nativeStageThumbnailFrames, horizontal: horizontal)
+        if frame.width < desiredFrame.width { display.referenceWidth = min(display.referenceWidth, frame.width) }
         // AppKit can round a fractional point when placing an NSPanel. Remember both values:
         // repeating the same request every observation tick would keep resizing that panel.
         if (window as? EdgePanel)?.draggingFloating != true && (requestedFrame != frame || window?.frame != placedFrame) {

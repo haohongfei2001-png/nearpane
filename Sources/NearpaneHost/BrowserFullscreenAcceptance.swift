@@ -93,24 +93,39 @@ import NearpaneUI
         let root = AXUIElementCreateApplication(target.pid)
         AXUIElementSetMessagingTimeout(root, 0.2)
         var element: AXUIElement?
+        var openingRead: [String: Any] = [:]
         let openingDeadline = ContinuousClock.now.advanced(by: .seconds(15))
         while ContinuousClock.now < openingDeadline, !browser.isTerminated {
             let candidates = (attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter {
                 (attribute($0, kAXTitleAttribute) as? String)?.contains(target.pageTitle) == true &&
                     attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole
             }
-            if candidates.count == 1 { element = candidates[0]; break }
+            if candidates.count == 1 {
+                let candidate = candidates[0]
+                AXUIElementSetMessagingTimeout(candidate, 0.2)
+                var fullscreenValue: CFTypeRef?
+                let read = AXUIElementCopyAttributeValue(candidate, "AXFullScreen" as CFString, &fullscreenValue)
+                let ordinaryFrame = frame(candidate)
+                openingRead = ["fullscreenAXError": read.rawValue,
+                    "fullscreenBoolean": (fullscreenValue as? Bool).map { $0 as Any } ?? NSNull(),
+                    "fullscreenValueType": fullscreenValue.map { CFGetTypeID($0) } ?? 0,
+                    "frameReadable": ordinaryFrame != nil]
+                if read == .success, fullscreenValue as? Bool == false, ordinaryFrame != nil {
+                    element = candidate
+                    break
+                }
+            }
             try await Task.sleep(for: .milliseconds(150))
         }
-        guard let element else { save("NOT_RUN", reason: "The owned browser local page did not expose its native window"); return }
+        receipt["openingRead"] = openingRead
+        guard let element else {
+            save("NOT_RUN", reason: "The owned browser local page did not finish exposing an ordinary native AX window within the opening interval")
+            return
+        }
         AXUIElementSetMessagingTimeout(element, 0.2)
         var settable = DarwinBoolean(false)
         let settableResult = AXUIElementIsAttributeSettable(element, "AXFullScreen" as CFString, &settable)
         receipt["fullscreenAttribute"] = ["settableQueryAXError": settableResult.rawValue, "settable": settable.boolValue]
-        guard attribute(element, "AXFullScreen") as? Bool == false else {
-            save("NOT_RUN", reason: "The owned browser did not expose an ordinary readable native AXFullScreen window")
-            return
-        }
         guard let original = frame(element),
               let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
             save("NOT_RUN", reason: "Browser AX/WindowServer geometry is unavailable"); return

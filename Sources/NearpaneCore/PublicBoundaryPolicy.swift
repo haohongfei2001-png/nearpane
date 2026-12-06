@@ -33,7 +33,8 @@ public enum PublicBoundaryPolicy {
     /// Resolve every display that actually has a docked Host surface. The preferred
     /// display owns the primary panel; secondary displays reserve only when their
     /// own placement is docked. Floating displays must not have their work area shrunk.
-    public static func reservations(configuration: HostConfiguration, screens: [ScreenGeometry]) throws -> [PublicBoundaryReservation] {
+    public static func reservations(configuration: HostConfiguration, screens: [ScreenGeometry],
+                                    presentationFrames: [String: SurfaceRect] = [:]) throws -> [PublicBoundaryReservation] {
         guard let first = screens.first else { return [] }
         let primaryID = screens.first(where: { $0.id == configuration.preferredDisplayID })?.id ?? first.id
         func quartz(_ rect: SurfaceRect) -> SurfaceRect {
@@ -47,8 +48,32 @@ public enum PublicBoundaryPolicy {
             let work = try DesktopWorkArea(display: selected.id, screen: screen, usable: usable,
                 primary: selected.id == primaryID, settings: settings, fallbackEdge: configuration.edge)
             guard work.ordinary != usable else { return nil }
+            var ordinary = work.ordinary
+            // The presenter supplies AppKit global points after any temporary
+            // Stage Manager clearance. Only deepen the existing configured edge
+            // strip; a short/minimized panel must never shrink that reservation.
+            if let presented = presentationFrames[selected.id], presented.geometry.isValid,
+               let overlap = quartz(presented).geometry.intersection(usable.geometry) {
+                let occupied = SurfaceRect(overlap)
+                switch settings.edge ?? configuration.edge {
+                case .left:
+                    let boundary = max(ordinary.x, occupied.x + occupied.width)
+                    ordinary.width -= boundary - ordinary.x
+                    ordinary.x = boundary
+                case .right:
+                    ordinary.width = min(ordinary.x + ordinary.width, occupied.x) - ordinary.x
+                case .top:
+                    let boundary = max(ordinary.y, occupied.y + occupied.height)
+                    ordinary.height -= boundary - ordinary.y
+                    ordinary.y = boundary
+                case .bottom:
+                    ordinary.height = min(ordinary.y + ordinary.height, occupied.y) - ordinary.y
+                }
+            }
+            let reserved = ordinary.integralInterior
+            guard reserved.geometry.isValid else { throw WorkspaceFailure.minimumSize }
             return PublicBoundaryReservation(displayID: selected.id, screen: screen, usable: usable,
-                                              ordinary: work.ordinary.integralInterior)
+                                              ordinary: reserved)
         }
         // Screen enumeration order is not a reservation identity. Keep the
         // worker's change comparison deterministic across display reordering.

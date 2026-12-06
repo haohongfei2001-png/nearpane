@@ -1,0 +1,128 @@
+import AppKit
+import NearpaneCore
+import Testing
+@testable import NearpaneUI
+
+/// Production NSPanel integration with synthetic AppKit thumbnail rectangles.
+/// This does not claim that the operating system moved its Stage Manager UI.
+@MainActor @Suite(.serialized)
+struct NativeStagePanelPlacementTests {
+    @Test(arguments: SurfaceEdge.allCases)
+    func actualPanelAvoidsThumbnailsWithoutDriftOrPersistingTheOffset(edge: SurfaceEdge) async throws {
+        _ = NSApplication.shared
+        let (host, store) = await makeHost(edge: edge)
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close(); host.stop() }
+        let screen = fixtureScreen
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let window = try #require(controller.window)
+        let content = try #require(window.contentView)
+        let originalRequest = try #require(controller.requestedFrame)
+        let originalFrame = window.frame
+        let configuration = host.configuration, persisted = store.value
+        let thumbnails = thumbnailColumn(overlapping: originalRequest, edge: edge)
+        try #require(thumbnails.contains { originalRequest.intersects($0) })
+
+        controller.nativeStageThumbnailFrames = thumbnails
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let adjustedRequest = try #require(controller.requestedFrame)
+        let adjustedFrame = window.frame
+        #expect(adjustedRequest != originalRequest)
+        #expect(adjustedRequest.size == originalRequest.size)
+        #expect(adjustedFrame.size == originalFrame.size)
+        #expect(visibleFrame.contains(adjustedRequest) && visibleFrame.contains(adjustedFrame))
+        for thumbnail in thumbnails {
+            #expect(!adjustedRequest.intersects(thumbnail))
+            #expect(!adjustedFrame.intersects(thumbnail))
+        }
+        #expect(controller.window === window && window.contentView === content)
+        #expect(host.configuration == configuration && store.value == persisted)
+
+        // The same real screen and user settings must remain the placement
+        // baseline; applying an offset to the last frame would drift here.
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(controller.requestedFrame == adjustedRequest && window.frame == adjustedFrame)
+        controller.nativeStageThumbnailFrames = []
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(controller.requestedFrame == originalRequest && window.frame == originalFrame)
+        #expect(host.configuration == configuration && store.value == persisted)
+    }
+
+    @Test func temporaryExpansionAndLocalTextResponderSurviveThumbnailGeometryChanges() async throws {
+        _ = NSApplication.shared
+        let (host, store) = await makeHost(edge: .left, minimized: true)
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close(); host.stop() }
+        let screen = fixtureScreen
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        controller.toggleTemporaryExpansion()
+        try #require(controller.temporarilyExpanded)
+        let window = try #require(controller.window)
+        let content = try #require(window.contentView)
+        let originalRequest = try #require(controller.requestedFrame)
+        let originalFrame = window.frame
+        let configuration = host.configuration, persisted = store.value
+        let editor = NSTextView(frame: NSRect(x: 16, y: 16, width: 180, height: 48))
+        editor.string = "Stage fixture draft"
+        content.addSubview(editor)
+        editor.setSelectedRange(NSRange(location: 3, length: 0))
+        // Exercise only this window's responder chain. No activation, ordering
+        // or global key-window assertion is needed for a geometry-only change.
+        try #require(window.makeFirstResponder(editor))
+        defer { window.makeFirstResponder(nil) }
+        let thumbnails = thumbnailColumn(overlapping: originalRequest, edge: .left)
+        try #require(thumbnails.contains { originalRequest.intersects($0) })
+
+        controller.nativeStageThumbnailFrames = thumbnails
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let adjusted = try #require(controller.requestedFrame)
+        #expect(adjusted != originalRequest && adjusted.size == originalRequest.size)
+        for thumbnail in thumbnails {
+            #expect(!adjusted.intersects(thumbnail) && !window.frame.intersects(thumbnail))
+        }
+        #expect(controller.temporarilyExpanded && host.configuration.surfaceMinimized)
+        #expect(controller.window === window && window.contentView === content)
+        #expect(window.firstResponder === editor && editor.selectedRange() == NSRange(location: 3, length: 0))
+        #expect(editor.string == "Stage fixture draft")
+
+        controller.nativeStageThumbnailFrames = []
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(controller.requestedFrame == originalRequest && window.frame == originalFrame)
+        #expect(controller.temporarilyExpanded && window.firstResponder === editor)
+        #expect(host.configuration == configuration && store.value == persisted)
+    }
+
+    private var visibleFrame: CGRect { CGRect(x: -280, y: 84, width: 1024, height: 912) }
+
+    private var fixtureScreen: ScreenGeometry {
+        ScreenGeometry(id: "native-stage-placement",
+            frame: SurfaceRect(x: -280, y: 60, width: 1024, height: 960),
+            visibleFrame: SurfaceRect(x: -280, y: 84, width: 1024, height: 912))
+    }
+
+    private func makeHost(edge: SurfaceEdge, minimized: Bool = false) async -> (HostSession, MemoryConfigurationStore) {
+        var configuration = HostConfiguration()
+        let enabled = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo]
+        configuration.modules = BuiltinCatalog.productManifests.map {
+            ModulePreference(id: $0.id, enabled: enabled.contains($0.id), pinned: false)
+        }
+        configuration.surfaceMinimized = minimized
+        var settings = DisplaySettings()
+        settings.edge = edge
+        settings.measures[.panelWidth] = Measure(240)
+        configuration.displays[fixtureScreen.id] = settings
+        let store = MemoryConfigurationStore(configuration)
+        let host = HostSession(store: store, provider: UnavailableDesktopProvider(), includeSampleModules: false)
+        await host.start()
+        return (host, store)
+    }
+
+    private func thumbnailColumn(overlapping frame: CGRect, edge: SurfaceEdge) -> [CGRect] {
+        let safe = visibleFrame, width: CGFloat = 240, height: CGFloat = 140
+        let x = edge == .left || edge == .top ? safe.minX + 6 : safe.maxX - 6 - width
+        let y = min(safe.maxY - height, max(safe.minY, frame.midY - height / 2))
+        let secondY = y - height - 24 >= safe.minY ? y - height - 24 : y + height + 24
+        return [CGRect(x: x, y: y, width: width, height: height),
+                CGRect(x: x, y: secondY, width: width, height: height)]
+    }
+}

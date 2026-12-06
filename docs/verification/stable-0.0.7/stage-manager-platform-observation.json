@@ -1,0 +1,185 @@
+{
+  "schema": 1,
+  "observationDate": "2026-12-07",
+  "platform": "Version 27.0 (Build 26A428)",
+  "source": "engineering/stage-manager-native-observation.swift at ef71c79d",
+  "scope": "Standalone native NSPanel comparison using production collection flags; the complete Nearpane application was not under test.",
+  "stageManagerPreexisting": true,
+  "systemPreferencesChanged": false,
+  "observedEdge": "right",
+  "displayFrame": "{{0, 0}, {1470, 956}}",
+  "displayVisibleFrame": "{{0, 0}, {1470, 923}}",
+  "samples": [
+    {
+      "name": "sidebar-only-join-all-A",
+      "targetActivated": true,
+      "panelVisible": true,
+      "panelFrame": "{{1222, 595}, {240, 320}}",
+      "collectionBehavior": 262729,
+      "overlappingSystemWindowCount": 4,
+      "systemWindowFrames": [
+        "{{1411, 194}, {66, 82}}",
+        "{{1354, 141}, {100, 119}}",
+        "{{1411, 320}, {66, 82}}",
+        "{{1367, 267}, {88, 106}}",
+        "{{1411, 499}, {66, 82}}",
+        "{{1323, 387}, {138, 162}}",
+        "{{1411, 625}, {66, 82}}",
+        "{{1385, 566}, {70, 103}}",
+        "{{1411, 803}, {66, 82}}",
+        "{{1343, 676}, {112, 172}}"
+      ]
+    },
+    {
+      "name": "sidebar-only-join-all-B",
+      "targetActivated": true,
+      "panelVisible": true,
+      "panelFrame": "{{1222, 595}, {240, 320}}",
+      "collectionBehavior": 262729,
+      "overlappingSystemWindowCount": 4,
+      "systemWindowFrames": [
+        "{{1411, 194}, {66, 82}}",
+        "{{1354, 141}, {100, 119}}",
+        "{{1411, 320}, {66, 82}}",
+        "{{1367, 267}, {88, 106}}",
+        "{{1411, 499}, {66, 82}}",
+        "{{1323, 387}, {138, 162}}",
+        "{{1411, 625}, {66, 82}}",
+        "{{1385, 566}, {70, 103}}",
+        "{{1411, 803}, {66, 82}}",
+        "{{1343, 676}, {112, 172}}"
+      ]
+    },
+    {
+      "name": "sidebar-only-auxiliary-A",
+      "targetActivated": true,
+      "panelVisible": true,
+      "panelFrame": "{{1222, 595}, {240, 320}}",
+      "collectionBehavior": 131657,
+      "overlappingSystemWindowCount": 4,
+      "systemWindowFrames": [
+        "{{1411, 194}, {66, 82}}",
+        "{{1354, 141}, {100, 119}}",
+        "{{1411, 320}, {66, 82}}",
+        "{{1367, 267}, {88, 106}}",
+        "{{1411, 499}, {66, 82}}",
+        "{{1323, 387}, {138, 162}}",
+        "{{1411, 625}, {66, 82}}",
+        "{{1385, 566}, {70, 103}}",
+        "{{1411, 803}, {66, 82}}",
+        "{{1343, 676}, {112, 172}}"
+      ]
+    },
+    {
+      "name": "sidebar-only-auxiliary-B",
+      "targetActivated": true,
+      "panelVisible": true,
+      "panelFrame": "{{1222, 595}, {240, 320}}",
+      "collectionBehavior": 131657,
+      "overlappingSystemWindowCount": 4,
+      "systemWindowFrames": [
+        "{{1411, 194}, {66, 82}}",
+        "{{1354, 141}, {100, 119}}",
+        "{{1411, 320}, {66, 82}}",
+        "{{1367, 267}, {88, 106}}",
+        "{{1411, 499}, {66, 82}}",
+        "{{1323, 387}, {138, 162}}",
+        "{{1411, 625}, {66, 82}}",
+        "{{1385, 566}, {70, 103}}",
+        "{{1411, 803}, {66, 82}}",
+        "{{1343, 676}, {112, 172}}"
+      ]
+    },
+    {
+      "name": "main-open-join-all-A",
+      "targetActivated": true,
+      "panelVisible": true,
+      "panelFrame": "{{1222, 595}, {240, 320}}",
+      "collectionBehavior": 262729,
+      "overlappingSystemWindowCount": 4,
+      "systemWindowFrames": [
+        "{{1411, 194}, {66, 82}}",
+        "{{1354, 141}, {100, 119}}",
+        "{{1411, 320}, {66, 82}}",
+        "{{1369, 267}, {86, 106}}",
+        "{{1411, 499}, {66, 82}}",
+        "{{1323, 387}, {138, 162}}",
+        "{{1411, 625}, {66, 82}}",
+        "{{1367, 565}, {88, 104}}",
+        "{{1411, 803}, {66, 82}}",
+        "{{1343, 676}, {112, 172}}"
+      ]
+    },
+    {
+      "name": "main-open-join-all-B",
+      "targetActivated": false,
+      "panelVisible": true,
+      "panelFrame": "{{1222, 595}, {240, 320}}",
+      "collectionBehavior": 262729,
+      "overlappingSystemWindowCount": 4,
+      "systemWindowFrames": [
+        "{{1411, 194}, {66, 82}}",
+        "{{1354, 141}, {100, 119}}",
+        "{{1411, 320}, {66, 82}}",
+        "{{1369, 267}, {86, 106}}",
+        "{{1411, 499}, {66, 82}}",
+        "{{1323, 387}, {138, 162}}",
+        "{{1411, 625}, {66, 82}}",
+        "{{1367, 565}, {88, 104}}",
+        "{{1411, 803}, {66, 82}}",
+        "{{1343, 676}, {112, 172}}"
+      ]
+    },
+    {
+      "name": "main-open-auxiliary-A",
+      "targetActivated": true,
+      "panelVisible": true,
+      "panelFrame": "{{1222, 595}, {240, 320}}",
+      "collectionBehavior": 131657,
+      "overlappingSystemWindowCount": 4,
+      "systemWindowFrames": [
+        "{{1411, 194}, {66, 82}}",
+        "{{1354, 141}, {100, 119}}",
+        "{{1411, 320}, {66, 82}}",
+        "{{1369, 267}, {86, 106}}",
+        "{{1411, 499}, {66, 82}}",
+        "{{1323, 387}, {138, 162}}",
+        "{{1411, 625}, {66, 82}}",
+        "{{1367, 565}, {88, 104}}",
+        "{{1411, 803}, {66, 82}}",
+        "{{1343, 676}, {112, 172}}"
+      ]
+    },
+    {
+      "name": "main-open-auxiliary-B",
+      "targetActivated": false,
+      "panelVisible": true,
+      "panelFrame": "{{1222, 595}, {240, 320}}",
+      "collectionBehavior": 131657,
+      "overlappingSystemWindowCount": 4,
+      "systemWindowFrames": [
+        "{{1411, 194}, {66, 82}}",
+        "{{1354, 141}, {100, 119}}",
+        "{{1411, 320}, {66, 82}}",
+        "{{1369, 267}, {86, 106}}",
+        "{{1411, 499}, {66, 82}}",
+        "{{1323, 387}, {138, 162}}",
+        "{{1411, 625}, {66, 82}}",
+        "{{1367, 565}, {88, 104}}",
+        "{{1411, 803}, {66, 82}}",
+        "{{1343, 676}, {112, 172}}"
+      ]
+    }
+  ],
+  "finding": "Both valid same-edge collection-behavior variants overlapped four visible system windows. Auxiliary did not change the system thumbnail geometry. Two main-open B activation requests were not granted and are excluded from activation conclusions.",
+  "cleanup": {
+    "allOwnedTargetsExited": true,
+    "originalFrontmostRestored": true
+  },
+  "followup": {
+    "implementation": "Observe public WindowServer geometry off the main thread; move only the Nearpane panel, keep configuration unchanged, and deepen ordinary-window reservations when necessary.",
+    "nativeObservation": "NOT_RUN",
+    "reason": "Remote Desktop Commander paused tool calls at its monthly usage limit before the adjusted production-geometry probe could be compiled or run.",
+    "temporaryDirectoryCleanup": "The final removal of the owned temporary probe directory could not be requested after the tool pause. All probe targets had already exited."
+  }
+}

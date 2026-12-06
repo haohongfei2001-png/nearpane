@@ -1,6 +1,9 @@
 // Standalone platform observation, not Nearpane product acceptance.
-// Build: xcrun swiftc -swift-version 6 -parse-as-library <this-file> -o StageProbe
+// Build: xcrun swiftc -swift-version 6 -parse-as-library <this-file>
+//   Sources/NearpaneUI/StageManagerPanelPlacement.swift
+//   Sources/NearpaneUI/StageManagerThumbnailObservation.swift -o StageProbe
 // Run:   StageProbe observe /absolute/path/to/new-results-directory
+//        StageProbe observe-adjusted /absolute/path/to/new-results-directory
 // Stage Manager must already be enabled. No system preferences or permissions
 // are changed. Screenshots include only this probe's own opaque windows.
 import AppKit
@@ -20,9 +23,10 @@ private struct ProbeError: Error { let message: String }
         let arguments = CommandLine.arguments
         if arguments.count == 5, arguments[1] == "target", let parent = Int32(arguments[4]) {
             try target(label: arguments[2], ready: URL(fileURLWithPath: arguments[3]), parent: parent)
-        } else if arguments.count == 3, arguments[1] == "observe" {
+        } else if arguments.count == 3, ["observe", "observe-adjusted"].contains(arguments[1]) {
             guard #available(macOS 15.0, *) else { throw ProbeError(message: "macOS 15 or newer is required.") }
-            try observe(output: URL(fileURLWithPath: arguments[2], isDirectory: true))
+            try observe(output: URL(fileURLWithPath: arguments[2], isDirectory: true),
+                        coordinated: arguments[1] == "observe-adjusted")
         } else {
             throw ProbeError(message: "Use StageProbe observe /absolute/path/to/new-results-directory")
         }
@@ -128,7 +132,7 @@ private struct ProbeError: Error { let message: String }
     }
 
     @available(macOS 15.0, *)
-    @MainActor private static func observe(output: URL) throws {
+    @MainActor private static func observe(output: URL, coordinated: Bool) throws {
         let originalFrontmost = NSWorkspace.shared.frontmostApplication
         let app = NSApplication.shared
         let originalPolicy = app.activationPolicy()
@@ -144,7 +148,8 @@ private struct ProbeError: Error { let message: String }
             "stageManagerSetting": "Preexisting; neither read nor modified by this probe",
             "thumbnailClearance": "Not determined from system-window geometry alone",
             "windowTitlesOrContentsFromOtherAppsRecorded": false,
-            "screenCapturePreflight": CGPreflightScreenCaptureAccess()]
+            "screenCapturePreflight": CGPreflightScreenCaptureAccess(),
+            "productionGeometryCoordination": coordinated]
         defer {
             app.windows.forEach { $0.close() }
             for child in children where child.isRunning { child.terminate() }
@@ -190,16 +195,31 @@ private struct ProbeError: Error { let message: String }
             let safe = screen.visibleFrame
             report["displayFrame"] = NSStringFromRect(screen.frame)
             report["displayVisibleFrame"] = NSStringFromRect(safe)
+            let initialRows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [Facts] ?? []
+            let initialSystem = initialRows.filter { $0[kCGWindowOwnerName as String] as? String == "WindowManager" }
+            let systemRects = initialSystem.compactMap(bounds)
+            let rightCount = systemRects.filter { $0.midX > screen.frame.midX }.count
+            let leftCount = systemRects.count - rightCount
+            let observeRight = rightCount > leftCount
+            report["observedEdge"] = observeRight ? "right" : "left"
+            report["initialWindowManagerWindows"] = initialSystem.map(geometry)
             for primaryOpen in [false, true] {
                 app.setActivationPolicy(primaryOpen ? .regular : .accessory)
                 let primary = primaryOpen ? window("Stage diagnostic primary window", frame: NSRect(
                     x: safe.midX - 260, y: safe.midY - 180, width: 520, height: 360)) : nil
                 primary?.makeKeyAndOrderFront(nil)
                 defer { primary?.close() }
-                for auxiliary in [false, true] {
+                for auxiliary in (coordinated ? [false] : [false, true]) {
                     let height = min(320, safe.height * 0.4)
-                    let requested = NSRect(x: safe.minX + 8, y: safe.maxY - height - 8, width: 240, height: height)
-                    let panel = ProbePanel(contentRect: requested, styleMask: [.borderless, .nonactivatingPanel],
+                    let requested = NSRect(x: observeRight ? safe.maxX - 248 : safe.minX + 8,
+                        y: safe.maxY - height - 8, width: 240, height: height)
+                    let menuBarTop = NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY
+                    func desiredFrame() -> CGRect {
+                        coordinated ? StageManagerPanelPlacement.frame(requested, in: safe,
+                            avoiding: StageManagerThumbnailObservation.read(menuBarScreenTop: menuBarTop),
+                            horizontal: false) : requested
+                    }
+                    let panel = ProbePanel(contentRect: desiredFrame(), styleMask: [.borderless, .nonactivatingPanel],
                         backing: .buffered, defer: true)
                     defer { panel.close() }
                     panel.animationBehavior = .none
@@ -230,10 +250,17 @@ private struct ProbeError: Error { let message: String }
                     app.activate(ignoringOtherApps: true)
                     pump(0.4)
                     for target in targets {
-                        let accepted = target.app.activate(options: [.activateIgnoringOtherApps])
+                        app.activate()
+                        pump(0.2)
+                        app.yieldActivation(to: target.app)
+                        let accepted = target.app.activate(from: .current, options: [.activateAllWindows])
                         pump(1.2)
+                        if coordinated {
+                            panel.setFrame(desiredFrame(), display: false)
+                            pump(0.2)
+                        }
                         let name = (primaryOpen ? "main-open" : "sidebar-only") + "-" +
-                            (auxiliary ? "auxiliary" : "join-all") + "-" + target.label
+                            (coordinated ? "coordinated" : auxiliary ? "auxiliary" : "join-all") + "-" + target.label
                         let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [Facts] ?? []
                         let own = rows.first { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == panel.windowNumber
                             && ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid() }
@@ -244,6 +271,8 @@ private struct ProbeError: Error { let message: String }
                             "appKitVisible": panel.isVisible, "windowServerVisible": own != nil,
                             "appKitOcclusionVisible": panel.occlusionState.contains(.visible),
                             "targetActivationRequested": accepted,
+                            "targetTerminated": target.app.isTerminated,
+                            "targetProcessAlive": kill(target.app.processIdentifier, 0) == 0,
                             "targetActivated": NSWorkspace.shared.frontmostApplication?.processIdentifier == target.app.processIdentifier,
                             "windowServerPanel": own.map(geometry) ?? [:], "windowManagerWindows": system.map(geometry)]
                         if let panelBounds = own.flatMap(bounds) {
