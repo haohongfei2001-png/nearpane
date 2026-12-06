@@ -904,8 +904,13 @@ package struct PreparedStageActivation {
             guard ownsContinuation(continuation), openingCurrent?() == true,
                   baseline.sequence == continuation.baseline.sequence, baseline.windows == continuation.baseline.windows,
                   c.minimizationOrigin == nil, c.minimizationSibling == nil else { throw StageSwitchError.interrupted }
-            _ = try await witness.observeSelectionPrimitive(c, token: continuation.token, owner: owner,
-                expected: c.before, focus: continuation.focus, settling: false)
+            // FOCUS performs its complete original-window preflight inside the
+            // ordinary writer, after the durable pending entry. Preparing the
+            // same read here only repeats it before that later, fresher proof.
+            if c.action != .focus {
+                _ = try await witness.observeSelectionPrimitive(c, token: continuation.token, owner: owner,
+                    expected: c.before, focus: continuation.focus, settling: false)
+            }
             try requireCurrent()
             guard ownsContinuation(continuation), openingCurrent?() == true else { throw StageSwitchError.interrupted }
             let token = UUID(); preparedDispatch = token

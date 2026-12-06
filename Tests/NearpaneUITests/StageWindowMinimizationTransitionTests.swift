@@ -15,6 +15,36 @@ import Testing
             to: new, currentSeparateSpaces: separate)
     }
 
+    @Test(arguments: ["unchanged", "expanded", "display", "scale", "home"])
+    func anIncompleteMinimizationRosterMayKeepOnlyItsOriginalNativeEnvironment(_ change: String) throws {
+        let fixture = StageHostGroupProjectionTests()
+        var previous = fixture.snapshot([fixture.window(8)], accessibility: .available)
+        previous.displays = [display(id: fixture.display)]
+        let request = DesktopReadRequest(session: previous.sessionID, revision: previous.revision + 1,
+            parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+        var incomplete = fixture.snapshot([fixture.window(8)], complete: false, request: request, accessibility: .partial)
+        incomplete.displays = change == "unchanged" ? previous.displays :
+            [display(id: change == "display" ? UUID().uuidString : fixture.display,
+                usable: .init(x: 0, y: 31, width: 1024, height: 680), scale: change == "scale" ? 2 : 1)]
+        if change != "unchanged" { incomplete.topologyFingerprint = "expanded-usable-area" }
+        if change == "home" {
+            incomplete.scopes = [.init(id: "scope", displayID: fixture.display,
+                records: [.init(id: "4", isCurrent: true, ordinaryUUID: UUID())])]
+        }
+        incomplete.native?.catalogIssues = ["windowRosterChanged"]
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: fixture.display)), nativeSpace: fixture.space)
+        let retained = Set([NativeSpaceWindow(pid: 614, birth: 3400, number: 8)])
+        let minimizing = StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog(incomplete,
+            after: previous, scope: scope, permissionsAvailable: true, retained: retained, minimizing: true)
+        let idle = StageWindowEngineWitness.retainsEnvironmentDuringIncompleteCatalog(incomplete,
+            after: previous, scope: scope, permissionsAvailable: true, retained: retained)
+        #expect(minimizing == (change == "unchanged" || change == "expanded"))
+        #expect(idle == (change == "unchanged"))
+        #expect(incomplete.native?.catalogComplete == false)
+        #expect(StageWindowEngineWitness.homeCatalog(incomplete, display: fixture.display, space: fixture.space,
+            session: previous.sessionID, topology: incomplete.topologyFingerprint) == nil)
+    }
+
     @Test func aCompleteSecondPostMayOnlySupplyTheExactOriginalMinimizedCue() {
         let visible = StageWindowState(window: .init(pid: 42, birth: 17, number: 100), lifetime: UUID(),
             frame: .init(x: 120, y: 386, width: 250, height: 202), visibility: .visible)

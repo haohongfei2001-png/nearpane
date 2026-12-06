@@ -381,11 +381,16 @@ import Testing
         #expect(race.boundaries.count == 3)
         if change == "complete" {
             #expect(race.failure == nil && race.result?.revision == closing.revision)
-            #expect(race.physicalReads == [17, 18, 17, 18])
+            // Each complete batch reads both originals; concurrent receivers
+            // need not start in window-number order within that batch.
+            #expect(race.physicalReads.count == 4)
+            #expect(race.physicalReads.prefix(2).sorted() == [17, 18])
+            #expect(race.physicalReads.suffix(2).sorted() == [17, 18])
             #expect(!race.feed.groups.needsRebinding(prior))
         } else {
             #expect(race.result == nil && race.failure is StageSwitchError)
-            #expect(race.physicalReads == [17, 18] && race.feed.groups.needsRebinding(prior))
+            #expect(race.physicalReads.sorted() == [17, 18])
+            #expect(race.feed.groups.needsRebinding(prior))
             #expect(race.feed.managementSnapshot?.native?.catalogComplete == false)
         }
         #expect(!race.feed.stageEngine.holdsDispatch)

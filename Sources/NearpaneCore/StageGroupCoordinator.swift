@@ -241,12 +241,13 @@ public enum StageSwitchError: LocalizedError, Equatable {
     private var epoch = UUID()
     private var coldOpeningRevision = UUID()
     private var groupStacking = [UUID: [NativeSpaceWindow]]()
-    /// Two distinct, already checked post-write observations from one primitive.
-    /// This value never escapes its still-owned metadata scope or grants a write.
+    /// Actual post-write observations in their still-owned metadata scope.
+    /// A settled continuation needs one whole-group read after its independently
+    /// confirmed primitives; other paths retain their distinct physical pair.
     private struct SelectionConfirmations {
         let metadata: StageMetadataReadScope
         let beforeSequence: UInt64
-        let first, second: StageWindowSample
+        let samples: [StageWindowSample]
     }
     private struct MinimizedRetirement {
         let first: StageWindowSample, command: StageWindowCommand
@@ -1217,48 +1218,48 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 ["expected": keys(Array(expectedParkedIDs)), "actual": keys(Array(parkedIDs))]
             }) else { throw StageSwitchError.incomplete }
             if let confirmations {
-                guard owner?.backend == .spaces, confirmations.second.sequence == last.sequence,
-                      confirmations.first.sequence > confirmations.beforeSequence,
-                      confirmations.second.sequence > confirmations.first.sequence,
-                      confirmations.second.windows == last.windows,
-                      confirmations.second.focus == last.focus,
-                      confirmations.second.foreignFocusScope == last.foreignFocusScope,
-                      confirmations.second.frontToBack == last.frontToBack
+                guard owner?.backend == .spaces, let first = confirmations.samples.first,
+                      let final = confirmations.samples.last,
+                      confirmations.samples.count == 1 || confirmations.samples.count == 2,
+                      first.sequence > confirmations.beforeSequence, final.sequence == last.sequence,
+                      final.windows == last.windows, final.focus == last.focus,
+                      final.foreignFocusScope == last.foreignFocusScope,
+                      final.frontToBack == last.frontToBack
                 else { throw StageSwitchError.interrupted }
             }
+            let reusedCount = confirmations?.samples.count ?? 0
             var confirmationSequence = confirmations?.beforeSequence ?? last.sequence
             var confirmedSequences = [UInt64]()
-            var completedWithPostWritePair = false
+            var completedWithPostWriteObservations = false
             var retainedMinimizationHandoff: StageFinalMinimizationRead?
-            for index in 0..<3 {
+            for index in 0..<(confirmations == nil ? 3 : reusedCount + 1) {
                 try requireCompletionIntent()
                 let next: StageWindowSample
-                if let confirmations, index < 2 {
-                    // Both samples were independently read after this exact
-                    // primitive, under the metadata scope still owning this call.
+                if let confirmations, index < reusedCount {
+                    // These samples were actually read after the completed writes,
+                    // under the metadata scope still owning this call.
                     // Re-run every final selection comparison; do not turn the
                     // coordinator's last state into another physical observation.
-                    next = try validate(index == 0 ? confirmations.first : confirmations.second,
-                                        after: confirmationSequence)
+                    next = try validate(confirmations.samples[index], after: confirmationSequence)
                 } else {
-                    if let confirmations, index == 2 {
-                        // The two independent post-write observations above have
-                        // already passed every final comparison. Keep the original
+                    if let confirmations, index == reusedCount {
+                        // The actual post-write observations above have already
+                        // passed every final comparison. Keep the original
                         // minimize receiver armed across the last health await;
                         // an absent receiver retains the fresh fallback read.
                         retainedMinimizationHandoff = finalRead?(nil)
                         if finalRead == nil || retainedMinimizationHandoff?.isCurrent == true,
                            let engine = session as? StageEngineSession,
                            engine.hasMetadataReadScope(confirmations.metadata) {
-                            completedWithPostWritePair = true
+                            completedWithPostWriteObservations = true
                             break
                         }
                     }
                     next = try await read(within: confirmations?.metadata)
-                    if confirmations != nil, index == 2 { _ = finalRead?(next) }
+                    if confirmations != nil, index == reusedCount { _ = finalRead?(next) }
                 }
                 try requireCompletionIntent()
-                if finalRead != nil, confirmations != nil, index == 2 {
+                if finalRead != nil, confirmations != nil, index == reusedCount {
                     // The caller still holds the exact HIDE scope. A complete
                     // minimize sample must reach its read-only proof before we
                     // classify its lost focus as an unrelated takeover.
@@ -1297,9 +1298,9 @@ public enum StageSwitchError: LocalizedError, Equatable {
                       }) else { throw StageSwitchError.incomplete }
                 confirmationSequence = next.sequence
                 confirmedSequences.append(next.sequence)
-                // Rechecking the first two values must not move the current
+                // Rechecking the supplied values must not move the current
                 // read sequence backwards, even transiently.
-                if confirmations == nil || index == 2 { last = next }
+                if confirmations == nil || index == reusedCount { last = next }
             }
             if !parked.isEmpty || requiresSelectionHealth {
                 // Check every retained slot and its occupants at the selection
@@ -1318,7 +1319,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 // Only a visibility scope may retire its settled prefix for a
                 // newer card here. FOCUS and PLACE keep their separate, fresh
                 // prefix-settlement reads when the selection is superseded.
-                if let confirmations, confirmations.metadata.purpose == .hide || confirmations.metadata.purpose == .show,
+                if let confirmations, confirmations.samples.count == 2,
+                   confirmations.metadata.purpose == .hide || confirmations.metadata.purpose == .show,
                    let sealedJournal, let engine = session as? StageEngineSession,
                    !current(), newerChoice(), epoch == token, !Task.isCancelled, !engine.minimizationPending(),
                    engine.hasMetadataReadScope(confirmations.metadata),
@@ -1366,9 +1368,9 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 else { throw StageSwitchError.interrupted }
                 last = final
             }
-            if completedWithPostWritePair, let confirmations {
+            if completedWithPostWriteObservations, let confirmations {
                 // Health is the only remaining suspension after the confirmed
-                // pair. Recheck its exact read authority and live bindings before
+                // observations. Recheck their exact authority and live bindings before
                 // committing, without inventing another physical observation.
                 guard let engine = session as? StageEngineSession,
                       engine.hasMetadataReadScope(confirmations.metadata),
@@ -1381,8 +1383,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
             if let confirmations, ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
                 let event: [String: Any] = ["event": "stageSelectionVerificationBatch", "intent": intent.uuidString,
                     "group": group.uuidString, "metadata": confirmations.metadata.id.uuidString,
-                    "sequences": confirmedSequences, "reusedPostWriteObservations": 2,
-                    "newFinalObservations": confirmedSequences.count - 2, "uptime": ProcessInfo.processInfo.systemUptime]
+                    "sequences": confirmedSequences, "reusedPostWriteObservations": reusedCount,
+                    "newFinalObservations": confirmedSequences.count - reusedCount, "uptime": ProcessInfo.processInfo.systemUptime]
                 if var data = try? JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]) {
                     data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
                 }
@@ -1964,7 +1966,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         guard let postScope, engine.hasMetadataReadScope(postScope), let firstPost,
                               canFinishSelection(after: primitive, firstPost: firstPost) else { return }
                         try await verifySelection(reusing: .init(metadata: postScope, beforeSequence: prepared.sample.sequence,
-                                                                 first: firstPost, second: last))
+                                                                 samples: [firstPost, last]))
                         try commitSelection()
                     }
                     return
@@ -1994,7 +1996,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                               engine.hasMetadataReadScope(postScope), let firstPost,
                               canFinishSelection(after: primitive, firstPost: firstPost) else { return }
                         try await verifySelection(reusing: .init(metadata: postScope, beforeSequence: pre.sequence,
-                                                                 first: firstPost, second: last))
+                                                                 samples: [firstPost, last]))
                         try commitSelection()
                     }
                     return
@@ -2032,7 +2034,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     }
                     do {
                         try await verifySelection(reusing: .init(metadata: metadata, beforeSequence: pre.sequence,
-                            first: firstPost, second: baseline), finalRead: trackFinalVerification)
+                            samples: [firstPost, baseline]), finalRead: trackFinalVerification)
                     } catch {
                         var failure = error
                         if finalVerificationStarted, action == .hide, id != preferred.windowHint,
@@ -2257,21 +2259,19 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     var finalMinimization: StageFinalMinimizationRead?
                     defer { finalMinimization?.finish() }
                     do {
-                        let closing = try await read(within: metadata)
-                        last = closing
                         let finalRead: (@MainActor (StageWindowSample?) -> StageFinalMinimizationRead?)?
                         if lastAction == .hide {
                             finalRead = { (sample: StageWindowSample?) -> StageFinalMinimizationRead? in
-                                if sample == nil { finalMinimization = engine.armFinalMinimizationRead(closing, metadata) }
+                                if sample == nil { finalMinimization = engine.armFinalMinimizationRead(opening, metadata) }
                                 return finalMinimization
                             }
                         } else { finalRead = nil }
                         try await verifySelection(reusing: .init(metadata: metadata, beforeSequence: beforeSequence,
-                            first: opening, second: closing), finalRead: finalRead)
+                            samples: [opening]), finalRead: finalRead)
                     } catch {
-                        // The first real whole observation already proves every
-                        // completed primitive. Preserve the original unnotified
-                        // minimize handoff if the second read meets its animation.
+                        // The whole observation already proves every completed
+                        // primitive. A minimize cue during health or a fresh fallback
+                        // read still yields through the original retained receiver.
                         if lastAction == .hide, engine.hasMetadataReadScope(metadata), epoch == token, !Task.isCancelled,
                            session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
                            let visible = opening.windows[preferred.windowHint], visible.visibility == .visible,

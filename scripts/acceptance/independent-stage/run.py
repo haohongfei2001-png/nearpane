@@ -408,7 +408,7 @@ def source_checks(out, env):
                         "SpacesWorkerLifecycleTests", "NativeSidebarNavigationTests",
                         "DesktopPreviewContinuityTests", "DesktopReaderFrameTests", "DesktopOverviewReaderTests",
                         "MissionControlReaderSchedulingTests", "SystemWindowDispatchTests"))
-    checks["swift"] = execute(["bash", "scripts/test.sh", "--jobs", "4", "--filter", pattern,
+    checks["swift"] = execute(["bash", "scripts/test.sh", "--jobs", "4", "--no-parallel", "--filter", pattern,
                                 "--xunit-output", out / "swift.xml"], out, "swift", env, 1200)
     if checks["swift"]["status"] == "PASS":
         try:

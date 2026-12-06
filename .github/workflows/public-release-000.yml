@@ -154,7 +154,20 @@ jobs:
         run: |
           mkdir -p build/public-000-evidence
           set -o pipefail
-          bash scripts/test.sh --no-parallel 2>&1 | tee build/public-000-evidence/source-tests.log
+          rm -f build/public-000-evidence/source-tests.xml
+          bash scripts/test.sh --no-parallel --xunit-output build/public-000-evidence/source-tests.xml \
+            2>&1 | tee build/public-000-evidence/source-tests.log
+          python3 - <<'PY'
+          import pathlib, re, xml.etree.ElementTree as ET
+          root = pathlib.Path('build/public-000-evidence')
+          log = (root / 'source-tests.log').read_text()
+          if not re.search(r'(?m)^✔ Test run with [0-9]+ tests?\b.* passed after ', log):
+              raise SystemExit('Swift test process exited without completing its test run')
+          cases = ET.parse(root / 'source-tests.xml').findall('.//testcase')
+          if not cases or any(c.find(tag) is not None for c in cases for tag in ('failure', 'error')) \
+                  or not any(c.find('skipped') is None for c in cases):
+              raise SystemExit('Swift test report has no completed passing suite')
+          PY
       - name: Build the complete native application
         run: |
           set -o pipefail

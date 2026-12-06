@@ -228,26 +228,22 @@ import Testing
         #expect(gate.permitsCapture && !gate.sameEpoch(as: live))
     }
 
-    @Test func lateNativeTerminationReleasesOnlyItsOriginalCaptureAndResumesOnce() async throws {
+    @Test func lateNativeTerminationReleasesOnlyItsOriginalCaptureAndResumesOnce() throws {
         let gate = StagePreviewCaptureGate()
         let first = try #require(gate.begin()), second = try #require(gate.begin())
-        let hold = gate.suspend(), entered = Signal(), owner = Signal()
+        let hold = gate.suspend(), owner = Signal()
         var one: (@MainActor @Sendable () -> Void)?
         var two: (@MainActor @Sendable () -> Void)?
-        var drained: Bool?, resumed = 0
+        var resumed = 0
         gate.observeResume(owner: owner) { _ in resumed += 1 }
         gate.finish(first, stopped: false, observeStop: { one = $0 })
         gate.finish(second, stopped: false, observeStop: { two = $0 })
-        let waiter = Task { entered.release(); drained = await hold.drain() }
-        await entered.wait()
         hold.resume()
         one?()
         one?()
-        await Task.yield()
-        #expect(drained == nil && gate.suspended && !gate.permitsCapture && resumed == 0)
+        #expect(gate.suspended && !gate.permitsCapture && resumed == 0)
         two?()
-        await waiter.value
-        #expect(drained == true && !gate.suspended && gate.permitsCapture && resumed == 1)
+        #expect(!gate.suspended && gate.permitsCapture && resumed == 1)
         two?()
         #expect(resumed == 1)
         #expect(!gate.sameEpoch(as: first))

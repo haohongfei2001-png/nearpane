@@ -203,6 +203,19 @@ import NearpaneOrdinaryWindowRuntime
 
     func willWrite(_ command: StageWindowCommand) {
         departureObservation = nil
+        if let continuation = selectionContinuation, command.action == .focus,
+           continuation.pending == nil, !continuation.written,
+           command.scope == scope, command.generation == generation,
+           command.nativeID == continuation.baseline.nativeID, !command.restoring,
+           command.before.visibility == .visible, command.before.hiddenSpaceID == nil,
+           continuation.states[command.before.window] == command.before, mayManage(command.before),
+           continuationIsCurrent(continuation, settling: false, readEnvironment: false) {
+            // This is the same command's pending state, not an observation.
+            // The ordinary writer freshly checks its original AX window, home,
+            // frame and prior focus before its first setter. Only its real
+            // terminal read below can produce an after-image.
+            continuation.pending = command
+        }
         directoryWriteRevision &+= 1
         if let continuation = selectionContinuation {
             if continuation.pending == command, !continuation.written {
@@ -1051,11 +1064,11 @@ import NearpaneOrdinaryWindowRuntime
     /// additionally rejects contradictions in already held window rows.
     static func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, after previous: DesktopSnapshot,
         scope: StageGroupScope, permissionsAvailable: Bool, retained: Set<NativeSpaceWindow> = [],
-        preserving expected: [NativeSpaceWindow: StageWindowState]? = nil, now: Date = .now,
+        preserving expected: [NativeSpaceWindow: StageWindowState]? = nil, minimizing: Bool = false, now: Date = .now,
         uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
         guard permissionsAvailable, snapshot.revision > previous.revision else { return false }
         guard matchesOwnedNativeEnvironment(snapshot, after: previous, scope: scope, retained: retained,
-            now: now, uptime: uptime) else { return false }
+            minimizing: minimizing, now: now, uptime: uptime) else { return false }
         if let expected {
             let numbers = Set(retained.map(\.number))
             guard !retained.isEmpty, Set(expected.keys) == retained,
@@ -1068,14 +1081,24 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private static func matchesOwnedNativeEnvironment(_ snapshot: DesktopSnapshot, after previous: DesktopSnapshot,
-        scope: StageGroupScope, retained: Set<NativeSpaceWindow>, now: Date, uptime: TimeInterval) -> Bool {
+        scope: StageGroupScope, retained: Set<NativeSpaceWindow>, minimizing: Bool = false,
+        now: Date, uptime: TimeInterval) -> Bool {
         guard previous.native?.catalogComplete == true ||
                 previous.native?.confirmsBoundWindows(retained) == true,
               snapshot.native?.catalogComplete == false, snapshot.native?.stageManagerEnabled == false,
               snapshot.sessionID == previous.sessionID,
-              snapshot.topologyConsistent, snapshot.topologyFingerprint == previous.topologyFingerprint,
-              snapshot.displays == previous.displays, snapshot.separateSpaces == previous.separateSpaces,
+              snapshot.topologyConsistent, snapshot.separateSpaces == previous.separateSpaces,
               snapshot.scopes == previous.scopes else { return false }
+        if snapshot.displays == previous.displays {
+            guard snapshot.topologyFingerprint == previous.topologyFingerprint else { return false }
+        } else {
+            // Only the pending original minimization can retain an expanding
+            // usable area. Its later complete directory and physical witnesses
+            // still establish the new layout; this is no window-write proof.
+            guard minimizing, let separateSpaces = previous.separateSpaces,
+                  permitsMinimizationTopology(from: previous.displays, separateSpaces: separateSpaces,
+                    to: snapshot.displays, currentSeparateSpaces: separateSpaces) else { return false }
+        }
         let displays = previous.displays.filter { UUID(uuidString: $0.id) == scope.display }
         guard displays.count == 1, let display = displays.first,
               let catalog = NativeSpaceCatalog(snapshot, displayID: display.id, now: now, uptime: uptime),
@@ -1138,6 +1161,17 @@ import NearpaneOrdinaryWindowRuntime
         return metadata.key
     }
 
+    /// A confirmed notice can arrive while capture draining still precedes the
+    /// witness reservation. Both no-write phases belong to the same original;
+    /// an active physical read or a ready/write scope cannot borrow this path.
+    func canAwaitMinimizationObserver(_ intent: StageWindowMinimization, owner: StageEngineOwner) -> Bool {
+        if !metadataScopes.isEmpty {
+            return minimizationMetadataWaitingForObserver(intent, owner: owner) != nil
+        }
+        return activeDirectoryReads == 0 && bindings[intent.window]?.lifetime == intent.lifetime &&
+            minimizationContextCurrent(intent, owner)
+    }
+
     func retainsEnvironmentDuringIncompleteCatalog(_ snapshot: DesktopSnapshot, owner: StageEngineOwner,
         verifying: Bool = false, minimization: StageWindowMinimization? = nil, preservingWindowRows: Bool = false) -> Bool {
         // Reserving a read-only witness and draining an earlier observer do not
@@ -1146,7 +1180,7 @@ import NearpaneOrdinaryWindowRuntime
         let idleRead = verifying && activeDirectoryReads <= 1 && metadataScopes.count == 1 &&
             metadataScopes.allSatisfy { $0.key.purpose == .witness && $0.value == owner &&
                 feed?.hasMetadataReadReservation($0.key) == true }
-        let minimizationWait = minimization.flatMap { minimizationMetadataWaitingForObserver($0, owner: owner) } != nil
+        let minimizationWait = minimization.map { canAwaitMinimizationObserver($0, owner: owner) } == true
         guard owner.backend == .spaces, self.owner == .spaces, owner.generation == generation,
               releaseInput == nil, (metadataScopes.isEmpty && activeDirectoryReads == 0) || idleRead || minimizationWait,
               pendingDeparture == nil,
@@ -1168,7 +1202,7 @@ import NearpaneOrdinaryWindowRuntime
         return Self.retainsEnvironmentDuringIncompleteCatalog(snapshot, after: previous, scope: scope,
             permissionsAvailable: AXIsProcessTrusted() && WindowContentPreview.sessionAvailable() &&
                 !StageManagerPreference.ownsWindowDispatch, retained: Set(bindings.keys),
-            preserving: preservingWindowRows ? lastStates : nil)
+            preserving: preservingWindowRows ? lastStates : nil, minimizing: minimization != nil)
     }
 
     /// A usable-area expansion may change ratios, but cannot move a physical
@@ -2763,7 +2797,13 @@ import NearpaneOrdinaryWindowRuntime
         let readingBindings = observedBindings
         var physicalFailure: (window: NativeSpaceWindow, phase: String, rejection: [String: Any]?)?
         let observations: [NativeSpaceWindow: StageWindowPhysicalObservation]
-        let batchesPhysicalSession = allowsBoundary && activeDirectoryReads == 1 && minimizationProof == nil &&
+        // A held selection cannot borrow a prior directory boundary, but its
+        // unchanged original receivers can share the physical batch's two fresh
+        // session checks. Their own AX/CG/console observations remain per-window.
+        let batchesHeldPreparation = heldPreparationCurrent != nil && coordinatedOpening == nil &&
+            transition == nil && metadata?.purpose == .witness && heldContextCurrent()
+        let batchesPhysicalSession = (allowsBoundary || batchesHeldPreparation) &&
+            activeDirectoryReads == 1 && minimizationProof == nil &&
             owner.backend == .spaces && self.owner == .spaces && metadata.map({
                 $0.purpose != .restoreShow && metadataScopes[$0] == owner && feed.hasMetadataReadScope($0)
             }) == true

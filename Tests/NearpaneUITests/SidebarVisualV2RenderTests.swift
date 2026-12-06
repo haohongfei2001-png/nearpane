@@ -195,17 +195,23 @@ struct SidebarVisualV2RenderTests {
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
                 context: nil, eventNumber: eventNumber, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
         }
-        // Queue the one mouse-up before mouse-down, so either AppKit tracking or
-        // SwiftUI's event recognizer can consume the same local click. No global
-        // event, model mutation or accessibility fallback restores the panel.
+        // Use the application's real event route, including its currentEvent.
+        // Calling NSWindow.sendEvent directly leaves the down outside that
+        // route while AppKit/SwiftUI tracking reads the application event queue.
+        // Both events remain local to this original panel; tracking can consume
+        // the queued up, otherwise the application dispatches that same up below.
         let down = try mouse(.leftMouseDown)
         let up = try mouse(.leftMouseUp)
         NSApp.postEvent(up, atStart: true)
-        panel.sendEvent(down)
+        NSApp.postEvent(down, atStart: true)
+        let queuedDown = try #require(NSApp.nextEvent(matching: .leftMouseDown,
+            until: .distantPast, inMode: .default, dequeue: true))
+        try #require(queuedDown.windowNumber == panel.windowNumber && queuedDown.eventNumber == eventNumber)
+        NSApp.sendEvent(queuedDown)
         if let pending = NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: false),
            pending.windowNumber == panel.windowNumber, pending.eventNumber == eventNumber,
            let delivered = NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true) {
-            panel.sendEvent(delivered)
+            NSApp.sendEvent(delivered)
         }
         await Task.yield()
         #expect(!host.sidebarMinimized && panel.isVisible && controller.window === panel)

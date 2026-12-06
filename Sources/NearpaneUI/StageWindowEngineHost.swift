@@ -488,15 +488,19 @@ import NearpaneOrdinaryWindowRuntime
               let engine, let session = engine.session, let witness, let granted, let feed,
               minimizations.count == 1, let pending = minimizations.values.first,
               pending.confirmed, pending.retirementCommand == nil, pending.finalRead == nil,
-              let metadata = witness.minimizationMetadataWaitingForObserver(pending.intent, owner: session.owner)
+              witness.canAwaitMinimizationObserver(pending.intent, owner: session.owner)
         else { return nil }
+        let metadata = witness.minimizationMetadataWaitingForObserver(pending.intent, owner: session.owner)
+        let key = DesktopWindowKey(pid: pending.intent.window.pid, birth: pending.intent.window.birth,
+            number: pending.intent.window.number)
         let token = revision, navigationEpoch = navigation.ownershipEpoch, owner = session.owner
         func sameOwner() -> Bool {
             self.revision == token && self.engine === engine && engine.session === session &&
                 session.owner == owner && self.witness === witness && self.granted == granted && self.feed === feed
         }
         func superseded() -> Bool {
-            sameOwner() && !session.isFrozen && !session.backendFailed && session.hasActiveSpacesChannel &&
+            guard let metadata else { return false }
+            return sameOwner() && !session.isFrozen && !session.backendFailed && session.hasActiveSpacesChannel &&
                 !engine.coordinator.requiresRecovery && engine.coordinator.retainedOwner == owner &&
                 !feed.hasMetadataReadReservation(metadata)
         }
@@ -504,6 +508,7 @@ import NearpaneOrdinaryWindowRuntime
             !Task.isCancelled && sameOwner() && navigation.idleGeneration == idle &&
                 navigation.ownershipEpoch == navigationEpoch &&
                 self.minimizeTask != nil && self.heldRefresh == nil && self.minimizations.count == 1 &&
+                self.minimizations[key]?.retirementCommand == nil && self.minimizations[key]?.finalRead == nil &&
                 !session.isFrozen && !session.backendFailed && session.hasActiveSpacesChannel &&
                 !engine.coordinator.requiresRecovery && engine.coordinator.retainedOwner == owner &&
                 granted.scope == witness.scope && granted.evidence == owner.evidence &&
@@ -511,7 +516,8 @@ import NearpaneOrdinaryWindowRuntime
                 !self.wallpaperPaused && self.releaseInput == nil && self.heldSuccessor == nil &&
                 self.coldReturnTask == nil && !self.coldReturnPending && !self.resumeEnqueued &&
                 self.minimizationIsCurrent(pending.intent, owner: owner) &&
-                witness.minimizationMetadataWaitingForObserver(pending.intent, owner: owner) == metadata
+                (metadata.map { witness.minimizationMetadataWaitingForObserver(pending.intent, owner: owner) == $0 } ??
+                    witness.canAwaitMinimizationObserver(pending.intent, owner: owner))
         }
         func eligible(_ snapshot: DesktopSnapshot) -> Bool {
             current() && witness.retainsEnvironmentDuringIncompleteCatalog(snapshot,
@@ -519,9 +525,7 @@ import NearpaneOrdinaryWindowRuntime
         }
         guard eligible(failed) else { return nil }
         return .init(current: current, sameOwner: sameOwner, superseded: superseded, eligible: eligible, accepts: { first, fresh in
-            eligible(first) && fresh.sessionID == first.sessionID && fresh.displays == first.displays &&
-                fresh.scopes == first.scopes && fresh.separateSpaces == first.separateSpaces &&
-                fresh.topologyFingerprint == first.topologyFingerprint &&
+            eligible(first) && fresh.sessionID == first.sessionID && fresh.scopes == first.scopes &&
                 witness.holdsMinimizationEnvironment(fresh, intent: pending.intent, owner: owner) && current()
         }, revoke: { [weak self] in
             guard let self, sameOwner() else { return false }

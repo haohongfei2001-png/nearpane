@@ -286,8 +286,9 @@ import Testing
         #expect(!race.published.contains(first.revision) && race.feed.lifetime(of: race.key(18)) == lifetime)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aNativeMinimizationArrivingDuringTheReadKeepsItsReservationUntilAFreshCompleteDirectory() async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func aNativeMinimizationArrivingDuringTheReadKeepsItsReservationUntilAFreshCompleteDirectory(
+        reservationPrecedesReply: Bool) async throws {
         let race = IdleObserverRace(), scope = StageMetadataReadScope(purpose: .witness)
         defer { race.feed.endMetadataReadScope(scope); race.close() }
         try await race.start()
@@ -296,32 +297,44 @@ import Testing
         let boundary = race.feed.revision
         race.feed.changed()
         let first = try await race.nextRequest(after: boundary)
-        // The original notice is confirmed after this observer's native read
-        // started, before its witness reservation drains that same producer.
+        // The notice is confirmed during this observer's native read. Capture
+        // draining may finish before or after its incomplete reply is staged.
         race.enableContext(minimization: true)
         var acquired = false
-        let acquisition = Task {
-            try await race.feed.acquireMetadataReadScope(scope, current: {
-                race.current && race.feed.managementSnapshot?.native?.catalogComplete == true
-            })
-            acquired = true; race.signal()
+        func acquire() -> Task<Void, any Error> {
+            Task {
+                try await race.feed.acquireMetadataReadScope(scope, current: {
+                    race.current && race.feed.managementSnapshot?.native?.catalogComplete == true
+                })
+                acquired = true; race.signal()
+            }
         }
-        defer { acquisition.cancel() }
-        try await race.until { race.metadataWaits.contains("drain") }
-        let waiting = race.feed.isMetadataReadScopeWaitingForObserver(scope)
-        #expect(waiting && !acquired)
+        var acquisition: Task<Void, any Error>?
+        defer { acquisition?.cancel() }
+        if reservationPrecedesReply {
+            acquisition = acquire()
+            try await race.until { race.metadataWaits.contains("drain") }
+            let waiting = race.feed.isMetadataReadScopeWaitingForObserver(scope)
+            #expect(waiting && !acquired)
+        }
         let hold = IdleObserverHold(); race.holds[first.revision] = hold
         race.deliver(first, race.sample(first, complete: false))
         try await race.until { race.publishing.contains(first.revision) }
         #expect(race.contexts == 1 && race.feed.snapshot == displayed && race.feed.managementSnapshot == management)
         #expect(race.feed.groups.directory == directory && race.feed.lifetime(of: race.key(18)) == lifetime)
         #expect(!acquired && !race.feed.hasMetadataReadScope(scope))
+        if !reservationPrecedesReply {
+            #expect(!race.feed.hasMetadataReadReservation(scope))
+            acquisition = acquire()
+            try await race.until { race.metadataWaits.contains("drain") }
+        }
         hold.open()
         let second = try await race.nextRequest(after: first.revision)
         #expect(!acquired && second.revision > first.revision)
         let good = race.sample(second)
         race.deliver(second, good)
-        try await acquisition.value
+        let reserved = try #require(acquisition)
+        try await reserved.value
         #expect(acquired && race.feed.hasMetadataReadScope(scope))
         let noLongerWaiting = !race.feed.isMetadataReadScopeWaitingForObserver(scope)
         #expect(noLongerWaiting && race.feed.managementSnapshot == good)
