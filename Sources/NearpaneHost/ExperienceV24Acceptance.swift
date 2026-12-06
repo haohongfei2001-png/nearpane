@@ -393,7 +393,7 @@ import RiftletCore
                 "nativeUI": "Production DisplayPanels + FullscreenToolPanelController + EdgeSurfaceView; no classified fixture snapshot",
                 "assistiveAccessibilityEnvironmentEnabled": NativeVerificationAccessibility.isEnabled,
                 "accessibilityScope": "Public SwiftUI accessibilityEnabled on this DEBUG nonce-bound fixture for native control discovery; normal product defaults and system permissions are unchanged",
-                "input": "CGEvent through the desktop; native local monitor verifies down/up and current control hit",
+                "input": "CGEvent through the desktop; local monitor verifies same-window down/current control hit and up. An explicitly witnessed native NSButton result also accepts AppKit tracking consuming up, with posted up and released left button recorded separately",
                 "playbackScope": "Authored paused lyric fixture checks model/selection continuity; no actual player or remote lyric claim",
                 "captureScope": "Real screenshot selection/mode changes and cancellation; no screenshot is intentionally committed",
                 "displayScope": "Real connected display geometry; all four edges on the owned target display. Physical display rotation and hotplug are not simulated or claimed",
@@ -648,7 +648,12 @@ import RiftletCore
                         "windowNumber": ordinaryWindow.windowNumber, "frame": NSStringFromRect(ordinaryWindow.frame)])
                 try continuity("ordinary-rail-expansion-retains-domains-\(cycle)", baseline: baseline)
                 if cycle == 1 { try await picture("01b-ordinary-click-expanded", ordinaryWindow) }
-                try await click("nearpane-close-panel", in: ordinaryWindow)
+                try await click("nearpane-close-panel", in: ordinaryWindow, nativeControlResult: {
+                    ordinaryObserved() && fullscreenPanel() == nil && primary.window === ordinaryWindow &&
+                        ordinaryWindow.isVisible && ordinaryWindow.frame == minimizedFrame &&
+                        mountedBoards.superview === ordinaryWindow.contentView && mountedBoards.isHidden &&
+                        host.configuration.surfaceMinimized && !host.configuration.surfaceHidden
+                })
                 try await waitFor("ordinary-rail-refolded-\(cycle)") {
                     primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
                         mountedBoards.isHidden && ordinaryWindow.frame == minimizedFrame &&
@@ -883,9 +888,14 @@ import RiftletCore
     /// NSButtonCell. Read the unique native control without changing AX roles.
     private static func physicalControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {
         if let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window) { return frame }
+        guard let button = physicalButton(identifier, in: window) else { return nil }
+        return window.convertToScreen(button.convert(button.bounds, to: nil))
+    }
+
+    private static func physicalButton(_ identifier: String, in window: NSWindow) -> NSButton? {
         guard window.isVisible, let content = window.contentView else { return nil }
         var pending = [content]
-        var frames: [NSRect] = []
+        var buttons: [NSButton] = []
         while let view = pending.popLast() {
             pending.append(contentsOf: view.subviews)
             guard let button = view as? NSButton, button.window === window,
@@ -896,13 +906,14 @@ import RiftletCore
             guard frame.origin.x.isFinite, frame.origin.y.isFinite, frame.width.isFinite, frame.height.isFinite,
                   frame.width > 1, frame.height > 1, visible.width > 1, visible.height > 1,
                   window.frame.contains(frame) else { continue }
-            frames.append(frame)
+            buttons.append(button)
         }
-        return frames.count == 1 ? frames[0] : nil
+        return buttons.count == 1 ? buttons[0] : nil
     }
 
     static func click(_ identifier: String, in window: NSWindow,
-                              afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
+                      nativeControlResult: (@MainActor () -> Bool)? = nil,
+                      afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
         func same(_ a: CGRect, _ b: CGRect) -> Bool {
             abs(a.minX - b.minX) <= 0.5 && abs(a.minY - b.minY) <= 0.5 &&
@@ -919,10 +930,22 @@ import RiftletCore
             guard let current = physicalControlFrame(identifier, in: window),
                   same(frame, current), same(before, window.frame),
                   hypot(NSEvent.mouseLocation.x - point.x, NSEvent.mouseLocation.y - point.y) <= 1 else { continue }
+            let nativeButton = nativeControlResult == nil ? nil : physicalButton(identifier, in: window)
+            let nativeResultBeforeInput = nativeControlResult?()
+            if nativeControlResult != nil {
+                guard let nativeButton, !nativeButton.isContinuous else {
+                    throw Failure("The tracking result requires a unique noncontinuous native button: " + identifier)
+                }
+                guard nativeResultBeforeInput == false else {
+                    throw Failure("The native button result was already satisfied before input: " + identifier)
+                }
+            }
             let expectedWindowNumber = window.windowNumber
             let started = ProcessInfo.processInfo.systemUptime
             var downPostedAt: TimeInterval?, upPostedAt: TimeInterval?
             var downReceived = false, upReceived = false, expectedHit = false
+            var nativeResultObserved = false
+            var leftButtonReleased: Bool?
             var deliveryFailure: String?
             var events: [[String: Any]] = []
             func diagnostic(_ status: String) -> String {
@@ -932,6 +955,13 @@ import RiftletCore
                     "windowFrameBeforePost": NSStringFromRect(before),
                     "mouseDownPostedMS": downPostedAt.map { ($0 - started) * 1_000 } as Any? ?? NSNull(),
                     "mouseUpPostedMS": upPostedAt.map { ($0 - started) * 1_000 } as Any? ?? NSNull(),
+                    "postedMouseUp": upPostedAt != nil, "localMouseDownObserved": downReceived,
+                    "localMouseUpObserved": upReceived, "sameControlDownHit": expectedHit,
+                    "nativeTrackingResultRequested": nativeControlResult != nil,
+                    "nativeResultSatisfiedBeforeInput": nativeResultBeforeInput as Any? ?? NSNull(),
+                    "nativeTrackingResultObserved": nativeResultObserved,
+                    "leftButtonReleased": leftButtonReleased as Any? ?? NSNull(),
+                    "completionWitness": upReceived ? "localMouseUp" : (nativeResultObserved ? "nativeControlResult" : "none"),
                     "elapsedMS": (ProcessInfo.processInfo.systemUptime - started) * 1_000, "events": events
                 ]
                 guard let data = try? JSONSerialization.data(withJSONObject: detail, options: [.sortedKeys]),
@@ -991,9 +1021,22 @@ import RiftletCore
             try post(.leftMouseUp); released = true
             try await afterMouseUp?()
             while !upReceived && ContinuousClock.now < deadline {
+                // NSButton tracks its mouse-up inside a nested AppKit loop,
+                // which NSEvent's local monitor is documented not to observe.
+                // Only an explicit, newly reached product result can witness
+                // that path; posting alone never proves a completed click.
+                if let nativeControlResult, nativeButton != nil, upPostedAt != nil {
+                    leftButtonReleased = !CGEventSource.buttonState(.combinedSessionState, button: .left)
+                    if leftButtonReleased == true, nativeControlResult() {
+                        nativeResultObserved = true
+                        break
+                    }
+                }
                 try await Task.sleep(for: .milliseconds(10))
             }
-            guard upReceived else { throw Failure("Physical mouse-up was not delivered: " + diagnostic("FAIL")) }
+            guard upReceived || nativeResultObserved else {
+                throw Failure("Physical mouse-up had no delivery or native-control result witness: " + diagnostic("FAIL"))
+            }
             if let deliveryFailure { throw Failure(deliveryFailure + ": " + diagnostic("FAIL")) }
             succeeded = true
             return
