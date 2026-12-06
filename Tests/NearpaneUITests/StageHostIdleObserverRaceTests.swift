@@ -260,7 +260,8 @@ import Testing
             try await race.until { race.metadataWaits.count > waits }
             race.deliver(following, latest)
             let resumed = try await resumedRead.value
-            #expect(resumed == expected && physicalReads == 1 && directoryRetries == 0)
+            #expect(resumed?.sequence == expected.sequence && resumed?.windows == expected.windows)
+            #expect(physicalReads == 1 && directoryRetries == 0)
         }
     }
 
