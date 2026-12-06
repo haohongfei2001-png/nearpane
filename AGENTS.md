@@ -48,3 +48,7 @@
 
 
 - **侧栏最小化语义（2026-12-06 所有者再次明确）：** Nearpane 侧栏的最小化不是隐藏、关闭或消失，而是收起为原设计的小型纵向竖条；竖条可见、可点击，点击展开同一完整侧栏。进入 macOS 原生全屏时，普通完整侧栏也自动转换为同一竖条。两者触发条件不同、呈现与展开机制相同；不停止模块、不结束业务会话、不清除资料。不要把该语义与 macOS Dock 最小化统一管理主窗口混淆。必须读取产品宪章第 7 条、视觉权威第 6.6 节和 ISSUE_CENTER.md 的 NP-SIDEBAR-MINIMIZE-001。
+
+
+- **Stable 与 Apple 原生 Stage Manager 共存：** Stable 不含 Nearpane 自有 Spaces/R4，应支持 Apple 原生 Stage Manager 开启；Nearpane 产品不得遮挡系统缩略栏，目标是在产品下方有空间时让原生缩略栏从产品下边缘向下展开。当前 EdgeWindowController 使用的 .canJoinAllApplications 会使窗口不参与 Stage Manager 布局；优先按 Apple 公开文档实测 .auxiliary + .fullScreenNone，不能把精确坐标能力说成 API 保证。Beta R4 自有 Spaces 仍不与 Apple 原生缩略栏同时显示。详见产品宪章第 6 条、视觉权威第 6.6 节及 ISSUE_CENTER.md 的 NP-STAGE-MANAGER-AVOIDANCE-001。
+- **横向工作台截图板方向：** 上/下边缘横向工作台中的截图板必须纵向单列，沿屏幕边缘向内展开；顶部向下、底部向上。左右边缘纵向工作台保持双列。截图图像不旋转、不裁切、不改变原图比例；相机末位和连续历史语义不变。详见视觉权威第 3.3、6.3 节及 ISSUE_CENTER.md 的 NP-TRAY-ORIENTATION-001。
