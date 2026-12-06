@@ -1069,8 +1069,12 @@ package struct PreparedStageActivation {
             guard owner.backend == .spaces, !c.restoring else { throw StageSwitchError.ownership }
         }
         if focusInput != nil {
+            // A continuation has already retained its observed opening focus,
+            // including a verified Finder desktop. Its ownership and the real
+            // endpoint are checked again before the ordinary writer can act.
             guard c.action == .focus, !recovering, !c.restoring, metadata == nil,
-                  coordinatedPreflight?.focus != nil, coordinatedPreflight?.foreignFocusScope == nil
+                  coordinatedPreflight?.focus != nil || continuation != nil,
+                  coordinatedPreflight?.foreignFocusScope == nil
             else { throw StageSwitchError.ownership }
         }
         if visibilityInput != nil {
