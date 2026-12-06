@@ -90,12 +90,19 @@ async function assertRelease(page, expected) {
       await assertRelease(page, manifest);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const heroSpaces = await page.evaluate(() => [...document.querySelectorAll('.space-row')].map(row => ({
-        mode: [...row.querySelector('.space-visual').classList].find(name => name.startsWith('mode-')),
+        src: row.querySelector('.space-visual img')?.getAttribute('src'),
+        loaded: Boolean(row.querySelector('.space-visual img')?.complete && row.querySelector('.space-visual img')?.naturalWidth > 0),
         selected: row.classList.contains('is-selected'),
         pressed: row.getAttribute('aria-pressed')
       })));
-      assert.equal(heroSpaces.length, 4, 'The original R2 hero must retain its four workspace rows');
-      assert.deepEqual(heroSpaces.map(row => row.mode), ['mode-study', 'mode-write', 'mode-design', 'mode-build']);
+      assert.equal(heroSpaces.length, 4, 'The approved R2 hero must retain all four real workspace preview assets');
+      assert.deepEqual(heroSpaces.map(row => row.src), [
+        'assets/spaces/space-study.webp',
+        'assets/spaces/space-writing.webp',
+        'assets/spaces/space-design.webp',
+        'assets/spaces/space-build.webp'
+      ]);
+      assert(heroSpaces.every(row => row.loaded), 'Every R2 workspace preview asset must load successfully');
       assert.equal(heroSpaces.filter(row => row.selected).length, 1, 'Exactly one original R2 workspace must be selected');
       assert.equal(await page.$eval('.hero-machine .mac-surface', el => getComputedStyle(el).display !== 'none'), true,
         'The original live HTML/CSS hero composition must be rendered; no screenshot overlay substitution');
@@ -116,8 +123,8 @@ async function assertRelease(page, expected) {
       assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
       assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
       const heroCaption = await page.$eval('.hero-media-bottom span', node => node.textContent);
-      assert.match(heroCaption, /完整产品演示/);
-      assert.match(heroCaption, /尚未公开/, 'The preserved Spaces/voice demo must not imply released capabilities');
+      assert.match(heroCaption, /用手势感受切换/);
+      assert.match(await page.$eval('#spaces', el => el.innerText), /Spaces 模块正在开发中/, 'The full Spaces section must state that the module is still in development');
       assert.equal(await page.$eval('.hero-media-bottom a', node => node.getAttribute('href')), '#spaces');
       await page.$eval('#music', el => el.scrollIntoView());
       await page.$eval('#music-scene', img => img.decode());
