@@ -46,21 +46,27 @@ def donor_spec(spec):
 
 def provenance(run_id, revision, run, jobs, artifacts, *, split=False):
     repo = run["repository"]
-    lane = "native-split-host" if split else LANE
+    lane = "full" if any(job.get("name") == "Independent Stage (full)" for job in jobs) else ("native-split-host" if split else LANE)
     branches = {BRANCH}
-    if split:
+    if split and lane != "full":
         branches.add("codex/pr16-native-split-" + revision[:8])
-    require(run["id"] == run_id and run["head_sha"] == revision and run["status"] == "completed"
-            and run["event"] == "workflow_dispatch" and run["path"] == WORKFLOW and run["head_branch"] in branches
+    require(run["id"] == run_id and run["head_sha"] == revision
+            and run["status"] in (("in_progress", "completed") if lane == "full" else ("completed",))
+            and run["event"] in (("push", "workflow_dispatch") if lane == "full" else ("workflow_dispatch",))
+            and run["path"] == WORKFLOW and run["head_branch"] in branches
             and repo["full_name"] == run["head_repository"]["full_name"] == REPO
             and repo["id"] == run["head_repository"]["id"] and run["run_attempt"] == 1,
             "donor repository, run, branch, workflow, attempt or revision mismatch")
     selected = [job for job in jobs if job["name"] == f"Independent Stage ({lane})"]
     require(len(selected) == 1 and selected[0]["run_id"] == run_id
-            and selected[0]["head_sha"] == revision and selected[0]["run_attempt"] == 1,
+            and selected[0]["head_sha"] == revision and selected[0]["run_attempt"] == 1
+            and (lane != "full" or selected[0].get("status") == "completed"),
             "donor job identity mismatch")
     steps = selected[0]["steps"]
-    for name in ("Build complete candidate with embedded tools", "Preserve every terminal result and candidate"):
+    required_steps = ("Build complete candidate with embedded tools", "Preserve every terminal result and candidate")
+    if lane == "full":
+        required_steps = ("Rust, FFI, group lifecycle and R4 integration source tests",) + required_steps
+    for name in required_steps:
         require([step["conclusion"] for step in steps if step["name"] == name] == ["success"],
                 f"missing successful donor step: {name}")
     name = f"nearpane-independent-stage-{revision}-{lane}"
@@ -116,7 +122,8 @@ def extract_candidate(outer, private, receipt):
             name = BASE + suffix
             require(artifacts.namelist().count(name) == 1, "missing or duplicate original release file: " + name)
         manifest = json.loads(artifacts.read(BASE + ".json"))
-        require(manifest == {"schema": 1, "revision": receipt["productRevision"], "sourceChecks": "NOT_RUN",
+        require(manifest == {"schema": 1, "revision": receipt["productRevision"],
+                             "sourceChecks": "PASS" if receipt["lane"] == "full" else "NOT_RUN",
                              "fullBuild": "PASS", "bundleSignature": "PASS", "qualificationGranted": False},
                 "candidate build manifest mismatch")
         checksum = artifacts.read(BASE + ".sha256").decode().splitlines()

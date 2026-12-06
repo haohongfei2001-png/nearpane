@@ -34,6 +34,54 @@ class MixedDonorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check()
 
+    def test_completed_full_release_reuses_source_and_build_without_claiming_native_success(self):
+        self.job["name"] = "Independent Stage (full)"
+        self.job["status"] = "completed"
+        self.artifact["name"] = f"nearpane-independent-stage-{self.sha}-full"
+        self.job["steps"].insert(0, {"name": "Rust, FFI, group lifecycle and R4 integration source tests", "conclusion": "success"})
+        for event in ("push", "workflow_dispatch"):
+            self.run["event"] = event
+            for status in ("in_progress", "completed"):
+                self.run["status"] = status
+                for split in (False, True):
+                    with self.subTest(event=event, status=status, split=split):
+                        result = donor.provenance(4, self.sha, self.run, [self.job], [self.artifact], split=split)
+                        self.assertEqual((result["lane"], result["jobConclusion"]), ("full", "failure"))
+        for status in ("queued", "in_progress"):
+            with self.subTest(job_status=status), patch.dict(self.job, {"status": status}), self.assertRaises(ValueError):
+                self.check()
+        for step in self.job["steps"]:
+            for conclusion in ("failure", "skipped", None):
+                with self.subTest(step=step["name"], conclusion=conclusion), \
+                     patch.dict(step, {"conclusion": conclusion}), self.assertRaises(ValueError):
+                    self.check()
+        for key, value in (("event", "pull_request"), ("head_branch", "codex/pr16-native-split-" + self.sha[:8]),
+                           ("head_sha", "a" * 40), ("status", "queued")):
+            with self.subTest(key=key), patch.dict(self.run, {key: value}), self.assertRaises(ValueError):
+                donor.provenance(4, self.sha, self.run, [self.job], [self.artifact], split=True)
+
+    def test_source_manifest_matches_the_actual_full_or_dedicated_donor(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            for lane in ("full", "product-lifecycle"):
+                for source in ("PASS", "NOT_RUN", "FAIL"):
+                    with self.subTest(lane=lane, source=source):
+                        outer = base / f"{lane}-{source}.zip"
+                        manifest = dict(schema=1, revision=self.sha, sourceChecks=source,
+                                        fullBuild="PASS", bundleSignature="PASS", qualificationGranted=False)
+                        with ZipFile(outer, "w") as zipped:
+                            zipped.writestr(donor.BASE + ".json", json.dumps(manifest))
+                            zipped.writestr(donor.BASE + ".sha256", "invalid checksum")
+                            zipped.writestr(donor.BASE + ".zip", b"")
+                        receipt = dict(lane=lane, productRevision=self.sha, artifactSize=outer.stat().st_size,
+                                       artifactSHA256=donor.digest(outer))
+                        # The correct source result proceeds to the independent
+                        # archive check; it does not bypass that existing gate.
+                        accepted = source == ("PASS" if lane == "full" else "NOT_RUN")
+                        reason = "checksum filename mismatch" if accepted else "build manifest mismatch"
+                        with self.assertRaisesRegex(ValueError, reason):
+                            donor.extract_candidate(outer, base, receipt)
+
     def test_other_workflows_refs_forks_lanes_and_retry_attempts_do_not_count(self):
         for obj, key, invalid in [(self.run, "path", "other"), (self.run, "head_repository", {"id": 3, "full_name": "other"}),
                                   (self.run, "head_branch", "main"), (self.job, "name", "Independent Stage (r4-fast)"),
