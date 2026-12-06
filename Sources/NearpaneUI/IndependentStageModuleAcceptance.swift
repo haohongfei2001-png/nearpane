@@ -114,7 +114,7 @@ import NearpaneCore
         guard state["running"] as? Bool == true else { throw fail("companionStoppedDuringR4") }
         selections += 1; report["confirmedR4SelectionsWhileRunning"] = selections
     }
-    func exerciseTask(heldGroups: Int, press: (String) async -> [String: Any]) async throws {
+    func exerciseTask(heldGroups: Int, press: @MainActor (String) async -> [String: Any]) async throws {
         guard let note, let task, heldGroups > 0 else { throw fail("companionTaskRequiresLiveR4Group") }
         let identifier = "task-board-toggle-" + task.id.uuidString
         let input = await press(identifier)

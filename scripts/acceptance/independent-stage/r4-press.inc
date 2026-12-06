@@ -217,7 +217,7 @@ static BOOL r4Button(AXUIElementRef element,AXUIElementRef panel,NSDictionary *h
     diagnostic[@"role"]=[role isKindOfClass:NSString.class] && [role length]<=64?role:@"unknown";
     diagnostic[@"roleRead"]=@(error);
     id identifier=r4BatchField(batch,fields,1,&error);
-    diagnostic[@"identifier"]=r4Identifier(identifier)?identifier:@"<redacted-or-absent>";
+    diagnostic[@"identifier"]=r4Identifier(identifier,identifier && [identifiers containsObject:identifier])?identifier:@"<redacted-or-absent>";
     diagnostic[@"identifierRead"]=@(error);
     if(![role isEqual:(__bridge NSString *)kAXButtonRole] || ![identifier isKindOfClass:NSString.class] ||
        ![identifiers containsObject:identifier])return NO;
@@ -722,7 +722,7 @@ static BOOL r4ObserveSidebar(AXUIElementRef panel,NSDictionary *host,NSSet *iden
     NSMutableSet *seen=[NSMutableSet set];
     for(NSDictionary *node in nodes) {
         NSString *key=node[@"identifier"];
-        if(!r4Identifier(key))continue;
+        if(!r4Identifier(key,NO))continue;
         if(![identifiers containsObject:key] || [seen containsObject:key])completeControls=NO;
         [seen addObject:key];
     }
