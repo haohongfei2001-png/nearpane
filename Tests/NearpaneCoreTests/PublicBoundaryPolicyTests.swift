@@ -116,6 +116,36 @@ struct PublicBoundaryPolicyTests {
         }
     }
 
+    @Test func eachDockedDisplayGetsItsOwnReservationAndFloatingDisplaysStayUntouched() throws {
+        let primary = ScreenGeometry(id: "primary", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
+        let secondary = ScreenGeometry(id: "secondary", frame: .init(x: 1440, y: 0, width: 1920, height: 1080),
+            visibleFrame: .init(x: 1440, y: 30, width: 1920, height: 1020))
+        var configuration = HostConfiguration()
+        configuration.preferredDisplayID = "primary"
+        var primarySettings = DisplaySettings(); primarySettings.edge = .left
+        var secondarySettings = DisplaySettings(); secondarySettings.edge = .right; secondarySettings.placement = .docked
+        configuration.displays["primary"] = primarySettings
+        configuration.displays["secondary"] = secondarySettings
+
+        let reservations = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary])
+        #expect(reservations.count == 2)
+        let primaryReservation = try #require(reservations.first(where: { $0.displayID == "primary" }))
+        let secondaryReservation = try #require(reservations.first(where: { $0.displayID == "secondary" }))
+        #expect(primaryReservation.ordinary.width < primaryReservation.usable.width)
+        #expect(secondaryReservation.ordinary.width < secondaryReservation.usable.width)
+
+        let primaryCorrection = try #require(PublicBoundaryPolicy.correction(primaryReservation.usable, reservations: reservations))
+        let secondaryCorrection = try #require(PublicBoundaryPolicy.correction(secondaryReservation.usable, reservations: reservations))
+        #expect(primaryCorrection == primaryReservation.ordinary)
+        #expect(secondaryCorrection == secondaryReservation.ordinary)
+
+        configuration.displays["secondary"]?.placement = .floating
+        let floating = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary])
+        #expect(floating.count == 1 && floating[0].displayID == "primary")
+        #expect(try PublicBoundaryPolicy.correction(secondary.visibleFrame, reservations: floating) == nil)
+    }
+
     @Test func anotherDisplayIsNotDraggedIntoTheReservedDisplay() throws {
         let configuration = HostConfiguration()
         let reservation = try #require(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))

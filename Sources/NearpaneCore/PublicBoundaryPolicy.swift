@@ -30,17 +30,33 @@ public enum PublicBoundaryPolicy {
         return nil
     }
 
-    public static func reservation(configuration: HostConfiguration, screens: [ScreenGeometry]) throws -> PublicBoundaryReservation? {
-        guard let first = screens.first,
-              let selected = screens.first(where: { $0.id == configuration.preferredDisplayID }) ?? screens.first else { return nil }
+    /// Resolve every display that actually has a docked Host surface. The preferred
+    /// display owns the primary panel; secondary displays reserve only when their
+    /// own placement is docked. Floating displays must not have their work area shrunk.
+    public static func reservations(configuration: HostConfiguration, screens: [ScreenGeometry]) throws -> [PublicBoundaryReservation] {
+        guard let first = screens.first else { return [] }
+        let primaryID = screens.first(where: { $0.id == configuration.preferredDisplayID })?.id ?? first.id
         func quartz(_ rect: SurfaceRect) -> SurfaceRect {
-            .init(x: rect.x, y: first.frame.y + first.frame.height - rect.y - rect.height, width: rect.width, height: rect.height)
+            .init(x: rect.x, y: first.frame.y + first.frame.height - rect.y - rect.height,
+                  width: rect.width, height: rect.height)
         }
-        let screen = quartz(selected.frame), usable = quartz(selected.visibleFrame)
-        let settings = (configuration.displays[selected.id] ?? .init()).applyingWorkbenchVisualPolicy()
-        let work = try DesktopWorkArea(display: selected.id, screen: screen, usable: usable, primary: true,
-                                       settings: settings, fallbackEdge: configuration.edge)
-        return .init(displayID: selected.id, screen: screen, usable: usable, ordinary: work.ordinary.integralInterior)
+        return try screens.compactMap { selected in
+            let screen = quartz(selected.frame), usable = quartz(selected.visibleFrame)
+            let settings = (configuration.displays[selected.id] ?? .init()).applyingWorkbenchVisualPolicy()
+            let work = try DesktopWorkArea(display: selected.id, screen: screen, usable: usable,
+                primary: selected.id == primaryID, settings: settings, fallbackEdge: configuration.edge)
+            guard work.ordinary != usable else { return nil }
+            return .init(displayID: selected.id, screen: screen, usable: usable,
+                         ordinary: work.ordinary.integralInterior)
+        }
+    }
+
+    /// Compatibility accessor for callers that need only the preferred display.
+    public static func reservation(configuration: HostConfiguration, screens: [ScreenGeometry]) throws -> PublicBoundaryReservation? {
+        let firstID = screens.first?.id
+        let primaryID = screens.first(where: { $0.id == configuration.preferredDisplayID })?.id ?? firstID
+        let values = try reservations(configuration: configuration, screens: screens)
+        return values.first(where: { $0.displayID == primaryID }) ?? values.first
     }
 
     public static func close(_ a: SurfaceRect, _ b: SurfaceRect, tolerance: Double = 1) -> Bool {
@@ -77,6 +93,23 @@ public enum PublicBoundaryPolicy {
         }
         let before = strip.x - frame.width, after = strip.x + strip.width
         return .init(x: abs(before - frame.x) < abs(after - frame.x) ? before : after, y: frame.y, width: frame.width, height: frame.height)
+    }
+
+    /// Apply all display reservations in sequence. A window spanning displays may
+    /// need more than one correction; each move is re-evaluated against the next
+    /// display without ever assigning it to a different monitor.
+    public static func correction(_ frame: SurfaceRect, reservations: [PublicBoundaryReservation],
+                                  minimum: SurfaceRect = .init(width: 1, height: 1)) throws -> SurfaceRect? {
+        var result = frame
+        var changed = false
+        for reservation in reservations {
+            if let next = try correction(result, reservation: reservation, minimum: minimum),
+               !close(result, next) {
+                result = next
+                changed = true
+            }
+        }
+        return changed ? result : nil
     }
 
     public static func recoveryTarget(_ original: SurfaceRect, visibleAreas: [SurfaceRect]) -> SurfaceRect? {
