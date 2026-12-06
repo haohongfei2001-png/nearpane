@@ -32,3 +32,8 @@ node website/tests/browser.cjs
 ```
 
 The browser test serves only this authored local site. It checks the desktop/mobile layout, the continuous-notebook section and body-only paper presentation with warehouse-only date/search access, actual image loads and mode switch, current-download gating under HOLD, separately labeled immutable historical downloads, document pages and horizontal overflow. It writes screenshots and a machine-readable receipt to `../website-verification` outside the published website. `WEBSITE_EVIDENCE_DIR`, `NEARPANE_WEBSITE_URL` and `CHROMIUM_BIN` may select another evidence directory, test server or installed Chrome/Chromium. The test uses a unique temporary browser profile and removes only that profile after closing the browser; it never accesses the user’s existing browser profile. It never attempts to download or execute a package.
+
+
+### Original R2 homepage panel
+
+The homepage hero uses `assets/r2-original-product-panel.webp`, a 555×810 crop from the approved 2026-11-10 06:33:08 R2 homepage screenshot. It restores the complete original panel as one visual composition; it is a website design reference image, not a live native macOS capture. The original 4K Music Board screenshots and `assets/music/provenance.json` remain unchanged.
