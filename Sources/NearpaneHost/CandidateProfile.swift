@@ -160,7 +160,7 @@ enum CandidateProfile {
         var config = HostConfiguration()
         let screens = SystemScreens.geometry()
         config.preferredDisplayID = (PublicReleasePreset.isActive ? screens.first : (screens.dropFirst().first ?? screens.first))?.id
-        try FileConfigurationStore(url: support.appendingPathComponent("host-configuration.json")).save(config)
+        try await FileConfigurationStore(url: support.appendingPathComponent("host-configuration.json")).save(config)
         try ProfileLease.marker.write(to: stage.appendingPathComponent("profile.version"))
     }
 

@@ -16,12 +16,12 @@ struct SidebarNaturalExtentTests {
         await host.start()
         let controller = EdgeWindowController(host: host)
         defer { controller.close(); host.stop() }
-        for id in order { _ = host.moveModule(id, before: nil) }
+        for id in order { _ = await host.moveModule(id, before: nil) }
         let frame = SurfaceRect(width: 1920, height: 1080)
         let screen = ScreenGeometry(id: "horizontal-intrinsic", frame: frame, visibleFrame: frame)
         var settings = DisplaySettings()
         settings.edge = .bottom
-        host.setDisplaySettings(settings, id: screen.id)
+        await host.setDisplaySettings(settings, id: screen.id)
         let session = UUID()
         func publish(count: Int, revision: UInt64) throws {
             let now = Date(), uptime = ProcessInfo.processInfo.systemUptime

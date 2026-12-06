@@ -138,7 +138,7 @@ enum OrdinaryRefusal: String, LocalizedError {
     var desktopIsCurrent: (() -> Bool)?
     var didStopDesktop: (() -> Void)?
     var presentationHeld: (@MainActor (String) -> Bool)?
-    var saveExclusion: (@MainActor (ManagedWindowID) throws -> Void)?
+    var saveExclusion: (@MainActor (ManagedWindowID) async throws -> Void)?
 
     public init(support: URL) {
         journal = OrdinaryJournal(support: support)
@@ -650,7 +650,7 @@ enum OrdinaryRefusal: String, LocalizedError {
         unsavedRevocation = id
         do {
             guard let saveExclusion else { throw OrdinaryRefusal.storage }
-            try saveExclusion(id)
+            try await saveExclusion(id)
             guard let live = liveContext?(context.display), live.preferences.windows[id] == .exclude else {
                 throw OrdinaryRefusal.storage
             }

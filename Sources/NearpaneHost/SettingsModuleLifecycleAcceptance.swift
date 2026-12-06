@@ -1,0 +1,473 @@
+#if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
+import AppKit
+import CryptoKit
+import Foundation
+import NearpaneCore
+import NearpaneUI
+
+/// Extends the existing executable-bound settings fixture. The local ZIPs have
+/// real payloads, hashes, manifests and ad-hoc seals; they do not qualify release signing.
+@MainActor
+enum SettingsModuleLifecycleAcceptance {
+    typealias Facts = [String: Any]
+    struct Report { var checks: [Facts]; var pictures: [Facts] }
+    private struct Failure: LocalizedError {
+        let errorDescription: String?
+        init(_ text: String) { errorDescription = text }
+    }
+
+    static func prepareInstallation(_ session: NativeAcceptanceSession) async throws -> OfficialModuleStore {
+        guard ProcessInfo.processInfo.environment["NEARPANE_SETTINGS_EXPERIENCE"] == session.directory.lastPathComponent,
+              Bundle.main.bundleIdentifier == "com.holdsnow.nearpane.alpha",
+              let resources = Bundle.main.resourceURL else { throw Failure("The settings module fixture is not isolated.") }
+        let fixture = session.directory.appendingPathComponent("settings-module-packages", isDirectory: true)
+        let catalog = try await Task.detached {
+            try Self.buildArchives(at: fixture, resources: resources)
+        }.value
+        let moduleRoot = session.support.appendingPathComponent("Nearpane/Modules")
+        let store = OfficialModuleStore(root: moduleRoot,
+            catalog: catalog, hostBuild: PublicReleasePreset.build,
+            verifySignature: { bundle, item in
+                // The production trust check is not weakened: only this DEBUG
+                // instance substitutes an explicit local ad-hoc fixture seal.
+                guard bundle.path.hasPrefix(moduleRoot.path + "/"),
+                      bundle.lastPathComponent == item.bundleName else { throw OfficialModuleError.unsafePath }
+                try Self.runTool("/usr/bin/codesign", ["--verify", "--deep", "--strict", bundle.path])
+            }, fetch: { url in
+                let source = fixture.appendingPathComponent(url.lastPathComponent)
+                let download = fixture.appendingPathComponent("download-" + UUID().uuidString + ".zip")
+                try FileManager.default.copyItem(at: source, to: download)
+                return download
+            })
+        for id in [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots] {
+            try await store.install(id)
+            guard store.isInstalled(id), store.permitsStart(id) else { throw Failure("Fixture installation failed: " + id) }
+        }
+        let evidence = try catalog.modules.map { item -> Facts in
+            let receipt = moduleRoot.appendingPathComponent("Installed/" + item.id + "/install-receipt.json")
+            return ["id": item.id, "archiveSHA256": item.sha256, "archiveByteCount": item.byteCount,
+                    "receiptReadFromInstallerOutput": try JSONSerialization.jsonObject(with: Data(contentsOf: receipt))]
+        }
+        let output = session.directory.appendingPathComponent("settings-experience", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: [
+            "scope": "Actual local ZIP installation through OfficialModuleStore; generated ad-hoc signature trust only",
+            "networkRequests": 0, "forgedInstallReceipts": false, "installations": evidence
+        ], options: [.prettyPrinted, .sortedKeys]).write(to: output.appendingPathComponent("module-installation-fixture.json"))
+        return store
+    }
+
+    nonisolated private static func runTool(_ path: String, _ arguments: [String]) throws {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: path)
+        task.arguments = arguments
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.standardError
+        try task.run()
+        task.waitUntilExit()
+        guard task.terminationStatus == 0 else {
+            throw NSError(domain: "NearpaneSettingsFixture", code: Int(task.terminationStatus),
+                userInfo: [NSLocalizedDescriptionKey: "Fixture tool failed: " + path])
+        }
+    }
+
+    nonisolated private static func buildArchives(at root: URL, resources: URL) throws -> OfficialModuleCatalog {
+        let fm = FileManager.default
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        var artifacts: [[String: Any]] = []
+        for (id, slug, bundleName, resourceName) in [
+            (BuiltinCatalog.lyrics, "lyrics", "LyricTile.nearmodule", "MediaRemote"),
+            (BuiltinCatalog.screenshots, "riftlet", "Riftlet.nearmodule", "Riftlet_RiftletAdapters.bundle")
+        ] {
+            let bundle = root.appendingPathComponent(bundleName, isDirectory: true)
+            let contents = bundle.appendingPathComponent("Contents", isDirectory: true)
+            let destination = contents.appendingPathComponent("Resources", isDirectory: true)
+            try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+            try fm.copyItem(at: resources.appendingPathComponent(resourceName),
+                            to: destination.appendingPathComponent(resourceName))
+            let identifier = "com.holdsnow.nearpane.module." + slug
+            let info: [String: Any] = [
+                "CFBundleIdentifier": identifier, "CFBundlePackageType": "BNDL",
+                "CFBundleShortVersionString": PublicReleasePreset.version,
+                "CFBundleVersion": String(PublicReleasePreset.build), "NearpaneModuleID": id,
+                "NearpaneMinimumHostBuild": PublicReleasePreset.build, "NearpaneMaximumHostBuild": PublicReleasePreset.build
+            ]
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: contents.appendingPathComponent("Info.plist"))
+            try runTool("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", "--timestamp=none", bundle.path])
+            let archiveName = "Nearpane-\(PublicReleasePreset.version)-\(PublicReleasePreset.build)-\(slug).zip"
+            let archive = root.appendingPathComponent(archiveName)
+            // Match public-release.py's module archive format: no AppleDouble
+            // entries outside the single bundle accepted by the real unpacker.
+            try runTool("/usr/bin/ditto", ["-c", "-k", "--keepParent", "--norsrc", "--noextattr", "--noacl",
+                                         bundle.path, archive.path])
+            let bytes = try Data(contentsOf: archive)
+            artifacts.append([
+                "id": id, "bundleIdentifier": identifier, "version": PublicReleasePreset.version,
+                "bundleName": bundleName, "archiveName": archiveName, "sha256": digest(bytes), "byteCount": bytes.count,
+                "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-\(PublicReleasePreset.version)-\(PublicReleasePreset.build)/\(archiveName)",
+                "teamID": PublicReleasePreset.teamID, "minimumHostBuild": PublicReleasePreset.build,
+                "maximumHostBuild": PublicReleasePreset.build, "preinstalled": id == BuiltinCatalog.lyrics
+            ])
+        }
+        let bytes = try JSONSerialization.data(withJSONObject: [
+            "format": 1, "hostBuild": PublicReleasePreset.build, "modules": artifacts
+        ], options: [.prettyPrinted, .sortedKeys])
+        try bytes.write(to: root.appendingPathComponent("fixture-catalog.json"))
+        return try JSONDecoder().decode(OfficialModuleCatalog.self, from: bytes)
+    }
+
+    nonisolated private static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func run(session: NativeAcceptanceSession, host: HostSession, modules: EmbeddedModules,
+                    navigation: SettingsNavigation, window: NSWindow, output: URL) async throws -> Report {
+        var checks: [Facts] = []
+        var pictures: [Facts] = []
+        var finished = false
+        defer {
+            let report: Facts = ["schema": 1, "status": finished ? "PASS" : "FAIL",
+                "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
+                "fixtureSession": session.directory.lastPathComponent,
+                "scope": "Native module toggles, retained warehouse bookmarks, real menu/confirmation and removal of a local fixture ZIP installation",
+                "excluded": "Network downloads and official release signature qualification",
+                "checks": checks, "screenshots": pictures]
+            if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: output.appendingPathComponent("native-module-lifecycle-receipt.json"), options: .atomic)
+            }
+        }
+        func require(_ name: String, _ passed: Bool, _ details: Facts = [:]) throws {
+            checks.append(details.merging(["check": name, "passed": passed]) { _, new in new })
+            guard passed else { throw Failure(name + " failed; see native-module-lifecycle-receipt.json") }
+        }
+        func enabled(_ id: String) -> Bool {
+            host.registry.preferences.contains { $0.id == id && $0.enabled }
+        }
+        func has(_ id: String) -> Bool {
+            UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
+        }
+        func fieldValue(_ id: String) -> String? {
+            UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+                .first { $0["identifier"] as? String == id && ["AXTextField", "AXSearchField"].contains($0["role"] as? String ?? "") }?["value"] as? String
+        }
+        func showsText(_ text: String) -> Bool {
+            UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).contains { row in
+                ["label", "title", "value"].contains { (row[$0] as? String)?.contains(text) == true }
+            }
+        }
+        func action(_ id: String, _ name: String, expected: () -> Bool) async throws {
+            if id.hasPrefix("module-") { try await revealControl(id, in: window) }
+            let result = try await UnifiedWorkbenchAcceptance.performSettingsAction(id, in: window,
+                diagnostics: output, expecting: expected)
+            try require(name, result.passed, result.diagnostic.merging(["identifier": id]) { _, new in new })
+        }
+        func image(_ name: String, target: NSWindow? = nil) async throws {
+            pictures.append(try await UnifiedWorkbenchAcceptance.capture(target ?? window, name: name, to: output))
+        }
+        func openArchive(_ page: String) async throws {
+            if navigation.selectedSectionIdentifier != "library" {
+                try await action("main-nav-library", "open-library-for-" + page) { navigation.selectedSectionIdentifier == "library" }
+            }
+            if navigation.selectedPageIdentifier != page {
+                try await action("settings-nav-" + page, "open-archive-" + page) { navigation.selectedPageIdentifier == page }
+            }
+        }
+        func openModules(_ suffix: String) async throws {
+            try await action("main-nav-modules", "open-modules-" + suffix) { navigation.selectedPageIdentifier == "modules" }
+        }
+
+        guard let installation = modules.installation else { throw Failure("The installed-module fixture is missing.") }
+        try require("local-zip-installations-ready",
+            [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots].allSatisfy { installation.isInstalled($0) && installation.permitsStart($0) },
+            ["catalog": "settings-module-packages/fixture-catalog.json", "signatureScope": "Local ad-hoc fixture seals"])
+        // Only generated fixture content is seeded; every following transition is
+        // driven through production native controls and independently read back.
+        guard modules.quickNotesActivate(), let note = modules.quickNotesAppendTextBlock(),
+              modules.quickNotesUpdateRecord(note, body: "Lifecycle note — preserve this exact saved text."),
+              let task = modules.quickNotesAppendTaskBlock("Lifecycle task — preserve completion and text."),
+              let otherTask = modules.quickNotesAppendTaskBlock("Unrelated task content remains intact."),
+              modules.quickNotesSetCompleted(otherTask, completed: true),
+              await modules.finishNotebookSaving() else { throw Failure("Could not prepare durable notebook fixtures.") }
+        let files = modules.fileTray.savedFilesDirectory
+        guard files.path.hasPrefix(session.support.path + "/") else { throw Failure("File fixture path is not isolated.") }
+        for name in ["Lifecycle-document.txt", "Unrelated-document.txt"] {
+            let directory = files.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data(("Preserved fixture bytes: " + name + "\n").utf8).write(to: directory.appendingPathComponent(name))
+        }
+        let originalNotes = modules.quickNotesVerificationState
+        let payloads = try userPayloads(in: session.support, files: files)
+        try require("nonempty-user-payload-baseline", payloads.keys.contains { $0.hasSuffix(".png") }
+            && payloads.keys.contains { $0.hasSuffix("sidebar-notebook.json") }
+            && payloads.keys.contains { $0.hasSuffix("Lifecycle-document.txt") }, ["sha256": payloads])
+        var selectedScreenshot: String?
+
+        for (id, page, content, search) in [
+            (BuiltinCatalog.memo, "memoArchive", "notebook-editor-document", "notebook-search"),
+            (BuiltinCatalog.tasks, "tasksArchive", "tasks-search", "tasks-search"),
+            (BuiltinCatalog.files, "fileArchive", "file-archive-search", "file-archive-search"),
+            (BuiltinCatalog.screenshots, "screenshotArchive", "screenshot-library-copy", "")
+        ] {
+            try require("enabled-before-lifecycle-" + id, enabled(id))
+            try await openArchive(page)
+            if id == BuiltinCatalog.memo {
+                try await action("notebook-show-search", "show-notebook-bookmark-search") { has("notebook-search") }
+            }
+            if !search.isEmpty {
+                let typed = try await enterSearch("Lifecycle", identifier: search, in: window, output: output)
+                try require("native-bookmark-set-" + id, typed && fieldValue(search) == "Lifecycle")
+            } else if !has(content) {
+                let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+                guard let entry = rows.first(where: { ($0["identifier"] as? String)?.hasPrefix("archive-capture-") == true }),
+                      let identifier = entry["identifier"] as? String else { throw Failure("No screenshot fixture can be selected.") }
+                selectedScreenshot = (entry["label"] as? String)?.components(separatedBy: "，").first
+                try await action(identifier, "select-screenshot-lifecycle-bookmark") { has(content) }
+            }
+            if id == BuiltinCatalog.screenshots, selectedScreenshot == nil {
+                selectedScreenshot = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).flatMap { row in
+                    row["role"] as? String == "AXStaticText" ? ["label", "title", "value"].compactMap { row[$0] as? String } : []
+                }.first { $0.hasPrefix("截图 ") }
+            }
+            try require("warehouse-open-" + id, has(content))
+            try await image("lifecycle-" + page + "-before")
+            try await openModules("disable-" + id)
+            if [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.files].contains(id) {
+                try require("builtin-has-no-delete-" + id, has("module-open-" + id)
+                    && !has("module-actions-" + id) && !has("module-uninstall-" + id))
+            }
+            try await action("module-enabled-" + id, "native-disable-" + id) { !enabled(id) }
+            let disabled = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
+            try require("disabled-state-persisted-" + id, disabled.modules.contains { $0.id == id && !$0.enabled })
+            try await action("main-nav-library", "disabled-warehouse-recovers-" + id) {
+                navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != page
+            }
+            try require("disabled-warehouse-entry-and-page-closed-" + id,
+                !has("settings-nav-" + page) && navigation.selectedPageIdentifier != page && !has(content))
+            try await image("lifecycle-" + page + "-disabled")
+            try await openModules("enable-" + id)
+            try await action("module-enabled-" + id, "native-reenable-" + id) {
+                enabled(id) && host.registry.states[id] == .resident
+            }
+            try await openArchive(page)
+            let restored = await waitUntil {
+                has(content) && (search.isEmpty || fieldValue(search) == "Lifecycle")
+            }
+            try require("warehouse-content-and-bookmark-restored-" + id, restored)
+            if id == BuiltinCatalog.memo {
+                try require("notebook-bookmark-search-result-retained", has("notebook-search-hit-" + note.uuidString)
+                    && showsText("Lifecycle note — preserve this exact saved text."))
+            } else if id == BuiltinCatalog.tasks {
+                try require("task-content-preserved", has("task-board-editor-" + task.uuidString)
+                    && showsText("Lifecycle task — preserve completion and text.")
+                    && !has("task-board-editor-" + otherTask.uuidString))
+            } else if id == BuiltinCatalog.files {
+                try require("saved-file-visible-after-reenable", showsText("Lifecycle-document.txt") && !showsText("Unrelated-document.txt"))
+            } else if id == BuiltinCatalog.screenshots {
+                let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+                try require("same-screenshot-bookmark-after-reenable", selectedScreenshot != nil && rows.contains { row in
+                    ["label", "title", "value"].contains { row[$0] as? String == selectedScreenshot }
+                }, ["selectedTitle": selectedScreenshot ?? "unavailable"])
+            }
+            try require("all-module-payload-bytes-preserved-" + id,
+                try userPayloads(in: session.support, files: files) == payloads
+                    && modules.quickNotesVerificationState == originalNotes)
+            try await image("lifecycle-" + page + "-restored")
+        }
+        try require("lyrics-has-no-separate-warehouse", !has("settings-nav-lyrics"),
+            ["detail": "Music has its existing settings/current-song details, not a persistent warehouse page."])
+
+        // The installed screenshot module uses the same real Menu and confirmation
+        // as production. No direct coordinator/remove call or forged receipt is used.
+        try await openModules("uninstall")
+        let container = installation.root.appendingPathComponent("Installed/" + BuiltinCatalog.screenshots)
+        let installReceipt = container.appendingPathComponent("install-receipt.json")
+        let beforeReceipt = try Data(contentsOf: installReceipt)
+        try require("real-installed-payload-before-removal", FileManager.default.fileExists(atPath:
+            container.appendingPathComponent("Riftlet.nearmodule/Contents/Resources/Riftlet_RiftletAdapters.bundle").path),
+            ["installReceiptSHA256": digest(beforeReceipt)])
+        try await revealControl("module-actions-" + BuiltinCatalog.screenshots, in: window)
+        let menu = try await chooseRemoval(in: window, id: BuiltinCatalog.screenshots, output: output)
+        try require("native-module-menu-uninstall-item", menu["passed"] as? Bool == true, menu)
+        let confirmationReady = await waitUntil { confirmationWindow(main: window) != nil }
+        try require("native-removal-confirmation-visible", confirmationReady)
+        guard let confirmation = confirmationWindow(main: window) else { throw Failure("The actual uninstall confirmation is unavailable.") }
+        try await image("lifecycle-uninstall-confirmation", target: confirmation)
+        let confirmed = try await UnifiedWorkbenchAcceptance.performSettingsAction("module-uninstall-confirmation",
+            in: confirmation, diagnostics: output, named: ["卸载模块"], roles: ["AXButton"], expecting: {
+                !installation.isInstalled(BuiltinCatalog.screenshots) && !enabled(BuiltinCatalog.screenshots)
+            })
+        try require("native-confirmation-removes-installed-module", confirmed.passed, confirmed.diagnostic)
+        await modules.tray.finishStopping()
+        let tombstone = installation.root.appendingPathComponent(BuiltinCatalog.screenshots + ".removed")
+        let removed = !FileManager.default.fileExists(atPath: container.path)
+        let tombstoneBytes = try Data(contentsOf: tombstone)
+        let remainingPayloads = try userPayloads(in: session.support, files: files)
+        let removalSaved = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
+        try require("module-program-removed-and-data-kept",
+            removed && tombstoneBytes == Data("removed\n".utf8) && remainingPayloads == payloads
+                && modules.quickNotesVerificationState == originalNotes
+                && !modules.tray.active && !modules.tray.connected
+                && removalSaved.modules.contains { $0.id == BuiltinCatalog.screenshots && !$0.enabled },
+            ["userPayloadSHA256": remainingPayloads, "installedContainerRemoved": removed])
+        try require("removed-module-offers-install-control", await waitUntil {
+            has("module-download-" + BuiltinCatalog.screenshots) && !has("module-actions-" + BuiltinCatalog.screenshots)
+        })
+        try await action("main-nav-library", "uninstalled-warehouse-recovers") {
+            navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != "screenshotArchive"
+        }
+        try require("uninstalled-warehouse-entry-closed", !has("settings-nav-screenshotArchive") && !has("screenshot-library-copy"))
+        try await image("lifecycle-uninstalled-library")
+        finished = true
+        return Report(checks: checks, pictures: pictures)
+    }
+
+    private static func waitUntil(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<40 {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return condition()
+    }
+
+    private static func userPayloads(in support: URL, files: URL) throws -> [String: String] {
+        var values: [String: String] = [:]
+        let notebook = support.appendingPathComponent("Nearpane/sidebar-notebook.json")
+        values["Nearpane/sidebar-notebook.json"] = digest(try Data(contentsOf: notebook))
+        for root in [files, support.appendingPathComponent("Riftlet"), support.appendingPathComponent("Nearpane/Lyrics")] {
+            guard let contents = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else { continue }
+            for case let file as URL in contents {
+                let properties = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                guard properties.isRegularFile == true, properties.isSymbolicLink != true,
+                      file.path.hasPrefix(files.path + "/") || file.pathExtension == "png"
+                        || (file.path.hasPrefix(support.path + "/Nearpane/Lyrics/") && file.pathExtension == "json") else { continue }
+                values[String(file.path.dropFirst(support.path.count + 1))] = digest(try Data(contentsOf: file))
+            }
+        }
+        return values
+    }
+
+    private static func revealControl(_ id: String, in window: NSWindow) async throws {
+        let roles: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch", "AXPopUpButton", "AXMenuButton"]
+        guard let target = UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles),
+              let content = window.contentView else { throw Failure("Missing native module control: " + id) }
+        var pending = [content]
+        var candidates: [NSScrollView] = []
+        while let view = pending.popLast() {
+            if let scroll = view as? NSScrollView, scroll.bounds.width > content.bounds.width / 2,
+               !scroll.isHiddenOrHasHiddenAncestor { candidates.append(scroll) }
+            pending.append(contentsOf: view.subviews)
+        }
+        guard candidates.count == 1, let document = candidates[0].documentView else {
+            if window.frame.contains(target) { return }
+            throw Failure("The module control has no unique native content scroll area: " + id)
+        }
+        document.scrollToVisible(document.convert(window.convertFromScreen(target), from: nil))
+        try await Task.sleep(for: .milliseconds(100))
+    }
+
+    private static func enterSearch(_ text: String, identifier: String, in window: NSWindow, output: URL) async throws -> Bool {
+        guard let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window, roles: ["AXTextField", "AXSearchField"]),
+              window.frame.contains(frame) else { return false }
+        let point = window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
+        var mouseDownObserved = false
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated {
+                if event.window === window && frame.contains(window.convertPoint(toScreen: event.locationInWindow)) {
+                    mouseDownObserved = true
+                }
+            }
+            return event
+        }
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1) {
+                NSApp.postEvent(event, atStart: false)
+            }
+        }
+        let focused = await waitUntil { mouseDownObserved && (window.firstResponder as? NSTextView)?.isFieldEditor == true }
+        guard focused, let editor = window.firstResponder as? NSTextView else { return false }
+        editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+        let updated = await waitUntil {
+            UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).contains {
+                $0["identifier"] as? String == identifier && $0["value"] as? String == text
+            }
+        }
+        let evidence: Facts = ["identifier": identifier, "nativeMouseDownObserved": mouseDownObserved, "nativeFieldEditorFocused": focused,
+            "textReadback": updated, "method": "AppKit mouse events and NSTextInputClient.insertText", "directModelWrite": false]
+        try JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys])
+            .write(to: output.appendingPathComponent("lifecycle-search-" + identifier + ".json"))
+        return updated
+    }
+
+    private static func confirmationWindow(main: NSWindow) -> NSWindow? {
+        NSApp.windows.first { candidate in
+            guard candidate.isVisible, candidate === main || candidate.sheetParent === main || candidate === main.attachedSheet else { return false }
+            let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: candidate)
+            return rows.contains { row in
+                ["label", "title", "value"].contains { (row[$0] as? String) == "只移除模块程序，不删除本机已保存的用户资料。" }
+            }
+        }
+    }
+
+    @MainActor private final class MenuProbe: NSObject {
+        var active = false
+        var menus: [NSMenu] = []
+        var items: [Facts] = []
+        var invoked: NSMenuItem?
+        var sent = false
+        var finished = false
+        @objc func opened(_ notification: Notification) {
+            guard active, let menu = notification.object as? NSMenu, menu !== NSApp.mainMenu,
+                  !menus.contains(where: { $0 === menu }) else { return }
+            menus.append(menu)
+        }
+        @objc func acted(_ notification: Notification) {
+            if let item = notification.userInfo?["MenuItem"] as? NSMenuItem, item === invoked { sent = true }
+        }
+    }
+
+    private static func chooseRemoval(in window: NSWindow, id: String, output: URL) async throws -> Facts {
+        let probe = MenuProbe()
+        NotificationCenter.default.addObserver(probe, selector: #selector(MenuProbe.opened(_:)), name: NSMenu.didBeginTrackingNotification, object: nil)
+        NotificationCenter.default.addObserver(probe, selector: #selector(MenuProbe.acted(_:)), name: NSMenu.didSendActionNotification, object: nil)
+        let deadline = ProcessInfo.processInfo.systemUptime + 4
+        let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                guard !probe.finished else { return }
+                let candidates = probe.menus.flatMap { menu in menu.items.enumerated().compactMap { index, item -> (NSMenu, Int, NSMenuItem)? in
+                    item.title == "卸载模块" && item.isEnabled && !item.isHidden && item.action != nil ? (menu, index, item) : nil
+                } }
+                probe.items = probe.menus.flatMap { $0.items.map { ["title": $0.title, "enabled": $0.isEnabled,
+                    "hidden": $0.isHidden, "action": $0.action.map(NSStringFromSelector) ?? ""] } }
+                if candidates.count == 1, let (menu, index, item) = candidates.first {
+                    probe.invoked = item
+                    probe.finished = true
+                    menu.performActionForItem(at: index)
+                    menu.cancelTrackingWithoutAnimation()
+                } else if ProcessInfo.processInfo.systemUptime >= deadline {
+                    probe.finished = true
+                    probe.menus.forEach { $0.cancelTrackingWithoutAnimation() }
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .default)
+        RunLoop.main.add(timer, forMode: .eventTracking)
+        defer {
+            timer.invalidate()
+            NotificationCenter.default.removeObserver(probe)
+            probe.menus.forEach { $0.cancelTrackingWithoutAnimation() }
+        }
+        probe.active = true
+        let opening = try await UnifiedWorkbenchAcceptance.performSettingsAction("module-actions-" + id,
+            in: window, diagnostics: output, roles: ["AXButton", "AXPopUpButton", "AXMenuButton"],
+            expecting: { probe.sent && confirmationWindow(main: window) != nil })
+        return opening.diagnostic.merging(["passed": opening.passed && probe.sent && probe.invoked != nil,
+            "observedMenuItems": probe.items, "menuTrackingObserved": !probe.menus.isEmpty,
+            "nativeMenuActionNotification": probe.sent, "constructedMenu": false,
+            "directRemoveCall": false]) { _, new in new }
+    }
+}
+#endif

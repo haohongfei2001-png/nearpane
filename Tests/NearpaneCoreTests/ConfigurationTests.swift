@@ -9,7 +9,7 @@ struct ConfigurationTests {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = FileConfigurationStore(url: url)
-        try store.save(.init())
+        try await store.save(.init())
         var older = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         older.removeValue(forKey: "accent")
         try JSONSerialization.data(withJSONObject: older).write(to: url)
@@ -19,19 +19,19 @@ struct ConfigurationTests {
         host.presentationChanged = { refreshes += 1 }
         #expect(host.configuration.accent == .system)
         let original = host.configuration
-        host.setAccent(.teal)
+        await host.setAccent(.teal)
         #expect(refreshes == 0)
         host.stop()
         var expected = original
         expected.accent = .teal
-        #expect(try store.load() == expected)
+        #expect(try await store.load() == expected)
     }
 
     @Test func hidingMenuIconSurvivesRestartAndLeavesSidebarAndWorkRectUntouched() async throws {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = FileConfigurationStore(url: url)
-        try store.save(.init())
+        try await store.save(.init())
         var legacy = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         legacy.removeValue(forKey: "showsMenuBarIcon")
         try JSONSerialization.data(withJSONObject: legacy).write(to: url)
@@ -41,11 +41,11 @@ struct ConfigurationTests {
         var refreshes = 0
         host.presentationChanged = { refreshes += 1 }
         #expect(host.configuration.showsMenuBarIcon)
-        #expect(host.setShowsMenuBarIcon(false))
-        let persisted = try store.load()
+        #expect(await host.setShowsMenuBarIcon(false))
+        let persisted = try await store.load()
         #expect(!persisted.showsMenuBarIcon && !persisted.surfaceHidden && refreshes == 0)
-        #expect(host.setShowsMenuBarIcon(true))
-        #expect(try store.load().showsMenuBarIcon && refreshes == 0)
+        #expect(await host.setShowsMenuBarIcon(true))
+        #expect(try await store.load().showsMenuBarIcon && refreshes == 0)
     }
 
     @Test func failedWindowRuleSaveRetainsDraftForExplicitRetry() async throws {
@@ -60,11 +60,11 @@ struct ConfigurationTests {
         try Data([1]).write(to: parent, options: .withoutOverwriting)
         var rules = host.configuration.workspaces
         rules.excludedApps.insert("test.excluded")
-        #expect(!host.setWorkspacePreferences(rules))
+        #expect(await !host.setWorkspacePreferences(rules))
         #expect(host.unsavedWorkspacePreferences == rules && host.configuration.workspaces != rules)
         try FileManager.default.removeItem(at: parent)
-        #expect(host.setWorkspacePreferences(host.workspacePreferencesDraft))
-        let persisted = try store.load().workspaces
+        #expect(await host.setWorkspacePreferences(host.workspacePreferencesDraft))
+        let persisted = try await store.load().workspaces
         #expect(host.unsavedWorkspacePreferences == nil && persisted == rules)
     }
     @Test func legacyHiddenSidebarMigratesToVisibleMinimizedRail() async throws {
@@ -73,33 +73,33 @@ struct ConfigurationTests {
         let store = FileConfigurationStore(url: url)
         var legacy = HostConfiguration()
         legacy.surfaceHidden = true
-        try store.save(legacy)
+        try await store.save(legacy)
         var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         object.removeValue(forKey: "surfaceMinimized")
         try JSONSerialization.data(withJSONObject: object).write(to: url)
-        let migrated = try store.load()
+        let migrated = try await store.load()
         #expect(migrated.surfaceMinimized)
         #expect(!migrated.surfaceHidden)
-        try store.save(migrated)
-        #expect(try store.load() == migrated)
+        try await store.save(migrated)
+        #expect(try await store.load() == migrated)
     }
 
     @Test func preVisibilityConfigurationStillLoadsAndOversizedInputIsProtected() async throws {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = FileConfigurationStore(url: url)
-        try store.save(.init())
+        try await store.save(.init())
         var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         object["surfaceHidden"] = nil
         object["candidateTrayConnected"] = nil
         try JSONSerialization.data(withJSONObject: object).write(to: url)
-        #expect(try !store.load().surfaceHidden)
-        #expect(try store.load().candidateTrayConnected)
+        #expect(try await !store.load().surfaceHidden)
+        #expect(try await store.load().candidateTrayConnected)
         let oversized = Data(repeating: 32, count: 200_000)
         try oversized.write(to: url)
         let host = HostSession(store: store)
         await host.start()
-        host.setSurfaceHidden(true)
+        await host.setSurfaceHidden(true)
         #expect(host.configurationProtected)
         #expect(try Data(contentsOf: url) == oversized)
         host.stop()
@@ -113,11 +113,11 @@ struct ConfigurationTests {
         var secondary = DisplaySettings()
         secondary.policy = .pinned
         secondary.spacesDismissed = true
-        host.setDisplaySettings(secondary, id: "secondary")
-        host.setCandidateTrayConnected(false)
+        await host.setDisplaySettings(secondary, id: "secondary")
+        await host.setCandidateTrayConnected(false)
         host.stop()
 
-        let config = try store.load()
+        let config = try await store.load()
         var panels = MultiDisplayPresentationCoordinator()
         let rect = SurfaceRect(width: 900, height: 700)
         let screens = ["resident", "secondary"].map { ScreenGeometry(id: $0, frame: rect, visibleFrame: rect) }
@@ -134,7 +134,7 @@ struct ConfigurationTests {
 
     @Test func testMissingConfigurationUsesSafeDefaultsWithoutWriting() async throws {
         let url = temporaryURL()
-        let result = try FileConfigurationStore(url: url).load()
+        let result = try await FileConfigurationStore(url: url).load()
         #expect(result == HostConfiguration())
         #expect(!(FileManager.default.fileExists(atPath: url.path)))
     }
@@ -149,11 +149,11 @@ struct ConfigurationTests {
         configuration.fixture = .threeDisplays
         configuration.modules = [.init(id: BuiltinCatalog.clock, enabled: true, pinned: false),
                                  .init(id: BuiltinCatalog.notes, enabled: false)]
-        try store.save(configuration)
-        #expect(try store.load() == configuration)
+        try await store.save(configuration)
+        #expect(try await store.load() == configuration)
         configuration.edge = .right
-        try store.save(configuration)
-        #expect(try store.load() == configuration)
+        try await store.save(configuration)
+        #expect(try await store.load() == configuration)
         let text = try String(contentsOf: url, encoding: .utf8)
         for forbidden in ["runtimeID", "sessionID", "transcript", "windowID", "token", "granted"] {
             #expect(!(text.contains(forbidden)))
@@ -164,16 +164,16 @@ struct ConfigurationTests {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = FileConfigurationStore(url: url)
-        try store.save(HostConfiguration())
+        try await store.save(HostConfiguration())
         let before = try Data(contentsOf: url)
         var future = HostConfiguration(); future.version = 999
-        #expect(throws: (any Error).self) { try store.save(future) }
+        await #expect(throws: (any Error).self) { try await store.save(future) }
         var duplicates = HostConfiguration()
         duplicates.modules = [.init(id: "a", enabled: true), .init(id: "a", enabled: false)]
-        #expect(throws: (any Error).self) { try store.save(duplicates) }
+        await #expect(throws: (any Error).self) { try await store.save(duplicates) }
         #expect(try Data(contentsOf: url) == before)
         try JSONEncoder().encode(future).write(to: url)
-        #expect(throws: (any Error).self) { try store.load() }
+        await #expect(throws: (any Error).self) { try await store.load() }
     }
 
     @Test func testCorruptConfigurationIsPreservedThroughHostChanges() async throws {
@@ -185,8 +185,8 @@ struct ConfigurationTests {
         let host = HostSession(store: FileConfigurationStore(url: url))
         await host.start()
         #expect(host.configurationProtected)
-        host.handle(.setEnabled(BuiltinCatalog.notes, true))
-        host.setPlacement(edge: .left, displayID: nil)
+        await host.handle(.setEnabled(BuiltinCatalog.notes, true))
+        await host.setPlacement(edge: .left, displayID: nil)
         host.stop()
         #expect(try Data(contentsOf: url) == corrupt)
     }
@@ -195,8 +195,8 @@ struct ConfigurationTests {
         let host = HostSession(store: FailingSaveStore())
         await host.start()
         let before = host.configuration
-        #expect(!host.setPlacement(edge: .left, displayID: "missing-display"))
-        #expect(!host.setSurfaceMinimized(true))
+        #expect(await !host.setPlacement(edge: .left, displayID: "missing-display"))
+        #expect(await !host.setSurfaceMinimized(true))
         #expect(host.configurationSaveFailed)
         #expect(host.isRunning)
         #expect(host.configuration == before)
@@ -206,6 +206,6 @@ struct ConfigurationTests {
 
 @MainActor
 private struct FailingSaveStore: ConfigurationStore {
-    func load() throws -> HostConfiguration { HostConfiguration() }
-    func save(_ configuration: HostConfiguration) throws { throw SampleFailure.injected }
+    func load() async throws -> HostConfiguration { HostConfiguration() }
+    func save(_ configuration: HostConfiguration) async throws { throw SampleFailure.injected }
 }

@@ -31,7 +31,7 @@ import Testing
         let screen = try #require(SystemScreens.geometry().first)
         var settings = DisplaySettings()
         settings.edge = .left
-        host.setDisplaySettings(settings, id: screen.id)
+        await host.setDisplaySettings(settings, id: screen.id)
         var observations: [[String: Any]] = []
         defer {
             let receipt: [String: Any] = [

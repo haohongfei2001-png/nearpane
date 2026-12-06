@@ -64,7 +64,7 @@ enum UnifiedWorkbenchAcceptance {
         func enabled(_ id: String) -> Bool { host.registry.preferences.contains { $0.id == id && $0.enabled } }
         func enableOnly(_ ids: Set<String>) async {
             for preference in host.registry.preferences where preference.enabled != ids.contains(preference.id) {
-                host.handle(.setEnabled(preference.id, ids.contains(preference.id)))
+                await host.handle(.setEnabled(preference.id, ids.contains(preference.id)))
             }
             await modules.voice.waitForTransition()
             await Task.yield()
@@ -77,15 +77,19 @@ enum UnifiedWorkbenchAcceptance {
             pictures.append(try await capture(window, name: name, to: output))
         }
         func input(_ identifier: String, name: String, expected: () -> Bool,
-                   fallback: () -> Void) async throws {
+                   fallback: () async -> Void) async throws {
             let dispatched = try await press(identifier, in: window, diagnostics: output)
+            if dispatched {
+                let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+                while !expected(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+            }
             let succeeded = dispatched && expected()
             checks.append(["check": name, "passed": succeeded, "evidenceKind": "native-accessibility",
                            "actionDispatched": dispatched, "identifier": identifier,
                            "diagnostic": "ax-" + identifier + ".json",
                            "detail": "Actual native accessibility press and resulting product state; a fallback cannot pass this check."])
             if !succeeded {
-                fallback()
+                await fallback()
                 try await Task.sleep(for: .milliseconds(180))
                 checks.append(["check": name + "-visual-route-fallback", "passed": expected(),
                                "evidenceKind": "programmatic-route",
@@ -165,7 +169,7 @@ enum UnifiedWorkbenchAcceptance {
             // enables screenshots and voice, so enable lyrics before exercising
             // its production routes; the original preferences are restored below.
             if !enabled(BuiltinCatalog.lyrics) {
-                let result = host.handle(.setEnabled(BuiltinCatalog.lyrics, true))
+                let result = await host.handle(.setEnabled(BuiltinCatalog.lyrics, true))
                 try check("lyrics-module-enabled-for-navigation", result == .accepted && enabled(BuiltinCatalog.lyrics),
                           detail: "The fixture explicitly enables the lyric module before opening its pages.", required: true)
                 await Task.yield()
@@ -194,14 +198,14 @@ enum UnifiedWorkbenchAcceptance {
             let memoBefore = enabled(BuiltinCatalog.memo)
             try await input("module-enabled-" + BuiltinCatalog.memo, name: "module-toggle-native-action",
                             expected: { enabled(BuiltinCatalog.memo) != memoBefore },
-                            fallback: { host.handle(.setEnabled(BuiltinCatalog.memo, !memoBefore)) })
-            host.handle(.setEnabled(BuiltinCatalog.memo, memoBefore))
+                            fallback: { await host.handle(.setEnabled(BuiltinCatalog.memo, !memoBefore)) })
+            await host.handle(.setEnabled(BuiltinCatalog.memo, memoBefore))
 
-            let moved = host.moveModule(BuiltinCatalog.screenshots, before: BuiltinCatalog.voice)
+            let moved = await host.moveModule(BuiltinCatalog.screenshots, before: BuiltinCatalog.voice)
             let reordered = host.registry.preferences.map(\.id)
             try check("module-reorder-command", moved && reordered.firstIndex(of: BuiltinCatalog.screenshots)! < reordered.firstIndex(of: BuiltinCatalog.voice)!,
                       detail: "The same move command used by drop handling changed the stored order; this is not a physical drag test.")
-            let saved = try FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
+            let saved = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
             try check("module-order-persisted", saved.modules == host.registry.preferences,
                       detail: "A fresh configuration read matches the enabled flags and exact order.")
 
@@ -228,8 +232,8 @@ enum UnifiedWorkbenchAcceptance {
                 }
                 await enableOnly(Set(host.registry.manifests.map(\.id)))
                 _ = modules.installLyricsVerificationState("playing")
-                let spacesMoved = host.moveModule(BuiltinCatalog.desktop, before: BuiltinCatalog.screenshots)
-                let clockMoved = host.moveModule(BuiltinCatalog.clock, before: BuiltinCatalog.voice)
+                let spacesMoved = await host.moveModule(BuiltinCatalog.desktop, before: BuiltinCatalog.screenshots)
+                let clockMoved = await host.moveModule(BuiltinCatalog.clock, before: BuiltinCatalog.voice)
                 let allModuleOrder = host.registry.preferences.map(\.id)
                 try check("spaces-clock-reorder-command", spacesMoved && clockMoved &&
                           allModuleOrder.firstIndex(of: BuiltinCatalog.desktop)! < allModuleOrder.firstIndex(of: BuiltinCatalog.screenshots)! &&
@@ -250,12 +254,12 @@ enum UnifiedWorkbenchAcceptance {
                                   BuiltinCatalog.memo, BuiltinCatalog.clock])
                 for moduleID in [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics,
                                  BuiltinCatalog.memo, BuiltinCatalog.clock] {
-                    _ = host.moveModule(moduleID, before: nil)
+                    _ = await host.moveModule(moduleID, before: nil)
                 }
                 for side in [SurfaceEdge.left, .right, .top, .bottom] {
                     var displaySettings = DisplaySettings()
                     displaySettings.edge = side
-                    host.setDisplaySettings(displaySettings, id: screen.id)
+                    await host.setDisplaySettings(displaySettings, id: screen.id)
                     edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                     edge.presentIfNeeded()
                     try await Task.sleep(for: .milliseconds(180))
@@ -281,7 +285,7 @@ enum UnifiedWorkbenchAcceptance {
                         pictures.append(try await capture(panel, name: "sidebar-native-bottom-dark", to: output))
                     }
                 }
-                host.setDisplaySettings(previousDisplaySettings, id: screen.id)
+                await host.setDisplaySettings(previousDisplaySettings, id: screen.id)
                 await enableOnly([BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])
                 for state in ["playing", "paused", "noLyrics"] {
                     try check("lyrics-fixture-" + state, modules.installLyricsVerificationState(state),
@@ -348,10 +352,10 @@ enum UnifiedWorkbenchAcceptance {
             try check("history-survives-disable", originalCounts == countsAfter,
                       detail: "Voice recording and screenshot asset counts stayed unchanged after all module combinations and disable.")
 
-            for preference in originalPreferences { host.handle(.setEnabled(preference.id, preference.enabled)) }
+            for preference in originalPreferences { await host.handle(.setEnabled(preference.id, preference.enabled)) }
             var next: String?
             for preference in originalPreferences.reversed() {
-                _ = host.moveModule(preference.id, before: next)
+                _ = await host.moveModule(preference.id, before: next)
                 next = preference.id
             }
             try check("configuration-restored", host.registry.preferences == originalPreferences,

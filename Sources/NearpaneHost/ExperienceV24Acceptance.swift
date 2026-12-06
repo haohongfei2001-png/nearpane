@@ -485,12 +485,12 @@ import RiftletCore
             image["nativeFrame"] = NSStringFromRect(window.frame)
             pictures.append(image)
         }
-        func configure(_ edge: SurfaceEdge, enabled: Bool = true) throws {
+        func configure(_ edge: SurfaceEdge, enabled: Bool = true) async throws {
             guard let id = targetIdentity?.display else { throw Failure("No target display") }
             var settings = host.panelPresentationSettings(on: id)
             settings.edge = edge; settings.fullscreenTools.enabled = enabled
             settings.fullscreenTools.corner = .topRight
-            host.setDisplaySettings(settings, id: id)
+            await host.setDisplaySettings(settings, id: id)
             refresh()
             try require("saved-" + edge.rawValue + "-fullscreen-" + String(enabled),
                 host.configuration.displays[id]?.edge == edge && host.configuration.displays[id]?.fullscreenTools.enabled == enabled)
@@ -580,7 +580,7 @@ import RiftletCore
             try require("physical-input-authorized", CGPreflightPostEventAccess())
             try require("real-provider-no-injected-classification", panels.fixtureFullscreen == nil)
             for preference in host.registry.preferences {
-                _ = host.handle(.setEnabled(preference.id,
+                _ = await host.handle(.setEnabled(preference.id,
                     [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics].contains(preference.id)))
             }
             await modules.tray.connect()
@@ -591,7 +591,7 @@ import RiftletCore
             let baseline = Continuity(modules)
             let originalAssets = try await store.assets(includeUsed: true).map(\.id).sorted { $0.uuidString < $1.uuidString }
             let originalVisible = modules.tray.visibleIDs
-            try configure(.right)
+            try await configure(.right)
             mainWindow.orderOut(nil)
             try await targetCommand("front", finalPhase: "ordinary")
             try await waitFor("ordinary-desktop-before-fullscreen", refreshProvider: true) {
@@ -688,7 +688,7 @@ import RiftletCore
             _ = try await verifyRail(.right, "11-right-collapsed")
 
             for (index, edge) in [SurfaceEdge.left, .top, .bottom].enumerated() {
-                try configure(edge)
+                try await configure(edge)
                 let prefix = String(format: "%02d", index + 12) + "-" + edge.rawValue
                 let sameWindow = try await verifyRail(edge, prefix + "-rail")
                 try require(prefix + "-same-native-window", sameWindow === window)
@@ -701,14 +701,14 @@ import RiftletCore
                 _ = try await verifyRail(edge, prefix + "-returned")
             }
 
-            try configure(.right, enabled: false)
+            try await configure(.right, enabled: false)
             try await waitFor("fullscreen-opt-out", refreshProvider: true) {
                 nativeTargetObserved() && fullscreenPanel() == nil && primary.window?.isVisible != true
             }
             try require("opt-out-hides-tools-without-reserving-fullscreen", nativeTargetObserved() &&
                 fullscreenPanel() == nil && primary.window?.isVisible != true, detail: evidence())
             try continuity("opt-out-keeps-domains", baseline: baseline)
-            try configure(.right)
+            try await configure(.right)
             _ = try await verifyRail(.right, "15-reenabled-default-collapsed")
             let retainedTarget = try readTarget()
             try require("fullscreen-application-keeps-its-entire-native-frame", retainedTarget.nativeFullscreen &&

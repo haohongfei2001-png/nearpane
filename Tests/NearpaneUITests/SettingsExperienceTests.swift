@@ -106,11 +106,11 @@ import LyricPlayback
         #expect(!settings.availablePages.contains(.tasksArchive))
         #expect(host.registry.states[BuiltinCatalog.tasks] == .disabled)
 
-        #expect(host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .accepted)
         #expect(!settings.availablePages.contains(.memoArchive))
         #expect(!settings.availablePages.contains(.wordArchive))
 
-        #expect(host.handle(.setEnabled(BuiltinCatalog.tasks, true)) == .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.tasks, true)) == .accepted)
         #expect(settings.availablePages.contains(.tasksArchive))
         #expect(!settings.availablePages.contains(.memoArchive))
     }
@@ -152,9 +152,9 @@ import LyricPlayback
         display.measures[.panelWidth] = Measure(270)
         display.glass.overallTransparency = 65
         display.fullscreenTools.setEnabledByUser(false)
-        host.setDisplaySettings(display, id: "settings-fixture-display")
-        host.setAccent(.blue)
-        _ = host.setShowsMenuBarIcon(false)
+        await host.setDisplaySettings(display, id: "settings-fixture-display")
+        await host.setAccent(.blue)
+        _ = await host.setShowsMenuBarIcon(false)
         #expect(host.registry.preferences.allSatisfy { !$0.enabled })
         #expect(try store.load() == host.configuration)
         host.stop()

@@ -68,6 +68,13 @@ def main():
         if setup.get("status") != "OK":
             if setup.get("status") == "NOT_RUN":
                 raise NotRun(setup.get("reason", "System Stage Manager is unavailable"))
+            if (setup.get("changeRequested") is True and original is False
+                    and setup.get("lastReadback") is False and setup.get("stageManagerModalObserved") is False):
+                # Preserve the failed native interaction in setup.json. A cloud
+                # desktop which stayed off never exercised the product A/B test;
+                # it is an unrun precondition, not a passing coexistence result.
+                # Restoration below must still succeed or the run fails.
+                raise NotRun("System Settings stayed off after the native switch interaction; Stage Manager A/B was not run")
             raise RuntimeError(setup.get("reason", "Stage Manager setup failed"))
         if setup.get("current") is not True:
             raise RuntimeError("System Settings did not read back Stage Manager as on; A/B observation was not run")

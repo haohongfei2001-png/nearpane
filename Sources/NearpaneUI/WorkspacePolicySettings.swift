@@ -21,10 +21,8 @@ struct WorkspacePolicySettings: View {
         return bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ??
             bundle.object(forInfoDictionaryKey: "CFBundleName") as? String ?? url.deletingPathExtension().lastPathComponent
     }
-    @discardableResult private func edit(_ change: (inout WorkspacePreferences) -> Void) -> Bool {
-        var prefs = host.workspacePreferencesDraft
-        change(&prefs)
-        return host.setWorkspacePreferences(prefs)
+    private func edit(_ change: @escaping @MainActor (inout WorkspacePreferences) -> Void) {
+        Task { await host.updateWorkspacePreferences(change) }
     }
     var body: some View {
         let prefs = host.workspacePreferencesDraft
@@ -59,9 +57,9 @@ struct WorkspacePolicySettings: View {
                     } catch { applicationError = "无法读取所选应用。请重新选择。" }
                 }
                 if let applicationError { Text(applicationError).font(.caption) }
-                if let unsaved = host.unsavedWorkspacePreferences {
+                if host.unsavedWorkspacePreferences != nil {
                     Text("应用规则尚未保存，请检查资料目录后重试。").font(.caption)
-                    Button("重试保存") { host.setWorkspacePreferences(unsaved) }
+                    Button("重试保存") { Task { await host.updateWorkspacePreferences { _ in } } }
                 }
                 ForEach(prefs.excludedApps.sorted(), id: \.self) { bundle in
                     HStack {

@@ -1,6 +1,51 @@
 import AppKit
 import SwiftUI
 
+/// Let the native typesetter shape and wrap each date's portion of a paragraph.
+/// The ranges are only layout boundaries: no separator enters text storage or
+/// the character/glyph mapping used by selection, composition and undo.
+private final class NotebookDateTypesetter: NSATSTypesetter {
+    var offsets: [Int] = []
+
+    override func layoutParagraph(at origin: UnsafeMutablePointer<NSPoint>) -> Int {
+        let paragraph = paragraphGlyphRange
+        let separator = paragraphSeparatorGlyphRange
+        guard let manager = layoutManager, paragraph.length > 0, !offsets.isEmpty else {
+            return super.layoutParagraph(at: origin)
+        }
+        let characters = manager.characterRange(forGlyphRange: paragraph, actualGlyphRange: nil)
+        guard characters.length > 0 else { return super.layoutParagraph(at: origin) }
+        let boundaries = offsets[lowerBound(characters.location + 1)..<lowerBound(NSMaxRange(characters))]
+        let cuts = boundaries.map { manager.glyphIndexForCharacter(at: $0) }
+            .filter { $0 > paragraph.location && $0 < NSMaxRange(paragraph) }
+        guard !cuts.isEmpty else { return super.layoutParagraph(at: origin) }
+
+        defer { setParagraphGlyphRange(paragraph, separatorGlyphRange: separator) }
+        var start = paragraph.location
+        for end in cuts where end > start {
+            setParagraphGlyphRange(NSRange(location: start, length: end - start),
+                separatorGlyphRange: NSRange(location: end, length: 0))
+            let next = super.layoutParagraph(at: origin)
+            // Preserve AppKit's continuation when a text container fills up.
+            guard next >= end else { return next }
+            start = end
+        }
+        setParagraphGlyphRange(NSRange(location: start, length: NSMaxRange(paragraph) - start),
+            separatorGlyphRange: separator)
+        return super.layoutParagraph(at: origin)
+    }
+
+    private func lowerBound(_ offset: Int) -> Int {
+        var low = 0, high = offsets.count
+        while low < high {
+            let middle = low + (high - low) / 2
+            if offsets[middle] < offset { low = middle + 1 }
+            else { high = middle }
+        }
+        return low
+    }
+}
+
 #if DEBUG
 /// Actual event delivery, observed by the native acceptance runner only.
 @MainActor public protocol NotebookNativeMouseWitness: AnyObject {
@@ -192,10 +237,18 @@ struct NotebookTextEditor: NSViewRepresentable {
                 guard resolved != layoutDateMarkers else { return }
                 layoutDateMarkers = resolved
                 guard let layoutManager else { return }
-                // Dates affect the glyph stream, not the backing string. A
-                // moved/removed boundary must discard its old control glyph.
-                layoutManager.invalidateGlyphs(forCharacterRange: NSRange(location: 0, length: (string as NSString).length),
-                    changeInLength: 0, actualCharacterRange: nil)
+                let typesetter: NotebookDateTypesetter
+                if let existing = layoutManager.typesetter as? NotebookDateTypesetter { typesetter = existing }
+                else {
+                    typesetter = NotebookDateTypesetter()
+                    layoutManager.typesetter = typesetter
+                }
+                typesetter.offsets = resolved.map(\.offset)
+                // Moving a boundary can join or split a native ligature. Both
+                // its glyphs and its line layout must be regenerated together.
+                let range = NSRange(location: 0, length: text.length)
+                layoutManager.invalidateGlyphs(forCharacterRange: range, changeInLength: 0, actualCharacterRange: nil)
+                layoutManager.invalidateLayout(forCharacterRange: range, actualCharacterRange: nil)
                 needsDisplay = true
             }
         }
@@ -207,61 +260,9 @@ struct NotebookTextEditor: NSViewRepresentable {
             }
         }
 
-        private func hasDateBoundary(at offset: Int, in text: NSString) -> Bool {
-            guard offset > 0, offset < text.length,
-                  !markers(in: NSRange(location: offset, length: 1)).isEmpty else { return false }
-            // A hard newline already ends the preceding line. Keep CRLF as one
-            // native break, and never add another empty line at that boundary.
-            return !Self.isLineSeparator(text.character(at: offset - 1))
-        }
-
-        func layoutManager(_ layoutManager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>,
-            properties props: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes indexes: UnsafePointer<Int>,
-            font: NSFont, forGlyphRange range: NSRange) -> Int {
-            guard !dateMarkers.isEmpty, range.length > 0 else { return 0 }
-            let text = string as NSString
-            let lastCharacter = indexes[range.length - 1]
-            guard lastCharacter < text.length else { return 0 }
-            let end = NSMaxRange(text.rangeOfComposedCharacterSequence(at: lastCharacter))
-            guard !markers(in: NSRange(location: indexes[0] + 1, length: max(0, end - indexes[0]))).isEmpty else { return 0 }
-
-            var outputGlyphs: [CGGlyph] = []
-            var outputProperties: [NSLayoutManager.GlyphProperty] = []
-            var outputCharacters: [Int] = []
-            var inserted = false
-            for index in 0..<range.length {
-                outputGlyphs.append(glyphs[index])
-                outputProperties.append(props[index])
-                outputCharacters.append(indexes[index])
-                let next = index + 1 < range.length ? indexes[index + 1] : end
-                guard next > indexes[index], hasDateBoundary(at: next, in: text),
-                      !props[index].contains(.controlCharacter) else { continue }
-                // Glyph generation permits several glyphs for one character.
-                // Attach the break to the preceding glyph's character, so the
-                // first glyph at the new date still belongs to its new line.
-                // Do not query adjacent glyphs here: generation can be reentrant.
-                outputGlyphs.append(0)
-                outputProperties.append(.controlCharacter)
-                outputCharacters.append(indexes[index])
-                inserted = true
-            }
-            guard inserted else { return 0 }
-            layoutManager.setGlyphs(outputGlyphs, properties: outputProperties, characterIndexes: outputCharacters,
-                font: font, forGlyphRange: NSRange(location: range.location, length: outputGlyphs.count))
-            return outputGlyphs.count
-        }
-
-        func layoutManager(_ layoutManager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction,
-                           forControlCharacterAt index: Int) -> NSLayoutManager.ControlCharacterAction {
-            let text = string as NSString
-            guard index < text.length else { return action }
-            let end = NSMaxRange(text.rangeOfComposedCharacterSequence(at: index))
-            return hasDateBoundary(at: end, in: text) ? .lineBreak : action
-        }
-
         /// Reserve only display space. The headers never enter text storage,
         /// copy/paste, IME, the undo stack or the persisted user text. Native
-        /// control glyphs put a date boundary at the start of its own visual line.
+        /// paragraph layout puts each date at the start of its own visual line.
         func layoutManager(_ layoutManager: NSLayoutManager,
             shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<NSRect>,
             lineFragmentUsedRect: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,

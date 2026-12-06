@@ -30,7 +30,7 @@ struct MainWindowGeneralSettings: View {
             }
             Section("菜单栏") {
                 Toggle("显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in
-                    if host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(visible) }
+                    Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.configuration.showsMenuBarIcon) } }
                 })).accessibilityIdentifier("settings-menu-bar-icon")
                 if !host.configuration.showsMenuBarIcon {
                     Button("退出 Nearpane") { NSApp.terminate(nil) }

@@ -62,6 +62,16 @@ import Testing
             }
             return result
         }
+
+        func export(_ filename: String) throws {
+            guard let directory = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] else { return }
+            let root = URL(fileURLWithPath: directory, isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let bitmap = try #require(editor.bitmapImageRepForCachingDisplay(in: editor.bounds))
+            editor.cacheDisplay(in: editor.bounds, to: bitmap)
+            let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+            try bytes.write(to: root.appendingPathComponent(filename))
+        }
     }
 
     @Test func datesSplitShortNativeLinesWithoutChangingTextOrCopy() throws {
@@ -88,6 +98,16 @@ import Testing
         #expect(fixture.editor.string == "ABCDEF" && fixture.editor.selectedRange() == NSRange(location: 0, length: 6))
         fixture.dates([0, 2, 4])
         #expect(try fixture.lines().count == 3)
+
+        let reading = Fixture("昨日正文 Yesterday今日正文 Today次日正文 Tomorrow",
+            font: NSFont.systemFont(ofSize: 16))
+        defer { reading.window.close() }
+        reading.dates([0, 14, 24])
+        #expect(try reading.lines().map(\.characters) == [NSRange(location: 0, length: 14),
+            NSRange(location: 14, length: 10), NSRange(location: 24, length: 13)])
+        #expect(reading.editor.string == "昨日正文 Yesterday今日正文 Today次日正文 Tomorrow")
+        reading.window.makeFirstResponder(nil)
+        try reading.export("continuous-notebook-multiple-dates.png")
     }
 
     @Test func existingHardAndSoftLineBreaksDoNotGainEmptyLines() throws {

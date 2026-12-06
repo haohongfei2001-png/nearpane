@@ -53,11 +53,9 @@ public struct WorkspaceDisplaySettings: View {
         screens.first(where: { $0.id == host.configuration.preferredDisplayID }) ?? screens.first
     }
 
-    private func update(_ screen: ScreenGeometry, _ change: (inout DisplaySettings) -> Void) {
+    private func update(_ screen: ScreenGeometry, _ change: @escaping @MainActor (inout DisplaySettings) -> Void) {
         guard stillCurrent(screen) else { return }
-        var next = host.configuration.displays[screen.id] ?? .init()
-        change(&next)
-        host.setDisplaySettings(next, id: screen.id)
+        Task { await host.updateDisplaySettings(id: screen.id, change) }
     }
 }
 
@@ -88,9 +86,11 @@ struct ModuleTextSizeSettings: View {
                             ?? metric.factory.value, metric: metric)
                     }, set: { size in
                         guard stillCurrent(screen) else { return }
-                        var settings = host.configuration.displays[screen.id] ?? .init()
-                        settings.measures[metric] = size == .standard ? nil : Measure(size.points(metric: metric))
-                        host.setDisplaySettings(settings, id: screen.id)
+                        Task {
+                            await host.updateDisplaySettings(id: screen.id) {
+                                $0.measures[metric] = size == .standard ? nil : Measure(size.points(metric: metric))
+                            }
+                        }
                     })) {
                         Text("小").tag(TextSize.small)
                         Text("标准").tag(TextSize.standard)

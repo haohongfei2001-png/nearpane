@@ -51,7 +51,7 @@ public struct AccentSettings: View {
 
     public var body: some View {
         HStack {
-            Picker("强调色", selection: Binding(get: { host.configuration.accent }, set: { host.setAccent($0) })) {
+            Picker("强调色", selection: Binding(get: { host.configuration.accent }, set: { value in Task { await host.setAccent(value) } })) {
                 ForEach(ProductAccent.allCases, id: \.self) { accent in Text(accent.label).tag(accent) }
             }
             .pickerStyle(.menu).accessibilityIdentifier("nearpane-accent")

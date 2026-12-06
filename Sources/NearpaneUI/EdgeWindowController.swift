@@ -372,9 +372,7 @@ public final class EdgeWindowController: NSWindowController {
                       host.isRunning, !host.configuration.surfaceHidden, !captureSuppressed,
                       placement?.screen == screen, screen.id != primary,
                       host.configuration.displays[screen.id]?.placement == .floating else { return }
-                var next = host.configuration.displays[screen.id] ?? .init()
-                next.floatingPosition = .init(x:point.x,y:point.y)
-                host.setDisplaySettings(next,id:screen.id)
+                Task { await host.updateDisplaySettings(id: screen.id) { $0.floatingPosition = .init(x: point.x, y: point.y) } }
             }
         }
         let frame = NSRect(x:r.x, y:r.y, width:r.width, height:r.height)

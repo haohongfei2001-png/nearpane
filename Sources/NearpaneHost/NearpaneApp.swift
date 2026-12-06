@@ -121,16 +121,19 @@ struct NearpaneApp {
                   components[components.count - 5] == "transactions",
                   components[components.count - 6] == CandidateProfile.containerName,
                   UUID(uuidString: components[components.count - 4])?.uuidString.lowercased() == components[components.count - 4] else { exit(2) }
-            do {
-                try ProfileLease.checkPath(file)
-                let attrs = try FileManager.default.attributesOfItem(atPath: file.path)
-                guard attrs[.type] as? FileAttributeType == .typeRegular else { exit(3) }
-                let configuration = try FileConfigurationStore(url: file).load()
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = .sortedKeys
-                try FileHandle.standardOutput.write(contentsOf: encoder.encode(configuration))
-                return
-            } catch { exit(3) }
+            Task { @MainActor in
+                do {
+                    try ProfileLease.checkPath(file)
+                    let attrs = try FileManager.default.attributesOfItem(atPath: file.path)
+                    guard attrs[.type] as? FileAttributeType == .typeRegular else { exit(3) }
+                    let configuration = try await FileConfigurationStore(url: file).load()
+                    let encoder = JSONEncoder()
+                    encoder.outputFormatting = .sortedKeys
+                    try FileHandle.standardOutput.write(contentsOf: encoder.encode(configuration))
+                    exit(0)
+                } catch { exit(3) }
+            }
+            dispatchMain()
         }
         #endif
         if args.first == "--verify-bundled-resources" {
@@ -262,7 +265,7 @@ struct NearpaneApp {
                             do {
                                 let (lease, generation) = try await CandidateProfile.open(in: session.directory)
                                 phase = "profile readback"
-                                let config = try FileConfigurationStore(url: generation.appendingPathComponent("Nearpane/host-configuration.json"), activeProfile: true).load()
+                                let config = try await FileConfigurationStore(url: generation.appendingPathComponent("Nearpane/host-configuration.json"), activeProfile: true).load()
                                 let counts = try CandidateProfile.inspectStores(in: generation, counts: true)
                                 let result: [String: Any] = ["generation": generation.lastPathComponent, "path": generation.path, "counts": counts,
                                                              "configurationReadable": true, "hidden": config.surfaceHidden,
@@ -692,7 +695,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if independent {
             support.appendPathComponent("Nearpane Independent Stage", isDirectory: true)
             do { try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true) }
-            catch { NSApp.presentError(error); terminateAfterEarlyStartupFailure(); return }
+            catch { NSApp.presentError(error); terminateAfterStartupFailure(); return }
         }
         var testSession: URL?
         #if canImport(RiftletCore) && canImport(SaytileKit)
@@ -718,7 +721,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             catch {
                 if acceptanceSession == nil { NSApp.presentError(error) }
                 else { FileHandle.standardError.write(Data("Candidate profile initialization failed: \(error)\n".utf8)) }
-                terminateAfterEarlyStartupFailure()
+                terminateAfterStartupFailure()
                 return
             }
         }
@@ -766,7 +769,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 provider = AppleStageMergeFixture.observationProvider()
             } else if requestsDesktopFixture, let acceptanceSession, let passiveDisplayID {
                 do { desktopFixture = try DesktopAcceptanceFixture(session: acceptanceSession, displayID: passiveDisplayID) }
-                catch { NSApp.terminate(nil); return }
+                catch { terminateAfterStartupFailure(); return }
                 if candidate {
                     modules.tray.reviewCaptureWindow = { [weak self] in
                         guard let fixture = self?.desktopFixture else { throw CocoaError(.featureUnsupported) }
@@ -824,7 +827,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         .accessibilityIdentifier("np.services.quit").padding(8)
                 }),
                     session: acceptanceSession, displayID: display, recordPrefix: "application-services-")
-            } catch { NSApp.terminate(nil) }
+            } catch { terminateAfterStartupFailure() }
             return
         }
         #endif
@@ -843,7 +846,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Reading this synthetic source still requires the same explicit Preview and Confirm controls.
             options.version = "P5.2"
             do { settings = try ProfileAcceptancePanel.present(options: options, session: acceptanceSession, displayID: display) }
-            catch { NSApp.terminate(nil) }
+            catch { terminateAfterStartupFailure() }
             return
         }
         #endif
@@ -860,14 +863,14 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 traceFullscreenStartup("witness-bound")
             } catch {
                 traceFullscreenStartup("binding-witness", error: error)
-                NSApp.terminate(nil); return
+                terminateAfterStartupFailure(); return
             }
         }
         #endif
         controller.place(screens: placementScreens())
         #if canImport(RiftletCore) && canImport(SaytileKit)
         if let acceptanceSession {
-            if !fullscreenTrial { desktopFixture?.observe(session) }
+            if !fullscreenTrial { await desktopFixture?.observe(session) }
             do {
                 if managementTrial, let display = passiveDisplayID, let manager = modules.workRect {
                     managementProbe = try NativeManagementAcceptance(session: acceptanceSession, display: display, host: session, manager: manager)
@@ -879,7 +882,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             catch {
                 traceFullscreenStartup("opening-event-log", error: error)
-                NSApp.terminate(nil); return
+                terminateAfterStartupFailure(); return
             }
         }
         #endif
@@ -929,7 +932,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     return .init(session: sessionID, revision: revision, validUntil: begun + 12,
                                  observation: reading, beganUptime: begun)
                 }
-            } catch { NSApp.terminate(nil); return }
+            } catch { terminateAfterStartupFailure(); return }
         }
         #endif
         session.presentationChanged = { [weak self] in self?.updatePanels() }
@@ -953,10 +956,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func terminateAfterEarlyStartupFailure() {
-        // Called only by initialization failures before any host is constructed.
-        // Do not queue a MainActor drain behind this startup task's synchronous
-        // NSApp.terminate call when there is no host, module or profile to drain.
+    private func terminateAfterStartupFailure() {
+        // These fatal branches have finished their awaited I/O and return
+        // immediately. Do not let termination wait on its own synchronous
+        // NSApp.terminate caller; an existing termination already owns cleanup.
+        startupTask = nil
+        guard terminationTask == nil else { return }
         #if canImport(SaytileKit)
         failedBeforeHostInitialization = host == nil && modules == nil && profileLease == nil
         #else
@@ -1031,6 +1036,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 sender.reply(toApplicationShouldTerminate: false)
                 return
             }
+            _ = await host?.finishConfigurationSaving()
             // The writer has already drained off-main. Close the final editing
             // race in this MainActor turn before releasing the profile; normally
             // this barrier has no remaining disk work.
@@ -1053,9 +1059,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             passiveShutdownTimer = nil
             settingsPreview.withdraw()
             startupTask?.cancel()
+            await startupTask?.value
             await modules?.prepareStageWindowShutdown()
             panels?.stop()
             host?.stop()
+            _ = await host?.finishConfigurationSaving()
             await modules?.finishStopping()
             await host?.waitForDesktopStop()
             #if canImport(RiftletCore) && canImport(SaytileKit)
@@ -1190,7 +1198,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard await panels.confirmWindowDispatch(), let self, self.host === host,
                   self.panels === panels, overviewAvailable,
                   SystemScreens.geometry().contains(where: { $0.id == screen.id }) else { return }
-            host.setSurfaceHidden(false)
+            await host.setSurfaceHidden(false)
             panels.request(screen.id)
             updatePanels()
         }
@@ -1198,12 +1206,14 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func hideStatusIcon() {
-        guard host?.setShowsMenuBarIcon(false) == true else {
-            settingsNavigation.showGeneral()
-            showSettings()
-            return
+        Task {
+            guard await host?.setShowsMenuBarIcon(false) == true else {
+                settingsNavigation.showGeneral()
+                showSettings()
+                return
+            }
+            statusItem?.isVisible = host?.configuration.showsMenuBarIcon ?? true
         }
-        statusItem?.isVisible = false
     }
 
     @objc private func checkForUpdates() {
@@ -1306,8 +1316,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard profileSwitch == nil else { return }
         #endif
         guard let panels else { return }
-        panels.toggleSidebarMinimization()
-        updatePanels()
+        Task { await panels.toggleSidebarMinimization(); updatePanels() }
     }
 
     @objc private func showSettings() {
@@ -1480,8 +1489,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let desktopVisual = ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent
         if desktopVisual { try await SidebarDesktopAcceptance.prepareAssets(session) }
         let settingsExperience = ProcessInfo.processInfo.environment["NEARPANE_SETTINGS_EXPERIENCE"] == session.directory.lastPathComponent
-        let settingsInstallation = settingsExperience ? OfficialModuleStore(
-            root: session.support.appendingPathComponent("Nearpane/Modules"), catalog: nil, hostBuild: PublicReleasePreset.build) : nil
+        let settingsInstallation: OfficialModuleStore?
+        if settingsExperience {
+            settingsInstallation = try await SettingsModuleLifecycleAcceptance.prepareInstallation(session)
+        } else { settingsInstallation = nil }
         let embedded = EmbeddedModules(support: session.support.appendingPathComponent("Nearpane"),
                                        testSession: session.directory, candidate: true, installation: settingsInstallation)
         modules = embedded
@@ -1489,16 +1500,15 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let store = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
         let experienceV24 = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24"] == session.directory.lastPathComponent
         let browserFullscreen = ProcessInfo.processInfo.environment["NEARPANE_BROWSER_FULLSCREEN"] == session.directory.lastPathComponent
-        // These DEBUG fixtures exercise linked Stable tools, not signed module
-        // installation. Fullscreen uses the real desktop reader; settings needs
-        // no window observation. Production installation and defaults are unchanged.
+        // Settings uses real installation/lifecycle gates with local ad-hoc fixture
+        // ZIPs. Fullscreen fixtures exercise linked Stable tools. Neither qualifies
+        // official release signatures; production installation/defaults are unchanged.
         let host: HostSession
-        if experienceV24 || browserFullscreen || settingsExperience {
-            let provider: any DesktopObservationProvider
-            if settingsExperience { provider = UnavailableDesktopProvider() }
-            else { provider = NativeDesktopProvider.packaged(toolsPresentationOnly: true) }
+        if settingsExperience {
+            host = embedded.makeHost(store: store, provider: UnavailableDesktopProvider())
+        } else if experienceV24 || browserFullscreen {
             host = HostSession(store: store,
-                provider: provider,
+                provider: NativeDesktopProvider.packaged(toolsPresentationOnly: true),
                 includeSampleModules: false,
                 coreFactories: embedded.factories.filter { PublicReleasePreset.hostModuleIDs.contains($0.key) },
                 publicRelease: true)
@@ -1686,9 +1696,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             do {
                 // All editing is now withdrawn. Retain the current writer lease
                 // if restoration cannot finish; report the existing restart path.
+                _ = await host.finishConfigurationSaving()
                 guard await modules.prepareStageWindowShutdown() else { throw StageSwitchError.ownership }
                 panels?.stop()
                 host.stop()
+                _ = await host.finishConfigurationSaving()
                 await modules.finishStopping()
                 await host.waitForDesktopStop()
                 self.host = nil

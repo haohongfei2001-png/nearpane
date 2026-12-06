@@ -19,6 +19,7 @@ private final class FullscreenBackdrop: NSPanel {
     private let identity: ManagedWindowID
     private let refresh: @MainActor () -> Void
     private var timer: Timer?
+    private var observing = false
     private(set) var native = false
     private var sequence = 0
     private var previous: Data?
@@ -75,7 +76,7 @@ private final class FullscreenBackdrop: NSPanel {
         bg.orderFrontRegardless()
         backdrop = bg
         let timer = Timer(timeInterval: 0.12, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
+            Task { @MainActor in await self?.tick() }
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
@@ -126,7 +127,10 @@ private final class FullscreenBackdrop: NSPanel {
         }
     }
 
-    private func tick() {
+    private func tick() async {
+        guard !observing else { return }
+        observing = true
+        defer { observing = false }
         if let failure = safetyFailure { diagnostic(failure); return }
         if FileManager.default.fileExists(atPath: directory.appendingPathComponent("fullscreen-finish-" + run).path) {
             stop()
@@ -155,7 +159,7 @@ private final class FullscreenBackdrop: NSPanel {
                 switch action {
                 case "disconnect": omitsPrimary = true
                 case "reconnect": omitsPrimary = false
-                default: topologyHost.setSurfaceHidden(action == "hide")
+                default: await topologyHost.setSurfaceHidden(action == "hide")
                 }
                 refresh()
             }

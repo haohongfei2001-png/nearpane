@@ -181,7 +181,7 @@ public struct EdgeSurfaceView: View {
                 desktop(horizontal: layout.isHorizontal, cardSize: layout.spaceCardSize).place(in: layout.windowArea)
             }
             if display?.secondary != true, let rect = layout.expanded, let id = host.registry.expandedID {
-                Color.clear.contentShape(Rectangle()).onTapGesture { host.handle(.collapse) }.place(in: layout.windowArea)
+                Color.clear.contentShape(Rectangle()).onTapGesture { Task { await host.handle(.collapse) } }.place(in: layout.windowArea)
                 expandedModule(id, width: width).place(in: rect)
             }
         }
@@ -290,7 +290,7 @@ public struct EdgeSurfaceView: View {
             HStack(spacing: 4) {
                 ForEach(host.registry.pinnedModules) { module in
                     Button {
-                        host.handle(host.registry.expandedID == module.id ? .collapse : .expand(module.id))
+                        Task { await host.handle(host.registry.expandedID == module.id ? .collapse : .expand(module.id)) }
                     } label: {
                         let minimumWidth = max(settings.points(.railButtonWidth,in:width), settings.points(.hitSize,in:width))
                         let railHeight = min(height, max(26, settings.points(.hitSize,in:width)))
@@ -330,7 +330,7 @@ public struct EdgeSurfaceView: View {
             HStack {
                 Text(manifest?.name ?? "Sample").font(.callout)
                 Spacer()
-                Button { host.handle(.collapse) } label: { Image(systemName: "xmark") }
+                Button { Task { await host.handle(.collapse) } } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("关闭模块").accessibilityIdentifier("nearpane-module-close")
             }
             ScrollView {
@@ -340,7 +340,7 @@ public struct EdgeSurfaceView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(projection?.message ?? "Module unavailable.").font(.callout)
                         Text("Sample refreshes: \(projection?.refreshCount ?? 0)").font(.caption).monospacedDigit()
-                        Button("Refresh sample") { host.handle(.module(id, .refresh)) }
+                        Button("Refresh sample") { Task { await host.handle(.module(id, .refresh)) } }
                         Text("This is a Host lifecycle sample. Module data remains owned by its future adapter.")
                             .font(.caption2).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
                     }

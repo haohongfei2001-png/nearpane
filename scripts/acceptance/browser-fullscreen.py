@@ -125,7 +125,7 @@ def main():
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
-    runner = {"schema": 1, "status": "NOT_RUN", "scope": "Actual browser native fullscreen; isolated cloud profiles",
+    runner = {"schema": 1, "status": "NOT_RUN", "scope": "Actual browser ordinary four-edge avoidance/restoration and native fullscreen; isolated cloud profiles",
               "sourceAppModified": False, "publicReleaseModified": False, "permissionsModified": False,
               "installedBrowserModified": False, "classificationInjected": False}
     stage = None
@@ -195,7 +195,7 @@ def main():
                     "executablePath": str(browser_binary), "pageTitle": title, "sourceCommit": revision})
                 host = subprocess.Popen([str(executable), "--verify-bundled-resources", "--native-settings-readback", nonce],
                     cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-                result = host.wait(timeout=150)
+                result = host.wait(timeout=210)
         receipt = session / "browser-fullscreen/receipt.json"
         if not receipt.is_file():
             raise RuntimeError("The browser fixture did not produce a native observation receipt")

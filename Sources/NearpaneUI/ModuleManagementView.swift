@@ -50,7 +50,8 @@ struct ModuleManagementView: View {
                                 .contentShape(Rectangle())
                                 .dropDestination(for: String.self) { ids, _ in
                                     guard let id = ids.first, enabled.contains(where: { $0.id == id }) else { return false }
-                                    return host.moveModule(id, before: nil)
+                                    Task { await host.moveModule(id, before: nil) }
+                                    return true // The drop is accepted; its save result remains asynchronous.
                                 }
                                 .accessibilityIdentifier("module-order-end")
                         }
@@ -112,7 +113,7 @@ private struct ModuleManagementRow: View {
                 }
             } else { detailButton }
             if enabled && host.registry.states[manifest.id] == .degraded {
-                Button("重试") { switches.setEnabled(manifest.id, true, host: host, modules: modules) }
+                Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
                     .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
             }
             if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
@@ -120,7 +121,7 @@ private struct ModuleManagementRow: View {
             } else {
             Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {
                 host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
-            }, set: { switches.setEnabled(manifest.id, $0, host: host, modules: modules) }))
+            }, set: { value in Task { await switches.setEnabled(manifest.id, value, host: host, modules: modules) } }))
             .labelsHidden().toggleStyle(.switch).controlSize(.small)
             .disabled(switches.changing.contains(manifest.id))
             .accessibilityIdentifier("module-enabled-" + manifest.id)
@@ -135,7 +136,8 @@ private struct ModuleManagementRow: View {
         .dropDestination(for: String.self) { ids, _ in
             guard movable, let id = ids.first, id != manifest.id,
                   host.registry.preferences.contains(where: { $0.id == id && $0.enabled }) else { return false }
-            return host.moveModule(id, before: manifest.id)
+            Task { await host.moveModule(id, before: manifest.id) }
+            return true
         } isTargeted: { targeted = movable && $0 }
     }
 
@@ -195,7 +197,7 @@ struct OfficialModuleControls: View {
                 HStack(spacing: 10) {
                     Toggle("启用模块", isOn: Binding(get: {
                         host.registry.preferences.first(where: { $0.id == id })?.enabled == true
-                    }, set: { switches.setEnabled(id, $0, host: host, modules: modules) }))
+                    }, set: { value in Task { await switches.setEnabled(id, value, host: host, modules: modules) } }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
                     .accessibilityIdentifier("module-enabled-" + id)
                     Menu {

@@ -407,7 +407,7 @@ public struct SettingsView: View {
                         HStack {
                             Text(state).font(.callout).foregroundStyle(.secondary)
                             if host.registry.states[id] == .degraded {
-                                Button("重新启动") { moduleSwitches.setEnabled(id, true, host: host, modules: domains) }
+                                Button("重新启动") { Task { await moduleSwitches.setEnabled(id, true, host: host, modules: domains) } }
                             }
                         }
                     }
@@ -415,7 +415,7 @@ public struct SettingsView: View {
                        let preference = host.registry.preferences.first(where: { $0.id == id }) {
                         Toggle("显示在侧栏", isOn: Binding(get: {
                             host.registry.preferences.first(where: { $0.id == id })?.pinned == true
-                        }, set: { host.handle(.setPinned(id, $0)) }))
+                        }, set: { value in Task { await host.handle(.setPinned(id, value)) } }))
                         .toggleStyle(.switch).controlSize(.small).disabled(!preference.enabled)
                     }
                     if id == BuiltinCatalog.clock { ClockDetails(host: host) }
@@ -461,7 +461,7 @@ public struct SettingsView: View {
         Form {
             DesktopItemsSettingsSection()
             Picker("窗口总览快捷键", selection: Binding(get: { host.configuration.overviewShortcut }, set: { choice in
-                if host.setOverviewShortcut(choice) { DesktopOverviewShortcut.shared.configure(choice) }
+                Task { if await host.setOverviewShortcut(choice) { DesktopOverviewShortcut.shared.configure(host.configuration.overviewShortcut) } }
             })) {
                 Text("Nearpane　⌃⌥⌘↑").tag(OverviewShortcutChoice.nearpane)
                 Text("使用 ⌃↑").tag(OverviewShortcutChoice.controlUp)
@@ -475,8 +475,9 @@ public struct SettingsView: View {
             }
             let enabled = host.registry.preferences.first(where: { $0.id == BuiltinCatalog.desktop })?.enabled == true
             Toggle("显示当前桌面的窗口缩略图", isOn: Binding(get: { host.configuration.showsWindowThumbnails }, set: { show in
-                host.setWindowThumbnails(show)
-                if !show { domains?.windowPreviews.gallery.clear() }
+                Task {
+                    if await host.setWindowThumbnails(show), !host.configuration.showsWindowThumbnails { domains?.windowPreviews.gallery.clear() }
+                }
             })).disabled(!enabled)
             Text("本屏窗口按比例显示，组合卡保留组内窗口的相对位置。点击成员可将该窗口置前。")
                 .font(.caption).foregroundStyle(.secondary)

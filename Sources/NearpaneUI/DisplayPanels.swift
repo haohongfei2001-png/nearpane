@@ -38,13 +38,13 @@ import NearpaneCore
         return host.configuration.surfaceHidden || host.configuration.surfaceMinimized
     }
 
-    public func toggleSidebarMinimization() {
+    public func toggleSidebarMinimization() async {
         if host.configuration.surfaceHidden {
-            host.setSurfaceHidden(false)
+            await host.setSurfaceHidden(false)
         } else if fullscreen.isVisible {
             _ = fullscreen.toggleMinimization()
         } else {
-            _ = host.setSurfaceMinimized(!host.configuration.surfaceMinimized)
+            _ = await host.toggleSurfaceMinimized()
         }
         refresh?()
     }
@@ -400,10 +400,7 @@ import NearpaneCore
         setDismissed(true, on: display)
     }
     private func setDismissed(_ value: Bool, on display: String) {
-        var settings = host.configuration.displays[display] ?? .init()
-        guard settings.spacesDismissed != value else { return }
-        settings.spacesDismissed = value
-        host.setDisplaySettings(settings, id: display)
+        Task { await host.updateDisplaySettings(id: display) { $0.spacesDismissed = value } }
     }
     public func setSuspended(_ value: Bool) {
         guard value != suspended else { return }

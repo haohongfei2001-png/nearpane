@@ -10,9 +10,7 @@ struct FullscreenToolPreferencesView: View {
         Binding(get: {
             (host.configuration.displays[display] ?? DisplaySettings()).fullscreenTools.enabled
         }, set: { value in
-            var latest = host.configuration.displays[display] ?? DisplaySettings()
-            latest.fullscreenTools.setEnabledByUser(value)
-            host.setDisplaySettings(latest, id: display)
+            Task { await host.updateDisplaySettings(id: display) { $0.fullscreenTools.setEnabledByUser(value) } }
         })
     }
 

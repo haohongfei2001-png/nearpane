@@ -18,27 +18,27 @@ struct SettingsPlacementPersistenceTests {
         host.glassPreviewChanged = { glassDisplays.append($0) }
         var settings = DisplaySettings()
         settings.glass.overallTransparency = 35
-        host.setDisplaySettings(settings, id: "primary")
+        await host.setDisplaySettings(settings, id: "primary")
         #expect(allPanels == 0 && glassDisplays == ["primary"])
-        #expect(try store.load().displays["primary"]?.glass.overallTransparency == 35)
-        host.setDisplaySettings(settings, id: "primary")
+        #expect(try await store.load().displays["primary"]?.glass.overallTransparency == 35)
+        await host.setDisplaySettings(settings, id: "primary")
         #expect(allPanels == 0 && glassDisplays == ["primary"])
 
         let original = try Data(contentsOf: url)
         try FileManager.default.removeItem(at: url)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
         settings.glass.overallTransparency = 65
-        host.setDisplaySettings(settings, id: "primary")
+        await host.setDisplaySettings(settings, id: "primary")
         #expect(host.configurationSaveFailed)
         #expect(host.configuration.displays["primary"]?.glass.overallTransparency == 35)
         #expect(allPanels == 0 && glassDisplays == ["primary"])
         try FileManager.default.removeItem(at: url)
         try original.write(to: url)
-        host.setDisplaySettings(settings, id: "primary")
+        await host.setDisplaySettings(settings, id: "primary")
         #expect(!host.configurationSaveFailed && glassDisplays == ["primary", "primary"])
-        #expect(try store.load().displays["primary"]?.glass.overallTransparency == 65)
+        #expect(try await store.load().displays["primary"]?.glass.overallTransparency == 65)
         settings.edge = .left
-        host.setDisplaySettings(settings, id: "primary")
+        await host.setDisplaySettings(settings, id: "primary")
         #expect(allPanels == 1 && glassDisplays == ["primary", "primary"])
     }
 
@@ -47,7 +47,7 @@ struct SettingsPlacementPersistenceTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("configuration.json")
         let store = FileConfigurationStore(url: url)
-        try store.save(.init())
+        try await store.save(.init())
         let original = try Data(contentsOf: url)
         let host = HostSession(store: store)
         await host.start()
@@ -58,17 +58,17 @@ struct SettingsPlacementPersistenceTests {
 
         try FileManager.default.removeItem(at: url)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
-        #expect(!host.setPlacement(edge: .left, displayID: "external-display"))
+        #expect(await !host.setPlacement(edge: .left, displayID: "external-display"))
         #expect(host.configuration == before && host.configurationSaveFailed)
         #expect(refreshes == 0)
 
         try FileManager.default.removeItem(at: url)
         try original.write(to: url)
-        #expect(host.setPlacement(edge: .left, displayID: "external-display"))
+        #expect(await host.setPlacement(edge: .left, displayID: "external-display"))
         #expect(!host.configurationSaveFailed && refreshes == 0)
         #expect(host.configuration.edge == .left && host.configuration.preferredDisplayID == "external-display")
-        #expect(try store.load().edge == .left)
-        #expect(try store.load().preferredDisplayID == "external-display")
+        #expect(try await store.load().edge == .left)
+        #expect(try await store.load().preferredDisplayID == "external-display")
     }
 
     @Test func aProtectedConfigurationDoesNotAcceptAnUnsavedPlacement() async throws {
@@ -83,7 +83,7 @@ struct SettingsPlacementPersistenceTests {
         defer { host.stop() }
         let before = host.configuration
         #expect(host.configurationProtected)
-        #expect(!host.setPlacement(edge: .left, displayID: "external-display"))
+        #expect(await !host.setPlacement(edge: .left, displayID: "external-display"))
         #expect(host.configuration == before)
         #expect(try Data(contentsOf: url) == original)
     }

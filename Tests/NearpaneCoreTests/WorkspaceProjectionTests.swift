@@ -50,10 +50,10 @@ struct WorkspaceProjectionTests {
         b.placement = .floating
         b.policy = .pinned
         b.measures[.trayPadding] = .init(6.5)
-        host.setDisplaySettings(a, id: "a")
-        host.setDisplaySettings(b, id: "b")
+        await host.setDisplaySettings(a, id: "a")
+        await host.setDisplaySettings(b, id: "b")
         a.measures[.textSize] = nil
-        host.setDisplaySettings(a, id: "a")
+        await host.setDisplaySettings(a, id: "a")
         // Host persistence now stores the supported visual revision. Legacy
         // spacing survives in recovery data, while display policies stay intact.
         var expectedA = a
@@ -64,7 +64,7 @@ struct WorkspaceProjectionTests {
         expectedB.retiredVisualOverrides = [.trayPadding: Measure(6.5)]
         var prefs = WorkspacePreferences()
         prefs.overflow = .continuousSplit
-        host.setWorkspacePreferences(prefs)
+        await host.setWorkspacePreferences(prefs)
         #expect(host.registry.states == domainStates && host.workspaceMode.mode == .native)
         host.stop()
         await host.start()
@@ -80,7 +80,7 @@ struct WorkspaceProjectionTests {
         #expect(try JSONDecoder().decode(DisplaySettings.self, from: Data("{}".utf8)).placement == .docked)
         var invalid = a
         invalid.measures[.textSize] = .init(.nan)
-        host.setDisplaySettings(invalid, id: "a")
+        await host.setDisplaySettings(invalid, id: "a")
         #expect(host.configurationSaveFailed && store.value.displays["a"] == expectedA)
         host.stop()
     }

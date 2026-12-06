@@ -374,8 +374,8 @@ import NearpaneCore
         } else { previews.desktopVisualGroups = nil }
         var settings = DisplaySettings()
         settings.edge = edge
-        host.setDisplaySettings(settings, id: screen.id)
-        host.setWindowThumbnails(true)
+        await host.setDisplaySettings(settings, id: screen.id)
+        await host.setWindowThumbnails(true)
         previews.setVisible(spaceCount > 0, on: screen.id)
         previews.currentDesktop?.changed()
         controller.place(on: screen, primary: screen.id, content: spaceCount > 0 ? .full : .toolsOnly)

@@ -18,7 +18,7 @@ import Testing
         #expect(Set(host.registry.manifests.map(\.id)) == PublicReleasePreset.hostModuleIDs)
         #expect(PublicReleasePreset.moduleIDs == Set([BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]))
         #expect(music.starts == 1 && tray.starts == 0 && notebook.starts == 1 && unreleasedFactories == 0)
-        #expect(host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
         host.stop()
         await host.start()
         #expect(music.starts == 1 && notebook.starts == 2)
@@ -42,7 +42,7 @@ import Testing
         #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == true)
         #expect(host.registry.states[BuiltinCatalog.lyrics] == .degraded)
         available = true
-        #expect(host.handle(.setEnabled(BuiltinCatalog.lyrics, true)) == .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.lyrics, true)) == .accepted)
         #expect(constructions == 1 && music.starts == 1 && notebook.starts == 1)
         host.stop()
     }
@@ -64,7 +64,7 @@ import Testing
         await host.start()
         #expect(music.starts == 0 && tray.starts == 1 && notebook.starts == 0)
         #expect(host.registry.states[BuiltinCatalog.voice] == nil)
-        #expect(host.handle(.setEnabled(BuiltinCatalog.screenshots, false)) == .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.screenshots, false)) == .accepted)
         #expect(store.value.modules[0] == hidden && store.value.modules[2] == future)
         #expect(store.value.modules.first { $0.id == BuiltinCatalog.lyrics }?.enabled == false)
         host.stop()

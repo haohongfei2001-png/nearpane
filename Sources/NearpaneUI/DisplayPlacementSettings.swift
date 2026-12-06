@@ -20,9 +20,11 @@ struct DisplayPlacementSettings: View {
             if screens.count > 1 || host.configuration.preferredDisplayID != nil {
                 Section("显示器") {
                     Picker("侧栏显示在", selection: Binding(get: { host.configuration.preferredDisplayID ?? "" }, set: { id in
-                        if host.setPlacement(edge: host.configuration.edge, displayID: id.isEmpty ? nil : id) {
-                            chosen = ""
-                            placementChanged()
+                        Task {
+                            if await host.setPlacement(edge: host.configuration.edge, displayID: id.isEmpty ? nil : id) {
+                                chosen = ""
+                                placementChanged()
+                            }
                         }
                     })) {
                         Text("主显示器").tag("")
@@ -91,11 +93,9 @@ struct DisplayPlacementSettings: View {
         if !host.isPublicRelease, let selected = screens.first(where: { $0.id == chosen }) { return selected }
         return screens.first(where: { $0.id == primaryID })
     }
-    private func update(_ screen: ScreenGeometry, _ change: (inout DisplaySettings) -> Void) {
+    private func update(_ screen: ScreenGeometry, _ change: @escaping @MainActor (inout DisplaySettings) -> Void) {
         guard stillCurrent(screen) else { return }
-        var next = host.configuration.displays[screen.id] ?? .init()
-        change(&next)
-        host.setDisplaySettings(next, id: screen.id)
+        Task { await host.updateDisplaySettings(id: screen.id, change) }
     }
 }
 
@@ -123,10 +123,12 @@ struct SidebarThicknessSetting: View {
                         let value = draftValue ?? (horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings))
                         draftValue = nil
                         guard stillCurrent(screen) else { return }
-                        var next = host.configuration.displays[screen.id] ?? .init()
-                        next.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
-                        next.measures[.reservedWidth] = nil
-                        host.setDisplaySettings(next, id: screen.id)
+                        Task {
+                            await host.updateDisplaySettings(id: screen.id) {
+                                $0.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
+                                $0.measures[.reservedWidth] = nil
+                            }
+                        }
                     })
                     .accessibilityLabel(horizontal ? "侧栏高度" : "侧栏宽度").accessibilityIdentifier("sidebar-width")
                 HStack { Text("紧凑"); Spacer(); Text("宽松") }.font(.caption).foregroundStyle(.secondary)

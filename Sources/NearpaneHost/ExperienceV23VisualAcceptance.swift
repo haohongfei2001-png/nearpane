@@ -110,9 +110,11 @@ import Security
         }
         defer {
             edge.hide(); edge.close(); backdrops.forEach { $0.close() }
-            for preference in preferences { host.handle(.setEnabled(preference.id, preference.enabled)) }
-            for screen in SystemScreens.geometry() { host.setDisplaySettings(original.displays[screen.id] ?? DisplaySettings(), id: screen.id) }
             if mainVisible { mainWindow.orderFront(nil) }
+        }
+        func restorePreferences() async {
+            for preference in preferences { await host.handle(.setEnabled(preference.id, preference.enabled)) }
+            for screen in SystemScreens.geometry() { await host.setDisplaySettings(original.displays[screen.id] ?? DisplaySettings(), id: screen.id) }
         }
         func receipt(_ status: String, error: Error? = nil) throws {
             var result: [String: Any] = ["schema": 1, "status": status, "checks": checks, "pictures": pictures, "menu": menuScope,
@@ -156,13 +158,13 @@ import Security
                       let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue(),
                       let screen = SystemScreens.geometry().first(where: { $0.id == CFUUIDCreateString(nil, uuid) as String }) else { throw Failure("Actual display identity unavailable") }
                 for (configuration, enabled) in configurations {
-                    for preference in host.registry.preferences { host.handle(.setEnabled(preference.id, enabled.contains(preference.id))) }
+                    for preference in host.registry.preferences { await host.handle(.setEnabled(preference.id, enabled.contains(preference.id))) }
                     if enabled.contains(BuiltinCatalog.screenshots) { await modules.tray.connect() }
                     if enabled.contains(BuiltinCatalog.lyrics), !modules.installLyricsVerificationState("playing") { throw Failure("Isolated lyric fixture unavailable") }
                     let sides: [SurfaceEdge] = configuration == "both" ? [.right, .left, .top, .bottom] : [.right]
                     for side in sides {
                         var settings = DisplaySettings(); settings.edge = side
-                        host.setDisplaySettings(settings, id: screen.id)
+                        await host.setDisplaySettings(settings, id: screen.id)
                         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
                             guard let panel = edge.window else { throw Failure("Production panel unavailable") }
                             backdrops[displayIndex].backgroundColor = NSColor(white: appearance == .aqua ? 0.84 : 0.16, alpha: 1)
@@ -299,7 +301,12 @@ import Security
             pictures.append(try captureStatusItem(statusItem, screen: screen, backdrop: backdrops[index], externalPID: externalPID, output: output))
             pictures.append(try await menuPicture(statusItem, screen: screen, backdrop: backdrops[index], externalPID: externalPID, output: output))
             try receipt("PASS")
-        } catch { try? receipt("FAIL", error: error); throw error }
+        } catch {
+            await restorePreferences()
+            try? receipt("FAIL", error: error)
+            throw error
+        }
+        await restorePreferences()
     }
     private static func materialFrames(_ panel: NSWindow, horizontal: Bool) -> [CGRect] {
         var pending = panel.contentView.map { [$0] } ?? [], frames: [CGRect] = []
