@@ -32,7 +32,8 @@
     surface.animate([{opacity:0.70,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"ease-out"});
   }
   $$(".space-row").forEach(b => b.addEventListener("click", () => selectSpace(Number(b.dataset.space))));
-  $("#try-space").addEventListener("click", () => selectSpace(activeSpace+1));
+  const trySpace = $("#try-space");
+  if (trySpace) trySpace.addEventListener("click", () => selectSpace(activeSpace+1));
   $("#toggle-voice").addEventListener("click", () => {
     listening = !listening;
     const button = $("#toggle-voice");
