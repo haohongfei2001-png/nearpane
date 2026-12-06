@@ -90,7 +90,8 @@ import Testing
         // Only the completed same-window Witness can supply that visible arm;
         // subscription itself supplied no initial snapshot.
         if StageWindowEngineWitness.minimizationBaselineHasVisibleTarget(sample, intent: intent) {
-            #expect(!order.observe(key, event: .snapshot, minimized: false, onscreen: true))
+            let snapshotRequested = order.observe(key, event: .snapshot, minimized: false, onscreen: true)
+            #expect(!snapshotRequested)
         }
         let readback: (minimized: Bool, onscreen: Bool)? = change == "unreadable" ? nil :
             (change != "restored", change == "onscreen" || change == "restored")
@@ -99,7 +100,8 @@ import Testing
         } ?? false
         #expect(requested == (change == "minimized"))
         if requested {
-            #expect(!order.observe(key, event: .miniaturized, minimized: true, onscreen: false))
+            let repeatedRequest = order.observe(key, event: .miniaturized, minimized: true, onscreen: false)
+            #expect(!repeatedRequest)
         }
     }
 
