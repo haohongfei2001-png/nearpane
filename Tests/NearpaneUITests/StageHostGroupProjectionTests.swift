@@ -204,10 +204,12 @@ private final class ProjectionReadProbe: @unchecked Sendable {
             return w
         }
         try #require(snapshot(windows, accessibility: .partial).isStructurallyValid)
+        let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
         let feed = CurrentDesktopWindows(read: { request in await self.snapshot(windows, request: request, accessibility: .partial) },
-                                         sessionAvailable: { true }, fingerprint: { 0 }, stageGroupProfile: profile)
+                                         sessionAvailable: { true }, fingerprint: { 0 }, stageGroupProfile: profile,
+                                         navigation: navigation)
         feed.observe(true)
-        defer { feed.observe(false) }
+        defer { feed.observe(false); navigation.setDispatchAvailable(false) }
         let sample = try #require(await feed.readNow())
         let source = NativeSidebarDestination(session: sample.sessionID, topology: sample.topologyFingerprint,
                                              display: display, space: "4", uuid: space)
@@ -227,70 +229,79 @@ private final class ProjectionReadProbe: @unchecked Sendable {
         var finishedFirstRound = Set<UInt32>()
         var roundWaiters = [CheckedContinuation<Void, Never>]()
         var inputIsCurrent = true
-        do {
-            let fresh = try await feed.prepareGroupSelection(member, group: requested, appearance: appearance, current: { inputIsCurrent }) { key, home in
-                #expect(home.uuid == space && home.record == "4")
-                visits[key.number, default: 0] += 1
-                let round = visits[key.number]!
-                if round == 2 { #expect(finishedFirstRound == Set([8, 9, 10])) }
-                reads.append(key.number)
-                activeReads += 1
-                defer {
-                    activeReads -= 1
-                    if round == 1 { finishedFirstRound.insert(key.number) }
-                }
-                // All three real-reader stand-ins must enter the same round;
-                // no second directory/round may begin while any is pending.
-                await withCheckedContinuation { continuation in
-                    roundWaiters.append(continuation)
-                    if roundWaiters.count == 3 {
-                        #expect(activeReads == 3)
-                        let waiting = roundWaiters
-                        roundWaiters.removeAll()
-                        for pending in waiting { pending.resume() }
+        // The opening belongs to one current click. Its observer must yield to
+        // that actual navigation job until preparation and reuse both finish.
+        let outcome: Result<Void, Error> = await withCheckedContinuation { continuation in
+            navigation.submit(stage: true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
+                              outcome: { continuation.resume(returning: $0) }) { token in
+                do {
+                    let fresh = try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
+                        current: { inputIsCurrent && navigation.isCurrent(token) }) { key, home in
+                        #expect(home.uuid == space && home.record == "4")
+                        visits[key.number, default: 0] += 1
+                        let round = visits[key.number]!
+                        if round == 2 { #expect(finishedFirstRound == Set([8, 9, 10])) }
+                        reads.append(key.number)
+                        activeReads += 1
+                        defer {
+                            activeReads -= 1
+                            if round == 1 { finishedFirstRound.insert(key.number) }
+                        }
+                        // All three real-reader stand-ins must enter the same round;
+                        // no second directory/round may begin while any is pending.
+                        await withCheckedContinuation { continuation in
+                            roundWaiters.append(continuation)
+                            if roundWaiters.count == 3 {
+                                #expect(activeReads == 3)
+                                let waiting = roundWaiters
+                                roundWaiters.removeAll()
+                                for pending in waiting { pending.resume() }
+                            }
+                        }
+                        let unselectedSecondRead = key.number == 10 && round == 2
+                        if change == "newInputDuringRead", unselectedSecondRead { inputIsCurrent = false }
+                        if change == "physicalFailure", unselectedSecondRead { throw StageSwitchError.incomplete }
+                        let changed = change == "unselectedFrame" && unselectedSecondRead
+                        return seen(key.number, bounds: changed ? .init(x: 25, y: 32, width: 320, height: 200) : rect)
                     }
+                    #expect(change == "none")
+                    #expect(fresh.revision > sample.revision)
+                    #expect(current.allSatisfy { !feed.groups.needsRebinding($0) })
+                    #expect(feed.visibleGroups(in: fresh, on: fresh.displays[0]).count == 3)
+                    // The returned-selection path carries its just-verified directory
+                    // through preparation without another native or binding read.
+                    let preparedRevision = feed.revision
+                    var preparationReads = 0
+                    feed.didBeginAfterActionRead = { _, _ in preparationReads += 1 }
+                    defer { feed.didBeginAfterActionRead = nil }
+                    let prepared = try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
+                        opening: fresh, current: { navigation.isCurrent(token) }) { _, _ in
+                        Issue.record("Already bound selection unexpectedly repeated cold binding")
+                        return nil
+                    }
+                    #expect(prepared == fresh && feed.revision == preparedRevision)
+                    await #expect(throws: StageSwitchError.interrupted) {
+                        try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
+                            opening: sample, current: { true })
+                    }
+                    await #expect(throws: StageSwitchError.interrupted) {
+                        try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
+                            opening: fresh, current: { false })
+                    }
+                    await #expect(throws: StageSwitchError.interrupted) {
+                        try await feed.prepareGroupSelection(member, group: requested, appearance: UUID(),
+                            opening: fresh, current: { navigation.isCurrent(token) })
+                    }
+                    // Reuse and rejected old intents must not start another
+                    // foreground preparation read inside this same click.
+                    #expect(preparationReads == 0)
+                } catch {
+                    #expect(change != "none" && error is StageSwitchError, "Group preparation failed: \(error)")
+                    #expect(current.allSatisfy(feed.groups.needsRebinding))
                 }
-                let unselectedSecondRead = key.number == 10 && round == 2
-                if change == "newInputDuringRead", unselectedSecondRead { inputIsCurrent = false }
-                if change == "physicalFailure", unselectedSecondRead { throw StageSwitchError.incomplete }
-                let changed = change == "unselectedFrame" && unselectedSecondRead
-                return seen(key.number, bounds: changed ? .init(x: 25, y: 32, width: 320, height: 200) : rect)
             }
-            #expect(change == "none")
-            #expect(fresh.revision > sample.revision)
-            #expect(current.allSatisfy { !feed.groups.needsRebinding($0) })
-            #expect(feed.visibleGroups(in: fresh, on: fresh.displays[0]).count == 3)
-            // The returned-selection path carries its just-verified directory
-            // through preparation without another native or binding read.
-            let preparedRevision = feed.revision
-            var preparationReads = 0
-            feed.didBeginAfterActionRead = { _, _ in preparationReads += 1 }
-            defer { feed.didBeginAfterActionRead = nil }
-            let prepared = try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
-                opening: fresh, current: { true }) { _, _ in
-                Issue.record("Already bound selection unexpectedly repeated cold binding")
-                return nil
-            }
-            #expect(prepared == fresh && feed.revision == preparedRevision)
-            await #expect(throws: StageSwitchError.interrupted) {
-                try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
-                    opening: sample, current: { true })
-            }
-            await #expect(throws: StageSwitchError.interrupted) {
-                try await feed.prepareGroupSelection(member, group: requested, appearance: appearance,
-                    opening: fresh, current: { false })
-            }
-            await #expect(throws: StageSwitchError.interrupted) {
-                try await feed.prepareGroupSelection(member, group: requested, appearance: UUID(),
-                    opening: fresh, current: { true })
-            }
-            // Async rejection assertions may let the ordinary observer advance
-            // its own revision. Count only foreground preparation reads here.
-            #expect(preparationReads == 0)
-        } catch {
-            #expect(change != "none" && error is StageSwitchError)
-            #expect(current.allSatisfy(feed.groups.needsRebinding))
         }
+        try outcome.get()
         #expect(reads.count == 6 && reads.prefix(3).sorted() == [8, 9, 10] && reads.suffix(3).sorted() == [8, 9, 10])
         #expect(activeReads == 0 && roundWaiters.isEmpty)
         #expect(feed.groups.directory == directory && !feed.stageEngine.holdsDispatch)
