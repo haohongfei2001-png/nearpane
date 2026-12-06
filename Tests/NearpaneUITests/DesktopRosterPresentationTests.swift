@@ -274,7 +274,11 @@ import NearpaneCore
                 #expect(abs(CGFloat(right[index].lowerBound - band.lowerBound) / scale) <= 1)
             }
             for (a, b) in zip(left, left.dropFirst()) {
-                #expect(abs(CGFloat(b.lowerBound - a.lowerBound) / scale - (cardHeight + rowGap)) <= 2)
+                // Different window aspect ratios have different top insets in
+                // the same card. Their image centers still share the card's
+                // center, so measure the actual card stride between centers.
+                let centerStride = CGFloat(b.lowerBound + b.upperBound - a.lowerBound - a.upperBound) / (2 * scale)
+                #expect(abs(centerStride - (cardHeight + rowGap)) <= 2)
             }
             if count > 6 {
                 let last = try #require(left.last)
