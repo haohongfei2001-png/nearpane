@@ -113,7 +113,7 @@ struct NotebookLibraryView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 12)
                 }
-                .scrollIndicators(.automatic)
+                .scrollIndicators(.hidden)
                 .accessibilityIdentifier("notebook-continuous-timeline")
                 .onAppear {
                     _ = notebook.activate()
@@ -241,6 +241,7 @@ struct NotebookLibraryView: View {
                     .frame(maxWidth: 760, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .center)
                 }
+                .scrollIndicators(.hidden)
                 .onAppear {
                     DispatchQueue.main.async { scrollToSelection(proxy) }
                 }
@@ -303,6 +304,7 @@ struct NotebookLibraryView: View {
                         }
                     }
                 }
+                .scrollIndicators(.hidden)
             }
         }
     }

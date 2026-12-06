@@ -84,7 +84,7 @@ public struct EdgeSurfaceView: View {
                 // A fitted sidebar stays aligned with its material while its
                 // child trays scroll. Oversized sidebars still scroll normally.
                 .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
-                .scrollIndicators(overflows ? .automatic : .hidden)
+                .scrollIndicators(.hidden)
                 .scrollDisabled(protectsFullscreenCapture)
                 .coordinateSpace(name: "nearpane-module-scroll")
                 .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] value in

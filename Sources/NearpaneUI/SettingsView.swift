@@ -137,7 +137,7 @@ public struct SettingsView: View {
                         }
                     }
                 }.padding(.horizontal, 10)
-            }.accessibilityLabel("Nearpane 页面导航")
+            }.scrollIndicators(.hidden).accessibilityLabel("Nearpane 页面导航")
         }
     }
 
@@ -423,6 +423,7 @@ public struct SettingsView: View {
                     Button("外观与布局", action: navigation.showAppearance).font(.callout)
                 }.padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.hidden)
         }
     }
 
@@ -449,6 +450,7 @@ public struct SettingsView: View {
                 }
             }.padding(.horizontal, 28).padding(.bottom, 24)
         }
+        .scrollIndicators(.hidden)
     }
 
     private var desktopOptions: some View {
@@ -530,5 +532,6 @@ public struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(16)
         }
+        .scrollIndicators(.hidden)
     }
 }

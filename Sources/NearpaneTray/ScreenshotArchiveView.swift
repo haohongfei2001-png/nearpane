@@ -152,6 +152,7 @@ private typealias ViewState<T> = State<T>
                     }
                 }.padding(4)
             }
+            .scrollIndicators(.hidden)
             if navigation.pageNumber > 0 || page.hasOlder {
                 HStack {
                     Button("上一页") { move(-1) }.disabled(navigation.pageNumber == 0)
