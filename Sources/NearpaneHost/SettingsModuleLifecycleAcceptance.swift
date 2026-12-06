@@ -235,8 +235,11 @@ enum SettingsModuleLifecycleAcceptance {
             try await image("lifecycle-" + page + "-before")
             try await openModules("disable-" + id)
             if [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.files].contains(id) {
-                try require("builtin-has-no-delete-" + id, has("module-open-" + id)
-                    && !has("module-actions-" + id) && !has("module-uninstall-" + id))
+                try await revealControl("module-open-" + id, in: window)
+                var row: ModuleRow?
+                _ = await waitUntil { row = nativeModuleRow(id, in: window); return row != nil }
+                try require("builtin-has-no-delete-" + id, row?.menus.isEmpty == true
+                    && !has("module-uninstall-" + id), row?.diagnostic ?? ["moduleRowFound": false])
             }
             try await action("module-enabled-" + id, "native-disable-" + id) { !enabled(id) }
             let disabled = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
@@ -333,7 +336,7 @@ enum SettingsModuleLifecycleAcceptance {
         try require("real-installed-payload-before-removal", FileManager.default.fileExists(atPath:
             container.appendingPathComponent("Riftlet.nearmodule/Contents/Resources/Riftlet_RiftletAdapters.bundle").path),
             ["installReceiptSHA256": digest(beforeReceipt)])
-        try await revealControl("module-actions-" + BuiltinCatalog.screenshots, in: window)
+        try await revealControl("module-open-" + BuiltinCatalog.screenshots, in: window)
         let menu = try await chooseRemoval(in: window, id: BuiltinCatalog.screenshots, output: output)
         try require("native-module-menu-uninstall-item", menu["passed"] as? Bool == true, menu)
         let confirmationReady = await waitUntil { confirmationWindow(main: window) != nil }
@@ -396,6 +399,7 @@ enum SettingsModuleLifecycleAcceptance {
 
     private static func revealControl(_ id: String, in window: NSWindow) async throws {
         let roles: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch", "AXPopUpButton", "AXMenuButton"]
+        _ = await waitUntil { UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles) != nil }
         guard let target = UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles),
               let content = window.contentView else { throw Failure("Missing native module control: " + id) }
         var pending = [content]
@@ -411,6 +415,53 @@ enum SettingsModuleLifecycleAcceptance {
         }
         document.scrollToVisible(document.convert(window.convertFromScreen(target), from: nil))
         try await Task.sleep(for: .milliseconds(100))
+    }
+
+    @MainActor private struct ModuleRow {
+        let frame: NSRect
+        let menus: [(button: NSPopUpButton, frame: NSRect)]
+        var diagnostic: Facts {
+            ["moduleRowFound": true, "rowFrame": NSStringFromRect(frame), "menuCount": menus.count,
+             "menus": menus.map { ["frame": NSStringFromRect($0.frame), "enabled": $0.button.isEnabled,
+                                    "title": $0.button.title] as Facts }]
+        }
+    }
+
+    /// SwiftUI Menu exposes its image identifier (ellipsis), not module-actions.
+    /// Bind the real popup to the exact module's open button and toggle, using the
+    /// smallest measured native row containing both and no other module opener.
+    private static func nativeModuleRow(_ id: String, in window: NSWindow) -> ModuleRow? {
+        guard window.isVisible, let content = window.contentView else { return nil }
+        let identifiers = ["module-open-" + id, "module-enabled-" + id]
+        let roles: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch"]
+        let controls = identifiers.map { UnifiedWorkbenchAcceptance.nativeControlObservations($0, named: [], roles: roles, in: window) }
+        guard controls.allSatisfy({ $0.count == 1 && $0[0]["visible"] as? Bool == true }),
+              let opener = UnifiedWorkbenchAcceptance.nativeControlFrame(identifiers[0], in: window, roles: roles),
+              let toggle = UnifiedWorkbenchAcceptance.nativeControlFrame(identifiers[1], in: window, roles: roles) else { return nil }
+        let otherOpeners = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window).compactMap { node -> NSRect? in
+            node.identifier.hasPrefix("module-open-") && node.identifier != identifiers[0] ? node.frame : nil
+        }
+        var pending = [content]
+        var views: [(view: NSView, frame: NSRect)] = []
+        while let view = pending.popLast() {
+            pending.append(contentsOf: view.subviews)
+            guard view.window === window, !view.isHiddenOrHasHiddenAncestor,
+                  view.visibleRect.intersects(view.bounds) else { continue }
+            let frame = window.convertToScreen(view.convert(view.bounds, to: nil))
+            guard frame.width > 1, frame.height > 1, frame.width.isFinite, frame.height.isFinite else { continue }
+            views.append((view, frame))
+        }
+        guard let row = views.map({ $0.frame }).filter({ frame in
+            frame.contains(opener) && frame.contains(toggle)
+                && !otherOpeners.contains { frame.contains(NSPoint(x: $0.midX, y: $0.midY)) }
+        }).min(by: { $0.width * $0.height < $1.width * $1.height }) else { return nil }
+        let menus = views.compactMap { item -> (button: NSPopUpButton, frame: NSRect)? in
+            guard let button = item.view as? NSPopUpButton, window.frame.contains(item.frame),
+                  row.contains(NSPoint(x: item.frame.midX, y: item.frame.midY)), item.frame.minX >= opener.maxX,
+                  min(item.frame.maxY, opener.maxY) > max(item.frame.minY, opener.minY) else { return nil }
+            return (button, item.frame)
+        }
+        return ModuleRow(frame: row, menus: menus)
     }
 
     private static func clickNativeButton(_ identifier: String, in window: NSWindow, output: URL,
@@ -579,6 +630,26 @@ enum SettingsModuleLifecycleAcceptance {
     }
 
     private static func chooseRemoval(in window: NSWindow, id: String, output: URL) async throws -> Facts {
+        var row: ModuleRow?
+        _ = await waitUntil {
+            row = nativeModuleRow(id, in: window)
+            return row?.menus.count == 1 && row?.menus.first?.button.isEnabled == true
+        }
+        var evidence: Facts = (row?.diagnostic ?? ["moduleRowFound": false]).merging([
+            "moduleID": id, "openerIdentifier": "module-open-" + id,
+            "method": "One AppKit mouse event pair at the unique native popup in the measured module row",
+            "passed": false, "constructedMenu": false, "directRemoveCall": false,
+            "nodesBefore": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+        ]) { _, new in new }
+        defer {
+            evidence["nodesAfter"] = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+            if let data = try? JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: output.appendingPathComponent("lifecycle-native-module-menu.json"), options: .atomic)
+            }
+        }
+        guard let row, row.menus.count == 1, let popup = row.menus.first, popup.button.isEnabled,
+              confirmationWindow(main: window) == nil else { return evidence }
+        let popupFrame = popup.frame
         let probe = MenuProbe()
         NotificationCenter.default.addObserver(probe, selector: #selector(MenuProbe.opened(_:)), name: NSMenu.didBeginTrackingNotification, object: nil)
         NotificationCenter.default.addObserver(probe, selector: #selector(MenuProbe.acted(_:)), name: NSMenu.didSendActionNotification, object: nil)
@@ -610,13 +681,29 @@ enum SettingsModuleLifecycleAcceptance {
             probe.menus.forEach { $0.cancelTrackingWithoutAnimation() }
         }
         probe.active = true
-        let opening = try await UnifiedWorkbenchAcceptance.performSettingsAction("module-actions-" + id,
-            in: window, diagnostics: output, roles: ["AXButton", "AXPopUpButton", "AXMenuButton"],
-            expecting: { probe.sent && confirmationWindow(main: window) != nil })
-        return opening.diagnostic.merging(["passed": opening.passed && probe.sent && probe.invoked != nil,
+        var delivered = false
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated {
+                if event.window === window, popupFrame.contains(window.convertPoint(toScreen: event.locationInWindow)) {
+                    delivered = true
+                }
+            }
+            return event
+        }
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        let point = window.convertPoint(fromScreen: NSPoint(x: popupFrame.midX, y: popupFrame.midY))
+        let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap { type in
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+        }
+        guard events.count == 2 else { return evidence }
+        for event in events { NSApp.postEvent(event, atStart: false) }
+        let opened = await waitUntil { delivered && probe.sent && confirmationWindow(main: window) != nil }
+        evidence.merge(["passed": opened && probe.invoked != nil, "nativeMouseDownObserved": delivered,
             "observedMenuItems": probe.items, "menuTrackingObserved": !probe.menus.isEmpty,
-            "nativeMenuActionNotification": probe.sent, "constructedMenu": false,
-            "directRemoveCall": false]) { _, new in new }
+            "nativeMenuActionNotification": probe.sent]) { _, new in new }
+        return evidence
     }
 }
 #endif

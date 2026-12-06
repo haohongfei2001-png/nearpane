@@ -299,8 +299,16 @@ import RiftletCore
                 "captureSelection": modules.tray.captureSelection.map { String(describing: $0) } ?? "idle",
                 "trayIssue": modules.tray.issue ?? "none",
                 "ordinaryPanelVisible": primary.window?.isVisible ?? false,
+                "surfaceMinimized": host.configuration.surfaceMinimized,
+                "surfaceHidden": host.configuration.surfaceHidden,
                 "emptyDesktopProofPresent": host.bus.desktop?.native?.emptyDesktopDisplayIDs != nil,
                 "emptyDesktopDisplayIDs": host.bus.desktop?.native?.emptyDesktopDisplayIDs ?? []]
+            if let window = primary.window {
+                let boards = window.contentView?.subviews.first { $0 is NSHostingView<EdgeSurfaceView> }
+                value["ordinaryPanel"] = ["number": window.windowNumber, "frame": NSStringFromRect(window.frame),
+                    "mountedBoardsPresent": boards != nil, "mountedBoardsHidden": boards?.isHidden ?? false,
+                    "nodes": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)]
+            }
             if let snapshot = host.bus.desktop {
                 // Only diagnostic predicates and process/window numbers. Never
                 // persist foreign titles, application paths, or window content.
@@ -614,8 +622,7 @@ import RiftletCore
             await panels.toggleSidebarMinimization()
             try await waitFor("ordinary-minimized-visible-rail", refreshProvider: true) {
                 ordinaryObserved() && fullscreenPanel() == nil && primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
-                    host.configuration.surfaceMinimized && !host.configuration.surfaceHidden &&
-                    UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: ordinaryWindow) != nil
+                    host.configuration.surfaceMinimized && !host.configuration.surfaceHidden && mountedBoards.isHidden
             }
             let minimizedFrame = ordinaryWindow.frame
             try require("ordinary-minimize-command-keeps-visible-44pt-rail",
@@ -623,6 +630,10 @@ import RiftletCore
                 detail: ["entry": "Production DisplayPanels.toggleSidebarMinimization; same command used by the menu",
                     "nativeMenuInvoked": false, "windowNumber": ordinaryWindow.windowNumber,
                     "frame": NSStringFromRect(minimizedFrame)])
+            // Preserve minimized state and pixels before requiring an inspectable
+            // AX control for the physical click below.
+            try JSONSerialization.data(withJSONObject: evidence(), options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent("01a-ordinary-minimized-state.json"), options: .atomic)
             try await picture("01a-ordinary-minimized-rail", ordinaryWindow)
             for cycle in 1...2 {
                 try await click("nearpane-open-panel", in: ordinaryWindow)
@@ -858,6 +869,7 @@ import RiftletCore
             }
             if emptyDesktop["status"] as? String == "RUNNING" { emptyDesktop["status"] = "FAIL" }
             if let window = fullscreenPanel() { try? await picture("failed-fullscreen-state", window) }
+            else if let window = primary.window, window.isVisible { try? await picture("failed-ordinary-state", window) }
             if (try? readTarget().phase) == "ordinary-hidden" {
                 try? await targetCommand("show", finalPhase: "ordinary")
             } else { try? await targetCommand("exit", finalPhase: "ordinary") }

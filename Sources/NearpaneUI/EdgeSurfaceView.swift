@@ -394,5 +394,6 @@ struct FoldedSurfaceButton: View {
             .accessibilityLabel("精简侧栏")
             .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
             .productAccent(host.configuration.accent)
+            .nativeVerificationAccessibility()
     }
 }
