@@ -128,7 +128,12 @@ import Testing
     }
 
     @Test func taskBoardEditingAndModuleStopsKeepUsageIndependentFromNotebook() async throws {
-        _ = NSApplication.shared
+        let application = NSApplication.shared
+        // A SwiftPM test runner can start with prohibited activation. Give this
+        // real keyboard-focus test an activatable app, then restore its policy.
+        let activationPolicy = application.activationPolicy()
+        try #require(application.setActivationPolicy(.accessory))
+        defer { _ = application.setActivationPolicy(activationPolicy) }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-board-usage-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let modules = EmbeddedModules(support: root, testSession: root)
@@ -153,7 +158,7 @@ import Testing
             return view.subviews.lazy.compactMap { editor(id, in: $0) }.first
         }
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-        while (editor(task, in: hosting) == nil || editor(nextTask, in: hosting) == nil) && ContinuousClock.now < deadline {
+        while (editor(task, in: hosting) == nil || editor(nextTask, in: hosting) == nil || !window.isKeyWindow) && ContinuousClock.now < deadline {
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
             try await Task.sleep(for: .milliseconds(20))
