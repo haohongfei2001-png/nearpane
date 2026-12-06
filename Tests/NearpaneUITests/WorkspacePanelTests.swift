@@ -11,13 +11,16 @@ import Testing
         await host.start()
         defer { host.stop() }
         let controller = EdgeWindowController(host: host)
-        defer { controller.close() }
+        let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
+        defer { panels.stop(); controller.close() }
         let rect = SurfaceRect(width: 1440, height: 900)
         let screen = ScreenGeometry(id: "primary", frame: rect, visibleFrame: rect)
         controller.place(on: screen, primary: screen.id, content: .full)
         let originalWindow = controller.window
         #expect(controller.requestedFrame?.width == 240)
-        #expect(host.setSurfaceMinimized(true))
+        panels.toggleSidebarMinimization()
+        #expect(host.configuration.surfaceMinimized && !host.configuration.surfaceHidden)
+        #expect(panels.isSidebarMinimized)
         controller.place(on: screen, primary: screen.id, content: .full)
         #expect(controller.window === originalWindow)
         #expect(controller.requestedFrame?.width == 44)
@@ -29,6 +32,30 @@ import Testing
         #expect(controller.window === originalWindow)
         #expect((controller.requestedFrame?.width ?? 0) > 44)
         #expect(host.configuration.surfaceMinimized)
+    }
+
+    @Test func minimizedRailKeepsFortyFourPointThicknessOnEveryEdge() async throws {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        defer { host.stop() }
+        let rect = SurfaceRect(x: -400, y: 30, width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "edge-fixture", frame: rect, visibleFrame: rect)
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close() }
+        #expect(host.setSurfaceMinimized(true))
+        for edge in SurfaceEdge.allCases {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            host.setDisplaySettings(settings, id: screen.id)
+            controller.place(on: screen, primary: screen.id, content: .full)
+            let frame = try #require(controller.requestedFrame)
+            switch edge {
+            case .left: #expect(frame.width == 44 && abs(frame.minX - (rect.x + settings.edgeInset(in: rect.width))) < 0.01)
+            case .right: #expect(frame.width == 44 && abs(frame.maxX - (rect.x + rect.width - settings.edgeInset(in: rect.width))) < 0.01)
+            case .top: #expect(frame.height == 44 && abs(frame.maxY - (rect.y + rect.height - settings.edgeInset(in: rect.height))) < 0.01)
+            case .bottom: #expect(frame.height == 44 && abs(frame.minY - (rect.y + settings.edgeInset(in: rect.height))) < 0.01)
+            }
+        }
     }
 
     @Test func compactLiveVoiceAndTrayKeepTheirControlsWhenTheSwitcherYields() throws {
