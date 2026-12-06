@@ -201,7 +201,6 @@ struct SidebarVisualV2RenderTests {
         let group = try #require(feed.groups.groups(in: scope).first { $0.members.count == choices.count })
         let groupID = "stage-group-select:" + group.id.uuidString
         let memberIDs = choices.prefix(2).map { "native-space-window:\(displayID):4:\($0.member.key.pid):\($0.member.key.number)" }
-        let menuID = "native-group-unplaced:" + group.id.uuidString
         let windows = layout == "unplacedMember" ? observedWindows(unplaced: true) : enrolledWindows
         #expect(StageGroupMemberChoice.rows(windows, source: source, lifetime: feed.lifetime(of:), name: { _ in "窗口" }).count == choices.count)
         #expect(windows.filter { SpacePreviewGeometry.frame(of: $0, on: display) == nil }.count == (layout == "unplacedMember" ? 1 : 0))
@@ -212,11 +211,13 @@ struct SidebarVisualV2RenderTests {
             place: { _ in placements += 1 }, remove: { _ in }, rename: {}, dissolve: {}, previewSize: CGSize(width: 240, height: 184))
         let (panel, hosting) = try await mounted(card, size: CGSize(width: 240, height: 184), publishAccessibility: true)
         defer { panel.close() }
-        let nodes = try await accessibility(in: panel, requiring: Set(memberIDs + [groupID] + (layout == "unplacedMember" ? [menuID] : [])))
-        let nativeMenus = nativeViews(in: hosting).compactMap { view -> String? in
-            guard let control = view as? NSControl else { return nil }
+        let nodes = try await accessibility(in: panel, requiring: Set(memberIDs + [groupID]))
+        let menuControls = nativeViews(in: hosting).compactMap { $0 as? NSControl }.filter { control in
             let role = control.accessibilityRole()
-            guard control is NSPopUpButton || role == .popUpButton || role == .menuButton else { return nil }
+            return control is NSPopUpButton || role == .popUpButton || role == .menuButton
+        }
+        let nativeMenus = menuControls.map { control in
+            let role = control.accessibilityRole()
             return "\(type(of: control)) id=\(control.accessibilityIdentifier() ?? "none") role=\(role?.rawValue ?? "none") frame=\(control.accessibilityFrame()) hidden=\(control.isHiddenOrHasHiddenAncestor) originalWindow=\(control.window === panel)"
         }
         func node(_ identifier: String) throws -> V2AccessibilityNode {
@@ -254,9 +255,26 @@ struct SidebarVisualV2RenderTests {
         let groupFrame = try node(groupID).accessibilityFrame()
         #expect(abs(groupFrame.width - 240) <= 1 && abs(groupFrame.height - 184) <= 1)
         if layout == "unplacedMember" {
-            let menuFrame = try node(menuID).accessibilityFrame()
+            // SwiftUI need not forward its identifier through a native Menu's
+            // AX wrapper. The pointer router preserves the real NSControl, so
+            // require that exact visible control to receive the physical point.
+            let menu = try #require(menuControls.first { control in
+                let frame = control.accessibilityFrame()
+                return control.window === panel && !control.isHiddenOrHasHiddenAncestor &&
+                    frame.width > 0 && frame.height > 0 && panel.frame.contains(frame)
+            }, "Native menus: \(nativeMenus)")
+            let menuFrame = menu.accessibilityFrame()
             let menuCenter = CGPoint(x: menuFrame.midX, y: menuFrame.midY)
-            #expect(try hit(menuCenter).accessibilityIdentifier() == menuID)
+            let windowPoint = panel.convertPoint(fromScreen: menuCenter)
+            let localPoint = hosting.superview?.convert(windowPoint, from: nil) ?? windowPoint
+            var receiver = hosting.hitTest(localPoint)
+            var originalMenuHit = false
+            while let view = receiver {
+                if view === menu { originalMenuHit = true; break }
+                if view === hosting { break }
+                receiver = view.superview
+            }
+            #expect(originalMenuHit)
             // Use the actual native areas and Menu rendered by the production
             // card, without a menu tracking loop or a synthetic global event.
             let pointer = SidebarPanelPointer()
