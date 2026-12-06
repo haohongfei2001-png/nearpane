@@ -42,3 +42,6 @@ The homepage hero uses `assets/r2-original-product-panel.webp`, a 555×810 crop 
 ## Website restoration baseline
 
 The homepage visual foundation is restored from the approved R2 design restoration (commit `1dbcc235e4539782aa053e9506eb8104e6dd9ed8`), which includes the original HTML/CSS composition and the four workspace preview assets. The flattened screenshot-overlay hero has been removed. The current Music Board section, current 0.0.5 signed download routing (`release.json` + `assets/release.js`), continuous-notebook section, and existing help/release-notes/privacy/credits pages are retained. The release manifest, updater signature data, DMG and Music Board provenance are not changed.
+
+
+Final approved R2 rollback: 2026-12-06, PR #55, merge commit `498b0b3671f1cb20483b3d7fcc2ab09970769442`. This restores the four original workspace preview assets and authored hero composition while retaining the current Music Board, notebook, release downloads and document pages.
