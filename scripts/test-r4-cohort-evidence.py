@@ -89,6 +89,13 @@ class CohortRawEvidence(unittest.TestCase):
         name = self.folder + "/running-host.json"
         self.save(name, json.dumps(identity).encode())
         self.assertEqual(self.review()["hostPID"], 123)
+        alternate = "/private/tmp/nearpane-beta/Nearpane Beta.app/Contents/MacOS/NearpaneHost"
+        self.worker["hostExecutable"] = alternate
+        with self.assertRaisesRegex(ValueError,"running Host"):
+            self.review()
+        identity["executable"] = alternate
+        self.save(name,json.dumps(identity).encode())
+        self.assertEqual(self.review()["hostPID"],123)
         for field, value in (("pid", 124), ("birth", 1235), ("version", "0.0.2"), ("build", "107"),
                              ("cdhash", "b"*40), ("source", "2"*40), ("executable", "/tmp/NearpaneHost")):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "running Host"):

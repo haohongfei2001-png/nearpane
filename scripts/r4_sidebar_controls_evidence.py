@@ -194,7 +194,7 @@ def verify_controls(case, packet, root, paths, package, verify_installed_worker)
         lifecycle = verify_worker_archive(worker, paths, root, package, verify_installed_worker)
         require(host["bundle"] == HOST and host["exeSHA256"] == package["app"]["executableSHA256"] and
                 host["cdhash"] == package["app"]["hostCDHash"] and raw["workerSHA256"] == package["app"]["spacesWorkerSHA256"] and
-                worker["hostExecutable"] == CANON and host["version"] == package["version"] and host["build"] == package["build"],
+                host["version"] == package["version"] and host["build"] == package["build"],
                 "wrong release identity")
     else:
         require(case in ("workspace-note","workspace-copy") and host["bundle"] == WORKSPACE and

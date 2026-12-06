@@ -271,7 +271,8 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             emit(["status":"UNAVAILABLE","reason":"originalExecutableUnconfirmed"]); return
         }
         let live = URL(fileURLWithPath:String(cString:path)).resolvingSymlinksInPath()
-        if live.path == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost" {
+        let app = live.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        if Bundle(url:app)?.bundleIdentifier == "com.holdsnow.nearpane.alpha" {
             #if R4_SIGNED_OBSERVER
             let deadline = ContinuousClock.now.advanced(by: .seconds(180))
             let consumed = output.appendingPathComponent("r4-cohort-consumed.json")

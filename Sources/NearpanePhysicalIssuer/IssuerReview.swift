@@ -2,7 +2,7 @@ import Foundation
 import NearpaneCore
 
 enum IssuerReview {
-    static let app = URL(fileURLWithPath:"/Applications/Nearpane.app",isDirectory:true)
+    static let defaultApp = URL(fileURLWithPath:"/Applications/Nearpane.app",isDirectory:true)
     static let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory:true)
 
     static func command(_ executable: String, _ arguments: [String], cwd: URL, maximumBytes: Int = 131_072) throws -> Data {
@@ -21,9 +21,21 @@ enum IssuerReview {
         return output
     }
 
-    @MainActor static func installedAuthority() throws -> StageR4ReleaseAuthority {
-        let installed = Self.app
-        guard let metadata = Bundle(url:installed)?.infoDictionary, let authority = StageR4ReleaseAuthority(metadata:metadata)
+    static func candidateApp(_ path: String) throws -> URL {
+        let app = URL(fileURLWithPath:path,isDirectory:true)
+        let executable = app.appendingPathComponent("Contents/MacOS/NearpaneHost")
+        guard path.hasPrefix("/"), app.path == path, app.pathExtension.lowercased() == "app",
+              OrdinaryProcessImage.canonicalPath(app) == path,
+              let declared = Bundle(url:app)?.executableURL,
+              OrdinaryProcessImage.canonicalPath(declared) == executable.path,
+              OrdinaryProcessImage.canonicalPath(executable) == executable.path
+        else { throw Refusal("Candidate must be its actual app bundle and Host executable") }
+        return app
+    }
+
+    @MainActor static func installedAuthority(at installed: URL) throws -> StageR4ReleaseAuthority {
+        guard try candidateApp(installed.path) == installed,
+              let metadata = Bundle(url:installed)?.infoDictionary, let authority = StageR4ReleaseAuthority(metadata:metadata)
         else { throw Refusal("Canonical installed Host lacks the reviewed R4 candidate authority") }
         let requirement = #"=anchor apple generic and identifier "com.holdsnow.nearpane.alpha" and certificate leaf[subject.OU] = "ZB9D4T66QB" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"#
         _ = try Self.command("/usr/bin/codesign",["--verify","--strict","--deep",installed.path],cwd:Self.root)

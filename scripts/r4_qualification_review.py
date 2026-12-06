@@ -43,7 +43,9 @@ def indexed(root, entries, release):
     return result
 
 
-def native(release, package, path):
+def native(release, package, path, *, host_executable=None):
+    def verify_worker(worker, package):
+        release.verify_installed_worker(worker, package, host_executable=host_executable)
     root, record = path.parent, read(path)
     checks = record["checks"]
     env, originals, evidence_files = None, [], {}
@@ -62,13 +64,13 @@ def native(release, package, path):
             original = str(root/item["path"])
             need(original not in evidence_files or evidence_files[original] == item["sha256"], "Original changed between scenarios")
             evidence_files[original] = item["sha256"]
-        release.verify_r4_proof(name,check,root,package)
+        release.verify_r4_proof(name,check,root,package,host_executable=host_executable)
         observation = str(root/check["observation"])
         originals.append({"check":name,"raw":observation,"sha256":evidence_files[observation]})
         if name == LIFECYCLE:
             facts = read(root/check["observation"])["observations"]
             crash = read(root/facts["originalHostExited"]["raw"])
-            records = [verify_worker_archive(w,paths,root,package,release.verify_installed_worker)
+            records = [verify_worker_archive(w,paths,root,package,verify_worker)
                        for w in crash["normalProfileReturn"]["matchingHostWorkers"]]
             need(records, "Missing normal product worker")
             env = records[0]["owner"]["environment"]
@@ -208,7 +210,7 @@ def supplemental(release, path, package):
     return references
 
 
-def final_review(candidate, acceptance):
+def final_review(candidate, acceptance, installed_app=Path("/Applications/Nearpane.app")):
     release = importlib.import_module("public-release")
     need(release.R4,"R4 preset required")
     inputs = (acceptance,candidate/"package-verification.json")
@@ -216,9 +218,12 @@ def final_review(candidate, acceptance):
     subject = release.qualification_subject(candidate)
     package = read(candidate/"package-verification.json")
     app = candidate/"Nearpane.app"
+    installed_app = Path(installed_app)
+    need(installed_app.is_absolute() and installed_app.suffix.lower() == ".app"
+         and installed_app == installed_app.resolve(strict=True),"Candidate app path is not canonical")
     need(release.verify_app(app,distribution=True) == package["app"],"Sealed product changed")
     subprocess.run(["/usr/bin/xcrun","stapler","validate",app],check=True)
-    need(release.inventory_digest(Path("/Applications/Nearpane.app")) == package["app"]["bundleTreeSHA256"],
+    need(release.inventory_digest(installed_app) == package["app"]["bundleTreeSHA256"],
          "Canonical installed candidate changed")
     archives = {f"Nearpane-{release.VERSION}-{release.BUILD}-arm64.{ext}" for ext in ("zip","dmg")}
     archives.update(f"Nearpane-{release.VERSION}-{release.BUILD}-{slug}.zip" for slug,*_ in release.MODULES)
@@ -233,10 +238,10 @@ def final_review(candidate, acceptance):
                                                measured_revision=package["sourceRevision"])
     package["r4CurrentReleaseTracks"] = live
     sealed_files = {str(candidate/name):package["artifacts"][name]["sha256"] for name in archives}
-    for bundle in (app,Path("/Applications/Nearpane.app")):
+    for bundle in (app,installed_app):
         sealed_files[str(bundle/"Contents/MacOS/NearpaneHost")] = package["app"]["executableSHA256"]
-    bundle_trees = {str(bundle):package["app"]["bundleTreeSHA256"] for bundle in (app,Path("/Applications/Nearpane.app"))}
-    env, originals, evidence_files = native(release,package,acceptance)
+    bundle_trees = {str(bundle):package["app"]["bundleTreeSHA256"] for bundle in (app,installed_app)}
+    env, originals, evidence_files = native(release,package,acceptance,host_executable=installed_app/"Contents/MacOS/NearpaneHost")
     need(env["engineRevision"] == package["sourceRevision"] and env["hostCDHash"] == subject["hostCDHash"],"Different measured Host")
     # These originals carry the actual timing, receiver and recovery results.
     # One signed product claim does not manufacture the archived benchmark's

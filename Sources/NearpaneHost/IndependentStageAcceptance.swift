@@ -7,7 +7,7 @@ import NearpaneUI
     static func startIfRequested(_ arguments: [String]) -> Bool {
         if arguments.contains("--independent-stage-signed-cohort") {
             guard arguments.count == 2, arguments[0] == "--independent-stage-signed-cohort",
-                  PublicReleasePreset.isR4, Bundle.main.bundleURL.path == "/Applications/Nearpane.app" else { exit(2) }
+                  PublicReleasePreset.isR4 else { exit(2) }
             let application = NSApplication.shared
             application.setActivationPolicy(.accessory)
             application.finishLaunching()

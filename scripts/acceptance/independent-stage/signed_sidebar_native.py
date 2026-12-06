@@ -12,7 +12,7 @@ from operator_desktops import snapshot, subject
 from operator_mixed import hardware
 from physical_gestures import (active, active_generation, fixture_group_controls, home_released,
                                opening_choice, quiet_authority, worker_children)
-from signed_cohort import HOST, await_file, phase_evidence_names, raw_file, require, write
+from signed_cohort import await_file, phase_evidence_names, raw_file, require, write
 from r4_sidebar_native_evidence import native_state, verify_native_ownership
 from r4_sidebar_evidence import bound_sample, uuid
 from signed_gesture_session import GestureSession
@@ -64,7 +64,7 @@ class NativeObserver(Observer):
             return json.loads(await_file(folder/f"physical-gesture-{name}.json", self.child, time.monotonic()+seconds))
 
         ready = signal_read("session", 35)
-        live = GestureSession(session,folder,self.child,config,engine,plan)
+        live = GestureSession(session,folder,self.child,config,engine,plan,app=self.host.parents[2])
         original = json.loads((folder/"sidebar-observer-enrollment.json").read_bytes())
         live.confirm_enrolled(original)
         require(all(ready.get(k) == v for k,v in live.binding.items()) and ready["status"] == "READY"
@@ -127,7 +127,7 @@ class NativeObserver(Observer):
                 if selected_input and sample.get("origin") == "sidebar" and active(sample,self.home):
                     path, = list(live.profile.rglob("stage-visibility-v1.json"))
                     wal = raw_file(path,limit=2*1024*1024)
-                    generation = active_generation(live.profile,original,sample,HOST)
+                    generation = active_generation(live.profile,original,sample,self.host)
                     focused_card = [f"current-desktop-window:{m['pid']}:{m['number']}" for m in sample["members"] if m["focused"]]
                     exact_focus = not action or focused_card == [action["identifier"]]
                     if generation and exact_focus and wal==raw_file(path,limit=2*1024*1024) and hardware()==hid:
@@ -139,9 +139,9 @@ class NativeObserver(Observer):
             else:
                 raise ValueError("actual original sidebar selection and worker ownership were not observed")
             returned()
-            proof = completed_profile(config,self.scope,HOST)
+            proof = completed_profile(config,self.scope,self.host)
             require(len(proof["workers"])==1 and proof["matchingHostWorkers"]==proof["workers"] and
-                    confirm_home_and_workers(controller,readback_configuration(engine,{},HOST,"home"),proof,folder,"native-opening",env),
+                    confirm_home_and_workers(controller,readback_configuration(engine,{},self.host,"home"),proof,folder,"native-opening",env),
                     "worker terminal or independent original home return missing")
             self.worker, = proof["workers"]
             require(Path(self.worker["path"]).name == f"spaces-lifecycle-{generation}.json", "selected worker generation changed")

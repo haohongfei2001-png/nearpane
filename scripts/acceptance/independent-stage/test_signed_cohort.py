@@ -13,6 +13,26 @@ import signed_cohort as cohort
 
 
 class SignedCohortTests(unittest.TestCase):
+    def test_candidate_app_uses_the_actual_bundle_without_redirecting_to_the_daily_install(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            app = root/"Nearpane Beta.app"
+            host = app/"Contents/MacOS/NearpaneHost"
+            host.parent.mkdir(parents=True)
+            host.write_bytes(b"candidate")
+            self.assertEqual(cohort.candidate_app(app),app)
+            alias = root/"Alias.app"
+            alias.symlink_to(app,target_is_directory=True)
+            for wrong in (alias,Path("Nearpane Beta.app"),host):
+                with self.subTest(path=wrong),self.assertRaises(ValueError):
+                    cohort.candidate_app(wrong)
+            host.unlink()
+            other = root/"other-host"
+            other.write_bytes(b"candidate")
+            host.symlink_to(other)
+            with self.assertRaises(ValueError):
+                cohort.candidate_app(app)
+
     def test_live_process_generation_comes_from_kernel(self):
         import sys
         child=subprocess.Popen([sys.executable,"-c","import time;time.sleep(20)"])

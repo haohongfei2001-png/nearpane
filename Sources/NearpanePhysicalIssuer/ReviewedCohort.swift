@@ -12,9 +12,9 @@ struct ReviewedCohort {
     private let images: [OrdinaryProcessImage]
 
     private struct Review: Decodable { let bytes: Data, pin: PublicPin }
-    @MainActor init(arguments: [String]) throws {
-        let authority = try IssuerReview.installedAuthority()
-        let installed = IssuerReview.app
+    @MainActor init(arguments: [String], installedApp: URL = IssuerReview.defaultApp) throws {
+        let installed = installedApp
+        let authority = try IssuerReview.installedAuthority(at:installed)
         guard arguments.count == 7, [arguments[3],arguments[6]].allSatisfy({ hash in
             hash.utf8.count == 64 && hash.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
         }) else { throw Refusal("Supply independently reviewed kit and observer SHA-256 digests") }
@@ -32,10 +32,10 @@ struct ReviewedCohort {
         os.dup2(2,1)
         with contextlib.redirect_stdout(sys.stderr):
             from signed_cohort import independent_review
-            raw, pin = independent_review(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5], Path(sys.argv[6]), Path(sys.argv[7]))
+            raw, pin = independent_review(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5], Path(sys.argv[6]), Path(sys.argv[7]), app=Path(sys.argv[9]))
         print(json.dumps({"bytes":base64.b64encode(raw).decode("ascii"),"pin":pin}),file=response,flush=True)
         """#
-        let result = try IssuerReview.command("/opt/homebrew/bin/python3.12",["-I","-B","-c",reviewer,IssuerReview.root.path] + arguments,cwd:IssuerReview.root)
+        let result = try IssuerReview.command("/opt/homebrew/bin/python3.12",["-I","-B","-c",reviewer,IssuerReview.root.path] + arguments + [installed.path],cwd:IssuerReview.root)
         let review = try JSONDecoder().decode(Review.self,from:result)
         let r = try JSONDecoder().decode(StageR4CohortAdmission.Request.self,from:review.bytes)
         let dir = URL(fileURLWithPath:arguments[0],isDirectory:true)

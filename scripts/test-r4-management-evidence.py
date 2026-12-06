@@ -28,6 +28,16 @@ class OrdinaryManagement(unittest.TestCase):
 
     def test_user_scrolling_retains_original_signed_window_and_all_real_controls(self):
         self.assertEqual(verify_reads(self.reads,self.nonce,self.code)["window"],30)
+        alternate = "/private/tmp/nearpane-beta/Nearpane Beta.app/Contents/MacOS/NearpaneHost"
+        rows = deepcopy(self.reads)
+        for row in rows:
+            row["hostExecutable"] = alternate
+        for key in ("openingIdentity","closingIdentity"):
+            rows[-1][key].update(hostExecutable=alternate,command=alternate)
+        self.assertEqual(verify_reads(rows,self.nonce,self.code)["hostExecutable"],alternate)
+        rows[-1]["closingIdentity"]["command"] = CANON
+        with self.assertRaises(ValueError):
+            verify_reads(rows,self.nonce,self.code)
         for i, key, value in ((0,"windowIdentifier","other"),(1,"hostPID",93),(1,"window",32),(1,"start",4),
                               (1,"controls",[]),(1,"originalAX",False),(2,"ordinaryLaunch",False),(2,"windowWrites",1),
                               (2,"hostCDHash","c"*40)):

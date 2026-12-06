@@ -1,4 +1,5 @@
 // Shared by the external AX client and the read-only display observer in the reviewed fixture kit.
+#pragma once
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 #import <CommonCrypto/CommonDigest.h>
@@ -6,6 +7,9 @@
 #import <sys/stat.h>
 #import <unistd.h>
 #import <libproc.h>
+#import <stdlib.h>
+#import <limits.h>
+#import <string.h>
 
 static inline NSData *NPPrivateCohortFile(NSString *path, size_t limit) {
     int fd = open(path.fileSystemRepresentation, O_NOFOLLOW | O_CLOEXEC | O_RDONLY | O_NONBLOCK);
@@ -53,22 +57,20 @@ static inline BOOL NPVerifyR4GrantSignature(NSData *der, NSData *bytes, NSData *
     return valid;
 }
 
-// The caller independently checks the live PID generation. A consumed JSON receipt alone
-// grants no AX input or capture. Verify the signature with the key sealed by the canonical Host.
-static inline BOOL NPVerifiedR4HostDetails(pid_t pid, uint64_t birth, NSString *phase, NSString *nonce, NSDictionary **verified) {
-    if (verified) *verified = nil;
-    char resolved[PATH_MAX] = {0};
-    if (!realpath(phase.fileSystemRepresentation, resolved)) return NO;
-    phase = @(resolved);
-    NSString *appPath = @"/Applications/Nearpane.app";
-    NSString *executable = [appPath stringByAppendingPathComponent:@"Contents/MacOS/NearpaneHost"];
-    char actual[PROC_PIDPATHINFO_MAXSIZE] = {0};
-    if (pid <= 1 || birth == 0 || proc_pidpath(pid, actual, sizeof(actual)) <= 0 ||
-        ![executable isEqual:@(actual)]) return NO;
+// Read the real process image; an installation directory is not an identity.
+// This check alone grants no input or capture: those still require the signed cohort below.
+static inline NSBundle *NPVerifiedR4HostImage(pid_t pid, NSData **digest) {
+    if (digest) *digest = nil;
+    char actual[PROC_PIDPATHINFO_MAXSIZE] = {0}, resolved[PATH_MAX] = {0};
+    if (pid <= 1 || proc_pidpath(pid, actual, sizeof(actual)) <= 0 || !realpath(actual, resolved)) return nil;
+    NSString *executable = @(resolved);
+    NSString *appPath = executable.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+    if (![appPath.pathExtension.lowercaseString isEqual:@"app"] ||
+        ![executable isEqual:[appPath stringByAppendingPathComponent:@"Contents/MacOS/NearpaneHost"]]) return nil;
     NSBundle *bundle = [NSBundle bundleWithPath:appPath];
-    NSDictionary *pin = bundle.infoDictionary[@"NearpaneR4QualificationPin"];
-    if (![bundle.bundleIdentifier isEqual:@"com.holdsnow.nearpane.alpha"] ||
-        ![pin isKindOfClass:NSDictionary.class] || ![pin[@"publicKeyDER"] isKindOfClass:NSString.class]) return NO;
+    char declared[PATH_MAX] = {0};
+    if (![bundle.bundleIdentifier isEqual:@"com.holdsnow.nearpane.alpha"] || !bundle.executablePath ||
+        !realpath(bundle.executablePath.fileSystemRepresentation, declared) || ![executable isEqual:@(declared)]) return nil;
     SecRequirementRef requirement = NULL;
     SecCodeRef live = NULL;
     SecStaticCodeRef staticCode = NULL;
@@ -86,7 +88,24 @@ static inline BOOL NPVerifiedR4HostDetails(pid_t pid, uint64_t birth, NSString *
     if (staticCode) CFRelease(staticCode);
     if (requirement) CFRelease(requirement);
     NSData *cdhash = info[(__bridge NSString *)kSecCodeInfoUnique];
-    if (status != errSecSuccess || ![cdhash isKindOfClass:NSData.class] || cdhash.length != 20) return NO;
+    char current[PROC_PIDPATHINFO_MAXSIZE] = {0};
+    if (status != errSecSuccess || ![cdhash isKindOfClass:NSData.class] || cdhash.length != 20 ||
+        proc_pidpath(pid,current,sizeof(current)) <= 0 || strcmp(actual,current)) return nil;
+    if (digest) *digest = cdhash;
+    return bundle;
+}
+
+// The caller independently checks the live PID generation. A consumed JSON receipt alone
+// grants no AX input or capture. Verify the signature with the key sealed by this exact Host.
+static inline BOOL NPVerifiedR4HostDetails(pid_t pid, uint64_t birth, NSString *phase, NSString *nonce, NSDictionary **verified) {
+    if (verified) *verified = nil;
+    char resolved[PATH_MAX] = {0};
+    if (birth == 0 || !realpath(phase.fileSystemRepresentation, resolved)) return NO;
+    phase = @(resolved);
+    NSData *cdhash = nil;
+    NSBundle *bundle = NPVerifiedR4HostImage(pid,&cdhash);
+    NSDictionary *pin = bundle.infoDictionary[@"NearpaneR4QualificationPin"];
+    if (!bundle || ![pin isKindOfClass:NSDictionary.class] || ![pin[@"publicKeyDER"] isKindOfClass:NSString.class]) return NO;
     NSData *bytes = NPPrivateCohortFile([phase stringByAppendingPathComponent:@"r4-cohort-consumed.json"], 16384);
     NSData *config = NPPrivateCohortFile([phase stringByAppendingPathComponent:@"config.json"], 262144);
     NSData *signature = NPPrivateCohortFile([phase stringByAppendingPathComponent:@"r4-cohort-signature.der"], 128);

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 from types import SimpleNamespace
@@ -79,7 +80,7 @@ class FixedQualification(unittest.TestCase):
                 patch.object(review,"verify_worker_archive",return_value={"owner":{"environment":env}}), \
                 patch.object(review.subprocess,"run") as command, patch.object(review,"measured_comparison") as old_performance, \
                 patch.object(review,"supplemental") as old_system:
-            result = review.final_review(candidate,acceptance)
+            result = review.final_review(candidate,acceptance,candidate/"Nearpane.app")
         record = result["payload"]["record"]
         self.assertEqual(record["checks"],["signedProductScenarios","pass"])
         self.assertNotIn("comparison",record)
@@ -89,7 +90,7 @@ class FixedQualification(unittest.TestCase):
         self.assertEqual({item["check"] for item in result["originals"]},measured)
         self.assertEqual(set(result["evidenceFiles"]),{str(root/item["path"]) for name in measured for item in receipt["checks"][name]["evidence"]})
         self.assertEqual(set(result["journal"]),{str(acceptance),str(candidate/"package-verification.json")})
-        self.assertEqual(set(result["bundleTrees"]),{str(candidate/"Nearpane.app"),"/Applications/Nearpane.app"})
+        self.assertEqual(set(result["bundleTrees"]),{str(candidate/"Nearpane.app")})
         command.assert_called_once_with(["/usr/bin/xcrun","stapler","validate",candidate/"Nearpane.app"],check=True)
         old_performance.assert_not_called()
         old_system.assert_not_called()
@@ -134,6 +135,23 @@ class FixedQualification(unittest.TestCase):
                         native(receipt)
                     path.write_bytes(original)
 
+    def test_actual_candidate_path_is_bound_through_review_without_the_daily_install(self):
+        root,candidate,acceptance,receipt,package,env,release = self.product_fixture()
+        installed = root/"Nearpane Beta.app"
+        shutil.copytree(candidate/"Nearpane.app",installed)
+        with patch.object(review.importlib,"import_module",return_value=release), \
+                patch.object(review,"verify_worker_archive",return_value={"owner":{"environment":env}}), \
+                patch.object(review.subprocess,"run"):
+            result = review.final_review(candidate,acceptance,installed)
+            self.assertEqual(set(result["bundleTrees"]),{str(candidate/"Nearpane.app"),str(installed)})
+            self.assertTrue(all(call.kwargs["host_executable"] == installed/"Contents/MacOS/NearpaneHost"
+                                for call in release.verify_r4_proof.call_args_list))
+            self.assertIn(str(installed/"Contents/MacOS/NearpaneHost"),result["sealedFiles"])
+            alias = root/"Alias.app"
+            alias.symlink_to(installed,target_is_directory=True)
+            with self.assertRaisesRegex(ValueError,"canonical"):
+                review.final_review(candidate,acceptance,alias)
+
     def test_signatures_staples_and_changes_during_review_still_block_issuance(self):
         root,candidate,acceptance,receipt,package,env,release = self.product_fixture()
         with patch.object(review.importlib,"import_module",return_value=release), \
@@ -141,23 +159,23 @@ class FixedQualification(unittest.TestCase):
                 patch.object(review.subprocess,"run") as command:
             release.verify_app.side_effect = ValueError("invalid Developer ID signature")
             with self.assertRaisesRegex(ValueError,"Developer ID"):
-                review.final_review(candidate,acceptance)
+                review.final_review(candidate,acceptance,candidate/"Nearpane.app")
             release.verify_app.side_effect = None
             command.side_effect = subprocess.CalledProcessError(1,"stapler")
             with self.assertRaises(subprocess.CalledProcessError):
-                review.final_review(candidate,acceptance)
+                review.final_review(candidate,acceptance,candidate/"Nearpane.app")
             command.side_effect = None
             release.inventory_digest.side_effect = [package["app"]["bundleTreeSHA256"],"changed"]
             with self.assertRaisesRegex(ValueError,"tree changed"):
-                review.final_review(candidate,acceptance)
+                review.final_review(candidate,acceptance,candidate/"Nearpane.app")
             release.inventory_digest.side_effect = None
             first = next(iter(receipt["checks"].values()))["evidence"][0]["path"]
-            def change_raw(name,*args):
+            def change_raw(name,*args,**kwargs):
                 if name == next(iter(release.R4_QUALIFICATION)):
                     (root/first).write_text("changed after verification")
             release.verify_r4_proof.side_effect = change_raw
             with self.assertRaisesRegex(ValueError,"changed during review"):
-                review.final_review(candidate,acceptance)
+                review.final_review(candidate,acceptance,candidate/"Nearpane.app")
 
     def test_caller_cannot_submit_claimed_performance_or_a_different_host(self):
         with tempfile.TemporaryDirectory() as folder:

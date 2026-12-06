@@ -1296,10 +1296,15 @@ def inspect_installer(dmg, expected_app):
             cmd("/usr/bin/hdiutil", "detach", mount)
 
 
-def verify_installed_worker(worker, package):
+def verify_installed_worker(worker, package, *, host_executable=None):
     app = package["app"]
+    host = worker.get("hostExecutable") if isinstance(worker, dict) else None
+    path = PurePosixPath(host) if isinstance(host, str) else PurePosixPath()
     require(isinstance(worker, dict) and worker.get("lifecycleSchema") == 2
-            and worker.get("hostExecutable") == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+            and path.is_absolute() and str(path) == host and ".." not in path.parts and len(path.parts) >= 5
+            and path.parts[-3:] == ("Contents", "MacOS", "NearpaneHost")
+            and path.parents[2].suffix.lower() == ".app"
+            and (host_executable is None or host == str(host_executable))
             and isinstance(worker.get("workerExecutable"), str) and worker["workerExecutable"].startswith("/")
             and worker["workerExecutable"].endswith("/Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine")
             and worker.get("sourceRevision") == package["sourceRevision"]
@@ -1309,7 +1314,9 @@ def verify_installed_worker(worker, package):
             "Missing original installed worker, measured executable or visibility return")
 
 
-def verify_physical_gestures(raw, package, root=None, paths=None):
+def verify_physical_gestures(raw, package, root=None, paths=None, *, host_executable=None):
+    def verify_worker(worker, package):
+        verify_installed_worker(worker, package, host_executable=host_executable)
     host = raw.get("host", {})
     platform = raw.get("platform", {})
     permissions = raw.get("hostCurrentPermissions", {})
@@ -1320,7 +1327,7 @@ def verify_physical_gestures(raw, package, root=None, paths=None):
             and type(w.get("hostBirth")) is int and w["hostBirth"] > 0 and w["hostBirth"] == raw.get("hostBirth")
             and w.get("ownerVisibilityReturned") is True for w in workers), "Missing original worker visibility return")
     for worker in workers:
-        verify_installed_worker(worker, package)
+        verify_worker(worker, package)
         if worker["workerExecutable"].startswith("/private/tmp/nearpane-r4-product."):
             from r4_lifecycle_gate import verify_worker_archive
             require(root is not None and paths, "Signed gesture session lacks indexed original worker and cohort")
@@ -1328,7 +1335,7 @@ def verify_physical_gestures(raw, package, root=None, paths=None):
                     and len(raw.get("returnedDesktops", [])) == 2 and len(raw.get("fixtureExit", [])) == 2
                     and all(x.get("exit") == 0 and x.get("command") == "ownedWindowQuit" for x in raw["fixtureExit"]),
                     "Signed gesture observation lacks the original Host, fixture and desktop returns")
-            record = verify_worker_archive(worker, paths, root, package, verify_installed_worker, nonce=raw["fixtureNonce"], phase="product")
+            record = verify_worker_archive(worker, paths, root, package, verify_worker, nonce=raw["fixtureNonce"], phase="product")
             measured = record["owner"]["environment"]
             require((measured["hardware"], measured["osBuild"], measured["sipEnabled"]) ==
                     (platform.get("model"), platform.get("build"), True),
@@ -1372,7 +1379,9 @@ def verify_physical_gestures(raw, package, root=None, paths=None):
                 "Incomplete native transition, window return or selected focus: " + key)
 
 
-def verify_r4_proof(name, check, root, package):
+def verify_r4_proof(name, check, root, package, *, host_executable=None):
+    def verify_worker(worker, package):
+        verify_installed_worker(worker, package, host_executable=host_executable)
     # The qualifier writes one indexed observation per scenario. Each result
     # refers to retained raw data; an unrelated file or a package-only PASS
     # cannot stand in for a measured product outcome.
@@ -1394,19 +1403,19 @@ def verify_r4_proof(name, check, root, package):
                 "Missing bound raw R4 evidence: " + fact)
     try:
         if name == "r4_same_profile_crash_recovery_and_lifecycle":
-            verify_lifecycle(facts, root, paths, package, verify_installed_worker)
+            verify_lifecycle(facts, root, paths, package, verify_worker)
         elif name in ("r4_last_window_yellow_and_safe_input", "r4_selection_timing_and_rapid_inputs"):
             from r4_native_runtime_evidence import verify_runtime_evidence
-            verify_runtime_evidence(name, data, root, paths, package, verify_installed_worker)
+            verify_runtime_evidence(name, data, root, paths, package, verify_worker)
         elif name in ("r4_sidebar_pressure_and_native_gestures", "r4_exact_focus_and_native_groups"):
             from r4_sidebar_evidence import verify_sidebar_groups
-            verify_sidebar_groups(name, data, root, paths, package, verify_installed_worker)
+            verify_sidebar_groups(name, data, root, paths, package, verify_worker)
             if name == "r4_sidebar_pressure_and_native_gestures":
                 gesture = root / facts["nativeThreeFingerGesture"]["raw"]
-                verify_physical_gestures(json.loads(gesture.read_bytes()), package, root, paths)
+                verify_physical_gestures(json.loads(gesture.read_bytes()), package, root, paths, host_executable=host_executable)
         elif name == "r4_module_install_delete_and_101_upgrade":
             from acceptance.r4_install_upgrade import verify_module_upgrade
-            verify_module_upgrade(name, data, root, paths, package, verify_installed_worker)
+            verify_module_upgrade(name, data, root, paths, package, verify_worker)
         else:
             raise ValueError("Missing raw R4 evidence verifier: " + name)
     except (KeyError, IndexError, TypeError, AttributeError, OSError) as error:

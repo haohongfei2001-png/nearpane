@@ -170,6 +170,15 @@ class SuccessorTests(unittest.TestCase):
                   "hostExecutable": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
                   "workerExecutable": "/private/profile/Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine"}
         raw["return"] = {"physicalTwice": True, "ledgerAndWorkers": {"workers": [worker]}}
+        alternate = "/private/tmp/nearpane-beta/Nearpane Beta.app/Contents/MacOS/NearpaneHost"
+        with patch.dict(worker,hostExecutable=alternate):
+            release.verify_physical_gestures(raw,package,host_executable=alternate)
+            with self.assertRaises(ValueError):
+                release.verify_physical_gestures(raw,package,host_executable="/Applications/Nearpane.app/Contents/MacOS/NearpaneHost")
+        for invalid in ("Nearpane.app/Contents/MacOS/NearpaneHost", "/tmp/NearpaneHost",
+                        "/tmp/Nearpane.app/../Other.app/Contents/MacOS/NearpaneHost", "/tmp/Nearpane.app/Contents/Helpers/NearpaneHost"):
+            with self.subTest(path=invalid),patch.dict(worker,hostExecutable=invalid),self.assertRaises(ValueError):
+                release.verify_physical_gestures(raw,package)
         for changes in (dict(lifecycleSchema=1), dict(measuredWorkerSHA256=None), dict(hostCDHash="e" * 40),
                         dict(ownerVisibilityReturned=False)):
             with patch.dict(worker, changes), self.assertRaises(ValueError):

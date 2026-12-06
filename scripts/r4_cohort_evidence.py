@@ -86,8 +86,10 @@ def verify_worker_grant(worker, raw, paths, root, package, *, nonce=None, phase=
         if app.get("build", 0) < 108:
             return
         seen = json.loads(indexed(folder/"running-host.json", 16384))
-        path = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
-        require(seen.get("executable") == worker["hostExecutable"] == path
+        path = PurePosixPath(worker["hostExecutable"])
+        require(path.is_absolute() and str(path) == worker["hostExecutable"] and ".." not in path.parts
+                and len(path.parts) >= 5 and path.parts[-3:] == ("Contents", "MacOS", "NearpaneHost")
+                and path.parents[2].suffix.lower() == ".app" and seen.get("executable") == str(path)
                 and seen.get("pid") == enrollment["hostPID"] and seen.get("birth") == enrollment["hostBirth"]
                 and seen.get("cdhash") == enrollment["hostCDHash"] == app["hostCDHash"]
                 and seen.get("identifier") == app["bundleIdentifier"] and seen.get("team") == gate.PRODUCT_SIGNING_TEAM

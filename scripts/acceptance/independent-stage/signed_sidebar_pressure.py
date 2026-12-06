@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 
-from signed_cohort import HOST, HERE, PRESSURE, await_file, phase_evidence_names, raw_file, require, stamp, write
+from signed_cohort import HERE, PRESSURE, await_file, phase_evidence_names, raw_file, require, stamp, write
 from signed_sidebar_geometry import Observer
 from host_crash import completed_profile, confirm_home_and_workers, readback_configuration
 from r4_sidebar_evidence import bound_sample, cards, external_pressure, fully_inside, uuid
@@ -147,9 +147,9 @@ class PressureObserver(Observer):
         emit_signal(folder,"pressure-files",{"request":req["request"]})
         req=wait("pressure-returned")
         identity=dict(hostPID=self.child.pid,hostBirth=self.scope["hostBirth"])
-        archive=completed_profile(config,identity,HOST)
+        archive=completed_profile(config,identity,self.host)
         require(len(archive["workers"])==1 and archive["matchingHostWorkers"]==archive["workers"] and
-                confirm_home_and_workers(controller,readback_configuration(engine,{},HOST,"home"),archive,folder,"before-pressure",env),
+                confirm_home_and_workers(controller,readback_configuration(engine,{},self.host,"home"),archive,folder,"before-pressure",env),
                 "original worker terminal and independent three-window home required before changing fixture count")
         self.worker=archive["workers"][0]
         before=mutate("pressureZero",0)
@@ -192,7 +192,7 @@ class PressureObserver(Observer):
                         moves = file_moves(rows,required-reached,sweep) if category=="file" else [(axis,"forward")]
                         for seek,direction in moves:
                             require(current(),"console changed before original native scroll")
-                            info=subprocess.run([scroll,"pressure-scroll",str(self.child.pid),str(self.scope["hostBirth"]),HOST,
+                            info=subprocess.run([scroll,"pressure-scroll",str(self.child.pid),str(self.scope["hostBirth"]),self.host,
                                  self.scope["hostCDHash"],str(panel),self.session,uuid(req["challenge"]),seek,anchor["identifier"],direction],
                                  capture_output=True,timeout=5)
                             if info.returncode == 0: break

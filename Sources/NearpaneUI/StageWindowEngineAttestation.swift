@@ -112,7 +112,7 @@ package enum StageWindowEngineAttestation {
     /// Sample the same environment used for normal admission, without opening a profile or a worker.
     @MainActor package static func measuredReleaseEnvironment() async throws -> StageEngineEnvironment {
         guard PublicReleasePreset.isR4, !IndependentStagePolicy.candidateRequested, releasePins.count == 1,
-              Bundle.main.bundleURL.resolvingSymlinksInPath().path == "/Applications/Nearpane.app" else {
+              SignedStageProductCohort.canonicalCandidate() else {
             throw StageSwitchError.unavailable
         }
         let snapshot = try await NativeDesktopProvider.packaged(fixtureWindows: { [] }).snapshot()

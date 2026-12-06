@@ -5,6 +5,7 @@
 #import <sys/stat.h>
 #import <fcntl.h>
 #import <errno.h>
+#import "r4-signed-host.h"
 
 static NSString *arrivalPath;
 static dispatch_source_t arrivalSource;
@@ -14,11 +15,10 @@ static NSMutableSet<NSString *> *arrivalChallenges;
 
 static BOOL arrivalPeer(int fd) {
     pid_t pid=0; socklen_t bytes=sizeof(pid); uid_t uid=0; gid_t gid=0;
-    char path[PROC_PIDPATHINFO_MAXSIZE]={0};
-    return getpeereid(fd,&uid,&gid)==0 && uid==getuid() &&
-        getsockopt(fd,SOL_LOCAL,LOCAL_PEERPID,&pid,&bytes)==0 && bytes==sizeof(pid) && pid>1 &&
-        proc_pidpath(pid,path,sizeof(path))>0 &&
-        !strcmp(path,"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost");
+    if(getpeereid(fd,&uid,&gid)!=0 || uid!=getuid() ||
+       getsockopt(fd,SOL_LOCAL,LOCAL_PEERPID,&pid,&bytes)!=0 || bytes!=sizeof(pid) || pid<=1)return NO;
+    uint64_t born=processBirth(pid);
+    return born>0 && NPVerifiedR4HostImage(pid,NULL)!=nil && processBirth(pid)==born;
 }
 static void readArrival(int fd) {
     struct timeval timeout={1,0};

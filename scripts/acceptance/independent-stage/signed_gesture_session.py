@@ -9,7 +9,7 @@ import uuid
 
 import physical_gestures
 from operator_desktops import receipt
-from signed_cohort import (APP, HOST, await_file, grants_for, normalize_grant, publish_der,
+from signed_cohort import (APP, await_file, grants_for, normalize_grant, publish_der,
                            raw_file, require, sha, stamp, verify_der, write)
 
 
@@ -18,7 +18,8 @@ def gesture_bytes(path):
 
 
 class GestureSession:
-    def __init__(self, session, folder, child, config, engine, plan):
+    def __init__(self, session, folder, child, config, engine, plan, *, app=APP):
+        self.app, self.host = app, app / "Contents/MacOS/NearpaneHost"
         signed = gesture_bytes(folder / "r4-cohort-request.json")
         require(gesture_bytes(folder / "r4-cohort-consumed.json") == signed, "Host did not consume this gesture request")
         request = normalize_grant(json.loads(signed))
@@ -38,9 +39,9 @@ class GestureSession:
                 and self.profile == Path(request["profile"]) == Path(config["profile"]) / "Nearpane"
                 and request["home"] == plan["cohort"]["home"] == engine["ordinaryHome"]
                 and request["fixtures"] == normalize_grant(grants_for(config["fixtures"], engine))
-                and request["hostPID"] == child.pid and stamp(child, HOST) == request["hostBirth"]
+                and request["hostPID"] == child.pid and stamp(child, self.host) == request["hostBirth"]
                 and self.profile_matches(), "gesture request and original enrollment differ")
-        pin = plistlib.loads((APP / "Contents/Info.plist").read_bytes())["NearpaneR4QualificationPin"]
+        pin = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["NearpaneR4QualificationPin"]
         require(uuid.UUID(pin["evidenceID"]) == uuid.UUID(request["evidenceID"]), "different gesture authority")
         verify_der(signed, gesture_bytes(folder / "r4-cohort-signature.der"),
                    base64.b64decode(pin["publicKeyDER"], validate=True))
@@ -64,7 +65,7 @@ class GestureSession:
                 "native gesture observer enrolled other windows, Host or desktop")
 
     def signal(self, verb):
-        require(verb in ("release", "stop") and stamp(self.child, HOST) == self.binding["hostBirth"]
+        require(verb in ("release", "stop") and stamp(self.child, self.host) == self.binding["hostBirth"]
                 and self.profile_matches(), "gesture phase owner changed")
         publish_der(self.folder / ("physical-gesture-" + verb + ".json"),
                     json.dumps(self.binding, sort_keys=True).encode())
@@ -75,21 +76,21 @@ class GestureSession:
             self.released = True
 
 
-def observe(session, folder, child, config, engine, plan, observer, env, operator):
+def observe(session, folder, child, config, engine, plan, observer, env, operator, *, app=APP):
     # The supervisor holds the operator directory lock throughout the attachment.
     ready = json.loads(await_file(folder / "physical-gesture-session.json", child, time.monotonic() + 35))
-    live = GestureSession(session, folder, child, config, engine, plan)
+    live = GestureSession(session, folder, child, config, engine, plan, app=app)
     require(all(ready.get(k) == v for k,v in live.binding.items()) and ready["status"] == "READY"
             and ready["home"] == engine["ordinaryHome"] and ready["programmaticR4Inputs"] == 0
             and len(ready["windows"]) == 3 and set(ready["windows"]) == {w["number"] for w in engine["enrolledWindows"]},
             "different signed gesture opening")
     output = session / "physical-gestures"
     result = output / "result.json"
-    host_sha = physical_gestures.digest(HOST)
+    host_sha = physical_gestures.digest(live.host)
     receipt(operator, "measurement-" + live.binding["nonce"], {
         "subject": plan["subject"], "fixtureNonce": live.binding["nonce"], "hostPID": child.pid,
         "hostSHA256": host_sha, "result": str(result), "signedCohort": live.binding})
-    args = argparse.Namespace(output=output, bundle=APP, pid=child.pid, expected_host_sha256=host_sha,
+    args = argparse.Namespace(output=output, bundle=app, pid=child.pid, expected_host_sha256=host_sha,
                               generation=None, fixture_config=folder / "config.json", fixture_kit=None,
                               test_profile=None, observer=observer, operator_desktops=None,
                               trackpad=env["NEARPANE_GESTURE_TRACKPAD"], acceptance_identity=False)

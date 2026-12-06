@@ -18,11 +18,27 @@ private func stamp(_ pid: pid_t) -> UInt64 {
     guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &p, n) == n, p.pbi_uid == getuid() else { return 0 }
     return p.pbi_start_tvsec * 1_000_000 + p.pbi_start_tvusec
 }
+private func realPath(_ path: String) throws -> String {
+    guard let resolved = realpath(path,nil) else { throw Refused("hostPathUnavailable") }
+    defer { free(resolved) }
+    return String(cString:resolved)
+}
+private func signedHostPath(_ pid: pid_t) throws -> String {
+    var bytes = [CChar](repeating:0,count:4096)
+    guard proc_pidpath(pid,&bytes,UInt32(bytes.count)) > 0 else { throw Refused("hostPathUnavailable") }
+    let path = try realPath(String(cString:bytes))
+    let app = URL(fileURLWithPath:path).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    guard app.pathExtension.lowercased() == "app", let bundle = Bundle(url:app),
+          bundle.bundleIdentifier == "com.holdsnow.nearpane.alpha", let declared = bundle.executableURL,
+          try realPath(declared.path) == path, path == app.appendingPathComponent("Contents/MacOS/NearpaneHost").path
+    else { throw Refused("hostBundleMismatch") }
+    return path
+}
 @discardableResult private func verified(_ pid: pid_t, _ born: UInt64, _ path: String, _ hash: String, _ requirement: SecRequirement? = nil) throws -> Row {
     var b = [CChar](repeating: 0, count: 4096)
     var live: SecCode?, code: SecStaticCode?, info: CFDictionary?
     try need(stamp(pid) == born && born > 0 && proc_pidpath(pid, &b, UInt32(b.count)) > 0 &&
-             String(cString: b) == path && SecCodeCopyGuestWithAttributes(nil,
+             (try realPath(String(cString: b))) == path && SecCodeCopyGuestWithAttributes(nil,
              [kSecGuestAttributePid as String: pid] as CFDictionary, [], &live) == errSecSuccess, "hostIdentity")
     let signing: SecCSFlags = requirement == nil ? [] : SecCSFlags(rawValue:kSecCSSigningInformation)
     guard let live, SecCodeCheckValidity(live, [], requirement) == errSecSuccess,
@@ -30,7 +46,7 @@ private func stamp(_ pid: pid_t) -> UInt64 {
           SecCodeCopySigningInformation(code, signing, &info) == errSecSuccess,
           let hashData = (info as? Row)?[kSecCodeInfoUnique as String] as? Data,
           hashData.map({ String(format: "%02x", $0) }).joined() == hash, stamp(pid) == born else { throw Refused("liveCode") }
-    return ["hostExecutable":String(cString:b),"hostCDHash":hashData.map { String(format:"%02x",$0) }.joined(),
+    return ["hostExecutable":path,"hostCDHash":hashData.map { String(format:"%02x",$0) }.joined(),
             "signingIdentifier":(info as? Row)?[kSecCodeInfoIdentifier as String] ?? NSNull(),
             "team":(info as? Row)?[kSecCodeInfoTeamIdentifier as String] ?? NSNull(),"hostPID":pid,"hostBirth":born]
 
@@ -127,9 +143,9 @@ private func until<T>(_ read: () throws -> T?) throws -> T {
 private func pressureScroll(_ a: [String]) throws -> Row {
     guard (a.count == 10 || a.count == 11), let pid = pid_t(a[1]), let born = UInt64(a[2]), let win = UInt32(a[5]),
           let nonce = UUID(uuidString:a[6]), let challenge = UUID(uuidString:a[7]), AXIsProcessTrusted(),
-          a[3] == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
           a[8] == "horizontal" || a[8] == "vertical",
           a[9].hasPrefix("current-desktop-window:") || a[9].hasPrefix("tray-saved-file-") else { throw Refused("pressureContext") }
+    try need(a[3] == signedHostPath(pid),"pressureHostPath")
     let forward = a.count == 10 || a[10] == "forward"
     guard forward || (a[9].hasPrefix("tray-saved-file-") && a[10] == "backward") else { throw Refused("pressureDirection") }
     let dir = URL(fileURLWithPath:"/private/tmp/nearpane-r4-product." + nonce.uuidString.lowercased())
@@ -303,12 +319,13 @@ private func soleDockSurface(_ rows:[Row], _ crop:CGRect, _ pid:pid_t, _ window:
 // The normal public management window can be inspected before dispatch qualification.
 // This path only reads the original installed app; it never opens a window or changes a module.
 @MainActor private func ordinaryManagement(_ arguments: [String]) async throws -> Row {
-    guard arguments.count == 3, let nonce = UUID(uuidString: arguments[1]), AXIsProcessTrusted() else {
+    guard (arguments.count == 3 || arguments.count == 4), let nonce = UUID(uuidString: arguments[1]), AXIsProcessTrusted() else {
         throw Refused("ordinaryManagementEnrollmentOrAX")
     }
-    let code = arguments[2], path = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+    let appPath = try realPath(arguments.count == 4 ? arguments[3] : "/Applications/Nearpane.app")
+    let code = arguments[2], path = appPath + "/Contents/MacOS/NearpaneHost"
     let identifier = "com.holdsnow.nearpane.alpha"
-    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).filter { $0.executableURL?.path == path }
+    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).filter { (try? signedHostPath($0.processIdentifier)) == path }
     guard apps.count == 1, let process = apps.first, !process.isTerminated else { throw Refused("oneRunningCanonicalHostRequired") }
     let pid = process.processIdentifier, born = stamp(pid), app = AXUIElementCreateApplication(pid)
     var rule: SecRequirement?
@@ -474,12 +491,12 @@ private func soleDockSurface(_ rows:[Row], _ crop:CGRect, _ pid:pid_t, _ window:
 
 // External selection for the Stage Manager ownership test. The frozen Host remains in ordinary interactive mode.
 @MainActor private func pressOwnershipCard(_ a:[String]) throws -> Row {
-    let path = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
     guard a.count == 9, let pid = pid_t(a[1]), let born = UInt64(a[2]), let win = UInt32(a[4]),
           let nonce = UUID(uuidString:a[6]), let challenge = UUID(uuidString:a[7]),
           a[5].range(of:#"^current-desktop-window:[1-9][0-9]*:[1-9][0-9]*$"#,options:.regularExpression) != nil,
           let expected = try JSONSerialization.jsonObject(with:Data(a[8].utf8)) as? [UInt32],
           expected.count == 5, AXIsProcessTrusted() else { throw Refused("invalidOriginalCardEnrollment") }
+    let path = try signedHostPath(pid)
     let id = a[5], app = AXUIElementCreateApplication(pid)
     var rule: SecRequirement?
     guard SecRequirementCreateWithString(#"anchor apple generic and identifier "com.holdsnow.nearpane.alpha" and certificate leaf[subject.OU] = "ZB9D4T66QB" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"# as CFString,[],&rule) == errSecSuccess,

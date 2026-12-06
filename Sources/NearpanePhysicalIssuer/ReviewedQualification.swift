@@ -16,9 +16,11 @@ struct ReviewedQualification {
         let journal, evidenceFiles, sealedFiles, bundleTrees: [String:String]
     }
 
-    @MainActor init(candidate: URL, acceptance: URL) throws {
-        let authority = try IssuerReview.installedAuthority()
-        guard let canonical = OrdinaryProcessImage.canonicalPath(candidate) else { throw Refusal("Sealed candidate directory is unavailable") }
+    @MainActor init(candidate: URL, acceptance: URL, installedApp: URL = IssuerReview.defaultApp) throws {
+        let authority = try IssuerReview.installedAuthority(at:installedApp)
+        guard let canonical = OrdinaryProcessImage.canonicalPath(candidate),
+              let acceptancePath = OrdinaryProcessImage.canonicalPath(acceptance)
+        else { throw Refusal("Sealed candidate directory or acceptance is unavailable") }
         let candidate = URL(fileURLWithPath: canonical, isDirectory: true)
         let output = candidate.appendingPathComponent(StageR4ReleaseAuthority.assetName)
         var file = stat()
@@ -35,7 +37,7 @@ struct ReviewedQualification {
         print(json.dumps(report,allow_nan=False),file=response,flush=True)
         """#
         let review = try JSONDecoder().decode(Review.self,from:IssuerReview.command("/opt/homebrew/bin/python3.12",
-            ["-I","-B","-c",reviewer,IssuerReview.root.path,candidate.path,acceptance.path],cwd:IssuerReview.root,maximumBytes:1_048_576))
+            ["-I","-B","-c",reviewer,IssuerReview.root.path,candidate.path,acceptance.path,installedApp.path],cwd:IssuerReview.root,maximumBytes:1_048_576))
         let p = review.payload
         guard review.pin == PublicPin(evidenceID:authority.evidence,publicKeyDER:authority.publicKeyDER),
               authority.validates(p), p.record.backend == .spaces, Set(p.record.checks.keys) == StageEngineCheck.required(for:.spaces),
@@ -43,9 +45,9 @@ struct ReviewedQualification {
               !review.originals.isEmpty, Set(review.originals.map(\.check)).count == review.originals.count,
               Set(review.originals.map(\.raw)).count == review.originals.count,
               review.originals.allSatisfy({ review.evidenceFiles[$0.raw] == $0.sha256 }),
-              Set(review.journal.keys) == Set([acceptance.resolvingSymlinksInPath().path,candidate.appendingPathComponent("package-verification.json").path]),
+              Set(review.journal.keys) == Set([acceptancePath,candidate.appendingPathComponent("package-verification.json").path]),
               !review.sealedFiles.isEmpty,
-              Set(review.bundleTrees.keys) == Set([candidate.appendingPathComponent("Nearpane.app").path,IssuerReview.app.path])
+              Set(review.bundleTrees.keys) == Set([candidate.appendingPathComponent("Nearpane.app").path,installedApp.path])
         else { throw Refusal("Native product observations do not qualify this exact installed candidate") }
         var hashes = review.journal
         for files in [review.sealedFiles,review.evidenceFiles] {

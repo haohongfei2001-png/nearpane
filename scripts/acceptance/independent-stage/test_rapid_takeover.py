@@ -224,7 +224,7 @@ int main(void) {
             binary = Path(tmp) / "flag"
             subprocess.run(["xcrun", "clang", "-I", str(Path(__file__).parent), "-x", "objective-c", "-fobjc-arc",
                             "-", "-framework", "AppKit", "-framework", "QuartzCore", "-framework", "CoreGraphics",
-                            "-framework", "Foundation", "-o", str(binary)], input=source, text=True, check=True)
+                            "-framework", "Foundation", "-framework", "Security", "-o", str(binary)], input=source, text=True, check=True)
             self.assertEqual(subprocess.check_output([binary]), b"[false,true]")
 
     def test_global_duplicate_is_distinct_from_window_forward_and_raw_return(self):

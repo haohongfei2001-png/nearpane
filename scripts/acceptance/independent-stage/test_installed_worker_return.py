@@ -45,6 +45,18 @@ class InstalledWorkerReturnTests(unittest.TestCase):
             (home / record["diagnostic"]).write_text(json.dumps(terminal) + "\n")
             _, _, measured, _ = retained_profile(profile, dict(hostPID=601, hostBirth=121), Path(PUBLIC_HOST_EXECUTABLE), root)
             self.assertEqual(measured, record["worker"])
+            alternate = root/"Nearpane Beta.app/Contents/MacOS/NearpaneHost"
+            changed = dict(record,host=dict(record["host"],executable=str(alternate)))
+            lifecycle.write_text(json.dumps(changed))
+            self.assertEqual(returned()[0],[])
+            self.assertEqual(returned()[1][0]["hostExecutable"],str(alternate))
+            alternate_evidence = root/"alternate-return"
+            alternate_evidence.mkdir()
+            _, _, measured, _ = retained_profile(profile,dict(hostPID=601,hostBirth=121),alternate,alternate_evidence)
+            self.assertEqual(measured,record["worker"])
+            with self.assertRaisesRegex(ValueError,"crashedHostWorkerLifecycleUnconfirmed"):
+                retained_profile(profile,dict(hostPID=601,hostBirth=121),Path(PUBLIC_HOST_EXECUTABLE),root)
+            lifecycle.write_text(json.dumps(record))
             for changes in (dict(worker=dict(record["worker"], executable=str(root / "NearpaneSpacesEngine"))),
                             dict(host=dict(record["host"], executable="/tmp/NearpaneHost")), dict(schema=1), dict(installedWorkerSHA256="f" * 64)):
                 lifecycle.write_text(json.dumps(dict(record, **changes)))

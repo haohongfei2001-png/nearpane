@@ -40,6 +40,14 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
+def candidate_app(path):
+    app = Path(path)
+    host = app / "Contents/MacOS/NearpaneHost"
+    require(app.is_absolute() and app.suffix.lower() == ".app" and app == app.resolve(strict=True)
+            and host == host.resolve(strict=True) and host.is_file(), "candidate app or Host path is redirected")
+    return app
+
+
 def write(path, obj):
     with path.open("x") as out:
         json.dump(obj, out, ensure_ascii=False, indent=2, allow_nan=False)
@@ -80,18 +88,19 @@ def stamp(child, executable):
     return birth
 
 
-def observed_release_host(observer, child, metadata, release):
-    birth = stamp(child, HOST)
+def observed_release_host(observer, child, metadata, release, app=APP):
+    host = app / "Contents/MacOS/NearpaneHost"
+    birth = stamp(child, host)
     read = json.loads(subprocess.check_output([observer, "inspect-release", str(child.pid)], timeout=8))
     target, signed = read["target"], read["securedMetadata"]
     require(read["ok"] is True and read["issued"] is False and target["liveSignatureValid"] is True
             and target["uid"] == os.getuid() and target["pid"] == child.pid
             and target["birthSeconds"] * 1_000_000 + target["birthMicros"] == birth
-            and target["executablePath"] == str(HOST) and target["bundlePath"] == str(APP)
+            and target["executablePath"] == str(host) and target["bundlePath"] == str(app)
             and signed["identifier"] == target["bundleID"] == release.HOST_ID and signed["team"] == release.TEAM
             and signed["version"] == release.VERSION and signed["build"] == str(release.BUILD)
             and signed["source"] == metadata["sourceRevision"] and target["liveCDHash"] == metadata["hostCDHash"]
-            and stamp(child, HOST) == birth, "Running Host differs from the frozen signed R4 candidate")
+            and stamp(child, host) == birth, "Running Host differs from the frozen signed R4 candidate")
     return dict(signed, pid=child.pid, birth=birth, executable=target["executablePath"], cdhash=target["liveCDHash"])
 
 
@@ -237,11 +246,12 @@ def await_file(path, child, deadline):
 
 
 class PhaseLauncher:
-    def __init__(self, session, env, pin, metadata, plan, tools, children, original, hid, release, observer, on_launch=None):
+    def __init__(self, session, env, pin, metadata, plan, tools, children, original, hid, release, observer, on_launch=None, *, app=APP):
         self.session, self.env, self.pin, self.metadata = session, env, pin, metadata
         self.plan, self.tools, self.children, self.original = plan, tools, children, original
         self.hid, self.release, self.history = hid, release, []
         self.observer, self.on_launch = observer, on_launch
+        self.app = app
 
     def adopt_returned_baseline(self, observed):
         # Called only after the normal Host's complete worker/WAL return and
@@ -258,6 +268,7 @@ class PhaseLauncher:
         self.original = observed
 
     def __call__(self, config, stdout, stderr):
+        app, host = self.app, self.app / "Contents/MacOS/NearpaneHost"
         phase = config["purpose"]
         require(len(self.history) < len(PHASES) and phase == PHASES[len(self.history)], "out-of-order phase")
         support = self.session/"profile/Nearpane"
@@ -270,21 +281,21 @@ class PhaseLauncher:
         write(path, config)
         config_sha = self.release.sha(path)
         request, pending, delivery = [folder/name for name in ("r4-cohort-request.json","r4-cohort-signature.pending","r4-cohort-signature.der")]
-        installed = self.release.info(APP)
+        installed = self.release.info(app)
         require((installed.get("CFBundleShortVersionString"), installed.get("CFBundleVersion"), installed.get("NearpaneSourceRevision"))
                 == (self.release.VERSION, str(self.release.BUILD), self.metadata["sourceRevision"])
-                and sign_identity(APP, self.release.HOST_ID, self.release) == self.metadata["hostCDHash"],
+                and sign_identity(app, self.release.HOST_ID, self.release) == self.metadata["hostCDHash"],
                 "Installed candidate changed before starting the original Host")
-        importlib.import_module("publish-candidate").require_stopped(APP)
+        importlib.import_module("publish-candidate").require_stopped(app)
         require(hardware() == self.hid, "physical input changed before Host startup")
-        child = subprocess.Popen([HOST, "--independent-stage-signed-cohort", path], env=dict(self.env,NP_SPACES_LAUNCH_TRACE="1"),
+        child = subprocess.Popen([host, "--independent-stage-signed-cohort", path], env=dict(self.env,NP_SPACES_LAUNCH_TRACE="1"),
                                  stdout=stdout, stderr=stderr, start_new_session=True)
         self.history.append({"phase":phase, "directory":str(folder), "pid":child.pid})
         try:
             deadline = time.monotonic() + 165
             raw = await_file(request, child, deadline)
             observer = self.session/"inspect-host"
-            identity = observed_release_host(observer, child, self.metadata, self.release)
+            identity = observed_release_host(observer, child, self.metadata, self.release, app=app)
             write(folder/"running-host.json", identity)
             self.history[-1]["runningHost"] = identity
             if self.on_launch is not None:
@@ -295,16 +306,16 @@ class PhaseLauncher:
                         "configurationSHA256":config_sha, "controllerSHA256":self.tools["Controller"]["sha256"],
                         "systemHelperSHA256":self.tools["SplitViewHelper"]["sha256"], "profile":str(support),
                         "profileDevice":support.stat().st_dev, "profileInode":support.stat().st_ino,
-                        "hostPID":child.pid,"hostBirth":stamp(child,HOST),"hostCDHash":self.metadata["hostCDHash"],
+                        "hostPID":child.pid,"hostBirth":stamp(child,host),"hostCDHash":self.metadata["hostCDHash"],
                         "workerSHA256":self.metadata["workerSHA256"],"sourceRevision":self.metadata["sourceRevision"],
                         "scope":{"display":self.plan["opening"]["display"],
                                  "nativeSpace":next(x["uuid"] for x in self.plan["cohort"]["pair"] if x["id"] == self.original["ordinaryHome"])},
                         "home":self.original["ordinaryHome"],"fixtures":original_fixtures}
             def check_live(label):
                 require(not delivery.exists() and raw_file(request,limit=65536,private=True) == raw and self.release.sha(path) == config_sha
-                        and hardware() == self.hid and stamp(child,HOST) == expected["hostBirth"], "Host request or console changed")
+                        and hardware() == self.hid and stamp(child,host) == expected["hostBirth"], "Host request or console changed")
                 require((support.stat().st_dev,support.stat().st_ino) == (expected["profileDevice"],expected["profileInode"])
-                        and self.release.arm64_cdhash(APP) == expected["hostCDHash"], "Host or original profile changed")
+                        and self.release.arm64_cdhash(app) == expected["hostCDHash"], "Host or original profile changed")
                 for tool in self.tools.values():
                     require(self.release.sha(tool["binary"]) == tool["sha256"], "fixture control binary changed")
                 for (_,owned), fixture in zip(self.children, original_fixtures, strict=True):
@@ -324,7 +335,7 @@ class PhaseLauncher:
             require(8 < len(signature) <= 72, "invalid DER size")
             verify_der(raw, signature, base64.b64decode(self.pin["publicKeyDER"],validate=True))
             check_live("before-delivery")
-            require(observed_release_host(observer, child, self.metadata, self.release) == identity,
+            require(observed_release_host(observer, child, self.metadata, self.release, app=app) == identity,
                     "Running signed Host changed before grant delivery")
             publish_der(delivery,signature)
             self.history[-1].update(requestSHA256=sha(raw), signatureSHA256=sha(signature), hostBirth=expected["hostBirth"])
@@ -367,8 +378,10 @@ def validate_scenario(config,plan,observer,initial_hid):
         twice(lambda:snapshot(observer,[neighbor]),lambda r:r["stageManagerPreference"] == 0 and empty_pair(r,plan["opening"],[neighbor]))
 
 
-def independent_review(phase_directory, candidate, kit, kit_manifest_sha256, operator, observer):
+def independent_review(phase_directory, candidate, kit, kit_manifest_sha256, operator, observer, *, app=APP):
     """Fresh public-key signer review. The caller must pin the kit digest independently of the request."""
+    app = candidate_app(app)
+    executable = app / "Contents/MacOS/NearpaneHost"
     folder = Path(phase_directory)
     session = folder.parent
     require(folder == folder.resolve(strict=True) and session.parent == Path("/private/tmp"), "noncanonical challenge")
@@ -385,10 +398,10 @@ def independent_review(phase_directory, candidate, kit, kit_manifest_sha256, ope
     candidate = Path(candidate).resolve(strict=True)
     subject = release.qualification_subject(candidate)
     package = json.loads((candidate/"package-verification.json").read_bytes())
-    require(APP == APP.resolve(strict=True) and release.inventory_digest(APP) == package["app"]["bundleTreeSHA256"]
-            and sign_identity(APP,release.HOST_ID,release) == subject["hostCDHash"] == package["app"]["hostCDHash"]
-            and release.sha(HOST) == package["app"]["executableSHA256"], "installed release differs")
-    pin = release.validate_pin(release.info(APP)[release.R4_PIN_KEY])
+    require(app == app.resolve(strict=True) and release.inventory_digest(app) == package["app"]["bundleTreeSHA256"]
+            and sign_identity(app,release.HOST_ID,release) == subject["hostCDHash"] == package["app"]["hostCDHash"]
+            and release.sha(executable) == package["app"]["executableSHA256"], "installed release differs")
+    pin = release.validate_pin(release.info(app)[release.R4_PIN_KEY])
     vetted = kit_subject(Path(kit),kit_manifest_sha256,package["sourceRevision"],release)
     worker = support/"Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine"
     require(worker == worker.resolve(strict=True) and release.sha(worker) == subject["workerSHA256"],"staged worker differs")
@@ -412,10 +425,10 @@ def independent_review(phase_directory, candidate, kit, kit_manifest_sha256, ope
     data = raw_file(request,limit=16384,private=True)
     grant = json.loads(data)
     host = grant["hostPID"]
-    born, supervisor = live_identity(host,HOST)
+    born, supervisor = live_identity(host,executable)
     require(supervisor > 1, "supervisor not observed")
     def live():
-        require(live_identity(host,HOST) == (born,supervisor), "challenge Host was replaced")
+        require(live_identity(host,executable) == (born,supervisor), "challenge Host was replaced")
         for role, fixture in zip(("A","B"),config["fixtures"],strict=True):
             directory = session/role
             name = "Fixture"+role
@@ -460,7 +473,7 @@ def phase_evidence_names(history):
     return files
 
 
-def lifecycle_packet(session, product, package, release, history):
+def lifecycle_packet(session, product, package, release, history, *, host_executable=None):
     """Index only this session's grants and original lifecycle evidence, excluding the private module/profile data."""
     name = "r4_same_profile_crash_recovery_and_lifecycle"
     crash = product["hostCrashReceipt"]
@@ -493,22 +506,24 @@ def lifecycle_packet(session, product, package, release, history):
             paths.add(str(folder/leaf))
     require([p["phase"] for p in history] == list(PHASES), "incomplete signed phase sequence")
     from r4_lifecycle_gate import verify_lifecycle
-    verify_lifecycle(facts,session,paths,package,release.verify_installed_worker)
+    def verify_worker(worker, package):
+        release.verify_installed_worker(worker,package,host_executable=host_executable)
+    verify_lifecycle(facts,session,paths,package,verify_worker)
     observation = "lifecycle-observation.json"
     write(session/observation,{"schema":1,"scenario":name,"sourceRevision":package["sourceRevision"],
           "executableSHA256":package["app"]["executableSHA256"],"spacesWorkerSHA256":package["app"]["spacesWorkerSHA256"],
           "physicalConsole":True,"cleanup":True,"observations":facts})
     paths.add(observation)
     check = {"observation":observation,"evidence":[{"path":p,"sha256":release.sha(session/p)} for p in sorted(paths)]}
-    release.verify_r4_proof(name,check,session,package)
+    release.verify_r4_proof(name,check,session,package,host_executable=host_executable)
     write(session/"lifecycle-evidence-index.json",check)
 
 
-def aborted_return(controller, request, session, env, profile):
+def aborted_return(controller, request, session, env, profile, *, app=APP):
     support = profile/"Nearpane"
     module = support/"Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule"
     # Read the process table even when the Host never wrote a ledger. A missing record does not establish exit.
-    importlib.import_module("publish-candidate").require_stopped(APP, module)
+    importlib.import_module("publish-candidate").require_stopped(app, module)
     authority = quiet_authority(profile)
     errors, workers = worker_returns(profile,list(support.glob("spaces-lifecycle-*.json")),required=False)
     write(session/"aborted-profile-authority.json",{"authority":authority,"workers":workers,"failures":errors})
@@ -527,6 +542,8 @@ def run(args):
     os.umask(0o077)
     require(os.getuid() != 0 and os.getuid() == os.geteuid() and os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4",
             "use the R4 preset as the console owner")
+    app = candidate_app(getattr(args,"app",APP))
+    host = app / "Contents/MacOS/NearpaneHost"
     native = args.scenario == "sidebarNativeOwnership"
     geometry = args.scenario in ("sidebarPairGeometry","sidebarOverlapGeometry")
     separate_observer = native or any(getattr(args,k,None) for k in ("sidebar_observer","sidebar_observer_sha256"))
@@ -554,13 +571,13 @@ def run(args):
     output = args.candidate.resolve(strict=True)
     subject = release.qualification_subject(output)
     package = json.loads((output/"package-verification.json").read_bytes())
-    require(APP == APP.resolve(strict=True) and release.inventory_digest(APP) == package["app"]["bundleTreeSHA256"]
-            and sign_identity(APP,release.HOST_ID,release) == subject["hostCDHash"] == package["app"]["hostCDHash"]
-            and release.sha(HOST) == package["app"]["executableSHA256"], "installed Host differs from the sealed candidate")
-    pin = release.validate_pin(release.info(APP)[release.R4_PIN_KEY])
+    require(app == app.resolve(strict=True) and release.inventory_digest(app) == package["app"]["bundleTreeSHA256"]
+            and sign_identity(app,release.HOST_ID,release) == subject["hostCDHash"] == package["app"]["hostCDHash"]
+            and release.sha(host) == package["app"]["executableSHA256"], "installed Host differs from the sealed candidate")
+    pin = release.validate_pin(release.info(app)[release.R4_PIN_KEY])
     tools = kit_subject(args.kit,args.kit_manifest_sha256,package["sourceRevision"],release,feedback=args.scenario=="mixedSelection")
     publisher = importlib.import_module("publish-candidate")
-    publisher.require_stopped(APP)
+    publisher.require_stopped(app)
     require(subprocess.check_output(["/usr/sbin/sysctl","-n","hw.model"],text=True).strip() == "Mac17,3"
             and subprocess.check_output(["/usr/bin/sw_vers","-buildVersion"],text=True).strip() == "26A428"
             and subprocess.check_output(["/usr/bin/csrutil","status"],text=True).strip() == "System Integrity Protection status: enabled.",
@@ -613,7 +630,7 @@ def run(args):
                     require(plan["subject"]["boot"] == sidebar_pin["boot"],"operator and sidebar observer boots differ")
                     name = "native-observer-identity.json" if native else "geometry-observer-identity.json"
                     write(folder/name,sidebar_pin)
-                sidebar_observer = Observer(child,folder,sidebar_binary if separate_observer else args.observer,subject["hostCDHash"],HOST,env,frame_stack)
+                sidebar_observer = Observer(child,folder,sidebar_binary if separate_observer else args.observer,subject["hostCDHash"],host,env,frame_stack)
                 return
             import feedback_capture
             feedback_capture.start(frame_stack,tools["FeedbackFrames"]["binary"],child.pid,folder)
@@ -653,7 +670,7 @@ def run(args):
                                            "windows":state["windows"],"cdhash":tool["cdhash"]})
             engine = baseline(session/"baseline",config,tools["Controller"]["binary"],env,home)
             launcher = PhaseLauncher(session,env,pin,dict(subject,sourceRevision=package["sourceRevision"]),plan,tools,
-                                     children,engine,hid,release,args.observer,capture if geometry or pressure or native or args.scenario == "mixedSelection" else None)
+                                     children,engine,hid,release,args.observer,capture if geometry or pressure or native or args.scenario == "mixedSelection" else None,app=app)
             fixture_closure_safe = False
             with (session/"host.log").open("x") as out,(session/"host.stderr.log").open("x") as err:
                 child, folder = launcher(config,out,err)
@@ -665,7 +682,7 @@ def run(args):
                     sidebar_observer.collect_native(session,config,engine,tools["Controller"]["binary"],env,plan,args.observer,hid,card_driver)
                 if gesture:
                     gesture_observation = signed_gesture_session.observe(session,folder,child,config,engine,plan,args.observer,
-                                                                         dict(env,NEARPANE_GESTURE_TRACKPAD="bluetooth"),args.operator)
+                                                                         dict(env,NEARPANE_GESTURE_TRACKPAD="bluetooth"),args.operator,app=app)
                 result = child.wait(timeout=240)
                 report["hostExit"] = result
             frame_stack.close()
@@ -674,26 +691,26 @@ def run(args):
                     "returned Host differs from authorized child")
             if pressure:
                 from signed_sidebar_pressure import finish
-                finish(session,folder,config,product,engine,HOST,tools["Controller"]["binary"],env,result,sidebar_observer)
+                finish(session,folder,config,product,engine,host,tools["Controller"]["binary"],env,result,sidebar_observer)
             elif geometry:
                 from signed_sidebar_geometry import finish
-                finish(session,folder,config,product,engine,HOST,tools["Controller"]["binary"],env,result,sidebar_observer)
+                finish(session,folder,config,product,engine,host,tools["Controller"]["binary"],env,result,sidebar_observer)
             elif gesture or native:
                 require(result == 0 and product.get("nonce") == nonce and product.get("productScenario") == "physicalGestures"
                         and product.get("purpose") == "product" and product.get("profile") == config["profile"]
                         and product.get("cleanup") is True,"signed gesture Host did not finish normally")
-                proof = completed_profile(config,product,HOST)
+                proof = completed_profile(config,product,host)
                 require(proof.get("matchingHostWorkers") and proof["matchingHostWorkers"] == proof["workers"]
-                        and confirm_home_and_workers(tools["Controller"]["binary"],readback_configuration(engine,{},HOST,"home"),
+                        and confirm_home_and_workers(tools["Controller"]["binary"],readback_configuration(engine,{},host,"home"),
                                                     proof,folder,"gesture-home-and-worker",env),"gesture Host worker or windows did not return")
                 product["originalProfileReturn"] = proof
             elif measurement:
                 from signed_selection import complete_arm
-                complete_arm(session,folder,config,product,engine,HOST,tools["Controller"]["binary"],env,result)
+                complete_arm(session,folder,config,product,engine,host,tools["Controller"]["binary"],env,result)
             else:
                 require(full_product_handoff(product,{"exit":result},config),"normal product handoff not confirmed")
                 crash_dir = session/"product-crash"
-                crash = run_host_crash(HOST,tools["Controller"]["binary"],config,engine,crash_dir,env,product,
+                crash = run_host_crash(host,tools["Controller"]["binary"],config,engine,crash_dir,env,product,
                                        [f for _,f in children],signed_launcher=launcher)
                 restart = crash.get("restartReceipt") or {}
                 product.update(hostCrashReceipt=crash,sameProfileRestart=crash.get("sameProfileRestart","NOT_RUN"),
@@ -730,13 +747,13 @@ def run(args):
             if engine and not fixture_closure_safe:
                 # Re-read the same three originals and any actual workers before releasing even the fixture processes.
                 try:
-                    publisher.require_stopped(APP)
-                    request = readback_configuration(engine,{},HOST,"home")
+                    publisher.require_stopped(app)
+                    request = readback_configuration(engine,{},host,"home")
                     if product and launcher and product.get("hostPID") == launcher.history[0]["pid"]:
-                        proof = completed_profile(config,product,HOST)
+                        proof = completed_profile(config,product,host)
                         fixture_closure_safe = confirm_home_and_workers(tools["Controller"]["binary"],request,proof,session,"final-abort",env)
                     if not fixture_closure_safe:
-                        fixture_closure_safe = aborted_return(tools["Controller"]["binary"],request,session,env,profile)
+                        fixture_closure_safe = aborted_return(tools["Controller"]["binary"],request,session,env,profile,app=app)
                 except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError,RuntimeError) as e:
                     report["returnError"] = str(e)
             report["phases"] = launcher.history if launcher else []
@@ -773,7 +790,7 @@ def run(args):
                         from signed_selection import archive_arm
                         archive_arm(session,folder,report,config,product,engine,plan,package,release)
                     else:
-                        lifecycle_packet(session,product,package,release,launcher.history)
+                        lifecycle_packet(session,product,package,release,launcher.history,host_executable=host)
                 except (OSError,ValueError,KeyError,TypeError,RuntimeError) as e:
                     report.update(status="UNKNOWN",reason="release evidence readback failed: " + str(e))
             write(session/"supervisor-result.json",report)
@@ -786,6 +803,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("candidate","kit","operator","observer"):
         parser.add_argument("--"+name,type=Path,required=True)
+    parser.add_argument("--app",type=Path,default=APP,help="Actual signed candidate app; defaults to /Applications/Nearpane.app")
     parser.add_argument("--sidebar-observer",type=Path,help="Audited external native sidebar observation binary")
     parser.add_argument("--sidebar-observer-sha256",help="Reviewed SHA-256 of the external native observation binary")
     parser.add_argument("--candidate-source",type=Path,help="Exact clean candidate source for external sidebar ownership, geometry or pressure observation")

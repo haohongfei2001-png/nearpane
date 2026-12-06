@@ -56,8 +56,13 @@ def verify_control_visibility(row, control):
 
 def verify_reads(rows, nonce, code):
     require(isinstance(rows,list) and 3 <= len(rows) <= 270, "two original reads and an ordinary completion required")
-    expected = {"hostExecutable":CANON,"hostCDHash":code}
     original = rows[0]
+    executable = original["hostExecutable"]
+    path = Path(executable)
+    require(path.is_absolute() and str(path) == executable and ".." not in path.parts and len(path.parts) >= 5
+            and path.parts[-3:] == ("Contents","MacOS","NearpaneHost") and path.parents[2].suffix.lower() == ".app",
+            "ordinary Host path is not an app executable")
+    expected = {"hostExecutable":executable,"hostCDHash":code}
     for key in ("hostPID","hostBirth","window"):
         value = original[key]
         require(type(value) is int and value > (1 if key=="hostPID" else 0), "invalid original Host or window")
@@ -91,7 +96,7 @@ def verify_reads(rows, nonce, code):
     for key in ("openingIdentity","closingIdentity"):
         witness=end[key]
         require(all(witness.get(k)==expected[k] for k in ("hostPID","hostBirth","hostCDHash","hostExecutable"))
-                and witness["signingIdentifier"]==HOST and witness["team"]=="ZB9D4T66QB" and witness["command"]==CANON,
+                and witness["signingIdentifier"]==HOST and witness["team"]=="ZB9D4T66QB" and witness["command"]==executable,
                 "kernel process, ordinary launch or live Developer ID changed")
     require(0 < end["openingIdentity"]["uptime"] <= rows[0]["start"] and rows[-2]["end"] <= end["closingIdentity"]["uptime"],
             "live ordinary process identity did not bracket the original management reads")
@@ -151,7 +156,7 @@ def replay(root,package):
 def run(args):
     from r4_sidebar_controls_evidence import sha
     sys.path.insert(0,str(HERE/"acceptance/independent-stage"))
-    from signed_cohort import APP, live_identity, write
+    from signed_cohort import APP, candidate_app, live_identity, write
     from signed_sidebar_native import frozen_release
 
     candidate=args.candidate.resolve(strict=True)
@@ -160,14 +165,14 @@ def run(args):
     package=json.loads((candidate/"package-verification.json").read_bytes())
     if args.replay:
         return replay(args.replay.resolve(strict=True),package)
+    app=candidate_app(getattr(args,"app",APP))
     output=args.output.absolute()
     output.mkdir(mode=0o700)
-    require(APP==APP.resolve(strict=True),"canonical ordinary application required")
     def installed():
-        release.bundle_signature(APP,HOST,distribution=True)
-        require(release.arm64_cdhash(APP)==subject["hostCDHash"]==package["app"]["hostCDHash"],
+        release.bundle_signature(app,HOST,distribution=True)
+        require(release.arm64_cdhash(app)==subject["hostCDHash"]==package["app"]["hostCDHash"],
                 "installed management Host differs from the candidate")
-        files=release.file_inventory(APP)
+        files=release.file_inventory(app)
         require(inventory_hash(files)==package["app"]["bundleTreeSHA256"],"different installed bundle tree")
         return files
     inventory=installed()
@@ -176,7 +181,7 @@ def run(args):
                 catalog="OfficialModules.json",info="Info.plist",closingSeal="closing-seal.json")
     write(output/packet["inventory"],inventory)
     for key,path in (("catalog","Contents/Resources/OfficialModules.json"),("info","Contents/Info.plist")):
-        raw=(APP/path).read_bytes()
+        raw=(app/path).read_bytes()
         require(inventory[path]=={"sha256":digest(raw),"byteCount":len(raw)}, "installed input changed after opening seal")
         with (output/packet[key]).open("xb") as f: f.write(raw)
     with tempfile.TemporaryDirectory() as t:
@@ -184,7 +189,7 @@ def run(args):
         subprocess.run(["xcrun","swiftc","-parse-as-library",HERE/"acceptance/independent-stage/r4-sidebar-controls.swift","-o",tool],check=True)
         print("请先打开当前普通 Nearpane 的模块管理页。若列表滚动，依次露出三个模块的下载或启用控件。",flush=True)
         with (output/packet["reads"]).open("xb") as out,(output/"observer.stderr").open("xb") as err:
-            subprocess.run([tool,"ordinary-management",nonce,subject["hostCDHash"]],stdout=out,stderr=err,timeout=110,check=True)
+            subprocess.run([tool,"ordinary-management",nonce,subject["hostCDHash"],app],stdout=out,stderr=err,timeout=110,check=True)
     rows=[json.loads(line) for line in (output/packet["reads"]).read_bytes().splitlines()]
     host=verify_reads(rows,nonce,subject["hostCDHash"])
     closing=installed()
@@ -206,6 +211,7 @@ if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     for key in ("candidate","candidate-source"):
         parser.add_argument("--"+key,type=Path,required=True)
+    parser.add_argument("--app",type=Path,default=Path(CANON).parents[2],help="Actual signed candidate app; defaults to /Applications/Nearpane.app")
     destination=parser.add_mutually_exclusive_group(required=True)
     destination.add_argument("--output",type=Path,help="New private observation directory")
     destination.add_argument("--replay",type=Path,help="Existing indexed observation; never opens the Host")

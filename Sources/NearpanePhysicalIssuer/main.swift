@@ -51,13 +51,20 @@ func writeNew(_ bytes: Data, to url: URL) throws {
     print("Public R4 pin \(key.pin.evidenceID.uuidString) · \(url.path)")
 }
 
-@MainActor func run(_ args: [String]) throws {
+@MainActor func run(_ arguments: [String]) throws {
+    var args = arguments
+    var app = IssuerReview.defaultApp
+    if args.count >= 2, args[args.count - 2] == "--app" {
+        guard args.first == "approve" || args.first == "issue" else { throw Refusal("--app is only for candidate review") }
+        app = try IssuerReview.candidateApp(args[args.count - 1])
+        args.removeLast(2)
+    }
     if args == ["help"] || args == ["--help"] {
-        print("init PIN_JSON\napprove PHASE_DIR CANDIDATE KIT KIT_MANIFEST_SHA256 OPERATOR_DIR OBSERVER OBSERVER_SHA256\nissue CANDIDATE ACCEPTANCE_JSON")
+        print("init PIN_JSON\napprove PHASE_DIR CANDIDATE KIT KIT_MANIFEST_SHA256 OPERATOR_DIR OBSERVER OBSERVER_SHA256 [--app APP]\nissue CANDIDATE ACCEPTANCE_JSON [--app APP]")
     } else if args.count == 2 && args[0] == "init" {
         try initialize(args[1])
     } else if args.count == 8 && args[0] == "approve" {
-        let challenge = try ReviewedCohort(arguments:Array(args.dropFirst()))
+        let challenge = try ReviewedCohort(arguments:Array(args.dropFirst()),installedApp:app)
         let key = try IssuerKey.open(create:false)
         let proof = try key.sign(challenge)
         try challenge.recheck()
@@ -65,7 +72,7 @@ func writeNew(_ bytes: Data, to url: URL) throws {
         print("Approved \(challenge.request.phase.rawValue) · \(challenge.request.challenge.uuidString)")
     } else if args.count == 3 && args[0] == "issue" {
         let paths = args.dropFirst().map { URL(fileURLWithPath:$0).standardizedFileURL }
-        let review = try ReviewedQualification(candidate:paths[0],acceptance:paths[1])
+        let review = try ReviewedQualification(candidate:paths[0],acceptance:paths[1],installedApp:app)
         let envelope = try IssuerKey.open(create:false).envelope(review)
         try review.recheck()
         try writeNew(envelope,to:review.output)

@@ -29,7 +29,10 @@ def installed_worker_binding(record, profile):
     environment = record["owner"]["environment"]
     pin = record["installedWorkerSHA256"]
     expected_path = profile.resolve(strict=True) / INSTALLED_WORKER
-    if (host["executable"] != PUBLIC_HOST_EXECUTABLE or worker["executable"] != str(expected_path)
+    host_path = Path(host["executable"])
+    if (not host_path.is_absolute() or str(host_path) != host["executable"] or ".." in host_path.parts
+            or len(host_path.parts) < 5 or host_path.parts[-3:] != ("Contents", "MacOS", "NearpaneHost")
+            or host_path.parents[2].suffix.lower() != ".app" or worker["executable"] != str(expected_path)
             or host["pid"] == worker["pid"] or uuid.UUID(record["bootID"]).int == 0
             or not re.fullmatch(r"[0-9a-f]{64}", pin)
             or not re.fullmatch(r"[0-9a-f]{40}", environment["engineRevision"])

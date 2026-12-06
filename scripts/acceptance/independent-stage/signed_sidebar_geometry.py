@@ -13,6 +13,7 @@ from r4_sidebar_evidence import bound_sample, group_layout, group_return, uuid, 
 class Observer:
     def __init__(self, child, folder, binary, cdhash, host, env, stack):
         self.folder, self.child = folder, child
+        self.host = Path(host)
         config = json.loads(raw_file(folder/"config.json", limit=262144, private=True))
         self.session = uuid(config["nonce"])
         self.scope = {"hostPID":child.pid, "hostExecutable":str(host), "hostCDHash":cdhash}

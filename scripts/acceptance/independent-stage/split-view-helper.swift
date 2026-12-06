@@ -99,7 +99,9 @@ private func fixtureIsCurrent(_ r: SplitRequest) -> Bool {
     let adjacent = URL(fileURLWithPath: helper).deletingLastPathComponent()
         .appendingPathComponent("FixtureA.app/Contents/MacOS/FixtureA").path
     var expectedCDHash: String?
-    if processPath(getppid()) == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost" {
+    guard let parent = processPath(getppid()) else { return false }
+    let parentBundle = Bundle(url:URL(fileURLWithPath:parent).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent())
+    if parentBundle?.bundleIdentifier == "com.holdsnow.nearpane.alpha" {
         var verified: NSDictionary?
         guard let phase = r.hostPhase, let birth = OverviewProcess.kernelBirth(getppid()),
               NPVerifiedR4HostDetails(getppid(), birth, phase, r.nonce.uuidString, &verified),

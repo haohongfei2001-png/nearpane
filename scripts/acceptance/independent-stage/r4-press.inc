@@ -59,10 +59,10 @@ static BOOL r4HostMatches(NSDictionary *host) {
 static BOOL r4HostSignature(NSDictionary *host, NSString *phase, NSString *nonce) {
     if(!r4HostMatches(host))return NO;
     NSString *exe=r4Canonical(host[@"executable"]);
-    if ([exe isEqual:@"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"])
-        return NPVerifiedR4Host([host[@"pid"] intValue], [host[@"birth"] unsignedLongLongValue], phase, nonce) && r4HostMatches(host);
     NSString *app=exe.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
     NSBundle *bundle=app?[NSBundle bundleWithPath:app]:nil;uint64_t marker=0;
+    if ([bundle.bundleIdentifier isEqual:@"com.holdsnow.nearpane.alpha"])
+        return NPVerifiedR4Host([host[@"pid"] intValue], [host[@"birth"] unsignedLongLongValue], phase, nonce) && r4HostMatches(host);
     if(![exe.lastPathComponent isEqual:@"NearpaneHost"] ||
        ![r4Canonical(bundle.executablePath) isEqual:exe] ||
        ![bundle.bundleIdentifier isEqual:@"com.holdsnow.nearpane.independent-stage-candidate"] ||
@@ -809,13 +809,15 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
             BOOL originalConfig=r4ReadFileIdentity(originalConfiguration.fileSystemRepresentation,&configIdentity);
             NSData *configBytes=nil;NSDictionary *config=r4ReadFile(configuration,&configBytes);
             NSString *output=r4Canonical(config[@"output"]),*requestReal=r4Canonical(requestPath),*configReal=r4Canonical(configuration);
+            NSString *hostApp=r4Canonical(host[@"executable"]).stringByDeletingLastPathComponent.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+            BOOL signedHost=hostApp && [[NSBundle bundleWithPath:hostApp].bundleIdentifier isEqual:@"com.holdsnow.nearpane.alpha"];
             struct stat folder={0};
             if(!output || stat(output.fileSystemRepresentation,&folder)!=0 || !S_ISDIR(folder.st_mode) || folder.st_uid!=getuid() ||
                !r4Integer(config[@"schema"],&schema) || schema!=1 || ![config[@"nonce"] isEqual:nonce] ||
                !originalConfig || !r4FileIdentityMatches(configuration.fileSystemRepresentation,originalConfiguration.fileSystemRepresentation,
                                                         configIdentity.device,configIdentity.inode) ||
                ![configReal.stringByDeletingLastPathComponent isEqual:output] ||
-               ([r4Canonical(host[@"executable"]) isEqual:@"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"] &&
+               (signedHost &&
                 ![configReal isEqual:[output stringByAppendingPathComponent:@"config.json"]]) ||
                ![requestReal.stringByDeletingLastPathComponent isEqual:output] ||
                ![r4Canonical(resultPath.stringByDeletingLastPathComponent) isEqual:output] ||

@@ -185,11 +185,14 @@ import Foundation
     /// The caller constructs the expected enrollment from the original receiver and independent physical reads.
     package static func verify(bytes: Data, signature: Data, expected r: Request, authority: StageR4ReleaseAuthority) -> StageR4CohortAdmission? {
         guard signedRequest(bytes, signature: signature, expected: r, authority: authority), PublicReleasePreset.isR4,
+              let app = OrdinaryProcessImage.canonicalPath(Bundle.main.bundleURL),
+              URL(fileURLWithPath:app).pathExtension.lowercased() == "app", let declared = Bundle.main.executableURL,
+              OrdinaryProcessImage.canonicalPath(declared) == app + "/Contents/MacOS/NearpaneHost",
               Bundle.main.bundleIdentifier == "com.holdsnow.nearpane.alpha", let metadata = Bundle.main.infoDictionary,
               let own = StageR4ReleaseAuthority(metadata: metadata), own.publicKeyDER == authority.publicKeyDER,
               own.evidence == r.evidenceID, own.revision == r.sourceRevision, own.workerSHA256 == r.workerSHA256,
               getuid() != 0, geteuid() == getuid(), r.hostPID == getpid(), currentBootID() == r.bootID,
-              let host = image(pid:r.hostPID,birth:r.hostBirth,path:"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",cdhash:r.hostCDHash),
+              let host = image(pid:r.hostPID,birth:r.hostBirth,path:app + "/Contents/MacOS/NearpaneHost",cdhash:r.hostCDHash),
               !consumedChallenges.contains(r.challenge), privateDirectory(r.root) != nil, privateDirectory(r.phaseDirectory) != nil,
               privateDirectory(r.root.appendingPathComponent("profile")) != nil,
               let profile = privateDirectory(URL(fileURLWithPath:r.profile)),

@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import CryptoKit
 import Darwin
+import Security
 import NearpaneCore
 import WindowGeometryCore
 import CReadOnlySpaces
@@ -593,12 +594,21 @@ struct Reader {
                   DesktopReadRequest.validBoundWindows(bound) else { throw DesktopActionError.unsupported }
         }
         if let targets = request.sidebarAuditWindows {
-            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+            let own = try OrdinaryProcessImage.read(getpid())
+            let parent = try OrdinaryProcessImage.read(getppid())
+            let app = own.executable.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             guard overview, (1...2).contains(targets.count), Set(targets).count == targets.count,
-                  proc_pidpath(getppid(), &path, UInt32(path.count)) > 0,
-                  URL(fileURLWithPath: String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
-                    .resolvingSymlinksInPath().path == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+                  app.pathExtension.lowercased() == "app",
+                  own.executable == app.appendingPathComponent("Contents/Helpers/NearpaneDesktopReader"),
+                  parent.executable == app.appendingPathComponent("Contents/MacOS/NearpaneHost"),
+                  Bundle(url:app)?.executableURL?.resolvingSymlinksInPath() == parent.executable
             else { throw DesktopActionError.unsupported }
+            var code: SecCode?, rule: SecRequirement?
+            let requirement = #"anchor apple generic and identifier "com.holdsnow.nearpane.alpha" and certificate leaf[subject.OU] = "ZB9D4T66QB" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"#
+            guard SecRequirementCreateWithString(requirement as CFString,[],&rule) == errSecSuccess,
+                  SecCodeCopyGuestWithAttributes(nil,[kSecGuestAttributePid as String:parent.pid] as CFDictionary,[],&code) == errSecSuccess,
+                  let code, let rule, SecCodeCheckValidity(code,SecCSFlags(rawValue:kSecCSStrictValidate),rule) == errSecSuccess,
+                  try OrdinaryProcessImage.read(getppid()) == parent else { throw DesktopActionError.unsupported }
         }
     }
 

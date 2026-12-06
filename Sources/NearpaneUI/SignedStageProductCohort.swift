@@ -25,9 +25,12 @@ import Security
     }
 
     static func canonicalCandidate() -> Bool {
-        guard PublicReleasePreset.isR4, Bundle.main.bundleURL.path == "/Applications/Nearpane.app",
+        guard let app = OrdinaryProcessImage.canonicalPath(Bundle.main.bundleURL),
+              let declared = Bundle.main.executableURL,
+              PublicReleasePreset.isR4, URL(fileURLWithPath:app).pathExtension.lowercased() == "app",
+              OrdinaryProcessImage.canonicalPath(declared) == app + "/Contents/MacOS/NearpaneHost",
               let image = try? OrdinaryProcessImage.read(getpid()),
-              image.executable.path == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+              OrdinaryProcessImage.canonicalPath(image.executable) == app + "/Contents/MacOS/NearpaneHost",
               let bundle = Bundle.main.bundleIdentifier else { return false }
         guard let rule = developerID(bundle) else { return false }
         var code: SecCode?
