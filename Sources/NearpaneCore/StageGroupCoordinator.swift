@@ -1405,11 +1405,16 @@ public enum StageSwitchError: LocalizedError, Equatable {
         var verifiedLayouts = alreadyVisible || automaticLayout != nil ? targetLayouts : [:]
         var selectionCommitted = false
         var minimizationTransitionAttempted = false
+        // Preparation above has enrolled this owner and bound every visible
+        // original, including on its first selection. Continue from that actual
+        // ownership, not whether this scope was owned before preparation.
+        let preparedScope = owner?.backend == .spaces && ledger.owner == owner &&
+            (ledger.activeScopes ?? []).contains(scope)
         // Only this group's explicit first automatic layout may extend the
         // owned transaction. A returning manual layout keeps its observed path.
-        let continuingFirstLayout = ownsScope && target.needsAutomaticLayout == true &&
+        let continuingFirstLayout = preparedScope && target.needsAutomaticLayout == true &&
             automaticLayout?.isEmpty == false && !manuallyArranged
-        var continuation = ownsScope && (automaticLayout == nil || continuingFirstLayout) && !selectingVisibleMember
+        var continuation = preparedScope && (automaticLayout == nil || continuingFirstLayout) && !selectingVisibleMember
             ? (session as? StageEngineSession)?.beginSelectionContinuation(first) : nil
         var continuationNeedsSettlement = false
         defer { if let continuation { (session as? StageEngineSession)?.endSelectionContinuation(continuation) } }
