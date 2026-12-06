@@ -2,7 +2,10 @@
 """Observe ordinary signed build 107 restoring only two owned standard windows.
 
 The Host is never re-signed, injected, or launched with an acceptance argument.
-Only a new CFFIXED_USER_HOME is supplied to Launch Services. Real Dock overviews,
+Only a new CFFIXED_USER_HOME is supplied. The default uses Launch Services;
+--engineering-candidate retains the original Host as a Python child, so the OS
+can apply the cloud runner's existing authorization to that process chain.
+This is not a Finder first-launch authorization qualification. Real Dock overviews,
 AX/WindowServer geometry, the production recovery journal and a normal kernel exit
 are required. A fixture command never restores a window's geometry.
 
@@ -83,6 +86,14 @@ def cleanup_navigation(nodes):
     raise Blocked("Observed settings navigation unavailable")
 
 
+def host_permission_readback(nodes):
+    statuses = [node.get("value") for node in nodes
+                if node.get("identifier") == "settings-public-boundary-status"]
+    denied = (len(statuses) == 1 and isinstance(statuses[0], str) and statuses[0].startswith(
+        ("窗口避让需要辅助功能授权。", "等待辅助功能授权，以恢复尚未还原的窗口。")))
+    return {"state": "notGranted" if denied else "unknown", "visibleBoundaryStatus": statuses}
+
+
 def write_json(path, value):
     temporary = path.with_name(path.name + ".new")
     temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
@@ -151,6 +162,7 @@ class Runner:
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith("NEARPANE_") and key != "CFFIXED_USER_HOME"}
         self.host = None
+        self.host_process = None
         self.host_launch_requested = False
         self.target = None
         self.target_identity = None
@@ -166,6 +178,14 @@ class Runner:
                         "scope": "Ordinary signed Host; real owned-window boundary and normal-exit increment only",
                         "sourceApp": str(self.app), "isolatedHome": str(self.home), "checks": [],
                         "hostAcceptanceArguments": [], "hostReSigned": False,
+                        "launchScope": ("engineering-original-host-via-python-child" if args.engineering_candidate
+                                        else "original-host-via-launch-services"),
+                        "launchSourceProcess": {"pid": os.getpid(), "parentPID": os.getppid(),
+                                                "executable": str(Path(sys.executable).resolve()),
+                                                "method": "Popen" if args.engineering_candidate else "NSWorkspace.openApplication"},
+                        "hostEnvironmentOverrides": ["CFFIXED_USER_HOME"],
+                        "hostAccessibility": {"state": "unknown", "source": "not-yet-observed-in-host",
+                                              "helperPermissionIsHostPermission": False},
                         "manualAXGeometryRestoration": False, "journalEdited": False,
                         "normalQuitRequests": [],
                         "temporarilyHideOtherApps": args.temporarily_hide_other_apps,
@@ -352,10 +372,38 @@ class Runner:
         observed_frames(baseline, self.original)
         require(not self.scene()["foreignVisibleOrdinaryWindows"], "External ordinary window appeared before Host launch", Blocked)
         self.host_launch_requested = True
-        launch = self.native("launch-host", app=str(self.app), home=str(self.home), build=self.args.build)
-        self.host = self.session("inspect", launch["target"]["pid"])["target"]
+        if self.args.engineering_candidate:
+            # Keep the actual original candidate in the runner's process chain.
+            # The Host still performs its own AXIsProcessTrusted checks. Neither
+            # this launcher nor a helper's permission can override that result.
+            with (self.output / "host.log").open("wb") as log:
+                self.host_process = subprocess.Popen([str(self.binary)],
+                    env=dict(self.env, CFFIXED_USER_HOME=str(self.home)), stdout=log, stderr=subprocess.STDOUT)
+            self.receipt["launchSourceProcess"]["childPID"] = self.host_process.pid
+            self.save()
+            deadline = time.monotonic() + 15
+            last = "The child has not registered as an application"
+            while self.host_process.poll() is None and time.monotonic() < deadline:
+                try:
+                    candidate = self.session("inspect", self.host_process.pid)["target"]
+                except Blocked as error:
+                    last = str(error)
+                    time.sleep(.25)
+                    continue
+                require(candidate["pid"] == self.host_process.pid
+                        and original_host_matches(candidate, self.app, self.initial_hashes),
+                        "The launched child is not the original signed candidate", Blocked)
+                self.host = candidate
+                break
+            require(self.host is not None, "Engineering Host did not become observable: " + last, Blocked)
+            parent = self.command(["/bin/ps", "-p", self.host["pid"], "-o", "ppid="]).stdout.strip()
+            require(parent == str(os.getpid()), "The engineering Host no longer belongs to its launch process", Blocked)
+            self.receipt["launchSourceProcess"]["observedHostParentPID"] = int(parent)
+        else:
+            launch = self.native("launch-host", app=str(self.app), home=str(self.home), build=self.args.build)
+            self.host = self.session("inspect", launch["target"]["pid"])["target"]
         require(original_host_matches(self.host, self.app, self.initial_hashes),
-                "Launch Services chose a different application", Blocked)
+                "The launched Host is not the original signed candidate", Blocked)
         root = self.home / PROFILE
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
@@ -376,11 +424,32 @@ class Runner:
             time.sleep(.25)
         raise Blocked("Ordinary Host did not acquire the isolated profile writer lock")
 
+    def observe_host_permission(self):
+        # This is the actual Host's normal UI, derived from its own system
+        # permission check. An inaccessible UI is unknown, never permission
+        # denial; absence of an authorize button alone is not proof of a grant.
+        result = {"state": "unknown", "source": "host-settings-accessibility-tree",
+                  "hostPID": self.host["pid"], "helperPermissionIsHostPermission": False}
+        try:
+            _, _, nodes = self.host_tree(label="host-permission-tree")
+            result.update(host_permission_readback(nodes))
+        except (Blocked, ValueError, KeyError) as error:
+            result["observationIssue"] = str(error)
+        self.receipt["hostAccessibility"] = result
+        self.save()
+        return result["state"]
+
     def await_avoidance(self):
         deadline = time.monotonic() + 25
         last = ""
+        next_permission_observation = 0
         while time.monotonic() < deadline:
             require(not self.scene()["foreignVisibleOrdinaryWindows"], "External ordinary window entered the active avoidance scope", Blocked)
+            if time.monotonic() >= next_permission_observation:
+                state = self.observe_host_permission()
+                require(state != "notGranted",
+                        "The original Host reports Accessibility permission is not granted; no boundary scenario ran", Blocked)
+                next_permission_observation = time.monotonic() + 3
             try:
                 journal = self.journal()
                 records = journal_records(journal, self.target_identity, set(self.original))
@@ -393,6 +462,8 @@ class Runner:
                 observed_frames(self.observe(), applied)
                 self.applied = applied
                 self.managed_journal = journal
+                self.receipt["hostAccessibility"].update(state="granted",
+                    source="production-host-journal-and-confirmed-AX-CG-window-adjustment")
                 self.passed("actual-window-avoidance-and-original-journal-agree")
                 return
             except ScopeChanged:
@@ -476,6 +547,9 @@ class Runner:
                     and not event.flags & select.KQ_EV_ERROR and event.fflags & flags == flags
                     and event.data == 0, "Host did not produce a verified normal zero-status exit")
         self.host_exited = True
+        if self.host_process is not None:
+            require(self.host_process.wait(timeout=5) == 0, "Owned Host child did not exit normally")
+            self.receipt["cleanup"]["ownedHostChildReaped"] = True
 
     def minimized_quit(self):
         self.target_action("minimize-first")
@@ -513,14 +587,14 @@ class Runner:
                 time.sleep(.2)
         raise RuntimeError("Real restored geometry is incorrect after Host exit: " + last)
 
-    def host_tree(self):
+    def host_tree(self, label="cleanup-host-tree"):
         base = [self.kit / "ui", self.host["pid"], self.host["bundleID"], self.host["bundlePath"]]
         listing = json.loads(self.command([*base, "windows"]).stdout)
         for window in listing["windows"]:
             if window.get("onScreen") and window.get("layer") == 0:
                 tree = json.loads(self.command([*base, "tree", window["number"]]).stdout)
                 if tree.get("ok") and not tree.get("truncated"):
-                    self.record("cleanup-host-tree", tree)
+                    self.record(label, tree)
                     return base, window["number"], tree["nodes"]
         raise Blocked("The sole Host settings window is not observable for safe cleanup")
 
@@ -588,9 +662,22 @@ class Runner:
                         "The cleanup Host is not the original signed candidate", Blocked)
                 # Cleanup is separately labelled and can never rescue a failed
                 # qualification. It changes only this new isolated profile's UI.
-                self.disable_for_cleanup()
+                journal = self.generation / "Nearpane/PublicBoundary/recovery.json" if self.generation else None
+                if self.receipt["hostAccessibility"]["state"] == "notGranted" and journal is not None and not journal.exists():
+                    # An OS-denied Host never begins avoidance and may never
+                    # create a journal. Confirm the owned windows are untouched,
+                    # then use ordinary Quit; a missing journal is not a reason
+                    # to leave this known child running or to alter permissions.
+                    require(not journal.is_symlink(), "Unexpected recovery journal alias", Blocked)
+                    observed_frames(self.observe(), self.original)
+                    result["noAvoidanceBeforeHostPermission"] = True
+                else:
+                    self.disable_for_cleanup()
                 self.normal_quit("cleanup-normal-quit")
                 host_gone = True
+                if result.get("noAvoidanceBeforeHostPermission"):
+                    observed_frames(self.observe(), self.original)
+                    result["permissionBlockedWindowsRemainUnchanged"] = True
             safe_to_unhide = not self.host_launch_requested or host_gone or result.get("avoidanceDisabledThroughSettings") is True
             require(safe_to_unhide, "Active avoidance is not proven stopped; external windows remain protected", Blocked)
             if self.target and self.target.poll() is None and (not self.host_launch_requested or host_gone):
@@ -735,6 +822,11 @@ def self_test():
             == "settings-nav-general", "settings-page navigation must enter observed General")
     require(cleanup_navigation([{"identifier": "settings-public-boundary-enabled"}]) is None,
             "existing General page needs no navigation")
+    denied_status = {"identifier": "settings-public-boundary-status", "value": "窗口避让需要辅助功能授权。音乐与截图仍可使用；可暂不开启避让。"}
+    require(host_permission_readback([denied_status])["state"] == "notGranted", "actual Host permission denial")
+    for nodes in ([], [dict(denied_status, value="正在等待窗口")], [denied_status, denied_status],
+                  [{"identifier": "settings-public-boundary-authorize"}]):
+        require(host_permission_readback(nodes)["state"] == "unknown", "missing or ambiguous Host permission is unknown")
     for nodes in ([{"identifier": "main-nav-modules"}],
                   [{"identifier": "main-nav-settings"}, {"identifier": "main-nav-settings"}]):
         try:
@@ -765,7 +857,7 @@ def self_test():
             rejected += 1
     require(rejected == 6, "actual geometry rejection")
     print(json.dumps({"status": "PASS", "scope": "Offline runner predicates only; no native product qualification",
-                      "negativeControls": rejected, "pathIdentityCases": 6, "navigationCases": 5}))
+                      "negativeControls": rejected, "pathIdentityCases": 6, "navigationCases": 5, "hostPermissionCases": 5}))
     return 0
 
 
@@ -777,7 +869,7 @@ def main():
     parser.add_argument("--version", default="0.0.2")
     parser.add_argument("--expected-source")
     parser.add_argument("--engineering-candidate", action="store_true",
-                        help="Validate an original ad-hoc cloud candidate against --expected-source; not release qualification")
+                        help="Run the original cloud candidate as a retained Python child, bound to --expected-source; not release or Finder first-launch qualification")
     parser.add_argument("--fixture-identity", default="-", help="Signs only the new independent target; never the Host")
     parser.add_argument("--temporarily-hide-other-apps", action="store_true")
     parser.add_argument("--self-test", action="store_true")
@@ -786,7 +878,8 @@ def main():
     if args.self_test:
         return self_test()
     if args.plan:
-        print(json.dumps({"host": "Original Developer ID build107; normal Launch Services; no acceptance arguments",
+        print(json.dumps({"host": ("Original source-bound candidate; retained Python child; no acceptance arguments" if args.engineering_candidate
+                                  else "Original Developer ID candidate; normal Launch Services; no acceptance arguments"),
                           "isolation": "New private CFFIXED_USER_HOME; live writer.lock ownership",
                           "desktop": "Refuse other ordinary windows, or explicitly hide and restore exact app generations",
                           "sequence": ["two owned ordinary windows", "actual avoidance and original journal", "real App Expose",

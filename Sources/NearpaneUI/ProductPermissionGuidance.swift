@@ -55,7 +55,6 @@ public struct ProductPermissionGuidance: View {
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
             .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.08), lineWidth: 1) }
             .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
-            .accessibilityIdentifier("product-permission-guidance")
         }
     }
 }

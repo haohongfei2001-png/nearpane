@@ -92,7 +92,10 @@ def main():
                 or source_info.get("NearpaneStageEngineSourceState") != "clean"
                 or source_info.get("NearpaneReleasePreset") is not None):
             raise RuntimeError("An exact clean-source raw debug candidate is required; do not bypass public module installation")
-        subprocess.run(["codesign", "--verify", "--deep", "--strict", str(source)], check=True, capture_output=True)
+        # build-app.sh emits signed executable/helper images, then finishes the
+        # development bundle's metadata and resources. Like experience-v24.py,
+        # seal and verify the isolated fixture below; the raw input is not yet a
+        # sealed distributable app. Its exact clean source identity remains bound.
         nonce = str(uuid.uuid4())
         stage = Path(tempfile.mkdtemp(prefix="nearpane-browser-fullscreen-", dir="/private/tmp"))
         app = stage / "Nearpane.app"
