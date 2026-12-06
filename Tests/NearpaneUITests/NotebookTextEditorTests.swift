@@ -75,27 +75,39 @@ import Testing
                 exactEdits += 1
                 return notebook.acceptContinuousEdit(change, text: text)
             }).makeCoordinator()
-        let editor = Editor(frame: NSRect(x: 0, y: 0, width: 280, height: 180))
+        // Exercise the real window's undo lifecycle, as production editing does,
+        // instead of the standalone typography fixture's custom undo getter.
+        let editor = NotebookTextEditor.TextView(frame: NSRect(x: 0, y: 0, width: 280, height: 180))
         editor.isRichText = false
         editor.allowsUndo = true
         editor.string = notebook.continuousText
         editor.delegate = coordinator
-        editor.history.groupsByEvent = false
-        editor.history.beginUndoGrouping()
+        let window = NSWindow(contentRect: editor.frame, styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = editor
+        window.makeKeyAndOrderFront(nil)
+        try #require(window.makeFirstResponder(editor))
+        let history = try #require(editor.undoManager)
+        history.groupsByEvent = false
+        history.beginUndoGrouping()
         editor.insertText("继续", replacementRange: NSRange(location: 4, length: 0))
-        editor.history.endUndoGrouping()
+        history.endUndoGrouping()
         #expect(exactEdits == 1)
         #expect(notebook.continuousText == "原文🧪继续")
-        editor.history.undo()
+        history.undo()
         #expect(editor.string == "原文🧪" && notebook.continuousText == editor.string)
-        editor.history.beginUndoGrouping()
+        history.beginUndoGrouping()
         editor.setMarkedText("拼音", selectedRange: NSRange(location: 2, length: 0),
                              replacementRange: NSRange(location: 4, length: 0))
         try #require(editor.hasMarkedText())
-        #expect(notebook.continuousText == editor.string)
+        // Input methods own this provisional range until commit; AppKit need
+        // not send a textDidChange notification for every composition update.
+        #expect(editor.string == "原文🧪拼音")
         editor.insertText("中文", replacementRange: editor.markedRange())
-        editor.history.endUndoGrouping()
+        history.endUndoGrouping()
         #expect(!editor.hasMarkedText())
+        #expect(editor.string == "原文🧪中文")
         #expect(notebook.continuousText == editor.string)
         #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: root).continuousText == editor.string)

@@ -31,6 +31,15 @@ import NearpaneUI
 
         func state() -> QuickNotesVerificationState { modules.quickNotesVerificationState }
 
+        func waitForAutomaticSaving() async throws {
+            // Observe the ordinary background writer; do not call a graceful
+            // flush or create a snapshot before the separate SIGKILL process.
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while state().hasUnsavedChanges && state().readable && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+
         func check(_ name: String, _ passed: Bool, _ detail: String,
                    evidence: String = "continuous-notebook-state") throws {
             checks.append(["check": name, "passed": passed, "detail": detail, "evidenceKind": evidence])
@@ -141,8 +150,9 @@ import NearpaneUI
                 modules.quickNotesSearch("原生输入").contains(firstID) &&
                 !modules.quickNotesSearch("原生待办").contains(taskID),
                 "The notebook repository searches prose; tasks have their own repository search.")
+            try await waitForAutomaticSaving()
             try check("journal-durable", !state().hasUnsavedChanges && state().readable,
-                "Text input is durably appended to the write-ahead journal before the editor reports success.")
+                "Ordinary background writes have made the accepted text durable without blocking native input.")
             try persistExpected()
             let screenshotCaptured = (try? await UnifiedWorkbenchAcceptance.capture(main,
                 name: "continuous-notebook-main", to: output)) != nil
@@ -193,14 +203,24 @@ import NearpaneUI
             let tailTyped = try await UnifiedWorkbenchAcceptance.replaceText(tailText, identifier: "notebook-editor-" + tailID.uuidString, in: main, diagnostics: output)
             try check("crash-write-tail", tailTyped && state().records.first(where: { $0.id == tailID })?.body == tailText,
                 "The final native edit is synchronised before the crash marker is written.", evidence: "AppKit-NSTextView-input")
+            try await waitForAutomaticSaving()
             let journal = notebookDirectory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
             let journalBytes = try Data(contentsOf: journal)
             let journalObjects = journalBytes.split(separator: 0x0A).compactMap {
                 (try? JSONSerialization.jsonObject(with: Data($0))) as? [String: Any]
             }
-            try check("crash-journal-witness", journalObjects.contains {
-                ($0["blockID"] as? String).flatMap(UUID.init(uuidString:)) == tailID && $0["body"] as? String == tailText
-            }, "The last native edit exists in the physical write-ahead journal before SIGKILL.")
+            try check("crash-journal-witness", journalObjects.contains { entry in
+                let previous = firstText as NSString
+                guard entry["schemaVersion"] as? Int == 2,
+                      (entry["blockID"] as? String).flatMap(UUID.init(uuidString:)) == tailID,
+                      entry["previousLength"] as? Int == previous.length,
+                      let location = entry["location"] as? Int, let length = entry["length"] as? Int,
+                      let replacement = entry["replacement"] as? String,
+                      location >= 0, length >= 0, location <= previous.length,
+                      length <= previous.length - location else { return false }
+                return previous.replacingCharacters(in: NSRange(location: location, length: length),
+                                                     with: replacement) == tailText
+            }, "The physical v2 journal delta reconstructs the exact last native edit before SIGKILL.")
             try check("crash-write-durable", !state().hasUnsavedChanges && state().readable,
                 "No graceful shutdown or application flush is required for the journal to be durable.")
             try persistExpected()

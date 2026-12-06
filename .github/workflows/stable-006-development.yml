@@ -41,10 +41,22 @@ jobs:
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
             public000-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Verify affected host and module behavior
+        env:
+          NEARPANE_VISUAL_V2_SAMPLE_DIR: build/stable-006/native-test-images
         run: |
           mkdir -p build/stable-006
           set -o pipefail
           bash scripts/test.sh --no-parallel --filter 'NearpaneHostTests|NearpaneTrayTests|Notebook|QuickNotes|Fullscreen|PublicBoundary|DisplayPresentation|IntegratedHostTests|ModuleLifecycle|OfficialModulesTests|ProductPermission|ManagedWindowBoundary|LayoutTests|PanelSizingTests' 2>&1 | tee build/stable-006/tests.log
+      - name: Preserve test failures before the independent application build
+        if: ${{ failure() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-stable-006-test-failure-${{ github.sha }}
+          path: |
+            build/stable-006/tests.log
+            build/stable-006/native-test-images
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Build an isolated development candidate
         if: ${{ !cancelled() }}
         run: |
@@ -101,6 +113,7 @@ jobs:
             build/stable-006/fullscreen-native
             build/stable-006/boundary-native
             build/stable-006/fullscreen-browser
+            build/stable-006/native-test-images
             build/quick-notes-evidence
           retention-days: 14
           if-no-files-found: warn

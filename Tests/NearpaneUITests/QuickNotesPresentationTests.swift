@@ -107,6 +107,7 @@ import Testing
         #expect(textView.string == merged && notebook.continuousText == merged)
         #expect(notebook.notebookRecords.map(\.id) == originalOrder)
         #expect(notebook.record(task)?.isCompleted == true)
+        #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: root).continuousText == merged)
         #expect(window.isVisible)
     }
