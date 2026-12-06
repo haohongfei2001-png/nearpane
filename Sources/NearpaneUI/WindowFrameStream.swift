@@ -296,6 +296,17 @@ import os
     }
 
     init?(window: SCWindow, target: DesktopWindowTarget, audit: PreviewPipelineAudit? = nil) async {
+        let began = ProcessInfo.processInfo.systemUptime
+        var constructed = false
+        IndependentStageTrace.record("preview-stream-construction-began", [
+            "pid": target.key.pid, "window": target.key.number,
+            "dispatching": NativeSidebarNavigation.shared.isDispatching])
+        defer {
+            IndependentStageTrace.record("preview-stream-construction-ended", [
+                "pid": target.key.pid, "window": target.key.number, "constructed": constructed,
+                "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000,
+                "dispatching": NativeSidebarNavigation.shared.isDispatching])
+        }
         // NSScreen belongs to AppKit. Resolve only its refresh rate here; all cold
         // framework construction happens away from the input/UI actor.
         let request = Preparation(window: window, target: target, rate: Self.rate(on: target.display),
@@ -305,16 +316,38 @@ import os
         updates = ready.updates
         output = ready.output
         nativeStream = ready.stream
+        constructed = true
         let startReadback = StartReadback()
         lifetime = Lifetime(start: { [stream = ready.stream] in
-            do { try await stream.startCapture() }
+            let began = ProcessInfo.processInfo.systemUptime
+            var started = false
+            IndependentStageTrace.record("preview-stream-start-began", [
+                "pid": target.key.pid, "window": target.key.number,
+                "dispatching": NativeSidebarNavigation.shared.isDispatching])
+            defer {
+                IndependentStageTrace.record("preview-stream-start-ended", [
+                    "pid": target.key.pid, "window": target.key.number, "started": started,
+                    "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000,
+                    "dispatching": NativeSidebarNavigation.shared.isDispatching])
+            }
+            do { try await stream.startCapture(); started = true }
             catch {
                 startReadback.error = error as NSError
                 throw error
             }
         },
             stop: { [stream = ready.stream, output = ready.output] attempted in
+                let began = ProcessInfo.processInfo.systemUptime
                 var stopped = !attempted
+                IndependentStageTrace.record("preview-stream-stop-began", [
+                    "pid": target.key.pid, "window": target.key.number, "startAttempted": attempted,
+                    "dispatching": NativeSidebarNavigation.shared.isDispatching])
+                defer {
+                    IndependentStageTrace.record("preview-stream-stop-ended", [
+                        "pid": target.key.pid, "window": target.key.number, "stopped": stopped,
+                        "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000,
+                        "dispatching": NativeSidebarNavigation.shared.isDispatching])
+                }
                 if attempted {
                     do { try await stream.stopCapture(); stopped = true }
                     catch {
@@ -333,6 +366,7 @@ import os
                                     "originalOutputDetached": true, "inactiveReads": 2, "emptyQueueDrains": 2]
                             }
                             #endif
+                            stopped = true
                             return true
                         }
                         #endif

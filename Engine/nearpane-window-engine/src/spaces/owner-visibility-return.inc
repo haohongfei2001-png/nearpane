@@ -97,14 +97,19 @@ static BOOL ownerHiddenValue(AXError read,CFTypeRef raw,BOOL expected) {
     return read==kAXErrorSuccess&&raw&&CFGetTypeID(raw)==CFBooleanGetTypeID()&&
         CFBooleanGetValue((CFBooleanRef)raw)==expected;
 }
-static BOOL ownerAXHiddenMatches(AXUIElementRef app,pid_t pid,BOOL expected) {
+static int ownerAXHiddenState(AXUIElementRef app,pid_t pid,AXError *readError) {
     pid_t owner=0;
-    if(!app||AXUIElementGetPid(app,&owner)!=kAXErrorSuccess||owner!=pid)return NO;
+    if(readError)*readError=kAXErrorIllegalArgument;
+    if(!app||AXUIElementGetPid(app,&owner)!=kAXErrorSuccess||owner!=pid)return -1;
     CFTypeRef raw=NULL;
     AXError read=AXUIElementCopyAttributeValue(app,kAXHiddenAttribute,&raw);
-    BOOL matches=ownerHiddenValue(read,raw,expected);
+    if(readError)*readError=read;
+    int state=ownerHiddenValue(read,raw,YES)?1:(ownerHiddenValue(read,raw,NO)?0:-1);
     if(raw)CFRelease(raw);
-    return matches;
+    return state;
+}
+static BOOL ownerAXHiddenMatches(AXUIElementRef app,pid_t pid,BOOL expected) {
+    return ownerAXHiddenState(app,pid,NULL)==(expected?1:0);
 }
 // New input may settle only a release of this worker's already observed
 // hide. It may never establish the natural receiver or resume the old ticket.
@@ -127,7 +132,41 @@ static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL 
     if(hidden&&(preparing||!token->mayHaveDispatched||!token->hideAttempted||token->externalReturnObserved||token->otherReceiverObserved))return 0;
     AXUIElementRef app=(__bridge AXUIElementRef)token->applicationAX,original=(__bridge AXUIElementRef)token->originalAX;
     CFTypeRef raw=NULL;
-    if(!original||!ownerAXHiddenMatches(app,r->pid,hidden))return 0;
+    if(!original)return 0;
+    AXError hiddenRead=kAXErrorSuccess;
+    int axHidden=ownerAXHiddenState(app,r->pid,&hiddenRead);
+    if(axHidden!=(hidden?1:0)){
+        // AppKit and AX acknowledge our one hide/unhide independently. This
+        // incomplete read grants no write or receiver; the live transaction may
+        // only reread it within its existing deadline, using the same originals.
+        if((axHidden<0&&hiddenRead!=kAXErrorCannotComplete)||preparing||releasing||
+           !token->durable||!token->mayHaveDispatched||!token->hideAttempted||
+           token->externalReturnObserved||token->otherReceiverObserved)return 0;
+        uint32_t counts[5];np_stage_input_counts(counts);
+        if(memcmp(counts,expectedHID,sizeof(counts))||
+           np_stage_check_bound_minimized((__bridge void *)original,r->window,r->pid,r->birth,0)!=1||
+           np_stage_is_minimized((__bridge void *)original)!=1||!ownerReturnAtHome(token))return 0;
+        NSArray *receiver=token->returnFocus;
+        pid_t front=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+        if(receiver){
+            if(receiver.count!=4)return 0;
+            if(front!=[receiver[0] intValue]){
+                uint64_t generation=birth(front);
+                if(generation&&originalOwnerProcess(front,generation)==1&&
+                   NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==front)token->otherReceiverObserved=YES;
+                return 0;
+            }
+            if(originalOwnerProcess(front,[receiver[1] unsignedLongLongValue])!=1)return 0;
+        }
+        np_stage_input_counts(counts);
+        if(memcmp(counts,expectedHID,sizeof(counts))||originalOwnerProcess(r->pid,r->birth)!=1||
+           (receiver&&NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=front))return 0;
+        if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+            "{\"event\":\"spacesOwnerVisibilityPending\",\"ticket\":%llu,\"appKitHidden\":%s,\"axHidden\":%d,\"axError\":%d,\"afterUnhide\":%s,\"uptime\":%.9f}\n",
+            (unsigned long long)token->ticket,hidden?"true":"false",axHidden,hiddenRead,
+            token->unhideAttempted?"true":"false",NSProcessInfo.processInfo.systemUptime);
+        return 8;
+    }
     if(!ownerScopeMatches(token->scope,app,original,hidden,NO)||
        np_stage_check_bound_minimized((__bridge void *)token->originalAX,r->window,r->pid,r->birth,0)!=1||
        np_stage_is_minimized((__bridge void *)token->originalAX)!=1||!ownerReturnAtHome(token))return 0;

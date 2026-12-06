@@ -147,7 +147,7 @@ import NearpaneCore
             workRect?.desktopTiling.confirmDispatch = { [weak self] in await self?.confirmWindowDispatch() == true }
         }
         navigation.setDispatchAvailable(windowIntentEligible)
-        workRect?.setOrdinaryHold("systemWindowDispatch", active: !windowDispatchEligible)
+        workRect?.setOrdinaryHold("systemWindowDispatch", active: !windowIntentEligible)
         host.glassPreviewChanged = { [weak self] id in
             self?.primary.refreshGlass(on: id)
             self?.secondary[id]?.refreshGlass(on: id)
@@ -474,10 +474,12 @@ import NearpaneCore
             case .ordinary: break
             }
         }
-        if previous != eligible {
-            workRect?.setOrdinaryHold("systemWindowDispatch", active: !eligible)
-        }
         let intentEligible = windowIntentEligible
+        // This hold is also read by the live engine's ordinary and return
+        // witnesses. A missing background sample must not suspend an operation
+        // that already confirmed the Dock. New choices still confirmDispatch;
+        // positive system boundaries revoke both the intent and this context.
+        workRect?.setOrdinaryHold("systemWindowDispatch", active: !intentEligible)
         if navigation.dispatchAvailable != intentEligible {
             navigation.setDispatchAvailable(intentEligible)
             if !intentEligible {

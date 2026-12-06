@@ -35,7 +35,8 @@ import Testing
         panels.setMissionControl(.ordinary)
         #expect(lane.dispatchAvailable && panels.stageDisposition == .ordinary)
         panels.setMissionControl(.unknown)
-        #expect(!lane.dispatchAvailable && panels.stageDisposition == .system)
+        #expect(lane.dispatchAvailable && panels.stageDisposition == .awaitingObservation)
+        #expect(!panels.windowDispatchEligible)
     }
 
     @Test func realSystemTakeoverOverridesWallpaperEvenWhenDispatchWasAlreadyDisabled() {
@@ -72,5 +73,46 @@ import Testing
         #expect(host.wallpaperPaused) // Ending the monitor alone is not physical readback.
         host.systemTakesOver()
         #expect(!host.wallpaperPaused)
+    }
+
+    @Test func missingDockSampleKeepsTheActiveWorkAreaUntilAPositiveSystemBoundary() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Nearpane"),
+                                      testSession: root, candidate: true)
+        let host = HostSession(store: MemoryConfigurationStore()), lane = NativeSidebarNavigation()
+        let manager = try #require(modules.workRect)
+        manager.connect(to: host)
+        let window = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: window, domains: modules,
+                                   navigation: lane, present: { _ in })
+        defer { panels.stop(); window.close() }
+        let screen = ScreenGeometry(id: "active-work-area", frame: .init(width: 1600, height: 1000),
+                                    visibleFrame: .init(width: 1600, height: 970))
+        func layout() -> SurfaceRect? {
+            manager.stageLayoutArea(on: screen.id, currentWorkArea: .init(y: 30, width: 1600, height: 970),
+                                    screens: [screen])
+        }
+        let area = try #require(layout())
+        panels.setMissionControl(.unknown)
+        #expect(!panels.windowDispatchEligible && lane.dispatchAvailable)
+        #expect(layout() == area)
+
+        // Both states lack new-write eligibility. The positive takeover must
+        // still install the hold; it cannot depend on that Boolean changing.
+        panels.setMissionControl(.exposed)
+        #expect(!lane.dispatchAvailable && layout() == nil)
+        panels.setMissionControl(.unknown)
+        #expect(!lane.dispatchAvailable && layout() == nil)
+        panels.setMissionControl(.ordinary)
+        #expect(lane.dispatchAvailable && layout() == area)
+
+        panels.nativeDesktopChanged()
+        panels.setMissionControl(.unknown)
+        #expect(!lane.dispatchAvailable && layout() == nil)
+        panels.setMissionControl(.ordinary)
+        #expect(layout() == area)
+        panels.setSuspended(true)
+        #expect(!lane.dispatchAvailable && layout() == nil)
     }
 }

@@ -307,6 +307,15 @@ struct DesktopWindowTarget: Equatable {
     /// every caller performs its complete native admission again afterward.
     static func awaitDispatchTurn(navigation: NativeSidebarNavigation = .shared,
                                   current: () -> Bool) async -> Bool {
+        let waitingSince = navigation.isDispatching ? ProcessInfo.processInfo.systemUptime : nil
+        if waitingSince != nil { IndependentStageTrace.record("preview-dispatch-yield-began") }
+        defer {
+            if let waitingSince {
+                IndependentStageTrace.record("preview-dispatch-yield-ended", [
+                    "durationMS": (ProcessInfo.processInfo.systemUptime - waitingSince) * 1_000,
+                    "dispatching": navigation.isDispatching, "cancelled": Task.isCancelled])
+            }
+        }
         while navigation.isDispatching {
             guard !Task.isCancelled, current() else { return false }
             do { try await Task.sleep(for: .milliseconds(20)) } catch { return false }
@@ -633,6 +642,12 @@ struct DesktopWindowTarget: Equatable {
         guard permitted, permitsWindow(target.key) else { return rejected(.notPermitted) }
         guard self[mounted: target.key, on: target.display] else { return rejected(.notVisible) }
         guard let still = stills.peek(.current(target.key)) else { return rejected(.noFrame) }
+        if NativeSidebarNavigation.shared.isDispatching {
+            guard WindowContentPreview.sessionAvailable(), WindowPermissionProbe.screen.allowed() else { return nil }
+            let appearance = lifetime(target.key)
+            return Self.shownCardPixels(target, still: still, appearance: appearance,
+                shown: previouslyShownPixels(for: target, appearance: appearance))
+        }
         guard let live = streams[target.key], !live.cancelled, live.sequence > 0 else { return rejected(.streamInactive) }
         guard live.publishedEpoch == live.stream.epoch else { return rejected(.streamEpochChanged) }
         guard still.matches(target, lifetime: lifetime(target.key), now: now, confirmedAt: live.confirmedAt) else { return rejected(.stillMismatch) }
@@ -653,7 +668,12 @@ struct DesktopWindowTarget: Equatable {
         guard stills.peek(.current(key)) != nil else { return nil }
         guard permitted, permitsWindow(key),
               WindowContentPreview.sessionAvailable(), WindowPermissionProbe.screen.allowed() else { return nil }
-        return Self.lastCardPixels(target, in: stills, appearance: pictureAppearance(key), now: now, allows: { still in
+        let navigating = NativeSidebarNavigation.shared.isDispatching
+        guard !navigating || self[mounted: key, on: target.display] else { return nil }
+        let appearance = pictureAppearance(key)
+        return Self.lastCardPixels(target, in: stills, appearance: appearance, now: now,
+            navigating: navigating, shown: navigating ? previouslyShownPixels(for: target, appearance: appearance) : nil,
+            allows: { still in
             let owner = DesktopPreviewOwner.read(key, find: NSRunningApplication.init(processIdentifier:))
             let checked = DesktopPreviewOwner.resolve(owner, key: key, bound: still.signedOwner)
             let access = target.lastFrameAccess()
@@ -666,11 +686,31 @@ struct DesktopWindowTarget: Equatable {
         })
     }
 
+    /// Keep only a bitmap that this exact card already displayed. The existing
+    /// weak references carry no new pixels or permission and never rebind a new
+    /// appearance while the window action owns the main actor.
+    private func previouslyShownPixels(for target: DesktopWindowTarget, appearance: UUID?) -> CGImage? {
+        guard let appearance else { return nil }
+        if let live = streams[target.key], live.incarnation == appearance,
+           live.target.sameCard(as: target), let shown = live.lastShown { return shown }
+        if let suspended = suspendedFrames[target.key], suspended.shown,
+           suspended.incarnation == appearance, suspended.target.sameCard(as: target) { return suspended.image }
+        return nil
+    }
+
+    static func shownCardPixels(_ target: DesktopWindowTarget, still: Still, appearance: UUID?, shown: CGImage?) -> CGImage? {
+        guard let appearance, still.lifetime == appearance, still.use != .mapOnly,
+              still.target.sameCard(as: target), shown === still.capture.image else { return nil }
+        return still.capture.image
+    }
+
     static func lastCardPixels(_ target: DesktopWindowTarget, in cache: PreviewPixelCache<StillSlot, Still>,
-                               appearance: UUID?, now: TimeInterval, allows: (Still) -> Bool,
+                               appearance: UUID?, now: TimeInterval, navigating: Bool = false, shown: CGImage? = nil,
+                               allows: (Still) -> Bool,
                                originalMatches: (Still, UUID) -> Bool) -> CGImage? {
         let slot = StillSlot.current(target.key)
         guard let still = cache.peek(slot) else { return nil }
+        if navigating { return shownCardPixels(target, still: still, appearance: appearance, shown: shown) }
         let last = still.canDisplayLastFrame(target, appearance: appearance) { newAppearance in
             originalMatches(still, newAppearance)
         }

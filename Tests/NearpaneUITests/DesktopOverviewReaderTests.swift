@@ -117,17 +117,21 @@ struct DesktopOverviewReaderTests {
         await reader.close()
     }
 
-    @Test @MainActor func cancellationDoesNotBlockTheMainActorAndReapsItsExactChild() async throws {
+    @Test(.timeLimit(.minutes(1))) @MainActor func cancellationDoesNotBlockTheMainActorAndReapsItsExactChild() async throws {
         let fixture = try await Fixture(); defer { fixture.clean() }
         let reader = fixture.reader(), session = UUID(), spawned = Observation<pid_t>()
         let completed = Observation<ContinuousClock.Instant>()
-        let payload = request("hang")
+        // The native peer acknowledges this request, then waits for an explicit
+        // release that this test never sends. Cancellation alone must end it;
+        // unrelated MainActor tests cannot turn this into the timeout scenario.
+        let payload = request("slow")
         let job = Task.detached {
             defer { completed.record(ContinuousClock.now) }
-            return try await reader.exchange(payload, session: session, didSpawn: { spawned.record($0) })
+            return try await reader.exchange(payload, session: session, timeout: .greatestFiniteMagnitude,
+                                             didSpawn: { spawned.record($0) })
         }
         defer { job.cancel() }
-        let marker = fixture.directory.appendingPathComponent("hang-ready")
+        let marker = fixture.directory.appendingPathComponent("slow-ready")
         let deadline = ContinuousClock.now + .seconds(2)
         while !FileManager.default.fileExists(atPath: marker.path), ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))

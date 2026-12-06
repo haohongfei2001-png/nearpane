@@ -198,7 +198,7 @@ enum SiblingFocus { Receiver, MinimizedOriginal }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
-enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3, OriginalStillFront = 4, HideNotSent = 5, ExternallyReturned = 6, RetainedFinderFrontmostGap = 7 }
+enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3, OriginalStillFront = 4, HideNotSent = 5, ExternallyReturned = 6, RetainedFinderFrontmostGap = 7, VisibilityPending = 8 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum OwnerReturnRead { Transaction, Release }
 impl OwnerReturnObservation {
@@ -206,6 +206,7 @@ impl OwnerReturnObservation {
         match value {
             1 => Ok(Self::Visible), 2 => Ok(Self::Exited), 3 => Ok(Self::Hidden), 4 => Ok(Self::OriginalStillFront),
             5 => Ok(Self::HideNotSent), 6 => Ok(Self::ExternallyReturned), 7 => Ok(Self::RetainedFinderFrontmostGap),
+            8 => Ok(Self::VisibilityPending),
             _ => Err(unknown(Why::RestoreFirst)),
         }
     }
@@ -1640,15 +1641,18 @@ impl<P: Platform> State<P> {
         self.seal_original_owner_return(r, ticket, a)?;
         let debt = self.owner_return.as_mut().ok_or(unknown(Why::RestoreFirst))?;
         self.sys.hide_original_owner(&debt.token, a)?;
-        // Wait only while both physical readers positively describe the
-        // pre-write state. A missing owner, new input or failed AX read stops.
+        // Only the same dispatched operation may wait for AppKit and AX to
+        // agree. Identity, input and receiver changes still stop this ticket.
         let deadline = self.sys.now() + Duration::from_millis(450);
         loop {
             self.sys.wait(Duration::from_millis(25));
             a.active()?;
-            match self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Transaction)? {
+            if self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
+            let observation = self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Transaction)?;
+            if self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
+            match observation {
                 OwnerReturnObservation::Hidden => break,
-                OwnerReturnObservation::OriginalStillFront if self.sys.now() < deadline => continue,
+                OwnerReturnObservation::OriginalStillFront | OwnerReturnObservation::VisibilityPending => continue,
                 _ => return Err(unknown(Why::MinimizedFocus)),
             }
         }
@@ -1659,12 +1663,12 @@ impl<P: Platform> State<P> {
         loop {
             self.sys.wait(Duration::from_millis(25));
             a.active()?;
-            if rereading_finder && self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
+            if self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
             let observation = self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Transaction)?;
-            if rereading_finder && self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
+            if self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
             match observation {
                 OwnerReturnObservation::Visible => break,
-                OwnerReturnObservation::Hidden if !rereading_finder && self.sys.now() < deadline => continue,
+                OwnerReturnObservation::Hidden | OwnerReturnObservation::VisibilityPending if !rereading_finder => continue,
                 OwnerReturnObservation::RetainedFinderFrontmostGap if !rereading_finder && self.sys.now() < deadline => {
                     // All original identities survived a missing AXFrontmost. A single
                     // fresh, complete observation must return before the same deadline.
