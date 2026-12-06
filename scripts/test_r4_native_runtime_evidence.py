@@ -17,6 +17,33 @@ def raw(path):
 
 
 class NativeReleaseGateTests(unittest.TestCase):
+    def test_home_return_binds_managed_navigation_without_rewriting_raw_inventory(self):
+        topology = [{"display":"display", "spaces":[{"id":7,"kind":0,"current":1,"uuid":"home"}]}]
+        enrolled = [dict(pid=pid,birth=pid+100,number=number,frame=[0,31,400,300],executable=f"/fixture/{pid}")
+                    for pid,number in ((20,53),(20,55),(30,56))]
+        rows = [dict(pid=r["pid"],birth=r["birth"],number=r["number"],verified=True,identityMatches=True,
+                     geometryPreserved=True,expectedFrame=r["frame"],observedFrame=r["frame"],spaceContainsWindow=True,
+                     windowSpaceCount=1,onScreen=1,windowSpace=7,expectedSpace=7) for r in enrolled]
+        sample = dict(verified=True,hostUnchanged=True,originalInventoryRestored=False,observedSpaceInventory=[7,99],
+                      originalManagedTopologyRestored=True,managedBefore=topology,managedAfter=topology,windows=rows)
+        engine = dict(originalSpaceInventory=[7],originalManagedDesktopTopology=topology,ordinaryHome=7,enrolledWindows=enrolled)
+        request = dict(nonce="original",windows=enrolled,originalSpaceInventory=[7],originalManagedDesktopTopology=topology)
+        receipt = dict(nonce="original",mode="home",windowWrites=0,cleanup=True,status="INDEPENDENT_READBACK_PASS",
+                       observations=[dict(copy.deepcopy(sample),uptime=t) for t in (1,2)])
+        run = SimpleNamespace(engine=engine,nonce="original",originals={gate.identity(r) for r in enrolled},
+                              read=lambda name: request if name.endswith("-config.json") else receipt)
+        gate.Runtime.check_home(run,"return")
+        self.assertFalse(receipt["observations"][0]["originalInventoryRestored"])
+        for row,key,value in ((request,"originalManagedDesktopTopology",[]),
+                              (receipt["observations"][0],"managedAfter",[]),
+                              (receipt["observations"][0],"originalInventoryRestored",True)):
+            previous = row[key]
+            with self.subTest(key=key):
+                row[key] = value
+                with self.assertRaises(ValueError):
+                    gate.Runtime.check_home(run,"return")
+                row[key] = previous
+
     def test_actual_failed_last_window_does_not_become_a_successful_ticket(self):
         archive = ARCHIVE / "last-visible-yellow-46520392636/raw-evidence.zip"
         with zipfile.ZipFile(archive) as stored, TemporaryDirectory() as temp:

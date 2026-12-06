@@ -38,7 +38,16 @@ def gone(read, error, observed, original):
             or (read > 0 and type(observed) is int and observed > 0 and observed != original)))
 
 
-def check_readback(raw, nonce, worker, mode, *, departed=None):
+def check_managed_return(sample, expected=None):
+    before, after = sample.get("managedBefore"), sample.get("managedAfter")
+    require(sample.get("originalManagedTopologyRestored") is True
+            and isinstance(before, list) and before and before == after
+            and (expected is None or before == expected),
+            "original managed desktop navigation failed to return")
+    return before
+
+
+def check_readback(raw, nonce, worker, mode, *, departed=None, managed_topology=None):
     require(raw.get("schema") == 1 and raw.get("nonce") == nonce and raw.get("mode") == mode
             and raw.get("status") == "INDEPENDENT_READBACK_PASS" and raw.get("windowWrites") == 0
             and raw.get("cleanup") is (mode == "home"), "independent Controller did not finish")
@@ -51,13 +60,15 @@ def check_readback(raw, nonce, worker, mode, *, departed=None):
                 and stamp(witness) == stamp(worker) and isinstance(inventory, list) and inventory
                 and all(type(v) is int and v > 0 for v in inventory) and len(set(inventory)) == len(inventory),
                 "original worker or complete Space inventory unavailable")
+        topology = None
         if mode == "held":
             require(witness.get("originalIdentityLive") is True and witness["observedBirth"] == worker["birth"],
                     "original worker was not alive at crash checkpoint")
         else:
-            require(sample.get("originalInventoryRestored") is True and witness.get("originalIdentityGone") is True
+            topology = check_managed_return(sample, managed_topology)
+            require(type(sample.get("originalInventoryRestored")) is bool and witness.get("originalIdentityGone") is True
                     and gone(witness["readBytes"], witness["readErrno"], witness["observedBirth"], worker["birth"]),
-                    "worker generation or Space inventory failed to return")
+                    "original worker generation failed to return")
         windows = {}
         for row in sample["windows"]:
             key = (*stamp(row), row["number"])
@@ -82,9 +93,14 @@ def check_readback(raw, nonce, worker, mode, *, departed=None):
         require(len(windows) == 3 and len({k[2] for k in windows}) == 3 and len({k[:2] for k in windows}) == 2
                 and (departed is None or departed in windows)
                 and (mode != "held" or sum(w[2] for w in windows.values()) == 1), "incomplete original fixture roster")
-        observations.append((inventory, windows))
-    require(observations[0] == observations[1], "readback pair disagrees")
-    return observations[0]
+        observations.append((inventory, windows, topology))
+    # Unmanaged system Spaces may change independently of this returned worker.
+    # Keep the complete raw inventories, but compare the user navigation and
+    # original windows. The worker archive separately proves every owned slot
+    # was destroyed before its terminal owned=0 / engineDestroyed record.
+    require(observations[0][1:] == observations[1][1:]
+            and (mode != "held" or observations[0][0] == observations[1][0]), "readback pair disagrees")
+    return observations[-1][:2]
 
 
 def check_events(life):
@@ -174,7 +190,7 @@ def verify_worker_archive(worker, paths, root, package, verify_installed_worker,
     return raw
 
 
-def phase_window_baselines(full, crash, inventory, windows):
+def phase_window_baselines(full, crash, managed_topology, windows):
     """Frames and unmanaged system Spaces belong to a phase, not the original window identity."""
     initial, returned = crash.get("initialBaseline"), crash.get("normalReturnBaseline")
     if initial is None and returned is None:
@@ -223,9 +239,9 @@ def phase_window_baselines(full, crash, inventory, windows):
         return spaces, home, topology, expected, identities
 
     _, first_home, first_topology, first, first_ids = baseline(initial)
-    current_spaces, current_home, current_topology, current, current_ids = baseline(returned)
+    _, current_home, current_topology, current, current_ids = baseline(returned)
     require(first_home == current_home and first_topology == current_topology and first_ids == current_ids
-            and current_spaces == inventory and current == windows, "original phase identity, home or managed topology changed")
+            and current_topology == managed_topology and current == windows, "original phase identity, home or managed topology changed")
     layout = full.get("shutdownLayoutBaseline", {})
     if full.get("automaticLayoutReadbackRequired") is True:
         require(full.get("fixtureLayout") == "automatic" and layout.get("confirmed") is True
@@ -359,7 +375,8 @@ def verify_lifecycle(facts, root, paths, package, verify_worker):
     require(terminal["confirmed"] is True and terminal["errors"] == [] and len(terminal["workers"]) == 1, "crash terminal unavailable")
     original = terminal["workers"][0]
     inventory, windows = check_readback(after, nonce, original, "home")
-    initial_windows = phase_window_baselines(full, crash, inventory, windows)
+    managed_topology = after["observations"][0]["managedBefore"]
+    initial_windows = phase_window_baselines(full, crash, managed_topology, windows)
     check_native_transitions(full, initial_windows)
     original_lifecycle = verify_worker_archive(original, paths, root, package, verify_worker, nonce=nonce, phase="hostCrash", windows=windows)
     ledger = json.loads(archived_path(root, paths, "ledger-before-crash.json", retained["ledgerSHA256"]).read_bytes())
@@ -368,11 +385,11 @@ def verify_lifecycle(facts, root, paths, package, verify_worker):
     boot = uuid.UUID(original["bootID"])
     require(boot.int > 0 and stamp(original, "hostPID", "hostBirth") == crash_host and original["sha256"] == retained["workerLifecycleSHA256"],
             "different worker returned after crash")
-    held_inventory, held = check_readback(crash["heldPhysicalReadback"], nonce, original, "held")
+    _, held = check_readback(crash["heldPhysicalReadback"], nonce, original, "held")
     held_times = crash["heldPhysicalReadback"]["observations"]
     require(held_times[-1]["uptime"] < after["observations"][0]["uptime"] < life["events"][-1]["uptime"],
             "crash samples out of order")
-    require(set(held) == set(windows) and set(inventory) < set(held_inventory) and len({v[1] for v in windows.values()}) == 1
+    require(set(held) == set(windows) and len({v[1] for v in windows.values()}) == 1
             and all(held[k][0] == w[0] and (held[k][1] == w[1] if held[k][2] else held[k][1] not in inventory)
                     for k,w in windows.items()), "held checkpoint is not the original three windows")
     parked = {}
@@ -409,6 +426,6 @@ def verify_lifecycle(facts, root, paths, package, verify_worker):
                     "worker not bound to returned profile")
             require((read["observations"][0]["uptime"] > life["events"][-1]["uptime"] if exited
                      else read["observations"][-1]["uptime"] < held_times[0]["uptime"]), "phase readback out of order")
-            spaces, returned = check_readback(read, nonce, worker, "home", departed=exited)
-            require(spaces == inventory and returned == {k: None if k == exited else v for k,v in windows.items()},
-                    "original windows or Space inventory changed at return")
+            _, returned = check_readback(read, nonce, worker, "home", departed=exited, managed_topology=managed_topology)
+            require(returned == {k: None if k == exited else v for k,v in windows.items()},
+                    "original windows changed at return")

@@ -21,8 +21,11 @@ def atomic(path, value):
 def readback_configuration(engine, checkpoint, executable, mode, worker=None):
     enrolled = engine.get("enrolledWindows", [])
     inventory = engine.get("originalSpaceInventory", [])
+    topology = engine.get("originalManagedDesktopTopology")
     if len(enrolled) != 3 or not inventory or not engine.get("ordinaryHome"):
         raise ValueError("originalForeignBaselineMissing")
+    if mode == "home" and (not isinstance(topology, list) or not topology):
+        raise ValueError("originalManagedDesktopTopologyMissing")
     rows = checkpoint.get("observations", [{}])[-1].get("windows", [])
     by_number = {row["number"]: row for row in rows}
     if mode == "held" and (len(by_number) != 3 or set(by_number) != {row["number"] for row in enrolled}):
@@ -36,6 +39,7 @@ def readback_configuration(engine, checkpoint, executable, mode, worker=None):
         windows.append(target)
     return {"schema": 1, "nonce": engine["nonce"], "mode": mode, "seconds": 20 if mode == "home" else 3,
             "originalSpaceInventory": inventory, "windows": windows,
+            **({"originalManagedDesktopTopology": topology} if topology is not None else {}),
             **({"host": {"pid": checkpoint["hostPID"], "birth": checkpoint["hostBirth"],
                          "executable": str(executable)}} if mode == "held" else {}),
             **({"worker": worker} if worker is not None else {})}
@@ -157,6 +161,12 @@ def independent_readback(controller, config, directory, name, env):
     if (process.returncode != 0 or result.get("nonce") != config["nonce"] or result.get("mode") != config["mode"]
             or result.get("windowWrites") != 0 or len(result.get("observations", [])) != 2):
         result["status"] = "UNKNOWN"
+    if config["mode"] == "home":
+        topology = config.get("originalManagedDesktopTopology")
+        if not topology or any(row.get("originalManagedTopologyRestored") is not True
+                or row.get("managedBefore") != topology or row.get("managedAfter") != topology
+                for row in result.get("observations", [])):
+            result["status"], result["cleanup"] = "UNKNOWN", False
     return result
 
 
@@ -201,7 +211,7 @@ def completed_profile(config, product, executable):
 
 
 def confirm_home_and_workers(controller, request, proof, directory, name, env):
-    """Read the complete original Space inventory and each participating Host worker's exit."""
+    """Read original managed desktops and windows, plus each exact Host worker's exit."""
     if not proof["confirmed"]:
         return False
     if "authorityAfterReturn" in proof:

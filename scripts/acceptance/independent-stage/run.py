@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 
 import feedback_capture
 from build import build, ROOT
-from evaluate import split_inventory_records, split_inventory_status, host_split_observed, lifecycle_baseline_verified, original_windows_returned, LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
+from evaluate import split_inventory_records, split_inventory_status, split_navigation_status, host_split_observed, lifecycle_baseline_verified, original_windows_returned, LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import completed_profile, confirm_home_and_workers, full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
 from mixed_measurement import measurement_home_layout, summarize_mixed
 from natural_sibling import ticket_proof, worker_focus_proof
@@ -1272,19 +1272,20 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     if current_home is not None:
                         home_config = current_home
                     home_config["diagnoseInventoryDelta"] = True
-                    home = independent_readback(apps["Controller"]["executable"], home_config,
-                                                product_dir, "mixed-original-home", product_env)
+                    workers = completed_profile(product_config, product, executable)
+                    return_prefix = "operator-home-and-worker" if operator_workspace is not None else "mixed-home-and-worker"
+                    returned = (profile_matches(product.get("profile"), product_config["profile"])
+                        and len(workers["workers"]) == len(workers["matchingHostWorkers"]) > 0
+                        and confirm_home_and_workers(apps["Controller"]["executable"], home_config,
+                            workers, product_dir, return_prefix, product_env))
+                    product["originalProfileReturn"] = workers
+                    product["independentWorkersAndHomeReturned"] = returned
+                    reads = workers.get("physicalReadbacks", [])
+                    home = reads[0] if reads else {"status": "UNKNOWN", "reason": "originalWorkersOrProfileUnconfirmed", "cleanup": False}
                     product["independentHomeAfterHost"] = home
                     if operator_workspace is not None:
-                        workers = profile_return(product_dir, [product_dir / "profile"])
-                        workers["matchingHostWorkers"] = [w for w in workers["workers"] if
-                            (w["hostPID"], w["hostBirth"], w["hostExecutable"]) ==
-                            (product.get("hostPID"), product.get("hostBirth"), str(Path(executable).resolve()))]
                         product["operatorProfileReturn"] = workers
-                        product["operatorOriginalWorkersReturned"] = (len(workers["ledgers"]) == 1
-                            and len(workers["workers"]) == len(workers["matchingHostWorkers"]) > 0
-                            and confirm_home_and_workers(apps["Controller"]["executable"], home_config,
-                                workers, product_dir, "operator-home-and-worker", product_env))
+                        product["operatorOriginalWorkersReturned"] = returned
                         product["operatorHostExit"] = product_process.get("exit")
                     product["mixedTiming"] = summarize_mixed(product, timing, engine, iterations)
                     if (product.get("status") == "MIXED_SELECTION_HOST_RETURNED" and
@@ -1293,6 +1294,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                              or product.get("qualificationGranted") is not False or product.get("cleanup") is not True
                              or product.get("foreignWindowReadback") is not True or home.get("cleanup") is not True
                              or home.get("status") != "INDEPENDENT_READBACK_PASS"
+                             or not returned
                              or product["mixedTiming"]["status"] != "OBSERVATIONS_RECORDED")):
                         product = dict(product, status="UNKNOWN", reason="mixedMeasurementOrOriginalHomeUnconfirmed")
                 if product_scenario == "switching":
@@ -1403,6 +1405,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             "before": split_inventory_before, "after": split_inventory_after,
             "status": split_inventory_status(split_inventory_before, split_inventory_after, nonce, workspace_cleanup),
         }
+        result["ciManagedDesktopReturn"] = split_navigation_status(
+            split_inventory_before, split_inventory_after, nonce, workspace_cleanup)
         verified = controller_exited_normally and host_split_observed(
             engine, config, product or {}, cleanup, workspace_cleanup or {}, split_inventory_before, split_inventory_after)
         observed = "NATIVE_SPLIT_CANCEL_OBSERVED" if cancel_split else "NATIVE_SPLIT_HOST_OBSERVED"

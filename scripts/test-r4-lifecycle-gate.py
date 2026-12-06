@@ -18,6 +18,7 @@ class LifecycleGateTests(unittest.TestCase):
         self.addCleanup(self.folder.cleanup)
         self.root = Path(self.folder.name)
         self.nonce = str(uuid.uuid4())
+        self.topology = [dict(display=str(uuid.uuid4()), spaces=[dict(id=11,kind=0,current=1,uuid=str(uuid.uuid4()))])]
         self.paths = dict(walLeasesGuardian="full.json", originalHostExited="crash.json",
                           originalWorkerReturned="return.json", sameLedgerRestart="restart.json",
                           arrivalBeforeNextClick="life.json", newWindowClosed="life.json", fixtureExited="life.json",
@@ -69,6 +70,9 @@ class LifecycleGateTests(unittest.TestCase):
                             originalIdentityGone=home, readBytes=0 if home else 100, readErrno=3 if home else 0)
             sample = dict(verified=True, worker=observed, hostUnchanged=True, originalInventoryRestored=home,
                           observedSpaceInventory=[11] if home else [11,12,13], windows=windows)
+            if home:
+                sample.update(managedBefore=copy.deepcopy(self.topology), managedAfter=copy.deepcopy(self.topology),
+                              originalManagedTopologyRestored=True)
             start = (15 if departed else 1 if worker["hostPID"] == 100 else 5 if home else 3)
             return dict(schema=1, status="INDEPENDENT_READBACK_PASS", mode=mode, nonce=self.nonce, windowWrites=0, cleanup=home,
                         observations=[dict(sample, uptime=start+i) for i in (0,0.2)])
@@ -153,6 +157,30 @@ class LifecycleGateTests(unittest.TestCase):
     def test_complete_three_hosts_and_three_physical_returns(self):
         self.check()
 
+    def test_unmanaged_inventory_changes_do_not_veto_original_window_and_worker_return(self):
+        for index, read in enumerate([self.after, self.last, *self.prior["physicalReadbacks"]]):
+            for offset, sample in enumerate(read["observations"]):
+                sample["observedSpaceInventory"] = [11, 80 + index * 2 + offset]
+                sample["originalInventoryRestored"] = False
+        self.check()
+
+    def test_managed_navigation_and_owned_slots_must_still_return(self):
+        first, second = self.after["observations"]
+        for field, value in (("managedBefore", []), ("managedAfter", []),
+                             ("originalManagedTopologyRestored", False)):
+            with self.subTest(field=field), patch.dict(first, {field:value}), self.assertRaises(ValueError):
+                self.check()
+        changed = copy.deepcopy(self.topology)
+        changed[0]["spaces"][0]["current"] = 0
+        with patch.dict(first, managedBefore=changed, managedAfter=changed), \
+                patch.dict(second, managedBefore=changed, managedAfter=changed), self.assertRaises(ValueError):
+            self.check()
+        for sample in self.after["observations"]:
+            sample["observedSpaceInventory"] = [11, 12]
+            sample["originalInventoryRestored"] = False
+        with self.assertRaisesRegex(ValueError, "held checkpoint"):
+            self.check()
+
     def test_native_automation_never_claims_physical_trackpad_feel(self):
         self.check()
         self.assertEqual(self.full["desktopGestures"], "NOT_RUN")
@@ -191,7 +219,7 @@ class LifecycleGateTests(unittest.TestCase):
         self.check()
 
     def add_returned_phase_baseline(self):
-        topology = [dict(display=str(uuid.uuid4()), spaces=[dict(id=11,kind=0,current=1,uuid=str(uuid.uuid4()))])]
+        topology = self.topology
         actual = self.after["observations"][0]["windows"]
         enrolled = [dict(pid=r["pid"],birth=r["birth"],number=r["number"],frame=list(r["expectedFrame"]),
                          executable=f'/fixture/{r["pid"]}',directory=f'/fixture/{r["pid"]}/data',index=i if i<2 else 0)
@@ -256,7 +284,7 @@ class LifecycleGateTests(unittest.TestCase):
                 (self.restart,"ledgerBeforeRestartSHA256","8"*64),
                 (self.prior,"enrolledProfile","/wrong"),(self.last,"nonce",str(uuid.uuid4())),
                 (self.final["authorityAfterReturn"],"wal","absent"),
-                (row,"observedSpaceInventory",[11,91]), (row["worker"],"readErrno",1), (row["worker"], "requested", 1.0),
+                (row,"observedSpaceInventory",[91]), (row["worker"],"readErrno",1), (row["worker"], "requested", 1.0),
                 (row["windows"][1],"observedFrame",[0,0,200,300]), (row["windows"][0],"windowSpaceCount",2),
                 (self.events[0],"laterR4InputsIssued",True), (self.events[2]["observations"][1],"axWindowsRead",-25204),
                 (self.events[3]["observations"][1],"originalOwnerGenerationExited",False)):

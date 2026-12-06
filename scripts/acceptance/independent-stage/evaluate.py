@@ -166,8 +166,8 @@ def independent_picker_cancelled(split, source, sibling, fixture_nonce, home):
                     and r["nonce"].lower() == fixture_nonce.lower() for r in (first, second)))
 
 
-def split_inventory_records(receipt, nonce):
-    """Two complete typed selector-15 observations from the same original desktop."""
+def split_inventory_samples(receipt, nonce):
+    """Retain both complete typed selector-15 observations without hiding changes."""
     if (not isinstance(receipt, dict) or receipt.get("status") != "OBSERVED"
             or receipt.get("nonce") != nonce or not nonce or receipt.get("selector") != 15
             or not isinstance(receipt.get("process"), dict) or receipt["process"].get("status") != "PASS"
@@ -196,9 +196,14 @@ def split_inventory_records(receipt, nonce):
                     or (row["current"], 0) not in records or not isinstance(row["display"], str) or not row["display"]):
                 return None
             observations.append((row["display"], row["current"], records))
-        return observations[0] if observations[0] == observations[1] else None
+        return observations
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def split_inventory_records(receipt, nonce):
+    observations = split_inventory_samples(receipt, nonce)
+    return observations[0] if observations is not None and observations[0] == observations[1] else None
 
 
 def split_inventory_status(before, after, nonce, desktop):
@@ -211,6 +216,39 @@ def split_inventory_status(before, after, nonce, desktop):
             or desktop.get("originalCurrent") != first[1] or desktop.get("current") != last[1]):
         return "UNKNOWN"
     return "PASS" if first[2] == last[2] else "FAIL"
+
+
+def split_navigation_status(before, after, nonce, desktop):
+    """The user's ordered managed desktops must return; raw private IDs remain diagnostics."""
+    first = split_inventory_samples(before, nonce)
+    last = split_inventory_samples(after, nonce)
+    if (first is None or last is None or any(before[k] != after[k] for k in ("runID", "attempt", "boot"))
+            or before["samples"][-1]["ended"] >= after["samples"][0]["started"]
+            or not isinstance(desktop, dict) or desktop.get("status") != "READY" or desktop.get("cleanup") is not True):
+        return "UNKNOWN"
+    pairs = []
+    for receipt, raw in ((before, first), (after, last)):
+        observations = []
+        for row, (display, current, inventory) in zip(receipt["samples"], raw):
+            managed = row.get("managedDesktops")
+            if not isinstance(managed, list) or not managed:
+                return "UNKNOWN"
+            records = []
+            for item in managed:
+                if (not isinstance(item, dict) or type(item.get("id")) is not int or item["id"] <= 0
+                        or type(item.get("type")) is not int or item["type"] < 0
+                        or not isinstance(item.get("uuid"), str) or (item["id"], item["type"]) not in inventory):
+                    return "UNKNOWN"
+                records.append((item["id"], item["type"], item["uuid"]))
+            if len({r[0] for r in records}) != len(records) or sum(r[0] == current and r[1] == 0 for r in records) != 1:
+                return "UNKNOWN"
+            observations.append((display, current, records))
+        if observations[0] != observations[1]:
+            return "UNKNOWN"
+        pairs.append(observations[0])
+    if desktop.get("originalCurrent") != pairs[0][1] or desktop.get("current") != pairs[1][1]:
+        return "UNKNOWN"
+    return "PASS" if pairs[0] == pairs[1] else "FAIL"
 
 
 def original_selection_readbacks(reads, enrolled, held, home, pressed, confirmed):
@@ -259,7 +297,7 @@ def host_split_observed(engine, config, product, fixture_cleanup, desktop, inven
                 or product["statusBeforeCleanup"] != "FAIL" or product["reasonBeforeCleanup"] != "independentFixtureRequestedCancel"
                 or product["reason"] != "independentFixtureRequestedCancel"):
             return False
-        if (split_inventory_status(inventory_before, inventory_after, config["nonce"], desktop) != "PASS"
+        if (split_navigation_status(inventory_before, inventory_after, config["nonce"], desktop) != "PASS"
                 or not lifecycle_baseline_verified(engine, config)
                 or product["status"] != ("FAIL" if cancelling else "NATIVE_SPLIT_HOST_RETURNED")
                 or product["productScenario"] != "nativeSplitHost" or product["purpose"] != "product"

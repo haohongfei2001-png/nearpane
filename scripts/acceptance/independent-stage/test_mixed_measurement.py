@@ -155,7 +155,7 @@ class MixedMeasurementTests(unittest.TestCase):
         names = ("FixtureA", "FixtureB", "Controller", "SplitViewHelper", "CIWorkspace")
         apps = {name: {"executable": name} for name in names}
         hosted = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "haohongfei2001-png/nearpane", "RUNNER_ENVIRONMENT": "github-hosted"}
-        for defect in (None, "baseline", "changedNonce", "hostExit", "fullPass", "home", "fixtureExit", "desktopCleanup"):
+        for defect in (None, "baseline", "changedNonce", "hostExit", "fullPass", "home", "worker", "foreignWorker", "fixtureExit", "desktopCleanup"):
             with self.subTest(defect=defect), tempfile.TemporaryDirectory() as temporary:
                 commands, pids = [], iter((101, 202))
                 def workspace(apps, out, env, operation):
@@ -175,17 +175,23 @@ class MixedMeasurementTests(unittest.TestCase):
                         self.assertEqual(config["productScenario"], "mixedSelection")
                         receipt = dict(status="PRODUCT_R4_PASS" if defect == "fullPass" else "MIXED_SELECTION_HOST_RETURNED",
                                        nonce="different" if defect == "changedNonce" else config["nonce"], purpose="product",
-                                       productScenario="mixedSelection", qualificationGranted=False, cleanup=True, foreignWindowReadback=True)
+                                       productScenario="mixedSelection", qualificationGranted=False, cleanup=True, foreignWindowReadback=True,
+                                       profile=config["profile"])
                         path = Path(config["output"]) / "product-result.json"
                     path.write_text(json.dumps(receipt))
                     return {"exit": 1 if name == "product" and defect == "hostExit" else 0}
+                workers = dict(workers=[{}] if defect != "foreignWorker" else [{}, {}], matchingHostWorkers=[{}])
+                def confirm(_controller, request, proof, *_):
+                    proof["physicalReadbacks"] = [{"status": "INDEPENDENT_READBACK_PASS", "cleanup": defect != "home"}]
+                    return defect not in ("home", "worker")
                 with patch.object(run, "build", return_value=apps), patch.object(run, "ci_workspace", side_effect=workspace), \
                         patch.object(run.subprocess, "Popen", side_effect=lambda *a, **k: type("Child", (), {"pid": next(pids)})()), \
                         patch.object(run, "wait_fixture", side_effect=lambda d,p,n,c: {"pid": p.pid, "birth": 1, "windows": []}), \
                         patch.object(run, "close_fixture", return_value={"exit": 1 if defect == "fixtureExit" else 0, "command": "ownedWindowQuit"}), \
                         patch.object(run, "execute", side_effect=execute), patch.object(run, "candidate_copy", return_value="host"), \
                         patch.object(run, "readback_configuration", return_value={}), \
-                        patch.object(run, "independent_readback", return_value={"status": "INDEPENDENT_READBACK_PASS", "cleanup": defect != "home"}), \
+                        patch.object(run, "completed_profile", return_value=workers), \
+                        patch.object(run, "confirm_home_and_workers", side_effect=confirm), \
                         patch.object(run, "summarize_mixed", return_value={"status": "OBSERVATIONS_RECORDED"}), \
                         patch.object(run, "run_host_crash") as crash:
                     out = Path(temporary) / "runtime"

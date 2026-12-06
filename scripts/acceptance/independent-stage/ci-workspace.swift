@@ -554,6 +554,7 @@ private func signedSystemService(_ pid: pid_t) -> String? {
                 let types = numbers.map { Int(NPReadCatalogSpaceType($0)) }
                 samples.append(["started": start, "ended": ProcessInfo.processInfo.systemUptime,
                                 "display": scope.display, "current": scope.current,
+                                "managedDesktops": scope.records.map { ["id": $0.id, "type": $0.type, "uuid": $0.uuid] as [String: Any] },
                                 "numbers": numbers, "types": types])
                 guard types.allSatisfy({ $0 >= 0 }) else { throw Refusal("allSpaceTypeUnavailable") }
             }

@@ -3,7 +3,7 @@ import json
 import unittest
 from pathlib import Path
 
-from evaluate import original_menu_tracked, original_selection_readbacks, host_split_observed, lifecycle_baseline_verified, split_inventory_status
+from evaluate import original_menu_tracked, original_selection_readbacks, host_split_observed, lifecycle_baseline_verified, split_inventory_status, split_navigation_status
 
 
 class ProductLifecycleBaselineTests(unittest.TestCase):
@@ -61,6 +61,7 @@ class ProductLifecycleBaselineTests(unittest.TestCase):
     @staticmethod
     def inventory(start, ids=(1, 4, 4), kinds=(0, 3, 3)):
         samples = [dict(started=start+i, ended=start+i+.02, current=1, display="original",
+                        managedDesktops=[dict(id=1, type=0, uuid="")],
                         numbers=list(ids), types=list(kinds)) for i in (0, 1)]
         return dict(status="OBSERVED", process=dict(status="PASS", exit=0), nonce="fixture",
                     selector=15, runID="123", attempt="1", boot="original", samples=samples)
@@ -84,6 +85,34 @@ class ProductLifecycleBaselineTests(unittest.TestCase):
         unstable["samples"][1]["types"].append(3)
         self.assertEqual(verdict(unstable), "UNKNOWN")
         self.assertEqual(verdict(after, None), "UNKNOWN")
+
+    def test_managed_return_keeps_private_inventory_changes_as_facts(self):
+        before = self.inventory(2)
+        after = self.inventory(8, (1, 4, 4, 13), (0, 3, 3, 3))
+        desktop = dict(status="READY", cleanup=True, current=1, originalCurrent=1)
+        self.assertEqual(split_inventory_status(before, after, "fixture", desktop), "FAIL")
+        self.assertEqual(split_navigation_status(before, after, "fixture", desktop), "PASS")
+        # Private IDs may also change between samples; that never fabricates a
+        # stable raw inventory or changes the original user navigation.
+        after["samples"][1]["numbers"].append(14)
+        after["samples"][1]["types"].append(3)
+        self.assertEqual(split_inventory_status(before, after, "fixture", desktop), "UNKNOWN")
+        self.assertEqual(split_navigation_status(before, after, "fixture", desktop), "PASS")
+        for field, value in (("managedDesktops", None), ("managedDesktops", []),
+                             ("managedDesktops", [dict(id=1, type=0)])):
+            changed = copy.deepcopy(after)
+            changed["samples"][1][field] = value
+            self.assertEqual(split_navigation_status(before, changed, "fixture", desktop), "UNKNOWN")
+        for field, value in (("uuid", "replacement"), ("type", 4), ("id", 13)):
+            changed = copy.deepcopy(after)
+            for row in changed["samples"]:
+                row["managedDesktops"][0][field] = value
+            self.assertNotEqual(split_navigation_status(before, changed, "fixture", desktop), "PASS")
+        fullscreen = self.inventory(8, (1, 4, 4, 17), (0, 3, 3, 4))
+        for row in fullscreen["samples"]:
+            row["managedDesktops"].append(dict(id=17, type=4, uuid="native-fullscreen"))
+        self.assertEqual(split_navigation_status(before, fullscreen, "fixture", desktop), "FAIL")
+        self.assertEqual(split_navigation_status(before, dict(after, boot="different"), "fixture", desktop), "UNKNOWN")
 
     def test_captured_cancel_selection_requires_real_nested_focus_frames_and_membership(self):
         path = Path(__file__).with_name("testdata") / "native-split-cancel-47415937203-selection.json"
@@ -139,7 +168,7 @@ class ProductLifecycleBaselineTests(unittest.TestCase):
             return host_split_observed(self.engine,self.config,product,children,workspace,before,closing)
         self.assertTrue(accepted())
         self.assertFalse(accepted(closing=None))
-        self.assertFalse(accepted(closing=self.inventory(8,(1,4,4,21),(0,3,3,3))))
+        self.assertTrue(accepted(closing=self.inventory(8,(1,4,4,21),(0,3,3,3))))
         for field, value in (("nonce","other"),("cleanup",False),("actualR4Inputs",2),("independentWorkersAndHomeReturned",False)):
             self.assertFalse(accepted(dict(p, **{field:value})))
         for change in ({"pair":dict(pair,issued=False)},{"pair":dict(pair,originalDividerConfirmed=False)},

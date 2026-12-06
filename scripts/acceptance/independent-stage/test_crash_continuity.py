@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from host_crash import full_product_handoff, returned_phase_baseline, restart_same_profile, run_host_crash
+from host_crash import full_product_handoff, independent_readback, readback_configuration, returned_phase_baseline, restart_same_profile, run_host_crash
 
 
 class CrashContinuityTests(unittest.TestCase):
@@ -36,6 +36,35 @@ class CrashContinuityTests(unittest.TestCase):
         self.assertEqual(returned["originalSpaceInventory"], [1,7,44])
         self.assertEqual(returned["enrolledWindows"][2]["frame"], [0,31,778,678])
         self.assertEqual(original, untouched)
+
+    def test_independent_return_requires_both_original_managed_snapshots_without_rewriting_raw_inventory(self):
+        original, _, _ = self.normal_return()
+        request = readback_configuration(original, {}, "Host", "home")
+        topology = original["originalManagedDesktopTopology"]
+        self.assertEqual(request["originalManagedDesktopTopology"], topology)
+        self.assertEqual(request["originalSpaceInventory"], [1, 7])
+        for defect in (None, "missing", "flag", "before", "after", "single"):
+            with self.subTest(defect=defect), tempfile.TemporaryDirectory() as name:
+                pair = [dict(verified=True, managedBefore=copy.deepcopy(topology), managedAfter=copy.deepcopy(topology),
+                             originalManagedTopologyRestored=True, observedSpaceInventory=[1, 7, 13],
+                             originalInventoryRestored=False) for _ in range(2)]
+                if defect == "missing": pair[1].pop("managedAfter")
+                elif defect == "flag": pair[1]["originalManagedTopologyRestored"] = False
+                elif defect in ("before", "after"):
+                    pair[1]["managed" + defect.title()][0]["spaces"][0]["uuid"] = "replacement"
+                elif defect == "single": pair.pop()
+                receipt = dict(status="INDEPENDENT_READBACK_PASS", nonce=original["nonce"], mode="home",
+                               windowWrites=0, observations=pair, cleanup=True)
+                def controller(args, **kwargs):
+                    Path(args[-1]).write_text(json.dumps(receipt))
+                    return Mock(returncode=0)
+                with patch("host_crash.subprocess.run", side_effect=controller):
+                    result = independent_readback("Controller", request, Path(name), "return", {})
+                self.assertEqual(result["status"], "UNKNOWN" if defect else "INDEPENDENT_READBACK_PASS")
+                self.assertFalse(result["observations"][0]["originalInventoryRestored"])
+                self.assertEqual(result["observations"][0]["observedSpaceInventory"], [1, 7, 13])
+        with self.assertRaises(ValueError):
+            readback_configuration(dict(original, originalManagedDesktopTopology=None), {}, "Host", "home")
 
     def test_return_boundary_rejects_changed_home_identity_topology_or_physical_frame(self):
         original, product, actual = self.normal_return()

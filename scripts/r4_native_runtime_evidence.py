@@ -162,25 +162,28 @@ class Runtime:
         request = self.read("product/" + name + "-config.json")
         read = self.read("product/" + name + ".json")
         original = self.engine["originalSpaceInventory"]
+        topology = self.engine["originalManagedDesktopTopology"]
         home = self.engine["ordinaryHome"]
         requested = [(r["pid"], r["birth"], r["number"], r["frame"], r["executable"]) for r in request["windows"]]
         baseline = [(r["pid"], r["birth"], r["number"], r["frame"], r["executable"]) for r in self.engine["enrolledWindows"]]
         need(request["nonce"] == read["nonce"] == self.nonce and sorted(requested) == sorted(baseline)
              and request["originalSpaceInventory"] == original and home in original and original
+             and request["originalManagedDesktopTopology"] == topology and isinstance(topology, list) and topology
              and request.get("worker") == ({k: worker[key] for k, key in
                  (("pid", "pid"), ("birth", "birth"), ("executable", "workerExecutable"))} if worker else None)
              and read["mode"] == "home" and read["windowWrites"] == 0 and read["cleanup"] is True
              and read["status"] == "INDEPENDENT_READBACK_PASS", "Independent home/worker reader is unbound")
-        from r4_lifecycle_gate import check_readback, twice
+        from r4_lifecycle_gate import check_managed_return, check_readback, twice
         if worker:
-            check_readback(read, self.nonce, worker, "home")
+            check_readback(read, self.nonce, worker, "home", managed_topology=topology)
         frames = {identity(r): r["frame"] for r in self.engine["enrolledWindows"]}
         for obs in twice(read["observations"]):
+            check_managed_return(obs, topology)
             windows = obs["windows"]
-            need(obs["verified"] is True and obs["hostUnchanged"] is True and obs["originalInventoryRestored"] is True
-                 and sorted(obs["observedSpaceInventory"]) == sorted(original)
+            need(obs["verified"] is True and obs["hostUnchanged"] is True
+                 and obs["originalInventoryRestored"] is (sorted(obs["observedSpaceInventory"]) == sorted(original))
                  and len(windows) == 3 and {identity(w) for w in windows} == self.originals,
-                 "An original window or Space has not returned")
+                 "An original window or desktop has not returned")
             for w in windows:
                 actual, frame = w["observedFrame"], frames[identity(w)]
                 need(w["verified"] is True and w["identityMatches"] is True and w["geometryPreserved"] is True

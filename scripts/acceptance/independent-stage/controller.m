@@ -930,11 +930,13 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
     @autoreleasepool {
         NSDictionary *config=readJSON(configuration);
         NSArray *windows=config[@"windows"],*original=config[@"originalSpaceInventory"];
+        NSArray *originalManaged=config[@"originalManagedDesktopTopology"];
         NSString *mode=config[@"mode"];
         NSDictionary *worker=config[@"worker"];
         BOOL held=[mode isEqual:@"held"],homeMode=[mode isEqual:@"home"];
         if((!held&&!homeMode)||![windows isKindOfClass:NSArray.class]||windows.count!=3||
            ![original isKindOfClass:NSArray.class]||!original.count||
+           (homeMode&&(![originalManaged isKindOfClass:NSArray.class]||!originalManaged.count))||
            ![[NSUUID alloc]initWithUUIDString:config[@"nonce"]])return 2;
         if(worker && (![worker isKindOfClass:NSDictionary.class]||[worker[@"pid"] intValue]<=1||
             [worker[@"pid"] intValue]==getpid()||![worker[@"birth"] unsignedLongLongValue]||
@@ -962,6 +964,7 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
         NSDictionary *last=@{};double deadline=NSProcessInfo.processInfo.systemUptime+MAX(1,MIN(25,[config[@"seconds"] doubleValue]));
         BOOL matched=NO;
         do {
+            NSArray *managedBefore=homeMode?managedDesktopTopology():nil;
             NSMutableArray *rows=[NSMutableArray array];BOOL valid=YES;
             for(NSDictionary *target in windows) {
                 NSDictionary *row=[exited isEqual:target[@"number"]]?observeExitedFixture(target):
@@ -970,6 +973,8 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
                 [rows addObject:row];valid=valid&&[row[@"verified"] boolValue];
             }
             NSArray *inventory=allSpaces();BOOL inventoryRestored=[inventory isEqual:original];
+            NSArray *managedAfter=homeMode?managedDesktopTopology():nil;
+            BOOL managedRestored=homeMode&&[managedBefore isEqual:originalManaged]&&[managedAfter isEqual:originalManaged];
             BOOL hostUnchanged=!held||ownerMatches(config[@"host"]);
             NSMutableDictionary *workerState=[@{@"requested":@(worker!=nil)} mutableCopy];BOOL workerConfirmed=YES;
             if(worker) {
@@ -985,10 +990,17 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
                     @"readBytes":@(read),@"readErrno":@(error),@"observedBirth":@(started),@"originalIdentityLive":@(live),
                     @"originalIdentityGone":@(gone),@"verified":@(workerConfirmed)}];
             }
-            valid=valid&&inventory!=nil&&(!homeMode||inventoryRestored)&&hostUnchanged&&workerConfirmed;
-            last=@{@"uptime":@(NSProcessInfo.processInfo.systemUptime),@"windows":rows,
+            // Global selector-15 inventory also contains private system/AppKit
+            // Spaces outside the user's managed desktops. Preserve its exact
+            // comparison as a fact, while returning the original navigation,
+            // windows and worker is the actual product contract.
+            valid=valid&&inventory!=nil&&(!homeMode||managedRestored)&&hostUnchanged&&workerConfirmed;
+            NSMutableDictionary *sample=[@{@"uptime":@(NSProcessInfo.processInfo.systemUptime),@"windows":rows,
                    @"observedSpaceInventory":inventory?:NSNull.null,@"originalInventoryRestored":@(inventoryRestored),@"hostUnchanged":@(hostUnchanged),
-                   @"worker":workerState,@"verified":@(valid)};
+                   @"worker":workerState,@"verified":@(valid)} mutableCopy];
+            if(homeMode)[sample addEntriesFromDictionary:@{@"managedBefore":managedBefore?:NSNull.null,
+                @"managedAfter":managedAfter?:NSNull.null,@"originalManagedTopologyRestored":@(managedRestored)}];
+            last=sample;
             if(valid)[samples addObject:last];else [samples removeAllObjects];
             if(samples.count==2){matched=YES;break;}
             pump(.06);
@@ -997,7 +1009,7 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
             @"status":matched?@"INDEPENDENT_READBACK_PASS":@"UNKNOWN",@"windowWrites":@0,
             @"observations":matched?samples:@[last],@"cleanup":[NSNumber numberWithBool:homeMode&&matched],
             @"qualificationGranted":@NO} mutableCopy];
-        if(!matched&&[config[@"diagnoseInventoryDelta"] isEqual:@YES]) {
+        if(![last[@"originalInventoryRestored"] boolValue]&&[config[@"diagnoseInventoryDelta"] isEqual:@YES]) {
             NSArray *opening=allSpaces();
             NSMutableArray *details=[NSMutableArray array];
             if(opening)for(NSNumber *sid in [NSOrderedSet orderedSetWithArray:opening]){

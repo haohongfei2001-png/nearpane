@@ -322,8 +322,7 @@ class PhaseLauncher:
                     require(stamp(owned, Path(fixture["executable"])) == fixture["birth"]
                             and self.release.arm64_cdhash(Path(fixture["executable"])) == fixture["cdhash"], "foreign owner changed")
                 read = baseline(folder/label, config, self.tools["Controller"]["binary"], self.env, expected["home"])
-                require(read["originalSpaceInventory"] == self.original["originalSpaceInventory"]
-                        and read["originalManagedDesktopTopology"] == self.original["originalManagedDesktopTopology"]
+                require(read["originalManagedDesktopTopology"] == self.original["originalManagedDesktopTopology"]
                         and grants_for(config["fixtures"], read) == original_fixtures, "original three windows did not return")
                 validate_scenario(config,self.plan,self.observer,self.hid)
                 validate_request(raw, expected)
