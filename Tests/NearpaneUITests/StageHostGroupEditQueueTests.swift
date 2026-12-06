@@ -130,6 +130,7 @@ import Testing
             date: borrowed.sampledFrom.addingTimeInterval(-0.1),
             uptime: try #require(borrowed.native).beganUptime - 0.1, input: [])
         var current = true, reads = 0, samples = 0, completed = false
+        var sampledRevisions = [UInt64](), physicalSequences = [UInt64]()
         do {
             let final = try await StageWindowEngineHost.readReturnedSelection(selected, afterSelection: input,
                 current: { current }, read: { boundary in
@@ -146,13 +147,15 @@ import Testing
                     return fixture.snapshot([displaySelectionWindow(fixture)], request: .init(session: before.sessionID,
                         revision: before.revision + UInt64(reads), parentPID: 1, fixtureWindows: nil,
                         anchors: [], experimentalSpaces: false), accessibility: .available)
-                }, sample: { _ in
+                }, sample: { snapshot in
                     samples += 1
+                    sampledRevisions.append(snapshot.revision)
                     if change == "missingPhysical", samples == 1 { return nil }
                     // Even a later positive AX return cannot replace an older
                     // directory's contrary Space or visible/minimized evidence.
                     let state = StageWindowState(window: selected.identity.window, lifetime: selected.identity.lifetime,
                         frame: fixture.rect, visibility: .visible)
+                    physicalSequences.append(UInt64(samples))
                     return .init(scope: selected.identity.scope, generation: selected.owner.generation,
                         sequence: UInt64(samples), workArea: .init(width: 900, height: 700),
                         windows: [state.window: state], focus: nil, nativeID: 4)
@@ -161,10 +164,22 @@ import Testing
             completed = true
         } catch { #expect(error as? StageSwitchError == .interrupted) }
         #expect(completed == (change != "newInput"))
-        if change == "home" { #expect(reads == 2 && samples == 2) }
-        if ["returnStillMoving", "ownerStillHidden", "stillMinimized", "missingPhysical"].contains(change) {
-            #expect(reads == 3 && samples == 3)
+        if change == "home" {
+            #expect(reads == 2 && samples == 2)
+            #expect(sampledRevisions == [before.revision + 1, before.revision + 2])
         }
+        if ["returnStillMoving", "ownerStillHidden", "stillMinimized", "missingPhysical"].contains(change) {
+            #expect(reads == 3)
+            // The rejected offer may fail its catalog before any AX sample.
+            // Both accepted samples must still come from the two new reads.
+            #expect(Array(sampledRevisions.suffix(2)) == [before.revision + 2, before.revision + 3])
+            #expect(sampledRevisions.dropLast(2).count <= 1)
+            #expect(sampledRevisions.dropLast(2).allSatisfy { $0 == before.revision + 1 })
+            let finalSequences = Array(physicalSequences.suffix(2))
+            try #require(finalSequences.count == 2)
+            #expect(finalSequences[0] < finalSequences[1])
+        }
+        if change == "missingPhysical" { #expect(samples == 3 && physicalSequences == [2, 3]) }
         if change == "newInput" { #expect(reads == 1 && samples == 0) }
     }
 
