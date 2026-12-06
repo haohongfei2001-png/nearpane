@@ -8,6 +8,8 @@ Nearpane 是 macOS 桌面伴随式工作台。当前正式版 **0.0.5（123）**
 
 正式包冻结于 [`2d0789cd`](https://github.com/haohongfei2001-png/nearpane/commit/2d0789cd61cc1067d6008e56419e1c685acca9df)。截图只有一个连续序列，相机始终末位；Chrome 与 Edge 中的 ChatGPT 首页、普通对话、项目、已有草稿与重复附加均已实机验证，消息由用户发送。记事本侧栏只有连续正文，日期与全文搜索在仓库，待办在独立板中使用。安装、资料继承及异常恢复已验证，音乐等未改能力按明确范围继承有效证据；物理触控板的主观手感保留限定。实际兼容版本、成品哈希和验证范围见[发行说明](https://nearpane.com/release-notes.html)及[本次集成 PR #49](https://github.com/haohongfei2001-png/nearpane/pull/49)。
 
+**0.0.7 开发状态：** 本轮源码测试与对应的云端原生验收已完成，主线集成见 [PR #59](https://github.com/haohongfei2001-png/nearpane/pull/59)，验证范围和仍待实机观察的事项见 [ISSUE_CENTER.md](ISSUE_CENTER.md)。0.0.7 尚未正式发行，当前下载与自动更新仍对应上述正式版本。
+
 ## 当前产品与独立开发
 
 | 范围 | 当前入口 |
