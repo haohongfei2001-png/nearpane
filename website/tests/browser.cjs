@@ -74,7 +74,7 @@ async function assertRelease(page, expected) {
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--no-first-run', '--disable-extensions']
     });
     const report = { kind: 'isolated-static-site-browser-test', sourceCommit: process.env.NEARPANE_WEBSITE_SOURCE_COMMIT || null, browser: await browser.version(), baseURL: process.env.NEARPANE_WEBSITE_URL || 'http://127.0.0.1:4173/', date: new Date().toISOString(), checks: [], screenshots: [], errors: [] };
-    for (const viewport of [{ name: 'desktop-1440', width: 1440, height: 900 }, { name: 'desktop-1536', width: 1536, height: 960 }, { name: 'mobile', width: 390, height: 844 }]) {
+    for (const viewport of [{ name: 'desktop-1152', width: 1152, height: 900 }, { name: 'desktop-1440', width: 1440, height: 900 }, { name: 'desktop-1536', width: 1536, height: 960 }, { name: 'mobile', width: 390, height: 844 }]) {
       const page = await browser.newPage();
       await page.setViewport({ width: viewport.width, height: viewport.height, deviceScaleFactor: 1 });
       page.on('pageerror', error => report.errors.push(String(error)));
@@ -93,7 +93,14 @@ async function assertRelease(page, expected) {
         src: row.querySelector('.space-visual img')?.getAttribute('src'),
         loaded: Boolean(row.querySelector('.space-visual img')?.complete && row.querySelector('.space-visual img')?.naturalWidth > 0),
         selected: row.classList.contains('is-selected'),
-        pressed: row.getAttribute('aria-pressed')
+        pressed: row.getAttribute('aria-pressed'),
+        objectFit: getComputedStyle(row.querySelector('.space-visual img')).objectFit,
+        imageWidth: row.querySelector('.space-visual img').getBoundingClientRect().width,
+        imageHeight: row.querySelector('.space-visual img').getBoundingClientRect().height,
+        rowWidth: row.getBoundingClientRect().width,
+        rowHeight: row.getBoundingClientRect().height,
+        naturalWidth: row.querySelector('.space-visual img').naturalWidth,
+        naturalHeight: row.querySelector('.space-visual img').naturalHeight
       })));
       assert.equal(heroSpaces.length, 4, 'The approved R2 hero must retain all four real workspace preview assets');
       assert.deepEqual(heroSpaces.map(row => row.src), [
@@ -103,7 +110,54 @@ async function assertRelease(page, expected) {
         'assets/spaces/space-build.webp'
       ]);
       assert(heroSpaces.every(row => row.loaded), 'Every R2 workspace preview asset must load successfully');
+      assert(heroSpaces.every(row => row.objectFit === 'contain' &&
+        Math.abs(row.imageWidth - row.rowWidth) < 1 &&
+        Math.abs(row.imageHeight - row.rowHeight) < 1 &&
+        (viewport.width <= 690 || Math.abs((row.rowWidth / row.rowHeight) - (row.naturalWidth / row.naturalHeight)) < 0.4)),
+        'Each original R2 preview crop must remain uncropped and keep its natural aspect ratio');
       assert.equal(heroSpaces.filter(row => row.selected).length, 1, 'Exactly one original R2 workspace must be selected');
+      if (viewport.width > 980) {
+        const layout = await page.evaluate(() => {
+          const rect = selector => document.querySelector(selector).getBoundingClientRect();
+          const columns = getComputedStyle(document.querySelector('.hero')).gridTemplateColumns.split(' ').map(value => parseFloat(value));
+          return {
+            heroColumnRatio: columns[0] / columns[1],
+            machineWidth: rect('.hero-machine').width,
+            sidecarWidth: rect('.sidecar').width,
+            voiceHeight: rect('.voice-mini').height,
+            thumbHeight: rect('.thumb').height,
+            workspaceTopGap: parseFloat(getComputedStyle(document.querySelector('.space-stack')).marginTop)
+          };
+        });
+        assert(layout.heroColumnRatio >= 1.25 && layout.heroColumnRatio <= 1.38,
+          'R2 hero must retain the wider editorial copy column and narrower product panel');
+        assert(layout.sidecarWidth / layout.machineWidth >= 0.27 && layout.sidecarWidth / layout.machineWidth <= 0.33,
+          'The right-side workspace rail must retain the original narrow proportion');
+        assert(layout.voiceHeight >= 80 && layout.voiceHeight <= 105,
+          'The voice preview must remain compact rather than consuming the workspace area');
+        assert(layout.thumbHeight >= 36 && layout.thumbHeight <= 42,
+          'The capture tray must use compact two-row thumbnails');
+        assert(layout.workspaceTopGap >= 28 && layout.workspaceTopGap <= 36,
+          'Keep the deliberate separation between the capture tray and workspace previews');
+      }
+      const brand = await page.evaluate(() => {
+        const headerLogo = document.querySelector('.header .wordmark img');
+        const footerLogo = document.querySelector('.closing-logo img');
+        return {
+          headerSrc: headerLogo?.getAttribute('src') || null,
+          headerLoaded: Boolean(headerLogo?.complete && headerLogo?.naturalWidth > 0),
+          headerText: document.querySelector('.header .wordmark')?.textContent?.trim() || '',
+          footerSrc: footerLogo?.getAttribute('src') || null,
+          footerAlt: footerLogo?.getAttribute('alt') || null,
+          headerWidth: document.querySelector('.header-inner')?.getBoundingClientRect().width || 0
+        };
+      });
+      assert.equal(brand.headerSrc, 'assets/brand/nearpane-logo.png', 'Homepage header must use the current approved blue image-based brand');
+      assert(brand.headerLoaded, 'Approved homepage brand image must load');
+      assert.equal(brand.headerText, '', 'Do not restore the superseded black/orange text wordmark');
+      assert.equal(brand.footerSrc, 'assets/brand/nearpane-logo.png', 'Homepage closing mark must use the same approved brand asset');
+      assert.equal(brand.footerAlt, 'Nearpane');
+      assert(brand.headerWidth <= 1250.5, 'R2 header content width must remain aligned to the original 1250px container');
       assert.equal(await page.$eval('.hero-machine .mac-surface', el => getComputedStyle(el).display !== 'none'), true,
         'The original live HTML/CSS hero composition must be rendered; no screenshot overlay substitution');
       assert.equal(await page.$('.hero-panel-image'), null, 'Do not replace the original R2 hero with a flattened screenshot');
@@ -123,7 +177,9 @@ async function assertRelease(page, expected) {
       assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
       assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
       const heroCaption = await page.$eval('.hero-media-bottom span', node => node.textContent);
-      assert.match(heroCaption, /用手势感受切换/);
+      assert.match(heroCaption, /设计制作的演示画面/);
+      assert.match(heroCaption, /空间与语音尚未公开/);
+      assert.doesNotMatch(heroCaption, /用手势感受切换/);
       assert.match(await page.$eval('#spaces', el => el.innerText), /Spaces 模块正在开发中/, 'The full Spaces section must state that the module is still in development');
       assert.equal(await page.$eval('.hero-media-bottom a', node => node.getAttribute('href')), '#spaces');
       await page.$eval('#music', el => el.scrollIntoView());
