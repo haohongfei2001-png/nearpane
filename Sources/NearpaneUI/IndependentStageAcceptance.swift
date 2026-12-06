@@ -450,6 +450,7 @@ import Security
         report["hostPID"] = getpid(); report["hostBirth"] = hostImage.launch
         report["profile"] = URL(fileURLWithPath: config.profile).resolvingSymlinksInPath().path
         let modules = EmbeddedModules(support: support, candidate: true, installation: cohort?.installation, cohort: cohort)
+        let companionRequested = IndependentStageModuleAcceptance.requested(scenario: productScenario, signed: cohort != nil)
         var configuration = HostConfiguration()
         configuration.overviewShortcut = .off
         configuration.preferredDisplayID = fixtureDisplay.id
@@ -459,7 +460,9 @@ import Security
         }
         configuration.candidateTrayConnected = pressureEdge != nil
         if let pressureEdge { configuration.edge = pressureEdge }
-        configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.desktop || (pressureEdge != nil && $0.id == BuiltinCatalog.screenshots)) }
+        configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled:
+            $0.id == BuiltinCatalog.desktop || (pressureEdge != nil && $0.id == BuiltinCatalog.screenshots) ||
+            (companionRequested && IndependentStageModuleAcceptance.moduleIDs.contains($0.id))) }
         let store: any ConfigurationStore
         if (cohort != nil || [.full, .nativeSplitHost, .physicalGestures].contains(productScenario)) && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
             let file = support.appendingPathComponent("host-configuration.json")
@@ -479,6 +482,11 @@ import Security
             store = persisted
         } else { store = MemoryConfigurationStore(configuration) }
         let host = modules.makeHost(store: store, provider: NativeDesktopProvider.packaged(), cohort: cohort)
+        let companion = companionRequested ? IndependentStageModuleAcceptance(modules: modules, host: host,
+            support: support, nonce: config.nonce, purpose: config.purpose) : nil
+        report["companionModules"] = companion?.report ?? ["status": "NOT_RUN", "reason":
+            cohort != nil ? "signedCohortScopeUnchanged" : (productScenario != .full ? "focusedR4Scenario" :
+                (IndependentStageModuleAcceptance.completeBuild ? "disposableHostedFullLaneRequired" : "foundationBuild"))]
         modules.workRect?.restrictOrdinaryAcceptance(to: fixtureDisplay.id)
         let previousNavigation = IndependentStageTrace.acceptanceNavigation
         if measurement {
@@ -529,6 +537,8 @@ import Security
         var lifecycleCreated: Target?
         var lifecycleCreationUnresolved = false
         scenario: do {
+            try await companion?.start()
+            if let companion { report["companionModules"] = companion.report }
             guard let feed = modules.windowPreviews.currentDesktop else { throw Failure(reason: "packagedOverviewReaderUnavailable") }
             // Let the existing focus request settle before proving the live R4
             // panel ready. Its acknowledgement is not a verified foreground claim.
@@ -857,6 +867,19 @@ import Security
                         feed.changed()
                     }
                 }
+                if let companion {
+                    try companion.observeR4(phase)
+                    if actualInputs == 1, companion.requiresNativeTaskResponse {
+                        guard let helper = config.r4Controller, let panel = controller.window else {
+                            throw Failure(reason: "companionVisibleControllerRequired")
+                        }
+                        try await companion.exerciseTask(heldGroups: feed.stageEngine.heldGroups.count) { identifier in
+                            await readOrPressR4Externally([identifier], panel: panel, helper: helper,
+                                configuration: url, config: config, targets: targets, output: output, cohort: nil)
+                        }
+                    }
+                    report["companionModules"] = companion.report
+                }
             }
             if productScenario == .nativeSplitHost {
                 let first = targets[0]
@@ -980,6 +1003,7 @@ import Security
                 let checkpoint: [String: Any] = ["schema": 1, "nonce": config.nonce.uuidString.lowercased(),
                     "hostPID": getpid(), "hostBirth": image.launch, "actualR4Inputs": actualInputs,
                     "visibleWindow": targets[0].window.number, "observations": readings,
+                    "companionModules": report["companionModules"] ?? NSNull(),
                     "qualificationGranted": false]
                 let data = try JSONSerialization.data(withJSONObject: checkpoint, options: [.prettyPrinted, .sortedKeys])
                 try data.write(to: output.appendingPathComponent("host-crash-ready.json"), options: .atomic)
@@ -2038,7 +2062,10 @@ import Security
                 store: feed.groups, support: support, cohort: cohort, panels: panels)
             save()
         }
+        companion?.prepareToStop()
         panels.stop(); controller.close(); host.stop(); await modules.finishStopping()
+        let companionsStopped = companion?.finish() ?? true
+        if let companion { report["companionModules"] = companion.report }
         recordMixedInventory("afterPanelsAndModulesStopped")
         report["actualR4Inputs"] = actualInputs
         let orderedLatencies = switchLatenciesMS.sorted()
@@ -2092,6 +2119,9 @@ import Security
             report["reason"] = "originalHostReturnedAwaitingIndependentGestureAndWorkerEvidence"
         }
         if !clean && failedFixtureYellow == nil { report["status"] = "UNKNOWN"; report["reason"] = "productionRestoreIncomplete" }
+        if !companionsStopped, clean {
+            report["status"] = "FAIL"; report["reason"] = "companionModuleLifecycleUnconfirmed"
+        }
         if cohort == nil, config.operatorRapid == nil, let original, let originalImage,
            pids.contains(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1) || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
            (try? NearpaneCore.OrdinaryProcessImage.read(original.processIdentifier)) == originalImage {
@@ -2102,7 +2132,7 @@ import Security
             }
         }
         save()
-        return (productPassed || switchingMeasured || rapidSelectionMeasured || splitHostReturned || mixedReturned || naturalSiblingReturned || lastVisibleReturned || gestureSessionReleased || geometryReturned || pressureReturned) && clean ? 0 : (startedWrites ? 1 : 2)
+        return (productPassed || switchingMeasured || rapidSelectionMeasured || splitHostReturned || mixedReturned || naturalSiblingReturned || lastVisibleReturned || gestureSessionReleased || geometryReturned || pressureReturned) && clean && companionsStopped ? 0 : (startedWrites ? 1 : 2)
     }
 
     nonisolated private static func cg(_ number: UInt32) -> (pid: Int32, frame: CGRect, visible: Bool)? {
@@ -3771,7 +3801,8 @@ import Security
         guard cohort.map({ $0.permitsHelper(helper) }) ?? (binary.path == expected.path) else {
             return ["status": "BLOCKED", "issued": false, "reason": "fixtureScopedControllerRequired"]
         }
-        let stem = (sidebarObservation == nil ? "r4-press-" : "r4-sidebar-") + UUID().uuidString.lowercased()
+        let companionControl = ids.count == 1 && ids.first?.hasPrefix("task-board-toggle-") == true
+        let stem = (sidebarObservation == nil ? (companionControl ? "companion-press-" : "r4-press-") : "r4-sidebar-") + UUID().uuidString.lowercased()
         let requestURL = output.appendingPathComponent(stem + ".request.json")
         let resultURL = output.appendingPathComponent(stem + ".result.json")
         let configurationPath = configuration.resolvingSymlinksInPath().path

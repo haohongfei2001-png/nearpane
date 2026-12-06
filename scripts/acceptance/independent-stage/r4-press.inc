@@ -78,9 +78,11 @@ static BOOL r4HostSignature(NSDictionary *host, NSString *phase, NSString *nonce
     if(disk)CFRelease(disk);if(live)CFRelease(live);if(requirement)CFRelease(requirement);
     return status==errSecSuccess && r4HostMatches(host);
 }
-static BOOL r4Identifier(NSString *value) {
+static BOOL r4Identifier(NSString *value,BOOL companionControls) {
     if(![value isKindOfClass:NSString.class] || !value.length || value.length>320)return NO;
     if([value hasPrefix:@"held-window:"]) return [[NSUUID alloc] initWithUUIDString:[value substringFromIndex:@"held-window:".length]] != nil;
+    if(companionControls && [value hasPrefix:@"task-board-toggle-"])
+        return [[NSUUID alloc] initWithUUIDString:[value substringFromIndex:@"task-board-toggle-".length]] != nil;
     for(NSString *prefix in @[@"current-desktop-window:",@"native-space-window:",@"stage-group-select:",@"native-held-group:"])
         if([value hasPrefix:prefix] && value.length>prefix.length)return YES;
     return NO;
@@ -829,8 +831,12 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
             if(descriptor<0){report[@"reason"]=@"resultMustBeNew";break;}
             id values=request[@"identifiers"];
             if(![values isKindOfClass:NSArray.class] || ![values count] || [values count]>8)break;
+            // The full engineering Host also observes one live task action while
+            // R4 owns windows. A signed cohort retains its original R4-only scope.
+            BOOL companionControls=!signedHost && [config[@"productScenario"] isEqual:@"full"] &&
+                (!config[@"purpose"] || [config[@"purpose"] isEqual:@"product"]);
             NSMutableSet<NSString *> *identifiers=[NSMutableSet set];BOOL valid=YES;
-            for(id value in values){if(!r4Identifier(value) || [identifiers containsObject:value]){valid=NO;break;}[identifiers addObject:value];}
+            for(id value in values){if(!r4Identifier(value,companionControls) || [identifiers containsObject:value]){valid=NO;break;}[identifiers addObject:value];}
             if(!valid || observeOnly!=[request[@"sidebarObservation"] isKindOfClass:NSDictionary.class] ||
                (!observeOnly && request[@"sidebarObservation"]))break;
             if(!r4HostSignature(host,output,nonce)){report[@"reason"]=@"directAcceptanceParentUnconfirmed";break;}
@@ -902,7 +908,7 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                         report[@"reason"]=buttons?@"buttonMissingOrAmbiguous":@"accessibilityTreeIncomplete";
                     } else {report[@"reason"]=@"panelAXGeometryUnconfirmed";report[@"panelFrameRead"]=@(error);}
                 } else report[@"reason"]=@"panelIdentityOrVisibilityUnconfirmed";
-                if(selected && scrolls.count && ![selected[@"offscreen"] boolValue]) {
+                if(selected && (scrolls.count || [selectedIdentifier hasPrefix:@"task-board-toggle-"]) && ![selected[@"offscreen"] boolValue]) {
                     NSDictionary *container=r4ScrollContainer((__bridge AXUIElementRef)selected[@"element"],panel,host,frame,deadline);
                     CGRect bounds=CGRectNull;
                     if(!container || !r4Rect((__bridge AXUIElementRef)selected[@"element"],&bounds,NULL)) {
@@ -1004,7 +1010,7 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                     }
                     BOOL validButton=r4Button((__bridge AXUIElementRef)selected[@"element"],panel,host,
                         [NSSet setWithObject:selectedIdentifier],freshFrame,NO,last);
-                    if(validButton && scrolls.count) {
+                    if(validButton && (scrolls.count || [selectedIdentifier hasPrefix:@"task-board-toggle-"])) {
                         NSDictionary *container=r4ScrollContainer((__bridge AXUIElementRef)selected[@"element"],panel,host,freshFrame,deadline);
                         CGRect bounds=CGRectNull;
                         BOOL visible=container && r4Rect((__bridge AXUIElementRef)selected[@"element"],&bounds,NULL) &&

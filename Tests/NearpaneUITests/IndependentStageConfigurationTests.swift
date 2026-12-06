@@ -5,6 +5,23 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct IndependentStageConfigurationTests {
+    @Test func fullCompanionAcceptanceRequiresTheDisposableCompleteEngineeringHost() {
+        for fullBuild in [false, true] {
+            for signed in [false, true] {
+                for hosted in [false, true] {
+                    for scenario in [IndependentStageAcceptance.ProductScenario.full, .switching, .mixedSelection,
+                                     .nativeSplitHost, .physicalGestures, .sidebarPressureLeft] {
+                        #expect(IndependentStageModuleAcceptance.requested(scenario: scenario, signed: signed,
+                            completeBuild: fullBuild, hosted: hosted) == (fullBuild && !signed && hosted && scenario == .full))
+                    }
+                }
+            }
+        }
+        #expect(IndependentStageModuleAcceptance.moduleIDs == [BuiltinCatalog.screenshots, BuiltinCatalog.files,
+            BuiltinCatalog.lyrics, BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.desktop])
+        #expect(!IndependentStageModuleAcceptance.moduleIDs.contains(BuiltinCatalog.voice))
+    }
+
     @Test func originalPickerPanelRequiresPhysicalClearance() {
         let screen = CGRect(x: 0, y: 0, width: 1024, height: 768)
         var panel: [String: Any] = [kCGWindowNumber as String: UInt32(48), kCGWindowOwnerPID as String: Int32(71),
