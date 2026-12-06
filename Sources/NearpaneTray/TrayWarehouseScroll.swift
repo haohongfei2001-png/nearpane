@@ -67,7 +67,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         let scroll = CaptureAwareScrollView()
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
-        scroll.hasVerticalScroller = true
+        scroll.hasVerticalScroller = false
         scroll.hasHorizontalScroller = false
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
@@ -253,7 +253,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             value = next
             scroll.coordinator = self
             scroll.captureActive = next.captureActive
-            scroll.hasVerticalScroller = !next.captureActive
+            scroll.hasVerticalScroller = false
             builder = { slot, size in AnyView(next.content(slot, size)
                 .environment(\.accessibilityEnabled, next.accessibilityEnabled)
                 .environment(\.colorScheme, next.colorScheme).id(slot)) }

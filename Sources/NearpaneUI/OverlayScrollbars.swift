@@ -5,7 +5,8 @@ import SwiftUI
 /// content instead of subtracting from the stable Space-card cross-axis size.
 extension View {
     func overlayScrollbars() -> some View {
-        background {
+        scrollIndicators(.hidden)
+            .background {
             OverlayScrollbarsProbe()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

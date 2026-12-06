@@ -468,7 +468,7 @@ enum AdmissionPlacement: String, CaseIterable {
                         .accessibilityIdentifier("admission-window-" + (choice.number.map(String.init) ?? choice.id.uuidString))
                     }
                 }
-            }.frame(height: min(96, CGFloat(selection.choices.count) * 24))
+            }.scrollIndicators(.hidden).frame(height: min(96, CGFloat(selection.choices.count) * 24))
         }
         if !selection.picks.isEmpty {
             Text(selection.picks.map { pick in
