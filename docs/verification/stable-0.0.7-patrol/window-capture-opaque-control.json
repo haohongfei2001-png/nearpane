@@ -146,6 +146,114 @@
         "tealFraction": 0,
         "width": 776
       }
+    },
+    {
+      "localTrial": "034913-5f06819",
+      "epoch": 1796672961.0683038,
+      "officialHostPID": 3953,
+      "fixtureAXOwned": true,
+      "backdropSeparate": true,
+      "fixtureGeometryPoints": [
+        850,
+        662,
+        220,
+        167
+      ],
+      "candidateSelectedByFrozenFilter": {
+        "systemOwner": "com.apple.notificationcenterui",
+        "windowLevel": 21,
+        "geometryPoints": [
+          0,
+          0,
+          1920,
+          1080
+        ]
+      },
+      "controlByKnownFixtureWindowID": {
+        "height": 334,
+        "matchesFixture": true,
+        "orangeFraction": 0.0712890625,
+        "orangeRelativeX": 0.22651663405088063,
+        "tealFraction": 0.723388671875,
+        "width": 440
+      },
+      "modeGuard": {
+        "cancelVisible": true,
+        "alternateModeAvailability": [
+          false,
+          true,
+          true
+        ]
+      },
+      "newQueueRows": 1,
+      "signedProductResult": {
+        "height": 260,
+        "matchesFixture": false,
+        "orangeFraction": 0,
+        "orangeRelativeX": -1,
+        "tealFraction": 0,
+        "width": 776
+      }
+    },
+    {
+      "localTrial": "035554-cecaa10",
+      "epoch": 1796673356.6814442,
+      "officialHostPID": 3953,
+      "fixtureAXOwned": true,
+      "backdropSeparate": true,
+      "fixtureGeometryPoints": [
+        850,
+        662,
+        220,
+        167
+      ],
+      "candidateSelectedByFrozenFilter": {
+        "systemOwner": "com.apple.notificationcenterui",
+        "windowLevel": 21,
+        "geometryPoints": [
+          0,
+          0,
+          1920,
+          1080
+        ]
+      },
+      "controlByKnownFixtureWindowID": {
+        "height": 334,
+        "matchesFixture": true,
+        "orangeFraction": 0.0712890625,
+        "orangeRelativeX": 0.22651663405088063,
+        "tealFraction": 0.723388671875,
+        "width": 440
+      },
+      "modeGuard": {
+        "cancelVisible": true,
+        "alternateModeAvailability": [
+          false,
+          true,
+          true
+        ]
+      },
+      "newQueueRows": 1,
+      "signedProductResult": {
+        "height": 260,
+        "matchesFixture": false,
+        "orangeFraction": 0,
+        "orangeRelativeX": -1,
+        "tealFraction": 0,
+        "width": 776
+      },
+      "actualCaptureChild": {
+        "event": "window-child-selection",
+        "epoch": 1796673358.877938,
+        "privateHostPID": 3953,
+        "directCaptureChildPID": 84870,
+        "selectedWindow": 61,
+        "expectedWindow": 12014,
+        "sameTarget": false,
+        "ownerBundle": "com.apple.notificationcenterui",
+        "ownerLevel": 21,
+        "predictedWindow": 61
+      }
     }
   ]
 }
