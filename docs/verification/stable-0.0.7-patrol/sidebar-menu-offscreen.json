@@ -1,0 +1,212 @@
+{
+  "version": "Stable 0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "testedOS": "macOS 27.0 (26A428)",
+  "timeZone": "Asia/Shanghai",
+  "signedHostPID": 3953,
+  "originalSidebarWindow": 9295,
+  "fullscreenFixture": {
+    "enter": "2026-12-07T23:01:44.371Z",
+    "exit": "2026-12-07T23:01:45.551Z",
+    "flowEnd": "2026-12-08T07:02:37.320+08:00",
+    "businessComplete": true,
+    "originalSidebarMissingAtEnd": true
+  },
+  "menuActions": [
+    {
+      "command": "侧栏最小化",
+      "menuWindow": 16030,
+      "iconMouseHitCount": 0,
+      "iconMouseSamples": 9,
+      "iconMouseInputDispatched": false,
+      "iconAXPressResult": -25204,
+      "menuItemPressProcessExit": 0,
+      "exactDispatchTimeRecorded": false
+    },
+    {
+      "command": "恢复侧栏",
+      "menuWindow": 16031,
+      "iconMouseHitCount": 0,
+      "iconMouseSamples": 9,
+      "iconMouseInputDispatched": false,
+      "iconAXPressResult": -25204,
+      "menuItemPressProcessExit": 0,
+      "exactDispatchTimeRecorded": false
+    }
+  ],
+  "sampleWindows": {
+    "originalSamples": {
+      "timestamps": [
+        "2026-12-08T07:03:15.378+08:00",
+        "2026-12-08T07:03:16.279+08:00",
+        "2026-12-08T07:03:17.154+08:00",
+        "2026-12-08T07:03:18.019+08:00"
+      ],
+      "samples": 4,
+      "activeOrdinarySpace": 4,
+      "signedFrontProcess": 3953,
+      "originalWindow": 9295,
+      "originalOnScreen": false,
+      "originalMemberships": [
+        4,
+        5,
+        6
+      ],
+      "alpha": 1,
+      "visibleLayer3WindowIDs": [],
+      "spanSeconds": 2.641
+    },
+    "afterFirst": {
+      "timestamps": [
+        "2026-12-08T07:03:20.374+08:00",
+        "2026-12-08T07:03:20.664+08:00",
+        "2026-12-08T07:03:20.977+08:00",
+        "2026-12-08T07:03:21.243+08:00",
+        "2026-12-08T07:03:21.546+08:00",
+        "2026-12-08T07:03:21.829+08:00",
+        "2026-12-08T07:03:22.146+08:00",
+        "2026-12-08T07:03:22.417+08:00"
+      ],
+      "samples": 8,
+      "activeOrdinarySpace": 4,
+      "signedFrontProcess": 3953,
+      "originalWindow": 9295,
+      "originalOnScreen": false,
+      "originalMemberships": [
+        4,
+        5,
+        6
+      ],
+      "alpha": 1,
+      "visibleLayer3WindowIDs": [],
+      "spanSeconds": 2.043
+    },
+    "afterSecond": {
+      "timestamps": [
+        "2026-12-08T07:03:25.062+08:00",
+        "2026-12-08T07:03:25.385+08:00",
+        "2026-12-08T07:03:25.704+08:00",
+        "2026-12-08T07:03:26.009+08:00",
+        "2026-12-08T07:03:26.324+08:00",
+        "2026-12-08T07:03:26.646+08:00",
+        "2026-12-08T07:03:26.951+08:00",
+        "2026-12-08T07:03:27.240+08:00",
+        "2026-12-08T07:03:27.562+08:00",
+        "2026-12-08T07:03:27.894+08:00",
+        "2026-12-08T07:03:28.207+08:00",
+        "2026-12-08T07:03:28.493+08:00",
+        "2026-12-08T07:03:28.802+08:00",
+        "2026-12-08T07:03:29.125+08:00",
+        "2026-12-08T07:03:29.454+08:00",
+        "2026-12-08T07:03:29.751+08:00",
+        "2026-12-08T07:03:30.071+08:00",
+        "2026-12-08T07:03:30.397+08:00",
+        "2026-12-08T07:03:30.730+08:00",
+        "2026-12-08T07:03:31.047+08:00"
+      ],
+      "samples": 20,
+      "activeOrdinarySpace": 4,
+      "signedFrontProcess": 3953,
+      "originalWindow": 9295,
+      "originalOnScreen": false,
+      "originalMemberships": [
+        4,
+        5,
+        6
+      ],
+      "alpha": 1,
+      "visibleLayer3WindowIDs": [],
+      "spanSeconds": 5.985
+    }
+  },
+  "configuration": {
+    "before": {
+      "surfaceHidden": false,
+      "surfaceMinimized": false,
+      "showsMenuBarIcon": true
+    },
+    "beforeSecondMinimizedGateWasReached": true,
+    "comparedFields": [
+      "surfaceMinimized",
+      "surfaceHidden",
+      "showsMenuBarIcon",
+      "preferredDisplayID",
+      "displays",
+      "modules"
+    ],
+    "finalEqualsInitial": true,
+    "perWindowSampleConfigurationRecorded": false
+  },
+  "laterSameWindow": {
+    "lastRecordedOffSample": "2026-12-08T07:03:31.047+08:00",
+    "previousObserverPoll": "2026-12-08T07:03:53.710+08:00",
+    "firstObserverOn": "2026-12-08T07:03:54.664+08:00",
+    "activeSpace": 4,
+    "originalMemberships": [
+      4,
+      5,
+      6
+    ],
+    "timeSinceLastOffSampleSeconds": 23.617,
+    "interveningManagementActions": [
+      {
+        "at": "2026-12-08T07:03:31.798+08:00",
+        "action": "main-nav-modules"
+      },
+      {
+        "at": "2026-12-08T07:03:32.014+08:00",
+        "action": "module-enabled-com.holdsnow.nearpane.files"
+      },
+      {
+        "at": "2026-12-08T07:03:32.370+08:00",
+        "action": "main-nav-library"
+      },
+      {
+        "at": "2026-12-08T07:03:32.633+08:00",
+        "action": "main-nav-modules"
+      },
+      {
+        "at": "2026-12-08T07:03:32.829+08:00",
+        "action": "module-enabled-com.holdsnow.nearpane.files"
+      },
+      {
+        "at": "2026-12-08T07:03:33.171+08:00",
+        "action": "main-nav-library"
+      },
+      {
+        "at": "2026-12-08T07:03:38.971+08:00",
+        "action": "main-nav-library"
+      },
+      {
+        "at": "2026-12-08T07:03:48.141+08:00",
+        "action": "main-nav-settings"
+      },
+      {
+        "at": "2026-12-08T07:03:48.312+08:00",
+        "action": "settings-nav-dimensions"
+      },
+      {
+        "at": "2026-12-08T07:03:48.839+08:00",
+        "action": "main-nav-settings"
+      },
+      {
+        "at": "2026-12-08T07:03:52.573+08:00",
+        "action": "main-nav-modules"
+      },
+      {
+        "at": "2026-12-08T07:03:52.753+08:00",
+        "action": "module-open-com.holdsnow.nearpane.riftlet"
+      },
+      {
+        "at": "2026-12-08T07:03:52.970+08:00",
+        "action": "main-nav-modules"
+      }
+    ]
+  },
+  "scope": "One issued pair. Earlier 06:54 control issued zero menu-item commands. Exact dispatch timestamps were not emitted by this trial. No specific cause is established for the later return.",
+  "sourceLocations": [
+    "Sources/NearpaneHost/NearpaneApp.swift:1138–1142",
+    "Sources/NearpaneHost/NearpaneApp.swift:1314–1318",
+    "Sources/NearpaneUI/DisplayPanels.swift:42–51"
+  ]
+}
