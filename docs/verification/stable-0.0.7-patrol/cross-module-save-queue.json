@@ -1,0 +1,375 @@
+{
+  "type": "Frozen component, temporary private local APFS, 64 tasks per store, 30 newly created stores, five independent stores per condition, randomized scenario order. No injected delay.",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "method": "Use actual acceptContinuousEdit on a selection spanning two existing note sections. Verify structural undo provided. Immediately call updateRecord on the task, or wait for finishSavingSynchronously before timing the same task update. Reopen fresh store to check exact edited note and task after timing.",
+  "rangeMedianMaxMs": {
+    "600": {
+      "immediate": [
+        0.737958,
+        0.756417,
+        1.356042
+      ],
+      "after-drain": [
+        0.180167,
+        0.182,
+        0.475
+      ]
+    },
+    "180000": {
+      "immediate": [
+        4.520542,
+        4.608333,
+        5.271125
+      ],
+      "after-drain": [
+        0.198,
+        0.205125,
+        0.238166
+      ]
+    },
+    "1200000": {
+      "immediate": [
+        25.429792,
+        25.892167,
+        30.632375
+      ],
+      "after-drain": [
+        0.219459,
+        0.24975,
+        0.316417
+      ]
+    }
+  },
+  "samples": [
+    {
+      "condition": "after-drain",
+      "accepted": true,
+      "trial": "5-50-after-drain",
+      "structuralUndoConfirmed": true,
+      "taskUpdateMs": 0.182,
+      "characters": 600,
+      "manualQueueDrainMs": 0.608792,
+      "freshModelReadback": true,
+      "epoch": 1796674124.6671891
+    },
+    {
+      "characters": 1200000,
+      "condition": "immediate",
+      "freshModelReadback": true,
+      "manualQueueDrainMs": 0.000375,
+      "trial": "5-100000-immediate",
+      "taskUpdateMs": 25.892167,
+      "accepted": true,
+      "structuralUndoConfirmed": true,
+      "epoch": 1796674125.0291982
+    },
+    {
+      "structuralUndoConfirmed": true,
+      "epoch": 1796674125.404595,
+      "taskUpdateMs": 0.240083,
+      "accepted": true,
+      "characters": 1200000,
+      "trial": "4-100000-after-drain",
+      "freshModelReadback": true,
+      "manualQueueDrainMs": 24.633125,
+      "condition": "after-drain"
+    },
+    {
+      "taskUpdateMs": 0.219459,
+      "freshModelReadback": true,
+      "condition": "after-drain",
+      "trial": "3-100000-after-drain",
+      "manualQueueDrainMs": 25.934458,
+      "characters": 1200000,
+      "epoch": 1796674125.790326,
+      "structuralUndoConfirmed": true,
+      "accepted": true
+    },
+    {
+      "condition": "immediate",
+      "taskUpdateMs": 4.520542,
+      "accepted": true,
+      "manualQueueDrainMs": 0.0005,
+      "epoch": 1796674126.093073,
+      "trial": "1-15000-immediate",
+      "characters": 180000,
+      "structuralUndoConfirmed": true,
+      "freshModelReadback": true
+    },
+    {
+      "condition": "immediate",
+      "manualQueueDrainMs": 0.000417,
+      "accepted": true,
+      "structuralUndoConfirmed": true,
+      "epoch": 1796674126.371784,
+      "freshModelReadback": true,
+      "trial": "4-15000-immediate",
+      "characters": 180000,
+      "taskUpdateMs": 4.608333
+    },
+    {
+      "structuralUndoConfirmed": true,
+      "epoch": 1796674126.6860352,
+      "condition": "immediate",
+      "manualQueueDrainMs": 0.000375,
+      "accepted": true,
+      "trial": "3-15000-immediate",
+      "characters": 180000,
+      "freshModelReadback": true,
+      "taskUpdateMs": 5.271125
+    },
+    {
+      "trial": "3-100000-immediate",
+      "epoch": 1796674127.085391,
+      "manualQueueDrainMs": 0.0005,
+      "freshModelReadback": true,
+      "condition": "immediate",
+      "characters": 1200000,
+      "taskUpdateMs": 26.608209,
+      "accepted": true,
+      "structuralUndoConfirmed": true
+    },
+    {
+      "manualQueueDrainMs": 0.000417,
+      "condition": "immediate",
+      "structuralUndoConfirmed": true,
+      "accepted": true,
+      "trial": "2-100000-immediate",
+      "characters": 1200000,
+      "epoch": 1796674127.453829,
+      "taskUpdateMs": 25.429792,
+      "freshModelReadback": true
+    },
+    {
+      "condition": "after-drain",
+      "structuralUndoConfirmed": true,
+      "freshModelReadback": true,
+      "trial": "4-15000-after-drain",
+      "characters": 180000,
+      "epoch": 1796674127.758315,
+      "taskUpdateMs": 0.20325,
+      "manualQueueDrainMs": 4.238792,
+      "accepted": true
+    },
+    {
+      "taskUpdateMs": 0.208292,
+      "characters": 180000,
+      "trial": "3-15000-after-drain",
+      "epoch": 1796674128.0489469,
+      "manualQueueDrainMs": 4.394291,
+      "condition": "after-drain",
+      "accepted": true,
+      "freshModelReadback": true,
+      "structuralUndoConfirmed": true
+    },
+    {
+      "trial": "2-100000-after-drain",
+      "freshModelReadback": true,
+      "manualQueueDrainMs": 25.025291,
+      "characters": 1200000,
+      "epoch": 1796674128.462134,
+      "condition": "after-drain",
+      "structuralUndoConfirmed": true,
+      "taskUpdateMs": 0.255959,
+      "accepted": true
+    },
+    {
+      "epoch": 1796674128.858038,
+      "structuralUndoConfirmed": true,
+      "taskUpdateMs": 25.683709,
+      "accepted": true,
+      "characters": 1200000,
+      "condition": "immediate",
+      "manualQueueDrainMs": 0.000458,
+      "trial": "4-100000-immediate",
+      "freshModelReadback": true
+    },
+    {
+      "trial": "1-100000-immediate",
+      "manualQueueDrainMs": 0.000542,
+      "characters": 1200000,
+      "taskUpdateMs": 30.632375,
+      "condition": "immediate",
+      "freshModelReadback": true,
+      "structuralUndoConfirmed": true,
+      "accepted": true,
+      "epoch": 1796674129.250935
+    },
+    {
+      "accepted": true,
+      "structuralUndoConfirmed": true,
+      "freshModelReadback": true,
+      "manualQueueDrainMs": 26.236375,
+      "epoch": 1796674129.619736,
+      "characters": 1200000,
+      "trial": "1-100000-after-drain",
+      "condition": "after-drain",
+      "taskUpdateMs": 0.24975
+    },
+    {
+      "taskUpdateMs": 0.316417,
+      "trial": "5-100000-after-drain",
+      "manualQueueDrainMs": 27.903541,
+      "condition": "after-drain",
+      "epoch": 1796674130.025444,
+      "characters": 1200000,
+      "structuralUndoConfirmed": true,
+      "accepted": true,
+      "freshModelReadback": true
+    },
+    {
+      "freshModelReadback": true,
+      "epoch": 1796674130.315691,
+      "structuralUndoConfirmed": true,
+      "accepted": true,
+      "characters": 600,
+      "trial": "3-50-immediate",
+      "taskUpdateMs": 1.356042,
+      "condition": "immediate",
+      "manualQueueDrainMs": 0.000333
+    },
+    {
+      "taskUpdateMs": 5.088625,
+      "trial": "5-15000-immediate",
+      "condition": "immediate",
+      "accepted": true,
+      "freshModelReadback": true,
+      "characters": 180000,
+      "epoch": 1796674130.604126,
+      "structuralUndoConfirmed": true,
+      "manualQueueDrainMs": 0.000375
+    },
+    {
+      "freshModelReadback": true,
+      "accepted": true,
+      "characters": 180000,
+      "structuralUndoConfirmed": true,
+      "taskUpdateMs": 0.238166,
+      "epoch": 1796674130.879642,
+      "condition": "after-drain",
+      "manualQueueDrainMs": 5.716084,
+      "trial": "2-15000-after-drain"
+    },
+    {
+      "accepted": true,
+      "structuralUndoConfirmed": true,
+      "manualQueueDrainMs": 0.742,
+      "characters": 600,
+      "freshModelReadback": true,
+      "taskUpdateMs": 0.227208,
+      "trial": "2-50-after-drain",
+      "condition": "after-drain",
+      "epoch": 1796674131.142638
+    },
+    {
+      "condition": "after-drain",
+      "epoch": 1796674131.423301,
+      "accepted": true,
+      "freshModelReadback": true,
+      "taskUpdateMs": 0.475,
+      "structuralUndoConfirmed": true,
+      "trial": "3-50-after-drain",
+      "characters": 600,
+      "manualQueueDrainMs": 0.651708
+    },
+    {
+      "accepted": true,
+      "freshModelReadback": true,
+      "taskUpdateMs": 0.737958,
+      "structuralUndoConfirmed": true,
+      "condition": "immediate",
+      "trial": "2-50-immediate",
+      "manualQueueDrainMs": 0.000458,
+      "characters": 600,
+      "epoch": 1796674131.7054791
+    },
+    {
+      "structuralUndoConfirmed": true,
+      "trial": "2-15000-immediate",
+      "manualQueueDrainMs": 0.000458,
+      "taskUpdateMs": 4.540125,
+      "characters": 180000,
+      "freshModelReadback": true,
+      "condition": "immediate",
+      "accepted": true,
+      "epoch": 1796674131.994298
+    },
+    {
+      "taskUpdateMs": 0.825458,
+      "accepted": true,
+      "freshModelReadback": true,
+      "characters": 600,
+      "epoch": 1796674132.265013,
+      "manualQueueDrainMs": 0.000417,
+      "trial": "5-50-immediate",
+      "structuralUndoConfirmed": true,
+      "condition": "immediate"
+    },
+    {
+      "characters": 600,
+      "freshModelReadback": true,
+      "manualQueueDrainMs": 0.000375,
+      "taskUpdateMs": 0.756417,
+      "structuralUndoConfirmed": true,
+      "epoch": 1796674132.546673,
+      "condition": "immediate",
+      "trial": "1-50-immediate",
+      "accepted": true
+    },
+    {
+      "characters": 180000,
+      "condition": "after-drain",
+      "structuralUndoConfirmed": true,
+      "taskUpdateMs": 0.205125,
+      "trial": "1-15000-after-drain",
+      "accepted": true,
+      "epoch": 1796674132.837548,
+      "manualQueueDrainMs": 4.282542,
+      "freshModelReadback": true
+    },
+    {
+      "characters": 180000,
+      "structuralUndoConfirmed": true,
+      "epoch": 1796674133.121529,
+      "condition": "after-drain",
+      "manualQueueDrainMs": 4.432625,
+      "accepted": true,
+      "freshModelReadback": true,
+      "taskUpdateMs": 0.198,
+      "trial": "5-15000-after-drain"
+    },
+    {
+      "freshModelReadback": true,
+      "condition": "immediate",
+      "epoch": 1796674133.389555,
+      "manualQueueDrainMs": 0.000416,
+      "characters": 600,
+      "trial": "4-50-immediate",
+      "taskUpdateMs": 0.738584,
+      "accepted": true,
+      "structuralUndoConfirmed": true
+    },
+    {
+      "trial": "4-50-after-drain",
+      "condition": "after-drain",
+      "epoch": 1796674133.665448,
+      "manualQueueDrainMs": 0.584417,
+      "taskUpdateMs": 0.180167,
+      "characters": 600,
+      "accepted": true,
+      "structuralUndoConfirmed": true,
+      "freshModelReadback": true
+    },
+    {
+      "manualQueueDrainMs": 0.588292,
+      "structuralUndoConfirmed": true,
+      "accepted": true,
+      "freshModelReadback": true,
+      "condition": "after-drain",
+      "trial": "1-50-after-drain",
+      "taskUpdateMs": 0.181958,
+      "epoch": 1796674133.9467568,
+      "characters": 600
+    }
+  ]
+}
