@@ -107,8 +107,8 @@ public struct SettingsView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().frame(width: 24, height: 24).accessibilityHidden(true)
+                BundledApplicationIconView()
+                    .frame(width: 24, height: 24).accessibilityHidden(true)
                 Text("Nearpane").font(.system(size: 15, weight: .semibold))
             }.padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 16)
             VStack(spacing: 4) {

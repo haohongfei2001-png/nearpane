@@ -535,6 +535,24 @@ enum UnifiedWorkbenchAcceptance {
         for row in rows where row.identifier.hasPrefix(prefix) && visible(row.frame) {
             frames[String(row.identifier.dropFirst(prefix.count))] = row.frame
         }
+        // The native roster's AXScrollArea can absorb the outer SwiftUI
+        // workspace marker. Its actual window/group cards remain exposed.
+        // Require those visible contents even if an empty wrapper survives;
+        // the function-board button is never evidence of a desktop workspace.
+        let desktopCards = rows.compactMap { row -> NSRect? in
+            let card = row.role == "AXButton" &&
+                (row.identifier.hasPrefix("current-desktop-window:") ||
+                 row.identifier.hasPrefix("native-held-group:"))
+            let group = row.role == "AXGroup" &&
+                (row.identifier.hasPrefix("observed-window-group:") ||
+                 row.identifier.hasPrefix("current-split-view:"))
+            guard card || group, let frame = row.frame, visible(frame) else { return nil }
+            return frame.intersection(window.frame)
+        }
+        frames.removeValue(forKey: BuiltinCatalog.desktop)
+        if let first = desktopCards.first {
+            frames[BuiltinCatalog.desktop] = desktopCards.dropFirst().reduce(first) { $0.union($1) }
+        }
         // Embedded native scroll surfaces expose their own identities; SwiftUI
         // need not retain a second AX node for the enclosing workspace marker.
         // Require the actual visible editor/lyric viewport, not a selected button.
