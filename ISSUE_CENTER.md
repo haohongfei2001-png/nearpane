@@ -637,6 +637,8 @@
 
 **同一损坏资料、四个原生表面的对照。** 将 `a1b712f` 的生产 SwiftUI 视图装入云端 AppKit 原生窗口，用同一损坏主档及有效备份分别打开记事本仓库、待办仓库、记事本小板和待办小板。两个仓库均有「暂时无法打开记事本」，恢复操作 0/2；两个小板均有「恢复最近保存的副本」，2/2。通过记事本小板实际按下恢复按钮后，重开存储读回原中文正文及已完成的待办，损坏原字节另存仍在。该实验证实差异位于界面入口，恢复数据链路可用。范围为候选的原生组件宿主，未改包完整应用结果另列。[四个界面的原图、控件树与恢复回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47941293076/artifacts/16116046409)
 
+**未改包候选原生复现，P1 已确认、待开发。** ARM macOS 26.7.2（25G332），0.0.8（128）`a1b712f`，展开安装的工程压缩包 SHA-256 `0744100a917b8d88a3ffc2ca545f9ace2ff5593cef01d2547d5c911238fd7000`。同一独立用户资料，先从主管理窗分别读回正确中文正文与已完成待办；退出，仅损坏测试主档，保留已验证备份。重开后，两个仓库均显示「暂时无法打开记事本」并且没有恢复按钮。切至小板，同一备份有恢复按钮；按下一次后，重开核对两个标记都在磁盘上，原损坏文件的字节哈希得到保留。完整流程验证了用户差异，亦澄清此例的影响是仓库入口不可达，数据仍可从小板恢复。[未改包原图、健康对照与恢复结果](https://github.com/haohongfei2001-png/nearpane/actions/runs/47941293076/artifacts/16114672605) · [独立原生组件回执](https://github.com/haohongfei2001-png/nearpane/blob/ec5981ff79dfecc0966030863cda521aba02228e/evidence/recovery-a1b712f/component-result.json)
+
 ### NP-LYRICS-DETAIL-INSETS-001 — 音乐详情正文贴导航分栏，右侧操作贴窗边
 
 - **P2 · 音乐板／设置 · 历史原生截图确认。** 0.0.8（128），`53c08df`，ARM macOS 27.0.1，920 × 677 像素原生管理窗，合成曲目。由设置→音乐板分别进入完整歌词、歌词来源、时间校准。三页正文都从左侧分界旁约 1–2 px 起笔，「回到当前句」贴到右缘；同窗常规音乐设置正文有约 30 px 内距。视线很难把歌词与左栏区分开。原图为 `unified-workbench-evidence/native/lyrics-{fullLyrics,source,adjustment}.png`。[原生运行与图像](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791)
