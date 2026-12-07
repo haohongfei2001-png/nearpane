@@ -303,6 +303,8 @@
 
 **真实播放器控制完成后的全屏退出。** 03:15 前后，Host PID 3953 的普通 Space 4 上原侧栏为窗口 9295。桌面收起后，从音乐竖条展开并按实际板内控件，Apple Music 先读回 paused 再读回 playing，返回竖条；进入下一组之前已观察到 9295 恢复原 240×680 几何。随后进入原生全屏，从全屏竖条窗口 9935 同样完成暂停、播放与回竖条。系统夹具正常退出，普通 Space 4 和侧栏配置已恢复，此时在屏侧栏列表为空。该次观察说明全屏内业务交互可以完成，回到普通桌面时侧栏仍可短暂缺失。没有据此推断丢失时长或播放器是原因。[控件状态与窗口取证](docs/verification/stable-0.0.7-patrol/sidebar-rail-playback.json)
 
+**音乐专项原窗的后续位置。** 流程结束后，以相同 PID 3953 和原窗口 9295 匹配后台采样。+21.4 秒时普通 Space 4 活动，该窗仍属于 Space 4 但离屏。+66.5 秒时有两个普通显示空间同时活动，9295 在屏但仅属于另一个 Space 821。+112.0 秒时再次只有普通 Space 4 活动，9295 属于该 Space 且已上屏。期间有显示器配置变化；无法由这些离散样本确定自行恢复的时间或触发它的操作。[同窗与 Space 成员详情](docs/verification/stable-0.0.7-patrol/sidebar-rail-playback.json)
+
 ### NP-STAGE-MANAGER-AVOIDANCE-001 — Stable 正式版避让 Apple 原生 Stage Manager 缩略栏
 
 - **优先级：** P1
@@ -490,6 +492,8 @@
 - **证据**　五次返回通用均读到相同结果，采样时间为 00:13:03.237, 00:13:03.704, 00:13:04.159, 00:13:04.637, 00:13:04.937（UTC+8）。无障碍读回 `settings-login-item / AXCheckBox / enabled=false / value=0`，并读到同页上述提示。频率为单机同一进程 5/5，未推断其他安装出现概率。
 - **代码与根因**　通用页在 `.notFound` 下无条件禁用开关并显示移动提示，未核对当前应用路径；同页直接读取 `SMAppService.mainApp.status`。已确认错误提示的映射，系统返回该状态的原因未知。[MainWindowGeneralSettings.swift L19–29](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/MainWindowGeneralSettings.swift#L19-L29)、[L68–73](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/MainWindowGeneralSettings.swift#L68-L73)。
 - **临时处理与回归**　手动启动 Nearpane 可以继续使用其余功能。本次未验证可恢复登录启动的替代操作。建议只在确实需要移动时提示移动；已安装时显示服务状态、重试或系统设置入口。对应用程序目录内外、未注册、待批准、已注册和服务不可用逐项验证，覆盖真实启用／停用、重启和重新登录后的结果。
+
+**正式包的实际指针输入复核。** 隔离资料中每次将鼠标输入送到登录开关的中心，5/5 通过目标窗口命中检查。输入前后开关都保持禁用、值为 0，安装位置提示仍在，也未出现前往系统批准的入口。此次核对没有触发登录项目注册或改变系统批准状态。[逐次输入与四项状态读回](docs/verification/stable-0.0.7-patrol/login-disabled-pointer.json)
 
 ### NP-FILE-DISPLAY-TIME-001 — 外部改名会重置保存时间，已到期文件重新出现在文件板
 

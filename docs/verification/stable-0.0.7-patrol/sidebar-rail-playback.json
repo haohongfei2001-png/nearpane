@@ -149,5 +149,109 @@
       "restoredPreference": true,
       "originalPanelVisible": false
     }
-  ]
+  ],
+  "returnWindowObservations": [
+    {
+      "epoch": 1796670928.535841,
+      "seconds": 21.422,
+      "signedPID": 3953,
+      "sameIdentity": true,
+      "activeSpaces": [
+        {
+          "type": 0,
+          "active": 4
+        }
+      ],
+      "windows": [
+        {
+          "id": 9295,
+          "onScreen": false,
+          "memberships": [
+            5,
+            6,
+            4
+          ],
+          "bounds": {
+            "X": 6,
+            "Height": 680,
+            "Y": 34,
+            "Width": 240
+          },
+          "alpha": 1,
+          "layer": 3
+        }
+      ],
+      "exactOriginalActiveSet": true,
+      "originalWindowVisibleInOriginalSpace": false
+    },
+    {
+      "epoch": 1796670973.5655289,
+      "seconds": 66.452,
+      "signedPID": 3953,
+      "sameIdentity": true,
+      "activeSpaces": [
+        {
+          "type": 0,
+          "active": 4
+        },
+        {
+          "type": 0,
+          "active": 821
+        }
+      ],
+      "windows": [
+        {
+          "id": 9295,
+          "onScreen": true,
+          "memberships": [
+            821
+          ],
+          "bounds": {
+            "X": 2634,
+            "Height": 440,
+            "Y": 34,
+            "Width": 240
+          },
+          "alpha": 1,
+          "layer": 3
+        }
+      ],
+      "exactOriginalActiveSet": false,
+      "originalWindowVisibleInOriginalSpace": false
+    },
+    {
+      "epoch": 1796671019.148861,
+      "seconds": 112.035,
+      "signedPID": 3953,
+      "sameIdentity": true,
+      "activeSpaces": [
+        {
+          "type": 0,
+          "active": 4
+        }
+      ],
+      "windows": [
+        {
+          "id": 9295,
+          "onScreen": true,
+          "memberships": [
+            6,
+            5,
+            4
+          ],
+          "bounds": {
+            "X": 6,
+            "Height": 796,
+            "Y": 34,
+            "Width": 240
+          },
+          "alpha": 1,
+          "layer": 3
+        }
+      ],
+      "exactOriginalActiveSet": true,
+      "originalWindowVisibleInOriginalSpace": true
+    }
+  ],
+  "relativeTimeNote": "Relative to the full trial result after the native fullscreen fixture had returned to the original desktop, not a compositor animation timestamp."
 }
