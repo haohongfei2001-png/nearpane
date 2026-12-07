@@ -1,0 +1,375 @@
+{
+  "source": "a1b712f2e72da91b042ff990adf2519bc446fd4c",
+  "type": "WindowServer software virtual display on disposable hosted Mac; no physical cable, panel, or owner Mac",
+  "events": [
+    {
+      "stage": "01-single",
+      "seconds": 16.365
+    },
+    {
+      "stage": "02-dual-left",
+      "seconds": 21.765
+    },
+    {
+      "stage": "03-off-control",
+      "seconds": 27.193
+    },
+    {
+      "stage": "03-off-main",
+      "screencaptureExit": 0
+    },
+    {
+      "stage": "03-off-virtual",
+      "screencaptureExit": 0
+    },
+    {
+      "stage": "04-on-early",
+      "seconds": 30.977
+    },
+    {
+      "stage": "05-on-settled",
+      "seconds": 34.237
+    },
+    {
+      "stage": "05-on-main",
+      "screencaptureExit": 0
+    },
+    {
+      "stage": "05-on-virtual",
+      "screencaptureExit": 0
+    },
+    {
+      "stage": "06-management-on-virtual",
+      "seconds": 38.042
+    },
+    {
+      "stage": "07-before-unplug",
+      "seconds": 40.281
+    },
+    {
+      "stage": "07-unplug-before-main",
+      "screencaptureExit": 0
+    },
+    {
+      "stage": "07-unplug-before-secondary",
+      "screencaptureExit": 0
+    },
+    {
+      "stage": "08-unplug-no-reopen",
+      "seconds": 42.815
+    },
+    {
+      "stage": "08-unplug-no-reopen",
+      "screencaptureExit": 0
+    }
+  ],
+  "hostSHA256": "e5f4886726c6272728366374271c04d1270c2d2b2a103153c195e1e858201397",
+  "virtualDescriptor": {
+    "actual": [
+      1920,
+      1080,
+      800,
+      600
+    ],
+    "commit": 0,
+    "create": 0,
+    "id": 2,
+    "origin": 0,
+    "status": "READY"
+  },
+  "arrange": {
+    "active": [
+      {
+        "bounds": [
+          0,
+          0,
+          1920,
+          1080
+        ],
+        "id": 1,
+        "main": 1,
+        "mirrors": 0,
+        "pixels": [
+          1920,
+          1080
+        ]
+      },
+      {
+        "bounds": [
+          1920,
+          1080,
+          800,
+          600
+        ],
+        "id": 2,
+        "main": 0,
+        "mirrors": 0,
+        "pixels": [
+          800,
+          600
+        ]
+      }
+    ],
+    "ax": 1,
+    "candidatePID": 1294,
+    "commit": 0,
+    "origin": 0,
+    "start": 0
+  },
+  "fixtureMove": [
+    {
+      "active": [
+        {
+          "bounds": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "id": 1,
+          "main": 1,
+          "mirrors": 0,
+          "pixels": [
+            1920,
+            1080
+          ]
+        },
+        {
+          "bounds": [
+            -800,
+            0,
+            800,
+            600
+          ],
+          "id": 2,
+          "main": 0,
+          "mirrors": 0,
+          "pixels": [
+            800,
+            600
+          ]
+        }
+      ],
+      "ax": 1,
+      "axSetStatus": 0,
+      "candidatePID": 1294,
+      "moved": "A0"
+    },
+    {
+      "active": [
+        {
+          "bounds": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "id": 1,
+          "main": 1,
+          "mirrors": 0,
+          "pixels": [
+            1920,
+            1080
+          ]
+        },
+        {
+          "bounds": [
+            -800,
+            0,
+            800,
+            600
+          ],
+          "id": 2,
+          "main": 0,
+          "mirrors": 0,
+          "pixels": [
+            800,
+            600
+          ]
+        }
+      ],
+      "ax": 1,
+      "axSetStatus": 0,
+      "candidatePID": 1294,
+      "moved": "A1"
+    }
+  ],
+  "avoidance": {
+    "offRealSeamAndClear": true,
+    "offPositiveIntersectsRightStrip": false,
+    "observableWorkerPositiveControl": false,
+    "offA0": [
+      -69,
+      125,
+      215,
+      188
+    ],
+    "onA0": [
+      -69,
+      125,
+      215,
+      188
+    ],
+    "offA1": [
+      801,
+      215,
+      215,
+      188
+    ],
+    "onA1": [
+      801,
+      215,
+      215,
+      188
+    ],
+    "onAXAndCGAgree": true,
+    "onA0Preserved": true,
+    "eligibleForBehaviorConclusion": false
+  },
+  "moveManagement": {
+    "active": [
+      {
+        "bounds": [
+          0,
+          0,
+          1920,
+          1080
+        ],
+        "id": 1,
+        "main": 1,
+        "mirrors": 0,
+        "pixels": [
+          1920,
+          1080
+        ]
+      },
+      {
+        "bounds": [
+          -800,
+          0,
+          800,
+          600
+        ],
+        "id": 2,
+        "main": 0,
+        "mirrors": 0,
+        "pixels": [
+          800,
+          600
+        ]
+      }
+    ],
+    "ax": 1,
+    "axSetStatus": 0,
+    "candidatePID": 1294,
+    "moved": "nearpane-main-window"
+  },
+  "selectVirtualInNativeSettings": {
+    "active": [
+      {
+        "bounds": [
+          0,
+          0,
+          1920,
+          1080
+        ],
+        "id": 1,
+        "main": 1,
+        "mirrors": 0,
+        "pixels": [
+          1920,
+          1080
+        ]
+      },
+      {
+        "bounds": [
+          -800,
+          0,
+          800,
+          600
+        ],
+        "id": 2,
+        "main": 0,
+        "mirrors": 0,
+        "pixels": [
+          800,
+          600
+        ]
+      }
+    ],
+    "ax": 1,
+    "candidatePID": 1294,
+    "menuTitles": [
+      "主显示器",
+      "显示器 1 · 1,920 × 1,080",
+      "显示器 2 · 800 × 600",
+      "About This Mac",
+      "System Information",
+      "",
+      "System Settings…, 1 update",
+      "App Store",
+      "",
+      "Recent Items",
+      "Applications",
+      "A",
+      "Show “A” in Finder",
+      "Installer",
+      "Show “Installer” in Finder",
+      "System Settings",
+      "Show “System Settings” in Finder",
+      "",
+      "Documents",
+      "AnkaGuestAddons.pkg",
+      "Show “AnkaGuestAddons.pkg” in Finder",
+      "",
+      "Servers",
+      "Macintosh HD",
+      "",
+      "Clear Menu",
+      "",
+      "Force Quit…",
+      "Force Quit Nearpane",
+      "",
+      "Sleep",
+      "Restart…",
+      "Restart",
+      "Shut Down…",
+      "Shut Down",
+      "",
+      "Lock Screen",
+      "Log Out Anka…",
+      "Log Out Anka",
+      "",
+      "退出 Nearpane",
+      "Undo",
+      "Redo",
+      "",
+      "剪切",
+      "复制",
+      "粘贴",
+      "",
+      "全选",
+      "",
+      "AutoFill",
+      "Contact…",
+      "Passwords…",
+      "Credit Card…",
+      "Start Dictation…",
+      "Emoji & Symbols",
+      "打开 Nearpane",
+      "设置",
+      "侧栏最小化",
+      "检查更新",
+      "退出 Nearpane"
+    ],
+    "pickerFound": 1,
+    "selectStatus": 0
+  },
+  "beforeRemovePanelOnVirtual": true,
+  "beforeRemoveManagerOnVirtual": true,
+  "virtualRemoved": true,
+  "panelRecoveredWithoutReopening": true,
+  "managerReturnedWithoutReopening": true,
+  "status": "OBSERVED",
+  "restoredOriginalToggle": true
+}
