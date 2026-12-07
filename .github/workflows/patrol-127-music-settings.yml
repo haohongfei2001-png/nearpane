@@ -1,0 +1,40 @@
+name: Stable 127 signed music settings
+on:
+  push:
+    branches: [qa/stable127-lyric-settings-20261208]
+    paths:
+      - .github/workflows/patrol-127-music-settings.yml
+      - engineering/verification/stable127-lyric-settings/**
+permissions:
+  contents: read
+jobs:
+  signed-settings:
+    runs-on: xcode-27
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: engineering/verification/stable127-lyric-settings
+      - name: Check and open the official release in the fresh runner login
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$GITHUB_WORKSPACE/engineering/verification/stable127-lyric-settings"
+          mkdir -p "$RUNNER_TEMP/np-release" "$RUNNER_TEMP/nearpane-music-settings"
+          cd "$RUNNER_TEMP/np-release"
+          curl --fail --location --max-time 60 --silent --show-error -o stable.zip https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/Nearpane-0.0.7-127-arm64.zip
+          echo '75368339062db9cb21c5e9317f32b3ec30507da41579e355034a97df13a9818f  stable.zip' | shasum -a 256 -c -
+          ditto -x -k stable.zip .
+          package="$(find . -name Nearpane.app -type d -prune | head -1)"
+          test -n "$package" && test ! -e /Applications/Nearpane.app
+          ditto "$package" /Applications/Nearpane.app
+          clang -fobjc-arc -O1 -framework AppKit -framework ApplicationServices "$p/SettingsAX.m" -o "$RUNNER_TEMP/np-settings-ax"
+          python3 "$p/signed_settings.py"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: signed127-music-settings-evidence
+          path: ${{ runner.temp }}/nearpane-music-settings
+          if-no-files-found: warn
+          retention-days: 14
