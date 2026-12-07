@@ -659,6 +659,8 @@
 - **预期与源码边界。** 发行说明承诺原生中文输入与自动保存。仓库切换时应以输入法确认提交的文本更新正文，避免直接存入仅用于候选显示的分隔符。现有裁决没有指定切页必须自动选择首候选，也没有规定各输入法应提交拼音还是保留组合。冻结 `dismantleNSView` 在 `hasMarkedText()` 为真时先取整段 `editor.string`，随后 `unmarkText()`，再把先前快照写给正文。此路径能写入尚未确认的显示字符串；现场未采到该轮方法调用或输入法的逐回调内容，具体产生和提交撇号的时点仍待确认。[发行说明](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/docs/release/0.0.7/INSTALL.md#L25) · [编辑器拆卸](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookTextEditor.swift#L189-L197) · [同类主动结束组合入口](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookTextEditor.swift#L92-L99)
 - **临时处理、修复与回归。** 切页前先用空格选词或 Esc 取消，本轮均可预期。建议通过原生文本提交事件区分组合显示与已接受正文；保留用户有意键入的普通撇号。回归须在真实输入法中核对选词、取消、含音节边界的拼音、合法撇号，以及切页、调整窗体和重启后同一段资料。已有连续文档大项见 NP-NOTE-001。
 
+**同一签名应用的两条切换路径。** 同一微信拼音、相同前置全角句号及五个字母键，待办仓库可见后回记事本，5/5 轮编辑器及磁盘保留含 U+0027 的六个字符 `ni'hao`，均未敲入空格或撇号。直接按空格、调整窗口后按空格各 5/5 得到「你好」，Esc 5/5 保留原正文。另有 1/1 轮保持记事本页面，进入另一应用的原生全屏 Space 后返回原桌面与原管理窗口；窗口焦点已恢复，正文以五个无撇号字符 `nihao` 结束，屏幕尾文与磁盘相符。返回后「编辑尾文显示拼音且磁盘正文仍等于组词前」的组合判据为否，未发送空格。此判据没有读取签名进程内部的 `hasMarkedText()`。现场差异指向产品内拆换仓库编辑器这一支；跨应用时拼音如何确认仍按输入法行为处理，仓库切换时最先写入分隔符的具体回调待确定。[逐轮按键、后置条件及全屏进出时的焦点与 Space](docs/verification/stable-0.0.7-patrol/notebook-ime-switch.json)。
+
 ### NP-SESSION-WAKE-READBACK-001 — 唤醒后的最后一次复查早于系统就绪时，桌面工作仍会保持暂停
 
 - **P2，冻结代码路径已复现，正式应用的真实睡眠／解锁时序待验证。** Stable 0.0.7（127），源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`，macOS 27.0（26A428）。影响会话可用性判断、侧栏呈现、窗口避让与桌面读取。在同台 Mac 的独立 Swift 进程使用冻结版 `desktopAvailabilityChanged` 原方法，模拟系统可读状态并记录暂停判断。未向系统或运行中的签名宿主发送通知，未触发真实睡眠或解锁。

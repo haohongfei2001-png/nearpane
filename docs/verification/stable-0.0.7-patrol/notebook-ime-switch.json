@@ -34,7 +34,9 @@
       "sameWriter": true,
       "suffix": "你好",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": true
+      "compositionSurvivedResizeBeforeSpace": true,
+      "spaceSent": true,
+      "escapeSent": false
     },
     {
       "epoch": 1796673145.246005,
@@ -55,7 +57,9 @@
       "sameWriter": true,
       "suffix": "ni'hao",
       "taskWarehouseShown": true,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": false,
+      "escapeSent": false
     },
     {
       "epoch": 1796673149.203397,
@@ -76,7 +80,9 @@
       "sameWriter": true,
       "suffix": "",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": false,
+      "escapeSent": true
     },
     {
       "epoch": 1796673153.14031,
@@ -97,7 +103,9 @@
       "sameWriter": true,
       "suffix": "你好",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": true,
+      "escapeSent": false
     },
     {
       "epoch": 1796674745.130861,
@@ -118,7 +126,9 @@
       "sameWriter": true,
       "suffix": "ni'hao",
       "taskWarehouseShown": true,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": false,
+      "escapeSent": false
     },
     {
       "epoch": 1796674749.064136,
@@ -139,7 +149,9 @@
       "sameWriter": true,
       "suffix": "你好",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": true,
+      "escapeSent": false
     },
     {
       "epoch": 1796674753.899442,
@@ -160,7 +172,9 @@
       "sameWriter": true,
       "suffix": "你好",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": true
+      "compositionSurvivedResizeBeforeSpace": true,
+      "spaceSent": true,
+      "escapeSent": false
     },
     {
       "epoch": 1796674757.808458,
@@ -181,7 +195,9 @@
       "sameWriter": true,
       "suffix": "",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": false,
+      "escapeSent": true
     },
     {
       "epoch": 1796676092.874239,
@@ -202,7 +218,9 @@
       "sameWriter": true,
       "suffix": "",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": false,
+      "escapeSent": true
     },
     {
       "epoch": 1796676097.776417,
@@ -223,7 +241,9 @@
       "sameWriter": true,
       "suffix": "你好",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": true
+      "compositionSurvivedResizeBeforeSpace": true,
+      "spaceSent": true,
+      "escapeSent": false
     },
     {
       "epoch": 1796676101.7923782,
@@ -244,7 +264,9 @@
       "sameWriter": true,
       "suffix": "你好",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": true,
+      "escapeSent": false
     },
     {
       "epoch": 1796676106.7146409,
@@ -265,7 +287,9 @@
       "sameWriter": true,
       "suffix": "ni'hao",
       "taskWarehouseShown": true,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": false,
+      "escapeSent": false
     },
     {
       "epoch": 1796677482.6840708,
@@ -286,7 +310,9 @@
       "sameWriter": true,
       "suffix": "你好",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": true
+      "compositionSurvivedResizeBeforeSpace": true,
+      "spaceSent": true,
+      "escapeSent": false
     },
     {
       "epoch": 1796677486.806541,
@@ -307,7 +333,9 @@
       "sameWriter": true,
       "suffix": "你好",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": true,
+      "escapeSent": false
     },
     {
       "epoch": 1796677491.7503018,
@@ -328,7 +356,9 @@
       "sameWriter": true,
       "suffix": "ni'hao",
       "taskWarehouseShown": true,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": false,
+      "escapeSent": false
     },
     {
       "epoch": 1796677495.8684502,
@@ -349,7 +379,101 @@
       "sameWriter": true,
       "suffix": "",
       "taskWarehouseShown": null,
-      "compositionSurvivedResizeBeforeSpace": null
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": false,
+      "escapeSent": true
+    },
+    {
+      "epoch": 1796680257.135642,
+      "case": "control",
+      "phases": [
+        "n",
+        "ni",
+        "nih",
+        "niha",
+        "nihao"
+      ],
+      "bodyIntactDuringComposition": true,
+      "lengthBefore": 127393,
+      "lengthAfter": 127395,
+      "previousBodyPreserved": true,
+      "oldNoteIDsPreserved": true,
+      "visibleEndsLikePersisted": true,
+      "sameWriter": true,
+      "suffix": "你好",
+      "taskWarehouseShown": null,
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": true,
+      "escapeSent": false
+    },
+    {
+      "epoch": 1796680261.103598,
+      "case": "cancel",
+      "phases": [
+        "n",
+        "ni",
+        "nih",
+        "niha",
+        "nihao"
+      ],
+      "bodyIntactDuringComposition": true,
+      "lengthBefore": 127396,
+      "lengthAfter": 127396,
+      "previousBodyPreserved": true,
+      "oldNoteIDsPreserved": true,
+      "visibleEndsLikePersisted": true,
+      "sameWriter": true,
+      "suffix": "",
+      "taskWarehouseShown": null,
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": false,
+      "escapeSent": true
+    },
+    {
+      "epoch": 1796680266.065073,
+      "case": "switch",
+      "phases": [
+        "n",
+        "ni",
+        "nih",
+        "niha",
+        "nihao"
+      ],
+      "bodyIntactDuringComposition": true,
+      "lengthBefore": 127397,
+      "lengthAfter": 127403,
+      "previousBodyPreserved": true,
+      "oldNoteIDsPreserved": true,
+      "visibleEndsLikePersisted": true,
+      "sameWriter": true,
+      "suffix": "ni'hao",
+      "taskWarehouseShown": true,
+      "compositionSurvivedResizeBeforeSpace": null,
+      "spaceSent": false,
+      "escapeSent": false
+    },
+    {
+      "epoch": 1796680278.468607,
+      "case": "resize",
+      "phases": [
+        "n",
+        "ni",
+        "nih",
+        "niha",
+        "nihao"
+      ],
+      "bodyIntactDuringComposition": true,
+      "lengthBefore": 127410,
+      "lengthAfter": 127412,
+      "previousBodyPreserved": true,
+      "oldNoteIDsPreserved": true,
+      "visibleEndsLikePersisted": true,
+      "sameWriter": true,
+      "suffix": "你好",
+      "taskWarehouseShown": null,
+      "compositionSurvivedResizeBeforeSpace": true,
+      "spaceSent": true,
+      "escapeSent": false
     }
   ],
   "appKitReference": [
@@ -639,5 +763,71 @@
       "sameWindow": true
     }
   ],
-  "referenceScope": "The same AppKit NSTextView is retained by both tab transitions. The signed SwiftUI editor is recreated on navigation. An early native trial where the tab never switched showed ni'hao in preedit and was excluded. No unredacted prose was copied."
+  "referenceScope": "The same AppKit NSTextView is retained by both tab transitions. The signed SwiftUI editor is recreated on navigation. An early native trial where the tab never switched showed ni'hao in preedit and was excluded. No unredacted prose was copied.",
+  "outsideApplicationFullscreen": [
+    {
+      "epoch": 1796680273.641221,
+      "case": "fullscreen",
+      "phases": [
+        "n",
+        "ni",
+        "nih",
+        "niha",
+        "nihao"
+      ],
+      "bodyIntactDuringComposition": true,
+      "lengthBefore": 127404,
+      "lengthAfter": 127409,
+      "previousBodyPreserved": true,
+      "oldNoteIDsPreserved": true,
+      "visibleEndsLikePersisted": true,
+      "sameWriter": true,
+      "foregroundAndSpace": {
+        "before": {
+          "spaces": [
+            {
+              "type": 0,
+              "active": 4
+            }
+          ],
+          "front": 3953,
+          "manager": 9296,
+          "focusedWindow": 9296,
+          "locked": false
+        },
+        "during": {
+          "spaces": [
+            {
+              "type": 4,
+              "active": 1155
+            }
+          ],
+          "front": 21026,
+          "manager": 0,
+          "focusedWindow": 9296,
+          "locked": false
+        },
+        "after": {
+          "spaces": [
+            {
+              "type": 0,
+              "active": 4
+            }
+          ],
+          "front": 3953,
+          "manager": 9296,
+          "focusedWindow": 9296,
+          "locked": false
+        },
+        "fixturePid": 21026,
+        "confirmedExit": true
+      },
+      "insideSourceEditorReportedHasMarkedText": null,
+      "compositionProxyRemainedOnReturn": false,
+      "spaceSentAfterReturn": false,
+      "literalApostropheTyped": false,
+      "suffix": "nihao"
+    }
+  ],
+  "fullscreenScope": "The host composition probe tests visible focused-editor tail ending in nihao after stripping apostrophes and compares persisted body to the exact precomposition body. It does not call hasMarkedText inside the signed process. The code sends space after a fullscreen return only if both conditions still hold. Here that branch was not taken."
 }
