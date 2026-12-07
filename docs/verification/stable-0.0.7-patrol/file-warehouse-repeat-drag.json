@@ -1,0 +1,400 @@
+{
+  "version": "Stable 0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "os": "macOS 27.0 (26A428)",
+  "input": "Quartz pointer down/drag/up sequence delivered to physical macOS desktop; hardware mouse and trackpad not instrumented",
+  "repeatSignedApp": [
+    {
+      "epoch": 1796667157.1003351,
+      "trial": 1,
+      "mode": "repeat",
+      "newReceiverEachTime": false,
+      "matched": true,
+      "enteredReceiver": true,
+      "dragPasteboardChanged": true,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 183,
+      "dragChangeCountAfter": 184
+    },
+    {
+      "epoch": 1796667161.615375,
+      "trial": 2,
+      "mode": "repeat",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 184,
+      "dragChangeCountAfter": 184
+    },
+    {
+      "epoch": 1796667166.1025128,
+      "trial": 3,
+      "mode": "repeat",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 184,
+      "dragChangeCountAfter": 184
+    },
+    {
+      "epoch": 1796667170.605474,
+      "trial": 4,
+      "mode": "repeat",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 184,
+      "dragChangeCountAfter": 184
+    },
+    {
+      "epoch": 1796667175.079186,
+      "trial": 5,
+      "mode": "repeat",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 184,
+      "dragChangeCountAfter": 184
+    },
+    {
+      "epoch": 1796667180.612024,
+      "trial": 1,
+      "mode": "focus",
+      "newReceiverEachTime": false,
+      "matched": true,
+      "enteredReceiver": true,
+      "dragPasteboardChanged": true,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 184,
+      "dragChangeCountAfter": 185
+    },
+    {
+      "epoch": 1796667185.1960378,
+      "trial": 2,
+      "mode": "focus",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 185,
+      "dragChangeCountAfter": 185
+    },
+    {
+      "epoch": 1796667189.796701,
+      "trial": 3,
+      "mode": "focus",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 185,
+      "dragChangeCountAfter": 185
+    },
+    {
+      "epoch": 1796667194.348536,
+      "trial": 4,
+      "mode": "focus",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 185,
+      "dragChangeCountAfter": 185
+    },
+    {
+      "epoch": 1796667198.899369,
+      "trial": 5,
+      "mode": "focus",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 185,
+      "dragChangeCountAfter": 185
+    },
+    {
+      "epoch": 1796667363.41949,
+      "trial": 1,
+      "mode": "numbered",
+      "newReceiverEachTime": false,
+      "matched": true,
+      "enteredReceiver": true,
+      "dragPasteboardChanged": true,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 185,
+      "dragChangeCountAfter": 186
+    },
+    {
+      "epoch": 1796667367.89779,
+      "trial": 2,
+      "mode": "numbered",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 186,
+      "dragChangeCountAfter": 186
+    },
+    {
+      "epoch": 1796667372.396071,
+      "trial": 3,
+      "mode": "numbered",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 186,
+      "dragChangeCountAfter": 186
+    },
+    {
+      "epoch": 1796667376.9171689,
+      "trial": 4,
+      "mode": "numbered",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 186,
+      "dragChangeCountAfter": 186
+    },
+    {
+      "epoch": 1796667381.4559329,
+      "trial": 5,
+      "mode": "numbered",
+      "newReceiverEachTime": false,
+      "matched": false,
+      "enteredReceiver": false,
+      "dragPasteboardChanged": false,
+      "sourceIntact": true,
+      "dragChangeCountBefore": 186,
+      "dragChangeCountAfter": 186
+    }
+  ],
+  "sameInputAndSinkOnMinimalSwiftUI": [
+    {
+      "epoch": 1796667969.155361,
+      "trial": 1,
+      "mode": "list",
+      "provider": true,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged",
+        "provider"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    },
+    {
+      "epoch": 1796667971.6210282,
+      "trial": 2,
+      "mode": "list",
+      "provider": false,
+      "received": false,
+      "sourceEvents": [
+        "down"
+      ],
+      "receiverEvents": []
+    },
+    {
+      "epoch": 1796667974.0564082,
+      "trial": 3,
+      "mode": "list",
+      "provider": false,
+      "received": false,
+      "sourceEvents": [
+        "down"
+      ],
+      "receiverEvents": []
+    },
+    {
+      "epoch": 1796667976.509429,
+      "trial": 4,
+      "mode": "list",
+      "provider": false,
+      "received": false,
+      "sourceEvents": [
+        "down"
+      ],
+      "receiverEvents": []
+    },
+    {
+      "epoch": 1796667978.9566422,
+      "trial": 5,
+      "mode": "list",
+      "provider": false,
+      "received": false,
+      "sourceEvents": [
+        "down"
+      ],
+      "receiverEvents": []
+    },
+    {
+      "epoch": 1796667982.5420642,
+      "trial": 1,
+      "mode": "stack",
+      "provider": true,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged",
+        "provider"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    },
+    {
+      "epoch": 1796667984.995591,
+      "trial": 2,
+      "mode": "stack",
+      "provider": false,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    },
+    {
+      "epoch": 1796667987.446055,
+      "trial": 3,
+      "mode": "stack",
+      "provider": false,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    },
+    {
+      "epoch": 1796667989.875437,
+      "trial": 4,
+      "mode": "stack",
+      "provider": false,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    },
+    {
+      "epoch": 1796667992.338183,
+      "trial": 5,
+      "mode": "stack",
+      "provider": false,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    }
+  ],
+  "remountControl": [
+    {
+      "trial": 1,
+      "expectedSHA256": "4fa8e57b3ab6039d1a9af0fb40f2b573736227b6cac3b50c93749cee7ca9d83b",
+      "matched": true,
+      "receiverSawDrag": true,
+      "remountedRow": true,
+      "sourceAndCopyIntact": true
+    },
+    {
+      "trial": 2,
+      "expectedSHA256": "4fa8e57b3ab6039d1a9af0fb40f2b573736227b6cac3b50c93749cee7ca9d83b",
+      "matched": true,
+      "receiverSawDrag": true,
+      "remountedRow": true,
+      "sourceAndCopyIntact": true
+    },
+    {
+      "trial": 3,
+      "expectedSHA256": "4fa8e57b3ab6039d1a9af0fb40f2b573736227b6cac3b50c93749cee7ca9d83b",
+      "matched": true,
+      "receiverSawDrag": true,
+      "remountedRow": true,
+      "sourceAndCopyIntact": true
+    },
+    {
+      "trial": 4,
+      "expectedSHA256": "4fa8e57b3ab6039d1a9af0fb40f2b573736227b6cac3b50c93749cee7ca9d83b",
+      "matched": true,
+      "receiverSawDrag": true,
+      "remountedRow": true,
+      "sourceAndCopyIntact": true
+    },
+    {
+      "trial": 5,
+      "expectedSHA256": "4fa8e57b3ab6039d1a9af0fb40f2b573736227b6cac3b50c93749cee7ca9d83b",
+      "matched": true,
+      "receiverSawDrag": true,
+      "remountedRow": true,
+      "sourceAndCopyIntact": true
+    }
+  ],
+  "finderControl": [
+    {
+      "trial": 1,
+      "verifiedCopies": 1,
+      "sameFinderWindow": "7707",
+      "sourceIntact": true
+    },
+    {
+      "trial": 2,
+      "verifiedCopies": 1,
+      "sameFinderWindow": "7707",
+      "sourceIntact": true
+    },
+    {
+      "trial": 3,
+      "verifiedCopies": 1,
+      "sameFinderWindow": "7707",
+      "sourceIntact": true
+    },
+    {
+      "trial": 4,
+      "verifiedCopies": 1,
+      "sameFinderWindow": "7707",
+      "sourceIntact": true
+    },
+    {
+      "trial": 5,
+      "verifiedCopies": 1,
+      "sameFinderWindow": "7707",
+      "sourceIntact": true
+    }
+  ]
+}

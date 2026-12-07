@@ -553,3 +553,12 @@
 - **用户影响与临时处理。** 在长歌词中找到目标句后，右键正文无法直接跳到该时间。当前可返回音乐板手动拖动播放进度。
 - **源码与定位。** 同一 `Text(cue.text)` 同时启用系统文本选择，并附加含「从这一句播放」的 SwiftUI contextMenu。实际所见是所选正文的系统菜单。文本处理层与行菜单的优先关系是待对照的解释。播放器跳转函数已定义，当前截图无法证明请求到达播放器。[LyricAuxiliaryController.swift L335–346](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricUI/LyricAuxiliaryController.swift#L335-L346) · [LyricAppModel.swift L365–369](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L365-L369)
 - **修复与回归。** 让正文右键能直接到达逐句播放，并保留复制和选择。分别右键实词、空白行内区域、已有选区，核对未选中过的五个不同时间点。再用 Apple Music 自身的位置验证跳转，并覆盖已校准歌词、无法跳转的曲目、纯文本歌词与无障碍键盘路径。
+
+### NP-FILE-DRAG-001 — 文件仓库中同一结果连续拖出，首次送达后再次拖动不能启动传输
+
+- **P2，文件板／历史仓库拖出，待修复。** 2026-12-08，macOS 27.0（26A428），正式签名 Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。正式窗口使用隔离资料，接收端为常驻的独立 AppKit 窗口。系统桌面接收了真实的按下、移动和释放事件，本轮输入由 Quartz 产生，尚未由人手持鼠标或触控板复测。
+- **前置与复现。** 导入已知 SHA-256 的合成文件，打开文件历史仓库，搜索到该行，将同一文件连续拖到同一接收窗口五次。分别在不中断操作、每次重新聚焦搜索框、每轮使用独立事件编号及分步移动三种条件下执行。每次核对起点和终点命中、拖拽剪贴板变化、接收窗口进入事件、交付文件摘要。
+- **预期。** 每次拖出都会启动独立拖拽会话，接收方获得同一保存副本。**实际。** 三组各五次均仅首轮送达且摘要一致。各组第 2–5 次共 12/12 次没有改变拖拽剪贴板计数，接收窗口未收到进入事件。外部源文件及原有保存副本均保留。每次离开仓库再返回并重新拖同一行时 5/5 送达，接收内容均匹配。
+- **独立平台对照。** 在同一桌面、输入发生器与接收窗口下，仅保留 SwiftUI List 中一行 HStack.onDrag，首轮成功，后四轮只见源窗口按下，未调用提供者。改用 VStack 布局，5/5 收到文件。相同 Finder 图标连续拖入正式文件板也有 5/5 份匹配副本。当前证据将故障条件缩小到列表行拖拽及其状态保持，SwiftUI 或 AppKit 内部原因尚待确认。[逐轮输入、粘贴板与接收端对照](docs/verification/stable-0.0.7-patrol/file-warehouse-repeat-drag.json)
+- **用户影响与临时处理。** 连续向其他应用附加同一文件时，第二次及后续手势可能没有传输反馈。测试中离开文件仓库再返回可重新拖出。源码中每条仓库记录位于 List 内，在 HStack 上附加 onDrag，并返回同一文件 URL 的 NSItemProvider。[FileTrayModule.swift L203–215](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L203-L215)
+- **修复与回归。** 可在实际系统上比较具有滚动、选择和搜索功能的列表行拖拽实现，确保每次按下、拖动与释放都能开启新的传输。覆盖同一行连续五次、交替两行、重新筛选、接收方拒收后重试，以及真实鼠标和触控板。每轮同时核对接收事件及文件摘要。
