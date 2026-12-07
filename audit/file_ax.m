@@ -32,6 +32,10 @@ static NSDictionary *probe(AXUIElementRef app, NSString *mode, NSString *needle,
           ([mode isEqual:@"prefix"] && [ident hasPrefix:needle]) ||
           ([mode isEqual:@"text"] && ([t isEqual:needle]||[d isEqual:needle]||[v isEqual:needle])) ||
           ([mode isEqual:@"role"] && [role isEqual:needle]);
+        if ([mode isEqual:@"collect"] && (ident.length || t.length || d.length || v.length) && seen.count<600) {
+            NSMutableArray *rows=(NSMutableArray *)[NSThread currentThread].threadDictionary[@"auditRows"];
+            if (rows.count<180 && (role.length>0)) [rows addObject:@{@"identifier":ident,@"role":role,@"title":t,@"description":d,@"value":v.length>150 ? [v substringToIndex:150] : v}];
+        }
         if (matches) {
             CGRect r=CGRectZero;
             NSMutableDictionary *row=[@{@"id":ident,@"role":role,@"title":t,@"description":d,@"value":v} mutableCopy];
@@ -68,6 +72,15 @@ int main(int argc, const char **argv) { @autoreleasepool {
     if(([op isEqual:@"find"]||[op isEqual:@"press"]) && argc==5) {
         AXUIElementRef a=AXUIElementCreateApplication(atoi(argv[2])); AXUIElementSetMessagingTimeout(a,0.6);
         output(probe(a,@(argv[3]),@(argv[4]),[op isEqual:@"press"]));CFRelease(a);return 0;
+    }
+    if([op isEqual:@"hover"] && argc==4) {
+        if (!CGPreflightPostEventAccess()) return 4;
+        post(kCGEventMouseMoved,CGPointMake(atof(argv[2]),atof(argv[3]))); output(@{@"posted":@YES});return 0;
+    }
+    if([op isEqual:@"dump"] && argc==3) {
+        NSMutableArray *rows=[NSMutableArray array]; [NSThread currentThread].threadDictionary[@"auditRows"]=rows;
+        AXUIElementRef a=AXUIElementCreateApplication(atoi(argv[2])); AXUIElementSetMessagingTimeout(a,0.5);
+        probe(a,@"collect",@"",NO); CFRelease(a);output(rows);return 0;
     }
     if([op isEqual:@"point"] && argc==4) {
         AXUIElementRef sys=AXUIElementCreateSystemWide(),hit=NULL; pid_t pid=-1;

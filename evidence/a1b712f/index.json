@@ -1,0 +1,37 @@
+{
+  "run": 47940203441,
+  "source": "a1b712f2e72da91b042ff990adf2519bc446fd4c",
+  "platform": "macOS 26.7.2 (25G332), arm64",
+  "scope": "Native DEBUG fixture windows from the original artifact, not the unmodified public-preset executable.",
+  "artifact": 16113538461,
+  "files": [
+    {
+      "path": "unified-workbench-evidence/native/lyrics-fullLyrics.png",
+      "sha256": "3e1ae75e9a6f67ea2d3af7e274db4267bb01514d13e42eb361287115d2def8ad"
+    },
+    {
+      "path": "unified-workbench-evidence/native/lyrics-adjustment.png",
+      "sha256": "dcb35736fb20638a50c362e42cbb4aa8d36790a93d110ef09fbc050a9dc05fbc"
+    },
+    {
+      "path": "unified-workbench-evidence/native/lyrics-source.png",
+      "sha256": "ae52eee9d00887734f9d4a7935b97e4940115bf0dddc459002fa57d5ed82e949"
+    },
+    {
+      "path": "unified-workbench-evidence/native/13-sidebar-screenshots.png",
+      "sha256": "2633ddd645d0032d97c34d76a0a70017cc0a7e136cdb7d81f768cec5323f8b48"
+    },
+    {
+      "path": "unified-workbench-evidence/native/13-sidebar-screenshots-dark.png",
+      "sha256": "c43e6acbd21108d6b785a24dbfebb7f449971c3ba20e8f4704d8e1f544a1e80a"
+    },
+    {
+      "path": "stable-settings-evidence/native/lifecycle-uninstall-confirmation.png",
+      "sha256": "2178968377a26fe49a86512f784ca24e8c858132b3acbbfbf4d59c8aeae03e17"
+    },
+    {
+      "path": "stable-settings-evidence/native/10-selected-screenshot.png",
+      "sha256": "3b5417559eebf29d313f79035fabdd4237b589dbda4a5b287be5bccb1ed145ee"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+name: Stable 0.0.8 sustained native patrol
+on:
+  push:
+    branches: [audit/stable-008-native-20261208]
+    paths: ['.github/workflows/audit-008-patrol.yml', 'audit/round-patrol']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  patrol:
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        series: [0, 1, 2, 3, 4, 5]
+    runs-on: macos-26
+    timeout-minutes: 295
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Retrieve immutable 0.0.8 (128) engineering package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p evidence "$RUNNER_TEMP/package" "$RUNNER_TEMP/installed"
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16112989045/zip > "$RUNNER_TEMP/candidate.zip"
+          echo "31f5676857ed20a89ad2efd63ee67ae3d55da839b46932b794db8a0b62705148  $RUNNER_TEMP/candidate.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/candidate.zip" -d "$RUNNER_TEMP/package"
+          archive=$(find "$RUNNER_TEMP/package" -name 'Nearpane-0.0.8-128-arm64*.zip' -print -quit)
+          test -f "$archive"
+          ditto -x -k "$archive" "$RUNNER_TEMP/installed"
+          app=$(find "$RUNNER_TEMP/installed" -name Nearpane.app -type d -print -quit)
+          test -x "$app/Contents/MacOS/NearpaneHost"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneStageEngineSourceRevision' "$app/Contents/Info.plist")" = a1b712f2e72da91b042ff990adf2519bc446fd4c
+          { sw_vers; uname -m; shasum -a 256 "$archive"; /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"; system_profiler SPDisplaysDataType; } > evidence/environment.txt
+          echo "APP=$app" >> "$GITHUB_ENV"
+          /usr/bin/open "$app"
+      - name: Select the available modules through the app
+        timeout-minutes: 5
+        run: |
+          /usr/bin/open "$APP"
+          OUT="$PWD/evidence/setup" bash audit/ui.sh > evidence/setup.log
+      - name: Verify repeated input and state readback before the extended session
+        run: |
+          OUT="$PWD/evidence/pilot" STEADY_SECONDS=65 STEADY_SEED=${{ matrix.series }} bash audit/steady-use.sh > evidence/pilot.log
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          s=json.loads(Path('evidence/pilot/steady-summary.json').read_text())
+          print(s)
+          assert s['deliveredActions'] and s['positiveReadbacks']
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: patrol-${{ matrix.series }}-startup
+          path: evidence
+          retention-days: 14
+      - name: Operate the same candidate for hour 1
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 audit/hour.py "$APP" "hour-1" "$(( ${{ matrix.series }} * 4 + 0 ))"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() && hashFiles('hour-1/**') != '' }}
+        with:
+          name: patrol-${{ matrix.series }}-hour-1
+          path: hour-1
+          retention-days: 14
+      - name: Operate the same candidate for hour 2
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 audit/hour.py "$APP" "hour-2" "$(( ${{ matrix.series }} * 4 + 1 ))"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() && hashFiles('hour-2/**') != '' }}
+        with:
+          name: patrol-${{ matrix.series }}-hour-2
+          path: hour-2
+          retention-days: 14
+      - name: Operate the same candidate for hour 3
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 audit/hour.py "$APP" "hour-3" "$(( ${{ matrix.series }} * 4 + 2 ))"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() && hashFiles('hour-3/**') != '' }}
+        with:
+          name: patrol-${{ matrix.series }}-hour-3
+          path: hour-3
+          retention-days: 14
+      - name: Operate the same candidate for hour 4
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 audit/hour.py "$APP" "hour-4" "$(( ${{ matrix.series }} * 4 + 3 ))"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() && hashFiles('hour-4/**') != '' }}
+        with:
+          name: patrol-${{ matrix.series }}-hour-4
+          path: hour-4
+          retention-days: 14

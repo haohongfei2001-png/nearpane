@@ -1,0 +1,228 @@
+#!/bin/bash
+# Disposable macOS runner; input is an already running exact candidate.
+set -eu
+: "${APP:?}" "${OUT:?}" "${STEADY_SECONDS:=600}" "${STEADY_SEED:=0}"
+export APP OUT STEADY_SECONDS STEADY_SEED
+[[ "$(uname -s)" == Darwin && "${GITHUB_ACTIONS:-}" == true ]]
+mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd -P); APP=$(cd "$APP" && pwd -P)
+dir=$(cd "$(dirname "$0")" && pwd -P)
+temp=$(mktemp -d); trap 'rm -rf "$temp"' EXIT
+# Reuse the already exercised PID, AX inventory, capture and Unicode event helpers.
+python3 - "$dir/ui.sh" "$temp/core.m" <<'PY'
+from pathlib import Path
+import sys
+src = Path(sys.argv[1]).read_text().split("<<'OBJC'\n",1)[1].split("\nOBJC\n",1)[0]
+Path(sys.argv[2]).write_text(src)
+PY
+cat > "$temp/steady.m" <<'OBJC'
+#define main isolated_first_pass_main
+#include "core.m"
+#undef main
+
+static double start, limit, activeTime, readTime;
+static NSUInteger delivered, confirmed, misses, cycleNo;
+static NSString *theme;
+static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
+static void journal(NSString *kind, NSDictionary *row) {
+    NSMutableDictionary *fields=[row mutableCopy]; fields[@"round"]=@(cycleNo); fields[@"theme"]=theme ?: @"setup";
+    logEvent(kind,fields);
+}
+static void checkResult(NSString *check, BOOL success, id expected, id observed) {
+    if(success) confirmed++; else misses++;
+    journal(@"readback",@{@"check":check,@"met":@(success),@"expected":expected ?: @"",@"observed":observed ?: @""});
+}
+static BOOL pointForControl(AXUIElementRef el,NSString *ident,CGPoint *point) {
+    id position=attr(el,@"AXPosition"), size=attr(el,@"AXSize");CGPoint origin;CGSize extent;
+    if(!position || !size || CFGetTypeID((__bridge CFTypeRef)position)!=AXValueGetTypeID() ||
+       CFGetTypeID((__bridge CFTypeRef)size)!=AXValueGetTypeID() ||
+       !AXValueGetValue((__bridge AXValueRef)position,kAXValueCGPointType,&origin) ||
+       !AXValueGetValue((__bridge AXValueRef)size,kAXValueCGSizeType,&extent) || extent.width<1 || extent.height<1)return NO;
+    CGPoint center=CGPointMake(origin.x+extent.width/2.0,origin.y+extent.height/2.0);
+    AXUIElementRef desktop=AXUIElementCreateSystemWide(), hit=NULL;
+    AXError rc=AXUIElementCopyElementAtPosition(desktop,center.x,center.y,&hit);CFRelease(desktop);
+    if(rc!=kAXErrorSuccess || !hit)return NO;
+    id current=CFBridgingRelease(hit);pid_t pid=0;AXUIElementGetPid((__bridge AXUIElementRef)current,&pid);
+    if(pid!=app.processIdentifier)return NO;
+    for(int depth=0;current && depth<12;depth++){
+        AXUIElementRef node=(__bridge AXUIElementRef)current;
+        if(CFEqual(node,el)||[scalar(attr(node,@"AXIdentifier")) isEqual:ident]){*point=center;return YES;}
+        current=attr(node,@"AXParent");
+    }
+    return NO;
+}
+static BOOL tap(NSString *ident) {
+    if(now()>=limit || app.isTerminated) return NO;
+    double inv=now(); inventory(); readTime+=now()-inv;
+    AXUIElementRef item=(__bridge AXUIElementRef)elements[ident];
+    if(!item){journal(@"unavailable",@{@"id":ident});return NO;}
+    CGPoint point;double prep=now();BOOL safeHit=CGPreflightPostEventAccess()&&pointForControl(item,ident,&point);readTime+=now()-prep;
+    if(safeHit){
+        double t=now();CGEventType kinds[]={kCGEventMouseMoved,kCGEventLeftMouseDown,kCGEventLeftMouseUp};
+        for(int i=0;i<3;i++){CGEventRef ev=CGEventCreateMouseEvent(NULL,kinds[i],point,kCGMouseButtonLeft);
+            if(!ev)return NO;
+            if(i>0) CGEventSetIntegerValueField(ev,kCGMouseEventClickState,1);
+            CGEventPost(kCGHIDEventTap,ev);CFRelease(ev);if(i==1)waitMS(38);}
+        double seconds=now()-t;activeTime+=seconds;delivered++;
+        journal(@"press",@{@"id":ident,@"method":@"CG mouse verified via system hit test and candidate PID",@"point":@[@(point.x),@(point.y)],@"dispatchSeconds":@(seconds)});
+        waitMS(300);return YES;
+    }
+    double t=now(); AXError rc=AXUIElementPerformAction(item,kAXPressAction); double seconds=now()-t; activeTime+=seconds;
+    if(rc==kAXErrorSuccess)delivered++;
+    journal(@"press",@{@"id":ident,@"method":@"AXPress",@"ax":@(rc),@"dispatchSeconds":@(seconds)});
+    waitMS(270);
+    // Some SwiftUI releases have dispatched a toggle and then returned kAXErrorFailure.
+    // Never retry that click. Permit a subsequent independent control or state query to verify the result.
+    return rc==kAXErrorSuccess || rc==kAXErrorFailure;
+}
+static NSString *valueOf(NSString *idn) {
+    double t=now(); inventory();
+    AXUIElementRef el=(__bridge AXUIElementRef)elements[idn]; id v=el?attr(el,@"AXValue"):nil;
+    readTime+=now()-t;
+    return [v isKindOfClass:NSString.class]? v:scalar(v);
+}
+static void validatePresence(NSString *idn) {
+    double t=now();inventory();readTime+=now()-t;checkResult(@"expected control visible", elements[idn]!=nil,idn, @([elements objectForKey:idn]!=nil));
+}
+static BOOL enterMarker(NSString *idn,NSString *token,BOOL replace) {
+    if(now()>=limit || app.isTerminated) return NO;
+    double t=now();inventory();readTime+=now()-t;AXUIElementRef el=(__bridge AXUIElementRef)elements[idn];
+    if(!el || !CGPreflightPostEventAccess()){journal(@"unavailable",@{@"input":idn,@"post":@(CGPreflightPostEventAccess())});return NO;}
+    AXUIElementSetAttributeValue(el,kAXFocusedAttribute,kCFBooleanTrue);waitMS(100);
+    if(![attr(el,@"AXFocused") boolValue] || NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=app.processIdentifier){
+      journal(@"unavailable",@{@"input":idn,@"reason":@"verified target could not acquire keyboard focus"});return NO;}
+    t=now();
+    if(replace){
+        for(int i=0;i<2;i++){CGEventRef e=CGEventCreateKeyboardEvent(NULL,0,i==0);CGEventSetFlags(e,kCGEventFlagMaskCommand);CGEventPostToPid(app.processIdentifier,e);CFRelease(e);}
+    } else {
+        id existing=attr(el,@"AXValue"); if([existing isKindOfClass:NSString.class]){
+            CFRange end=CFRangeMake([existing length],0); AXValueRef range=AXValueCreate(kAXValueCFRangeType,&end);
+            AXUIElementSetAttributeValue(el,kAXSelectedTextRangeAttribute,range); CFRelease(range);}
+    }
+    UniChar chars[128];NSUInteger len=MIN(token.length,128);[token getCharacters:chars range:NSMakeRange(0,len)];
+    for(int i=0;i<2;i++){CGEventRef e=CGEventCreateKeyboardEvent(NULL,0,i==0);CGEventKeyboardSetUnicodeString(e,len,chars);CGEventPostToPid(app.processIdentifier,e);CFRelease(e);}
+    activeTime+=now()-t;
+    waitMS(330);
+    NSString *v=valueOf(idn);BOOL seen=[v containsString:token]; if(seen)delivered++;
+    checkResult(@"typed marker visible",seen,token,@{@"field":idn,@"length":@(v.length)});
+    return seen;
+}
+static void windowSize(BOOL compact){
+    if(now()>=limit || app.isTerminated)return;
+    double t=now(); NSArray *wins=attr(root,@"AXWindows"); AXUIElementRef window=NULL; CGSize current=CGSizeZero;double area=0;
+    for(id v in wins){
+        AXUIElementRef w=(__bridge AXUIElementRef)v;id s=attr(w,@"AXSize");CGSize z;
+        if(!s || CFGetTypeID((__bridge CFTypeRef)s)!=AXValueGetTypeID() || !AXValueGetValue((__bridge AXValueRef)s,kAXValueCGSizeType,&z))continue;
+        if(z.width>=500 && z.height>=350 && z.width*z.height>area){window=w;current=z;area=z.width*z.height;}
+    }
+    readTime+=now()-t;
+    if(!window){journal(@"unavailable",@{@"action":@"resize",@"reason":@"no management window"});return;}
+    CGSize target=compact?CGSizeMake(740,550):CGSizeMake(910,635);
+    if(fabs(current.width-target.width)<2 && fabs(current.height-target.height)<2)return;
+    AXValueRef n=AXValueCreate(kAXValueCGSizeType,&target);t=now();AXError rc=AXUIElementSetAttributeValue(window,kAXSizeAttribute,n);
+    activeTime+=now()-t;CFRelease(n);if(rc==kAXErrorSuccess)delivered++;
+    waitMS(300);id s=attr(window,@"AXSize");CGSize actual=CGSizeZero;
+    if(s && CFGetTypeID((__bridge CFTypeRef)s)==AXValueGetTypeID())AXValueGetValue((__bridge AXValueRef)s,kAXValueCGSizeType,&actual);
+    BOOL changed=fabs(current.width-actual.width)>1||fabs(current.height-actual.height)>1;
+    journal(@"resize",@{@"ax":@(rc),@"before":@[@(current.width),@(current.height)],@"request":@[@(target.width),@(target.height)],@"actual":@[@(actual.width),@(actual.height)]});
+    checkResult(@"management window changed size",rc==kAXErrorSuccess&&changed,@"changed",@(changed));
+}
+static void ensureEnabled(NSString *suffix){
+    NSString *control=[@"module-enabled-com.holdsnow.nearpane." stringByAppendingString:suffix];NSString *value=valueOf(control);
+    if([value isEqual:@"0"] && tap(control)){waitMS(400);checkResult(@"module enabled",[valueOf(control) isEqual:@"1"],@"1",valueOf(control));}
+}
+static void notebook(NSString *token){
+    if(!tap(@"main-nav-library") || !tap(@"settings-nav-memoArchive"))return;
+    if(!enterMarker(@"notebook-editor-document",token,NO))return;
+    if(!tap(@"main-nav-settings")||!tap(@"main-nav-library")||!tap(@"settings-nav-memoArchive"))return;
+    NSString *v=valueOf(@"notebook-editor-document");checkResult(@"notebook survived navigation",[v containsString:token],token,@(v.length));
+    inventory();if(!elements[@"notebook-search"])tap(@"notebook-show-search");
+    if(enterMarker(@"notebook-search",token,YES)){
+        NSArray *hits=keys(@"notebook-search-hit-");
+        checkResult(@"notebook search found marker",hits.count>0,token,@(hits.count));
+        if(hits.count)tap(hits.firstObject);
+    }
+}
+static void taskFlow(NSString *token){
+    if(!tap(@"main-nav-modules"))return;ensureEnabled(@"tasks");
+    if(!tap(@"main-nav-library")||!tap(@"settings-nav-tasksArchive"))return;
+    // Newly opened pane should have the default query; leave an existing user filter intact.
+    if(valueOf(@"tasks-search").length){journal(@"unavailable",@{@"action":@"create unfiltered task",@"reason":@"existing filter"});return;}
+    NSArray *before=keys(@"task-board-editor-");if(!tap(@"tasks-add"))return;
+    NSMutableArray *delta=[keys(@"task-board-editor-") mutableCopy];[delta removeObjectsInArray:before];
+    checkResult(@"new task editor",delta.count==1,@"one new UUID",@(delta.count));if(delta.count!=1)return;
+    NSString *idn=delta[0];if(!enterMarker(idn,token,NO))return;
+    NSString *toggle=[idn stringByReplacingOccurrencesOfString:@"editor-" withString:@"toggle-"];
+    inventory();AXUIElementRef control=(__bridge AXUIElementRef)elements[toggle];NSString *beforeLabel=control ? scalar(attr(control,@"AXDescription")) : @"";
+    if(!tap(toggle))return;
+    inventory();control=(__bridge AXUIElementRef)elements[toggle];NSString *afterLabel=control ? scalar(attr(control,@"AXDescription")) : @"";
+    if(beforeLabel.length && afterLabel.length)checkResult(@"completion label changed",![beforeLabel isEqual:afterLabel],beforeLabel,afterLabel);
+    if(!enterMarker(@"tasks-search",token,YES))return;
+    NSArray *found=keys(@"task-board-editor-");checkResult(@"task search matches new identity",[found containsObject:idn],idn,@(found.count));
+    tap(@"main-nav-settings");tap(@"main-nav-library");tap(@"settings-nav-tasksArchive");
+    checkResult(@"task text survived navigation",[valueOf(idn) containsString:token],token,idn);
+}
+static void settings(BOOL compact){
+    tap(@"main-nav-settings");windowSize(compact);
+    NSArray *ids=compact?@[@"dimensions",@"permissions",@"displays",@"app"]:@[@"general",@"displays",@"app",@"permissions"];
+    NSDictionary *expected=@{@"general":@"settings-menu-bar-icon",@"displays":@"sidebar-width",@"dimensions":@"nearpane-accent",@"permissions":@"settings-permission-accessibility",@"app":@"settings-installed-version"};
+    for(NSString *part in ids){if(tap([@"settings-nav-" stringByAppendingString:part]))validatePresence(expected[part]);}
+}
+static void archive(void){
+    if(tap(@"main-nav-modules"))ensureEnabled(@"files");
+    if(!tap(@"main-nav-library"))return;
+    if(tap(@"settings-nav-fileArchive") && tap(@"archive-file-settings")){
+        if(tap(@"main-go-back"))validatePresence(@"archive-file-settings");
+    }
+    if(tap(@"settings-nav-screenshotArchive") && tap(@"archive-tray-settings"))tap(@"main-go-back");
+}
+static void sidebar(BOOL inverse){
+    NSArray *seq=inverse?@[@"memo",@"lyrictile",@"memo"]:@[@"lyrictile",@"memo",@"files"];
+    for(NSString *suffix in seq){
+        NSString *m=[@"com.holdsnow.nearpane." stringByAppendingString:suffix];
+        NSString *idn=[@"nearpane-domain-" stringByAppendingString:m], *workspace=[@"nearpane-domain-workspace-" stringByAppendingString:m];
+        inventory();if(!elements[idn])tap(@"nearpane-domain-more");
+        if(tap(idn)){inventory();if(!elements[workspace]){inventory();if(!elements[idn])tap(@"nearpane-domain-more");tap(idn);}
+            validatePresence(workspace);}
+    }
+}
+static void summary(NSString *reason){
+    double wall=now()-start;
+    NSDictionary *s=@{@"stop":reason,@"roundsStarted":@(cycleNo),@"deliveredActions":@(delivered),@"positiveReadbacks":@(confirmed),@"unmetReadbacks":@(misses),
+        @"wallSeconds":@(wall),@"timedEventDispatchSeconds":@(activeTime),@"timedAXQuerySeconds":@(readTime),
+        @"observationAndOtherSeconds":@(MAX(0,wall-activeTime-readTime)),@"pid":@(app.processIdentifier),
+        @"accounting":@"Only measured event dispatch and query intervals are timed by category. Remainder includes transition observation, screenshots and driver overhead. Wall time is not human input time."};
+    NSData *d=[NSJSONSerialization dataWithJSONObject:s options:NSJSONWritingPrettyPrinted error:nil];
+    [d writeToFile:[out stringByAppendingPathComponent:@"steady-summary.json"] atomically:YES];
+}
+int main(void){@autoreleasepool {
+    NSDictionary *env=NSProcessInfo.processInfo.environment;start=now();limit=start+MAX(1,MIN([env[@"STEADY_SECONDS"] integerValue],3500));
+    NSUInteger seed=[env[@"STEADY_SEED"] integerValue];
+    out=env[@"OUT"];NSString *lp=[out stringByAppendingPathComponent:@"steady-events.jsonl"];
+    [NSFileManager.defaultManager createFileAtPath:lp contents:nil attributes:nil];logFile=[NSFileHandle fileHandleForWritingAtPath:lp];
+    NSString *path=[env[@"APP"] stringByResolvingSymlinksInPath];
+    for(NSRunningApplication *p in NSWorkspace.sharedWorkspace.runningApplications)
+      if([[p.bundleURL.path stringByResolvingSymlinksInPath] isEqual:path]){app=p;break;}
+    if(!app){journal(@"blocked",@{@"reason":@"exact candidate is not running"});summary(@"no candidate");return 3;}
+    root=AXUIElementCreateApplication(app.processIdentifier);AXUIElementSetMessagingTimeout(root,0.8);
+    journal(@"environment",@{@"path":path,@"pid":@(app.processIdentifier),@"ax":@(AXIsProcessTrusted()),@"post":@(CGPreflightPostEventAccess()),@"screen":@(CGPreflightScreenCaptureAccess()),@"seed":@(seed)});
+    if(!AXIsProcessTrusted()){summary(@"AX unavailable");return 77;}
+    run(@"/usr/bin/open",@[path]);waitMS(600);
+    if(!keys(@"main-nav-").count){summary(@"no management controls exposed to AX");return 77;}
+    NSUInteger noProgress=0;NSArray *themes=@[@"settings-navigation",@"notebook-edit-and-search",@"file-and-screenshot-settings",@"task-create-complete-search",@"sidebar-switch-and-return",@"resize-and-cross-module"];
+    while(now()<limit&&!app.isTerminated){@autoreleasepool{
+      NSUInteger i=(seed+cycleNo)%themes.count;cycleNo++;theme=themes[i];NSUInteger prior=confirmed, priorDispatch=delivered;
+      NSString *token=[NSString stringWithFormat:@"A8-%u-%lu-%lu",(unsigned)getpid(),(unsigned long)seed,(unsigned long)cycleNo];
+      if(i==0)settings((cycleNo/6+seed)%2==0);else if(i==1)notebook(token);else if(i==2)archive();
+      else if(i==3)taskFlow(token);else if(i==4)sidebar((cycleNo/6+seed)%2==0);
+      else {windowSize((cycleNo/6+seed)%2==0);tap(@"main-nav-modules");tap(@"main-nav-library");tap(@"settings-nav-memoArchive");validatePresence(@"notebook-editor-document");}
+      journal(@"round",@{@"delivered":@(delivered-priorDispatch),@"readbacks":@(confirmed-prior)});
+      if(cycleNo<=6 && now()<limit)snap([NSString stringWithFormat:@"steady-%02lu-%@",(unsigned long)cycleNo,theme],YES);
+      noProgress=confirmed>prior?0:noProgress+1;
+      summary(@"running");
+      if(noProgress>=6){summary(@"complete rotation without a positive readback");return 78;}
+    }}
+    summary(app.isTerminated?@"candidate exited":@"requested time budget elapsed");CFRelease(root);return 0;
+}}
+OBJC
+/usr/bin/xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices "$temp/steady.m" -o "$temp/steady"
+"$temp/steady"
