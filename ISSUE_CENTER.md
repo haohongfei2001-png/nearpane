@@ -587,6 +587,8 @@
 
 - **缓解、修复与回归。** 客户端收到此错误后先重新读取待办列表并核对差异，再决定是否重试。建议在同一系统、同一窗口构造 SwiftUI 与原生按钮对照，定位返回值与动作完成的分歧。回归覆盖侧栏展开及收起、按钮完整露出及中心被遮挡、空查询和有查询的场景，逐次核对单个按压的返回码、实际新增数、UUID 与旧内容，并补以实际辅助技术验证。
 
+**0.0.8（128）外部 AX 补证，影响范围超出新增。** `a1b712f` 未改包工程候选，ARM macOS 26.7.2。在记事本领域已打开时，对它再发一次 AXPress，返回 `-25200`，随后的原生窗口高度从 189 变回 68，工作板同时从 AX 树消失。待办编辑后对同一 UUID 的完成按钮只按一次，也返回 `-25200`，同 UUID 按钮随即显示「取消完成」。筛选期间的新增也返回 `-25200`，但该轮没有取到新增 UUID 的对照，不能据此确认新增结果。建议以副作用读回判断结果，避免重复派发；VoiceOver 的实际播报仍未验证。[单次真实输入与结果事件](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/ui/native-events.jsonl) · [完成后的控件树](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/ui/tasks-completed-ax.json)
+
 ## 4.4 Stable 0.0.8 双板开发（2026-12-08）
 
 ### NP-DUAL-SURFACE-001 — 统一功能按钮与单一领域工作板
@@ -657,6 +659,8 @@
 - **P1 · 文件板 · 源码确认交互入口缺失，外部草稿待候选实操。** 0.0.8（128）`a1b712f`。启用文件板，拖入支持格式的文件；打开可接受该文件的草稿，回到文件卡片单击，并用同一文件拖出作对照。宪章允许主动点击附加，模块列表也向用户说明可随时附加。该版文件格只有 `.onDrag`，无主操作，模块 `perform` 也为空；文件仓库另有 Finder 操作。尚未在此版本观察具体外部目标的接收结果。[宪章](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/PRODUCT_CONSTITUTION.md#L17) · [文件卡片实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneTray/FileTrayModule.swift#L178-L199) · [模块说明](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneCore/ModuleCapabilities.swift#L35)
 - 用户在截图板学到的附加操作到了文件板无法沿用。建议文件板接入适用的主动附加路径。验收时使用可区分的文件名和字节，比较单击与拖放；同时核对原草稿保留、一次操作只交付一份、没有发送消息。与既有同一文件连续拖出第二次失败的 NP-FILE-DRAG-001 分开复验。
 
+**0.0.8（128）未改包候选阶段性原生结果。** ARM macOS 26.7.2，Finder 中将唯一的 44 字节合成文件实际拖至文件板后，原生 AX 在约 0.60 秒后读到相同文件名与独立条目。该轮浏览器接收页已打开，但助手未定位到 Chrome 的文件输入控件，尚未对浏览器执行单击附加或向外拖放。该结果证明导入和呈现路径，不能当作交付成功或失败。后续使用真实指针和页面命中做对照。[原图与文件身份回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47941293076/artifacts/16115021002)
+
 ### NP-MUSIC-UNAVAILABLE-SURFACE-001 — 模块已经提示不可用，按钮板仍能打开空白音乐工作板
 
 - **P2 · 模块状态与音乐板 · 未改包工程候选实测。** 0.0.8（128）`a1b712f`，ARM macOS 26.7.2（25G332），1024 × 768 桌面。工程包的签名校验使音乐模块处于「暂不可用／重新安装」状态，模块页「已启用」只有记事本。点击按钮板音乐入口后，按钮变蓝、浮窗从 240 × 68 扩至 240 × 180，出现约 240 × 104 的空白工作板。窗口与 AX 树同时出现音乐工作板、歌词区域和模块重新安装操作。该次外部 AX 返回错误，但画面和工作板身份确实发生了变化。[未改包候选原图 `ui/modules.png` 与事件、AX 树](https://github.com/haohongfei2001-png/nearpane/actions/runs/47940886705/artifacts/16115066059)
@@ -670,6 +674,8 @@
 | 相同源码和系统的未改包 Stable 工程候选，PID 1325；独立云端桌面 | 同一笔记正文和检索词均有外部键盘输入回读；启用文件和待办、写入可辨识待办、完成后勾选按钮变「取消完成」。连续 300.36 秒同一进程内，23 次切到 Finder 及 23 次重开均得到状态读回，另 7 次重复打开仍复用管理窗。Host RSS 首末约 138.0／127.3 MiB。 | 11 次后台 hide 请求被系统拒绝，不能认定已测试用户隐藏恢复或桌面切换。此段是同进程观察时间，包含自然停留。五分钟样本不能推断长期内存表现。两轮存在重叠，不把 221 秒与 300.36 秒相加。[外部操作、界面及驻留记录](https://github.com/haohongfei2001-png/nearpane/actions/runs/47940886705/artifacts/16115066059) |
 
 长时任务已配置六个串行的同进程批次，每批最多四个连续一小时的场景，按小时保存详细产物。实际完成时间和有效输入以各批次原始回读为准。[持续巡检运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805) · [文件交付、原生 XCTest 与恢复复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/47941293076)
+
+**可直接查看的证据。** 音乐模块列在「可安装」并显示「暂不可用」时，右上方仍可见蓝色选中的音乐按钮与空白工作板。[未改包原始桌面](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/modules.png) · [同一时刻的控件树](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/ui/modules-ax.json)
 
 ### NP-FEEDBACK-QUIT-RESUME-001 — 记事本最后一次保存阻止退出后，反馈面板可能留在停止状态
 
@@ -751,6 +757,8 @@
 **0.0.8（128）影响扩展，未放大的管理窗也被同一宿主的浮板遮挡。** `a1b712f`，ARM macOS 26.7.2（25G332），真实 1024 × 768 云端桌面。未改包工程候选的管理窗 #31（层 0）处于默认位置 (52,31)，大小 920 × 674；右上浮板 #29（层 3）位于 (778,35)，宽 240。权限页的「允许…」、待办的加号、文件仓库设置、模块列表第一行的固定／启停操作落在浮板下。全桌面 PNG 中看不到这些控件，但各页 AX 树里仍有对应的按钮。此轮确认了实际视觉遮挡；对照移动／收起浮板后的真实指针命中另测。建议用普通窗宽和四边停靠复验业务控件与系统标题栏两类入口。[桌面图 `ui/{settings-permissions,tasks-start,fileArchive,modules}.png` 和窗口几何](https://github.com/haohongfei2001-png/nearpane/actions/runs/47940886705/artifacts/16115066059)
 
 上述未改包截图的系统菜单栏显示 Finder，管理窗处于显示状态；另有宿主前台回读。仅靠静态几何不能推断正常鼠标点亮管理窗后的行为。固定源码的管理窗初始居中与后续 fitting 采用系统 visibleFrame，工作板属于 floating 窗口，二者可在视觉上相交。后续对照记录同一管理窗 ID、按钮中心、最前窗口、物理输入前后的任务 UUID。[管理窗定位](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneHost/NearpaneApp.swift#L1343-L1356) · [浮层层级](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/EdgeWindowController.swift#L101)
+
+**同一默认窗宽的逐页原图。** [待办](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/tasks-start.png) · [权限](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/settings-permissions.png) · [文件仓库](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/fileArchive.png) · [模块管理](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/modules.png)。
 
 ### NP-NOTE-IME-COMPOSITION-001 — 拼音仍在候选状态时切换仓库，未敲入的撇号随拼音写入正文
 
