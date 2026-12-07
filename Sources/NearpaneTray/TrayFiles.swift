@@ -118,23 +118,27 @@ actor TrayFileStore: TrayFileStorage {
                         incomplete = true
                     }
                 }
-                let candidates = try children.filter { child in
+                func isPayload(_ child: URL) throws -> Bool {
                     let values = try child.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
                     return values.isRegularFile == true && values.isSymbolicLink != true
                 }
                 let named = record.flatMap { value in children.first { $0.lastPathComponent == value.name } }
                 let payload: URL?
                 if let named {
-                    // A replaced named payload must not silently become a
-                    // different file (or a symlink to an external file).
-                    payload = candidates.first { $0 == named }
-                } else if record == nil && candidates.count == 1 {
-                    payload = candidates.first
+                    // An authoritative name does not depend on unrelated
+                    // sibling metadata being readable. Never substitute for
+                    // a replaced named payload or follow its symlink.
+                    payload = try isPayload(named) ? named : nil
                 } else {
-                    // Finder may append .DS_Store. If the original was renamed,
-                    // accept the single remaining non-metadata regular file.
-                    let originals = candidates.filter { $0.lastPathComponent != ".DS_Store" }
-                    payload = originals.count == 1 ? originals.first : nil
+                    let candidates = try children.filter(isPayload)
+                    if record == nil && candidates.count == 1 {
+                        payload = candidates.first
+                    } else {
+                        // Finder may append .DS_Store. If the original was renamed,
+                        // accept the single remaining non-metadata regular file.
+                        let originals = candidates.filter { $0.lastPathComponent != ".DS_Store" }
+                        payload = originals.count == 1 ? originals.first : nil
+                    }
                 }
                 // Legacy records predate the explicit timestamp. Creation time
                 // is the best available stable approximation; directory mtime

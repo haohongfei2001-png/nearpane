@@ -289,8 +289,11 @@ struct FileTrayTests {
         let saved = try await store.save(source)
         try Data("unrelated file".utf8).write(to: saved.url.deletingLastPathComponent().appendingPathComponent("other.txt"))
         let inventory = try await store.inventory()
-        #expect(!inventory.incomplete && inventory.files == [saved])
-        #expect(try Data(contentsOf: inventory.files[0].url) == Data("chosen source".utf8))
+        #expect(!inventory.incomplete && inventory.files.count == 1)
+        let reopened = try #require(inventory.files.first)
+        #expect(reopened.id == saved.id && reopened.savedAt == saved.savedAt)
+        #expect(reopened.url.resolvingSymlinksInPath() == saved.url.resolvingSymlinksInPath())
+        #expect(try Data(contentsOf: reopened.url) == Data("chosen source".utf8))
     }
 
     @Test @MainActor func oneMalformedRecordDoesNotEraseHealthyRecordsAndRecoveryClearsOnlyReadIssue() async throws {
@@ -308,7 +311,11 @@ struct FileTrayTests {
         try Data("one".utf8).write(to: one); try Data("two".utf8).write(to: two)
         let module = FileTrayModule(store: store)
         await module.refresh()
-        #expect(module.archivedFiles == [healthy] && module.readIssue != nil)
+        #expect(module.archivedFiles.map(\.id) == [healthy.id] && module.readIssue != nil)
+        let retained = try #require(module.archivedFiles.first)
+        #expect(retained.savedAt == healthy.savedAt)
+        #expect(retained.url.resolvingSymlinksInPath() == healthy.url.resolvingSymlinksInPath())
+        #expect(try Data(contentsOf: retained.url) == Data("healthy".utf8))
         try module.start()
         await module.importFiles([root.appendingPathComponent("nonexistent.txt")])
         #expect(module.importIssue != nil && module.readIssue != nil)
@@ -318,6 +325,31 @@ struct FileTrayTests {
         #expect(module.importIssue != nil)
         module.stop()
         await module.finishStopping()
+    }
+
+    @Test func oneUnreadableCommittedFolderDoesNotBlockHealthyFiles() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("source.txt")
+        let bytes = Data("preserved".utf8)
+        try bytes.write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let healthy = try await store.save(source)
+        let unreadable = try await store.save(source)
+        let folder = unreadable.url.deletingLastPathComponent()
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: folder.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
+        let partial = try await store.inventory()
+        #expect(partial.incomplete)
+        #expect(partial.files.map(\.id) == [healthy.id])
+        #expect(try Data(contentsOf: healthy.url) == bytes)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        let restored = try await store.inventory()
+        #expect(!restored.incomplete)
+        #expect(Set(restored.files.map(\.id)) == Set([healthy.id, unreadable.id]))
+        #expect(try Data(contentsOf: unreadable.url) == bytes)
     }
 
     @Test @MainActor func shutdownWaitsForWholeAdmittedFileDropAndReopenReadsItsOriginalContents() async throws {
