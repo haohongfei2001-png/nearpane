@@ -1,0 +1,597 @@
+{
+  "version": "Stable 0.0.7 (127)",
+  "frozen": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "policy": "Only experimental item positions, counts, and action receipts. The five complete right-edge cycles used a real reversible module reordering.",
+  "rounds": [
+    {
+      "receipt": "20261208-035507-8c2998c.jsonl",
+      "cycle": "32d8b46e69ed4e35957095cd02148140",
+      "edge": "bottom",
+      "epoch": 1796673316.296005,
+      "columns": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "columnCenters": [
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ]
+      ],
+      "historyThumbnails": 6,
+      "largestSimultaneous": 2,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-035507-8c2998c.jsonl",
+      "cycle": "32d8b46e69ed4e35957095cd02148140",
+      "edge": "top",
+      "epoch": 1796673324.019114,
+      "columns": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "columnCenters": [
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ]
+      ],
+      "historyThumbnails": 6,
+      "largestSimultaneous": 2,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-035507-8c2998c.jsonl",
+      "cycle": "32d8b46e69ed4e35957095cd02148140",
+      "edge": "left",
+      "epoch": 1796673330.820597,
+      "columns": [
+        2
+      ],
+      "columnCenters": [
+        [
+          67.5,
+          184.5
+        ]
+      ],
+      "historyThumbnails": 4,
+      "largestSimultaneous": 4,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-035949-be16d3d.jsonl",
+      "cycle": "49eec8985c8e4c8c835db45605113d57",
+      "edge": "bottom",
+      "epoch": 1796673599.023576,
+      "columns": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "columnCenters": [
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ]
+      ],
+      "historyThumbnails": 6,
+      "largestSimultaneous": 2,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-035949-be16d3d.jsonl",
+      "cycle": "49eec8985c8e4c8c835db45605113d57",
+      "edge": "top",
+      "epoch": 1796673614.089686,
+      "columns": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "columnCenters": [
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ]
+      ],
+      "historyThumbnails": 6,
+      "largestSimultaneous": 2,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-035949-be16d3d.jsonl",
+      "cycle": "49eec8985c8e4c8c835db45605113d57",
+      "edge": "left",
+      "epoch": 1796673619.4695191,
+      "columns": [
+        2
+      ],
+      "columnCenters": [
+        [
+          67.5,
+          184.5
+        ]
+      ],
+      "historyThumbnails": 4,
+      "largestSimultaneous": 4,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-040048-639a571.jsonl",
+      "cycle": "3934c134dc7e455497f6dd91d3933a95",
+      "edge": "bottom",
+      "epoch": 1796673658.570901,
+      "columns": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "columnCenters": [
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ]
+      ],
+      "historyThumbnails": 6,
+      "largestSimultaneous": 2,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-040048-639a571.jsonl",
+      "cycle": "3934c134dc7e455497f6dd91d3933a95",
+      "edge": "top",
+      "epoch": 1796673673.390507,
+      "columns": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "columnCenters": [
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ]
+      ],
+      "historyThumbnails": 6,
+      "largestSimultaneous": 2,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-040048-639a571.jsonl",
+      "cycle": "3934c134dc7e455497f6dd91d3933a95",
+      "edge": "left",
+      "epoch": 1796673678.8847518,
+      "columns": [
+        2
+      ],
+      "columnCenters": [
+        [
+          67.5,
+          184.5
+        ]
+      ],
+      "historyThumbnails": 4,
+      "largestSimultaneous": 4,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-040144-2bd5206.jsonl",
+      "cycle": "58c291370fe34df98aca9e9071d8ce7f",
+      "edge": "bottom",
+      "epoch": 1796673721.56635,
+      "columns": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "columnCenters": [
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ]
+      ],
+      "historyThumbnails": 6,
+      "largestSimultaneous": 2,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-040144-2bd5206.jsonl",
+      "cycle": "58c291370fe34df98aca9e9071d8ce7f",
+      "edge": "top",
+      "epoch": 1796673729.883303,
+      "columns": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "columnCenters": [
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ]
+      ],
+      "historyThumbnails": 6,
+      "largestSimultaneous": 2,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-040144-2bd5206.jsonl",
+      "cycle": "58c291370fe34df98aca9e9071d8ce7f",
+      "edge": "left",
+      "epoch": 1796673735.343433,
+      "columns": [
+        2
+      ],
+      "columnCenters": [
+        [
+          67.5,
+          184.5
+        ]
+      ],
+      "historyThumbnails": 4,
+      "largestSimultaneous": 4,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-040226-ee312e2.jsonl",
+      "cycle": "4a12625726f04b8aaa2b4a165a02fd59",
+      "edge": "top",
+      "epoch": 1796673756.164513,
+      "columns": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "columnCenters": [
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ]
+      ],
+      "historyThumbnails": 6,
+      "largestSimultaneous": 2,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-040226-ee312e2.jsonl",
+      "cycle": "4a12625726f04b8aaa2b4a165a02fd59",
+      "edge": "bottom",
+      "epoch": 1796673771.391488,
+      "columns": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "columnCenters": [
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ],
+        [
+          492
+        ]
+      ],
+      "historyThumbnails": 6,
+      "largestSimultaneous": 2,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-040226-ee312e2.jsonl",
+      "cycle": "4a12625726f04b8aaa2b4a165a02fd59",
+      "edge": "left",
+      "epoch": 1796673776.8111339,
+      "columns": [
+        2
+      ],
+      "columnCenters": [
+        [
+          67.5,
+          184.5
+        ]
+      ],
+      "historyThumbnails": 4,
+      "largestSimultaneous": 4,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-041124-941a588.jsonl",
+      "cycle": "866dd73057dd42b49f43aa4b61965460",
+      "edge": "right",
+      "epoch": 1796674310.5820549,
+      "columns": [
+        2
+      ],
+      "columnCenters": [
+        [
+          1602.5,
+          1719.5
+        ]
+      ],
+      "historyThumbnails": 4,
+      "largestSimultaneous": 4,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-041235-4664e53.jsonl",
+      "cycle": "daa5458764cd45ca93d8741fcc2af1bb",
+      "edge": "right",
+      "epoch": 1796674373.289557,
+      "columns": [
+        2
+      ],
+      "columnCenters": [
+        [
+          1602.5,
+          1719.5
+        ]
+      ],
+      "historyThumbnails": 4,
+      "largestSimultaneous": 4,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-041258-4e532f3.jsonl",
+      "cycle": "d59b6faa046041809c8b426f3e2695cb",
+      "edge": "right",
+      "epoch": 1796674396.811363,
+      "columns": [
+        2
+      ],
+      "columnCenters": [
+        [
+          1602.5,
+          1719.5
+        ]
+      ],
+      "historyThumbnails": 4,
+      "largestSimultaneous": 4,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-041322-deba9a4.jsonl",
+      "cycle": "b5589bb3f4ac4c55986c0e53273f562b",
+      "edge": "right",
+      "epoch": 1796674420.2761111,
+      "columns": [
+        2
+      ],
+      "columnCenters": [
+        [
+          1602.5,
+          1719.5
+        ]
+      ],
+      "historyThumbnails": 4,
+      "largestSimultaneous": 4,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    },
+    {
+      "receipt": "20261208-041422-7a969e3.jsonl",
+      "cycle": "8220de15a1dc46afae5b0488a0c1f35a",
+      "edge": "right",
+      "epoch": 1796674483.3966951,
+      "columns": [
+        2
+      ],
+      "columnCenters": [
+        [
+          1602.5,
+          1719.5
+        ]
+      ],
+      "historyThumbnails": 4,
+      "largestSimultaneous": 4,
+      "cameraAfterImages": true,
+      "cameraOpened": true,
+      "physicalCameraExit": 0,
+      "physicalCancelExit": 0,
+      "closed": true,
+      "mediaUnchanged": true,
+      "settingsRestored": true
+    }
+  ]
+}
