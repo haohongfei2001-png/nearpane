@@ -521,3 +521,13 @@
 - **源码。** [编辑与预览](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductFeedbackSettings.swift#L87-L104) 由编辑发起一次延迟保存，成功创建预览会清空共用 notice。[草稿落盘及面板轮询](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductFeedbackSettings.swift#L187-L200) 在保存失败时将同一 notice 设为警告，周期任务只刷新投递记录。两条状态目前没有独立的已保存修订标记支撑。
 - **临时处理与修复。** 保持窗口打开，等存储恢复后再编辑一次。建议独立跟踪最后成功写入的修订，直至实际补存后再撤销未保存提示；为仍脏的草稿提供可见重试，并避免并发旧修订覆盖新文字。
 - **回归。** 对包含新正文的本机预览重复注入忙写与恢复，分别核对预览、未保存提示和独立数据库。覆盖保持不动、再次编辑、手动重试、正常退出和异常终止恢复。所有本机步骤应保持投递计数不变。[五轮脱敏回执](docs/verification/stable-0.0.7-patrol/feedback-draft-001.json)
+
+
+### NP-LYRICS-IMPORT-001 — 中文音乐板把 LRC 偏移格式错误提示成读文件失败，并显示英文解析器原文
+
+- **P3，音乐板／本地歌词导入，待修复。** 2026-12-08，macOS 27.0（26A428），已核对身份的 Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。已在正式签名程序与独立歌词资料实机验证。
+- **复现。** 在可读取的普通文本文件中写入 `[offset:not-a-number]`，下一行给出正常时间戳与合成歌词，保存为 UTF-8 编码的 .lrc。真实 Music 处于播放状态时，在音乐板设置中点击「导入歌词」，从原生面板选择该文件并确认。
+- **期望。** 中文反馈能区分不能访问文件与已读到文件、字段格式无效，说明 offset 要填整数毫秒，并表明此前歌词是否保留。
+- **实测。** 五次实际选择、确认后均见「歌词文件无法读取：Invalid LRC offset.」。使用者容易误查文件权限或编码，仍需自行理解英文才能找到应改的项目。此前私有歌词目录逐文件哈希及原有完整歌词入口保持不变。
+- **已确认的路径。** [LRCReader.swift 第 34 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricServices/LRCReader.swift#L34) 将非整数偏移识别为无效文档并生成英文原因；[LyricAppModel.swift 第 801 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L801) 将原因直接拼接进中文读文件提示。与文件板的导入反馈及旧 R4 歌词视口问题分别追踪。
+- **临时处理与修复。** 删除无效 offset 标签或改为整数，例如 `[offset:0]`，再导入。建议解析层提供可本地化的错误类别及字段位置，界面按类别给出中文原因和修正示例。回归时分别覆盖文件不可读、无效偏移、无效时间戳及有效文件，核对旧绑定、中文提示和再次导入。[合成输入及五轮回执](docs/verification/stable-0.0.7-patrol/lyrics-import-001.json)
