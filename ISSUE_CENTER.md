@@ -432,6 +432,10 @@
 
 **2026-12-08 Finder 实机核对。** macOS 27.0（26A428），Stable 0.0.7（127），冻结提交 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。分别将五个中文名合成文件导入隔离资料，保留外部源。在专用 Finder 窗口中，逐个点击仓库行的「显示原件」，再核对 Finder 实际选中项、外部源和 SHA-256。5/5 次均选中 Nearpane UUID 目录里的保存副本，外部源仍在，两者哈希相符。本次打开没有在测试目录产生 .DS_Store。冻结 [FileTrayModule.swift 第 213 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L213) 直接用保存副本的 URL 定位 Finder。按钮名称会让用户误认修改的是导入来源，暂可按 Finder 所示路径区分。建议把按钮命名为「在 Finder 中显示保存副本」，用不同来源同名文件与源被移动的情况回归。[五轮脱敏回执](docs/verification/stable-0.0.7-patrol/file-warehouse-001-finder.json)
 
+**不同来源、同名且内容不同的中文文档实测。** 在正式 0.0.7（127）的隔离资料中，从两个目录向文件板一次拖入两份同名、等长（46 字节）、内容不同的中文文本。共 5 组，生成 10 个不同的产品 UUID。按实际文件名搜索，每组均显示两行，AX 的行内容均只有图标、相同文件名与「显示原件」按钮。首组在本次尺寸和字号下取两行画面，扣除行边各 4 像素后，111,552 个对应 RGB 像素全部一致。用户无法从这两行的可见字段识别来源版本。[第一组两行原图](docs/verification/stable-0.0.7-patrol/same-named-files-rows.png)
+
+首次逐行按下 10 个实际 AX 按钮，Finder 的选中项均吻合按导入时间预测的 UUID 和字节。复访再以鼠标命中对应行的按钮 10 次，5/5 组分别选中两份独立保存副本。原文件、保存副本的 SHA 与各自文件节点均保留。复访时有 1 组上下行对应的 UUID 互换。五组原本各不相同的两个目录修改时间在后续读回时均成为组内相同的整秒。冻结 [TrayFiles.swift 第 52–64 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L52) 读取目录修改时间并用它排序。被测目的路径的一个合成副本经系统 API 确认为 ubiquitous 文件，返回 File Provider 项目和域标识。该路径之外、同一工作区中从未交给 Finder 或 Nearpane 的两只对照目录也出现时间变化，同机非提供程序的临时目录在对照窗口中未变。实际更新时间的进程未知，默认资料目录条件仍待测试。建议在同名时给出足以辨别来源或内容的线索，并保存独立于目录元数据的收录顺序。回归需分别核对行的可辨信息、Finder 选中 UUID 和外部原件。[逐行选中、哈希及时间对照证据](docs/verification/stable-0.0.7-patrol/same-named-files-finder.json)
+
 ### NP-FILE-WAREHOUSE-002 — 合法保存文件被目录附加元数据隐藏
 
 - **优先级：** P1；**状态：** 待开发（已实机复现底层存储）。
