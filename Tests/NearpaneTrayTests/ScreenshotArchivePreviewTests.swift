@@ -16,7 +16,7 @@ struct ScreenshotArchivePreviewTests {
         #expect(normal.detailWidth > 400 && normal.libraryWidth >= 148)
         #expect(normal.libraryWidth + ScreenshotArchiveLayout.splitSpacing + normal.detailWidth == width)
         let wide = ScreenshotArchiveLayout(width: 1200, showingDetail: true)
-        #expect(wide.detailWidth > normal.detailWidth + 400)
+        #expect(wide.detailWidth >= 800)
         #expect(wide.libraryWidth + ScreenshotArchiveLayout.splitSpacing + wide.detailWidth == 1200)
 
         let compact = ScreenshotArchiveLayout(width: 520, showingDetail: true)

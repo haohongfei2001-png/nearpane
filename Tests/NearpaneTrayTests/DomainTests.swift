@@ -1860,21 +1860,26 @@ extension TrayDomainTests {
                 pressure: type == .leftMouseUp ? 0 : 1))
         }
         let originalURL = dir.appendingPathComponent("media").appendingPathComponent(image.fileName)
-        var view: ObservedThumbnailDrag? = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
-        weak var retainedView = view
-        window.contentView = view
-        view?.configure(row: row, module: tray); view?.mouseButtonIsDown = { true }
-        view?.mouseDown(with: try event(.leftMouseDown, x: 10, time: 1))
-        view?.mouseDragged(with: try event(.leftMouseDragged, x: 40, time: 2))
-        #expect(view?.launches.isEmpty == true && view?.held == nil)
-        view?.originalPrepared(originalURL) // Controlled completion of the already-verified original request.
-        #expect(view?.launches.count == 1 && view?.launches.first?.url == originalURL)
-        #expect(view?.launches.first?.eventType == .leftMouseDown)
-        #expect(view?.launches.first?.frame == view?.bounds)
-        view?.dragLoad?.cancel()
-        view?.abort(); window.contentView = nil; view = nil
-        #expect(retainedView != nil) // The drag source outlives a dismantled SwiftUI cell.
-        #expect(retainedView?.finishDrag([]) == nil)
+        weak var retainedView: ObservedThumbnailDrag?
+        // AppKit autoreleases temporary references while attaching/detaching a
+        // content view. Drain those before checking the drag source's own cycle.
+        try autoreleasepool {
+            var view: ObservedThumbnailDrag? = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+            retainedView = view
+            window.contentView = view
+            view?.configure(row: row, module: tray); view?.mouseButtonIsDown = { true }
+            view?.mouseDown(with: try event(.leftMouseDown, x: 10, time: 1))
+            view?.mouseDragged(with: try event(.leftMouseDragged, x: 40, time: 2))
+            #expect(view?.launches.isEmpty == true && view?.held == nil)
+            view?.originalPrepared(originalURL) // Controlled completion of the already-verified original request.
+            #expect(view?.launches.count == 1 && view?.launches.first?.url == originalURL)
+            #expect(view?.launches.first?.eventType == .leftMouseDown)
+            #expect(view?.launches.first?.frame == view?.bounds)
+            view?.dragLoad?.cancel()
+            view?.abort(); window.contentView = nil; view = nil
+            #expect(retainedView != nil) // The drag source outlives a dismantled SwiftUI cell.
+            #expect(retainedView?.finishDrag([]) == nil)
+        }
         #expect(retainedView == nil) // Rejected/cancelled completion releases the retained source.
         #expect(try await store.asset(id: row.id)?.visibility == .visible)
         tray.stop(); await tray.finishStopping()

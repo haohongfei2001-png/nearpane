@@ -628,10 +628,13 @@ struct TrayWarehouseTests {
         func currentHit() -> ThumbnailHit.HitView? {
             guard let index = tray.imageSlots.firstIndex(of: .shot(selectedID)),
                   let item = native.collection.item(at: IndexPath(item: index, section: 0)) else { return nil }
+            // This never-shown window has no display pass. Flush the reused
+            // hosting view's new root before interacting with its actual row.
+            item.view.needsLayout = true
             item.view.layoutSubtreeIfNeeded()
             return descendant(item.view)
         }
-        #expect(serviceNativeScroll(until: { currentHit() != nil }))
+        try #require(serviceNativeScroll(until: { currentHit()?.row?.id == selectedID }))
         let hit = try #require(currentHit())
         let point = hit.convert(NSPoint(x: hit.bounds.midX, y: hit.bounds.midY), to: nil)
         let event = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
@@ -639,6 +642,7 @@ struct TrayWarehouseTests {
             context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
         hit.mouseDown(with: event)
         let held = try #require(hit.held)
+        #expect(held.id == selectedID)
         let offset = try native.relativeY(selectedID)
         for index in 100..<103 {
             _ = try await store.importAsset(image(index, at: now.addingTimeInterval(Double(index))))
