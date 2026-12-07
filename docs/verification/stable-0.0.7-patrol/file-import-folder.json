@@ -1,0 +1,95 @@
+{
+  "version": "0.0.7 (127)",
+  "revision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "macOS": "27.0 (26A428)",
+  "scope": "Signed host with an isolated profile, a synthetic test folder and a synthetic regular file inside.",
+  "folderDrops": [
+    {
+      "trial": 1,
+      "epoch": 1796671739.107736,
+      "noNewEntries": true,
+      "sourceUnchanged": true,
+      "sidebarMessage": [],
+      "archiveMessage": [
+        "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+      ]
+    },
+    {
+      "trial": 2,
+      "epoch": 1796671758.466628,
+      "noNewEntries": true,
+      "sourceUnchanged": true,
+      "sidebarMessage": [],
+      "archiveMessage": [
+        "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+      ]
+    },
+    {
+      "trial": 3,
+      "epoch": 1796671777.253637,
+      "noNewEntries": true,
+      "sourceUnchanged": true,
+      "sidebarMessage": [],
+      "archiveMessage": [
+        "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+      ]
+    },
+    {
+      "trial": 4,
+      "epoch": 1796671795.827979,
+      "noNewEntries": true,
+      "sourceUnchanged": true,
+      "sidebarMessage": [],
+      "archiveMessage": [
+        "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+      ]
+    },
+    {
+      "trial": 5,
+      "epoch": 1796671814.805909,
+      "noNewEntries": true,
+      "sourceUnchanged": true,
+      "sidebarMessage": [],
+      "archiveMessage": [
+        "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+      ]
+    }
+  ],
+  "subsequentRegularFileDrops": [
+    {
+      "trial": 1,
+      "epoch": 1796671743.998952,
+      "exactRegularCopy": true,
+      "sourceUnchanged": true,
+      "issueCleared": true
+    },
+    {
+      "trial": 2,
+      "epoch": 1796671763.014647,
+      "exactRegularCopy": true,
+      "sourceUnchanged": true,
+      "issueCleared": true
+    },
+    {
+      "trial": 3,
+      "epoch": 1796671781.649056,
+      "exactRegularCopy": true,
+      "sourceUnchanged": true,
+      "issueCleared": true
+    },
+    {
+      "trial": 4,
+      "epoch": 1796671800.351021,
+      "exactRegularCopy": true,
+      "sourceUnchanged": true,
+      "issueCleared": true
+    },
+    {
+      "trial": 5,
+      "epoch": 1796671819.304944,
+      "exactRegularCopy": true,
+      "sourceUnchanged": true,
+      "issueCleared": true
+    }
+  ]
+}

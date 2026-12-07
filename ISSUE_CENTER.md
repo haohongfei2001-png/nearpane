@@ -435,6 +435,8 @@
 
 **2026-12-08 隔离小卷的实际磁盘耗尽。** 同一正式签名 127 在 24 MiB HFS+ 测试卷仅余 2,535,424 字节时，从文件板正常拖入 6,291,456 字节的合成文件。5/5 次导入失败，仓库显示中文「文件未保存」后接英文系统错误，并显示内部以点开头的临时 UUID；未留下新目的条目或半成品，原有对照文件哈希一致。释放空间至 24,555,520 字节后，同一文件重新拖入 5/5 次出现实际仓库行，已存副本与外部源文件哈希一致。原保存目录身份已恢复，测试卷已卸载。本轮记录的是仓库提示；文件板当时有无提示没有单独采样。建议为磁盘空间不足提供用户可读的可恢复原因，避免展示产品临时文件名。[五轮字节、错误与恢复记录](docs/verification/stable-0.0.7-patrol/file-import-disk-full.json) · [FileTrayModule.swift L134](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L134)。
 
+**2026-12-08，文件夹误拖的反馈与恢复。** 在同一签名 127 的文件板，从系统拖入内含一份合成文件的文件夹。五轮均未新增保存副本，测试源文件字节未变，文件板当页的辅助功能树未读到失败说明。打开文件仓库，五轮均见「文件未保存：The file couldn’t be opened because the specified URL type isn’t supported.」。改为拖入该文件夹中的普通文件，五轮均生成了与源文件 SHA 一致的独立副本，提示消失。建议在拖入位置直接说明仅支持文件，并保留通过选择其中的文件重试的路径。[五轮原目录拒收与文件重试](docs/verification/stable-0.0.7-patrol/file-import-folder.json) · [支持的输入类型](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L23) · [失败提示](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L134)。
+
 ### NP-TASK-WAREHOUSE-001 — 待办缺失基本管理且检索状态下新增不可达
 
 - **优先级：** P1；**状态：** 待开发。
