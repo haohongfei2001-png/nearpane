@@ -49,6 +49,10 @@
 
 ### Stable 0.0.7 当前源码与验证（2026-12-07）
 
+- **候选构建与最终开发集成：** [PR #61](https://github.com/haohongfei2001-png/nearpane/pull/61) 已合入 main（`b2fcea8973c21eafe0260719fd81b7df25d108a3`）。版本与 Stable 公开预设一致为 0.0.7（127），未改变预装及默认启用模块范围。修复同屏可用区域变化导致侧栏错误中断交互，并修复仅 Release 配置触发的诊断字段编译错误。CI 验证源码 `ea9fb019a9b02d5dc63a260ff03ed66b0fc961d6` 与上述 main 合并提交的 Git tree 完全一致（`97858405a0b8510914b2d1fe6ff59cd562cfb128`）。
+- **最新工程候选证据：** [Release 47819266965](https://github.com/haohongfei2001-png/nearpane/actions/runs/47819266965) SUCCESS，优化构建、源码测试、Stable 宿主与模块工程装配、DMG 与包完整性检查通过。原生签名输入 artifact 16060727497（SHA-256 `e60cc5c765b6e9c3d573e82a13bdb96ec5a214407a2c7c0431d02736855be4fc`），工程候选 artifact 16062335150（SHA-256 `29719520edead515013ec18993ff7c27da967ef9e9928e511456a0b3783741a2`）。当前为开发集成、工程候选已构建，不代表 Developer ID 签名、公证、升级及正式发行完成。
+- **最新原生测试范围：** [47819266891](https://github.com/haohongfei2001-png/nearpane/actions/runs/47819266891) 中 1408 tests / 222 suites PASS、统一工作台 PASS、Quick Notes 原生输入及进程恢复 PASS。总体 FAIL 原样保留：唯一失败步骤在六工具＋八 R4 工作组的混合视觉场景，参见 NP-R4-LYRIC-VIEWPORT-001；Stable 不含该组压力场景，不将其当作 Stable 发行阻断，也不删除或伪称该检查通过。此前 `bce2b66a` 的专项原生证据按未变范围继承。
+
 - **当前实现：** 已吸收主线 `7fbf009b` 的 V2.7 裁决，本轮主线集成入口为 PR #59。验证源码 **`bce2b66a9999536625194ffc90b4b228ac6198b7`** 的 [Stable development #26 / run 47713261938](https://github.com/haohongfei2001-png/nearpane/actions/runs/47713261938) 已完整结束为 **SUCCESS**，构建、原生流程及缓存保存均完成。本批实现与云端功能验收已收尾，属于 0.0.7 开发集成，尚未正式发行；实机专项的证据边界保留如下。
 - **连续记事本：** 单个原生文档编辑器，日期只参与仓库排版，不写入正文或复制内容。30 分钟编辑会话、开始时区、最后编辑时间随 schema 6 持久化；结构变化跟随原生撤销组。`bce2b66a` 四项生产日期排版测试全部通过：无换行正文的多日期分段、原有硬/软换行、字体/Unicode/连字边界、组合文本与撤销重做。三日期实际 PNG 中日期、横线与正文无重叠。同源码 QuickNotes 原生 **13/13**、正常退出重启、精确子进程 SIGKILL 恢复、V1→schema 6 迁移与二次启动字节保持均通过。组合输入使用实际 `NSTextInputClient`，收据明确 `realSystemInputMethod=false`，不冒称物理键盘驱动系统中文输入法已验收。
 - **设置响应：** 权限与登录项查询移出主线程；纯玻璃只刷新对应显示器，滑块松手提交。配置读取、编解码、原子写入和时区迁移共用后台串行执行，按字段基于最新成功快照提交，正常退出等待保存。`bce2b66a` 三项异步配置回归通过：慢写期间 MainActor 响应、连续字段修改与失败草稿、模块写入失败经过时钟侧车后重试及重启。原 **48/48** 设置检查通过，18 次操作至目标结果出现为 **51.56–344.33 ms**；这是该云端样本，不代表所有设备的延迟保证。加上模块生命周期 76 项，Settings 总收据 **124/124 PASS**。
@@ -90,6 +94,14 @@
 - **验证：** 保留 8 个真实窗口原生验收，检查所有窗口的实际帧、身份、尺寸、流生命周期和后续变化；不得仅降低 WindowFrameStream.limit 或减少窗口数来制造 PASS。
 - `ca1ba1c2`：原生失败诊断现在区分 SCStream 构建/输出安装失败、startCapture 失败及首帧超时，记录仅含固定原因和系统错误 domain/code，不记录用户内容。
 - `ba2146a2`：修复共享生命周期清理缺陷：即使 SCStream 尚未成功启动或在首帧前被取消，也始终执行 stopCapture/removeStreamOutput 清理。旧实现仅在 start 成功后 stop，可能让失败重试遗留 ScreenCaptureKit 原生资源并挤占后续窗口的流配额。此为根因修复候选，需 8 窗口原生验收证明，不提前标记完成。
+
+### NP-R4-LYRIC-VIEWPORT-001 — 八 R4 工作组压力下音乐板原生滚动尺寸回归
+
+- **范围：** Beta R4 六工具＋八工作组混合压力场景；相关共享音乐板布局若可在 Stable 受支持场景复现，按实际影响独立处理。
+- **优先级：** P1（Beta）
+- **状态：** 待定位，不将实际失败改写为 PASS。
+- **证据：** [47819266891](https://github.com/haohongfei2001-png/nearpane/actions/runs/47819266891)，artifact 16060416631，`sidebar-desktop-evidence/native/28-dynamic-eight-groups-lyrics-viewport.json`。两次 -96 px 原生滚轮到达底部，clip y=32、高 160，document 240×192，播放与进度控件矩形在 viewport 内，panelFrameUnchanged=true；matureContentSizeUnchanged=false，故验收失败。原始精确 contentSize 未记录，尚不能区分真实几何变化与浮点/夹具观察差异。此次不是八窗首帧缺失；不得用弱化有效断言或删除压力场景消除失败。
+- **要求：** 复现并记录前后精确 content bounds、实际控件与组布局；若为共享生产布局问题则修复共同根因，若为夹具测量问题则基于证据纠正测量。保持完整 R4 压力回归独立于 Stable 开发完成裁决。
 
 ## 4. 下一步开发队列
 
