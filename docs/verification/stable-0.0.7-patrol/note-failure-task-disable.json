@@ -1,0 +1,71 @@
+{
+  "version": "Stable 0.0.7 (127)",
+  "frozenSource": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "environment": "macOS 27.0 (26A428); signed installed app; isolated generated corpus. Only the three scoped notebook files were made temporarily immutable. The host configuration and parent directory remained writable.",
+  "refusal": "书写内容尚未保存，请先重试保存。",
+  "failedToCreatePrerequisite": 1,
+  "verified": [
+    {
+      "epoch": 1796673740.232939,
+      "hostPID": 3953,
+      "token": "专项停用6e39c09e",
+      "dedicatedNotebookFiles": [
+        {
+          "name": "sidebar-notebook.journal-v2.jsonl",
+          "writableProbeErrno": 1
+        },
+        {
+          "name": "sidebar-notebook.json",
+          "writableProbeErrno": 1
+        },
+        {
+          "name": "sidebar-notebook.recovery.json",
+          "writableProbeErrno": 1
+        }
+      ],
+      "unchangedWritableHostConfigInode": true,
+      "saveRetryShown": true,
+      "tokenMissingOnDiskWhenRestricted": true,
+      "tasksRefusalShown": true,
+      "taskSwitchStillOn": true,
+      "onDiskTaskStillOn": true,
+      "originalFlagsRestored": true,
+      "noteEditSavedAfterRecovery": true,
+      "taskSwitchSuccessfullyOffAfterRecovery": true,
+      "taskSwitchRestored": true,
+      "taskRecordsUnchanged": true,
+      "originalHostStillOwnsProfile": true
+    },
+    {
+      "epoch": 1796673781.7044559,
+      "hostPID": 3953,
+      "token": "专项停用6fe0731e",
+      "dedicatedNotebookFiles": [
+        {
+          "name": "sidebar-notebook.journal-v2.jsonl",
+          "writableProbeErrno": 1
+        },
+        {
+          "name": "sidebar-notebook.json",
+          "writableProbeErrno": 1
+        },
+        {
+          "name": "sidebar-notebook.recovery.json",
+          "writableProbeErrno": 1
+        }
+      ],
+      "unchangedWritableHostConfigInode": true,
+      "saveRetryShown": true,
+      "tokenMissingOnDiskWhenRestricted": true,
+      "tasksRefusalShown": true,
+      "taskSwitchStillOn": true,
+      "onDiskTaskStillOn": true,
+      "originalFlagsRestored": true,
+      "noteEditSavedAfterRecovery": true,
+      "taskSwitchSuccessfullyOffAfterRecovery": true,
+      "taskSwitchRestored": true,
+      "taskRecordsUnchanged": true,
+      "originalHostStillOwnsProfile": true
+    }
+  ]
+}
