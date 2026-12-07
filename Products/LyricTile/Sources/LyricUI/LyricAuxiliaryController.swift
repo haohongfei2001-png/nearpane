@@ -333,16 +333,18 @@ public struct LyricAuxiliaryView: View {
             }.padding(contentInsets(18))
             Divider()
             ScrollViewReader { proxy in
+                let currentID = model.currentCue?.id
+                let selection = model.snapshot.selection
+                let documentHash = model.document?.contentHash
+                let canSeek = model.canSeek
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
                         ForEach(model.leadCues, id: \.id) { cue in
-                            let selection = model.snapshot.selection
-                            let documentHash = model.document?.contentHash
                             LyricSelectableLine(text: cue.text, identifier: "lyrics-line-" + cue.id,
-                                current: model.currentCue?.id == cue.id,
-                                canSeek: model.canSeek && cue.sourceStartMS != nil,
+                                current: currentID == cue.id,
+                                canSeek: canSeek && cue.sourceStartMS != nil,
                                 seekTitle: localized("从这一句播放", "Play from this line"), seek: {
-                                    guard model.snapshot.selection == selection,
+                                    guard LyricAppModel.sameSession(model.snapshot.selection, selection),
                                           model.document?.contentHash == documentHash else { return }
                                     model.seek(to: cue)
                                 }, interact: { followsCurrentLine = false })
@@ -350,10 +352,14 @@ public struct LyricAuxiliaryView: View {
                                 .id(cue.id)
                         }
                     }.padding(contentInsets(22))
-                        .background(LyricLiveScrollObserver { followsCurrentLine = false })
+                        .background(LyricLiveScrollObserver(onScroll: { followsCurrentLine = false },
+                            onVisibilityChanged: { [weak model] in model?.setFullLyricsVisible($0) }))
                 }
                 .simultaneousGesture(DragGesture(minimumDistance: 2).onChanged { _ in followsCurrentLine = false })
-                .onChange(of: model.currentCue?.id) { _, id in
+                .onAppear {
+                    if followsCurrentLine, let id = model.currentCue?.id { proxy.scrollTo(id, anchor: .center) }
+                }
+                .onChange(of: currentID) { _, id in
                     if followsCurrentLine, let id { withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(id, anchor: .center) } }
                 }
                 .onChange(of: followsCurrentLine) { _, follows in
@@ -416,25 +422,64 @@ public struct LyricAuxiliaryView: View {
 
 private struct LyricLiveScrollObserver: NSViewRepresentable {
     let onScroll: @MainActor () -> Void
-    func makeNSView(context: Context) -> LyricScrollProbe { LyricScrollProbe(onScroll: onScroll) }
-    func updateNSView(_ view: LyricScrollProbe, context: Context) { view.onScroll = onScroll; view.attach() }
+    let onVisibilityChanged: @MainActor (Bool) -> Void
+    func makeNSView(context: Context) -> LyricScrollProbe {
+        LyricScrollProbe(onScroll: onScroll, onVisibilityChanged: onVisibilityChanged)
+    }
+    func updateNSView(_ view: LyricScrollProbe, context: Context) {
+        view.onScroll = onScroll; view.onVisibilityChanged = onVisibilityChanged; view.attach()
+    }
     static func dismantleNSView(_ view: LyricScrollProbe, coordinator: ()) { view.detach() }
 }
 @MainActor
 private final class LyricScrollProbe: NSView {
     var onScroll: @MainActor () -> Void
+    var onVisibilityChanged: @MainActor (Bool) -> Void
     private weak var observedScrollView: NSScrollView?
-    init(onScroll: @escaping @MainActor () -> Void) { self.onScroll = onScroll; super.init(frame: .zero) }
+    private weak var observedWindow: NSWindow?
+    private var visible = false
+    init(onScroll: @escaping @MainActor () -> Void, onVisibilityChanged: @escaping @MainActor (Bool) -> Void) {
+        self.onScroll = onScroll; self.onVisibilityChanged = onVisibilityChanged
+        super.init(frame: .zero)
+    }
     required init?(coder: NSCoder) { return nil }
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); attach() }
     override func viewDidMoveToSuperview() { super.viewDidMoveToSuperview(); attach() }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     func attach() {
-        guard let scroll = enclosingScrollView, scroll !== observedScrollView else { return }
-        detach(); observedScrollView = scroll
-        NotificationCenter.default.addObserver(self, selector: #selector(didScroll), name: NSScrollView.willStartLiveScrollNotification, object: scroll)
+        let center = NotificationCenter.default
+        if enclosingScrollView !== observedScrollView {
+            center.removeObserver(self, name: NSScrollView.willStartLiveScrollNotification, object: observedScrollView)
+            observedScrollView = enclosingScrollView
+            if let scroll = observedScrollView {
+                center.addObserver(self, selector: #selector(didScroll), name: NSScrollView.willStartLiveScrollNotification, object: scroll)
+            }
+        }
+        if window !== observedWindow {
+            for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.willCloseNotification] {
+                center.removeObserver(self, name: name, object: observedWindow)
+                if let window { center.addObserver(self, selector: #selector(windowVisibilityChanged(_:)), name: name, object: window) }
+            }
+            observedWindow = window
+        }
+        refreshVisibility()
     }
-    func detach() { NotificationCenter.default.removeObserver(self); observedScrollView = nil }
+    func detach() {
+        NotificationCenter.default.removeObserver(self)
+        observedScrollView = nil; observedWindow = nil
+        setVisible(false)
+    }
+    private func refreshVisibility() {
+        setVisible(window?.isVisible == true && window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor)
+    }
+    private func setVisible(_ value: Bool) {
+        guard visible != value else { return }
+        visible = value; onVisibilityChanged(value)
+    }
+    @objc private func windowVisibilityChanged(_ notification: Notification) {
+        if notification.name == NSWindow.willCloseNotification { setVisible(false) }
+        else { refreshVisibility() }
+    }
     @objc private func didScroll(_ notification: Notification) { onScroll() }
 }
 

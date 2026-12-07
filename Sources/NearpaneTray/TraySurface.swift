@@ -530,8 +530,8 @@ struct ThumbnailHit: NSViewRepresentable {
 
         func originalPrepared(_ url: URL?) {
             dragURL = url; originalReadFailed = url == nil
-            if url != nil, let module, let session = module.archiveSession {
-                module.reportDragPreparationIssue(nil, session: session)
+            if url != nil, let row, let module, let session = module.archiveSession {
+                module.reportDragPreparationIssue(nil, assetID: row.id, session: session)
             }
             needsDisplay = true
             guard pendingDragEvent != nil else { return }
@@ -572,8 +572,8 @@ struct ThumbnailHit: NSViewRepresentable {
             downPoint = nil; downEvent = nil; pendingDragEvent = nil; needsDisplay = true
             if unfinishedDrag {
                 if originalReadFailed { reportUnavailableOriginal() }
-                else if let module, let session = module.archiveSession {
-                    module.reportDragPreparationIssue("原图仍在准备，完成后可直接拖出。", session: session)
+                else if let row, let module, let session = module.archiveSession {
+                    module.reportDragPreparationIssue("原图仍在准备，完成后可直接拖出。", assetID: row.id, session: session)
                 }
                 return
             }
@@ -619,8 +619,8 @@ struct ThumbnailHit: NSViewRepresentable {
         }
 
         private func reportUnavailableOriginal() {
-            guard let module, let session = module.archiveSession else { return }
-            module.reportDragPreparationIssue("暂时无法读取原图，请在截图仓库检查这张图片后重试。", session: session)
+            guard let row, let module, let session = module.archiveSession else { return }
+            module.reportDragPreparationIssue("暂时无法读取原图，请在截图仓库检查这张图片后重试。", assetID: row.id, session: session)
         }
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
         func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {

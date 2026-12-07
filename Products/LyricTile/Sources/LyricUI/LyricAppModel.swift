@@ -38,7 +38,8 @@ public final class LyricAppModel: ObservableObject {
     /// Actual pointer/keyboard interaction, separate from accessibility's always-visible controls.
     @Published public var panelInteractionActive = false
     @Published public var songMenuIsOpen = false
-    @Published public var isVisible = false { didSet { if oldValue != isVisible { restartTimeline() } } }
+    @Published public var isVisible = false { didSet { if oldValue != isVisible { restartTimeline(refreshImmediately: isVisible) } } }
+    private(set) var isFullLyricsVisible = false
     @Published public var seekPreviewMS: Int64?
     @Published public private(set) var browsedCueIndex: Int?
     @Published public var settings: LyricSettings { didSet { settingsChanged(from: oldValue) } }
@@ -257,6 +258,11 @@ public final class LyricAppModel: ObservableObject {
         controlsVisible = visible
         if !visible { scheduleReturnToCurrent() }
         restartTimeline()
+    }
+    func setFullLyricsVisible(_ visible: Bool) {
+        guard isFullLyricsVisible != visible else { return }
+        isFullLyricsVisible = visible
+        restartTimeline(refreshImmediately: visible)
     }
     public func selectPlayer(_ player: PlayerID?) { settings.preferredPlayer = player?.rawValue }
     public func openPlayer() {
@@ -713,12 +719,16 @@ public final class LyricAppModel: ObservableObject {
         guard value.isFinite, value >= 0, value < Double(Int64.max) else { return nil }
         return durationMS.map { min($0, Int64(value)) } ?? Int64(value)
     }
-    private func restartTimeline() {
+    private func restartTimeline(refreshImmediately: Bool = false) {
         timelineTask?.cancel(); timelineTask = nil
-        guard ownsSession, isVisible, snapshot.state == .playing, snapshot.anchor?.positionMS != nil else { return }
+        guard ownsSession, isVisible || isFullLyricsVisible,
+              snapshot.state == .playing, snapshot.anchor?.positionMS != nil else { return }
         timelineTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            if refreshImmediately { self?.refreshFrame() }
             while !Task.isCancelled {
-                guard let self, self.ownsSession, self.isVisible, self.snapshot.state == .playing else { return }
+                guard let self, self.ownsSession, self.isVisible || self.isFullLyricsVisible,
+                      self.snapshot.state == .playing else { return }
                 let delay = self.nextRefreshDelay()
                 do { try await Task.sleep(for: .seconds(delay)) } catch { return }
                 guard !Task.isCancelled else { return }
@@ -762,7 +772,7 @@ public final class LyricAppModel: ObservableObject {
     private func isCurrent(_ selection: LyricDomain.Selection, lyricRequest requestID: UUID) -> Bool {
         !Task.isCancelled && lyricRequestID == requestID && isCurrent(selection)
     }
-    private static func sameSession(_ left: LyricDomain.Selection?, _ right: LyricDomain.Selection?) -> Bool {
+    static func sameSession(_ left: LyricDomain.Selection?, _ right: LyricDomain.Selection?) -> Bool {
         guard let left, let right else { return left == nil && right == nil }
         return left.playerBundleID == right.playerBundleID && left.sessionID == right.sessionID
             && left.generation == right.generation && left.recording.fingerprint == right.recording.fingerprint

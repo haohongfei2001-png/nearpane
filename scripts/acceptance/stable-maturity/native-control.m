@@ -1,0 +1,166 @@
+// Drive an explicitly selected development app through its public native UI.
+// clang -fobjc-arc -framework Cocoa -framework ApplicationServices -framework Carbon native-control.m -o native-control
+#import <Cocoa/Cocoa.h>
+#import <ApplicationServices/ApplicationServices.h>
+#import <Carbon/Carbon.h>
+
+static id attr(AXUIElementRef e, CFStringRef key) {
+    CFTypeRef value = NULL;
+    return AXUIElementCopyAttributeValue(e, key, &value) == kAXErrorSuccess ? CFBridgingRelease(value) : nil;
+}
+static NSArray *children(AXUIElementRef e, CFStringRef key) {
+    id value = attr(e, key); return [value isKindOfClass:NSArray.class] ? value : @[];
+}
+static void emit(id value) {
+    NSData *data = [NSJSONSerialization dataWithJSONObject:value options:0 error:nil];
+    fwrite(data.bytes, 1, data.length, stdout); puts("");
+}
+static BOOL rect(AXUIElementRef e, CGRect *result) {
+    id p = attr(e, kAXPositionAttribute), s = attr(e, kAXSizeAttribute);
+    CGPoint origin; CGSize size;
+    if (!p || !s || CFGetTypeID((__bridge CFTypeRef)p) != AXValueGetTypeID() ||
+        CFGetTypeID((__bridge CFTypeRef)s) != AXValueGetTypeID() ||
+        !AXValueGetValue((__bridge AXValueRef)p, kAXValueCGPointType, &origin) ||
+        !AXValueGetValue((__bridge AXValueRef)s, kAXValueCGSizeType, &size)) return NO;
+    *result = (CGRect){origin, size}; return YES;
+}
+static NSMutableArray *rows, *matches;
+static NSString *wanted;
+static void walk(AXUIElementRef e, NSUInteger depth) {
+    if (depth > 24 || rows.count >= 3000) return;
+    NSString *role = attr(e, kAXRoleAttribute) ?: @"", *ident = attr(e, kAXIdentifierAttribute) ?: @"";
+    NSMutableDictionary *row = [@{@"role":role, @"id":ident, @"depth":@(depth)} mutableCopy];
+    for (NSString *key in @[@"AXTitle", @"AXDescription", @"AXEnabled", @"AXFocused", @"AXMinimized", @"AXFullScreen"]) {
+        id value = attr(e, (__bridge CFStringRef)key);
+        if ([value isKindOfClass:NSString.class] || [value isKindOfClass:NSNumber.class]) row[key] = value;
+    }
+    id value = attr(e, kAXValueAttribute);
+    if ([value isKindOfClass:NSString.class]) {
+        row[@"length"] = @([value length]);
+        row[@"value"] = [value substringToIndex:MIN(1200, [value length])];
+        row[@"tail"] = [value substringFromIndex:[value length] > 180 ? [value length] - 180 : 0];
+    } else if ([value isKindOfClass:NSNumber.class]) row[@"value"] = value;
+    CGRect box;
+    if (rect(e, &box)) row[@"frame"] = @[@(box.origin.x), @(box.origin.y), @(box.size.width), @(box.size.height)];
+    CFArrayRef actions = NULL;
+    if (AXUIElementCopyActionNames(e, &actions) == kAXErrorSuccess) row[@"actions"] = CFBridgingRelease(actions);
+    [rows addObject:row];
+    if (wanted.length && ([ident isEqual:wanted] || [row[@"AXTitle"] isEqual:wanted] ||
+                         [row[@"AXDescription"] isEqual:wanted] || [attr(e, kAXSubroleAttribute) isEqual:wanted])) {
+        BOOL duplicate = NO;
+        for (id old in matches) if (CFEqual((__bridge CFTypeRef)old, e)) duplicate = YES;
+        if (!duplicate) [matches addObject:(__bridge id)e];
+    }
+    for (id child in children(e, kAXChildrenAttribute)) walk((__bridge AXUIElementRef)child, depth + 1);
+}
+static pid_t hitPID(CGPoint point) {
+    AXUIElementRef node = NULL;
+    AXUIElementRef system = AXUIElementCreateSystemWide();
+    AXError error = AXUIElementCopyElementAtPosition(system, point.x, point.y, &node);
+    CFRelease(system); pid_t pid = 0;
+    if (error == kAXErrorSuccess && node) { AXUIElementGetPid(node, &pid); CFRelease(node); }
+    return pid;
+}
+static BOOL hits(AXUIElementRef target, CGPoint point) {
+    AXUIElementRef node = NULL, system = AXUIElementCreateSystemWide();
+    AXError error = AXUIElementCopyElementAtPosition(system, point.x, point.y, &node);
+    CFRelease(system); if (error != kAXErrorSuccess || !node) return NO;
+    id current = CFBridgingRelease(node);
+    for (int i = 0; current && i < 24; i++) {
+        if (CFEqual((__bridge CFTypeRef)current, target)) return YES;
+        current = attr((__bridge AXUIElementRef)current, kAXParentAttribute);
+    }
+    return NO;
+}
+static void mouse(CGEventType type, CGPoint point, CGEventFlags flags) {
+    CGMouseButton button = type == kCGEventRightMouseDown || type == kCGEventRightMouseUp ? kCGMouseButtonRight : kCGMouseButtonLeft;
+    CGEventRef event = CGEventCreateMouseEvent(NULL, type, point, button);
+    CGEventSetFlags(event, flags); CGEventPost(kCGHIDEventTap, event); CFRelease(event);
+}
+static void key(pid_t pid, CGKeyCode code, CGEventFlags flags, NSString *text) {
+    for (int up = 0; up < 2; up++) {
+        CGEventRef event = CGEventCreateKeyboardEvent(NULL, code, !up);
+        CGEventSetFlags(event, flags);
+        if (text) {
+            NSUInteger length = text.length;
+            UniChar *chars = malloc(MAX(1, length) * sizeof(UniChar));
+            [text getCharacters:chars range:NSMakeRange(0, length)];
+            CGEventKeyboardSetUnicodeString(event, length, chars); free(chars);
+        }
+        CGEventPostToPid(pid, event); CFRelease(event); usleep(25000);
+    }
+}
+int main(int argc, const char **argv) { @autoreleasepool {
+    if (argc != 2) return 2;
+    NSData *data = [NSData dataWithContentsOfFile:@(argv[1])];
+    NSDictionary *request = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    if (![request isKindOfClass:NSDictionary.class]) return 2;
+    NSString *operation = request[@"operation"];
+    if ([operation isEqual:@"permissions"]) {
+        TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
+        NSString *sourceID = (__bridge NSString *)TISGetInputSourceProperty(source, kTISPropertyInputSourceID);
+        emit(@{@"ax":@(AXIsProcessTrusted()), @"postEvents":@(CGPreflightPostEventAccess()),
+               @"screenCapture":@(CGPreflightScreenCaptureAccess()), @"inputSource":sourceID ?: @""});
+        CFRelease(source); return 0;
+    }
+    pid_t pid = [request[@"pid"] intValue];
+    NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+    NSString *expected = [request[@"bundlePath"] stringByResolvingSymlinksInPath];
+    if (!app || !expected.length || ![[app.bundleURL.path stringByResolvingSymlinksInPath] isEqual:expected]) {
+        emit(@{@"error":@"Selected application identity changed"}); return 3;
+    }
+    AXUIElementRef root = AXUIElementCreateApplication(pid);
+    AXUIElementSetMessagingTimeout(root, 2);
+    if ([operation isEqual:@"activate"]) { [app activateWithOptions:0]; return 0; }
+    if ([operation isEqual:@"quit"]) { emit(@{@"accepted":@([app terminate])}); return 0; }
+    if ([operation isEqual:@"key"] || [operation isEqual:@"type"]) {
+        id focused = attr(root, kAXFocusedUIElementAttribute);
+        NSString *expectedEditor = request[@"identifier"];
+        if (expectedEditor.length && (!focused || ![attr((__bridge AXUIElementRef)focused, kAXIdentifierAttribute) isEqual:expectedEditor])) {
+            emit(@{@"error":@"Expected editor is not focused"}); return 4;
+        }
+        key(pid, [request[@"keyCode"] unsignedShortValue], [request[@"flags"] unsignedLongLongValue],
+            [operation isEqual:@"type"] ? request[@"text"] : nil); return 0;
+    }
+    rows = [NSMutableArray new]; matches = [NSMutableArray new]; wanted = request[@"identifier"];
+    for (id window in children(root, kAXWindowsAttribute)) walk((__bridge AXUIElementRef)window, 0);
+    for (NSString *name in @[@"AXMenuBar", @"AXExtrasMenuBar"]) {
+        id bar = attr(root, (__bridge CFStringRef)name); if (bar) walk((__bridge AXUIElementRef)bar, 0);
+    }
+    if ([operation isEqual:@"tree"]) { emit(rows); return 0; }
+    if (matches.count != 1) { emit(@{@"error":@"Expected one native element", @"matches":@(matches.count), @"id":wanted ?: @""}); return 5; }
+    AXUIElementRef target = (__bridge AXUIElementRef)matches.firstObject;
+    if ([operation isEqual:@"press"] || [operation isEqual:@"menu"]) {
+        AXError error = AXUIElementPerformAction(target, [operation isEqual:@"press"] ? kAXPressAction : kAXShowMenuAction);
+        emit(@{@"axError":@(error)}); return error == kAXErrorSuccess ? 0 : 6;
+    }
+    if ([operation isEqual:@"focus"]) { [app activateWithOptions:0]; return AXUIElementSetAttributeValue(target, kAXFocusedAttribute, kCFBooleanTrue) == kAXErrorSuccess ? 0 : 6; }
+    if ([operation isEqual:@"value"]) return AXUIElementSetAttributeValue(target, kAXValueAttribute, (__bridge CFTypeRef)request[@"value"]) == kAXErrorSuccess ? 0 : 6;
+    CGRect box; if (!rect(target, &box) || box.size.width <= 0 || box.size.height <= 0) return 7;
+    CGPoint point = CGPointMake(CGRectGetMidX(box), CGRectGetMidY(box));
+    if ([operation isEqual:@"point"]) { emit(@{@"frame":@[@(box.origin.x), @(box.origin.y), @(box.size.width), @(box.size.height)], @"hitPID":@(hitPID(point)), @"hitsTarget":@(hits(target, point))}); return 0; }
+    if (!hits(target, point)) { emit(@{@"error":@"The observed native target is covered"}); return 8; }
+    CGEventFlags flags = [request[@"flags"] unsignedLongLongValue];
+    if ([operation isEqual:@"click"] || [operation isEqual:@"rightClick"]) {
+        BOOL right = [operation isEqual:@"rightClick"];
+        mouse(kCGEventMouseMoved, point, 0);
+        mouse(right ? kCGEventRightMouseDown : kCGEventLeftMouseDown, point, flags); usleep(50000);
+        mouse(right ? kCGEventRightMouseUp : kCGEventLeftMouseUp, point, flags);
+    } else if ([operation isEqual:@"scroll"]) {
+        mouse(kCGEventMouseMoved, point, 0);
+        CGEventRef event = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitPixel, 1, [request[@"pixels"] intValue]);
+        CGEventSetLocation(event, point); CGEventPost(kCGHIDEventTap, event); CFRelease(event);
+    } else if ([operation isEqual:@"drag"]) {
+        NSArray *destination = request[@"destination"];
+        if (destination.count != 2) return 2;
+        CGPoint end = CGPointMake([destination[0] doubleValue], [destination[1] doubleValue]);
+        if (hitPID(end) != [request[@"destinationPID"] intValue]) return 8;
+        mouse(kCGEventMouseMoved, point, 0); usleep(90000); mouse(kCGEventLeftMouseDown, point, 0); usleep(140000);
+        for (int step = 1; step <= 24; step++) {
+            double t = step / 24.0;
+            mouse(kCGEventLeftMouseDragged, CGPointMake(point.x + (end.x-point.x)*t, point.y + (end.y-point.y)*t), 0); usleep(30000);
+        }
+        usleep(180000); mouse(kCGEventLeftMouseUp, end, 0);
+    } else return 2;
+    emit(@{@"inputPosted":@YES}); return 0;
+} }

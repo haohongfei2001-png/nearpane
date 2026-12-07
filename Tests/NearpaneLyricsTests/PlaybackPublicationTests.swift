@@ -63,6 +63,27 @@ struct PlaybackPublicationTests {
         await controller.stop()
     }
 
+    @Test func aNativeSourceLookupFromBeforeSleepCannotRepopulateTheSourceCache() async throws {
+        let identity = SuspendedNativeIdentity()
+        let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) },
+            verificationProcessStart: { pid in await identity.start(for: pid) })
+        await controller.receiveVerificationObservation(observation(player: .qqMusic, state: .paused, position: 42_000))
+        let delayed = Task { await controller.receiveVerificationPayload(payload(title: "Before sleep", id: "old-item")) }
+        await identity.waitForFirstRead()
+        await controller.signal(.sleep)
+        let sleeping = try await currentSnapshot(controller)
+        #expect(sleeping.anchor?.quality == .stale)
+        await identity.releaseFirstRead()
+        await delayed.value
+        #expect(try await currentSnapshot(controller) == sleeping)
+        // The old caller already suppressed publication; the defect was its
+        // side effect on the global source cache before that outer guard.
+        let data = try await controller.diagnosticReport()
+        let report = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(report["currentMediaRemotePayload"] == nil)
+        await controller.stop()
+    }
+
     @Test func newlyStartedPlayingAppTakesOverWithoutPollingStealingItBack() async throws {
         let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) })
         let original = observation(state: .playing, position: 42_000)

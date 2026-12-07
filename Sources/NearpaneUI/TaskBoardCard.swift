@@ -67,7 +67,8 @@ struct TaskBoardRow: View {
         HStack(alignment: .top, spacing: 6) {
             Button {
                 NotebookTextEditor.finishMarkedText()
-                _ = notebook.setCompleted(task.id, completed: !task.isCompleted, asynchronously: true)
+                guard let current = notebook.record(task.id) else { return }
+                _ = notebook.setCompleted(task.id, completed: !current.isCompleted, asynchronously: true)
             } label: {
                 Image(systemName: task.isCompleted ? "checkmark.circle" : "circle")
                     .font(.system(size: 15)).foregroundStyle(.secondary)

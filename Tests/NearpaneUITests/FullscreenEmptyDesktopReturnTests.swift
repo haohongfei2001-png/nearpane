@@ -3,6 +3,15 @@ import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
+/// Supply public visibility facts without displaying a test window on the
+/// desktop. Its frame, backing window number and owning NSScreen remain native.
+@MainActor private final class OrdinaryOwnedPresentationWindow: NSWindow {
+    override var isVisible: Bool { true }
+    override var isMiniaturized: Bool { false }
+    override var isOnActiveSpace: Bool { true }
+    override var occlusionState: NSWindow.OcclusionState { .visible }
+}
+
 @MainActor struct FullscreenEmptyDesktopReturnTests {
     private let frame = SurfaceRect(width: 900, height: 700)
 
@@ -112,6 +121,25 @@ import Testing
         #expect(!view.sample(screen: screen, override: .init(session: session, revision: 3, validUntil: 120,
             observation: .unknown), now: date, uptime: 103, systemOverview: .ordinary, ownedOrdinaryWindow: true))
         #expect(events == ["hold", "unknown"])
+    }
+
+    @Test func partiallyOffscreenOwnedOrdinaryWindowRestoresOnlyItsActualDisplay() throws {
+        _ = NSApplication.shared
+        let actual = try #require(NSScreen.screens.first)
+        let screen = try #require(SystemScreens.geometry().first)
+        let window = OrdinaryOwnedPresentationWindow(contentRect: .init(x: actual.frame.midX, y: actual.frame.midY,
+            width: 160, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.setFrameOrigin(.init(x: actual.frame.maxX - 100, y: actual.frame.midY - 60))
+        #expect(window.screen === actual)
+        #expect(!actual.frame.contains(window.frame) && !actual.frame.intersection(window.frame).isEmpty)
+        #expect(FullscreenPresentation.hasOrdinaryOwnedWindow(on: screen, windows: [window]))
+
+        let other = ScreenGeometry(id: "another-display", frame: screen.frame, visibleFrame: screen.visibleFrame)
+        #expect(!FullscreenPresentation.hasOrdinaryOwnedWindow(on: other, windows: [window]))
+        window.collectionBehavior = [.canJoinAllSpaces]
+        #expect(!FullscreenPresentation.hasOrdinaryOwnedWindow(on: screen, windows: [window]))
     }
 
     @Test func emptyReturnDoesNotUseAnExpiredOrUnstampedOrdinaryDockRead() {

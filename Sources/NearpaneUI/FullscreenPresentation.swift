@@ -107,7 +107,7 @@ import NearpaneCore
                   !window.collectionBehavior.contains(.moveToActiveSpace),
                   !window.collectionBehavior.contains(.fullScreenAuxiliary),
                   let actual = window.screen, actual.frame == screen.frame.nsRect,
-                  NSContainsRect(actual.frame, window.frame),
+                  !actual.frame.intersection(window.frame).isEmpty,
                   let number = actual.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
                   CGDisplayIsInMirrorSet(number.uint32Value) == 0,
                   let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue(),

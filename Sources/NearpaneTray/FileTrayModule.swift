@@ -15,6 +15,12 @@ public final class FileTrayModule: HostModule {
     @ObservationIgnored private var pending: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var generation: UInt64 = 0
     @ObservationIgnored private var readRevision: UInt64 = 0
+    @ObservationIgnored private var downloadCollection: DownloadFileCollection?
+    @ObservationIgnored private var downloadsStopping: Task<Void, Never>?
+    @ObservationIgnored private var downloadsGeneration: UInt64 = 0
+    @ObservationIgnored private var downloadObservers: [(NotificationCenter, NSObjectProtocol)] = []
+    @ObservationIgnored private let downloadsDirectory: URL?
+    @ObservationIgnored private let downloadQuietInterval: TimeInterval
     private(set) var files: [SavedTrayFile] = []
     private(set) var archivedFiles: [SavedTrayFile] = []
     /// Successful user imports, independent of passive archive reads. A view
@@ -30,9 +36,13 @@ public final class FileTrayModule: HostModule {
     private(set) var importIssue: String?
     private(set) var readIssue: String?
     private(set) var mutationIssue: String?
-    var issue: String? { importIssue ?? mutationIssue ?? readIssue }
+    var issue: String? { importIssue ?? mutationIssue ?? readIssue ?? downloadsIssue }
     public private(set) var preferencesIssue: String?
     public private(set) var fileDisplaySeconds: TimeInterval?
+    public private(set) var collectDownloads = false
+    public private(set) var downloadsIssue: String?
+    public private(set) var downloadsPermissionRequired = false
+    public private(set) var downloadsAreObserved = false
     public let savedFilesDirectory: URL
     var visibleFiles: [SavedTrayFile] { Array(files.prefix(4)) }
     public var visibleIDs: [UUID] { files.map(\.id) }
@@ -41,15 +51,21 @@ public final class FileTrayModule: HostModule {
     public var isBusy: Bool { imports > 0 || mutations > 0 }
 
     public convenience init(existingRoot: URL) { self.init(store: TrayFileStore(root: existingRoot)) }
-    init(store: any TrayFileStorage) {
+    init(store: any TrayFileStorage, downloadsDirectory: URL? = nil, downloadQuietInterval: TimeInterval = 2) {
         self.store = store
+        self.downloadsDirectory = downloadsDirectory ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        self.downloadQuietInterval = downloadQuietInterval
         savedFilesDirectory = store.root
         fileDisplaySeconds = nil
         let preferencesRoot = store.root.deletingLastPathComponent()
         // A new file board has no automatic expiry. Explicit settings from the
         // former combined tray retain their original duration, including nil.
         if FileManager.default.fileExists(atPath: preferencesRoot.appendingPathComponent(TrayDisplayPreferences.filename).path) {
-            do { fileDisplaySeconds = try TrayDisplayPreferences.load(in: preferencesRoot).fileSeconds }
+            do {
+                let preferences = try TrayDisplayPreferences.load(in: preferencesRoot)
+                fileDisplaySeconds = preferences.fileSeconds
+                collectDownloads = preferences.collectDownloads
+            }
             catch { preferencesIssue = "文件显示时间暂时无法读取，原设置已保留。" }
         }
     }
@@ -58,14 +74,134 @@ public final class FileTrayModule: HostModule {
         active = true
         publishVisibleFiles()
         Task { await refresh() }
+        startDownloads()
     }
-    public func stop() { active = false; generation &+= 1; expiry?.cancel(); expiry = nil; files = [] }
+    deinit {
+        expiry?.cancel()
+        for (center, observer) in downloadObservers { center.removeObserver(observer) }
+        let collection = downloadCollection
+        Task { await collection?.stop() }
+    }
+    public func stop() {
+        active = false; generation &+= 1; expiry?.cancel(); expiry = nil; files = []
+        stopDownloads()
+    }
     public func suspend() { stop() }
     public func resume() throws { try start() }
     public func perform(_ action: ModuleAction) throws {}
     public func snapshot() throws -> ModuleProjection { .init(message: "File board") }
     public func finishStopping() async {
+        await downloadsStopping?.value
         if isBusy { await withCheckedContinuation { pending.append($0) } }
+    }
+
+    public func setCollectDownloads(_ enabled: Bool) {
+        guard enabled != collectDownloads else { return }
+        do {
+            let parent = savedFilesDirectory.deletingLastPathComponent()
+            var preferences = try TrayDisplayPreferences.load(in: parent)
+            preferences.collectDownloads = enabled
+            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+            try preferences.save(in: parent)
+            collectDownloads = enabled
+            preferencesIssue = nil
+            if enabled { startDownloads() } else { stopDownloads() }
+        } catch { preferencesIssue = "自动收录设置未能保存，原设置已保留。" }
+    }
+
+    public func retryDownloads() {
+        guard active, collectDownloads else { return }
+        if let downloadCollection { Task { await downloadCollection.resume(retryFailures: true) } }
+        else { startDownloads() }
+    }
+
+    private func startDownloads() {
+        guard active, collectDownloads, downloadCollection == nil else { return }
+        guard let directory = downloadsDirectory else {
+            downloadsIssue = "下载文件夹暂时不可用，恢复后可重试。"; return
+        }
+        let token = downloadsGeneration
+        let collection = DownloadFileCollection(directory: directory, savedFiles: savedFilesDirectory,
+            quietInterval: downloadQuietInterval,
+            importFiles: { [weak self] files in
+                await self?.importDownloads(files, token: token) ?? [:]
+            }, stateChanged: { [weak self] state in
+                await self?.updateDownloads(state, token: token)
+            })
+        downloadCollection = collection
+        for (center, name) in [(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification),
+                               (NotificationCenter.default, NSApplication.didBecomeActiveNotification)] {
+            let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.active, self.collectDownloads,
+                          self.downloadsGeneration == token else { return }
+                    await self.downloadCollection?.resume()
+                }
+            }
+            downloadObservers.append((center, observer))
+        }
+        Task { await collection.start() }
+    }
+
+    private func stopDownloads() {
+        downloadsGeneration &+= 1
+        for (center, observer) in downloadObservers { center.removeObserver(observer) }
+        downloadObservers = []
+        let previous = downloadsStopping, collection = downloadCollection
+        downloadCollection = nil
+        downloadsIssue = nil; downloadsPermissionRequired = false; downloadsAreObserved = false
+        downloadsStopping = Task {
+            await previous?.value
+            await collection?.stop()
+        }
+    }
+
+    private func updateDownloads(_ state: DownloadCollectionState, token: UInt64) {
+        guard active, collectDownloads, token == downloadsGeneration else { return }
+        downloadsPermissionRequired = state == .accessDenied
+        switch state {
+        case .watching: downloadsAreObserved = true; downloadsIssue = nil
+        case .accessDenied:
+            downloadsAreObserved = false; downloadsIssue = "无法访问下载文件夹，请在系统设置中允许 Nearpane 访问。"
+        case .unavailable:
+            downloadsAreObserved = false; downloadsIssue = "下载文件夹暂时不可用，恢复后将继续收录新文件。"
+        case .saveFailed(let issue): downloadsAreObserved = true; downloadsIssue = issue
+        }
+    }
+
+    private func importDownloads(_ files: [DownloadFile], token: UInt64) async -> [TrayFileFingerprint.Identity: DownloadImportResult] {
+        guard active, collectDownloads, token == downloadsGeneration else { return [:] }
+        imports += 1
+        defer { finishImport() }
+        let acceptedGeneration = generation
+        var imported: [UUID] = []
+        var results: [TrayFileFingerprint.Identity: DownloadImportResult] = [:]
+        for file in files {
+            guard active, collectDownloads, token == downloadsGeneration else { break }
+            let id = file.fingerprint.identity
+            do {
+                let saved = try await store.saveDownload(file.url, matching: file.fingerprint)
+                publishImported(saved, acceptedGeneration: acceptedGeneration, imported: &imported,
+                    announce: collectDownloads && token == downloadsGeneration)
+                results[id] = .saved
+            } catch is TrayFileSourceChanged { results[id] = .changed }
+            catch {
+                if DownloadFileCollection.isMissing(error) { results[id] = .gone }
+                else { results[id] = .failed(Self.downloadMessage(error, name: file.url.lastPathComponent)) }
+            }
+        }
+        await refresh()
+        return results
+    }
+
+    private static func downloadMessage(_ error: Error, name: String) -> String {
+        let value = error as NSError
+        if value.domain == NSCocoaErrorDomain && value.code == CocoaError.Code.fileWriteOutOfSpace.rawValue
+            || value.domain == NSPOSIXErrorDomain && value.code == 28 {
+            return "磁盘空间不足，“\(name)”未能收录。腾出空间后会自动重试。"
+        }
+        return "“\(name)”暂时未能收录，稍后会自动重试。"
     }
     public func setFileDisplaySeconds(_ seconds: TimeInterval?) {
         do {
@@ -150,27 +286,39 @@ public final class FileTrayModule: HostModule {
         for url in urls {
             do {
                 let saved = try await store.save(url)
-                // Each durable file appears immediately; later slow/failed
-                // members of this batch do not hold healthy copies off screen.
-                readRevision &+= 1
-                archivedFiles.removeAll { $0.id == saved.id }
-                archivedFiles.insert(saved, at: 0)
-                archivedFiles.sort { $0.savedAt > $1.savedAt }
-                imported.append(saved.id)
-                if active {
-                    publishVisibleFiles()
-                    if generation == acceptedGeneration {
-                        lastImportedFileIDs = imported
-                        if imported.count == 1 { importedFilesRevision &+= 1 }
-                    }
-                }
+                publishImported(saved, acceptedGeneration: acceptedGeneration, imported: &imported)
             } catch {
                 if generation == acceptedGeneration { importIssue = Self.importMessage(error, name: url.lastPathComponent) }
             }
         }
     }
 
+    private func publishImported(_ saved: SavedTrayFile, acceptedGeneration: UInt64,
+                                 imported: inout [UUID], announce: Bool = true) {
+        // Each durable file appears immediately; later slow/failed members of
+        // this batch do not hold healthy copies off screen.
+        readRevision &+= 1
+        archivedFiles.removeAll { $0.id == saved.id }
+        // The inventory is already ordered. A newly completed import usually
+        // belongs at the front; do not sort all historical files for each drop.
+        let position = archivedFiles.firstIndex {
+            $0.savedAt < saved.savedAt || ($0.savedAt == saved.savedAt && $0.id.uuidString > saved.id.uuidString)
+        } ?? archivedFiles.endIndex
+        archivedFiles.insert(saved, at: position)
+        imported.append(saved.id)
+        if active {
+            publishVisibleFiles()
+            if announce, generation == acceptedGeneration {
+                lastImportedFileIDs = imported
+                if imported.count == 1 { importedFilesRevision &+= 1 }
+            }
+        }
+    }
+
     static func importMessage(_ error: Error, name: String) -> String {
+        if error is TrayFileSourceChanged {
+            return "“\(name)”仍在变化，请等文件完成后重新拖入。"
+        }
         let error = error as NSError
         let reason: String
         switch (error.domain, error.code) {
@@ -178,12 +326,12 @@ public final class FileTrayModule: HostModule {
             reason = "磁盘空间不足，请腾出空间后重新拖入。"
         case (NSCocoaErrorDomain, CocoaError.Code.fileReadNoPermission.rawValue),
              (NSCocoaErrorDomain, CocoaError.Code.fileWriteNoPermission.rawValue),
-             (NSCocoaErrorDomain, CocoaError.Code.fileWriteVolumeReadOnly.rawValue):
+             (NSCocoaErrorDomain, CocoaError.Code.fileWriteVolumeReadOnly.rawValue), (NSPOSIXErrorDomain, 13), (NSPOSIXErrorDomain, 1):
             reason = "无法访问文件或保存位置，请检查权限后重新拖入。"
         case (NSCocoaErrorDomain, CocoaError.Code.fileReadUnsupportedScheme.rawValue):
             reason = "仅支持普通文件，请拖入文件夹中的文件。"
         case (NSCocoaErrorDomain, CocoaError.Code.fileReadNoSuchFile.rawValue),
-             (NSCocoaErrorDomain, CocoaError.Code.fileNoSuchFile.rawValue):
+             (NSCocoaErrorDomain, CocoaError.Code.fileNoSuchFile.rawValue), (NSPOSIXErrorDomain, 2), (NSPOSIXErrorDomain, 20):
             reason = "文件已移动或不可用，请找到文件后重新拖入。"
         default:
             reason = "未能保存，请重新拖入。"
@@ -305,6 +453,7 @@ public struct FileTraySurface: View {
     @FileBoardState private var renaming: SavedTrayFile?
     @FileBoardState private var proposedName = ""
     @FileBoardState private var showRename = false
+    @FileBoardState private var dropTargeted = false
     public init(module: FileTrayModule, navigation: FileArchiveNavigationState? = nil) {
         self.module = module
         self.navigation = navigation
@@ -340,7 +489,7 @@ public struct FileTraySurface: View {
                     .frame(maxWidth: 240).accessibilityIdentifier("file-archive-search")
             }
             if files.isEmpty {
-                ContentUnavailableView(state.query.isEmpty ? "还没有文件" : "没有匹配的文件", systemImage: "doc")
+                ContentUnavailableView(state.query.isEmpty ? (module.active ? "拖入文件开始收录" : "还没有文件") : "没有匹配的文件", systemImage: "doc")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 // SwiftUI List reuses an AppKit row drag state that can remain
@@ -365,6 +514,14 @@ public struct FileTraySurface: View {
             }
         }
         .padding()
+        .contentShape(Rectangle())
+        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { module.importDroppedFiles($0) }
+        .overlay {
+            if dropTargeted, module.active {
+                RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1.5)
+                    .padding(3).allowsHitTesting(false)
+            }
+        }
         .task { await module.refresh() }
         .onChange(of: module.archivedFiles) { _, files in state.selection.retain(Set(files.map(\.id))) }
         .alert("重命名保存副本", isPresented: $showRename) {

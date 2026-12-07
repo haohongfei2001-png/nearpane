@@ -16,6 +16,7 @@ struct TrayFileInventory: Sendable {
 protocol TrayFileStorage: Sendable {
     var root: URL { get }
     func save(_ source: URL) async throws -> SavedTrayFile
+    func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile
     func recent(now: Date) async throws -> [SavedTrayFile]
     func inventory(now: Date) async throws -> TrayFileInventory
     func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) async throws
@@ -23,6 +24,9 @@ protocol TrayFileStorage: Sendable {
 }
 
 extension TrayFileStorage {
+    func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile {
+        throw CocoaError(.featureUnsupported)
+    }
     func inventory(now: Date) async throws -> TrayFileInventory {
         .init(files: try await recent(now: now), incomplete: false)
     }
@@ -36,7 +40,10 @@ extension TrayFileStorage {
 
 actor TrayFileStore: TrayFileStorage {
     nonisolated let root: URL
-    init(root: URL) { self.root = root }
+    private let copy: @Sendable (URL, URL) throws -> Void
+    init(root: URL, copy: @escaping @Sendable (URL, URL) throws -> Void = {
+        try FileManager.default.copyItem(at: $0, to: $1)
+    }) { self.root = root; self.copy = copy }
 
     // Metadata lives next to, not inside, the UUID directory. Older builds
     // still see the same single-payload format, and even a user file named
@@ -50,11 +57,19 @@ actor TrayFileStore: TrayFileStorage {
     }
 
     func save(_ source: URL) throws -> SavedTrayFile {
+        try save(source, expected: nil)
+    }
+
+    func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) throws -> SavedTrayFile {
+        try save(source, expected: expected)
+    }
+
+    private func save(_ source: URL, expected: TrayFileFingerprint?) throws -> SavedTrayFile {
         guard source.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
         let access = source.startAccessingSecurityScopedResource()
         defer { if access { source.stopAccessingSecurityScopedResource() } }
-        let values = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-        guard values.isRegularFile == true, values.isSymbolicLink != true else { throw CocoaError(.fileReadUnsupportedScheme) }
+        let before = try TrayFileFingerprint.read(source)
+        guard expected == nil || expected == before else { throw TrayFileSourceChanged() }
         let fm = FileManager.default
         try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let id = UUID()
@@ -64,12 +79,20 @@ actor TrayFileStore: TrayFileStorage {
         defer { if fm.fileExists(atPath: stage.path) { try? fm.removeItem(at: stage) } }
         var failure: NSError?
         var copied: Result<Void, Error>?
+        let copy = copy
+        let payload = stage.appendingPathComponent(source.lastPathComponent)
         NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &failure) { url in
-            copied = Result { try fm.copyItem(at: url, to: stage.appendingPathComponent(source.lastPathComponent)) }
+            copied = Result {
+                guard try TrayFileFingerprint.read(url) == before else { throw TrayFileSourceChanged() }
+                try copy(url, payload)
+                guard try TrayFileFingerprint.read(url) == before,
+                      try TrayFileFingerprint.read(payload).size == before.size else { throw TrayFileSourceChanged() }
+            }
         }
         if let failure { throw failure }
         guard let copied else { throw CocoaError(.fileReadUnknown) }
         try copied.get()
+        guard try TrayFileFingerprint.read(source) == before else { throw TrayFileSourceChanged() }
         let now = Date()
         try fm.setAttributes([.modificationDate: now], ofItemAtPath: stage.path)
         let metadata = metadataURL(id)

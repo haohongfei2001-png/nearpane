@@ -1866,11 +1866,21 @@ extension TrayDomainTests {
         view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
         view.mouseUp(with: try event(.leftMouseUp, x: 40))
         #expect(view.held == nil && view.downPoint == nil && view.launches.isEmpty)
+        let pendingIssue = try #require(tray.issue)
+        let neighbor = try await store.importAsset(.init(sourceKey: "neighbor", fileName: "neighbor.png",
+            sha256: String(repeating: "b", count: 64), byteCount: 10, pixelWidth: 40, pixelHeight: 17,
+            mediaType: "image/png", origin: .synthetic))
+        let neighborView = ObservedThumbnailDrag(frame: view.frame)
+        neighborView.configure(row: neighbor, module: tray)
+        neighborView.originalPrepared(dir.appendingPathComponent("media/neighbor.png"))
+        #expect(tray.issue == pendingIssue) // An unrelated prefetch cannot dismiss this drag's warning.
         view.originalPrepared(dir.appendingPathComponent("media/released.png"))
+        #expect(tray.issue != pendingIssue)
         #expect(view.launches.isEmpty && view.activeDrag == nil)
         #expect(try await store.asset(id: row.id)?.visibility == .visible)
         #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
         view.dragLoad?.cancel()
+        neighborView.dragLoad?.cancel()
         tray.stop(); await tray.finishStopping()
     }
 }

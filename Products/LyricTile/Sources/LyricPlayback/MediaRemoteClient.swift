@@ -32,6 +32,7 @@ actor MediaRemoteClient {
         #endif
     }
     private func run(_ arguments: [String], artwork: Bool = false) async throws -> Data {
+        try Task.checkCancellation()
         let id = UUID(); let process = try job(arguments, artwork: artwork)
         jobs[id] = process; defer { jobs.removeValue(forKey: id) }
         let result = try await process.run()
@@ -50,6 +51,7 @@ actor MediaRemoteClient {
         return try MediaRemotePayload.decodeGet(await run(arguments, artwork: artwork), target: target)
     }
     func stream() throws -> AsyncThrowingStream<Data, any Error> {
+        try Task.checkCancellation()
         let (stream, continuation) = AsyncThrowingStream<Data, any Error>.makeStream(bufferingPolicy: .bufferingOldest(64))
         let id = UUID()
         let process = try job(["stream", "--micros", "--no-artwork", "--allow-missing-title", "--debounce=80"], stream: true) { data in

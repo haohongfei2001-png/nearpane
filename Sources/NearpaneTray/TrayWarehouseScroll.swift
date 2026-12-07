@@ -315,7 +315,22 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 scroll.frame.size = value.viewport
                 let height = next.documentHeight(viewport: value.viewport.height, hasOverflow: value.hasOverflow)
                 collection.frame = CGRect(origin: .zero, size: CGSize(width: value.viewport.width, height: height))
-                if changed { collection.reloadData() }
+                if changed {
+                    let previous = Set(oldSlots)
+                    if !force, !oldSlots.isEmpty, projected.filter(previous.contains) == oldSlots {
+                        // A new screenshot extends the same historical sequence.
+                        // Reloading every item dismantles an unchanged thumbnail
+                        // under a held mouse-down or a still-preparing drag.
+                        let inserted = Set(projected.enumerated().compactMap { index, slot in
+                            previous.contains(slot) ? nil : IndexPath(item: index, section: 0)
+                        })
+                        NSAnimationContext.runAnimationGroup { context in
+                            context.duration = 0
+                            context.allowsImplicitAnimation = false
+                            collection.insertItems(at: inserted)
+                        }
+                    } else { collection.reloadData() }
+                }
                 layout.invalidateLayout()
                 collection.layoutSubtreeIfNeeded()
                 let wanted = unfolded ? (next.offset(for: retained) ?? next.captureOffset(viewport: value.viewport.height))

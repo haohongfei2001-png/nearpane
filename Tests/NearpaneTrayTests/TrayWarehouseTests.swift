@@ -106,13 +106,14 @@ struct TrayWarehouseTests {
     @MainActor private final class NativeWarehouse {
         let tray: TrayModule
         let imagesOnly: Bool
+        let thumbnailInteractions: Bool
         let coordinator = TrayWarehouseScroll.Coordinator()
         let scroll = TrayWarehouseScroll.CaptureAwareScrollView()
         let collection = NSCollectionView()
         let layout = NSCollectionViewFlowLayout()
         let window: NSWindow
-        init(_ tray: TrayModule, imagesOnly: Bool = false) {
-            self.tray = tray; self.imagesOnly = imagesOnly
+        init(_ tray: TrayModule, imagesOnly: Bool = false, thumbnailInteractions: Bool = false) {
+            self.tray = tray; self.imagesOnly = imagesOnly; self.thumbnailInteractions = thumbnailInteractions
             scroll.drawsBackground = false; scroll.borderType = .noBorder
             scroll.hasVerticalScroller = true; scroll.hasHorizontalScroller = false
             scroll.autohidesScrollers = true; scroll.scrollerStyle = .overlay
@@ -145,6 +146,7 @@ struct TrayWarehouseTests {
             window.close()
         }
         func update(height: CGFloat? = nil, captureActive: Bool? = nil, columns: Int = 2) {
+            let tray = self.tray, thumbnailInteractions = self.thumbnailInteractions
             let rows = imagesOnly ? tray.imageRowCount : tray.rowCount
             let height = height ?? (imagesOnly ? (rows == 0 ? 0 : rows == 1 ? 76 : 144)
                 : (rows == 0 ? 52 : rows == 1 ? 75 : 144))
@@ -155,7 +157,12 @@ struct TrayWarehouseTests {
                 compactEntryHeight: !imagesOnly && tray.hasCompactLatestRow ? 40 : nil,
                 hasOverflow: tray.hasScrollableOverflow, captureActive: captureActive ?? tray.captureSessionActive,
                 columns: columns) { slot, size in
-                    AnyView(Text(String(describing: slot)).lineLimit(1).frame(width: size.width, height: size.height))
+                    if thumbnailInteractions, case let .shot(id) = slot,
+                       let row = tray.warehouseRows.first(where: { $0.id == id }) {
+                        return AnyView(ThumbnailHit(row: row, module: tray, arrivalID: nil, left: false)
+                            .frame(width: size.width, height: size.height))
+                    }
+                    return AnyView(Text(String(describing: slot)).lineLimit(1).frame(width: size.width, height: size.height))
                 }, in: scroll)
             scroll.layoutSubtreeIfNeeded(); collection.layoutSubtreeIfNeeded()
         }
@@ -589,6 +596,61 @@ struct TrayWarehouseTests {
         native.update()
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         #expect(native.visibleItems() == ["camera"])
+        tray.stop(); await tray.finishStopping()
+    }
+
+    @Test func newCapturesPreserveTheActualHistoricalThumbnailAndItsHeldMouseDown() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-held-history-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Date()
+        var ids = [UUID]()
+        for index in 0..<16 {
+            let value = image(index, at: now.addingTimeInterval(Double(index) - 20))
+            ids.append(value.id); _ = try await store.importAsset(value)
+        }
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw LibraryError.incompatible }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        tray.visibilityNow = { now }
+        try tray.start(); await tray.connect()
+        let native = NativeWarehouse(tray, imagesOnly: true, thumbnailInteractions: true)
+        defer { native.close(); tray.stop() }
+        native.update(); native.coordinator.startedLiveScroll(); native.update(); native.sample(138)
+        native.update()
+        let selectedID = ids[4]
+        func descendant(_ view: NSView) -> ThumbnailHit.HitView? {
+            if let hit = view as? ThumbnailHit.HitView { return hit }
+            for child in view.subviews { if let hit = descendant(child) { return hit } }
+            return nil
+        }
+        func currentHit() -> ThumbnailHit.HitView? {
+            guard let index = tray.imageSlots.firstIndex(of: .shot(selectedID)),
+                  let item = native.collection.item(at: IndexPath(item: index, section: 0)) else { return nil }
+            item.view.layoutSubtreeIfNeeded()
+            return descendant(item.view)
+        }
+        #expect(serviceNativeScroll(until: { currentHit() != nil }))
+        let hit = try #require(currentHit())
+        let point = hit.convert(NSPoint(x: hit.bounds.midX, y: hit.bounds.midY), to: nil)
+        let event = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: native.window.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        hit.mouseDown(with: event)
+        let held = try #require(hit.held)
+        let offset = try native.relativeY(selectedID)
+        for index in 100..<103 {
+            _ = try await store.importAsset(image(index, at: now.addingTimeInterval(Double(index))))
+            await tray.refresh(); native.update()
+            serviceNativeScroll(for: 0.03)
+            #expect(currentHit() === hit)
+            #expect(hit.held?.id == held.id && hit.held?.revision == held.revision && hit.downPoint != nil)
+            #expect(abs(try native.relativeY(selectedID) - offset) <= 0.5)
+        }
+        // No permission request or attachment is dispatched by this held press.
+        hit.abort()
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
         tray.stop(); await tray.finishStopping()
     }
 

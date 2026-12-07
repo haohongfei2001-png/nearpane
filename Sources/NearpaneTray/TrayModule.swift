@@ -226,7 +226,7 @@ public final class TrayModule: HostModule {
     /// the current user action may present it in the board's feedback row.
     var boardFeedback: String? {
         guard !captureSessionActive else { return nil }
-        if let immediate = captureIssue ?? dragPreparationIssue ?? (presentsGeneralIssue ? generalIssue : nil) ?? warehouseReadIssue { return immediate }
+        if let immediate = captureIssue ?? dragPreparationIssue?.message ?? (presentsGeneralIssue ? generalIssue : nil) ?? warehouseReadIssue { return immediate }
         guard let message = presentedAttachmentFeedback,
               !message.hasPrefix("已"), !message.hasPrefix("正在") else { return nil }
         return message
@@ -281,7 +281,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var generalIssueIsCollection = false
     private var backgroundAttachmentIssue: String?
     private var warehouseReadIssue: String?
-    private var dragPreparationIssue: String?
+    private var dragPreparationIssue: (assetID: UUID, message: String)?
     private var presentsGeneralIssue = true
     private var generalIssue: String? {
         get { storedGeneralIssue }
@@ -297,7 +297,7 @@ public final class TrayModule: HostModule {
     private var captureIssueRequiresPermission = false
     @ObservationIgnored public var screenCapturePermissionRequired: (() -> Void)?
     @ObservationIgnored public var attachmentPermissionRequired: (() -> Void)?
-    public var issue: String? { captureIssue ?? dragPreparationIssue ?? generalIssue ?? warehouseReadIssue ?? preferencesIssue ?? backgroundAttachmentIssue }
+    public var issue: String? { captureIssue ?? dragPreparationIssue?.message ?? generalIssue ?? warehouseReadIssue ?? preferencesIssue ?? backgroundAttachmentIssue }
     private(set) var menuOrder = TrayCapture.menuCases
     private var hidden = false
     private(set) var arrival: TrayArrival?
@@ -1105,9 +1105,10 @@ public final class TrayModule: HostModule {
         guard let owner else { completion(nil); return }
         owner.thumbnails.image(for: row.image, maxPixelSize: pixels, completion: completion)
     }
-    func reportDragPreparationIssue(_ message: String?, session: UUID) {
+    func reportDragPreparationIssue(_ message: String?, assetID: UUID, session: UUID) {
         guard active, session == archiveSession else { return }
-        dragPreparationIssue = message
+        if let message { dragPreparationIssue = (assetID, message) }
+        else if dragPreparationIssue?.assetID == assetID { dragPreparationIssue = nil }
     }
     func finishDrag(_ row: AssetRecord, session: UUID) async {
         guard session == archiveSession, let owner, row.visibility == .visible else { return }
@@ -1121,11 +1122,11 @@ public final class TrayModule: HostModule {
                 await owner.store.endTraySelection(ticket)
             }
             guard self.owner === owner, session == archiveSession else { return }
-            dragPreparationIssue = nil
+            reportDragPreparationIssue(nil, assetID: row.id, session: session)
             await refresh()
         } catch {
             guard self.owner === owner, session == archiveSession else { return }
-            dragPreparationIssue = "图片已拖出，但托盘显示暂时未能更新。"
+            reportDragPreparationIssue("图片已拖出，但托盘显示暂时未能更新。", assetID: row.id, session: session)
         }
     }
     func archivePage(offset: Int, session: UUID) async throws -> ScreenshotArchivePage {
@@ -1184,7 +1185,7 @@ public final class TrayModule: HostModule {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return [] }
         let move = moveArchiveFileToTrash
         let batch = UUID()
-        let removed = (try? await owner.performWork {
+        let removed: Set<UUID> = (try? await owner.performWork { () async throws -> Set<UUID> in
             var removed = Set<UUID>()
             for record in records {
                 do {
