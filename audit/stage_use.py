@@ -35,13 +35,73 @@ static NSDictionary *frame(AXUIElementRef e) {
         !AXValueGetValue((__bridge AXValueRef)size,kAXValueCGSizeType,&s)) return nil;
     return CFBridgingRelease(CGRectCreateDictionaryRepresentation((CGRect){p,s}));
 }
+static void outputJSON(id obj) {
+    NSData *d=[NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];
+    fwrite(d.bytes,1,d.length,stdout);
+}
+static NSArray *findControl(NSArray *roots,BOOL wantStage) {
+    NSMutableArray *queue=[roots mutableCopy], *matches=[NSMutableArray array];
+    NSMutableSet *seen=[NSMutableSet set]; int i=0;
+    while(i<queue.count && i<950){
+        id v=queue[i++];if([seen containsObject:v])continue;[seen addObject:v];AXUIElementRef e=(__bridge AXUIElementRef)v;
+        NSString *r=getAX(e,kAXRoleAttribute), *ident=getAX(e,kAXIdentifierAttribute);
+        NSString *t=getAX(e,kAXTitleAttribute),*desc=getAX(e,kAXDescriptionAttribute);
+        if(![ident isKindOfClass:NSString.class])ident=@"";
+        if(![t isKindOfClass:NSString.class])t=@""; if(![desc isKindOfClass:NSString.class])desc=@"";
+        NSString *s=[[NSString stringWithFormat:@"%@|%@|%@",ident,t,desc] lowercaseString];
+        BOOL stage = [s containsString:@"stage manager"] || [s containsString:@"stage-manager"] || [s containsString:@"台前调度"];
+        BOOL cc = [s containsString:@"control center"] || [s containsString:@"controlcenter"] || [s containsString:@"control centre"] || [s containsString:@"控制中心"];
+        BOOL menuRole=[r isEqual:@"AXMenuBarItem"] || [r isEqual:@"AXMenuItem"];
+        BOOL toggleRole=[r isEqual:@"AXButton"] || [r isEqual:@"AXCheckBox"] || [r isEqual:@"AXSwitch"];
+        if(wantStage?(stage&&toggleRole):(!stage&&cc&&menuRole)){[matches addObject:v];}
+        NSArray *kids=getAX(e,kAXChildrenAttribute); if([kids isKindOfClass:NSArray.class])[queue addObjectsFromArray:kids];
+    }
+    return matches;
+}
+static int ccAction(void) {
+    NSRunningApplication *cc=[NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.controlcenter"].firstObject;
+    if(!cc || !AXIsProcessTrusted()){outputJSON(@{@"reason":@"Control Center/AX unavailable"});return 0;}
+    AXUIElementRef r=AXUIElementCreateApplication(cc.processIdentifier); AXUIElementSetMessagingTimeout(r,0.20);
+    NSMutableArray *roots=[NSMutableArray arrayWithObject:(__bridge id)r];
+    id mb=getAX(r,kAXMenuBarAttribute); if(mb)[roots addObject:mb];
+    id extras=getAX(r,CFSTR("AXExtrasMenuBar")); if(extras)[roots addObject:extras];
+    NSArray *op=findControl(roots,NO); NSMutableDictionary *report=[@{@"menuMatches":@(op.count)} mutableCopy];
+    if(op.count==1){
+        report[@"menuPress"]=@(AXUIElementPerformAction((__bridge AXUIElementRef)op[0],kAXPressAction));
+        [NSThread sleepForTimeInterval:1];
+    }
+    NSArray *wins=getAX(r,kAXWindowsAttribute);NSArray *targets=findControl(wins ?: @[],YES);
+    report[@"tileMatches"]=@(targets.count);
+    if(targets.count==1){
+        AXUIElementRef tile=(__bridge AXUIElementRef)targets[0];report[@"role"]=getAX(tile,kAXRoleAttribute) ?: @"";
+        report[@"title"]=getAX(tile,kAXTitleAttribute) ?: @"";report[@"description"]=getAX(tile,kAXDescriptionAttribute) ?: @"";
+        report[@"nativeTilePress"]=@(AXUIElementPerformAction(tile,kAXPressAction));
+    }
+    outputJSON(report); CFRelease(r);return 0;
+}
+static int pref(const char *action){
+    CFStringRef d=CFSTR("com.apple.WindowManager"), k=CFSTR("GloballyEnabled");
+    CFPropertyListRef current=CFPreferencesCopyValue(k,d,kCFPreferencesCurrentUser,kCFPreferencesAnyHost);
+    BOOL forced=CFPreferencesAppValueIsForced(k,d), typed=!current||CFGetTypeID(current)==CFBooleanGetTypeID();
+    if(!strcmp(action,"pref-read")){
+        outputJSON(@{@"exists":@(current!=NULL),@"isBool":@(typed),@"forced":@(forced),
+           @"value":(current&&typed)?@(CFBooleanGetValue((CFBooleanRef)current)):(id)NSNull.null});
+    }else if(typed && !forced){
+        CFPropertyListRef next=!strcmp(action,"pref-absent")?NULL:(!strcmp(action,"pref-on")?kCFBooleanTrue:kCFBooleanFalse);
+        CFPreferencesSetValue(k,next,d,kCFPreferencesCurrentUser,kCFPreferencesAnyHost);
+        outputJSON(@{@"synchronized":@(CFPreferencesSynchronize(d,kCFPreferencesCurrentUser,kCFPreferencesAnyHost))});
+    }else outputJSON(@{@"synchronized":@NO});
+    if(current)CFRelease(current);return 0;
+}
 int main(int argc,char**argv){@autoreleasepool{
+    if(argc==2 && !strcmp(argv[1],"cc")) return ccAction();
+    if(argc==2 && !strncmp(argv[1],"pref-",5)) return pref(argv[1]);
     if(argc<3)return 2; pid_t pid=atoi(argv[1]), target=atoi(argv[2]);
     if(argc==4){BOOL b=[[NSRunningApplication runningApplicationWithProcessIdentifier:target] activateWithOptions:NSApplicationActivateIgnoringOtherApps]; printf("%d\n",b); return 0;}
     NSArray *wins=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
     AXUIElementRef app=AXUIElementCreateApplication(pid);AXUIElementSetMessagingTimeout(app,0.2f);
     NSMutableArray *ax=[NSMutableArray array], *host=[NSMutableArray array], *system=[NSMutableArray array], *targetRows=[NSMutableArray array];
-    if(AXIsProcessTrusted()) for(id w in getAX(app,kAXWindowsAttribute)){
+    if(pid>0 && AXIsProcessTrusted()) for(id w in getAX(app,kAXWindowsAttribute)){
         AXUIElementRef e=(__bridge AXUIElementRef)w;
         NSDictionary *f=frame(e);
         // Skip the management window before walking descendants.
@@ -100,6 +160,8 @@ def main():
         helper = temp/"StageProbe"
         observer = temp/"Observer"
         original = None
+        original_pref = None
+        pref_changed = False
         def control(state, name):
             d = output/name
             d.mkdir(parents=True, exist_ok=True)
@@ -124,13 +186,23 @@ def main():
             original=initial.get("original")
             if initial.get("status")!="OK" or not isinstance(original,bool):
                 report["reason"]=initial.get("reason","System switch state unknown"); return
-            enabled=control("on","enable")
-            if enabled.get("status")!="OK" or enabled.get("current") is not True:
-                report["reason"]=enabled.get("reason","Stage Manager did not become active"); return
-            home=temp/"profile";home.mkdir()
-            host=start(app/"Contents/MacOS"/info["CFBundleExecutable"],[],"nearpane",{"CFFIXED_USER_HOME":str(home)})
-            time.sleep(4)
-            if host.poll() is not None: raise RuntimeError("Candidate exited at startup")
+            if not original:
+                original_pref=json.loads(command([observer,"pref-read"]).stdout)
+                save(output/"original-key.json",original_pref)
+                cc_result=json.loads(command([observer,"cc"],timeout=14).stdout)
+                save(output/"control-center.json",cc_result)
+                time.sleep(1)
+                enabled=control("read","after-control-center")
+                if enabled.get("current") is not True:
+                    if original_pref["forced"] or not original_pref["isBool"]:
+                        report["reason"]="WindowManager preference managed or not a Boolean";return
+                    pref_changed=True
+                    attempt=json.loads(command([observer,"pref-on"]).stdout)
+                    save(output/"key-attempt.json",attempt)
+                    time.sleep(2)
+                    enabled=control("read","after-key")
+                if enabled.get("status")!="OK" or enabled.get("current") is not True:
+                    report["reason"]="Native System Settings did not confirm Stage Manager ON after alternate setup";return
             targets=[]
             for label in ("A","B"):
                 payload=temp/(f"Stage {label}.app"); binary=payload/"Contents/MacOS/StageProbe"
@@ -144,6 +216,26 @@ def main():
                 while time.monotonic()<end and not ready.exists() and proc.poll() is None:time.sleep(.15)
                 if not ready.exists():raise RuntimeError("An independent fixture did not create its real window")
                 targets.append((label,proc.pid,json.loads(ready.read_text())["windowNumber"]))
+            preflight=[]
+            for i,(_,fixture_pid,fixture_window) in enumerate([targets[1],targets[0],targets[1]]):
+                command([observer,0,fixture_pid,"activate"]);time.sleep(1.5)
+                row=json.loads(command([observer,0,fixture_pid],timeout=8).stdout)
+                row["expectedWindow"]=fixture_window; preflight.append(row)
+                # The two owned applications really have ordinary windows; demand
+                # an on-screen edge thumbnail larger than a tiny strip icon.
+                has_thumbnail=any(45<=rect(w["bounds"])[2] and 35<=rect(w["bounds"])[3] for w in row["windowManagerStripCandidates"])
+                if row["frontmost"]==fixture_pid and any(w["id"]==fixture_window for w in row["targetOnScreen"]) and has_thumbnail and row["canCapture"]:
+                    image=output/"stage-on-before-product.png"
+                    shot=subprocess.run(["/usr/sbin/screencapture","-x",str(image)],capture_output=True,timeout=12)
+                    if shot.returncode==0 and image.is_file():break
+            else:
+                save(output/"native-strip-before-product.json",preflight)
+                report["reason"]="Switch read ON, but visible native thumbnail and foreground fixture not both evidenced before launching Nearpane";return
+            save(output/"native-strip-before-product.json",preflight)
+            home=temp/"profile";home.mkdir()
+            host=start(app/"Contents/MacOS"/info["CFBundleExecutable"],[],"nearpane",{"CFFIXED_USER_HOME":str(home)})
+            time.sleep(4)
+            if host.poll() is not None: raise RuntimeError("Candidate exited at startup")
             for idx,(label,pid,window) in enumerate([targets[1],targets[0],targets[1]]):
                 command([observer,host.pid,pid,"activate"]);time.sleep(1.3)
                 row=json.loads(command([observer,host.pid,pid],timeout=12).stdout)
@@ -173,6 +265,11 @@ def main():
                     child.terminate()
                     try: child.wait(timeout=4)
                     except subprocess.TimeoutExpired: child.kill();child.wait(timeout=4)
+            if pref_changed and original_pref is not None:
+                try:
+                    command([observer,"pref-absent" if not original_pref["exists"] else ("pref-on" if original_pref["value"] else "pref-off")])
+                    report["keyRestored"]=json.loads(command([observer,"pref-read"]).stdout)==original_pref
+                except Exception as exc: report["keyRestored"]=False;report["keyRestorationError"]=str(exc)
             if isinstance(original,bool):
                 try:
                     restore=control("on" if original else "off","restore")

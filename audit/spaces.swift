@@ -8,9 +8,10 @@ typealias Row = [String: Any]
 let fm = FileManager.default
 let env = ProcessInfo.processInfo.environment
 let argv = CommandLine.arguments
-guard argv.count == 3, env["GITHUB_ACTIONS"] == "true", env["RUNNER_ENVIRONMENT"] == "github-hosted" else {
+guard (argv.count == 3 || (argv.count == 4 && argv[3] == "rail")), env["GITHUB_ACTIONS"] == "true", env["RUNNER_ENVIRONMENT"] == "github-hosted" else {
     exit(2)
 }
+let railMode = argv.count == 4
 let target = URL(fileURLWithPath: argv[1]).standardizedFileURL.resolvingSymlinksInPath()
 let out = URL(fileURLWithPath: argv[2], isDirectory: true)
 try fm.createDirectory(at: out, withIntermediateDirectories: true)
@@ -143,6 +144,80 @@ func take(_ label: String, marker: NSWindow) -> [(String,CGRect,Int)] {
                   "controls":controls.map { ["id":$0.0,"window":$0.2,"frame":NSStringFromRect($0.1)] as Row }])
     return controls
 }
+func openMinimizedRail(_ pid: pid_t) -> Bool {
+    let processRoot=AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(processRoot,0.20)
+    func roots() -> [AXUIElement] {
+        var result=[processRoot]
+        for key in ["AXExtrasMenuBar","AXMenuBar","AXFocusedUIElement","AXFocusedWindow","AXShownMenu"] {
+            if let raw=value(processRoot,key),CFGetTypeID(raw)==AXUIElementGetTypeID() {result.append(raw as! AXUIElement)}
+        }
+        return result
+    }
+    func belongs(_ e:AXUIElement) -> Bool {
+        var owner:pid_t = -1; return AXUIElementGetPid(e,&owner) == .success && owner==pid
+    }
+    func isStatus(_ e:AXUIElement) -> Bool {
+        let role=value(e,kAXRoleAttribute) as? String ?? ""
+        guard role=="AXMenuBarItem" || role=="AXButton" || role=="AXMenuExtra", belongs(e),
+              let f=axRect(e),f.minY<30, f.width>4,f.height>4 else{return false}
+        return [kAXTitleAttribute,kAXDescriptionAttribute,kAXHelpAttribute,kAXIdentifierAttribute].contains {k in
+            (value(e,k) as? String)?.localizedCaseInsensitiveContains("Nearpane") == true
+        }
+    }
+    var item=walk(roots(),match:{_,e in isStatus(e)}).first
+    if item == nil {
+        // NSStatusItem can be nested in macOS's menu extra host. Locate the
+        // product's own element, with its actual identity, at the top edge.
+        let desktop=CGDisplayBounds(CGMainDisplayID())
+        for x in stride(from:Int(desktop.maxX)-6,through:Int(desktop.midX),by:-5) {
+            var hit:AXUIElement?
+            if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(x),Float(desktop.minY+13),&hit) == .success,
+               let hit,isStatus(hit) {item=hit;break}
+        }
+    }
+    guard let item,let f=axRect(item) else {record("nearPaneStatusItemUnavailable");return false}
+    click(CGPoint(x:f.midX,y:f.midY));record("statusItemClick",["frame":NSStringFromRect(f)])
+    var entry:AXUIElement?
+    _ = waitFor(3) {
+        var trees=roots()+[item]
+        if let raw=value(item,"AXShownMenu"),CFGetTypeID(raw)==AXUIElementGetTypeID() {trees.append(raw as! AXUIElement)}
+        entry=walk(trees,match:{_,e in
+            value(e,kAXRoleAttribute) as? String=="AXMenuItem" &&
+            value(e,kAXTitleAttribute) as? String=="侧栏最小化" && belongs(e)
+        }).first
+        return entry != nil
+    }
+    // Current macOS may expose a status menu only to hit testing, outside the
+    // app's ordinary windows tree. Match the exact menu item before any click.
+    if entry==nil {
+        let disp=CGDisplayBounds(CGMainDisplayID())
+        for y in stride(from:Int(f.maxY)+6,through:Int(f.maxY)+190,by:5) {
+            for dx in [-80,-35,0,35,80] {
+                let x=min(disp.maxX-4,max(disp.minX+4,f.midX+CGFloat(dx)))
+                var hit:AXUIElement?
+                if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(x),Float(y),&hit)==AXError.success,
+                   let hit,belongs(hit),value(hit,kAXRoleAttribute) as? String=="AXMenuItem",
+                   value(hit,kAXTitleAttribute) as? String=="侧栏最小化" {entry=hit;break}
+            }
+            if entry != nil {break}
+        }
+    }
+    guard let entry else {snap("00-minimize-menu-unavailable");key(53);record("minimizeMenuItemUnavailable");return false}
+    snap("00-minimize-menu")
+    if let mf=axRect(entry),mf.width>2,mf.height>2 {click(CGPoint(x:mf.midX,y:mf.midY))}
+    else {let code=AXUIElementPerformAction(entry,kAXPressAction as CFString);record("minimizeMenuAX",["ax":code.rawValue])}
+    return waitFor(6){ !railSnapshot(pid).isEmpty }
+}
+func railSnapshot(_ pid:pid_t)->[Int] {
+    let ids=visibleHostControls(pid).filter{$0.0=="nearpane-open-panel" || $0.0.hasPrefix("np.sidebar.open.")}.map{$0.2}
+    return list(true).compactMap{w in
+        let id=cgID(w)
+        guard ids.contains(id),let r=cgRect(w),abs(r.width-44)<=1,abs(r.height-82)<=1 else{return nil}
+        return id
+    }
+}
+
 func runScenario() {
     guard waitFor(15, { NSRunningApplication(processIdentifier:pid)?.isFinishedLaunching == true }) else {
         report["reason"]="Candidate failed to register a launched process"; return
@@ -167,6 +242,14 @@ func runScenario() {
     // Start sampling the user scenario after the external surface has appeared.
     let beforeReady = waitFor(20) { !visibleHostControls(pid).isEmpty }
     report["hostSurfaceObservedBeforeSwitch"] = beforeReady
+    report["requestedForm"]=railMode ? "minimizedRail":"expandedButtons"
+    if railMode {
+        guard openMinimizedRail(pid) else {
+            report["reason"]="Could not establish a 44×82 WindowServer surface with a visible product restore control through the actual status menu"
+            _=take("railUnavailable",marker:marker);snap("01-rail-unavailable");return
+        }
+        report["railWindowIDsOnA"]=railSnapshot(pid)
+    }
     let a = take("ordinaryA",marker:marker); snap("01-desktop-A")
     guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier:"com.apple.dock").first else { report["reason"]="Dock unavailable"; return }
     let dockRoot = AXUIElementCreateApplication(dock.processIdentifier); AXUIElementSetMessagingTimeout(dockRoot,0.16)
@@ -268,6 +351,7 @@ func runScenario() {
     report["spaceStatus"]="VERIFIED_BY_TWO_MARKERS_AND_CLOSED_OVERVIEW"
     let b = take("ordinaryB",marker:marker); snap("03-desktop-B")
     report["controlsOnA"]=a.map{$0.0};report["controlsOnB"]=b.map{$0.0}
+    if railMode {report["railWindowIDsOnB"]=railSnapshot(pid)}
     report["workspaceNotificationsOnB"]=changes.count
     // Return through the system tile, not only through a shortcut. Re-check
     // that A is visible and B is not, both windows retain their original IDs,
@@ -281,7 +365,13 @@ func runScenario() {
     report["workspaceNotificationsOnReturn"]=changes.count
     let back = take("ordinaryAAfterReturn",marker:marker); snap("04-desktop-A-return")
     report["controlsAfterReturn"]=back.map{$0.0}
-    guard let control=back.first(where:{$0.0=="nearpane-open-panel"}) ?? back.first(where:{$0.0.hasPrefix("nearpane-domain-com.")}) else { return }
+    let restore=back.first(where:{$0.0=="nearpane-open-panel" || $0.0.hasPrefix("np.sidebar.open.")})
+    var chosen=restore ?? back.first(where:{$0.0.hasPrefix("nearpane-domain-com.")})
+    if railMode {
+        let ids=railSnapshot(pid);report["railWindowIDsOnReturn"]=ids
+        chosen=restore.flatMap { ids.contains($0.2) ? $0 : nil }
+    }
+    guard let control=chosen else {return}
     let point=CGPoint(x:control.1.midX,y:control.1.midY)
     var hit: AXUIElement?; var hitPid: pid_t = -1
     guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(point.x),Float(point.y),&hit) == .success,
@@ -289,7 +379,7 @@ func runScenario() {
     click(point); nap(0.8)
     let after=take("afterControlClick",marker:marker); snap("05-entry-clicked")
     report["domainAfterReturn"]="CLICK_SENT_READBACK_RECORDED"; report["clickedControl"]=control.0
-    if control.0 == "nearpane-open-panel" && after.contains(where:{$0.0.hasPrefix("nearpane-domain-com.")}) {
+    if (control.0 == "nearpane-open-panel" || control.0.hasPrefix("np.sidebar.open.")) && after.contains(where:{$0.0.hasPrefix("nearpane-domain-com.")}) {
         report["domainAfterReturn"]="RAIL_RESTORED_VISIBLE_DOMAIN_BUTTONS"
     }
 }
