@@ -28,7 +28,13 @@ async function publish(files,method,event){for(const f of files){
  await emit({name:f.name,size:f.size,sha256:h,draft:draft.value,method,trusted:event.isTrusted});
  document.querySelector('#status').textContent='Received '+f.name;}}
 field.addEventListener('change',e=>publish(field.files,'input-change',e));
-document.addEventListener('dragover',e=>e.preventDefault());
+let previousDrag='';
+for(const kind of ['dragenter','dragover','drop','dragleave'])document.addEventListener(kind,e=>{
+ const label=e.target===field?'field':(e.target===draft?'draft':'other'), tag=kind+' '+label;
+ if(tag!==previousDrag){previousDrag=tag;emit({drag:kind,hitTarget:label,client:[e.clientX,e.clientY],
+ types:Array.from(e.dataTransfer.types),fileCount:e.dataTransfer.files.length,trusted:e.isTrusted});}
+ if(kind==='dragover')e.preventDefault();
+});
 document.addEventListener('drop',e=>{e.preventDefault();publish(e.dataTransfer.files,'drop',e)});
 let currentHit=null;
 document.addEventListener('mousemove',e=>{
@@ -67,7 +73,7 @@ def main():
     report = {"source": SOURCE, "status": "IN_PROGRESS", "actions": entries, "receiver": receiver,
               "scope": "Stable preset, real Finder-to-board and board-to-local-Chrome GUI interactions. A local HTML file control is a byte-verified drag receiver, not a production chat-service integration."}
     if args.warehouse:
-        report["scope"]="Stable preset, original Finder import and two physical drags from one unchanged native warehouse list row to a local Chrome receiver; no sidebar drag is counted."
+        report["scope"]="Stable preset, original Finder import and paired physical drags from the same live warehouse record to the same local Chrome target. Same-VM controls and foreground/background groups are identified independently."
     def save():
         p = out / "receipt.tmp"
         p.write_text(json.dumps(report, ensure_ascii=False, indent=2))
@@ -124,6 +130,12 @@ def main():
             if v: log("ax-press", identifier=ident, dispatch=v.get("press"))
             return v
         run(["open", app]);time.sleep(.7)
+        guide="product-permission-guidance-close"
+        def clear_guide():
+            if find(host,"id",guide):
+                press_if(host,guide)
+                wait_for(lambda:not find(host,"id",guide),"The first-use guidance did not dismiss.")
+        if args.warehouse:clear_guide()
         press_if(host, "main-nav-modules")
         toggle="module-enabled-"+FILE_ID
         row=find(host,"id",toggle)
@@ -171,6 +183,7 @@ def main():
             command_window="nearpane-main-window"
             run(["open",app]);time.sleep(.6)
             press_if(host,"main-nav-library");time.sleep(.25);press_if(host,"settings-nav-fileArchive");time.sleep(.35)
+            clear_guide()
             layout=native("place",host,command_window,0,34,740,535)
             log("place-file-warehouse",**layout)
             def warehouse_source():
@@ -233,23 +246,89 @@ def main():
         else:
             snap("warehouse-browser-start")
         results=[]
-        for i in range(2):
-            tile=warehouse_source() if args.warehouse else imported()
-            if not tile: raise Blocked("The named source is no longer in the live AX tree.")
-            source_point=center(tile)
-            if not exposed(source_point,host) or not exposed(target_point,browserpid):
-                raise Blocked("A source or receiving window lost hit-test ownership before drag.")
+        def perform_drag(kind,attempt,tile,source_point,target_point,**details):
             offset=len(receiver)
             native("drag",*source_point,*target_point)
             deadline=time.monotonic()+3
             while not accepted(offset) and time.monotonic()<deadline:time.sleep(.1)
-            results.append(accepted(offset))
-            log("warehouse-browser-drag" if args.warehouse else "board-browser-drag",attempt=i+1,
-                sourceNode=tile,start=source_point,end=target_point,received=results[-1])
-            if args.warehouse:snap("warehouse-after-drag-"+str(i+1))
+            received=accepted(offset)
+            log(kind,attempt=attempt,sourceNode=tile,start=source_point,end=target_point,received=received,
+                transferEvents=[r for r in receiver[offset:] if "drag" in r],**details)
+            return received
+        def checked_row(point):
+            hit=native("rowhit",*point,name)
+            chain=hit.get("ancestors",[])
+            ax_main=any(n["id"]==command_window and n["role"]=="AXWindow" for n in chain)
+            named=any(any(n.get(k)==name for k in ("title","value","description")) or n.get("containsFilename") for n in chain)
+            top=hit.get("topWindow",{})
+            frame=top.get("frame",[])
+            wall=layout.get("frame",[])
+            same=bool(len(frame)==4 and len(wall)==4 and all(abs(a-b)<=3 for a,b in zip(frame,wall)))
+            return hit,bool(hit.get("pid")==host and top.get("pid")==host and ax_main and same and named)
+        def try_series(area,mode):
+            if mode=="foreground":
+                native("activate",host)
+                time.sleep(.3)
+            else:
+                native("click",*draft_point);time.sleep(.2)
+            this=[]
+            for i in range(2):
+                tile=warehouse_source()
+                if not tile:return this
+                x,y,w,h=tile["frame"]
+                start=center(tile) if area=="label" else [round(x-20),round(y+h*.5)]
+                hit,ok=checked_row(start)
+                destination=native("point",*target_point)
+                foreground=native("front")
+                if i==0 and (foreground.get("pid")==host)!=(mode=="foreground"):
+                    log("warehouse-front-state-unavailable",area=area,mode=mode,front=foreground);return this
+                if not ok or destination.get("pid")!=browserpid:
+                    snap(f"warehouse-hit-unverified-{area}-{mode}")
+                    log("warehouse-hit-unverified",area=area,mode=mode,hit=hit,destination=destination,point=start)
+                    return this
+                received=perform_drag("warehouse-browser-drag",i+1,tile,start,target_point,area=area,
+                    sequenceStartsWith=mode,frontBefore=foreground,sourceHit=hit)
+                this.append(received);snap(f"warehouse-{area}-{mode}-{i+1}")
+            return this
+        if args.warehouse:
+            # Verify the local receiver independently using the same bytes, target pixel and VM.
+            # Each native source is identified by unique filename and window provenance.
+            board_id=imported().get("id","")
+            if not board_id.startswith("file-board-item-"):
+                board_id=find(host,"prefix","file-board-item-").get("id","")
+            side=native("find",host,"id",board_id) if board_id else {}
+            controls={}
+            if side and name in (side.get("title"),side.get("description"),side.get("value")):
+                point=center(side);hit=native("rowhit",*point,name)
+                if hit.get("pid")==host and any(n["id"]==board_id for n in hit.get("ancestors",[])) and exposed(target_point,browserpid):
+                    controls["board"]=perform_drag("control-board-browser",1,side,point,target_point,sourceHit=hit)
+                else:log("board-control-occluded",hit=hit)
+            if not controls.get("board"):
+                run(["open","-R",file]);time.sleep(.65)
+                fnode=find(finder,"text",name)
+                if fnode and exposed(center(fnode),finder) and exposed(target_point,browserpid):
+                    controls["finder"]=perform_drag("control-finder-browser",1,fnode,center(fnode),target_point)
+                # Return Finder to the background without remounting the warehouse.
+                native("activate",host);time.sleep(.35)
+            report["positiveControls"]=controls
+            if not any(controls.values()):
+                raise Blocked("No same-VM byte-proven delivery of this file to the same Chrome target pixel.")
+            for mode in ("foreground","background"):
+                for area in ("label","icon"):
+                    report.setdefault("warehouseSeries",{})[mode+"-"+area]=try_series(area,mode)
+                    save()
+            results=report["warehouseSeries"]["foreground-label"]
+        else:
+            for i in range(2):
+                tile=imported()
+                if not tile:raise Blocked("The named source no longer appears on the file board.")
+                source_point=center(tile)
+                if not exposed(source_point,host) or not exposed(target_point,browserpid):
+                    raise Blocked("A source or receiving window lost hit-test ownership before drag.")
+                results.append(perform_drag("board-browser-drag",i+1,tile,source_point,target_point))
         report["dragResults"]=results
         # A failed drag can reflect the harness/site, so don't promote a negative to a product defect.
-        report["status"]="COMPLETED" if results[0] else "INCONCLUSIVE"
+        report["status"]="COMPLETED" if results and results[0] else "INCONCLUSIVE"
         snap("after-repeated-drag")
     except (Blocked,subprocess.SubprocessError, OSError, KeyError, ValueError) as e:
         report["status"]="BLOCKED";report["reason"]=str(e)[:1000]

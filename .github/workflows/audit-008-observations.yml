@@ -1,4 +1,4 @@
-name: Stable 0.0.8 focused input and idle observations
+name: Stable 0.0.8 paired input, two displays and wake checks
 on:
   push:
     branches: [audit/stable-008-native-20261208]
@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        scenario: [hit, ime, feedback, idle, stage]
+        scenario: [taskfilter, warehouse, displays, power, feedback]
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -37,13 +37,13 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneStageEngineSourceRevision' "$app/Contents/Info.plist")" = a1b712f2e72da91b042ff990adf2519bc446fd4c
           { sw_vers; uname -m; shasum -a 256 "$archive"; /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"; system_profiler SPDisplaysDataType; } > evidence/environment.txt
           echo "APP=$app" >> "$GITHUB_ENV"
-          if [[ "${{ matrix.scenario }}" != stage ]]; then /usr/bin/open "$app"; sleep 2; /usr/bin/open "$app"; fi
+          /usr/bin/open "$app"; sleep 2; /usr/bin/open "$app"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        if: matrix.scenario == 'stage'
+        if: matrix.scenario == 'displays'
         with:
           ref: a1b712f2e72da91b042ff990adf2519bc446fd4c
           path: frozen
-          sparse-checkout: scripts/acceptance
+          sparse-checkout: engineering/verification/stage-groups/visibility-feasibility/poc
           persist-credentials: false
       - name: Independently observe the frozen candidate
         env:
@@ -52,13 +52,11 @@ jobs:
         run: |
           export OUT="$PWD/evidence/${{ matrix.scenario }}"
           case "${{ matrix.scenario }}" in
-            hit)
-              OUT="$PWD/evidence/business-control" bash audit/occlusion.sh || true
-              bash audit/occlusion-corroborate.sh ;;
-            ime) bash audit/ime.sh ;;
+            taskfilter) bash audit/task-filter.sh ;;
+            warehouse) python3 audit/file_use.py "$APP" "$OUT" --warehouse ;;
+            displays) CANDIDATE_CHECKOUT="$PWD/frozen" python3 audit/displays.py ;;
+            power) xcrun swiftc -swift-version 5 audit/display-power.swift -o "$RUNNER_TEMP/power"; "$RUNNER_TEMP/power" "$APP" "$OUT" ;;
             feedback) bash audit/feedback.sh ;;
-            idle) python3 audit/idle_use.py ;;
-            stage) python3 audit/stage_use.py "$APP" "$OUT" "$PWD/frozen" ;;
           esac
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

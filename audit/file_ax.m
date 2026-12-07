@@ -142,12 +142,42 @@ int main(int argc, const char **argv) { @autoreleasepool {
         } else { probe(a,@"collect",@"",NO); }
         CFRelease(a);output(rows);return 0;
     }
-    if([op isEqual:@"point"] && argc==4) {
+    if(([op isEqual:@"point"] && argc==4) || ([op isEqual:@"rowhit"] && argc==5)) {
         AXUIElementRef sys=AXUIElementCreateSystemWide(),hit=NULL; pid_t pid=-1;
         AXError rc=AXUIElementCopyElementAtPosition(sys,atof(argv[2]),atof(argv[3]),&hit);
         NSMutableDictionary *row=[@{@"rc":@(rc)} mutableCopy];
+        CGPoint q=CGPointMake(atof(argv[2]),atof(argv[3]));
+        if ([op isEqual:@"rowhit"]) {
+            NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
+            for (NSDictionary *w in windows) {
+                if ([w[(id)kCGWindowLayer] integerValue] < 0 || [w[(id)kCGWindowAlpha] doubleValue]<=0.0) continue;
+                CGRect bounds=CGRectZero;
+                if (CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)w[(id)kCGWindowBounds],&bounds) && CGRectContainsPoint(bounds,q)) {
+                    row[@"topWindow"]=@{@"number":w[(id)kCGWindowNumber],@"pid":w[(id)kCGWindowOwnerPID],@"name":w[(id)kCGWindowName] ?: @"",
+                        @"frame":@[@(bounds.origin.x),@(bounds.origin.y),@(bounds.size.width),@(bounds.size.height)]};
+                    break;
+                }
+            }
+        }
         if(hit) { AXUIElementGetPid(hit,&pid); row[@"role"]=str(get(hit,@"AXRole"));row[@"value"]=str(get(hit,@"AXValue"));
-            row[@"title"]=str(get(hit,@"AXTitle"));row[@"description"]=str(get(hit,@"AXDescription"));CFRelease(hit); }
+            row[@"title"]=str(get(hit,@"AXTitle"));row[@"description"]=str(get(hit,@"AXDescription"));
+            if ([op isEqual:@"rowhit"]) {
+                NSMutableArray *anc=[NSMutableArray array];id cursor=(__bridge id)hit; NSString *needle=@(argv[4]);
+                for (int n=0;cursor && n<16;n++) {
+                    AXUIElementRef e=(__bridge AXUIElementRef)cursor;NSString *role=str(get(e,@"AXRole"));
+                    NSMutableDictionary *item=[@{@"role":role,@"id":str(get(e,@"AXIdentifier")),@"title":str(get(e,@"AXTitle")),
+                         @"value":str(get(e,@"AXValue")),@"description":str(get(e,@"AXDescription"))} mutableCopy];
+                    CGRect b=CGRectZero;if(rect(e,&b))item[@"frame"]=@[@(b.origin.x),@(b.origin.y),@(b.size.width),@(b.size.height)];
+                    if (([role isEqual:@"AXRow"] || [role isEqual:@"AXCell"]) && b.size.height>0 && b.size.height<=65) {
+                        item[@"containsFilename"]=@(probe(e,@"text",needle,NO).count>0);
+                    }
+                    [anc addObject:item];
+                    if([role isEqual:@"AXWindow"] || [role isEqual:@"AXApplication"]) break;
+                    cursor=get(e,@"AXParent");
+                }
+                row[@"ancestors"]=anc;
+            }
+            CFRelease(hit); }
         row[@"pid"]=@(pid);CFRelease(sys);output(row);return 0;
     }
     if(([op isEqual:@"click"] && argc==4)||([op isEqual:@"drag"] && argc==6)) {

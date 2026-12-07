@@ -9,10 +9,12 @@ from pathlib import Path
 import sys
 s=Path(sys.argv[1]).read_text().split("<<'OBJC'\n",1)[1].split("\nOBJC\n",1)[0];Path(sys.argv[2]).write_text(s)
 PY
+cp "$dir/native-quit.h" "$temp/native-quit.h"
 cat > "$temp/feedback.m" <<'OBJC'
 #define main first_ui_main
 #include "core.m"
 #undef main
+#include "native-quit.h"
 static NSString *candidatePath;
 static BOOL getHost(void) {
   for(int n=0;n<25;n++){for(NSRunningApplication *p in NSWorkspace.sharedWorkspace.runningApplications){
@@ -66,8 +68,8 @@ int main(void){@autoreleasepool{
  logEvent(@"editAfterPreview",@{@"markerAppended":@(edit),@"confirmationStillVisible":@(previewAfter),@"draft":draft()});
  choose(@"settings-nav-general");BOOL returned=enterPage();NSString *navDraft=draft();
  snap(@"03-after-navigation",YES);
- BOOL req=[app terminate];for(int i=0;i<45&&!app.isTerminated;i++)waitMS(180);BOOL ended=app.isTerminated;
- logEvent(@"restart",@{@"initialPID":@(initial),@"requestAccepted":@(req),@"terminated":@(ended)});
+ BOOL ended=quitThroughProductMenu();
+ logEvent(@"restart",@{@"initialPID":@(initial),@"terminatedVerifiedByPID":@(ended)});
  if(!ended){logEvent(@"incomplete",@{@"reason":@"normal quit not verified"});return 77;}
  run(@"/usr/bin/open",@[candidatePath]);waitMS(800);BOOL relaunched=getHost()&&app.processIdentifier!=initial;
  BOOL opened=relaunched&&enterPage();NSString *read=opened?draft():@"";if(opened)snap(@"04-after-relaunch",YES);

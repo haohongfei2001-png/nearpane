@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Run only on GitHub's disposable GUI runner. No virtual-display interfaces are loaded by Nearpane."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess as sp
+import tempfile
+import time
+import uuid
+
+PIN = "a1b712f2e72da91b042ff990adf2519bc446fd4c"
+HERE = Path(__file__).resolve().parent
+
+
+def run():
+    app = Path(os.environ["APP"]).resolve()
+    out = Path(os.environ["OUT"]).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    repo = Path(os.environ.get("CANDIDATE_CHECKOUT", os.getcwd())).resolve()
+    rel = "engineering/verification/stage-groups/visibility-feasibility/poc"
+    if not (repo / rel).is_dir() and (repo / "nearpane" / rel).is_dir():
+        repo = repo / "nearpane"
+    poc = repo / rel
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    summary = {"source": info.get("NearpaneSourceRevision"), "type": "WindowServer software virtual display on disposable hosted Mac; no physical cable, panel, or owner Mac", "events": []}
+
+    def save(name, data):
+        (out / name).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or summary["source"] != PIN:
+        save("result.json", {**summary, "status": "NOT_RUN", "reason": "environment or candidate mismatch"})
+        return
+    summary["hostSHA256"] = hashlib.sha256((app / "Contents/MacOS" / info["CFBundleExecutable"]).read_bytes()).hexdigest()
+    with tempfile.TemporaryDirectory() as folder, (out / "driver.log").open("w") as log:
+        work = Path(folder).resolve()
+        holder = None
+        fixture = None
+        initial_toggle = None
+
+        def call(*args, timeout=15):
+            p = sp.run([str(a) for a in args], stdout=sp.PIPE, stderr=log, text=True, timeout=timeout, check=True)
+            return p.stdout.strip()
+
+        def probe(op, *args):
+            return json.loads(call(work / "observe", work, app, op, *args))
+
+        def snap(tag):
+            s = probe("snapshot")
+            save(tag + ".json", s)
+            summary["events"].append({"stage": tag, "seconds": round(time.monotonic() - start, 3)})
+            return s
+
+        def flag(s):
+            v = s.get("boundaryEnabled")
+            return str(v).lower() in ("1", "true") if v is not None else None
+
+        def boundary(enabled):
+            s = probe("snapshot")
+            if flag(s) is None:
+                return False
+            if flag(s) != enabled:
+                probe("press", "settings-public-boundary-enabled")
+                time.sleep(.6)
+            return flag(probe("snapshot")) == enabled
+
+        def await_json(file, seconds=13):
+            stop = time.monotonic() + seconds
+            while not file.exists() and time.monotonic() < stop:
+                time.sleep(.15)
+            return json.loads(file.read_text())
+
+        def screens(s):
+            return {v["id"]: v for v in s.get("active", [])}
+
+        def both_frames(s, index):
+            ids = s.get("fixtureWindowIDs", [])
+            if len(ids) <= index:
+                return None, None
+            foreign = next((w["frame"] for w in s["fixtureCG"] if w["id"] == ids[index]), None)
+            ax = next((w["frame"] for w in s["fixtureAX"] if w["id"] == f"A{index}"), None)
+            return foreign, ax
+
+        def close(f, g, eps=2):
+            return bool(f and g and len(f)==len(g)==4 and max(abs(a-b) for a,b in zip(f,g)) <= eps)
+
+        def panel(s):
+            for ax in s.get("hostAX", []):
+                if ax["panelControls"]:
+                    for c in s["hostCG"]:
+                        if c["layer"] > 0 and close(ax["frame"], c["frame"]):
+                            return c
+            return None
+
+        def is_on(w, bounds):
+            if not w:
+                return False
+            x,y,a,b = w["frame"]
+            dx,dy,c,d = bounds
+            return dx <= x+a/2 < dx+c and dy <= y+b/2 < dy+d
+
+        def shot(tag, display=1):
+            rc=sp.run(["/usr/sbin/screencapture","-x","-D",str(display),str(out / (tag+".png"))],stdout=log,stderr=log,timeout=6)
+            summary["events"].append({"stage":tag,"screencaptureExit":rc.returncode})
+
+        def settings():
+            call("open", str(app)); time.sleep(.6)
+            for k in ("product-permission-guidance-close","main-nav-settings","settings-nav-displays"):
+                probe("press",k);time.sleep(.3)
+
+        def seed():
+            nonce=str(uuid.uuid4());temp=work/"new-command"
+            temp.write_text(json.dumps({"nonce":nonce,"index":0,"op":"seed"}));temp.replace(work/"A.command")
+            return await_json(work/("A-"+nonce+".json"),3)
+
+        start=time.monotonic()
+        try:
+            for name,src in [("Fixture",poc/"Fixture.m"),("Display",poc/"Display.m"),("observe",HERE/"display_observe.m")]:
+                call("xcrun","clang","-fobjc-arc","-Wno-deprecated-declarations","-Wno-unused-function","-I",poc,"-framework","Cocoa","-framework","ApplicationServices",src,"-o",work/name,timeout=45)
+                call("codesign","--force","--sign","-",work/name)
+            bundle=work/"A.app"; dest=bundle/"Contents/MacOS/Fixture";dest.parent.mkdir(parents=True);shutil.copy2(work/"Fixture",dest)
+            (bundle/"Contents/Info.plist").write_bytes(plistlib.dumps(dict(CFBundleName="Nearpane Fixture A",CFBundleExecutable="Fixture",CFBundleIdentifier="net.example.nearpane.visibility.a",CFBundleVersion="1",CFBundlePackageType="APPL",NSPrincipalClass="NSApplication")))
+            call("codesign","--force","--sign","-",bundle)
+            base="GITHUB_ACTIONS","RUNNER_ENVIRONMENT","RUNNER_OS"
+            options=sum((["--env",k+"="+os.environ[k]] for k in base),[])
+            fixture=sp.Popen(["open","-g","-n","-W",*options,"-a",str(bundle),"--args","A",str(work)],stdout=log,stderr=log)
+            await_json(work/"A.json")
+            call("open",str(app));time.sleep(1);settings()
+            baseline=snap("01-single"); initial_toggle=flag(baseline)
+            if len(screens(baseline))!=1: raise RuntimeError("Runner did not start with one active display")
+            main_id,main=next(iter(screens(baseline).items()));mx,my,mw,mh=main["bounds"]
+            holder=sp.Popen([str(work/"Display"),str(work)],stdout=log,stderr=log)
+            spec=await_json(work/"display.json");summary["virtualDescriptor"]=spec
+            if spec.get("status")!="READY":raise RuntimeError("WindowServer denied software display")
+            vid=spec["id"];summary["arrange"]=probe("arrange");time.sleep(1.2)
+            dual=snap("02-dual-left"); ds=screens(dual);v=ds.get(vid)
+            if len(ds)!=2 or not v or not ds[main_id]["main"] or v["mirrors"] or abs(v["bounds"][0]+v["bounds"][2]-mx)>1 or abs(v["bounds"][1]-my)>1:
+                raise RuntimeError("Public display enumeration did not witness distinct left-hand, nonmirrored secondary")
+            vx,vy,vw,vh=v["bounds"]
+            settings(); p=panel(probe("snapshot"))
+            if p is not None and p["frame"][0] > mx + mw*.55:
+                width=p["frame"][2]; hpos=p["frame"][0]
+                if boundary(False):
+                    frame0,ax0=both_frames(probe("snapshot"),0);frame1,ax1=both_frames(probe("snapshot"),1)
+                    if close(frame0,ax0) and close(frame1,ax1):
+                        layout=[[mx-round(frame0[2]*.32),my+125],[max(mx+20,min(hpos+22,mx+mw-frame1[2]-8)),my+215]]
+                        summary["fixtureMove"]=[probe("move","A"+str(i),*loc) for i,loc in enumerate(layout)]
+                        seed();time.sleep(1.0);off=snap("03-off-control");shot("03-off-main");shot("03-off-virtual",2)
+                        o0,oa0=both_frames(off,0);o1,oa1=both_frames(off,1)
+                        legal=bool(close(o0,oa0) and o0[0]<mx<o0[0]+o0[2] and o0[0]+o0[2] < hpos)
+                        positive=bool(close(o1,oa1) and o1[0]+o1[2] > hpos)
+                        # Native AX toggles the shipping UI, then returns frontmost status to the known test app.
+                        if boundary(True):
+                            save("fixture-owner-after-enable.json",seed());time.sleep(1.4)
+                            s1=snap("04-on-early");time.sleep(3);on=snap("05-on-settled")
+                            n0,na0=both_frames(on,0);n1,na1=both_frames(on,1)
+                            pos_changed=bool(positive and close(n1,na1) and n1[0]+n1[2] <= hpos+4 and not close(n1,o1))
+                            summary["avoidance"]={"offRealSeamAndClear":legal,"offPositiveIntersectsRightStrip":positive,
+                                "observableWorkerPositiveControl":pos_changed,"offA0":o0,"onA0":n0,"offA1":o1,"onA1":n1,
+                                "onAXAndCGAgree":close(n0,na0),"onA0Preserved":legal and close(n0,o0) and close(n0,na0),
+                                "eligibleForBehaviorConclusion":legal and pos_changed and not on["needsPermission"] and flag(on) is True}
+                            shot("05-on-main");shot("05-on-virtual",2)
+            # Move the actual management window fully onto the second display by AX.
+            # Its dimensions can exceed 800x600; verify its center, rather than containment.
+            settings();summary["moveManagement"]=probe("move","nearpane-main-window",vx+5,vy+35);time.sleep(.6)
+            beforeChoice=snap("06-management-on-virtual")
+            summary["selectVirtualInNativeSettings"]=probe("select-virtual");time.sleep(1.5)
+            beforeRemove=snap("07-before-unplug");shot("07-unplug-before-main");shot("07-unplug-before-secondary",2)
+            summary["beforeRemovePanelOnVirtual"]=is_on(panel(beforeRemove),v["bounds"])
+            summary["beforeRemoveManagerOnVirtual"]=any(w["layer"]==0 and is_on(w,v["bounds"]) for w in beforeChoice["hostCG"])
+            (work/"display-stop").touch();holder.wait(timeout=5);holder=None
+            for _ in range(35):
+                if vid not in screens(probe("snapshot")):break
+                time.sleep(.2)
+            time.sleep(1.2);after=snap("08-unplug-no-reopen");shot("08-unplug-no-reopen")
+            summary["virtualRemoved"]=vid not in screens(after) and set(screens(after))=={main_id}
+            summary["panelRecoveredWithoutReopening"]=bool(summary["beforeRemovePanelOnVirtual"] and is_on(panel(after),main["bounds"]))
+            summary["managerReturnedWithoutReopening"]=bool(summary["beforeRemoveManagerOnVirtual"] and any(w["layer"]==0 and is_on(w,main["bounds"]) for w in after["hostCG"]))
+            summary["status"]="OBSERVED"
+        except Exception as e:
+            summary["status"]="PARTIAL";summary["reason"]=str(e)
+        finally:
+            (work/"display-stop").touch(); (work/"stop").touch()
+            for proc in (holder,fixture):
+                if proc is not None:
+                    try: proc.wait(timeout=5)
+                    except sp.TimeoutExpired: proc.terminate()
+            if initial_toggle is not None:
+                try:settings();summary["restoredOriginalToggle"]=boundary(initial_toggle)
+                except Exception as e:summary["restoreNote"]=str(e)
+            save("result.json",summary)
+    print(json.dumps(summary,ensure_ascii=False))
+
+
+if __name__=="__main__":run()
