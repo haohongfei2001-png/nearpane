@@ -1,0 +1,75 @@
+{
+  "layer": "Frozen native control; five separate temporary read failures; 24 distinct PNGs, unchanged rows after recovery.",
+  "rounds": [
+    {
+      "epoch": 1796675719.257338,
+      "round": 1,
+      "visibleHistoryRestored": true,
+      "warehouseIDCount": 24,
+      "during": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "afterThreeHealthyRefreshes": [
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。"
+      ],
+      "originalsIntact": true,
+      "nativeWindowNeverShown": true
+    },
+    {
+      "epoch": 1796675719.263478,
+      "round": 2,
+      "visibleHistoryRestored": true,
+      "warehouseIDCount": 24,
+      "during": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "afterThreeHealthyRefreshes": [
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。"
+      ],
+      "originalsIntact": true,
+      "nativeWindowNeverShown": true
+    },
+    {
+      "epoch": 1796675719.268908,
+      "round": 3,
+      "visibleHistoryRestored": true,
+      "warehouseIDCount": 24,
+      "during": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "afterThreeHealthyRefreshes": [
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。"
+      ],
+      "originalsIntact": true,
+      "nativeWindowNeverShown": true
+    },
+    {
+      "epoch": 1796675719.277333,
+      "round": 4,
+      "visibleHistoryRestored": true,
+      "warehouseIDCount": 24,
+      "during": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "afterThreeHealthyRefreshes": [
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。"
+      ],
+      "originalsIntact": true,
+      "nativeWindowNeverShown": true
+    },
+    {
+      "epoch": 1796675719.2826939,
+      "round": 5,
+      "visibleHistoryRestored": true,
+      "warehouseIDCount": 24,
+      "during": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "afterThreeHealthyRefreshes": [
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+        "暂时无法读取截图仓库；资料未删除，请稍后重试。"
+      ],
+      "originalsIntact": true,
+      "nativeWindowNeverShown": true
+    }
+  ]
+}
