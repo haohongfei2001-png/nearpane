@@ -539,6 +539,7 @@
 - **实测。** 五次实际选择、确认后均见「歌词文件无法读取：Invalid LRC offset.」。使用者容易误查文件权限或编码，仍需自行理解英文才能找到应改的项目。此前私有歌词目录逐文件哈希及原有完整歌词入口保持不变。
 - **已确认的路径。** [LRCReader.swift 第 34 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricServices/LRCReader.swift#L34) 将非整数偏移识别为无效文档并生成英文原因；[LyricAppModel.swift 第 801 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L801) 将原因直接拼接进中文读文件提示。与文件板的导入反馈及旧 R4 歌词视口问题分别追踪。
 - **临时处理与修复。** 删除无效 offset 标签或改为整数，例如 `[offset:0]`，再导入。建议解析层提供可本地化的错误类别及字段位置，界面按类别给出中文原因和修正示例。回归时分别覆盖文件不可读、无效偏移、无效时间戳及有效文件，核对旧绑定、中文提示和再次导入。[合成输入及五轮回执](docs/verification/stable-0.0.7-patrol/lyrics-import-001.json)
+- **同一错误映射补证，在线服务响应误报成本地文件。** 在 macOS 27.0（26A428）的冻结原生歌词组件和独立资料中打开候选页，用进程内测试传输返回一次 HTTP 200、Content-Type 为 text/html 的响应；全程没有选择本地歌词文件。连续 6 个独立会话点击「重新查找」，6/6 在 AX 界面显示「歌词文件无法读取：The lyric service did not return bounded JSON data.」。改回有效 JSON 再点同一按钮，6/6 显示三条合成候选。真实外部歌词站点未参与。用户可能误查本地文件；建议区分服务响应、网络、磁盘访问和文件内容错误，并保留可重试操作。[冻结服务校验](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricServices/LRCLIBProvider.swift#L219-L226) · [逐轮界面与恢复证据](docs/verification/stable-0.0.7-patrol/lyrics-service-error-copy.json)
 
 ### NP-FEEDBACK-CANCEL-001 — 尚未投递的反馈在取消时要求「申请删除」，并提示等待服务回执
 

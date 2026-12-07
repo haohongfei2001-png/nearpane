@@ -1,0 +1,145 @@
+{
+  "version": "0.0.7 (127) frozen original SwiftUI, model, LRCLIBProvider and repository",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "layer": "Native macOS AX interaction with original embedded view and repository; HTTP transport supplied synthetic responses in memory, no live service and no local lyric file selected.",
+  "cycles": [
+    {
+      "at": 1796669514.2552488,
+      "injectedHTTP": {
+        "status": 200,
+        "contentType": "text/html"
+      },
+      "source": "in-process response double",
+      "modelAndVisibleError": "歌词文件无法读取：The lyric service did not return bounded JSON data.",
+      "requests": [
+        "/api/search"
+      ],
+      "afterValidResponse": {
+        "candidateCount": 3,
+        "candidateIDs": [
+          "786001",
+          "786002",
+          "786003"
+        ],
+        "newSearchRequests": [
+          "/api/search"
+        ]
+      }
+    },
+    {
+      "at": 1796669647.871104,
+      "injectedHTTP": {
+        "status": 200,
+        "contentType": "text/html"
+      },
+      "source": "in-process response double",
+      "modelAndVisibleError": "歌词文件无法读取：The lyric service did not return bounded JSON data.",
+      "requests": [
+        "/api/search"
+      ],
+      "afterValidResponse": {
+        "candidateCount": 3,
+        "candidateIDs": [
+          "786001",
+          "786002",
+          "786003"
+        ],
+        "newSearchRequests": [
+          "/api/search"
+        ]
+      }
+    },
+    {
+      "at": 1796669669.710498,
+      "injectedHTTP": {
+        "status": 200,
+        "contentType": "text/html"
+      },
+      "source": "in-process response double",
+      "modelAndVisibleError": "歌词文件无法读取：The lyric service did not return bounded JSON data.",
+      "requests": [
+        "/api/search"
+      ],
+      "afterValidResponse": {
+        "candidateCount": 3,
+        "candidateIDs": [
+          "786001",
+          "786002",
+          "786003"
+        ],
+        "newSearchRequests": [
+          "/api/search"
+        ]
+      }
+    },
+    {
+      "at": 1796669715.802471,
+      "injectedHTTP": {
+        "status": 200,
+        "contentType": "text/html"
+      },
+      "source": "in-process response double",
+      "modelAndVisibleError": "歌词文件无法读取：The lyric service did not return bounded JSON data.",
+      "requests": [
+        "/api/search"
+      ],
+      "afterValidResponse": {
+        "candidateCount": 3,
+        "candidateIDs": [
+          "786001",
+          "786002",
+          "786003"
+        ],
+        "newSearchRequests": [
+          "/api/search"
+        ]
+      }
+    },
+    {
+      "at": 1796669790.094708,
+      "injectedHTTP": {
+        "status": 200,
+        "contentType": "text/html"
+      },
+      "source": "in-process response double",
+      "modelAndVisibleError": "歌词文件无法读取：The lyric service did not return bounded JSON data.",
+      "requests": [
+        "/api/search"
+      ],
+      "afterValidResponse": {
+        "candidateCount": 3,
+        "candidateIDs": [
+          "786001",
+          "786002",
+          "786003"
+        ],
+        "newSearchRequests": [
+          "/api/search"
+        ]
+      }
+    },
+    {
+      "at": 1796669822.156599,
+      "injectedHTTP": {
+        "status": 200,
+        "contentType": "text/html"
+      },
+      "source": "in-process response double",
+      "modelAndVisibleError": "歌词文件无法读取：The lyric service did not return bounded JSON data.",
+      "requests": [
+        "/api/search"
+      ],
+      "afterValidResponse": {
+        "candidateCount": 3,
+        "candidateIDs": [
+          "786001",
+          "786002",
+          "786003"
+        ],
+        "newSearchRequests": [
+          "/api/search"
+        ]
+      }
+    }
+  ]
+}
