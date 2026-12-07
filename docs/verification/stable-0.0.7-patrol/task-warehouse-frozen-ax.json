@@ -1,0 +1,2564 @@
+{
+  "scope": "Frozen source component; ad-hoc isolated AppKit accessory window, NSHostingView with NotebookLibraryView(kind:.tasks,navigation:nil), on same macOS 27.0 (26A428). Each press used a freshly resolved AX element from a separate ordinary authorised process. No input to production host. Initial records have synthetic distinct bodies. The same public Nearpane source bytes/stored model are used. No physical keyboards or IME candidates in marked-text injection.",
+  "source": {
+    "commit": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+    "units": [
+      {
+        "path": "Sources/NearpaneUI/NotebookLibraryView.swift",
+        "firstLine": 1,
+        "lastLine": 342,
+        "fileSHA": "4999d8008500eb2e1a1b15d9d98adf4d621c0be0b2785f493c162ff50285c4ec",
+        "selectedBytesSHA": "4999d8008500eb2e1a1b15d9d98adf4d621c0be0b2785f493c162ff50285c4ec",
+        "compiledBytesSHA": "4999d8008500eb2e1a1b15d9d98adf4d621c0be0b2785f493c162ff50285c4ec",
+        "wholeFile": true
+      },
+      {
+        "path": "Sources/NearpaneUI/MainWindowNavigation.swift",
+        "firstLine": 1,
+        "lastLine": 302,
+        "fileSHA": "c631bd04353832215ade3d60b301e73b9e9326a6854048cca2468299b24f315e",
+        "selectedBytesSHA": "c631bd04353832215ade3d60b301e73b9e9326a6854048cca2468299b24f315e",
+        "compiledBytesSHA": "c631bd04353832215ade3d60b301e73b9e9326a6854048cca2468299b24f315e",
+        "wholeFile": true
+      },
+      {
+        "path": "Sources/NearpaneUI/NotebookTextEditor.swift",
+        "firstLine": 1,
+        "lastLine": 592,
+        "fileSHA": "38ecb50652583b16d6e4d628c19420ca0157f57ba84c8cb606a2393d32802a6f",
+        "selectedBytesSHA": "38ecb50652583b16d6e4d628c19420ca0157f57ba84c8cb606a2393d32802a6f",
+        "compiledBytesSHA": "38ecb50652583b16d6e4d628c19420ca0157f57ba84c8cb606a2393d32802a6f",
+        "wholeFile": true
+      },
+      {
+        "path": "Sources/NearpaneUI/QuickNoteRecords.swift",
+        "firstLine": 1,
+        "lastLine": 664,
+        "fileSHA": "6ca4f51348e751d2e01b400a5a9038cd8886a00fc4a4cd8f37525c7442bcc55e",
+        "selectedBytesSHA": "6ca4f51348e751d2e01b400a5a9038cd8886a00fc4a4cd8f37525c7442bcc55e",
+        "compiledBytesSHA": "6ca4f51348e751d2e01b400a5a9038cd8886a00fc4a4cd8f37525c7442bcc55e",
+        "wholeFile": true
+      },
+      {
+        "path": "Sources/NearpaneUI/NotebookTextProjection.swift",
+        "firstLine": 1,
+        "lastLine": 192,
+        "fileSHA": "f11893670c7ac35be50242ec55971dc7227f823bbc90be9c657d4f1025390878",
+        "selectedBytesSHA": "f11893670c7ac35be50242ec55971dc7227f823bbc90be9c657d4f1025390878",
+        "compiledBytesSHA": "f11893670c7ac35be50242ec55971dc7227f823bbc90be9c657d4f1025390878",
+        "wholeFile": true
+      },
+      {
+        "path": "Sources/NearpaneUI/NotebookPersistence.swift",
+        "firstLine": 1,
+        "lastLine": 309,
+        "fileSHA": "4d193243381a2930f41625e19eb74f2d7b75ce3f2cfd5a0b2c7149636c801908",
+        "selectedBytesSHA": "4d193243381a2930f41625e19eb74f2d7b75ce3f2cfd5a0b2c7149636c801908",
+        "compiledBytesSHA": "4d193243381a2930f41625e19eb74f2d7b75ce3f2cfd5a0b2c7149636c801908",
+        "wholeFile": true
+      },
+      {
+        "path": "Sources/NearpaneUI/NativeVerificationAccessibility.swift",
+        "firstLine": 1,
+        "lastLine": 37,
+        "fileSHA": "d236ee981b22f7828e2d3d9762969eec52310d2f0acf1e593f49411129630953",
+        "selectedBytesSHA": "d236ee981b22f7828e2d3d9762969eec52310d2f0acf1e593f49411129630953",
+        "compiledBytesSHA": "d236ee981b22f7828e2d3d9762969eec52310d2f0acf1e593f49411129630953",
+        "wholeFile": true
+      },
+      {
+        "path": "Sources/NearpaneUI/SidebarNotebook.swift",
+        "firstLine": 1,
+        "lastLine": 528,
+        "fileSHA": "f898349cff97f09b64a932e5e670ee271f78cebc9856f6cfa360a03f8b4b7a80",
+        "selectedBytesSHA": "7f9142057b2b130b51595d172bb4b0b071302b992910dc9489c4a7bc23a19037",
+        "compiledBytesSHA": "7f9142057b2b130b51595d172bb4b0b071302b992910dc9489c4a7bc23a19037",
+        "wholeFile": false
+      },
+      {
+        "path": "Sources/NearpaneUI/TaskBoardCard.swift",
+        "firstLine": 56,
+        "lastLine": 84,
+        "fileSHA": "4ef971315528cbf01b1de62a1cc0286985d7e889005c0ea42a8d85456db9a521",
+        "selectedBytesSHA": "d2634a0f74c586c060b8dd8f1afaee4f8faef25d598b620a3e9bdfc1f7e95287",
+        "compiledBytesSHA": "246e3a1faf44b4cdda57bc6e767368737e4872bfd285f314219171fa87026382",
+        "wholeFile": false
+      },
+      {
+        "path": "Sources/NearpaneUI/QuickNotesCard.swift",
+        "firstLine": 1,
+        "lastLine": 96,
+        "fileSHA": "ac8905633f999386eed5e203204ffb054938c0eb39cf672c05a6d0d7ab0fd8ea",
+        "selectedBytesSHA": "ac8905633f999386eed5e203204ffb054938c0eb39cf672c05a6d0d7ab0fd8ea",
+        "compiledBytesSHA": "ac8905633f999386eed5e203204ffb054938c0eb39cf672c05a6d0d7ab0fd8ea",
+        "wholeFile": true
+      },
+      {
+        "path": "Sources/NearpaneUI/ModuleManagementView.swift",
+        "firstLine": 229,
+        "lastLine": 241,
+        "fileSHA": "a5312d1add90f8d9534d31af3e7119883af353415aa5ee3b70bdb4736981e20c",
+        "selectedBytesSHA": "4638656f195b4214dc6ce9b04e7f1942b73081524964021c040d747729d5928c",
+        "compiledBytesSHA": "304f2941da2d9e546aa2943d3aaaf119e59b01a4f61185d8dd2202413d612de5",
+        "wholeFile": false
+      },
+      {
+        "path": "Sources/NearpaneUI/TranslationInbox.swift",
+        "firstLine": 4,
+        "lastLine": 19,
+        "fileSHA": "09ede165815155e33b76d50be103c93eb17ee92466e8a7e0ab75ee5e68f22407",
+        "selectedBytesSHA": "4a2d39a0ad43616c905edc90e0cf31ceb534f4f391d0ee69ef26cda395a44d78",
+        "compiledBytesSHA": "c8b2b5b9cb03925bb4952a4856a574f5b30c313e5ae0924847b776e7b39e358c",
+        "wholeFile": false
+      }
+    ],
+    "reusedObjects": [
+      "NearpaneCore.o",
+      "WindowGeometryCore.o"
+    ]
+  },
+  "driverSHA256": {
+    "Fixture.swift": "45054ab39bb0affeb2cffd6f08ca67c7d66b8758b6e5df170c01a5e63d27c31a",
+    "run.py": "1dc209f5cea3a24934786ef65c18abfdb97047ecbe8a296b34013fd399e82b84",
+    "control.m": "0c1e621a3fb5e696dd0f8b3eedfe5521fae4fa07c79f5a53cc20e9ac0f51f59c"
+  },
+  "session": [
+    {
+      "token": "9f7fb71d38c04d6b922e312e947c8690",
+      "fixturePID": 40174,
+      "hostPID": 3953,
+      "begin": 1796686637.311372,
+      "end": 1796686647.397255,
+      "seed": 2,
+      "stage": [
+        "neutral",
+        "search-empty",
+        "search-nonempty",
+        "row",
+        "row-marked"
+      ],
+      "receiptsSHA256": "4dbedb67fbc684efbfdc1ef624be313fa207d6756c2561cf6a64cedeeabb8aa1",
+      "finalSnapshotSHA256": "8bf17861d56915d0b2b8e141c99ac5146861221502f042e1d3e3925b69d809b0",
+      "conditionsNotEstablished": [
+        {
+          "mode": "row",
+          "index": 1
+        },
+        {
+          "mode": "row-marked",
+          "index": 1
+        }
+      ],
+      "foregroundAndManagerRestored": true,
+      "presses": [
+        {
+          "mode": "neutral",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 4.079,
+          "oldCount": 2,
+          "afterCount": 3,
+          "newUUIDs": [
+            "735229CC-1EF2-475D-A829-F219578EAF13"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 3.258,
+          "oldCount": 3,
+          "afterCount": 4,
+          "newUUIDs": [
+            "A214FBBD-4111-44B4-AF2A-C6A5A3D49EC4"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 3.503,
+          "oldCount": 4,
+          "afterCount": 5,
+          "newUUIDs": [
+            "2F3A33BC-9F0C-4576-9540-20C94B2C6E16"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 3.539,
+          "oldCount": 5,
+          "afterCount": 6,
+          "newUUIDs": [
+            "AB56E82F-BF15-4E9C-B6B8-40237494676C"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 3.707,
+          "oldCount": 6,
+          "afterCount": 7,
+          "newUUIDs": [
+            "C077E195-F40F-40A8-8B19-55E7EF9A2DBF"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 4.617,
+          "oldCount": 7,
+          "afterCount": 8,
+          "newUUIDs": [
+            "21601577-C2BB-4076-AEE6-3A3F0D3BC234"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 4.184,
+          "oldCount": 8,
+          "afterCount": 9,
+          "newUUIDs": [
+            "D5364F7F-7CC4-42BD-A67C-D3DD559731F5"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 3.862,
+          "oldCount": 9,
+          "afterCount": 10,
+          "newUUIDs": [
+            "630056A1-00AC-470D-B8A8-B8162128F08F"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 4.128,
+          "oldCount": 10,
+          "afterCount": 11,
+          "newUUIDs": [
+            "89AC7303-A83D-4FAA-BABB-362D2735DB29"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 4.447,
+          "oldCount": 11,
+          "afterCount": 12,
+          "newUUIDs": [
+            "AAD43F62-8E61-4EF6-A1F6-7EDA7AB9EFFF"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 0.91,
+          "oldCount": 12,
+          "afterCount": 13,
+          "newUUIDs": [
+            "0BA718F5-BA28-4CE7-86E6-6DCEB0CFD835"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 1.071,
+          "oldCount": 13,
+          "afterCount": 14,
+          "newUUIDs": [
+            "56ABE746-6F14-4973-8324-163210018D0A"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 0.858,
+          "oldCount": 14,
+          "afterCount": 15,
+          "newUUIDs": [
+            "67DD47FF-9341-4194-A4F1-0A7C4F35CC44"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 0.881,
+          "oldCount": 15,
+          "afterCount": 16,
+          "newUUIDs": [
+            "E69AE0BD-CB0C-4A14-8480-C494EED41BF3"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 0.966,
+          "oldCount": 16,
+          "afterCount": 17,
+          "newUUIDs": [
+            "CD3FF07D-C4CB-4040-BE3E-73556469C05E"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        }
+      ]
+    },
+    {
+      "token": "c91d4595ba0b49c1b9eef2252d016d2c",
+      "fixturePID": 40626,
+      "hostPID": 3953,
+      "begin": 1796686659.8526342,
+      "end": 1796686669.790379,
+      "seed": 96,
+      "stage": [
+        "neutral",
+        "search-empty",
+        "search-nonempty",
+        "row",
+        "row-marked"
+      ],
+      "receiptsSHA256": "5cb8b165f58f63188d683e4f6f7027f376ee94a8ec2fdeed33de48e10f9c2354",
+      "finalSnapshotSHA256": "bae853e3cb78ab94071ad14b634406a5f8257e44f8d4b25e4158388a1b21a408",
+      "conditionsNotEstablished": [
+        {
+          "mode": "row",
+          "index": 1
+        },
+        {
+          "mode": "row-marked",
+          "index": 1
+        }
+      ],
+      "foregroundAndManagerRestored": true,
+      "presses": [
+        {
+          "mode": "neutral",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 3.774,
+          "oldCount": 96,
+          "afterCount": 97,
+          "newUUIDs": [
+            "49580F3F-E275-485B-95A2-06A7A97F9A67"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 3.068,
+          "oldCount": 97,
+          "afterCount": 98,
+          "newUUIDs": [
+            "7244541B-3DB6-46DE-BB17-AB1A50606D06"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 3.3,
+          "oldCount": 98,
+          "afterCount": 99,
+          "newUUIDs": [
+            "AB35E52D-39B6-42A7-8701-11B2588A46CC"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 3.448,
+          "oldCount": 99,
+          "afterCount": 100,
+          "newUUIDs": [
+            "C9959F2D-16C6-4F22-B3DD-74F817465E69"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 3.243,
+          "oldCount": 100,
+          "afterCount": 101,
+          "newUUIDs": [
+            "1909716A-FA65-4139-BBB2-2713BFBC3AAB"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 2.796,
+          "oldCount": 101,
+          "afterCount": 102,
+          "newUUIDs": [
+            "F74F6226-0BFF-4132-BAE3-7F140125122D"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 2.827,
+          "oldCount": 102,
+          "afterCount": 103,
+          "newUUIDs": [
+            "A9ED68B6-D9F7-4CAB-8936-C4DB1B61E059"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 3.034,
+          "oldCount": 103,
+          "afterCount": 104,
+          "newUUIDs": [
+            "3C473172-17B7-40A7-9D35-AB2D1C8ABB1B"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 3.397,
+          "oldCount": 104,
+          "afterCount": 105,
+          "newUUIDs": [
+            "2AF5EB0C-E56F-4A35-BC19-5752A2EA97C2"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 2.877,
+          "oldCount": 105,
+          "afterCount": 106,
+          "newUUIDs": [
+            "D7DADBB4-BC0C-4CE5-BD2B-05561CF1EC34"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 1.53,
+          "oldCount": 106,
+          "afterCount": 107,
+          "newUUIDs": [
+            "FA6664FE-CF23-4FE3-88C4-9F009A825CA6"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 1.487,
+          "oldCount": 107,
+          "afterCount": 108,
+          "newUUIDs": [
+            "2E7B89DA-19AE-4153-89FA-887985D72CE5"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 1.382,
+          "oldCount": 108,
+          "afterCount": 109,
+          "newUUIDs": [
+            "699C851B-27A4-451B-91D3-D679DCF57C9C"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 1.417,
+          "oldCount": 109,
+          "afterCount": 110,
+          "newUUIDs": [
+            "9706C2F7-DCC1-489F-8A81-97428B91E678"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 2.727,
+          "oldCount": 110,
+          "afterCount": 111,
+          "newUUIDs": [
+            "22B59013-2468-45AB-AA2B-AD2FBD626C57"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        }
+      ]
+    },
+    {
+      "token": "636414c4d1f04f0ba5979e28b8331037",
+      "fixturePID": 41576,
+      "hostPID": 3953,
+      "begin": 1796686695.146112,
+      "end": 1796686710.01042,
+      "seed": 2,
+      "stage": [
+        "row",
+        "row-marked",
+        "neutral",
+        "search-empty",
+        "search-nonempty"
+      ],
+      "receiptsSHA256": "4040175487c289804d2d4c2ce9dea8b2cda31594eea544e571690bf79c70abb6",
+      "finalSnapshotSHA256": "f39c0dce9fa8a37af427ed7cb75d7138eca8614a199dcaa10a57536a72b9de3c",
+      "conditionsNotEstablished": [],
+      "foregroundAndManagerRestored": true,
+      "presses": [
+        {
+          "mode": "row",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 4.457,
+          "oldCount": 2,
+          "afterCount": 3,
+          "newUUIDs": [
+            "9447E535-A799-47E6-9C51-2A76561EAB63"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 3.655,
+          "oldCount": 3,
+          "afterCount": 4,
+          "newUUIDs": [
+            "A0D00DE1-0893-4EC3-A7FA-08A52E85EB32"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 3.766,
+          "oldCount": 4,
+          "afterCount": 5,
+          "newUUIDs": [
+            "8FEE662C-4EDC-4C22-A58E-17E683F27AA6"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 3.589,
+          "oldCount": 5,
+          "afterCount": 6,
+          "newUUIDs": [
+            "BA63D6EF-9CA4-4F45-8F68-3F5D9CEB3E38"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 3.647,
+          "oldCount": 6,
+          "afterCount": 7,
+          "newUUIDs": [
+            "9466F33E-B278-42F5-9FBC-1340C61EC4CD"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row-marked",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 4.725,
+          "oldCount": 7,
+          "afterCount": 8,
+          "newUUIDs": [
+            "63F91CA6-1DCC-457C-A7E1-DFD683A32675"
+          ],
+          "markedBefore": true,
+          "markedAfter": false,
+          "oldContentsChanged": [
+            "063AB9DD-51FF-47E3-A939-2FF5626D06C6"
+          ],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row-marked",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 4.479,
+          "oldCount": 8,
+          "afterCount": 9,
+          "newUUIDs": [
+            "C10E5C2A-7D77-4EE1-AC86-27E0C8FFD210"
+          ],
+          "markedBefore": true,
+          "markedAfter": false,
+          "oldContentsChanged": [
+            "063AB9DD-51FF-47E3-A939-2FF5626D06C6"
+          ],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row-marked",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 4.776,
+          "oldCount": 9,
+          "afterCount": 10,
+          "newUUIDs": [
+            "38B7D168-B308-4C65-8182-AB419F79DD13"
+          ],
+          "markedBefore": true,
+          "markedAfter": false,
+          "oldContentsChanged": [
+            "063AB9DD-51FF-47E3-A939-2FF5626D06C6"
+          ],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row-marked",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 4.919,
+          "oldCount": 10,
+          "afterCount": 11,
+          "newUUIDs": [
+            "7C5D0A26-A382-4E8D-B22A-0E19E7AE5E3A"
+          ],
+          "markedBefore": true,
+          "markedAfter": false,
+          "oldContentsChanged": [
+            "063AB9DD-51FF-47E3-A939-2FF5626D06C6"
+          ],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row-marked",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 4.712,
+          "oldCount": 11,
+          "afterCount": 12,
+          "newUUIDs": [
+            "F39DB155-F9F3-46FB-92E3-F8E71E537766"
+          ],
+          "markedBefore": true,
+          "markedAfter": false,
+          "oldContentsChanged": [
+            "063AB9DD-51FF-47E3-A939-2FF5626D06C6"
+          ],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 2.408,
+          "oldCount": 12,
+          "afterCount": 13,
+          "newUUIDs": [
+            "B9E31CE0-9BDA-44C4-B565-1A6F9721E1B7"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 2.444,
+          "oldCount": 13,
+          "afterCount": 14,
+          "newUUIDs": [
+            "6AC163BD-DDE3-4C10-8034-DBF9CA66D399"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 2.343,
+          "oldCount": 14,
+          "afterCount": 15,
+          "newUUIDs": [
+            "B36DB249-5906-4741-8998-B0AC0DA655A9"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 2.475,
+          "oldCount": 15,
+          "afterCount": 16,
+          "newUUIDs": [
+            "AD6AB3F3-1846-4658-B162-FBE3F6A3CB31"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 2.33,
+          "oldCount": 16,
+          "afterCount": 17,
+          "newUUIDs": [
+            "555A613F-AC57-49AD-85D5-78AD0A6F8D18"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 2.284,
+          "oldCount": 17,
+          "afterCount": 18,
+          "newUUIDs": [
+            "57689A53-AEC5-4950-9B80-3C531E0CF4BD"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 2.493,
+          "oldCount": 18,
+          "afterCount": 19,
+          "newUUIDs": [
+            "DFB7B257-BB46-4A90-B43E-0042BE656D86"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 2.465,
+          "oldCount": 19,
+          "afterCount": 20,
+          "newUUIDs": [
+            "3DDF7FAB-268B-41E3-8695-9776364BC3CD"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 2.45,
+          "oldCount": 20,
+          "afterCount": 21,
+          "newUUIDs": [
+            "5616FCB1-2309-40F0-B62F-24B1F55C773B"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 2.332,
+          "oldCount": 21,
+          "afterCount": 22,
+          "newUUIDs": [
+            "12FEC928-B5FB-4D17-B611-2A7C813A2C8A"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 1.148,
+          "oldCount": 22,
+          "afterCount": 23,
+          "newUUIDs": [
+            "627685A0-8875-431A-BAC5-CAC56391A875"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 1.162,
+          "oldCount": 23,
+          "afterCount": 24,
+          "newUUIDs": [
+            "ECF06496-203B-408A-A741-A912CF431B6E"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 1.192,
+          "oldCount": 24,
+          "afterCount": 25,
+          "newUUIDs": [
+            "E313C17C-6F44-441F-B9BB-F3008759476B"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 1.029,
+          "oldCount": 25,
+          "afterCount": 26,
+          "newUUIDs": [
+            "183DB279-C17B-463B-9B73-0DFD92C6287D"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 0.927,
+          "oldCount": 26,
+          "afterCount": 27,
+          "newUUIDs": [
+            "4AF4B610-F47C-43F1-9570-D8E2FFB3B530"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        }
+      ]
+    },
+    {
+      "token": "22a1ca0e332643318733aca0afae4146",
+      "fixturePID": 42077,
+      "hostPID": 3953,
+      "begin": 1796686710.1964989,
+      "end": 1796686724.9624698,
+      "seed": 96,
+      "stage": [
+        "row",
+        "row-marked",
+        "neutral",
+        "search-empty",
+        "search-nonempty"
+      ],
+      "receiptsSHA256": "adc01255d7aeffbf6fd6f8cb1e9e4e2246f17e7bb88f905ff604f7bc78bce109",
+      "finalSnapshotSHA256": "c78e312277ad3d9c9043e2e6a1f287cc40de7b7e9dff1539d6c19b40ad26bf12",
+      "conditionsNotEstablished": [],
+      "foregroundAndManagerRestored": true,
+      "presses": [
+        {
+          "mode": "row",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 3.566,
+          "oldCount": 96,
+          "afterCount": 97,
+          "newUUIDs": [
+            "F097A13E-CD7A-4F2B-AC4E-E6ABE5BA29DA"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 2.834,
+          "oldCount": 97,
+          "afterCount": 98,
+          "newUUIDs": [
+            "0AFBB872-5391-41D1-A488-FA2A211BA82D"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 2.787,
+          "oldCount": 98,
+          "afterCount": 99,
+          "newUUIDs": [
+            "090204C9-A0B2-41F9-AD18-930EF8019C9A"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 2.749,
+          "oldCount": 99,
+          "afterCount": 100,
+          "newUUIDs": [
+            "CCDA99A1-7450-429F-9697-98B63B1CFB26"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 3.099,
+          "oldCount": 100,
+          "afterCount": 101,
+          "newUUIDs": [
+            "F41B5BEE-832D-4E34-B2E2-7D2CFCA3BB90"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row-marked",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 4.126,
+          "oldCount": 101,
+          "afterCount": 102,
+          "newUUIDs": [
+            "EAD2CB7E-F7A7-4EF2-ABD5-B23283C8DB79"
+          ],
+          "markedBefore": true,
+          "markedAfter": false,
+          "oldContentsChanged": [
+            "395B3598-80F8-4881-9D8D-E199C9BB731A"
+          ],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row-marked",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 3.786,
+          "oldCount": 102,
+          "afterCount": 103,
+          "newUUIDs": [
+            "9ED8D8A7-7D81-4068-A66E-7E963F7E4601"
+          ],
+          "markedBefore": true,
+          "markedAfter": false,
+          "oldContentsChanged": [
+            "395B3598-80F8-4881-9D8D-E199C9BB731A"
+          ],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row-marked",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 4.127,
+          "oldCount": 103,
+          "afterCount": 104,
+          "newUUIDs": [
+            "476F12EE-5F0D-4006-83B0-9C9358E82379"
+          ],
+          "markedBefore": true,
+          "markedAfter": false,
+          "oldContentsChanged": [
+            "395B3598-80F8-4881-9D8D-E199C9BB731A"
+          ],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row-marked",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 3.629,
+          "oldCount": 104,
+          "afterCount": 105,
+          "newUUIDs": [
+            "F022C76D-4A64-4615-ACCD-AD036581AE85"
+          ],
+          "markedBefore": true,
+          "markedAfter": false,
+          "oldContentsChanged": [
+            "395B3598-80F8-4881-9D8D-E199C9BB731A"
+          ],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "row-marked",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 3.863,
+          "oldCount": 105,
+          "afterCount": 106,
+          "newUUIDs": [
+            "FFB10565-EC24-41F2-94BA-E872E88402DB"
+          ],
+          "markedBefore": true,
+          "markedAfter": false,
+          "oldContentsChanged": [
+            "395B3598-80F8-4881-9D8D-E199C9BB731A"
+          ],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 2.964,
+          "oldCount": 106,
+          "afterCount": 107,
+          "newUUIDs": [
+            "8BFC4D02-B3FF-491D-8050-3EDCA759A58C"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 2.996,
+          "oldCount": 107,
+          "afterCount": 108,
+          "newUUIDs": [
+            "16135DE1-54BB-461A-83DC-6E163CF205AB"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 2.98,
+          "oldCount": 108,
+          "afterCount": 109,
+          "newUUIDs": [
+            "058E976A-5128-464C-9678-3FD8CF88B6BF"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 2.942,
+          "oldCount": 109,
+          "afterCount": 110,
+          "newUUIDs": [
+            "D68D9192-CDAE-4141-BD28-14752503865C"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "neutral",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 2.846,
+          "oldCount": 110,
+          "afterCount": 111,
+          "newUUIDs": [
+            "B0E1EAD4-E1B2-4160-822E-ABD92E32B15E"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 3.382,
+          "oldCount": 111,
+          "afterCount": 112,
+          "newUUIDs": [
+            "E63E1DD6-EEA8-41C6-AA82-DF332AFEF722"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 2.913,
+          "oldCount": 112,
+          "afterCount": 113,
+          "newUUIDs": [
+            "0F6B2E93-735C-4397-BCE0-2177F7E3DFEC"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 3.239,
+          "oldCount": 113,
+          "afterCount": 114,
+          "newUUIDs": [
+            "FAC7AF02-FE58-4D80-9A43-D834CFB86B4D"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 3.228,
+          "oldCount": 114,
+          "afterCount": 115,
+          "newUUIDs": [
+            "33FC659A-761D-496C-96F8-619EF82D79E4"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-empty",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 3.16,
+          "oldCount": 115,
+          "afterCount": 116,
+          "newUUIDs": [
+            "041116B4-9FD8-4878-9BB2-8F3528B7B48B"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 1.635,
+          "oldCount": 116,
+          "afterCount": 117,
+          "newUUIDs": [
+            "97761CF4-8A68-416F-A087-63E3BA5BB5C9"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 1.723,
+          "oldCount": 117,
+          "afterCount": 118,
+          "newUUIDs": [
+            "B4E9ABE8-C804-4E1D-8E9E-9AF541E22F38"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 1.543,
+          "oldCount": 118,
+          "afterCount": 119,
+          "newUUIDs": [
+            "42BF04BA-BA30-41C6-AB3D-8868B29DDEFD"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 1.492,
+          "oldCount": 119,
+          "afterCount": 120,
+          "newUUIDs": [
+            "52C1DCE7-CBED-4C53-9034-B99B8BC028B2"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 1.607,
+          "oldCount": 120,
+          "afterCount": 121,
+          "newUUIDs": [
+            "AF2EC3FD-491D-4E38-9C0D-4FB3B87EBDCE"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true
+        }
+      ]
+    },
+    {
+      "token": "b0bc3b57723944bd841bccee6cd50ba7",
+      "fixturePID": 43342,
+      "hostPID": 3953,
+      "begin": 1796686765.385656,
+      "end": 1796686775.169309,
+      "seed": 96,
+      "stage": [
+        "crossover"
+      ],
+      "receiptsSHA256": "00c8252e8d0c69757ef07ff976f4e7ff25baff68a84c204e8f7ec6808a922346",
+      "finalSnapshotSHA256": "2bf7a9b70ffbd65ef040438611a12b5e99848a70fb34a2e1386ad2282789392e",
+      "conditionsNotEstablished": [],
+      "foregroundAndManagerRestored": true,
+      "presses": [
+        {
+          "mode": "search-all",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 3.103,
+          "oldCount": 96,
+          "afterCount": 97,
+          "newUUIDs": [
+            "C265B259-9CD7-4448-B490-45DE342A174B"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 1.463,
+          "oldCount": 97,
+          "afterCount": 98,
+          "newUUIDs": [
+            "D0E20E5E-7E61-4FAC-A0AC-703715E83F84"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 1.733,
+          "oldCount": 98,
+          "afterCount": 99,
+          "newUUIDs": [
+            "602A5E87-6416-4708-8BB7-8338474AD65D"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 1.496,
+          "oldCount": 99,
+          "afterCount": 100,
+          "newUUIDs": [
+            "80D0A3D4-5224-41C3-921A-40F20D37E527"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 1.768,
+          "oldCount": 100,
+          "afterCount": 101,
+          "newUUIDs": [
+            "50EEFB12-2C6D-47C1-828C-3C71C7EE76F4"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 2.86,
+          "oldCount": 101,
+          "afterCount": 102,
+          "newUUIDs": [
+            "634734E6-1A94-4FC2-A66C-3C438B758502"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-one",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 1.693,
+          "oldCount": 102,
+          "afterCount": 103,
+          "newUUIDs": [
+            "C6389A7E-EC35-470D-B659-F112E18D0929"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 2.844,
+          "oldCount": 103,
+          "afterCount": 104,
+          "newUUIDs": [
+            "6986E442-10B2-4F22-A0CF-11BB4AB4972B"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 1.473,
+          "oldCount": 104,
+          "afterCount": 105,
+          "newUUIDs": [
+            "219BA497-2998-4CB0-8716-6DD7CB46C8BD"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 2.876,
+          "oldCount": 105,
+          "afterCount": 106,
+          "newUUIDs": [
+            "B5DB96CA-8441-4E19-84ED-739CF8428130"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 1.467,
+          "oldCount": 106,
+          "afterCount": 107,
+          "newUUIDs": [
+            "4CF0B735-4C40-4BC4-BB71-DF24AC519D7F"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 2.024,
+          "oldCount": 107,
+          "afterCount": 108,
+          "newUUIDs": [
+            "D4D5F79F-AE42-460D-A0F8-CF6893AB0F0F"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 1.487,
+          "oldCount": 108,
+          "afterCount": 109,
+          "newUUIDs": [
+            "37657D60-13FF-4214-A37E-713DA572C233"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 1.893,
+          "oldCount": 109,
+          "afterCount": 110,
+          "newUUIDs": [
+            "EFF6245B-6E58-4D8F-A2A9-14FCB6E4077A"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 3.507,
+          "oldCount": 110,
+          "afterCount": 111,
+          "newUUIDs": [
+            "56636243-8BC4-4FA9-9F2B-DD70873CA2EA"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        }
+      ]
+    },
+    {
+      "token": "aec6337603f34515a39571e4aa950e23",
+      "fixturePID": 44334,
+      "hostPID": 3953,
+      "begin": 1796686810.47911,
+      "end": 1796686819.857595,
+      "seed": 2,
+      "stage": [
+        "crossover"
+      ],
+      "receiptsSHA256": "713e8a7ee7d560f1e82962ce1e4aa419816dc2762e3ef1882a24434980a9a421",
+      "finalSnapshotSHA256": "ec5c8c692f82d6bfab3fa25c5748617fff62bcdc3d7e333b04cd936f4f5e37f8",
+      "conditionsNotEstablished": [],
+      "foregroundAndManagerRestored": true,
+      "presses": [
+        {
+          "mode": "search-all",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 1.633,
+          "oldCount": 2,
+          "afterCount": 3,
+          "newUUIDs": [
+            "5ADFD867-599B-455A-8E3F-369E9E8A4AE3"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 0.921,
+          "oldCount": 3,
+          "afterCount": 4,
+          "newUUIDs": [
+            "F2C33EC5-48F7-40B8-AD19-4E9C9F3E2EE2"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 1.544,
+          "oldCount": 4,
+          "afterCount": 5,
+          "newUUIDs": [
+            "FA283E62-4361-46D4-9D2E-CFB094F24DBE"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 0.931,
+          "oldCount": 5,
+          "afterCount": 6,
+          "newUUIDs": [
+            "6ABADBB9-1E73-4502-A59C-58D67AEFB7E7"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 1.21,
+          "oldCount": 6,
+          "afterCount": 7,
+          "newUUIDs": [
+            "D048F305-2D14-4DE3-B59C-71633C0BA832"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 1.454,
+          "oldCount": 7,
+          "afterCount": 8,
+          "newUUIDs": [
+            "0B72A17D-2139-47B4-BA37-EA4CAF036968"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-one",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 1.303,
+          "oldCount": 8,
+          "afterCount": 9,
+          "newUUIDs": [
+            "B721027C-CC04-4222-8A81-F91207EFAB24"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 1.531,
+          "oldCount": 9,
+          "afterCount": 10,
+          "newUUIDs": [
+            "5CA156B5-7F4C-4203-A229-A738F91F28B7"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 1.13,
+          "oldCount": 10,
+          "afterCount": 11,
+          "newUUIDs": [
+            "EBFBF1C4-B935-4761-8026-D290DE894471"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 1.61,
+          "oldCount": 11,
+          "afterCount": 12,
+          "newUUIDs": [
+            "E62426D3-8D98-404F-946E-C2C8095369FD"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 0.931,
+          "oldCount": 12,
+          "afterCount": 13,
+          "newUUIDs": [
+            "AAD9B969-4AD3-4E3E-82BA-6C6C3F7D1A95"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 1.438,
+          "oldCount": 13,
+          "afterCount": 14,
+          "newUUIDs": [
+            "CE986233-5BC3-4787-AA50-A7D5543A5A6C"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 0.89,
+          "oldCount": 14,
+          "afterCount": 15,
+          "newUUIDs": [
+            "A5183631-09BD-4FD8-B6ED-74E5C096147E"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 1.468,
+          "oldCount": 15,
+          "afterCount": 16,
+          "newUUIDs": [
+            "9711A644-D117-46B1-9491-A42A78ED54A1"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 1.725,
+          "oldCount": 16,
+          "afterCount": 17,
+          "newUUIDs": [
+            "26F1893C-40EB-4FAB-BD63-E852443A0BF1"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        }
+      ]
+    },
+    {
+      "token": "2bd5ba1cc0ae485fb8bb2a6e9260ddd3",
+      "fixturePID": 44660,
+      "hostPID": 3953,
+      "begin": 1796686820.0489862,
+      "end": 1796686829.512953,
+      "seed": 96,
+      "stage": [
+        "crossover"
+      ],
+      "receiptsSHA256": "ff062ba7d2138477bb8fc4b0e4e912c354585c314c14f11fd58f3fc90ff4d264",
+      "finalSnapshotSHA256": "74b3ec608a39e9a6c434f163735334250827cb42940287bc8b07aed72b7860f5",
+      "conditionsNotEstablished": [],
+      "foregroundAndManagerRestored": true,
+      "presses": [
+        {
+          "mode": "search-all",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 3.25,
+          "oldCount": 96,
+          "afterCount": 97,
+          "newUUIDs": [
+            "6C26DDE7-D676-4924-99F9-2F7DA7F22D08"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 1,
+          "rawAX": 0,
+          "elapsedMS": 1.537,
+          "oldCount": 97,
+          "afterCount": 98,
+          "newUUIDs": [
+            "7ADA291B-DD04-416C-B09B-61761AEC23BF"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 1,
+          "rawAX": -25200,
+          "elapsedMS": 1.773,
+          "oldCount": 98,
+          "afterCount": 99,
+          "newUUIDs": [
+            "4D39D790-ADA0-4089-8A24-ABAEFF24F164"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 2,
+          "rawAX": 0,
+          "elapsedMS": 1.53,
+          "oldCount": 99,
+          "afterCount": 100,
+          "newUUIDs": [
+            "B38F58BD-54C1-4EF4-9865-FAF3177D12D4"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 2.0,
+          "oldCount": 100,
+          "afterCount": 101,
+          "newUUIDs": [
+            "EBB8D9A2-92B5-4178-AC3D-E28988119329"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 2,
+          "rawAX": -25200,
+          "elapsedMS": 2.753,
+          "oldCount": 101,
+          "afterCount": 102,
+          "newUUIDs": [
+            "2AAAE0CE-239A-49AC-B684-CB619FDBE114"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-one",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 1.903,
+          "oldCount": 102,
+          "afterCount": 103,
+          "newUUIDs": [
+            "F52CA718-DBD2-455C-AFD3-F6DA9BFE8A11"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 3,
+          "rawAX": -25200,
+          "elapsedMS": 2.921,
+          "oldCount": 103,
+          "afterCount": 104,
+          "newUUIDs": [
+            "03F8B519-1B04-4FF2-8FAB-22E0F8FA959F"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 3,
+          "rawAX": 0,
+          "elapsedMS": 1.426,
+          "oldCount": 104,
+          "afterCount": 105,
+          "newUUIDs": [
+            "2C856061-89D5-40F4-8AAF-4FB0D45FC15B"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 2.862,
+          "oldCount": 105,
+          "afterCount": 106,
+          "newUUIDs": [
+            "48FF3000-0F47-4AB3-97BA-8FDA9BC01F0D"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 4,
+          "rawAX": 0,
+          "elapsedMS": 1.449,
+          "oldCount": 106,
+          "afterCount": 107,
+          "newUUIDs": [
+            "E9ACCF73-68F1-4372-8EDD-8C2A404E3B4C"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 4,
+          "rawAX": -25200,
+          "elapsedMS": 1.838,
+          "oldCount": 107,
+          "afterCount": 108,
+          "newUUIDs": [
+            "39AB77C9-8077-4F28-8368-B721876FA2AF"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-nonempty",
+          "index": 5,
+          "rawAX": 0,
+          "elapsedMS": 1.428,
+          "oldCount": 108,
+          "afterCount": 109,
+          "newUUIDs": [
+            "4638D9BF-EB41-41B9-9976-7DCFE06AFC0C"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": false,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-one",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 1.834,
+          "oldCount": 109,
+          "afterCount": 110,
+          "newUUIDs": [
+            "5F458D3E-1DDA-4DFF-B735-52C679A0F916"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": false
+        },
+        {
+          "mode": "search-all",
+          "index": 5,
+          "rawAX": -25200,
+          "elapsedMS": 2.887,
+          "oldCount": 110,
+          "afterCount": 111,
+          "newUUIDs": [
+            "A2BA46A3-CBBD-4D1A-8E77-669CD63842DF"
+          ],
+          "markedBefore": false,
+          "markedAfter": false,
+          "oldContentsChanged": [],
+          "oldUUIDsPreserved": true,
+          "appAndDiskAgree": true,
+          "stableData": true,
+          "seedZeroAXPresent": true,
+          "seedOneAXPresent": true
+        }
+      ]
+    }
+  ],
+  "total": 125,
+  "rawAXCounts": {
+    "0": 55,
+    "-25200": 70
+  },
+  "ordinaryReference": {
+    "executed": 20,
+    "success": 20,
+    "sourceSHA256": "546d3d4f6bb24d35b0ce03d4f6ca83941ae267d55402ab2e03c2097fdbbdba73"
+  },
+  "crossovers": [
+    {
+      "seed": 2,
+      "mode": "search-all",
+      "AX0": 0,
+      "AXMinus25200": 5
+    },
+    {
+      "seed": 2,
+      "mode": "search-nonempty",
+      "AX0": 5,
+      "AXMinus25200": 0
+    },
+    {
+      "seed": 2,
+      "mode": "search-one",
+      "AX0": 0,
+      "AXMinus25200": 5
+    },
+    {
+      "seed": 96,
+      "mode": "search-all",
+      "AX0": 0,
+      "AXMinus25200": 10
+    },
+    {
+      "seed": 96,
+      "mode": "search-nonempty",
+      "AX0": 10,
+      "AXMinus25200": 0
+    },
+    {
+      "seed": 96,
+      "mode": "search-one",
+      "AX0": 0,
+      "AXMinus25200": 10
+    }
+  ],
+  "independentSignedHostOriginalRawFailures": 3
+}
