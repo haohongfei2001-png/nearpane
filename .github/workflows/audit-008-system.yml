@@ -1,8 +1,8 @@
-name: Stable 0.0.8 desktop workflows and system interaction
+name: Stable 0.0.8 camera, target pixels and local music
 on:
   push:
     branches: [audit/stable-008-native-20261208]
-    paths: ['.github/workflows/audit-008-system.yml', 'audit/round-system']
+    paths: ['audit/round-capture-and-music']
   workflow_dispatch:
 permissions:
   actions: read
@@ -11,9 +11,9 @@ jobs:
   desktop:
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 1
       matrix:
-        scenario: [warehouse, taskfilter, ime, spaces, capture, linked-capture, linked-music]
+        scenario: [capture, linked-capture, linked-music]
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -82,38 +82,5 @@ jobs:
         if: always()
         with:
           name: native-system-${{ matrix.scenario }}
-          path: evidence
-          retention-days: 21
-  taskview:
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          path: candidate
-          ref: a1b712f2e72da91b042ff990adf2519bc446fd4c
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          path: inspect
-          sparse-checkout: audit
-          persist-credentials: false
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            candidate/.build
-          key: audit008-component-${{ runner.arch }}-v1
-      - name: Use the actual task warehouse controls under an active filter
-        working-directory: candidate
-        env:
-          NEARPANE_TASK_EVIDENCE: ${{ github.workspace }}/evidence/task-component
-        run: |
-          mkdir -p "$NEARPANE_TASK_EVIDENCE"
-          cp ../inspect/audit/task-view.swift Tests/NearpaneUITests/PatrolTaskWarehouseViewTests.swift
-          bash scripts/test.sh --filter PatrolTaskWarehouseViewTests > ../evidence/component.log 2>&1 || { tail -100 ../evidence/component.log; exit 1; }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: audit-008-task-component
           path: evidence
           retention-days: 21
