@@ -293,6 +293,8 @@
 
 **同一测试资料下的后续独立观察。** 当时仅「主窗口」进入 AX 窗口清单。00:22:28（UTC+8）两次切换最小化仍没有竖条入口；00:22:54、00:22:55 选择左、右边缘有选中回读，仍只见主窗。00:22:58 正常重启独立测试实例后，原配置下重新出现一扇侧栏和原有截图、文件、待办控件。该段跨约 30 秒、每次操作均有离散采样；缺少同时刻的当前 Space ID，未判定与上述五轮相同成因。临时可通过正常退出后重开恢复本次测试状态，窗口不可见时的保存风险仍应独立评估。
 
+**代码跟踪。** Space 边界变更时，FullScreenPresentation 会撤下工具表面并舍弃前次呈现的观测依据；状态机仍保留前一阶段，接到新的普通桌面观测后才切回 ordinary。普通侧栏的抑制又以该阶段判定。这些路径可解释两个表面交接时出现空档；较长时间只剩主窗的个案究竟缺哪个状态更新仍待同步内部跟踪。[FullscreenPresentation.swift L85–95](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/FullscreenPresentation.swift#L85-L95)、[FullscreenTransition.swift L90–102](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneCore/FullscreenTransition.swift#L90-L102)。
+
 ### NP-STAGE-MANAGER-AVOIDANCE-001 — Stable 正式版避让 Apple 原生 Stage Manager 缩略栏
 
 - **优先级：** P1
@@ -365,6 +367,8 @@
 - **确认问题：** [QuickNoteRecords.swift L565–585](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/QuickNoteRecords.swift#L565-L585) 搜索完整正文后只保留命中 block ID；[NotebookLibraryView.swift L128–182](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookLibraryView.swift#L128-L182) 只重新定位块内首次匹配，两处匹配参数也不一致（trim、widthInsensitive、locale 等），跨块命中和全半角匹配可能无法准确定位；无命中日期回落到正文末尾。搜索在 UI 计算路径遍历整篇正文，命中时逐个扫描全部 sections，存在大文档成本。
 - **目标：** 以连续文档 UTF-16 精确匹配范围作为检索真源；逐个定位命中，统一匹配和跳转语义，无匹配日期明确处理。长文档搜索采用可取消的异步计算、合理去抖与有界渲染，不拆分记事本。
 - **验收：** 同段多次命中、跨日期块、大小写/全半角、前后空白、中文及 emoji，长文档连续输入搜索与定位；不破坏原生编辑、正文和日期结构。
+
+**2026-12-08 正式包复现。** macOS 27.0（26A428），正式签名 0.0.7（127），冻结源 454d67e0，独立记事本资料。1. 在同一段落中输入相同合成关键词三次，分别对五个不同关键词建立样本。2. 打开记事本仓库搜索，输入各个关键词，读取结果按钮数。3. 连续点击唯一的结果两次，读取原生编辑器的 UTF-16 选区起点、长度及选中文字。预期三个实际出现位置均可定位；00:33 起五组均得到 1 个结果、两次点击完全相同的选区。五个样本各自的两次选区分别为 (3,9)、(35,9)、(67,9)、(99,9)、(131,9)，选中文字每次均等于对应关键词。实际频率 5/5，同段剩余 2 处只得手动浏览，影响逐处检查或修改。本轮直接验证同段多次匹配；其他匹配规则和跨日场景仍按原条目分别验证。
 
 ### NP-STABLE-BACKGROUND-COST-001 — 常驻桌面观察的重复轮询和完整校验
 
