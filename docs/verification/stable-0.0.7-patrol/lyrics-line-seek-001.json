@@ -1,0 +1,43 @@
+{
+  "issue": "NP-LYRICS-LINE-SEEK-001",
+  "version": "Stable 0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "os": "macOS 27.0 (26A428)",
+  "byteIdenticalLRCX": "214041323d3ab748de45151884a77ae8865614d096030d34e9e38c02fd8f2172",
+  "realPlayer": "Apple Music, local test carrier",
+  "input": "physical right mouse down and up on synthetic cue text after AX hit-test",
+  "firstVerifiedNativeMenu": {
+    "epoch": 1796667570.317545,
+    "selectedCueMS": 40000,
+    "windowServerID": 7440,
+    "menuGeometryPoints": {
+      "id": 7440,
+      "y": 670,
+      "height": 316,
+      "x": 529,
+      "width": 294
+    },
+    "completeProductWindowSHA256": "68b72631f025f1a42e7a7ae51ff54d7eda02b9f5f5f00077b89d0c1821a08a9a",
+    "publicImageCropInFullWindowPixels": [
+      360,
+      1096,
+      650,
+      660
+    ],
+    "publicImageSHA256": "52f2e2c0c6a8bfa6025f029959c404c988299d252f599c8eb43d2290114de7d7",
+    "present": [
+      "Look Up",
+      "Translate",
+      "Copy",
+      "Share",
+      "Font",
+      "Spelling and Grammar",
+      "Substitutions",
+      "Speech",
+      "Services"
+    ],
+    "expectedItemPresent": false
+  },
+  "inputComparison": "separate five genuine progress-slider drags had independently verified Music positions",
+  "limits": "Other coordinates that lacked a readable menu are excluded. Text selection vs SwiftUI context-menu precedence is a hypothesis."
+}
