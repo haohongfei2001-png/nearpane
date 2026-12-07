@@ -371,7 +371,7 @@
 
 ### NP-SIDEBAR-ENTRY-001 — 模块入口随业务状态消失
 
-- **优先级：** P1；**状态：** 待开发。
+- **优先级：** P1；**状态：** 待验证（0.0.8 已修复，代表性原生验证通过）。双板入口与恢复竖条现依据模块启用状态及当前表面资格决定，不再根据音乐播放高度过滤。`53c08df` 的源码测试验证无播放内容时保留音乐入口且不创建空歌词板；Apple Silicon 原生验证通过连续展开/收起、关闭领域后保留按钮及四边全屏恢复。仅启用音乐且无播放会话时的原生最小化/全屏恢复组合尚未直接覆盖；不把没有任何适用已启用模块与空音乐会话混为一谈。正式 0.0.7（127）未包含本次修复，原问题记录保留。
 - **确认问题：** [SidebarToolRail.swift L93–108](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/SidebarToolRail.swift#L93-L108) 在音乐板没有可显示高度时过滤音乐入口；[EdgeWindowController.swift L284–292、L436–458](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/EdgeWindowController.swift#L436-L458) 在没有可见入口时返回 nil，最小化表面可能被撤下而非保留入口。当前精简按钮作用为展开共享表面并定位模块，不是独立可配置的功能切换层。
 - **目标：** 与统一功能按钮/快速启用专项协调，使模块业务状态与可达性解耦；不以空板长期占空间为代价。最小化及全屏回退入口稳定可达。
 - **验收：** 单模块、无播放会话、模块停用/重启、所有板收起、连续点击和四边全屏；明确区分空音乐板不占位与音乐入口消失。
@@ -549,7 +549,7 @@
 
 ### NP-DUAL-SURFACE-001 — 统一功能按钮与单一领域工作板
 
-- **状态：** 双板源码及 ARM 对应原生验收已完成；修正后的 ARM 与 Intel 各 1,448 tests／226 suites、应用构建和 Stable 工程组包均通过。ARM 的 UWA、记事本、设置、原生全屏及普通窗口恢复收据 PASS；本轮浏览器与 Stage Manager 为 NOT_RUN。Intel 因 CI 总时限在缓存压缩期间取消，尚未开始修复后的原生场景；管理窗图标修复继续待该环境验证，不表示已发行。
+- **状态：** 本专项实现及 Apple Silicon／macOS 27 的对应云端原生验收完成，集成状态见 [PR #62](https://github.com/haohongfei2001-png/nearpane/pull/62)。两种工程架构的完整源码测试、构建及组包均通过；Intel 的双板和记事本原生收据通过，系统窗口场景与完整设置流程未通过，详见下方范围记录。Stage Manager 实际系统观察仍未运行；0.0.8（128）尚未正式发行。
 - **范围：** 四个常用入口与更多覆盖层、独立领域切换、真实新文件和音乐自动呈现、手动选择保护、截图三模式与四张图片、历史到期后仍可滚动、普通/全屏共用选择、四边可见恢复竖条。
 - **实现：** 普通和全屏采用同一布局计算与领域状态；模块数据和业务实例继续由既有宿主拥有。只挂载实际选中工作板，记事本按表面保留同一个原生编辑器、撤销记录、光标及滚动位置，切换时提交组合输入并释放焦点。文件新到达依据成功导入事件；音乐自动呈现从共享模块真实状态转换触发，避免启动遗漏和重建回放。窄面板按正常按钮尺寸换列；更多扩展保留原屏幕起点；短面板与活动截图保留取消入口。常用入口一次保存，隐藏入口不等于停用。
 - **验证计划：** 现有 Stable 开发 CI 执行完整源码测试、打包与原生界面场景；新版场景通过真实鼠标点击检查单域可达、记事本输入/切换、截图模式/取消、更多及四边全屏。状态根据实际结果更新。历史 V2.3 与旧 R4 多板图集不作为本次双板已通过的依据。
@@ -562,15 +562,20 @@
 - **该轮 Intel 原生阻塞：** 最终日志和 X64 artifact 已保存。UWA readback 超时 180 秒，Quick Notes 的 UI 与旧格式迁移各超时 240 秒，全屏 readback 超时 360 秒；均没有进入各自验收输出目录，stdout 为零或只有准备阶段输出，未产生原生 PASS 收据。普通边界进程存活、签名有效，但设置窗和恢复 journal 未出现；浏览器步骤随后被 45 分钟任务总时限取消，设置及 Stage 未执行。没有证据表明仅退出收尾挂起，也不能归因于验收截屏。下一轮在共同启动路径写持久阶段标记，并在现有进程时限到达后、杀进程前记录确切 Host PID 的栈；原时限和失败语义保留。编译缓存提前至 GUI 场景前保存，避免后续原生超时丢失已完成的构建成果。
 - **本轮实测：** [run 47901641078](https://github.com/haohongfei2001-png/nearpane/actions/runs/47901641078)，源码 `e4dac75756846436d16a540a9feddc30229bf339`。ARM 源码 1,446 tests／225 suites 全部 PASS，编译 187.17 秒、测试 66.424 秒；Intel 完整源码门同样通过。两者应用构建、包校验、Stable 工程组包及 GUI 前编译缓存保存均通过。ARM 的 Quick Notes、Settings、原生全屏、普通窗口避让/恢复及浏览器全屏全部 PASS；Stage Manager 系统开关未能开启，仍为 NOT_RUN。ARM UWA 当前唯一失败是观察 helper 漏掉 SwiftUI 合并外层标记后实际存在的 desktop roster：失败图和原生 AX 同时显示两张 240×184 卡片、240×376 内容视口。现直接识别目标窗内真实可见的窗口/组卡片，保留更多遮挡排除、真实点击和精确单域断言；不以空容器或模型选择通过。Intel UWA 超时的持久标记停于 `show-settings-begin`；3 秒精确 PID 采样定位到管理侧栏应用图标的 IconServices 同步等待，见 NP-MAIN-WINDOW-ICON-001。
 - **修正后的实际结果：** [run 47909886625](https://github.com/haohongfei2001-png/nearpane/actions/runs/47909886625)，源码 `d43a27468c4607623afdcd03e431a86dfe7de160`。ARM（macOS 27.0.1／Xcode 27.1）与 Intel（macOS 26.6.1／Xcode 26.6）各 1,448 tests／226 suites PASS，两项新增图标测试也通过；两者独立应用构建、包校验及 Stable 工程组包 PASS。ARM 的 UWA 70 项、原生全屏 123 项、普通窗口避让/恢复 10 项、设置 124 项及 Quick Notes 完整收据 PASS。浏览器在独立 Chrome 进程身份前置阶段 NOT_RUN，尚未执行交互；其 runner、验收入口、面板控制器与核心布局均未改变，单独继承上一轮 `e4dac75` 相同记录环境的 19 项浏览器 PASS，不冒称本轮通过。Stage Manager 系统开关仍关闭，为 NOT_RUN。Intel 源码编译 963.02 秒、测试 173.558 秒，独立应用编译 755.39 秒；全部构建完成后，45 分钟总时限在缓存压缩期间取消任务，没有成功提交缓存，原生步骤全部跳过。现只将工作流总预算改为 60 分钟，保留每个场景原时限和断言；已有 Stable 包缺少调试夹具所需资源，不能直接替代原 debug 候选续跑。
-- **继承：** NP-SIDEBAR-ENTRY-001 的可达性由本批修复与验证。其他已登记的 0.0.7 仓库、截图目标、避让、搜索及全屏返回缺陷继续开放，不因改版自动关闭。
+- **最终专项检查点：** [run 47919360760](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760)，源码 `53c08df962419ee19cd5ebb6c44b0817270d1866`。ARM（macOS 27.0.1／Xcode 27.1／Swift 6.4）与 Intel（macOS 26.6.1／Xcode 26.6／Swift 6.3.3）各 1,448 tests／226 suites 全部 PASS；应用构建、包验证、Stable 工程组包及 GUI 前编译缓存均 PASS。本轮未触及总时限。ARM 的 UWA 70 项、Quick Notes 编辑/恢复/退出、原生全屏 123 项、普通窗口避让/恢复 10 项、真实浏览器 19 项、设置 124 项及模块生命周期 76 项实际收据均 PASS；浏览器在本轮已取得实际通过，不再仅继承 `e4dac75`。ARM job 为 success；整个 run 因下述 Intel 失败为 failure，不能称全矩阵通过。
+- **Intel 额外工程结果与边界：** UWA 70 项与 Quick Notes 全链 PASS；首次管理窗 `showSettings()` 在约 0.763 秒返回，UWA 最后阶段为 `readback-complete`。全屏实际 FAIL 于进入全屏前的普通桌面识别：目标窗真实存在，快照新鲜、结构有效、元数据相互印证，但 `standardNumberMatches=false`，只读观察返回 unknown。AX 号码读取回退在 `ReadOnlySpaces.c` 明确仅 ARM 启用；相关 C 桥接、`AdmissionAXRead` 与 `DesktopFullscreenObservation` 自正式 `454d67e0` 至本提交没有变化。当前正式目标仍是 Apple 芯片 Mac，发行组包也要求 arm64；没有新增完整 Intel 支持承诺，未为额外平台放宽窗口写入身份或开放未经验证的 ABI。普通避让实际 FAIL 为 `Production recovery journal unavailable`，清理记录另报 `boundedDockChildrenUnavailable`；浏览器实际 FAIL 于普通状态前置观察，Chrome 身份和 AX 非全屏读回成立，但 reader 为 partial、windowCount 为零，尚不足以认定与全屏缺号完全同因。这些原始 FAIL 均保留。
+- **Intel 设置剩余项：** runner 在 150 秒超时。已完成设置各页、关闭重开及待办停用/恢复；原始 ZIP 时间戳显示，待办恢复图与 AX 结果均成功后约 84 秒没有新原生证据，下一步为首次打开非空文件仓库，模块卸载尚未开始。原文件仓库首屏同步 `NSWorkspace.icon(forFile:)` 与停滞边界吻合，但本轮没有超时进程 sample，不能据此确诊 IconServices 或归因于窗口 ABI；完整设置与生命周期没有 PASS 收据。需要继续定位时可复用既有 `wait_for_host` 在原 150 秒终止前采样精确 PID，不以单纯增加预算或推定通过处理。
+- **候选与可追溯性：** 两份工程候选均为 0.0.8（128），不等于签名发行。ARM artifact `16106555791` 中候选 38,749,058 字节，SHA-256 `159c9f73f7015f5178a9577316d48c93417f15f9827f7e7d630aff8ccb3a4243`；Intel artifact `16105564121` 中候选 40,438,974 字节，SHA-256 `f09a55e46ecaf8821edf37719660972ecbf91b1c9bb8b0a9fc2ce6e14720c7dc`，均与 manifest 实算一致。真实 Stage Manager 开关在两种工程环境均未能开启，为 NOT_RUN；不据此声称系统缩略栏共存通过。ARM 最低 macOS 26 的完整原生运行也不由 Intel 或 ARM macOS 27 结果代替。
+- **继承：** 入口机制由本批修复，已有验证及剩余组合见 NP-SIDEBAR-ENTRY-001。其他已登记的 0.0.7 仓库、截图目标、截图拖出、避让、搜索、输入法组合及全屏返回缺陷继续开放，不因改版或源码集成自动关闭。原生 marked-range 测试不冒称真实系统输入法候选窗验证。
 
 ### NP-MAIN-WINDOW-ICON-001 — 管理窗首次绘制同步等待系统图标服务
 
-- **P1，已定位，修复待验证。** 在上述 `e4dac75` 的 macOS 26.6.1／Intel 工程候选中，原生工作台 Host 启动 180 秒后仍未显示管理窗。阶段日志证明主 Task、模块构造、Host 启动、voice、tray 和设置准备均在约 0.49 秒内完成；阻塞发生于 `showSettings()`。ARM 同源候选约 3.14 秒完成该方法。
+- **P1，首次管理窗阻塞已修复并验证；未正式发行。** 在上述 `e4dac75` 的 macOS 26.6.1／Intel 工程候选中，原生工作台 Host 启动 180 秒后仍未显示管理窗。阶段日志证明主 Task、模块构造、Host 启动、voice、tray 和设置准备均在约 0.49 秒内完成；阻塞发生于 `showSettings()`。ARM 同源候选约 3.14 秒完成该方法。
 - **直接证据。** 原始 `app-startup.jsonl` 与精确 Host PID 42427 的 3 秒 `/usr/bin/sample` 保存在该运行的 X64 workbench failure artifact。260/260 主线程样本为 `SettingsView.sidebar` → `NSApp.applicationIconImage` → `NSWorkspace.iconForFile` → `ISIconManager._init` → 同步 XPC 等待。不是 Task 未运行、模块初始化未返回或验收截图等待；系统服务未回复的底层原因仍未知。
 - **通用修复。** 管理侧栏及尺寸预览的两处应用自身图标统一从既有、已批准的 `Nearpane.icns` 本地资源读取并缓存。资源读取移出主线程；缺失或损坏时保留原图标位置的透明内容，不再回退到系统应用图标查询。不按架构、CI、机器或构建号分支，不改品牌像素、签名资源或用户文件图标。
 - **验证范围。** 检查批准资源解码、重复使用缓存及缺失/损坏资源行为；随后在两种现有原生环境验证首次管理窗、设置导航、尺寸预览、关闭/重开及后续工作台场景。源码修改不能替代原生启动通过。
 - **已有验证。** `d43a274` 的两种原生环境均通过新增的后台读取、并发缓存复用及缺失/损坏资源测试。ARM 的持久阶段记录显示 `showSettings()` 在约 1.105 秒内返回，并完成 UWA 与设置验收。Intel 应用构建已通过，但上述任务在原生场景开始前触及总时限，因此本问题在 Intel 上仍待真实启动验证；不把时限中断计作原生失败或通过。
+- **修复闭环。** `53c08df` 的 ARM 与 Intel 均实际完成 UWA 70 项及 Quick Notes 链路；该轮 UWA 的 `showSettings()` 分别约 0.753 秒与 0.763 秒返回，均进入并完成后续原生交互。Intel 的另一次全屏场景启动也在约 0.385 秒返回；随后失败位于独立桌面观察条件。两处自身图标读取的批准资源与显示尺寸保持一致，ARM 设置截图确认品牌图标正常显示。此结论只关闭已定位的首次管理窗自身图标阻塞，不声称系统 IconServices 底层故障已修复，也不关闭上述文件仓库阶段的未定位超时。
 
 ## 5. 关闭与继承规则
 
@@ -640,3 +645,20 @@
 - **实测。** 首次物理输入 5/5 命中管理窗绿钮，管理窗放大到 [0,30,1920,1050]。放大后的绿色按钮中心 [62,46] 位于同 PID 的浮动侧栏 [6,34,240,684] 内。系统指针命中 5/5 返回侧栏按钮，原管理窗被遮住；为避免误触，未再点击该未知按钮。保持同一 PID、管理窗和 Space，将侧栏收成 44 点宽后，连续五轮第二次物理输入均命中管理窗的绿色按钮，能够恢复原几何。未测其他系统缩放比例及三色按钮的全部组合。
 - **影响与临时处理。** 用户放大管理窗后不能直接沿原指针路径恢复窗口。收起左侧栏再 Option 点击绿钮，实测 5/5 恢复。检测到遮挡的同进程窗口号、层级、输入点与几何分别记录在[逐轮取证](docs/verification/stable-0.0.7-patrol/main-window-zoom-hit.json)。
 - **原因与回归。** 已确认点击被自身浮动侧栏拦截。冻结代码将侧栏设为接收鼠标事件的浮动 NSPanel，普通窗口避让排除自身 PID；管理窗几何拟合使用系统可见区域。建议让管理窗缩放和自身侧栏布局共同保证原生窗口按钮可操作，保留用户自选位置。回归四边、避让开关及不同屏幕缩放，分别以真实命中目标和实际几何验证放大、恢复、关闭与最小化。[侧栏窗口 L88–103](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/EdgeWindowController.swift#L88-L103) · [避让候选 L170–176](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/PublicBoundaryAvoidance.swift#L170-L176) · [管理窗几何 L7–18](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/MainWindowGeometry.swift#L7-L18)
+
+### NP-NOTE-IME-COMPOSITION-001 — 拼音仍在候选状态时切换仓库，未敲入的撇号随拼音写入正文
+
+- **P2，已在正式应用复现，提交时机待定位。** 记事本仓库与待办仓库。Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`，macOS 27.0（26A428），同一签名 Host、独立测试资料，当前系统输入法为微信键盘拼音。测试向该进程发送五个字母键的按下和抬起事件。
+- **步骤。** 1. 在仓库记事本正文末尾写入中文句号，等待持久化。2. 依次打 `n i h a o`，保持候选状态，不输入空格或撇号。3. 打开待办仓库，确认已看到待办搜索，再回到记事本。4. 读取原记录、存档正文和可见编辑器末尾。
+- **实际与影响。** 相同标点前置的 4/4 轮，组合期间已保存正文没有增加，切换后同一段正文均精确增加六个字符 `ni'hao`，包括 U+0027；原有正文和区块身份保持。用户返回时须自行删除或改写已经自动保存的组合串。同一正式包中，直接按空格 4/4 得到「你好」，先改变窗口尺寸再按空格 4/4 得到「你好」，直接按 Esc 4/4 未增加正文。
+- **独立对照。** 同一输入法、同一组五个字母键及相同前置标点，原生 `NSTextView` 保留编辑视图，按原生按钮切换标签再返回。有效五轮均有真实组合标记、实际离开并返回，最终两次为 `。nihao`，三次为 `。 nihao`，五次均无撇号。直接空格和 Esc 的五轮对照各得「。你好」和「。」。早期一轮没有实际离开标签，编辑器仍在组合时可见撇号，不计入返回结果。两个场景的视图生命周期不同。[完整合成后缀、逐次按键与持久化读回](docs/verification/stable-0.0.7-patrol/notebook-ime-switch.json)
+- **预期与源码边界。** 发行说明承诺原生中文输入与自动保存。仓库切换时应以输入法确认提交的文本更新正文，避免直接存入仅用于候选显示的分隔符。现有裁决没有指定切页必须自动选择首候选，也没有规定各输入法应提交拼音还是保留组合。冻结 `dismantleNSView` 在 `hasMarkedText()` 为真时先取整段 `editor.string`，随后 `unmarkText()`，再把先前快照写给正文。此路径能写入尚未确认的显示字符串；现场未采到该轮方法调用或输入法的逐回调内容，具体产生和提交撇号的时点仍待确认。[发行说明](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/docs/release/0.0.7/INSTALL.md#L25) · [编辑器拆卸](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookTextEditor.swift#L189-L197) · [同类主动结束组合入口](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookTextEditor.swift#L92-L99)
+- **临时处理、修复与回归。** 切页前先用空格选词或 Esc 取消，本轮均可预期。建议通过原生文本提交事件区分组合显示与已接受正文；保留用户有意键入的普通撇号。回归须在真实输入法中核对选词、取消、含音节边界的拼音、合法撇号，以及切页、调整窗体和重启后同一段资料。已有连续文档大项见 NP-NOTE-001。
+
+### NP-SESSION-WAKE-READBACK-001 — 唤醒后的最后一次复查早于系统就绪时，桌面工作仍会保持暂停
+
+- **P2，冻结代码路径已复现，正式应用的真实睡眠／解锁时序待验证。** Stable 0.0.7（127），源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`，macOS 27.0（26A428）。影响会话可用性判断、侧栏呈现、窗口避让与桌面读取。在同台 Mac 的独立 Swift 进程使用冻结版 `desktopAvailabilityChanged` 原方法，模拟系统可读状态并记录暂停判断。未向系统或运行中的签名宿主发送通知，未触发真实睡眠或解锁。
+- **步骤。** 起点为系统读回尚未就绪、会话暂停。1. 将唤醒事件交给原方法，暂不发后续显示或会话通知。2. 分别在首轮复查前、两轮复查之间、最后一次复查之后让模拟系统状态变为已就绪。3. 检查暂停是否解除，再交给夹具一次显示参数变更的读回。三种时序各使用五个新的状态实例。
+- **预期与结果。** 屏幕和登录会话持续就绪后，应用应通过真实系统读回解除暂停，并继续尊重锁屏状态。早组在 111–117 ms 就绪，5/5 第一次复查后解除；中组 763–794 ms 就绪，5/5 第二次复查后解除。晚组在 2292–2412 ms 已就绪，到 2952–3074 ms 检查时 5/5 仍暂停；模拟后续屏幕参数变更引发新的读回后，5/5 随即恢复。真实 Mac 最后一次相关通知与屏幕／控制台就绪之间是否会出现这样的间隔、发生频率及用户可见持续时间未测得。[十五组逐时采样与原方法哈希](docs/verification/stable-0.0.7-patrol/wake-late-ready.json)
+- **原因与影响边界。** 处理通知时立即读取控制台、登录、锁屏及显示状态，仍不可用时按 300 ms、1,500 ms 顺序各复查一次。循环结束后该任务不再读状态。随后锁屏／解锁、系统或屏幕的睡眠／唤醒、会话切换、显示参数变化均可能再次检查；普通前台应用或活动 Space 改变没有调用这项读回。若系统最后才就绪且再无这些事件，侧栏和避让等会继续受暂停状态限制。[读回与复查调度](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/NearpaneApp.swift#L617-L646) · [锁屏事件与呈现、避让暂停](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/NearpaneApp.swift#L1225-L1244) · [系统通知与显示变更入口](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/NearpaneApp.swift#L1247-L1304)
+- **临时处理、修复与回归。** 夹具中后续显示参数事件能恢复状态，真实睡醒场景的用户恢复方式待验证。建议在收到恢复事件后、系统仍报告不可用期间，以低频退避继续读取权威状态；重新锁定、休眠、退出时取消。回归覆盖三种相对时序、缺少后续通知、再次锁定，并在授权实机上以系统事件、屏幕状态、同一侧栏窗号和实际可操作性共同确认。
