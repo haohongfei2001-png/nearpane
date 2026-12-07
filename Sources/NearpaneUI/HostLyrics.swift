@@ -162,6 +162,7 @@ final class HostLyrics: HostModule {
 
 struct HostLyricsCard: View {
     let lyrics: HostLyrics
+    var presented = true
     @ViewState private var surfaceID = UUID()
     var body: some View {
         GeometryReader { geometry in
@@ -182,7 +183,8 @@ struct HostLyricsCard: View {
             .scrollDisabled(geometry.size.height >= CGFloat(lyrics.height))
             .scrollIndicators(.hidden)
         }
-            .onAppear { lyrics.setMounted(true, surface: surfaceID) }
+            .onAppear { lyrics.setMounted(presented, surface: surfaceID) }
+            .onChange(of: presented) { _, visible in lyrics.setMounted(visible, surface: surfaceID) }
             .onDisappear { lyrics.setMounted(false, surface: surfaceID) }
     }
 }

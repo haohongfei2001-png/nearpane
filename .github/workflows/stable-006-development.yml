@@ -1,7 +1,7 @@
 name: Stable development
 on:
   push:
-    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience]
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface]
     paths:
       - 'Sources/**'
       - 'Tests/**'
@@ -89,7 +89,7 @@ jobs:
           set -o pipefail
           python3 scripts/public-release.py prepare build/debug/Nearpane.app build/stable-development/package --identity - 2>&1 | tee build/stable-development/prepare.log
           ditto -c -k --keepParent build/stable-development/package/Nearpane.app build/stable-development/Nearpane-Stable-development-only.zip
-      - name: Exercise the retained main window and module navigation
+      - name: Exercise main-window navigation and native dual-surface editing
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 5
         run: python3 -B scripts/acceptance/unified-workbench/run.py build/debug/Nearpane.app

@@ -10,6 +10,7 @@ private typealias ViewState<T> = State<T>
     var referenceWidth: Double?
     var presentationEdge: SurfaceEdge?
     var revealModuleID: String?
+    var domainSelection = DualSurfaceSelection()
     var isFullscreenPresentation = false
     var content: PanelContent = .full
     var secondary = false

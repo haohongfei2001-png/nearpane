@@ -402,14 +402,18 @@ import NearpaneUI
             try require("browser-reached-native-fullscreen", ownsNativePresentation() && browserState()?.fullscreen == true)
             guard let surface = panel(), let initialFull = browserState()?.frame else { throw Failure("No live browser rail") }
             let railNumber = surface.windowNumber
-            let control = UnifiedWorkbenchAcceptance.nativeControlFrame("np.fullscreen.open.notes", in: surface)
-            try require("44pt-rail-and-32pt-hit-target", abs(surface.frame.width - 44) <= 0.5 && abs(surface.frame.height - 44) <= 0.5 &&
+            let control = UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: surface)
+            try require("44-by-82-rail-and-32pt-hit-target", abs(surface.frame.width - 44) <= 0.5 && abs(surface.frame.height - 82) <= 0.5 &&
                 control.map { abs($0.width - 32) <= 1 && abs($0.height - 32) <= 1 && surface.frame.contains($0) } == true)
             try require("rail-is-actually-onscreen-and-keeps-browser-focus", surface.isOnActiveSpace && focusRetained() &&
                 primary.window?.isVisible != true && NSApp.windows.filter { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }.count == 1)
-            try await ExperienceV24Acceptance.click("np.fullscreen.open.notes", in: surface)
+            try await ExperienceV24Acceptance.click("nearpane-open-panel", in: surface)
             try await wait("expanded") { panel() === surface && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.workspace", in: surface) }
             try require("real-rail-input-expands-the-same-surface", surface.windowNumber == railNumber && focusRetained())
+            try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.memo, in: surface)
+            try require("real-notebook-button-selects-the-only-domain",
+                UnifiedWorkbenchAcceptance.visibleDomainIDs(in: surface) == [BuiltinCatalog.memo] &&
+                UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-timeline", in: surface) && focusRetained())
             try await ExperienceV24Acceptance.click("np.fullscreen.close", in: surface)
             try await wait("collapsed") { panel() === surface && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: surface) }
             try require("real-close-input-restores-the-same-rail", surface.windowNumber == railNumber && panels.isSidebarMinimized && focusRetained())

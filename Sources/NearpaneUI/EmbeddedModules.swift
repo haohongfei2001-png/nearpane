@@ -11,6 +11,7 @@ import AppKit
 @MainActor
 public final class EmbeddedModules {
     let moduleSwitches = ModuleSwitchCoordinator()
+    let domainSelection = DualSurfaceSelection()
     public let installation: OfficialModuleStore?
     public let boundary: PublicBoundaryAvoidance?
     public let permissions = ProductPermissions()
@@ -72,7 +73,14 @@ public final class EmbeddedModules {
     }
     var trayRowCount: Int {
         #if canImport(NearpaneTray)
-        tray.rowCount
+        tray.imageRowCount
+        #else
+        0
+        #endif
+    }
+    var trayImageCount: Int {
+        #if canImport(NearpaneTray)
+        tray.imageViewportCount
         #else
         0
         #endif

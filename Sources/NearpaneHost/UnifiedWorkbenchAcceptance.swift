@@ -42,7 +42,7 @@ enum UnifiedWorkbenchAcceptance {
                 "assistiveAccessibilityEnvironmentEnabled": NativeVerificationAccessibility.isEnabled,
                 "accessibilityScope": "Public SwiftUI accessibilityEnabled environment on DEBUG CI alpha fixture views; normal product defaults, system permissions and player lease unchanged",
                 "accessibilityDispatch": "Public native AX press via NSAccessibilityProtocol or an exact BOOL selector bridge; semantic identifier, role, native enabled state, dispatch return and product-state result are required",
-                "evidenceScope": "Packaged Nearpane native UI; isolated generated content; in-process accessibility actions",
+                "evidenceScope": "Packaged Nearpane native UI; isolated generated content; native accessibility actions, physical domain-button clicks and NSTextInputClient editing",
                 "playbackScope": "Synthetic snapshots only; does not certify a real music player's controls or metadata",
                 "spacesScope": "No real window dispatch was performed; PR 16 remains separately qualified",
                 "nativeMenuDispatchAttempted": menu != nil,
@@ -212,19 +212,69 @@ enum UnifiedWorkbenchAcceptance {
             if let screen = SystemScreens.geometry().first {
                 let edge = EdgeWindowController(host: host, modules: modules)
                 sidebar = edge
-                for (name, combination) in [
-                    ("11-sidebar-voice-screenshots", Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots])),
-                    ("12-sidebar-screenshots-notes", Set([BuiltinCatalog.screenshots, BuiltinCatalog.memo])),
-                    ("13-sidebar-screenshots", Set([BuiltinCatalog.screenshots]))
+                for (name, combination, selected) in [
+                    ("11-sidebar-voice", Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots]), BuiltinCatalog.voice),
+                    ("12-sidebar-notebook", Set([BuiltinCatalog.screenshots, BuiltinCatalog.memo]), BuiltinCatalog.memo),
+                    ("13-sidebar-screenshots", Set([BuiltinCatalog.screenshots]), BuiltinCatalog.screenshots)
                 ] {
                     await enableOnly(combination)
                     edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                     edge.presentIfNeeded()
                     guard let panel = edge.window else { throw Failure("The real sidebar panel was not constructed.") }
                     panel.appearance = NSAppearance(named: .aqua)
+                    try await selectDomain(selected, in: panel)
                     pictures.append(try await capture(panel, name: name, to: output))
                     try check(name + "-unique", NSApp.windows.filter { $0 === panel }.count == 1 && panel.isVisible,
-                              detail: "One actual EdgeWindowController panel renders the selected module combination.")
+                              detail: "One actual EdgeWindowController panel contains its button board and the single selected domain.")
+                    try check(name + "-one-active-domain", visibleDomainIDs(in: panel) == [selected],
+                              detail: "Native accessibility and onscreen frames expose only the domain selected by a physical button click.", required: true)
+                    if selected == BuiltinCatalog.memo {
+                        let originalNotebook = modules.quickNotesVerificationState.notebookID
+                        let text = "侧栏连续正文\n切换功能后继续编辑。"
+                        let typed = try await replaceText(text, identifier: "quick-notes-editor", in: panel, diagnostics: output)
+                        try check("sidebar-notebook-native-input", typed,
+                                  detail: "An AppKit mouse event focuses the production sidebar NSTextView, then native insertText edits its document.", required: true)
+                        let marked = try beginMarkedText("中", identifier: "quick-notes-editor", in: panel, diagnostics: output)
+                        try check("sidebar-notebook-native-composition", marked,
+                                  detail: "The actual NSTextInputClient has a live marked range when the domain switch begins. This does not claim a real system IME candidate-window test.", required: true)
+                        guard let editor = nativeTextEditor("quick-notes-editor", in: panel) else {
+                            throw Failure("The visible sidebar editor disappeared after native input.")
+                        }
+                        let expectedText = text + "中"
+                        let selection = editor.selectedRange()
+                        try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+                        try check("domain-switch-releases-editor-focus", panel.firstResponder !== editor &&
+                                  visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots],
+                                  detail: "The same native panel switches to screenshots; its hidden notebook no longer receives keyboard input.", required: true)
+                        try check("domain-switch-does-not-start-capture", !modules.tray.captureSessionActive,
+                                  detail: "Selecting the screenshot domain only reveals its three mode buttons.", required: true)
+                        let captureModes = try await visibleAccessibilityControls(
+                            ["tray-capture-mode-window", "tray-capture-mode-region", "tray-capture-mode-fullScreen"],
+                            in: panel, diagnostics: output, name: "dual-surface-capture-modes")
+                        try check("screenshot-domain-has-three-reachable-modes", captureModes &&
+                                  nativeControlFrame("tray-camera-entry", in: panel) == nil,
+                                  detail: "The real screenshot workspace exposes three mode controls and has no second camera cell among the images.", required: true)
+                        pictures.append(try await capture(panel, name: "12b-sidebar-switched-to-screenshots", to: output))
+                        try await selectDomain(BuiltinCatalog.memo, in: panel)
+                        let restored = nativeTextEditor("quick-notes-editor", in: panel)
+                        try check("domain-switch-commits-composition-and-retains-notebook", restored?.string == expectedText &&
+                                  restored?.hasMarkedText() == false &&
+                                  restored?.selectedRange() == selection && modules.quickNotesVerificationState.notebookID == originalNotebook &&
+                                  modules.quickNotesVerificationState.records.contains { $0.kind == "note" && $0.body == expectedText },
+                                  detail: "Switching through real buttons commits the in-progress native marked text and preserves the selection and original document identity.", required: true)
+                        let middleSelection = NSRange(location: 4, length: 2)
+                        restored?.setSelectedRange(middleSelection)
+                        try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+                        try await selectDomain(BuiltinCatalog.memo, in: panel)
+                        try check("domain-switch-retains-native-selection", nativeTextEditor("quick-notes-editor", in: panel)?.selectedRange() == middleSelection,
+                                  detail: "An actual NSTextView selection in the middle of the text survives a second physical domain switch without resetting to the end.", required: true)
+                        pictures.append(try await capture(panel, name: "12c-sidebar-notebook-restored", to: output))
+                        try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
+                        try await waitForDomains([], in: panel)
+                        try check("repeated-domain-button-closes-workspace", visibleDomainIDs(in: panel).isEmpty &&
+                                  nativeControlFrame("nearpane-domain-" + BuiltinCatalog.memo, in: panel) != nil,
+                                  detail: "A second physical click closes only the active workspace and leaves the function buttons available.", required: true)
+                    }
                 }
                 if let panel = edge.window {
                     panel.appearance = NSAppearance(named: .darkAqua)
@@ -232,6 +282,11 @@ enum UnifiedWorkbenchAcceptance {
                 }
                 await enableOnly(Set(host.registry.manifests.map(\.id)))
                 _ = modules.installLyricsVerificationState("playing")
+                if let panel = edge.window {
+                    try await Task.sleep(for: .milliseconds(180))
+                    try check("music-arrival-preserves-manual-domain", visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots],
+                              detail: "A synthetic playback arrival reaches the live UI while screenshots were manually selected; it does not replace the user's workspace.", required: true)
+                }
                 let spacesMoved = await host.moveModule(BuiltinCatalog.desktop, before: BuiltinCatalog.screenshots)
                 let clockMoved = await host.moveModule(BuiltinCatalog.clock, before: BuiltinCatalog.voice)
                 let allModuleOrder = host.registry.preferences.map(\.id)
@@ -243,9 +298,17 @@ enum UnifiedWorkbenchAcceptance {
                 edge.presentIfNeeded()
                 if let panel = edge.window {
                     panel.appearance = NSAppearance(named: .aqua)
-                    pictures.append(try await capture(panel, name: "13-all-tools-clock-spaces-layout", to: output))
-                    try check("all-modules-layout", panel.isVisible && singleMainWindow(),
-                              detail: "The actual full sidebar lays out all registered modules, clock and Spaces. Synthetic content; no real window dispatch.")
+                    try await selectDomain(BuiltinCatalog.clock, in: panel)
+                    pictures.append(try await capture(panel, name: "13-clock-domain-with-all-tools-enabled", to: output))
+                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
+                    try check("all-modules-overflow", panel.isVisible && singleMainWindow() &&
+                              containsAccessibilityIdentifier("nearpane-domain-overflow-board", in: panel),
+                              detail: "The real More button opens the function overlay in the same panel; the selected clock workspace remains underneath.", required: true)
+                    pictures.append(try await capture(panel, name: "13-all-tools-button-overlay", to: output))
+                    try await selectDomain(BuiltinCatalog.desktop, in: panel)
+                    pictures.append(try await capture(panel, name: "13-spaces-domain", to: output))
+                    try check("one-domain-with-all-modules-enabled", visibleDomainIDs(in: panel) == [BuiltinCatalog.desktop],
+                              detail: "Spaces is selected through its real function button. Other enabled domains are not simultaneously exposed. Synthetic desktop content; no real window dispatch.", required: true)
                 }
                 // Exercise the real borderless controller on every edge. Model
                 // geometry alone cannot verify AppKit placement or native clipping.
@@ -265,6 +328,7 @@ enum UnifiedWorkbenchAcceptance {
                     try await Task.sleep(for: .milliseconds(180))
                     guard let panel = edge.window else { throw Failure("The four-edge sidebar panel was unavailable.") }
                     panel.appearance = NSAppearance(named: .aqua)
+                    try await selectDomain(BuiltinCatalog.screenshots, in: panel)
                     let frame = panel.frame
                     let visible = screen.visibleFrame
                     let clearance: Double
@@ -293,6 +357,7 @@ enum UnifiedWorkbenchAcceptance {
                     edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                     edge.presentIfNeeded()
                     guard let panel = edge.window else { throw Failure("The lyric sidebar panel was unavailable.") }
+                    try await selectDomain(BuiltinCatalog.lyrics, in: panel)
                     pictures.append(try await capture(panel, name: "lyrics-" + state + "-sidebar", to: output))
                     let expected = state == "noLyrics" ? 104.0 : 192.0
                     try check("lyrics-height-" + state, modules.lyricsVerificationHeight == expected,
@@ -301,14 +366,16 @@ enum UnifiedWorkbenchAcceptance {
                         try await Task.sleep(for: .milliseconds(650))
                         try check("paused-card-survives-refresh", modules.lyricsVerificationHeight == expected,
                                   detail: "Native fixture view remained present across refreshes; long pauses are separately covered by clock-driven source tests.")
-                        // Isolate the actual lyric card solely to locate its center
-                        // from native geometry; no handcrafted view or hover flag.
                         await enableOnly([BuiltinCatalog.lyrics])
                         edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                         edge.presentIfNeeded()
+                        try await selectDomain(BuiltinCatalog.lyrics, in: panel)
                         _ = await movePointer(to: NSPoint(x: panel.frame.minX - 40, y: panel.frame.midY))
                         let cleared = modules.clearLyricsVerificationControls()
-                        let moved = await movePointer(to: NSPoint(x: panel.frame.midX, y: panel.frame.midY))
+                        guard let lyricFrame = visibleDomainFrame(BuiltinCatalog.lyrics, in: panel) else {
+                            throw Failure("The selected lyric workspace has no visible native frame.")
+                        }
+                        let moved = await movePointer(to: NSPoint(x: lyricFrame.midX, y: lyricFrame.midY))
                         try check("paused-native-hover-controls", cleared && moved && modules.lyricsVerificationControlsVisible,
                                   detail: "A native cursor move into the actual paused lyric card exercised SwiftUI hover after clearing only fixture controls.")
                         pictures.append(try await capture(panel, name: "lyrics-paused-native-hover", to: output))
@@ -378,6 +445,72 @@ enum UnifiedWorkbenchAcceptance {
             writeReceipt("FAIL", error: error.localizedDescription)
             throw error
         }
+    }
+
+    /// Observe the real selected workspace, excluding clipped or hidden native
+    /// accessibility nodes. No model selection is read or changed by these helpers.
+    static func visibleDomainFrame(_ moduleID: String, in window: NSWindow) -> NSRect? {
+        let identifier = "nearpane-domain-workspace-" + moduleID
+        return nativeSemanticFrames(in: window).first { row in
+            guard row.identifier == identifier, let frame = row.frame else { return false }
+            let shown = frame.intersection(window.frame)
+            return shown.width > 1 && shown.height > 1
+        }?.frame
+    }
+
+    static func visibleDomainIDs(in window: NSWindow) -> Set<String> {
+        let prefix = "nearpane-domain-workspace-"
+        return Set(nativeSemanticFrames(in: window).compactMap { row in
+            guard row.identifier.hasPrefix(prefix), let frame = row.frame else { return nil }
+            let shown = frame.intersection(window.frame)
+            guard shown.width > 1 && shown.height > 1 else { return nil }
+            return String(row.identifier.dropFirst(prefix.count))
+        })
+    }
+
+    static func waitForDomains(_ expected: Set<String>, in window: NSWindow) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while ContinuousClock.now < deadline {
+            window.contentView?.layoutSubtreeIfNeeded()
+            if visibleDomainIDs(in: window) == expected { return }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        throw Failure("Visible domains did not match \(expected.sorted()): \(visibleDomainIDs(in: window).sorted())")
+    }
+
+    /// Use the shipping More and domain buttons via observed physical CGEvents.
+    /// A missing control or an inert click fails; there is no selection fallback.
+    static func selectDomain(_ moduleID: String, in window: NSWindow) async throws {
+        let identifier = "nearpane-domain-" + moduleID
+        let alreadySelected = visibleDomainIDs(in: window) == [moduleID]
+        if !alreadySelected {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while nativeControlFrame(identifier, in: window) == nil &&
+                  nativeControlFrame("nearpane-domain-more", in: window) == nil && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(40))
+            }
+            if nativeControlFrame(identifier, in: window) == nil {
+                try await ExperienceV24Acceptance.click("nearpane-domain-more", in: window)
+            }
+            try await ExperienceV24Acceptance.click(identifier, in: window)
+        } else if nativeControlFrame("nearpane-domain-overflow-close", in: window) != nil {
+            try await ExperienceV24Acceptance.click("nearpane-domain-overflow-close", in: window)
+        }
+        try await waitForDomains([moduleID], in: window)
+        guard nativeControlFrame("nearpane-domain-overflow-close", in: window) == nil else {
+            throw Failure("The selected domain is still covered by the function overlay: " + moduleID)
+        }
+    }
+
+    private static func nativeTextEditor(_ identifier: String, in window: NSWindow) -> NSTextView? {
+        var pending = window.contentView.map { [$0] } ?? []
+        while let view = pending.popLast() {
+            if let editor = view as? NSTextView, editor.accessibilityIdentifier() == identifier,
+               editor.isEditable, !editor.isHiddenOrHasHiddenAncestor,
+               editor.visibleRect.width > 1, editor.visibleRect.height > 1 { return editor }
+            pending.append(contentsOf: view.subviews)
+        }
+        return nil
     }
 
     static func movePointer(to screenPoint: NSPoint) async -> Bool {

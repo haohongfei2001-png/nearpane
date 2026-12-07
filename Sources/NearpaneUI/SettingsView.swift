@@ -412,13 +412,6 @@ public struct SettingsView: View {
                             }
                         }
                     }
-                    if manifest.kind == .builtin && !BuiltinCatalog.sidebarTools.contains(id), id != BuiltinCatalog.clock,
-                       let preference = host.registry.preferences.first(where: { $0.id == id }) {
-                        Toggle("显示在侧栏", isOn: Binding(get: {
-                            host.registry.preferences.first(where: { $0.id == id })?.pinned == true
-                        }, set: { value in Task { await host.handle(.setPinned(id, value)) } }))
-                        .toggleStyle(.switch).controlSize(.small).disabled(!preference.enabled)
-                    }
                     if id == BuiltinCatalog.clock { ClockDetails(host: host) }
                     if let library = manifest.capabilities.library {
                         Button { openLibrary(library) } label: { Label("在仓库中查看内容", systemImage: "tray.full") }

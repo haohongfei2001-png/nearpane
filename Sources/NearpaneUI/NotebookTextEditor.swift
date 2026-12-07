@@ -98,6 +98,17 @@ struct NotebookTextEditor: NSViewRepresentable {
         coordinator.applyTypographyIfNeeded(to: editor)
     }
 
+    /// A domain button must finish the sidebar's live composition before its
+    /// editor leaves the view tree, without touching the management editor.
+    @MainActor static func finishSidebarEditing() {
+        guard let window = NSApp?.keyWindow,
+              let editor = window.firstResponder as? NSTextView,
+              let id = editor.accessibilityIdentifier(),
+              id == "quick-notes-editor" || id.hasPrefix("task-board") else { return }
+        finishMarkedText()
+        window.makeFirstResponder(nil)
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -195,6 +206,8 @@ struct NotebookTextEditor: NSViewRepresentable {
             editor.unmarkText()
             coordinator.parent.text = composed
         }
+        coordinator.parent.position?.selection = editor.selectedRange()
+        if editor.window?.firstResponder === editor { editor.window?.makeFirstResponder(nil) }
         editor.delegate = nil
         (editor as? TextView)?.contextMenuOwner = nil
     }

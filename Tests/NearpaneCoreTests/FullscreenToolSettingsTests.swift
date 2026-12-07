@@ -67,7 +67,7 @@ struct FullscreenToolSettingsTests {
         let rail = try #require(persisted.fullscreenToolFrame(on: moved, expanded: false, count: 1))
         #expect(expanded.x == rail.x && expanded.y == rail.y)
         #expect(expanded.x == moved.visibleFrame.x + FullscreenRailMetrics.edgeInset)
-        #expect(rail.width == 44 && rail.height == 44)
+        #expect(rail.width == 44 && rail.height == 82)
         #expect(persisted.toolAnchor == old)
         #expect(persisted.fullscreenTools.allows(.capture)) // No second set of module toggles.
         #expect(!persisted.fullscreenTools.voice)
@@ -121,7 +121,7 @@ struct FullscreenToolSettingsTests {
             #expect(workspace.content.windowArea.width * workspace.content.windowArea.height == 0)
             #expect(screen.visibleFrame.geometry.intersection(expanded.geometry) == expanded.geometry)
             if edge.isHorizontal {
-                #expect(rail.width == 82 && rail.height == 44)
+                #expect(rail.width == 44 && rail.height == 82)
                 // Three complete single-column cells fit this 224pt bar. The
                 // remaining sequence stays reachable through native scrolling.
                 #expect(workspace.content.screenshots.width == 126 && workspace.content.screenshots.height == 213)
@@ -157,6 +157,73 @@ struct FullscreenToolSettingsTests {
         #expect(avoiding.y < plain.y)
         #expect(settings.fullscreenToolFrame(on: screen, expanded: false, count: 2,
                                             confirmedControls: [screen.visibleFrame]) == nil)
+    }
+
+    @Test func foldedRestoreRailKeepsTheApprovedFortyFourByEightyTwoPointExtent() {
+        #expect(FullscreenRailMetrics.naturalLength(count: 1) == 82)
+        #expect(FullscreenRailMetrics.naturalLength(count: 2) == 82)
+    }
+
+    @Test func dualSurfaceFullscreenUsesOneSelectedDomainBelowTheButtonBoard() throws {
+        let rect = SurfaceRect(x: 0, y: 0, width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "dual-surface-fullscreen", frame: rect, visibleFrame: rect)
+        var settings = DisplaySettings()
+        settings.edge = .right
+        let enabled = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+                       BuiltinCatalog.lyrics, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        let buttonsOnly = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
+            enabledModuleIDs: enabled, activeModuleID: nil, favoriteButtonCount: 4,
+            usesDualSurface: true))
+        #expect(buttonsOnly.content.voice.height == 0)
+        #expect(buttonsOnly.content.screenshots.height == 0)
+        #expect(buttonsOnly.content.contentHeight == 128)
+
+        let screenshot = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
+            enabledModuleIDs: enabled, activeModuleID: BuiltinCatalog.screenshots,
+            favoriteButtonCount: 4, usesDualSurface: true))
+        #expect(screenshot.content.screenshots.height > 0)
+        #expect(screenshot.content.voice.height == 0)
+        #expect(screenshot.content.screenshots.y >= 136)
+    }
+
+    @Test func dualSurfaceFullscreenRejectsSpacesOnlyAndRetainsIdleMusicAccess() throws {
+        #expect(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
+            enabledModuleIDs: [], usesDualSurface: true) == nil)
+        #expect(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
+            enabledModuleIDs: [BuiltinCatalog.desktop], activeModuleID: BuiltinCatalog.desktop,
+            favoriteButtonCount: 1, usesDualSurface: true) == nil)
+        let music = try #require(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
+            enabledModuleIDs: [BuiltinCatalog.desktop, BuiltinCatalog.lyrics],
+            favoriteButtonCount: 1, usesDualSurface: true))
+        #expect(music.visibleModuleIDs == [BuiltinCatalog.lyrics])
+        #expect(music.content.buttonBoard?.height == 68)
+        #expect(music.content.frame(for: BuiltinCatalog.lyrics) == nil)
+        #expect(music.content.frame(for: BuiltinCatalog.desktop) == nil)
+    }
+
+    @Test func fullscreenAndOrdinaryUseExactlyTheSameContentComposition() throws {
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks,
+                   BuiltinCatalog.clock, BuiltinCatalog.files]
+        for edge in SurfaceEdge.allCases {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            let fullscreen = try #require(FullscreenWorkspaceLayout(on: screen(0, 0), settings: settings,
+                enabledModuleIDs: ids, trayRows: 2, activeModuleID: BuiltinCatalog.screenshots,
+                favoriteButtonCount: 4, trayImageCount: 4,
+                buttonBoardExpanded: true, captureSessionActive: true, usesDualSurface: true))
+            let shared = DualSurfaceLayout(width: fullscreen.referenceWidth, height: fullscreen.referenceHeight,
+                settings: settings, content: .toolsOnly, enabledModuleIDs: ids,
+                favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.screenshots,
+                overflowExpanded: true, captureSessionActive: true, trayRows: 2, trayImageCount: 4,
+                edge: edge, spaceCount: 0)
+            #expect(fullscreen.content == shared.content)
+            #expect(fullscreen.width == shared.width)
+            #expect(fullscreen.height == shared.height + FullscreenWorkspaceLayout.headerHeight)
+            let buttons = try #require(FullscreenWorkspaceLayout(on: screen(0, 0), settings: settings,
+                enabledModuleIDs: ids, favoriteButtonCount: 4, usesDualSurface: true))
+            #expect(buttons.referenceWidth == fullscreen.referenceWidth)
+            #expect(buttons.referenceHeight == fullscreen.referenceHeight)
+        }
     }
 
     @Test func smallScreensRetainControlSizeAndScrollTheRemainingContent() throws {

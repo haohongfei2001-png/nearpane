@@ -483,7 +483,7 @@ import NearpaneCore
             demand[id]?.hasCurrentDesktopWindows = true
         }
         let lyricsActive = (domains?.lyricsHeight ?? 0) > 0 && prefs.contains { $0.id == BuiltinCatalog.lyrics && $0.enabled }
-        let auxiliaryTools = prefs.contains { $0.enabled && [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks, BuiltinCatalog.clock].contains($0.id) }
+        let auxiliaryTools = prefs.contains { $0.enabled && [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.lyrics].contains($0.id) }
             || !host.registry.pinnedModules.isEmpty
         let ordinary = coordinator.resolve(
             screens: screens, preferred: host.configuration.preferredDisplayID,
@@ -501,7 +501,7 @@ import NearpaneCore
             return fullscreen.sample(screen: screen, override: witness, now: now, uptime: sampleUptime,
                                      suspended: suspended, systemOverview: emptyDesktopSystemOverview(at: sampleUptime)) ? screen.id : nil
         })
-        let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) && ($0.id != BuiltinCatalog.lyrics || lyricsActive) } || !host.registry.pinnedModules.isEmpty
+        let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in
             let content: PanelContent
             if paired.contains(plan.id) {

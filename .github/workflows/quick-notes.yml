@@ -21,10 +21,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   host:
-    # Active Stable experience branches have their own native workflow. In 0.0.7
-    # it includes notebook editing/recovery, avoiding a second full build here.
+    # Active Stable experience branches have their own native workflow, including
+    # notebook editing/recovery and dual-surface switching in the current branch.
     # Manual dispatch still runs this complete suite, including Spaces previews.
-    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' && github.head_ref != 'feature/stable-007-core-experience' }}
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' && github.head_ref != 'feature/stable-007-core-experience' && github.head_ref != 'feature/stable-008-dual-surface' }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:

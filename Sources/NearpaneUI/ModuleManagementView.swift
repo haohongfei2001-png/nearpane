@@ -36,7 +36,7 @@ struct ModuleManagementView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 7) {
-                    sectionHeader("已启用", count: enabled.count, detail: enabled.count > 1 ? "拖动调整侧栏顺序" : nil)
+                    sectionHeader("已启用", count: enabled.count, detail: enabled.count > 1 ? "拖动调整按钮顺序" : nil, resetOrder: enabled.count > 1)
                     if enabled.isEmpty {
                         MainWindowEmptyState(symbol: "rectangle.righthalf.inset.filled", title: "选择你的第一个工具",
                                              message: host.isPublicRelease ? "从下方启用需要的模块，侧栏会随内容自然展开。" : "从下方启用语音、截图或歌词，侧栏会随内容自然展开。")
@@ -77,11 +77,17 @@ struct ModuleManagementView: View {
         .accessibilityIdentifier("module-management")
     }
 
-    private func sectionHeader(_ title: String, count: Int, detail: String?) -> some View {
+    private func sectionHeader(_ title: String, count: Int, detail: String?, resetOrder: Bool = false) -> some View {
         HStack(spacing: 7) {
             Text(title).font(.system(size: 12, weight: .semibold))
             Text("\(count)").font(.system(size: 11, weight: .medium)).foregroundStyle(.tertiary)
             Spacer()
+            if resetOrder {
+                Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
+                    .font(.system(size: 11)).buttonStyle(.plain)
+                    .foregroundStyle(host.configuration.accent.color)
+                    .accessibilityIdentifier("module-reset-order")
+            }
             if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(.secondary) }
         }.padding(.bottom, 2)
     }
@@ -115,6 +121,24 @@ private struct ModuleManagementRow: View {
             if enabled && host.registry.states[manifest.id] == .degraded {
                 Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
                     .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
+            }
+            if enabled {
+                let favorites = DualSurfacePolicy.favorites(host.registry.preferences)
+                let isFavorite = favorites.contains { $0.id == manifest.id }
+                let favoriteCount = favorites.count
+                Button {
+                    Task { _ = await host.setFavorite(manifest.id, !isFavorite) }
+                } label: {
+                    Image(systemName: isFavorite ? "pin.fill" : "pin")
+                        .font(.system(size: 13, weight: .medium))
+                        .frame(width: 26, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(isFavorite ? "从常用按钮移除" :
+                    (favoriteCount >= DualSurfacePolicy.favoriteLimit ? "加入常用按钮并替换最后一个常用入口" : "加入常用按钮"))
+                .accessibilityLabel(isFavorite ? "从常用按钮移除" : "加入常用按钮")
+                .accessibilityIdentifier("module-favorite-" + manifest.id)
             }
             if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
                 OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id)
@@ -154,9 +178,8 @@ private struct ModuleManagementRow: View {
                         Text(ModulePresentation.title(manifest)).font(.system(size: 14, weight: .semibold))
                         if let state = ModulePresentation.status(host.registry.states[manifest.id] ?? .available) {
                             Text(state).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-                        } else if enabled && manifest.kind == .builtin && !BuiltinCatalog.sidebarTools.contains(manifest.id) &&
-                                    host.registry.preferences.first(where: { $0.id == manifest.id })?.pinned == false {
-                            Text("未显示").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                        } else if enabled && !DualSurfacePolicy.favorites(host.registry.preferences).contains(where: { $0.id == manifest.id }) {
+                            Text("更多").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                         }
                     }
                     Text(manifest.summary).font(.system(size: 12)).foregroundStyle(.secondary)

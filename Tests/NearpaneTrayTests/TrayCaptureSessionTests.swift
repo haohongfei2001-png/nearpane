@@ -87,6 +87,7 @@ private actor NoCaptureAttachment: AttachmentAdapter {
     init(defaultMode: ScreenshotMode = .region,
          permission: (any InteractiveScreenshotPermissionChecking)? = nil,
          hostPermission: @escaping @MainActor () -> Bool = { true },
+         beforeOpen: @escaping @MainActor () async -> Void = {},
          windows: @escaping @MainActor () -> [InteractiveScreenshotWindow] = { [] }) throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-capture-" + UUID().uuidString)
@@ -100,7 +101,8 @@ private actor NoCaptureAttachment: AttachmentAdapter {
             permission: permission ?? CaptureFixturePermission(), capturer: output, displays: { [display] }, windows: windows, presentsPanels: false)
         self.controller = controller
         module = TrayModule { changed, report in
-            TrayOwner(store: store, root: root, adapter: NoCaptureAttachment(), policy: .init(), captureEntry: true,
+            await beforeOpen()
+            return TrayOwner(store: store, root: root, adapter: NoCaptureAttachment(), policy: .init(), captureEntry: true,
                 defaultMode: defaultMode, makeInteractiveCapture: { _ in controller },
                 screenCaptureAccess: hostPermission,
                 pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
@@ -387,6 +389,58 @@ struct TrayCaptureSessionTests {
         #expect(f.output.requests.isEmpty && !f.controller.isActive && !f.module.expanded)
         f.module.toggleMenu(); f.module.capture(.window)
         #expect(f.module.defaultCapture == .region && f.controller.currentMode == .window)
+        f.module.collapseMenu()
+        await f.close()
+    }
+
+    @Test func selectingScreenshotDomainWaitsForTheExistingConnectionWithoutStartingCapture() async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let entered = AsyncStream<Void>.makeStream()
+        let f = try CaptureFixture(beforeOpen: {
+            entered.continuation.yield()
+            var release = gate.stream.makeAsyncIterator()
+            _ = await release.next()
+        })
+        try f.module.start()
+        let connecting = Task { await f.module.connect() }
+        var signal = entered.stream.makeAsyncIterator()
+        _ = await signal.next()
+        var prepared = false
+        let preparationStarted = AsyncStream<Void>.makeStream()
+        let preparing = Task {
+            preparationStarted.continuation.yield()
+            await f.module.prepareCaptureDomain(); prepared = true
+        }
+        var preparationSignal = preparationStarted.stream.makeAsyncIterator()
+        _ = await preparationSignal.next()
+        #expect(f.module.connecting && !f.module.connected && !prepared)
+        gate.continuation.yield()
+        await preparing.value; await connecting.value
+        #expect(prepared && f.module.connected && f.module.captureEntry)
+        #expect(!f.controller.isActive && f.module.captureSelection == nil)
+        await f.close()
+    }
+
+    @Test func dualSurfacePreparesCaptureControlsWithoutOpeningLegacyMenuOrStartingCapture() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        #expect(f.module.connected && f.module.captureEntry)
+        await f.module.prepareCaptureDomain()
+        #expect(!f.module.expanded)
+        #expect(f.module.captureSelection == nil)
+        #expect(!f.controller.isActive)
+        // Choosing a mode is the operation that starts the actual capture session.
+        f.module.capture(.window)
+        try await until { f.controller.isActive }
+        #expect(f.module.captureSelection == .window)
+        f.module.collapseMenu()
+        #expect(!f.controller.isActive)
+        #expect(!f.module.expanded)
+        // The selected domain itself remains the capture surface; after a
+        // cancelled session its mode controls remain immediately usable.
+        f.module.capture(.region)
+        try await until { f.controller.isActive && f.module.captureSelection == .region }
         f.module.collapseMenu()
         await f.close()
     }

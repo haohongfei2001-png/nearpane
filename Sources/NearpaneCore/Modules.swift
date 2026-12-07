@@ -126,7 +126,9 @@ public final class ModuleRegistry {
         let catalog = manifests.map { manifest in
             let enabled = defaultEnabled.map { defaults in saved.isEmpty && defaults.contains(manifest.id) }
                 ?? (manifest.kind == .core || (saved.isEmpty && manifest.id == BuiltinCatalog.memo))
-            return ModulePreference(id: manifest.id, enabled: enabled)
+            // An added catalog entry must not replace an existing shortcut on
+            // upgrade. A new profile chooses its first four enabled defaults.
+            return ModulePreference(id: manifest.id, enabled: enabled, pinned: saved.isEmpty)
         }
         let known = Set(catalog.map(\.id))
         var seen: Set<String> = []
@@ -134,7 +136,7 @@ public final class ModuleRegistry {
         let merged = restored + catalog.filter { !seen.contains($0.id) }
         // Registration kind is an adapter detail, never a product ordering boundary.
         // Upgrades retain the user's entire saved order and append only new modules.
-        preferences = merged
+        preferences = DualSurfacePolicy.normalizedFavorites(merged)
         for pref in preferences { states[pref.id] = pref.enabled ? .available : .disabled }
     }
 
@@ -163,9 +165,28 @@ public final class ModuleRegistry {
     }
 
     public func setPinned(_ id: String, _ pinned: Bool) throws {
+        try setFavorite(id, pinned)
+    }
+
+    /// Favorites change as one in-memory edit and are persisted by the host once.
+    /// Choosing a fifth favorite replaces the last shortcut, without changing
+    /// module order, enablement, runtime instances or saved module content.
+    public func setFavorite(_ id: String, _ favorite: Bool) throws {
         guard let index = preferences.firstIndex(where: { $0.id == id }) else { throw RegistryError.unknownModule }
-        preferences[index].pinned = pinned
-        if !pinned && expandedID == id { collapse() }
+        var next = DualSurfacePolicy.normalizedFavorites(preferences)
+        if favorite, !next[index].pinned,
+           next.filter(\.pinned).count >= DualSurfacePolicy.favoriteLimit {
+            let replacement = next.lastIndex(where: { $0.pinned && !$0.enabled })
+                ?? next.lastIndex(where: \.pinned)
+            if let replacement { next[replacement].pinned = false }
+        }
+        next[index].pinned = favorite
+        preferences = next
+    }
+
+    public func restoreDefaultOrder() {
+        let rank = Dictionary(uniqueKeysWithValues: manifests.enumerated().map { ($0.element.id, $0.offset) })
+        preferences.sort { (rank[$0.id] ?? Int.max) < (rank[$1.id] ?? Int.max) }
     }
 
     public func move(_ id: String, by offset: Int) throws {
@@ -189,7 +210,7 @@ public final class ModuleRegistry {
 
     public func expand(_ id: String) throws {
         guard manifests.contains(where: { $0.id == id && $0.kind == .builtin }),
-              preferences.contains(where: { $0.id == id && $0.enabled && $0.pinned }),
+              preferences.contains(where: { $0.id == id && $0.enabled }),
               states[id] == .resident || states[id] == .expanded else { throw RegistryError.notRunning }
         collapse()
         expandedID = id

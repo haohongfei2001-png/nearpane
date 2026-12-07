@@ -72,6 +72,7 @@ private struct ToolPresentation: Equatable {
     public init(host: HostSession, domains: EmbeddedModules?) {
         self.host = host
         self.domains = domains
+        if let domains { display.domainSelection = domains.domainSelection }
     }
 
     public func show(on screen: ScreenGeometry, expanded: FullscreenToolKind?, presentationID: UUID? = nil,
@@ -82,9 +83,15 @@ private struct ToolPresentation: Equatable {
         guard let cutouts = displayObstructions(on: screen) else { hide(); return }
         let obstructions = confirmedControls + cutouts
         let settings = settings(on: screen.id)
+        if let moduleID = expanded?.moduleID,
+           state?.expanded != expanded || state?.presentationID != presentationID {
+            let favorites = Set(DualSurfacePolicy.favorites(host.registry.preferences, content: .toolsOnly, fullscreen: true).map(\.id))
+            display.domainSelection.selectManually(moduleID, favoriteIDs: favorites)
+        }
         guard host.isRunning, !host.configuration.surfaceHidden, let domains, permitInteraction(),
-              let workspace = workspace(on: screen, settings: settings, domains: domains) else { hide(); return }
-        let tools = workspace.visibleModuleIDs.compactMap(FullscreenToolKind.init(moduleID:))
+              let workspace = workspace(on: screen, settings: settings, domains: domains,
+                                        activeModuleID: display.domainSelection.activeModuleID) else { hide(); return }
+        let tools: [FullscreenToolKind] = [.restore]
         guard let frame = settings.fullscreenToolFrame(on: screen, expanded: expanded != nil, count: tools.count,
                   confirmedControls: obstructions, workspace: workspace) else { hide(); return }
         let next = ToolPresentation(display: screen.id, presentationID: presentationID, expanded: expanded,
@@ -99,15 +106,15 @@ private struct ToolPresentation: Equatable {
         display.id = screen.id; display.primaryID = screen.id
         display.presentationEdge = next.edge
         display.isFullscreenPresentation = true
-        display.referenceHeight = workspace.viewportHeight
-        display.referenceWidth = workspace.width
+        display.referenceHeight = workspace.referenceHeight
+        display.referenceWidth = workspace.referenceWidth
         display.content = .toolsOnly; display.secondary = false; display.sizeForm = .full
         display.spaceCount = 0; display.spaceCountResolved = true
         if state != next || geometryChanged {
             state = next
             generation = UUID()
             let binding = generation
-            display.revealModuleID = expanded?.moduleID
+            display.revealModuleID = nil
             let view = FullscreenToolPanelView(host: host, domains: domains, state: next, display: display,
                 permit: { [weak self] in self?.isCurrent(binding) == true },
                 open: { [weak self] tool in
@@ -212,11 +219,12 @@ private struct ToolPresentation: Equatable {
             guard binding == generation, let screen, let state, let domains,
                   state.expanded != nil, permitted?() == true else { return }
             let settings = settings(on: screen.id)
-            guard let workspace = workspace(on: screen, settings: settings, domains: domains),
+            guard let workspace = workspace(on: screen, settings: settings, domains: domains,
+                                              activeModuleID: display.domainSelection.activeModuleID),
                   let frame = settings.fullscreenToolFrame(on: screen, expanded: true, count: state.tools.count,
                       confirmedControls: controls, workspace: workspace) else { return }
-            display.referenceHeight = workspace.viewportHeight
-            display.referenceWidth = workspace.width
+            display.referenceHeight = workspace.referenceHeight
+            display.referenceWidth = workspace.referenceWidth
             place(frame)
         }
     }
@@ -259,10 +267,11 @@ private struct ToolPresentation: Equatable {
         return rectangles.filter { !$0.isEmpty }.map(SurfaceRect.init)
     }
 
-    private func workspace(on screen: ScreenGeometry, settings: DisplaySettings, domains: EmbeddedModules) -> FullscreenWorkspaceLayout? {
-        let enabled = host.registry.preferences.filter { preference in
-            preference.enabled && host.registry.manifests.contains { $0.id == preference.id }
-        }.map(\.id)
+    private func workspace(on screen: ScreenGeometry, settings: DisplaySettings, domains: EmbeddedModules,
+                           activeModuleID: String?) -> FullscreenWorkspaceLayout? {
+        let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: .toolsOnly, fullscreen: true)
+            .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
+        let enabled = preferences.map(\.id)
         let showsNotebook = enabled.contains(BuiltinCatalog.memo)
         let noteWidth = settings.edge?.isHorizontal == true ? 240
             : WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)
@@ -273,7 +282,12 @@ private struct ToolPresentation: Equatable {
             trayFeedbackHeight: domains.trayFeedbackHeight, fileRows: domains.fileRows, fileFeedbackHeight: domains.fileFeedbackHeight, lyricsHeight: domains.lyricsHeight,
             notesHeight: showsNotebook ? domains.notebook.sidebarHeight(width: noteWidth) : 44,
             notesMinimumHeight: showsNotebook ? domains.notebook.sidebarMinimumHeight : 80,
-            voiceMinimumHeight: domains.voiceMinimumHeight)
+            voiceMinimumHeight: domains.voiceMinimumHeight,
+            activeModuleID: activeModuleID,
+            favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
+            trayImageCount: activeModuleID == BuiltinCatalog.screenshots ? domains.trayImageCount : 0,
+            buttonBoardExpanded: display.domainSelection.overflowExpanded,
+            captureSessionActive: captureIsActive, usesDualSurface: true)
     }
 
     private func isCurrent(_ binding: UUID) -> Bool {
@@ -281,7 +295,8 @@ private struct ToolPresentation: Equatable {
               host.isRunning, !host.configuration.surfaceHidden,
               let state, let screen, let domains, permitted?() == true else { return false }
         let prefs = host.configuration.displays[state.display]?.fullscreenTools ?? .init()
-        return prefs.enabled && workspace(on: screen, settings: settings(on: state.display), domains: domains) != nil
+        return prefs.enabled && workspace(on: screen, settings: settings(on: state.display), domains: domains,
+                                          activeModuleID: display.domainSelection.activeModuleID) != nil
     }
 
     public func hide() {

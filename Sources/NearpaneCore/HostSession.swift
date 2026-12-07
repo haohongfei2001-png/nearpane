@@ -126,6 +126,8 @@ public final class HostSession {
         let storedModules = configuration.modules
         configuration.modules = QuickNotesModuleMigration.merge(storedModules)
         registry.restore(configuration.modules)
+        let normalized = Dictionary(uniqueKeysWithValues: registry.preferences.map { ($0.id, $0) })
+        configuration.modules = configuration.modules.map { normalized[$0.id] ?? $0 }
         // Record a new profile once. Restarting after the user deletes a preinstalled
         // module must not replay its initial enabled preset.
         if isPublicRelease && storedModules.isEmpty { configuration.modules = registry.preferences }
@@ -187,6 +189,24 @@ public final class HostSession {
         }
         lastAction = result
         return result
+    }
+
+    @discardableResult public func setFavorite(_ id: String, _ favorite: Bool) async -> Bool {
+        guard isRunning, !configurationProtected else { return false }
+        do {
+            try registry.setFavorite(id, favorite)
+            let saved = await persistModulePreferences()
+            if saved, isRunning { presentationChanged?() }
+            return saved
+        } catch { return false }
+    }
+
+    @discardableResult public func restoreDefaultModuleOrder() async -> Bool {
+        guard isRunning, !configurationProtected else { return false }
+        registry.restoreDefaultOrder()
+        let saved = await persistModulePreferences()
+        if saved, isRunning { presentationChanged?() }
+        return saved
     }
 
     @discardableResult public func moveModule(_ id: String, before target: String?) async -> Bool {
