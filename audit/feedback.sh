@@ -23,14 +23,85 @@ static BOOL getHost(void) {
     waitMS(250);}return NO;
 }
 static BOOL hasControl(NSString *ident){inventory();return elements[ident]!=nil;}
-static void choose(NSString *ident) {
- if(!hasControl(ident))return;
- AXUIElementRef y=(__bridge AXUIElementRef)elements[ident];AXUIElementPerformAction(y,CFSTR("AXScrollToVisible"));waitMS(80);press(ident);
+static CGRect feedbackRect(id box){
+ if(!box)return CGRectNull;AXUIElementRef e=(__bridge AXUIElementRef)box;
+ id p=attr(e,@"AXPosition"),s=attr(e,@"AXSize");CGPoint pt;CGSize size;
+ if(!p||!s||CFGetTypeID((__bridge CFTypeRef)p)!=AXValueGetTypeID()||CFGetTypeID((__bridge CFTypeRef)s)!=AXValueGetTypeID())return CGRectNull;
+ if(!AXValueGetValue((__bridge AXValueRef)p,kAXValueCGPointType,&pt)||!AXValueGetValue((__bridge AXValueRef)s,kAXValueCGSizeType,&size)||size.width<=0||size.height<=0)return CGRectNull;
+ return (CGRect){pt,size};
+}
+static id ancestorRole(id box,NSString *role){
+ for(int i=0;box&&i<22;i++){AXUIElementRef e=(__bridge AXUIElementRef)box;if([scalar(attr(e,@"AXRole"))isEqual:role])return box;box=attr(e,@"AXParent");}return nil;
+}
+static void choose(NSString *ident){
+ if(!hasControl(ident))return;AXUIElementRef y=(__bridge AXUIElementRef)elements[ident];
+ AXUIElementPerformAction(y,CFSTR("AXScrollToVisible"));waitMS(160);
+ if(!physicalMenuAction(y,scalar(attr(y,@"AXDescription")),ident))press(ident);else waitMS(260);
+}
+static id textArea(id box,int depth);
+static id feedbackEditor(void){
+ inventory();id marked=elements[@"np.feedback.text"];id exact=textArea(marked,0);if(exact)return exact;
+ id preview=elements[@"np.feedback.preview"];if(!preview)return nil;
+ id window=ancestorRole(preview,@"AXWindow");if(!window)return nil;NSMutableArray *editors=[NSMutableArray new];
+ for(id box in quitChildren(window,23)){AXUIElementRef e=(__bridge AXUIElementRef)box;
+    if(![scalar(attr(e,@"AXRole"))isEqual:@"AXTextArea"])continue;
+    if([scalar(attr(e,@"AXDescription"))isEqual:@"反馈内容"]||[scalar(attr(e,@"AXTitle"))isEqual:@"反馈内容"])return box;
+    [editors addObject:box];
+ }
+ // A single editor in the same application-settings window as the feedback preview button.
+ return editors.count==1?editors.firstObject:nil;
+}
+static BOOL isEditorOpen(void){for(int i=0;i<4;i++){if(feedbackEditor())return YES;waitMS(120);}return NO;}
+static void scrollToHeader(id label){
+ AXUIElementRef e=(__bridge AXUIElementRef)label;AXError rc=AXUIElementPerformAction(e,CFSTR("AXScrollToVisible"));waitMS(160);
+ id scroll=ancestorRole(label,@"AXScrollArea");if(!scroll)return;
+ for(int i=0;i<8;i++){
+    CGRect header=feedbackRect(label),clip=feedbackRect(scroll);if(CGRectIsEmpty(header)||CGRectIsEmpty(clip))return;
+    if(CGRectGetMidY(header)>=CGRectGetMinY(clip)+8&&CGRectGetMidY(header)<=CGRectGetMaxY(clip)-8)return;
+    BOOL down=CGRectGetMidY(header)>CGRectGetMaxY(clip)-8;
+    AXError page=AXUIElementPerformAction((__bridge AXUIElementRef)scroll,down?CFSTR("AXScrollDownByPage"):CFSTR("AXScrollUpByPage"));
+    if(page!=kAXErrorSuccess){id bar=attr((__bridge AXUIElementRef)scroll,@"AXVerticalScrollBar");if(!bar)return;
+       AXUIElementRef b=(__bridge AXUIElementRef)bar;double val=[attr(b,@"AXValue")doubleValue],v=fmin(1.0,fmax(0.0,val+(down?0.25:-0.25)));
+       page=AXUIElementSetAttributeValue(b,kAXValueAttribute,(__bridge CFTypeRef)@(v));}
+    logEvent(@"headerScroll",@{@"scrollToVisible":@(rc),@"page":@(page),@"down":@(down)});waitMS(210);if(page!=kAXErrorSuccess)return;
+ }
+}
+static BOOL tryHeaderPoint(id label,CGPoint p,NSString *strategy){
+ id window=ancestorRole(label,@"AXWindow"),scroll=ancestorRole(label,@"AXScrollArea");CGRect header=feedbackRect(label);
+ if(!window||CGRectIsEmpty(header)||!CGRectContainsPoint(feedbackRect(window),p)||(scroll&&!CGRectContainsPoint(feedbackRect(scroll),p))||!CGPreflightPostEventAccess())return NO;
+ AXUIElementRef sys=AXUIElementCreateSystemWide(),raw=NULL;AXUIElementCopyElementAtPosition(sys,p.x,p.y,&raw);CFRelease(sys);if(!raw)return NO;
+ id hit=CFBridgingRelease(raw);AXUIElementRef e=(__bridge AXUIElementRef)hit;pid_t pid=0;AXUIElementGetPid(e,&pid);
+ id hitWindow=ancestorRole(hit,@"AXWindow");NSString *role=scalar(attr(e,@"AXRole")),*ident=scalar(attr(e,@"AXIdentifier")),*labelText=scalar(attr(e,@"AXTitle"));
+ id tri=ancestorRole(hit,@"AXDisclosureTriangle");CGRect t=feedbackRect(tri);
+ BOOL matches=pid==app.processIdentifier&&hitWindow&&CFEqual((__bridge CFTypeRef)hitWindow,(__bridge CFTypeRef)window)&&
+   (CFEqual((__bridge CFTypeRef)hit,(__bridge CFTypeRef)label)||[ident isEqual:@"np.feedback.open"]||(tri&&!CGRectIsEmpty(t)&&fabs(CGRectGetMidY(t)-CGRectGetMidY(header))<=MAX(9,header.size.height))||
+     ([strategy hasPrefix:@"label-leading"]&&[role isEqual:@"AXGroup"]&&!ident.length&&!labelText.length));
+ logEvent(@"feedbackHeaderHit",@{@"strategy":strategy,@"point":@[@(p.x),@(p.y)],@"hitPID":@(pid),@"role":role,@"id":ident,@"title":labelText,@"approvedHeaderHit":@(matches)});
+ if(!matches)return NO;
+ CGEventType kinds[]={kCGEventMouseMoved,kCGEventLeftMouseDown,kCGEventLeftMouseUp};for(int i=0;i<3;i++){
+ CGEventRef ev=CGEventCreateMouseEvent(NULL,kinds[i],p,kCGMouseButtonLeft);if(i)CGEventSetIntegerValueField(ev,kCGMouseEventClickState,1);CGEventPost(kCGHIDEventTap,ev);CFRelease(ev);waitMS(45);}waitMS(260);return YES;
 }
 static BOOL enterPage(void){
-  choose(@"product-permission-guidance-close");choose(@"main-nav-settings");choose(@"settings-nav-app");
-  if(!hasControl(@"np.feedback.text"))choose(@"np.feedback.open");
-  for(int i=0;i<10;i++){if(hasControl(@"np.feedback.text"))return YES;waitMS(200);}return NO;
+ static unsigned pageAttempt=0;pageAttempt++;
+ for(int i=0;i<3&&hasControl(@"product-permission-guidance-close");i++)choose(@"product-permission-guidance-close");
+ if(hasControl(@"product-permission-guidance-close")||hasControl(@"product-permission-guidance-list"))return NO;
+ choose(@"main-nav-settings");choose(@"settings-nav-app");if(isEditorOpen())return YES;
+ if(hasControl(@"np.feedback.preview")){snap(@"expanded-form-without-identifiable-editor",YES);return NO;}
+ if(!hasControl(@"np.feedback.open"))return NO;id label=elements[@"np.feedback.open"];scrollToHeader(label);
+ NSString *tag=[NSString stringWithFormat:@"page-%u",pageAttempt];snap([tag stringByAppendingString:@"-feedback-disclosure"],YES);
+ CGRect f=feedbackRect(label);if(CGRectIsEmpty(f))return NO;
+ id win=ancestorRole(label,@"AXWindow"),container=ancestorRole(label,@"AXScrollArea");
+ for(id candidate in quitChildren(container ?: win,15)){AXUIElementRef e=(__bridge AXUIElementRef)candidate;
+    if(![scalar(attr(e,@"AXRole"))isEqual:@"AXDisclosureTriangle"])continue;CGRect r=feedbackRect(candidate);
+    if(CGRectIsEmpty(r)||fabs(CGRectGetMidY(r)-CGRectGetMidY(f))>MAX(8,f.size.height*0.7)||CGRectGetMinX(r)>CGRectGetMaxX(f)+14)continue;
+    if(tryHeaderPoint(label,CGPointMake(CGRectGetMidX(r),CGRectGetMidY(r)),@"disclosure-center")&&isEditorOpen())return YES;
+    if(tryHeaderPoint(label,CGPointMake(CGRectGetMinX(r)+MIN(9,r.size.width/2),CGRectGetMidY(r)),@"disclosure-leading")&&isEditorOpen())return YES;
+ }
+ for(NSNumber *off in @[@(-9),@(-14),@(-5),@(9)]){CGPoint p=CGPointMake(CGRectGetMinX(f)+off.doubleValue,CGRectGetMidY(f));
+   if(tryHeaderPoint(label,p,@"label-leading")&&isEditorOpen())return YES;}
+ if(tryHeaderPoint(label,CGPointMake(CGRectGetMidX(f),CGRectGetMidY(f)),@"label-center")&&isEditorOpen())return YES;
+ id tri=ancestorRole(label,@"AXDisclosureTriangle");if(tri){AXError rc=AXUIElementPerformAction((__bridge AXUIElementRef)tri,kAXPressAction);logEvent(@"feedbackDisclosureAX",@{@"status":@(rc)});if(isEditorOpen())return YES;}
+ return NO;
 }
 static id textArea(id box,int depth){
  if(!box||depth>8)return nil;AXUIElementRef e=(__bridge AXUIElementRef)box;
@@ -38,11 +109,12 @@ static id textArea(id box,int depth){
  for(id child in attr(e,@"AXChildren")){id r=textArea(child,depth+1);if(r)return r;}return nil;
 }
 static NSString *draft(void){
- inventory();id e=textArea(elements[@"np.feedback.text"],0) ?: elements[@"np.feedback.text"];return e?scalar(attr((__bridge AXUIElementRef)e,@"AXValue")):@"";
+ id e=feedbackEditor();return e?scalar(attr((__bridge AXUIElementRef)e,@"AXValue")):@"";
 }
 static BOOL typeMarker(NSString *msg){
- inventory();id box=textArea(elements[@"np.feedback.text"],0) ?: elements[@"np.feedback.text"];if(!box||!CGPreflightPostEventAccess())return NO;
- AXUIElementRef e=(__bridge AXUIElementRef)box;AXUIElementSetAttributeValue(e,kAXFocusedAttribute,kCFBooleanTrue);waitMS(180);
+ id box=feedbackEditor();if(!box||!CGPreflightPostEventAccess())return NO;
+ AXUIElementRef e=(__bridge AXUIElementRef)box;AXUIElementPerformAction(e,CFSTR("AXScrollToVisible"));waitMS(120);
+ BOOL clicked=physicalMenuAction(e,@"反馈内容",@"np.feedback.text");if(!clicked)AXUIElementSetAttributeValue(e,kAXFocusedAttribute,kCFBooleanTrue);waitMS(180);
  if(![attr(e,@"AXFocused") boolValue]||NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=app.processIdentifier)return NO;
  UniChar chars[128];[msg getCharacters:chars range:NSMakeRange(0,msg.length)];
  for(int n=0;n<2;n++){CGEventRef ev=CGEventCreateKeyboardEvent(NULL,0,n==0);CGEventKeyboardSetUnicodeString(ev,msg.length,chars);CGEventPostToPid(app.processIdentifier,ev);CFRelease(ev);}
@@ -57,11 +129,12 @@ int main(void){@autoreleasepool{
  out=NSProcessInfo.processInfo.environment[@"OUT"];candidatePath=NSProcessInfo.processInfo.environment[@"APP"];
  NSString *lp=[out stringByAppendingPathComponent:@"feedback-events.jsonl"];[NSFileManager.defaultManager createFileAtPath:lp contents:nil attributes:nil];logFile=[NSFileHandle fileHandleForWritingAtPath:lp];
  run(@"/usr/bin/open",@[candidatePath]);waitMS(800);
- if(!getHost()||!AXIsProcessTrusted()||!enterPage()){logEvent(@"blocked",@{@"reason":@"candidate, AX, or product feedback editor unavailable"});return 77;}
+ if(!getHost()||!AXIsProcessTrusted()){logEvent(@"blocked",@{@"reason":@"candidate or AX unavailable"});return 77;}
+ if(!enterPage()){snap(@"blocked-opening-feedback",YES);logEvent(@"blocked",@{@"reason":@"disclosure or editor remained unavailable after target checks"});return 77;}
  pid_t initial=app.processIdentifier;NSString *token=[NSString stringWithFormat:@"A8-反馈本机草稿-%u",(unsigned)getpid()];
  snap(@"01-feedback-before",YES);
  if(draft().length){logEvent(@"blocked",@{@"reason":@"isolated fixture unexpectedly had existing feedback text"});return 77;}
- if(!typeMarker(token)){logEvent(@"blocked",@{@"reason":@"marker did not reach feedback editor",@"draft":draft()});return 77;}
+ if(!typeMarker(token)){snap(@"blocked-typing-feedback",YES);logEvent(@"blocked",@{@"reason":@"marker did not reach feedback editor",@"draft":draft()});return 77;}
  choose(@"np.feedback.preview");BOOL firstPreview=hasControl(@"np.feedback.send");NSArray *lines=previewLines();snap(@"02-feedback-preview",YES);
  logEvent(@"previewReadback",@{@"marker":token,@"draft":draft(),@"previewShowsConfirm":@(firstPreview),@"visiblePreviewMetadata":lines,@"sendClicked":@NO});
  NSString *extra=@"-再编辑";BOOL edit=typeMarker(extra);BOOL previewAfter=hasControl(@"np.feedback.send");
@@ -72,7 +145,7 @@ int main(void){@autoreleasepool{
  logEvent(@"restart",@{@"initialPID":@(initial),@"terminatedVerifiedByPID":@(ended)});
  if(!ended){logEvent(@"incomplete",@{@"reason":@"normal quit not verified"});return 77;}
  run(@"/usr/bin/open",@[candidatePath]);waitMS(800);BOOL relaunched=getHost()&&app.processIdentifier!=initial;
- BOOL opened=relaunched&&enterPage();NSString *read=opened?draft():@"";if(opened)snap(@"04-after-relaunch",YES);
+ BOOL opened=relaunched&&enterPage();NSString *read=opened?draft():@"";snap(opened?@"04-after-relaunch":@"blocked-reopened-feedback",YES);
  logEvent(@"persistedDraft",@{@"marker":token,@"returnedToForm":@(returned),@"afterNavigation":navDraft,
      @"freshPID":@(relaunched),@"currentPID":@(app.processIdentifier),@"liveForm":@(opened),@"afterReopen":read,
      @"matchesLastVisibleText":@(opened&&read.length>0&&[read isEqual:navDraft]),@"sendClicked":@NO});
