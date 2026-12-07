@@ -89,16 +89,31 @@ public final class TrayModule: HostModule {
         return sequence.displayOrder(chronology: chronology).map(TrayContentSlot.shot)
             + ((!connected || captureEntry) ? [.camera] : [])
     }
+    /// The screenshot domain renders the capture controls in its own header.
+    /// The legacy camera sentinel remains in the sequence model for chronology
+    /// compatibility, but is not a thumbnail cell or a second function button.
+    var latestImageSlots: [TrayContentSlot] { latestSlots.filter { if case .shot = $0 { true } else { false } } }
+    var imageSlots: [TrayContentSlot] { slots.filter { if case .shot = $0 { true } else { false } } }
     var hasCompactLatestRow: Bool { sequence.defaultIDs.isEmpty }
     var hasScrollableOverflow: Bool { slots.count > latestSlots.count }
     var displayedRows: [AssetRecord] { warehouseRows }
     public var hasRecentHistory: Bool { hasScrollableOverflow }
     // Scrolling opens the same sequence once; changes to individual records
     // cannot repeatedly change the outer height while a gesture is in progress.
+    /// The continuous image-and-camera projection remains available to callers
+    /// that present the entry inline. The domain header uses the image viewport.
     public var rowCount: Int {
         if browsingWarehouse { return min(2, max(1, (slots.count + 1) / 2)) }
         return hasCompactLatestRow ? 0 : min(2, (latestSlots.count + 1) / 2)
     }
+    /// Retained history needs a real scroll hit area even after every current
+    /// image expires. Its empty resting viewport unfolds the same chronology on
+    /// the first wheel gesture; no expired item is made current again.
+    public var imageViewportCount: Int {
+        let current = browsingWarehouse ? warehouseRows.count : sequence.defaultIDs.count
+        return min(TraySequence.defaultCapacity, max(current, warehouseRows.isEmpty ? 0 : 1))
+    }
+    public var imageRowCount: Int { (imageViewportCount + 1) / 2 }
     func recordScrollOffset(_ value: CGFloat, browsing: Bool) {
         historyScrollOffset = max(0, value)
         browsingWarehouse = !captureSessionActive && browsing
@@ -1021,6 +1036,19 @@ public final class TrayModule: HostModule {
             acceptanceEvent?("trayButton")
         }
     }
+    /// The 0.0.8 screenshot domain opens its mode controls directly from the
+    /// unified button board. Unlike the legacy camera tile, opening the domain
+    /// must not silently start the default capture mode.
+    public func prepareCaptureDomain() async {
+        guard active else { return }
+        if !connected {
+            if let connectionTask { await connectionTask.value }
+            else { await connect() }
+        }
+        guard active, connected, captureEntry else { return }
+        cancelArrival()
+        dismissBoardAttachmentFeedback()
+    }
     public func setDefaultCapture(_ action: TrayCapture) {
         guard let mode = action.mode else { return }
         do {
@@ -1047,7 +1075,10 @@ public final class TrayModule: HostModule {
         return action.label
     }
     func capture(_ action: TrayCapture) {
-        guard active, !hidden, expanded, captureEntry else { return }
+        // In 0.0.8 the screenshot mode controls are the visible content of the
+        // selected domain, not a nested camera popover. Their availability is
+        // governed by module/session state, never the legacy menu-expanded bit.
+        guard active, !hidden, captureEntry else { return }
         if captureSelection == action { collapseMenu() }
         else { dismissBoardAttachmentFeedback(); owner?.capture(action) }
     }

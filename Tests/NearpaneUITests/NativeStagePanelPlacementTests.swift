@@ -10,11 +10,15 @@ struct NativeStagePanelPlacementTests {
     @Test(arguments: SurfaceEdge.allCases)
     func actualPanelAvoidsThumbnailsWithoutDriftOrPersistingTheOffset(edge: SurfaceEdge) async throws {
         _ = NSApplication.shared
-        let (host, store) = await makeHost(edge: edge)
+        let (host, store) = await makeHost(edge: edge, floating: edge.isHorizontal)
         let controller = EdgeWindowController(host: host)
         defer { controller.close(); host.stop() }
         let screen = fixtureScreen
-        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        // A short horizontal selector is normally centered, clear of either
+        // system thumbnail rail. A real secondary-display floating placement
+        // can overlap that rail without inventing a central system thumbnail.
+        let primary = edge.isHorizontal ? "primary-display" : screen.id
+        controller.place(on: screen, primary: primary, content: .toolsOnly)
         let window = try #require(controller.window)
         let content = try #require(window.contentView)
         let originalRequest = try #require(controller.requestedFrame)
@@ -24,7 +28,7 @@ struct NativeStagePanelPlacementTests {
         try #require(thumbnails.contains { originalRequest.intersects($0) })
 
         controller.nativeStageThumbnailFrames = thumbnails
-        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        controller.place(on: screen, primary: primary, content: .toolsOnly)
         let adjustedRequest = try #require(controller.requestedFrame)
         let adjustedFrame = window.frame
         #expect(adjustedRequest != originalRequest)
@@ -40,10 +44,10 @@ struct NativeStagePanelPlacementTests {
 
         // The same real screen and user settings must remain the placement
         // baseline; applying an offset to the last frame would drift here.
-        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        controller.place(on: screen, primary: primary, content: .toolsOnly)
         #expect(controller.requestedFrame == adjustedRequest && window.frame == adjustedFrame)
         controller.nativeStageThumbnailFrames = []
-        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        controller.place(on: screen, primary: primary, content: .toolsOnly)
         #expect(controller.requestedFrame == originalRequest && window.frame == originalFrame)
         #expect(host.configuration == configuration && store.value == persisted)
     }
@@ -132,7 +136,8 @@ struct NativeStagePanelPlacementTests {
             visibleFrame: SurfaceRect(x: -280, y: 84, width: 1024, height: 912))
     }
 
-    private func makeHost(edge: SurfaceEdge, minimized: Bool = false) async -> (HostSession, MemoryConfigurationStore) {
+    private func makeHost(edge: SurfaceEdge, minimized: Bool = false,
+                          floating: Bool = false) async -> (HostSession, MemoryConfigurationStore) {
         var configuration = HostConfiguration()
         let enabled = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo]
         configuration.modules = BuiltinCatalog.productManifests.map {
@@ -142,6 +147,14 @@ struct NativeStagePanelPlacementTests {
         var settings = DisplaySettings()
         settings.edge = edge
         settings.measures[.panelWidth] = Measure(240)
+        if floating {
+            settings.placement = .floating
+            let availableHeight = Double(visibleFrame.height)
+            let thickness = settings.applyingWorkbenchVisualPolicy()
+                .committedPanelThickness(in: availableHeight, edge: edge)
+            settings.floatingPosition = .init(x: 6,
+                y: edge == .top ? availableHeight - thickness - 6 : 6)
+        }
         configuration.displays[fixtureScreen.id] = settings
         let store = MemoryConfigurationStore(configuration)
         let host = HostSession(store: store, provider: UnavailableDesktopProvider(), includeSampleModules: false)
@@ -151,7 +164,9 @@ struct NativeStagePanelPlacementTests {
 
     private func thumbnailColumn(overlapping frame: CGRect, edge: SurfaceEdge) -> [CGRect] {
         let safe = visibleFrame, width: CGFloat = 240, height: CGFloat = 140
-        let x = edge == .left || edge == .top ? safe.minX + 6 : safe.maxX - 6 - width
+        // System thumbnails stay at a screen edge. Central windows are not
+        // eligible rail obstacles and must not be used to force displacement.
+        let x = edge == .right ? safe.maxX - 6 - width : safe.minX + 6
         let y = min(safe.maxY - height, max(safe.minY, frame.midY - height / 2))
         let secondY = y - height - 24 >= safe.minY ? y - height - 24 : y + height + 24
         return [CGRect(x: x, y: y, width: width, height: height),

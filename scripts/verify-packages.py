@@ -128,7 +128,7 @@ def verify_ordinary_window_actions(writer, imports):
     # The existing focused-window operation raises precisely its bound AX element.
     # Check the shipping binary's call site as well as its source argument. Other
     # ordinary-controller operations must never be able to press buttons or menus.
-    program = subprocess.check_output(["/usr/bin/otool", "-arch", "arm64", "-tvV", str(writer)], text=True)
+    program = subprocess.check_output(["/usr/bin/otool", "-arch", "all", "-tvV", str(writer)], text=True)
     label = None
     sites = []
     for line in program.splitlines():

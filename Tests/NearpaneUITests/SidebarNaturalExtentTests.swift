@@ -5,7 +5,7 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct SidebarNaturalExtentTests {
-    @Test func horizontalNativePanelRefitsWhenObservedSpacesArriveAfterTools() async throws {
+    @Test func horizontalNativePanelRefitsOnlyTheSelectedDomainWhenSpacesChange() async throws {
         _ = NSApplication.shared
         let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.clock, BuiltinCatalog.desktop]
         var configuration = HostConfiguration()
@@ -43,15 +43,16 @@ struct SidebarNaturalExtentTests {
                     rows: [], windowLimitReached: false, beganUptime: uptime, endedUptime: uptime))
             try #require(host.bus.acceptDesktop(snapshot))
         }
-        func expected(_ count: Int) throws -> SurfaceRect {
+        func expected(_ count: Int, selected: String?) throws -> SurfaceRect {
             try #require(PanelSizeLayout(settings: settings, screen: screen, edge: .bottom,
-                content: .full, voice: true, tray: true, floating: false,
-                toolOrder: order, spaceCount: count)).frame
+                content: .full, voice: false, tray: selected == BuiltinCatalog.screenshots, floating: false,
+                toolOrder: order, spaceCount: count, activeModuleID: selected,
+                favoriteButtonCount: 0, enabledButtonCount: order.count, usesDualSurface: true)).frame
         }
         host.bus.resetDesktopSession()
         try publish(count: 0, revision: 1)
-        // The sole explicit placement. Later observations must resize the same
-        // native window through the production view/controller bridge.
+        // The sole explicit placement. Selection and later observations must
+        // refit this native window through the production view/controller bridge.
         controller.place(on: screen, primary: screen.id, content: .full)
         controller.presentIfNeeded()
         let window = try #require(controller.window)
@@ -68,16 +69,33 @@ struct SidebarNaturalExtentTests {
             } while ContinuousClock.now < deadline
             return false
         }
-        let tools = try expected(0), three = try expected(3)
-        try #require(try await waitForFrame(tools))
+        let buttons = try expected(0, selected: nil)
+        try #require(try await waitForFrame(buttons))
         let saved = host.configuration
         try publish(count: 3, revision: 2)
-        #expect(three.width > tools.width + 900)
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(controller.domainSelection.activeModuleID == nil)
+        #expect(try await waitForFrame(buttons))
+        // A controller unit test selects through the same shared state as the
+        // real button. Native button delivery has separate packaged UI coverage.
+        controller.domainSelection.selectManually(BuiltinCatalog.desktop, favoriteIDs: [])
+        controller.domainSelection.collapseOverflow()
+        let three = try expected(3, selected: BuiltinCatalog.desktop)
+        let emptyDesktop = try expected(0, selected: BuiltinCatalog.desktop)
+        #expect(three.width > emptyDesktop.width && emptyDesktop.width > buttons.width)
         #expect(try await waitForFrame(three))
         #expect(abs(content.bounds.width - three.width) <= 1)
         #expect(window.windowNumber == identity)
         try publish(count: 0, revision: 3)
-        #expect(try await waitForFrame(tools))
+        #expect(try await waitForFrame(emptyDesktop))
+        controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [])
+        controller.domainSelection.collapseOverflow()
+        let screenshots = try expected(0, selected: BuiltinCatalog.screenshots)
+        #expect(try await waitForFrame(screenshots))
+        try publish(count: 3, revision: 4)
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
+        #expect(try await waitForFrame(screenshots))
         #expect(window.windowNumber == identity && host.configuration == saved)
     }
 }

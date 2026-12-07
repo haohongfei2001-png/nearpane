@@ -301,8 +301,8 @@ private struct PanelSizePreview: View {
                     .monospacedDigit()
             }.font(.caption)
             if form == .icon && content != .hidden {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
-                    .resizable().scaledToFit()
+                BundledApplicationIconView()
+                    .scaledToFit()
                     .frame(width: PanelSizeMetrics.iconSide, height: PanelSizeMetrics.iconSide)
                     .padding(PanelSizeMetrics.glassInset)
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: PanelSizeMetrics.glassInset))

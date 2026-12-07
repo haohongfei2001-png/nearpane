@@ -17,14 +17,19 @@ public final class FileTrayModule: HostModule {
     @ObservationIgnored private var readRevision: UInt64 = 0
     private(set) var files: [SavedTrayFile] = []
     private(set) var archivedFiles: [SavedTrayFile] = []
+    /// Successful user imports, independent of passive archive reads. A view
+    /// can observe this revision without treating startup history as an arrival.
+    public private(set) var importedFilesRevision: UInt64 = 0
+    public private(set) var lastImportedFileIDs: [UUID] = []
     public private(set) var active = false
     private(set) var imports = 0
     private(set) var issue: String?
     public private(set) var preferencesIssue: String?
     public private(set) var fileDisplaySeconds: TimeInterval?
     public let savedFilesDirectory: URL
+    var visibleFiles: [SavedTrayFile] { Array(files.prefix(4)) }
     public var visibleIDs: [UUID] { files.map(\.id) }
-    public var rowCount: Int { files.isEmpty ? 0 : (files.count > 2 ? 2 : 1) }
+    public var rowCount: Int { visibleFiles.isEmpty ? 0 : (visibleFiles.count > 2 ? 2 : 1) }
     public var feedbackHeight: Double { 0 }
     public var isBusy: Bool { imports > 0 }
 
@@ -79,7 +84,7 @@ public final class FileTrayModule: HostModule {
             guard active, generation == token else { return }
             publishVisibleFiles()
         } catch {
-            if request == readRevision { issue = "暂时无法读取文件，原件已保留。" }
+            if request == readRevision, generation == token { issue = "暂时无法读取文件，原件已保留。" }
         }
     }
     private func publishVisibleFiles() {
@@ -104,14 +109,15 @@ public final class FileTrayModule: HostModule {
         issue = nil
         imports += 1
         defer { finishImport() }
-        await save(urls)
+        await save(urls, acceptedGeneration: generation)
     }
-    @discardableResult func importDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
+    @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
         guard active else { return false }
         let providers = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !providers.isEmpty else { return false }
         issue = nil
         imports += 1
+        let token = generation
         Task {
             defer { finishImport() }
             var urls: [URL] = []
@@ -122,16 +128,36 @@ public final class FileTrayModule: HostModule {
                     }
                 }
                 if let url, url.isFileURL { urls.append(url) }
-                else { issue = "未能读取拖入的文件，请重新拖入。" }
+                else if generation == token { issue = "未能读取拖入的文件，请重新拖入。" }
             }
-            await save(urls)
+            await save(urls, acceptedGeneration: token)
         }
         return true
     }
-    private func save(_ urls: [URL]) async {
+    private func save(_ urls: [URL], acceptedGeneration: UInt64) async {
+        var saved: [SavedTrayFile] = []
         for url in urls {
-            do { _ = try await store.save(url) }
-            catch { issue = "文件未保存：" + error.localizedDescription }
+            do { saved.append(try await store.save(url)) }
+            catch {
+                if generation == acceptedGeneration { issue = "文件未保存：" + error.localizedDescription }
+            }
+        }
+        if !saved.isEmpty {
+            // The saved records are already authoritative. Publish them before
+            // the archive scan and prevent an older in-flight read from removing
+            // a completed import. A stopped batch still owns its durable files.
+            readRevision &+= 1
+            let importedIDs = Set(saved.map(\.id))
+            archivedFiles.removeAll { importedIDs.contains($0.id) }
+            archivedFiles.append(contentsOf: saved)
+            archivedFiles.sort { $0.savedAt > $1.savedAt }
+            if active {
+                publishVisibleFiles()
+                if generation == acceptedGeneration {
+                    lastImportedFileIDs = saved.map(\.id)
+                    importedFilesRevision &+= 1
+                }
+            }
         }
         await refresh()
     }
@@ -154,7 +180,7 @@ public struct FileTraySurface: View {
             let gap = settings.points(.columnGap, in: geometry.size.width)
             ScrollView(.vertical) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: 6) {
-                    ForEach(module.files) { file in
+                    ForEach(module.visibleFiles) { file in
                         VStack(spacing: 3) {
                             Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
                                 .resizable().scaledToFit().frame(width: 28, height: 28)

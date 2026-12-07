@@ -43,19 +43,20 @@ extension SidebarNotebook {
 /// identities still preserve native composition and durable edit metadata.
 struct QuickNotesCard: View {
     let notebook: SidebarNotebook
+    var editorSession: NotebookTextEditor.Session? = nil
     let openLibrary: (UUID?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if notebook.readable {
                 NotebookTextEditor(
-                    text: Binding(get: { notebook.continuousText },
-                                  set: { _ = notebook.updateContinuousText($0, asynchronously: true) }),
+                    text: Binding(get: { [notebook] in notebook.continuousText },
+                                  set: { [notebook] in _ = notebook.updateContinuousText($0, asynchronously: true) }),
                     identifier: "quick-notes-editor",
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
                     foreground: SidebarTextColor.primary, startsAtEnd: true,
-                    revision: notebook.textRevision, position: notebook.editingPosition,
-                    onTextEdit: { notebook.acceptContinuousEdit($0, text: $1) })
+                    revision: notebook.textRevision, position: notebook.editingPosition, session: editorSession,
+                    onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)
                     .padding(.vertical, 9)

@@ -19,6 +19,9 @@ import sys
 import time
 import uuid
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from native_process_diagnostics import wait_for_host
+
 
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -83,9 +86,10 @@ def main() -> int:
             identifier = str(uuid.uuid4())
             session = repo / "build/native-acceptance" / identifier
             with (output / (label + "-prepare.log")).open("w") as log:
-                completed = subprocess.run([str(binary), "--verify-bundled-resources", "--native-acceptance-prepare", identifier],
-                                           cwd=repo, env=environment, stdout=log, stderr=subprocess.STDOUT, timeout=60)
-            if completed.returncode:
+                child = subprocess.Popen([str(binary), "--verify-bundled-resources", "--native-acceptance-prepare", identifier],
+                                         cwd=repo, env=environment, stdout=log, stderr=subprocess.STDOUT)
+                code = wait_for_host(child, timeout=60, output=output, label=label + "-prepare")
+            if code:
                 raise RuntimeError(label + " preparation failed")
             sessions.append((label, session))
             return identifier, session
@@ -101,7 +105,7 @@ def main() -> int:
                 row["pid"] = child.pid
                 try:
                     if kill_when_ready is None:
-                        row["exit"] = child.wait(timeout=240)
+                        row["exit"] = wait_for_host(child, timeout=240, output=output, label=label)
                     else:
                         deadline = time.monotonic() + 90
                         while time.monotonic() < deadline and child.poll() is None and not kill_when_ready.exists():
@@ -119,6 +123,9 @@ def main() -> int:
                         child.wait(timeout=10)
                 finally:
                     row["exited"] = child.poll() is not None
+                    startup = repo / "build/native-acceptance" / identifier / "app-startup.jsonl"
+                    if startup.is_file():
+                        shutil.copy2(startup, output / (label + "-app-startup.jsonl"))
             expected_exit = -signal.SIGKILL if kill_when_ready is not None else 0
             mode_receipt = repo / "build/native-acceptance" / identifier / "quick-notes" / mode / "native-quick-notes-receipt.json"
             expected_status = "READY_FOR_SIGKILL" if kill_when_ready is not None else "PASS"
@@ -197,6 +204,8 @@ def main() -> int:
             source = session / "quick-notes"
             if source.is_dir():
                 shutil.copytree(source, output / label, dirs_exist_ok=True)
+            if (session / "app-startup.jsonl").is_file():
+                shutil.copy2(session / "app-startup.jsonl", output / (label + "-app-startup.jsonl"))
         if transparency_changed:
             command = ["defaults", "delete", "com.apple.universalaccess", "reduceTransparency"] if transparency_original is None else [
                 "defaults", "write", "com.apple.universalaccess", "reduceTransparency", "-bool", "true" if transparency_original in ("1", "true", "YES") else "false"]

@@ -66,6 +66,26 @@ struct NotebookTextEditor: NSViewRepresentable {
     @MainActor final class Position {
         var selection: NSRange?
     }
+
+    /// Owned by one presentation surface, never shared by two mounted hosts.
+    /// Keeping the native editor and its coordinator retains AppKit's actual
+    /// undo targets, including the notebook's date-structure undo actions.
+    @MainActor final class Session {
+        fileprivate let history = UndoManager()
+        fileprivate var scroll: PaperScrollView?
+        fileprivate var editorCoordinator: Coordinator?
+        fileprivate var scrollOrigin = CGPoint.zero
+
+        fileprivate func coordinator(for parent: NotebookTextEditor) -> Coordinator {
+            if let editorCoordinator {
+                editorCoordinator.parent = parent.coordinatorParent
+                return editorCoordinator
+            }
+            let value = Coordinator(parent.coordinatorParent)
+            editorCoordinator = value
+            return value
+        }
+    }
     struct ContextMenuAction {
         let id: String
         let title: String
@@ -85,6 +105,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var revision: UInt64? = nil
     var dateMarkers: [DateMarker] = []
     var position: Position? = nil
+    var session: Session? = nil
     var scrollRequest: UInt64 = 0
     var scrollRange: NSRange? = nil
     var onTextEdit: ((NotebookTextChange, String) -> NotebookTextAcceptance?)? = nil
@@ -98,9 +119,35 @@ struct NotebookTextEditor: NSViewRepresentable {
         coordinator.applyTypographyIfNeeded(to: editor)
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    /// A domain button must finish the sidebar's live composition before its
+    /// editor leaves the view tree, without touching the management editor.
+    @MainActor static func finishSidebarEditing() {
+        guard let window = NSApp?.keyWindow,
+              let editor = window.firstResponder as? NSTextView else { return }
+        let identifier: String? = editor.accessibilityIdentifier()
+        guard let identifier,
+              identifier == "quick-notes-editor" || identifier.hasPrefix("task-board") else { return }
+        finishMarkedText()
+        window.makeFirstResponder(nil)
+    }
+
+    /// Session owns the coordinator. Its binding copy must not own Session back.
+    private var coordinatorParent: Self {
+        var copy = self
+        copy.session = nil
+        return copy
+    }
+
+    func makeCoordinator() -> Coordinator { session?.coordinator(for: self) ?? Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
+        if let session, let scroll = session.scroll, let editor = scroll.documentView as? TextView {
+            editor.delegate = context.coordinator
+            editor.contextMenuOwner = context.coordinator
+            scroll.restoredOrigin = session.scrollOrigin
+            scroll.needsLayout = true
+            return scroll
+        }
         let scroll = PaperScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = false
@@ -109,6 +156,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         scroll.borderType = .noBorder
         scroll.horizontalScrollElasticity = .none
         let editor = TextView(frame: .zero)
+        editor.editingSession = session
         editor.isRichText = false
         editor.importsGraphics = false
         editor.allowsUndo = true
@@ -132,6 +180,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         editor.dateMarkers = dateMarkers
         editor.layoutManager?.delegate = editor
         scroll.documentView = editor
+        session?.scroll = scroll
         if let saved = position?.selection ?? (startsAtEnd ? NSRange(location: (editor.string as NSString).length, length: 0) : nil) {
             let count = (editor.string as NSString).length
             let start = min(max(0, saved.location), count)
@@ -143,7 +192,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        context.coordinator.parent = self
+        context.coordinator.parent = session == nil ? self : coordinatorParent
         guard let editor = scroll.documentView as? NSTextView else { return }
         editor.setAccessibilityIdentifier(identifier)
         var replacedText = false
@@ -195,6 +244,9 @@ struct NotebookTextEditor: NSViewRepresentable {
             editor.unmarkText()
             coordinator.parent.text = composed
         }
+        coordinator.parent.position?.selection = editor.selectedRange()
+        if editor.window?.firstResponder === editor { editor.window?.makeFirstResponder(nil) }
+        (editor as? TextView)?.editingSession?.scrollOrigin = scroll.contentView.bounds.origin
         editor.delegate = nil
         (editor as? TextView)?.contextMenuOwner = nil
     }
@@ -202,12 +254,20 @@ struct NotebookTextEditor: NSViewRepresentable {
     /// Empty paper is an editing target across the whole viewport. Updating only
     /// the native minimum size leaves text, marked text and selection untouched.
     @MainActor final class PaperScrollView: NSScrollView {
+        var restoredOrigin: CGPoint?
         override func layout() {
             super.layout()
-            guard let editor = documentView as? NSTextView, contentSize.height > 0,
-                  editor.minSize.height != contentSize.height else { return }
-            editor.minSize = NSSize(width: 0, height: contentSize.height)
-            editor.sizeToFit()
+            guard let editor = documentView as? NSTextView, contentSize.height > 0 else { return }
+            if editor.minSize.height != contentSize.height {
+                editor.minSize = NSSize(width: 0, height: contentSize.height)
+                editor.sizeToFit()
+            }
+            if let origin = restoredOrigin, window != nil, contentSize.width > 0 {
+                restoredOrigin = nil
+                if let container = editor.textContainer { editor.layoutManager?.ensureLayout(for: container) }
+                contentView.scroll(to: origin)
+                reflectScrolledClipView(contentView)
+            }
         }
     }
 
@@ -216,6 +276,8 @@ struct NotebookTextEditor: NSViewRepresentable {
     // This text view owns and lays out its text system on the main actor. The
     // Objective-C delegate protocol itself does not declare that isolation.
     @MainActor final class TextView: NSTextView, @MainActor NSLayoutManagerDelegate {
+        fileprivate weak var editingSession: Session?
+        override var undoManager: UndoManager? { editingSession?.history ?? super.undoManager }
         static let dateMarkerHeight: CGFloat = 27
         private var layoutDateMarkers: [DateMarker] = []
         var dateMarkers: [DateMarker] = [] {

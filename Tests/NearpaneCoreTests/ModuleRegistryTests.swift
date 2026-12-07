@@ -91,8 +91,11 @@ struct ModuleRegistryTests {
         try h.registry.expand("a")
         #expect(h.bus.moduleSnapshots["a"]?.snapshot.refreshCount == 1)
         try h.registry.setPinned("a", false)
-        #expect(h.registry.expandedID == nil)
-        #expect(throws: (any Error).self) { try h.registry.expand("a") }
+        #expect(h.registry.expandedID == "a")
+        #expect(h.registry.states["a"] == .expanded)
+        h.registry.collapse()
+        try h.registry.expand("a") // More is presentation, not a runtime restriction.
+        #expect(h.bus.moduleSnapshots["a"]?.snapshot.refreshCount == 1)
     }
 
     @Test func testDisabledModuleCannotExpandOrHandleActions() async throws {

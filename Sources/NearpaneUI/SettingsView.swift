@@ -107,8 +107,8 @@ public struct SettingsView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().frame(width: 24, height: 24).accessibilityHidden(true)
+                BundledApplicationIconView()
+                    .frame(width: 24, height: 24).accessibilityHidden(true)
                 Text("Nearpane").font(.system(size: 15, weight: .semibold))
             }.padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 16)
             VStack(spacing: 4) {
@@ -411,13 +411,6 @@ public struct SettingsView: View {
                                 Button("重新启动") { Task { await moduleSwitches.setEnabled(id, true, host: host, modules: domains) } }
                             }
                         }
-                    }
-                    if manifest.kind == .builtin && !BuiltinCatalog.sidebarTools.contains(id), id != BuiltinCatalog.clock,
-                       let preference = host.registry.preferences.first(where: { $0.id == id }) {
-                        Toggle("显示在侧栏", isOn: Binding(get: {
-                            host.registry.preferences.first(where: { $0.id == id })?.pinned == true
-                        }, set: { value in Task { await host.handle(.setPinned(id, value)) } }))
-                        .toggleStyle(.switch).controlSize(.small).disabled(!preference.enabled)
                     }
                     if id == BuiltinCatalog.clock { ClockDetails(host: host) }
                     if let library = manifest.capabilities.library {

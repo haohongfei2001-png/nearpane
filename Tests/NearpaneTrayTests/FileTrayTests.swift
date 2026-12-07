@@ -29,6 +29,28 @@ private actor PausedFileStore: TrayFileStorage {
     func release() { waiting?.resume(); waiting = nil }
 }
 
+private actor PausedInitialFileRead: TrayFileStorage {
+    nonisolated let root: URL
+    private let backing: TrayFileStore
+    private let entered: AsyncStream<Void>.Continuation
+    private var waiting: CheckedContinuation<Void, Never>?
+    private var first = true
+
+    init(root: URL, entered: AsyncStream<Void>.Continuation) {
+        self.root = root; self.entered = entered; backing = TrayFileStore(root: root)
+    }
+    func save(_ source: URL) async throws -> SavedTrayFile { try await backing.save(source) }
+    func recent(now: Date) async throws -> [SavedTrayFile] {
+        let snapshot = try await backing.recent(now: now)
+        if first {
+            first = false
+            await withCheckedContinuation { waiting = $0; entered.yield() }
+        }
+        return snapshot
+    }
+    func release() { waiting?.resume(); waiting = nil }
+}
+
 struct FileTrayTests {
     @Test @MainActor func fileAndScreenshotBoardsHaveIndependentLifecyclesAndSlots() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -60,6 +82,32 @@ struct FileTrayTests {
         await files.finishStopping()
     }
 
+    @Test @MainActor func sidebarFileDomainShowsOnlyTheFourMostRecentEntriesAndDetectsArrivals() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
+        try files.start()
+        await files.refresh() // Establish the initial inventory; old files are not arrivals.
+        #expect(files.importedFilesRevision == 0 && files.lastImportedFileIDs.isEmpty)
+        for index in 0..<5 {
+            let source = root.appendingPathComponent("recent-\(index).txt")
+            try Data("file-\(index)".utf8).write(to: source)
+            await files.importFiles([source])
+        }
+        #expect(files.archivedFiles.count == 5)
+        #expect(files.visibleFiles.map(\.id) == Array(files.archivedFiles.prefix(4)).map(\.id))
+        #expect(files.visibleFiles.count == 4 && files.rowCount == 2)
+        #expect(files.importedFilesRevision == 5 && files.lastImportedFileIDs.count == 1)
+        let lastImport = files.lastImportedFileIDs
+        await files.refresh()
+        #expect(files.importedFilesRevision == 5 && files.lastImportedFileIDs == lastImport)
+        await files.importFiles([root.appendingPathComponent("missing.txt")])
+        #expect(files.importedFilesRevision == 5 && files.lastImportedFileIDs == lastImport)
+        files.stop()
+        await files.finishStopping()
+    }
+
     @Test @MainActor func retainedFileLibraryIsReadableWithoutEnablingEitherBoard() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
@@ -71,11 +119,57 @@ struct FileTrayTests {
         let files = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
         await files.refresh()
         #expect(!files.active && files.visibleIDs.isEmpty)
+        #expect(files.importedFilesRevision == 0 && files.lastImportedFileIDs.isEmpty)
         #expect(files.archivedFiles.count == 1)
         let reopened = try #require(files.archivedFiles.first)
         #expect(reopened.id == old.id && reopened.savedAt == old.savedAt)
         #expect(reopened.url.resolvingSymlinksInPath() == old.url.resolvingSymlinksInPath())
         #expect(try Data(contentsOf: files.archivedFiles[0].url) == Data("existing file bytes".utf8))
+    }
+
+    @Test @MainActor func completedImportSurvivesAnOlderInitialReadWithoutReplayingHistory() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let oldURL = root.appendingPathComponent("old.txt"), newURL = root.appendingPathComponent("new.txt")
+        try Data("old".utf8).write(to: oldURL); try Data("new".utf8).write(to: newURL)
+        let signal = AsyncStream<Void>.makeStream()
+        let store = PausedInitialFileRead(root: root.appendingPathComponent("files"), entered: signal.continuation)
+        let old = try await store.save(oldURL)
+        let module = FileTrayModule(store: store)
+        let initialRead = Task { await module.refresh() }
+        var entered = signal.stream.makeAsyncIterator()
+        _ = await entered.next()
+        try module.start()
+        await module.importFiles([newURL])
+        #expect(module.importedFilesRevision == 1 && module.lastImportedFileIDs.count == 1)
+        #expect(!module.lastImportedFileIDs.contains(old.id))
+        await store.release(); await initialRead.value
+        #expect(module.archivedFiles.count == 2 && module.visibleFiles.count == 2)
+        #expect(module.importedFilesRevision == 1)
+        module.stop(); try module.start(); await module.refresh()
+        #expect(module.importedFilesRevision == 1 && module.visibleFiles.count == 2)
+        module.stop(); await module.finishStopping()
+    }
+
+    @Test @MainActor func importFinishingAfterRestartDoesNotPresentAnArrivalFromThePreviousLifetime() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("admitted.txt")
+        try Data("retained".utf8).write(to: source)
+        let signal = AsyncStream<Void>.makeStream()
+        let store = PausedFileStore(root: root.appendingPathComponent("files"), entered: signal.continuation)
+        let module = FileTrayModule(store: store)
+        try module.start()
+        let importing = Task { await module.importFiles([source]) }
+        var entered = signal.stream.makeAsyncIterator()
+        _ = await entered.next()
+        module.stop(); try module.start()
+        await store.release(); await importing.value
+        #expect(module.visibleFiles.count == 1 && module.archivedFiles.count == 1)
+        #expect(module.importedFilesRevision == 0 && module.lastImportedFileIDs.isEmpty)
+        module.stop(); await module.finishStopping()
     }
 
     @Test @MainActor func changingFileDurationPreservesScreenshotPreference() throws {
@@ -166,6 +260,7 @@ struct FileTrayTests {
         await importing.value
         for task in stops { await task.value }
         #expect(ended == 2 && module.imports == 0 && module.files.isEmpty)
+        #expect(module.importedFilesRevision == 0 && module.lastImportedFileIDs.isEmpty)
         let fresh = TrayFileStore(root: store.root)
         let items = try await fresh.recent()
         #expect(Set(items.map { $0.url.lastPathComponent }) == Set(["A", "B"]))
@@ -204,6 +299,7 @@ struct FileTrayTests {
         delayed.finish(with: originals[0].dataRepresentation)
         await stopping.value
         #expect(stopped && module.imports == 0 && module.files.isEmpty)
+        #expect(module.importedFilesRevision == 0 && module.lastImportedFileIDs.isEmpty)
         let saved = try await store.recent()
         #expect(Set(saved.map { $0.url.lastPathComponent }) == Set(originals.map(\.lastPathComponent)))
         for url in originals { #expect(try Data(contentsOf: url) == Data(url.lastPathComponent.utf8)) }

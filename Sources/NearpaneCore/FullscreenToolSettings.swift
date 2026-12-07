@@ -1,11 +1,11 @@
 import Foundation
 
 public enum FullscreenToolKind: String, CaseIterable, Sendable {
-    case workspace, voice, capture, files, lyrics, notes, tasks, clock
+    case workspace, voice, capture, files, lyrics, notes, tasks, clock, restore
 
     public var moduleID: String? {
         switch self {
-        case .workspace: nil
+        case .workspace, .restore: nil
         case .voice: BuiltinCatalog.voice
         case .capture: BuiltinCatalog.screenshots
         case .files: BuiltinCatalog.files
@@ -71,7 +71,7 @@ public enum FullscreenRailMetrics {
 
     public static func naturalLength(count: Int) -> Double {
         guard count > 0 else { return 0 }
-        return padding * 2 + Double(count) * controlSide + Double(count - 1) * gap
+        return max(82, padding * 2 + Double(count) * controlSide + Double(count - 1) * gap)
     }
 }
 
@@ -80,6 +80,10 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
     public static let headerHeight = FullscreenRailMetrics.thickness
     public let width: Double
     public let height: Double
+    public let baseWidth: Double
+    public let baseHeight: Double
+    public let referenceWidth: Double
+    public let referenceHeight: Double
     public let content: SurfaceLayout
     public let visibleModuleIDs: [String]
     public var viewportHeight: Double { height - Self.headerHeight }
@@ -88,7 +92,11 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                  pinnedCount: Int = 0, expandedSample: Bool = false,
                  voiceCompact: Bool = false, trayRows: Int = 0, trayFeedbackHeight: Double = 0, fileRows: Int = 0, fileFeedbackHeight: Double = 0,
                  lyricsHeight: Double = 0, notesHeight: Double = 128,
-                 notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80) {
+                 notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
+                 activeModuleID: String? = nil, favoriteButtonCount: Int = 0,
+                 trayImageCount: Int = 0, trayHasHistory: Bool = false,
+                 buttonBoardExpanded: Bool = false, captureSessionActive: Bool = false,
+                 usesDualSurface: Bool = false) {
         guard screen.visibleFrame.geometry.isValid else { return nil }
         let edge = settings.edge ?? .right
         let horizontal = edge.isHorizontal
@@ -100,26 +108,56 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
             ? min(WorkbenchVisualPolicy.height(in: screen.visibleFrame.height, settings: settings), availableHeight - Self.headerHeight)
             : WorkbenchVisualPolicy.width(in: availableWidth, settings: settings)
         let maximum = horizontal ? availableWidth : min(720, availableHeight) - Self.headerHeight
-        let order = enabledModuleIDs.filter { $0 != BuiltinCatalog.desktop }
-        func compose(_ length: Double) -> SurfaceLayout {
-            LayoutComposer.compose(width: horizontal ? length : thickness, height: horizontal ? thickness : length,
-                pinnedCount: pinnedCount, expanded: expandedSample, settings: settings, content: .toolsOnly,
-                voiceEnabled: order.contains(BuiltinCatalog.voice), trayEnabled: order.contains(BuiltinCatalog.screenshots),
-                referenceHeight: screen.visibleFrame.height, voiceCompact: voiceCompact,
-                trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows, fileFeedbackHeight: fileFeedbackHeight, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
-                notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: order,
-                edge: edge, spaceCount: 0)
+        let referenceWidth = horizontal ? maximum : thickness
+        let referenceHeight = horizontal ? thickness : maximum
+        self.referenceWidth = referenceWidth
+        self.referenceHeight = referenceHeight
+        if usesDualSurface {
+            var seen = Set<String>()
+            let enabled = enabledModuleIDs.filter {
+                $0 != BuiltinCatalog.desktop && seen.insert($0).inserted
+            }
+            guard !enabled.isEmpty else { return nil }
+            let layout = DualSurfaceLayout(width: referenceWidth, height: referenceHeight,
+                settings: settings, content: .toolsOnly, enabledModuleIDs: enabled,
+                favoriteButtonCount: min(favoriteButtonCount, enabled.count),
+                activeModuleID: activeModuleID, overflowExpanded: buttonBoardExpanded,
+                captureSessionActive: captureSessionActive, voiceCompact: voiceCompact,
+                trayRows: trayRows, trayImageCount: trayImageCount, trayHasHistory: trayHasHistory,
+                trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows,
+                fileFeedbackHeight: fileFeedbackHeight, lyricsHeight: lyricsHeight,
+                notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight,
+                voiceMinimumHeight: voiceMinimumHeight, edge: edge, spaceCount: 0)
+            self.visibleModuleIDs = enabled
+            self.width = layout.width
+            self.height = layout.height + Self.headerHeight
+            self.baseWidth = layout.baseWidth
+            self.baseHeight = layout.baseHeight + Self.headerHeight
+            self.content = layout.content
+        } else {
+            let order = enabledModuleIDs.filter { $0 != BuiltinCatalog.desktop }
+            func compose(_ length: Double) -> SurfaceLayout {
+                LayoutComposer.compose(width: horizontal ? length : thickness, height: horizontal ? thickness : length,
+                    pinnedCount: pinnedCount, expanded: expandedSample, settings: settings, content: .toolsOnly,
+                    voiceEnabled: order.contains(BuiltinCatalog.voice), trayEnabled: order.contains(BuiltinCatalog.screenshots),
+                    referenceHeight: screen.visibleFrame.height, voiceCompact: voiceCompact,
+                    trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows, fileFeedbackHeight: fileFeedbackHeight, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
+                    notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: order,
+                    edge: edge, spaceCount: 0)
+            }
+            let initial = compose(maximum)
+            guard initial.voice.height > 0 || initial.screenshots.height > 0 ||
+                    initial.additionalTools.values.contains(where: { $0.height > 0 }) || initial.moduleRail != nil else { return nil }
+            let length = min(maximum, horizontal ? initial.contentWidth : initial.contentHeight)
+            let content = compose(length)
+            var seen = Set<String>()
+            self.visibleModuleIDs = order.filter { seen.insert($0).inserted && content.frame(for: $0) != nil }
+            self.width = horizontal ? length : thickness
+            self.height = (horizontal ? thickness : length) + Self.headerHeight
+            self.baseWidth = horizontal ? length : thickness
+            self.baseHeight = (horizontal ? thickness : length) + Self.headerHeight
+            self.content = content
         }
-        let initial = compose(maximum)
-        guard initial.voice.height > 0 || initial.screenshots.height > 0 ||
-                initial.additionalTools.values.contains(where: { $0.height > 0 }) || initial.moduleRail != nil else { return nil }
-        let length = min(maximum, horizontal ? initial.contentWidth : initial.contentHeight)
-        let content = compose(length)
-        var seen = Set<String>()
-        self.visibleModuleIDs = order.filter { seen.insert($0).inserted && content.frame(for: $0) != nil }
-        self.width = horizontal ? length : thickness
-        self.height = (horizontal ? thickness : length) + Self.headerHeight
-        self.content = content
     }
 }
 
@@ -135,35 +173,53 @@ public extension DisplaySettings {
         guard safe.geometry.isValid else { return nil }
         let edge = edge ?? .right
         let horizontal = edge.isHorizontal
-        let length = min(FullscreenRailMetrics.naturalLength(count: count), horizontal ? safe.width : safe.height)
-        let width = expanded ? (workspace?.width ?? 220) : (horizontal ? length : FullscreenRailMetrics.thickness)
-        let height = expanded ? (workspace?.height ?? 96) : (horizontal ? FullscreenRailMetrics.thickness : length)
+        // Minimize and native fullscreen use the same vertical restore rail,
+        // including when the expanded workbench sits on the top or bottom edge.
+        let length = min(FullscreenRailMetrics.naturalLength(count: count), safe.height)
+        let width = expanded ? (workspace?.width ?? 220) : FullscreenRailMetrics.thickness
+        let height = expanded ? (workspace?.height ?? 96) : length
         guard width <= safe.width, height <= safe.height else { return nil }
         let corner = fullscreenTools.corner
-        let x: Double
-        let y: Double
-        if horizontal {
-            x = corner.left ? safe.x : safe.x + safe.width - width
-            y = edge == .top ? safe.y + safe.height - height : safe.y
-        } else {
-            x = edge == .left ? safe.x : safe.x + safe.width - width
-            y = corner.top ? safe.y + safe.height - height : safe.y
+        func anchored(width: Double, height: Double) -> SurfaceRect {
+            let x: Double
+            let y: Double
+            if horizontal {
+                x = corner.left ? safe.x : safe.x + safe.width - width
+                y = edge == .top ? safe.y + safe.height - height : safe.y
+            } else {
+                x = edge == .left ? safe.x : safe.x + safe.width - width
+                y = corner.top ? safe.y + safe.height - height : safe.y
+            }
+            return .init(x: x, y: y, width: width, height: height)
         }
-        let proposed = SurfaceRect(x: x, y: y, width: width, height: height)
-        // Avoid a notch or confirmed system control by sliding along this same edge.
-        // Never turn an obstruction into an independently positioned floating board.
+        // Avoid a notch or confirmed system control by sliding along this same
+        // edge, including when the closed cover had already been moved to fit.
         let obstacles = confirmedControls.compactMap { $0.geometry.intersection(safe.geometry) }
-        let lower = horizontal ? safe.x : safe.y
-        let upper = horizontal ? safe.x + safe.width - width : safe.y + safe.height - height
-        let desired = horizontal ? proposed.x : proposed.y
-        let candidates = [desired, lower, upper] + obstacles.flatMap {
-            horizontal ? [$0.x - width, $0.maxX] : [$0.y - height, $0.maxY]
+        func avoidingObstructions(_ proposed: SurfaceRect) -> SurfaceRect? {
+            let lower = horizontal ? safe.x : safe.y
+            let upper = horizontal ? safe.x + safe.width - proposed.width : safe.y + safe.height - proposed.height
+            let desired = horizontal ? proposed.x : proposed.y
+            let candidates = [desired, lower, upper] + obstacles.flatMap {
+                horizontal ? [$0.x - proposed.width, $0.maxX] : [$0.y - proposed.height, $0.maxY]
+            }
+            return candidates.map { min(upper, max(lower, $0)) }.sorted { abs($0 - desired) < abs($1 - desired) }
+                .map { value in
+                    SurfaceRect(x: horizontal ? value : proposed.x, y: horizontal ? proposed.y : value,
+                                width: proposed.width, height: proposed.height)
+                }.first { candidate in obstacles.allSatisfy { $0.intersection(candidate.geometry) == nil } }
         }
-        return candidates.map { min(upper, max(lower, $0)) }.sorted { abs($0 - desired) < abs($1 - desired) }
-            .map { value in
-                SurfaceRect(x: horizontal ? value : proposed.x, y: horizontal ? proposed.y : value,
-                            width: width, height: height)
-            }.first { candidate in obstacles.allSatisfy { $0.intersection(candidate.geometry) == nil } }
+        if expanded, let workspace,
+           workspace.baseWidth != width || workspace.baseHeight != height {
+            guard let base = avoidingObstructions(anchored(width: workspace.baseWidth, height: workspace.baseHeight)) else {
+                return nil
+            }
+            // Surface coordinates start at the top left. Extend its containing
+            // window to the right/bottom without recentering the original board.
+            let x = min(safe.x + safe.width - width, max(safe.x, base.x))
+            let y = min(safe.y + safe.height - height, max(safe.y, base.y + base.height - height))
+            return avoidingObstructions(.init(x: x, y: y, width: width, height: height))
+        }
+        return avoidingObstructions(anchored(width: width, height: height))
     }
 
     /// Compatibility for archived receipts only. The V2.4 UI has no independent drag surface.

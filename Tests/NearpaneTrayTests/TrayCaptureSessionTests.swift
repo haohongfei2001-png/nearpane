@@ -87,6 +87,7 @@ private actor NoCaptureAttachment: AttachmentAdapter {
     init(defaultMode: ScreenshotMode = .region,
          permission: (any InteractiveScreenshotPermissionChecking)? = nil,
          hostPermission: @escaping @MainActor () -> Bool = { true },
+         beforeOpen: @escaping @MainActor () async -> Void = {},
          windows: @escaping @MainActor () -> [InteractiveScreenshotWindow] = { [] }) throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-capture-" + UUID().uuidString)
@@ -100,7 +101,8 @@ private actor NoCaptureAttachment: AttachmentAdapter {
             permission: permission ?? CaptureFixturePermission(), capturer: output, displays: { [display] }, windows: windows, presentsPanels: false)
         self.controller = controller
         module = TrayModule { changed, report in
-            TrayOwner(store: store, root: root, adapter: NoCaptureAttachment(), policy: .init(), captureEntry: true,
+            await beforeOpen()
+            return TrayOwner(store: store, root: root, adapter: NoCaptureAttachment(), policy: .init(), captureEntry: true,
                 defaultMode: defaultMode, makeInteractiveCapture: { _ in controller },
                 screenCaptureAccess: hostPermission,
                 pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
@@ -391,6 +393,58 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func selectingScreenshotDomainWaitsForTheExistingConnectionWithoutStartingCapture() async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let entered = AsyncStream<Void>.makeStream()
+        let f = try CaptureFixture(beforeOpen: {
+            entered.continuation.yield()
+            var release = gate.stream.makeAsyncIterator()
+            _ = await release.next()
+        })
+        try f.module.start()
+        let connecting = Task { await f.module.connect() }
+        var signal = entered.stream.makeAsyncIterator()
+        _ = await signal.next()
+        var prepared = false
+        let preparationStarted = AsyncStream<Void>.makeStream()
+        let preparing = Task {
+            preparationStarted.continuation.yield()
+            await f.module.prepareCaptureDomain(); prepared = true
+        }
+        var preparationSignal = preparationStarted.stream.makeAsyncIterator()
+        _ = await preparationSignal.next()
+        #expect(f.module.connecting && !f.module.connected && !prepared)
+        gate.continuation.yield()
+        await preparing.value; await connecting.value
+        #expect(prepared && f.module.connected && f.module.captureEntry)
+        #expect(!f.controller.isActive && f.module.captureSelection == nil)
+        await f.close()
+    }
+
+    @Test func dualSurfacePreparesCaptureControlsWithoutOpeningLegacyMenuOrStartingCapture() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        #expect(f.module.connected && f.module.captureEntry)
+        await f.module.prepareCaptureDomain()
+        #expect(!f.module.expanded)
+        #expect(f.module.captureSelection == nil)
+        #expect(!f.controller.isActive)
+        // Choosing a mode is the operation that starts the actual capture session.
+        f.module.capture(.window)
+        try await until { f.controller.isActive }
+        #expect(f.module.captureSelection == .window)
+        f.module.collapseMenu()
+        #expect(!f.controller.isActive)
+        #expect(!f.module.expanded)
+        // The selected domain itself remains the capture surface; after a
+        // cancelled session its mode controls remain immediately usable.
+        f.module.capture(.region)
+        try await until { f.controller.isActive && f.module.captureSelection == .region }
+        f.module.collapseMenu()
+        await f.close()
+    }
+
     @Test func passiveDismissalAndExpiryKeepTheActiveCancelTarget() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.module.dismissCaptureMenuIfIdle()
@@ -417,9 +471,9 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
-    @Test func cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel() async throws {
+    @Test(arguments: [CGSize(width: 96, height: 72), CGSize(width: 114, height: 44), CGSize(width: 228, height: 44)])
+    func cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel(size: CGSize) async throws {
         let f = try CaptureFixture(); try await f.open()
-        let size = CGSize(width: 96, height: 72)
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
         let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
@@ -438,13 +492,14 @@ struct TrayCaptureSessionTests {
                 + "expanded=\(f.module.expanded), identifiers=\(ids)"
         }
         view.layoutSubtreeIfNeeded()
-        try await render(view, name: "capture-controls-default-started")
+        let dimension = "\(Int(size.width))x\(Int(size.height))"
+        try await render(view, name: "capture-controls-default-started-" + dimension)
         try await until("raising capture controls above selection", diagnostics: diagnostic) {
             view.layoutSubtreeIfNeeded(); return panel.level == InteractiveScreenshotController.controlsWindowLevel
         }
-        try await render(view, name: "capture-controls-region-cancel")
+        try await render(view, name: "capture-controls-region-cancel-" + dimension)
         f.module.capture(.window)
-        try await render(view, name: "capture-controls-window-cancel")
+        try await render(view, name: "capture-controls-window-cancel-" + dimension)
         var cancel: NSObject?
         try await until("publishing the switched X accessibility target", diagnostics: diagnostic) {
             cancel = Self.accessibilityNode("tray-capture-cancel", in: panel)

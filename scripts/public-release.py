@@ -269,7 +269,21 @@ def bundle_signature(bundle, identifier, *, distribution):
     return display
 
 
-def signed_binary_inventory(bundle, *, distribution):
+def host_architectures(app, *, distribution):
+    architectures = sorted(set(cmd("/usr/bin/lipo", "-archs", app / "Contents/MacOS/NearpaneHost").strip().split()))
+    require(architectures and set(architectures) <= {"arm64", "x86_64"}, "Unsupported Host architecture")
+    if distribution:
+        require("arm64" in architectures, "The public distribution requires an Apple silicon Host")
+    return architectures
+
+
+def archive_architecture(architectures):
+    return "-".join(sorted(architectures))
+
+
+def signed_binary_inventory(bundle, *, distribution, required_architectures=("arm64",)):
+    required = set(required_architectures)
+    require(bool(required), "Missing required Host architectures")
     result = {}
     for path in sorted(bundle.rglob("*")):
         if path.is_symlink() or not path.is_file():
@@ -281,7 +295,8 @@ def signed_binary_inventory(bundle, *, distribution):
         cmd("/usr/bin/codesign", "--verify", "--strict", path)
         display = cmd("/usr/bin/codesign", "-dv", "--verbose=4", path)
         architectures = cmd("/usr/bin/lipo", "-archs", path).strip().split()
-        require("arm64" in architectures, "Missing Apple silicon slice: " + str(path))
+        require(required <= set(architectures),
+                "Missing Host architecture slices " + ", ".join(sorted(required - set(architectures))) + ": " + str(path))
         if distribution:
             require("TeamIdentifier=" + TEAM in display.splitlines() and "Timestamp=" in display
                     and "runtime" in display, "A nested binary lacks its distribution identity: " + str(path))
@@ -666,7 +681,8 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     # catalog and bundled music archive have been assembled into the final App.
     cmd(app / "Contents/MacOS/NearpaneHost", "--verify-bundled-resources")
     require(source_state() == (revision, state), "Source changed while creating the candidate")
-    archive = output / f"Nearpane-{VERSION}-{BUILD}-arm64.zip"
+    architecture = archive_architecture(verification["architectures"])
+    archive = output / f"Nearpane-{VERSION}-{BUILD}-{architecture}.zip"
     archive_bundle(app, archive)
     report = {"format": 1, "decision": "HOLD", "version": VERSION, "build": BUILD,
         "tag": TAG, "moduleTag": MODULE_TAG, "sourceRevision": revision, "sourceState": state, "app": verification,
@@ -712,11 +728,12 @@ def verify_app(app, *, distribution):
     bundle_signature(app, HOST_ID, distribution=distribution)
     signed = signing.gate.entitlements(app)
     require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the first-release permission scope")
-    binaries = signed_binary_inventory(app, distribution=distribution)
+    architectures = host_architectures(app, distribution=distribution)
+    binaries = signed_binary_inventory(app, distribution=distribution, required_architectures=architectures)
     signing.gate.app_icon.verify(app)
     return {"bundleIdentifier": HOST_ID, "version": VERSION, "build": BUILD,
             "executableSHA256": sha(app / "Contents/MacOS/NearpaneHost"), "bundleTreeSHA256": inventory_digest(app),
-            "binaries": binaries, "scope": "package_integrity_not_product_acceptance"}
+            "architectures": architectures, "binaries": binaries, "scope": "package_integrity_not_product_acceptance"}
 
 
 def validate_catalog(catalog):
@@ -747,12 +764,13 @@ def make_dmg(output, identity):
     report = json.loads((output / "package-verification.json").read_bytes())
     distribution = report["signing"] == "DEVELOPER_ID"
     require(distribution == (identity != "-"), "DMG signing mode differs from the App")
-    verify_app(app, distribution=distribution)
+    verified = verify_app(app, distribution=distribution)
+    architecture = archive_architecture(verified["architectures"])
     app_stapled = distribution and subprocess.run(
         ["/usr/bin/xcrun", "stapler", "validate", str(app)], stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, text=True).returncode == 0
     suffix = "-unnotarized" if distribution and not app_stapled else ""
-    dmg = output / f"Nearpane-{VERSION}-{BUILD}-arm64{suffix}.dmg"
+    dmg = output / f"Nearpane-{VERSION}-{BUILD}-{architecture}{suffix}.dmg"
     require(not dmg.exists(), "DMG already exists; do not replace frozen candidate bytes")
     with tempfile.TemporaryDirectory(prefix="nearpane-dmg-") as work:
         stage = Path(work)
@@ -778,12 +796,13 @@ def notarize(output, profile, identity):
     require(report["signing"] == "DEVELOPER_ID" and report["sourceState"] == "clean", "Only a frozen Developer ID package can be notarized")
     app = output / "Nearpane.app"
     verified = verify_app(app, distribution=True)
+    architecture = archive_architecture(verified["architectures"])
     require(verified["executableSHA256"] == report["app"]["executableSHA256"], "Candidate code changed before notarization")
     receipts = output / "notary"
     receipts.mkdir(exist_ok=True)
     # LyricTile contains a native framework; Riftlet's signed resource-only bundle
     # contains no separately executable native code and has no staple target.
-    app_archive = output / f"Nearpane-{VERSION}-{BUILD}-arm64.zip"
+    app_archive = output / f"Nearpane-{VERSION}-{BUILD}-{architecture}.zip"
     pre_staple = output / (app_archive.name + ".pre-staple")
     submissions = [(output / f"Nearpane-{VERSION}-{BUILD}-lyrics.zip", "lyrics"),
                    (pre_staple if pre_staple.exists() else app_archive, "app")]
@@ -819,13 +838,13 @@ def notarize(output, profile, identity):
         archive_bundle(app, app_archive)
     # The final DMG contains the stapled App, then receives its own ticket.
     # Resume an existing accepted submission rather than uploading duplicate bytes.
-    engineering_dmg = output / f"Nearpane-{VERSION}-{BUILD}-arm64-unnotarized.dmg"
+    engineering_dmg = output / f"Nearpane-{VERSION}-{BUILD}-{architecture}-unnotarized.dmg"
     if engineering_dmg.exists():
         preserved = output / "engineering" / engineering_dmg.name
         preserved.parent.mkdir(exist_ok=True)
         require(not preserved.exists(), "An earlier unnotarized installer already exists in engineering evidence")
         engineering_dmg.rename(preserved)
-    dmg = output / f"Nearpane-{VERSION}-{BUILD}-arm64.dmg"
+    dmg = output / f"Nearpane-{VERSION}-{BUILD}-{architecture}.dmg"
     if not dmg.exists():
         make_dmg(output, identity)
     installer_receipt = receipts / "installer.json"

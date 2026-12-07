@@ -182,4 +182,107 @@ import Testing
         #expect(SidebarNotebook(directory: root).continuousText == "AXFY")
     }
 
+    @Test func sidebarDomainRemountPreservesNativeUndoCaretAndScrollBesideTheLibraryEditor() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-domain-session-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let now = Date()
+        let first = SidebarNotebook.Record(body: "AB", createdAt: now.addingTimeInterval(-172_800))
+        let middle = SidebarNotebook.Record(body: "CD", createdAt: now.addingTimeInterval(-86_400), joinsPrevious: true)
+        let tail = "EF\n" + (0..<80).map { "连续正文第 \($0) 行。" }.joined(separator: "\n")
+        let last = SidebarNotebook.Record(body: tail, createdAt: now, joinsPrevious: true)
+        #expect(notebook.edit { $0.records = [first, middle, last] })
+        let original = notebook.continuousText
+        let session = NotebookTextEditor.Session()
+        @MainActor func sidebarView() -> AnyView {
+            AnyView(QuickNotesCard(notebook: notebook, editorSession: session, openLibrary: { _ in })
+                .frame(width: 260, height: 230))
+        }
+        let sidebar = NSHostingView(rootView: sidebarView())
+        sidebar.frame = NSRect(x: 0, y: 0, width: 260, height: 230)
+        let library = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .frame(width: 640, height: 230))
+        library.frame = NSRect(x: 260, y: 0, width: 640, height: 230)
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 900, height: 230))
+        container.addSubview(sidebar); container.addSubview(library)
+        let window = NSWindow(contentRect: container.frame, styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = container
+        window.makeKeyAndOrderFront(nil)
+        @MainActor func editor(in view: NSView, id: String) -> NotebookTextEditor.TextView? {
+            if let text = view as? NotebookTextEditor.TextView, text.accessibilityIdentifier() == id { return text }
+            return view.subviews.lazy.compactMap { editor(in: $0, id: id) }.first
+        }
+        @MainActor func settle(_ condition: @MainActor () -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !condition(), ContinuousClock.now < deadline {
+                container.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try #require(condition())
+        }
+        try await settle {
+            editor(in: sidebar, id: "quick-notes-editor") != nil && editor(in: library, id: "notebook-editor-document") != nil
+        }
+        let paper = try #require(editor(in: sidebar, id: "quick-notes-editor"))
+        let libraryPaper = try #require(editor(in: library, id: "notebook-editor-document"))
+        let coordinator = try #require(paper.delegate as? NotebookTextEditor.Coordinator)
+        let libraryCoordinator = libraryPaper.delegate
+        let scroll = try #require(paper.enclosingScrollView)
+        let history = try #require(paper.undoManager)
+        #expect(libraryPaper.undoManager !== history)
+        try #require(window.makeFirstResponder(paper))
+        history.groupsByEvent = false
+        history.beginUndoGrouping()
+        paper.insertText("X", replacementRange: NSRange(location: 1, length: 4))
+        history.endUndoGrouping()
+        let edited = paper.string
+        #expect(notebook.continuousText == edited && notebook.notebookRecords.map(\.id) == [first.id, last.id])
+        paper.setSelectedRange(NSRange(location: 3, length: 0))
+        scroll.layoutSubtreeIfNeeded()
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 180))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let origin = scroll.contentView.bounds.origin, caret = paper.selectedRange()
+        try #require(origin.y > 0)
+        window.makeKey()
+        NotebookTextEditor.finishSidebarEditing()
+        sidebar.rootView = AnyView(Color.clear.frame(width: 260, height: 230))
+        try await settle { editor(in: sidebar, id: "quick-notes-editor") == nil }
+        #expect(window.firstResponder !== paper && libraryPaper.delegate === libraryCoordinator)
+        sidebar.rootView = sidebarView()
+        try await settle { editor(in: sidebar, id: "quick-notes-editor") != nil }
+        sidebar.layoutSubtreeIfNeeded(); scroll.layoutSubtreeIfNeeded()
+        let returned = try #require(editor(in: sidebar, id: "quick-notes-editor"))
+        #expect(returned === paper && returned.delegate === coordinator && returned.undoManager === history)
+        #expect(returned.selectedRange() == caret && abs(scroll.contentView.bounds.minY - origin.y) <= 0.5)
+        try #require(window.makeFirstResponder(returned))
+        history.undo()
+        #expect(notebook.continuousText == original && returned.string == original)
+        #expect(notebook.notebookRecords.map(\.id) == [first.id, middle.id, last.id])
+        #expect(notebook.notebookRecords.map(\.body) == [first.body, middle.body, last.body])
+        history.redo()
+        #expect(notebook.continuousText == edited && returned.string == edited)
+        #expect(notebook.notebookRecords.map(\.id) == [first.id, last.id])
+        try await settle { libraryPaper.string == edited }
+        #expect(libraryPaper.delegate === libraryCoordinator)
+        history.beginUndoGrouping()
+        returned.setMarkedText("中文", selectedRange: NSRange(location: 2, length: 0),
+                               replacementRange: NSRange(location: (edited as NSString).length, length: 0))
+        let composed = returned.string
+        try #require(returned.hasMarkedText())
+        // A module-disable/remount can bypass the button action. Dismantling
+        // must also commit that editor's live input before it leaves the tree.
+        sidebar.rootView = AnyView(Color.clear.frame(width: 260, height: 230))
+        try await settle { editor(in: sidebar, id: "quick-notes-editor") == nil }
+        history.endUndoGrouping()
+        #expect(!returned.hasMarkedText() && notebook.continuousText == composed)
+        #expect(window.firstResponder !== returned)
+        sidebar.rootView = sidebarView()
+        try await settle { editor(in: sidebar, id: "quick-notes-editor") != nil }
+        #expect(editor(in: sidebar, id: "quick-notes-editor") === returned && returned.string == composed)
+        #expect(await notebook.finishSaving())
+    }
+
 }

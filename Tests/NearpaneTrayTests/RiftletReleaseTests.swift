@@ -118,12 +118,12 @@ import RiftletCore
         let session = try #require(tray.archiveSession)
         #expect(oldest.visibility == .visible && oldest.image == retained.image)
         #expect(await tray.archiveRestoration(oldest, session: session) == nil)
-        #expect(tray.visibleIDs == Array(selected.suffix(3)))
+        #expect(tray.visibleIDs == Array(selected.suffix(4)))
         tray.stop(); await tray.finishStopping()
         #expect(!tray.active && !tray.connected && !tray.collectionEnabled)
         #expect(try await store.assets(includeUsed: true).count == 22)
         try tray.start(); await tray.connect()
-        #expect(tray.visibleIDs == Array(selected.suffix(3)) && tray.warehouseRows.count == 22)
+        #expect(tray.visibleIDs == Array(selected.suffix(4)) && tray.warehouseRows.count == 22)
         tray.stop(); await tray.finishStopping()
     }
 

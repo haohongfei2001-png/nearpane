@@ -10,16 +10,30 @@ public enum WorkbenchVisualPolicy {
     public static let outerEdgeInset = 6.0
     public static let menuBarGap = 4.0
     public static let emptyTrayHeight = 52.0
+    /// The screenshot domain's capture controls are a separate header above its image-only warehouse.
+    public static let captureControlsHeight = 44.0
     /// A horizontal workbench contains a vertical, single-column screenshot
     /// board. Keep a normal 114 x 63 pt cell with the existing 6 pt padding.
     public static let horizontalScreenshotWidth = 126.0
 
+    public static func horizontalScreenshotHeight(images: Int, available: Double) -> Double {
+        guard images > 0, available.isFinite, available > 0 else { return 0 }
+        // A horizontal-edge screenshot board is a single vertical column.
+        // Allocate only complete normal-sized image cells; overflow remains
+        // available through the same native continuous scroll sequence.
+        let capacity = max(0, Int(min(Double(Int.max / 2), (available - 6) / 69)))
+        guard capacity > 0 else { return 0 }
+        let count = min(images, capacity)
+        return min(available, Double(count) * 69 + 6)
+    }
+
+    /// Standalone camera-cell consumers retain their original empty entry and
+    /// row projection. The dual surface uses the explicit image-count overload.
     public static func horizontalScreenshotHeight(rows: Int, available: Double) -> Double {
+        guard available.isFinite, available > 0 else { return 0 }
         guard rows > 0 else { return min(available, emptyTrayHeight) }
-        // The row count comes from the two-column domain projection. Limit the
-        // viewport to complete normal-sized cells; the same native sequence
-        // scrolls to any remaining screenshots without clipping a half row.
-        let count = min(max(1, rows * 2), max(1, Int((max(0, available) - 6) / 69)))
+        let capacity = max(1, Int(min(Double(Int.max / 2), (available - 6) / 69)))
+        let count = min(max(1, min(rows, 100_000) * 2), capacity)
         return min(available, Double(count) * 69 + 6)
     }
     /// Two readable feedback lines, with their own space below the warehouse.

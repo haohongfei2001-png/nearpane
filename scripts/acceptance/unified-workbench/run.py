@@ -17,6 +17,9 @@ import subprocess
 import sys
 import uuid
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from native_process_diagnostics import wait_for_host
+
 
 def main() -> int:
     repo = Path(__file__).resolve().parents[3]
@@ -56,10 +59,11 @@ def main() -> int:
             ("--native-settings-readback", "native-workbench.log", 180),
         ]:
             with (output / name).open("w") as log:
-                process = subprocess.run([str(binary), "--verify-bundled-resources", mode, session_id],
-                                         cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
-            if process.returncode:
-                raise RuntimeError(f"{mode} exited {process.returncode}; see {name}")
+                process = subprocess.Popen([str(binary), "--verify-bundled-resources", mode, session_id],
+                                           cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT)
+                code = wait_for_host(process, timeout=timeout, output=output, label=Path(name).stem)
+            if code:
+                raise RuntimeError(f"{mode} exited {code}; see {name}")
         native = json.loads((session / "workbench/native-workbench-receipt.json").read_text())
         if native["status"] != "PASS":
             raise RuntimeError("Native workbench receipt did not pass")
@@ -74,6 +78,8 @@ def main() -> int:
             shutil.copytree(session / "workbench", output / "native", dirs_exist_ok=True)
         if (session / "status-menu.json").is_file():
             shutil.copy2(session / "status-menu.json", output / "status-menu.json")
+        if (session / "app-startup.jsonl").is_file():
+            shutil.copy2(session / "app-startup.jsonl", output / "app-startup.jsonl")
         (output / "runner-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
         print(json.dumps(receipt, indent=2))
     return 0 if receipt["status"] == "PASS" else 1

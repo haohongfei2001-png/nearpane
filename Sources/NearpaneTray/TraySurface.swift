@@ -15,10 +15,13 @@ public struct TraySurface: View {
     @Environment(\.displayScale) private var displayScale
     @Namespace private var morph
     let settings: DisplaySettings
+    let showsCaptureControls: Bool
     public init(_ module: TrayModule, left: Bool) { self.init(module,left:left,settings:.init()) }
-    public init(_ module: TrayModule, left: Bool, settings: DisplaySettings, edge: SurfaceEdge? = nil) {
+    public init(_ module: TrayModule, left: Bool, settings: DisplaySettings, edge: SurfaceEdge? = nil,
+                showsCaptureControls: Bool = false) {
         self.module = module; self.left = left; self.settings = settings
         self.edge = edge ?? settings.edge ?? (left ? .left : .right)
+        self.showsCaptureControls = showsCaptureControls
     }
 
     public var body: some View {
@@ -27,23 +30,35 @@ public struct TraySurface: View {
             let viewport = outer.size
             let pad = settings.points(.trayPadding, in: outer.size.width)
             let gap = settings.points(.columnGap, in: outer.size.width)
-            let rowGap = settings.points(.rowGap, in: viewport.height)
-            let slots = module.slots
+            let controlsHeight = showsCaptureControls ? CGFloat(WorkbenchVisualPolicy.captureControlsHeight) : 0
+            let warehouseViewport = CGSize(width: viewport.width, height: max(0, viewport.height - controlsHeight))
+            let rowGap = settings.points(.rowGap, in: warehouseViewport.height)
+            // The camera is now an ordinary button-board entry. Its three capture
+            // actions live in this domain header; the warehouse contains images only.
+            let slots = showsCaptureControls ? module.imageSlots : module.slots
             let columns = edge.isHorizontal ? 1 : 2
             let width = TrayLayout.warehouseCellWidth(viewport: outer.size.width, padding: pad,
                                                       gap: gap, displayScale: displayScale, columns: columns)
-            // Pressure clips/reduces visible rows; it never scales the actual
-            // thumbnail or the mode/cancel hit targets down to fit the viewport.
             let cell = CGSize(width: width, height: 63)
-            let entryHeight: CGFloat? = module.latestSlots == [.camera] ? (width < 80 ? 57 : 40) : nil
+            let entryHeight: CGFloat? = !showsCaptureControls && module.latestSlots == [.camera] ? (width < 80 ? 57 : 40) : nil
             VStack(spacing: 0) {
-                TrayWarehouseScroll(module: module, slots: slots, viewport: viewport, cell: cell,
+                if showsCaptureControls {
+                    TrayCaptureControls(module: module,
+                        cell: CGSize(width: max(0, viewport.width - 2 * pad), height: controlsHeight))
+                        .disabled(!module.active || !module.connected || !module.captureEntry)
+                        .padding(.horizontal, pad)
+                        .frame(width: viewport.width, height: controlsHeight)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("截图方式")
+                        .accessibilityIdentifier("screenshot-capture-controls")
+                }
+                TrayWarehouseScroll(module: module, slots: slots, viewport: warehouseViewport, cell: cell,
                                     columnGap: gap, rowGap: rowGap, padding: pad,
                                     compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
                                     captureActive: module.captureSessionActive, columns: columns) { slot, itemSize in
                     AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
                 }
-                .frame(width: viewport.width, height: viewport.height)
+                .frame(width: warehouseViewport.width, height: warehouseViewport.height)
             }
             .contentShape(Rectangle())
             .background { TrayCaptureWindowLevel(active: module.captureSessionActive) }

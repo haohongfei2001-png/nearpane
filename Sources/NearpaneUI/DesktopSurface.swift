@@ -10,6 +10,8 @@ private typealias ViewState<T> = State<T>
     var referenceWidth: Double?
     var presentationEdge: SurfaceEdge?
     var revealModuleID: String?
+    var domainSelection = DualSurfaceSelection()
+    let notebookEditorSession = NotebookTextEditor.Session()
     var isFullscreenPresentation = false
     var content: PanelContent = .full
     var secondary = false
