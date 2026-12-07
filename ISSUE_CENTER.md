@@ -265,7 +265,7 @@
 ### NP-SIDEBAR-MINIMIZE-001 — 侧栏最小化必须转换为可见小竖条，不得隐藏消失
 
 - **优先级：** P1
-- **状态：** 已验证（bce2b66a 普通最小化后 44×82 pt 竖条可见，两轮真实展开/收起、同窗与原内容/模块保持、偏好和资料恢复通过；同轮侧栏/全屏 119 项及真实 Chrome 18 项全 PASS，未冒称物理多屏/热插拔已验证）
+- **状态：** 已重新打开。正式签名 127 在同一 Space 退出原生全屏后，未恢复普通侧栏。原验证范围保留：bce2b66a 中普通最小化后 44×82 pt 竖条可见，两轮真实展开/收起、同窗与原内容/模块保持、偏好和资料恢复通过；同轮侧栏/全屏 119 项及真实 Chrome 18 项全 PASS。
 - **问题：** AI 开发过程将 Nearpane 侧栏的「最小化」错误理解为隐藏窗口、隐藏应用或让侧栏从桌面消失，偏离原有产品设计。最小化不是关闭或隐藏，而是把完整侧栏收起为原先设计的小型纵向竖条。
 - **正确产品语义：**
   1. **普通桌面主动最小化：** 用户执行 Nearpane 侧栏自身的最小化/收起操作后，完整侧栏原位变为贴边的小型纵向竖条。竖条保持可见、可点击；点击后原位展开同一完整侧栏，再次收起回到竖条。
@@ -293,7 +293,9 @@
 
 **同一测试资料下的后续独立观察。** 当时仅「主窗口」进入 AX 窗口清单。00:22:28（UTC+8）两次切换最小化仍没有竖条入口；00:22:54、00:22:55 选择左、右边缘有选中回读，仍只见主窗。00:22:58 正常重启独立测试实例后，原配置下重新出现一扇侧栏和原有截图、文件、待办控件。该段跨约 30 秒、每次操作均有离散采样；缺少同时刻的当前 Space ID，未判定与上述五轮相同成因。临时可通过正常退出后重开恢复本次测试状态，窗口不可见时的保存风险仍应独立评估。
 
-**代码跟踪。** Space 边界变更时，FullScreenPresentation 会撤下工具表面并舍弃前次呈现的观测依据；状态机仍保留前一阶段，接到新的普通桌面观测后才切回 ordinary。普通侧栏的抑制又以该阶段判定。这些路径可解释两个表面交接时出现空档；较长时间只剩主窗的个案究竟缺哪个状态更新仍待同步内部跟踪。[FullscreenPresentation.swift L85–95](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/FullscreenPresentation.swift#L85-L95)、[FullscreenTransition.swift L90–102](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneCore/FullscreenTransition.swift#L90-L102)。
+**2026-12-08 同一 Space 的持续失踪已实机复现。** 宿主进程身份始终一致。初始普通 Space 4 有 240×640 pt 侧栏，进入自有 AppKit 窗口的原生全屏 Space 103 后出现竖条。自有窗口报告退出全屏，回到同一个普通 Space 4，前台还原。退出后的 53 个样本中，直至 +7.035 秒，原侧栏（WindowServer ID 1970）仍离屏，其 Space 成员仍含 4，AX 窗口列表只见主窗 1971。后续独立快照仍未见可操作侧栏。用户此时无法继续操作侧栏。完整 Space 身份绑定重现 1 次，与先前五次短过渡和单独的重启恢复记录分别计数。内部状态卡住的具体原因待定位。回归须确认返回原显示器和 Space 后，面板在屏、指针命中、模块仍可直接操作，并覆盖重复进出全屏及原先完整／最小化两种状态。
+
+**代码跟踪。** Space 边界变更时，FullscreenPresentation 会撤下工具表面并舍弃前次呈现的观测依据；状态机仍保留前一阶段，接到新的普通桌面观测后才切回 ordinary。普通侧栏的抑制又以该阶段判定。这些路径可解释两个表面交接时出现空档；较长时间只剩主窗的个案究竟缺哪个状态更新仍待同步内部跟踪。[FullscreenPresentation.swift L85–95](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/FullscreenPresentation.swift#L85-L95)、[FullscreenTransition.swift L90–102](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneCore/FullscreenTransition.swift#L90-L102)。
 
 ### NP-STAGE-MANAGER-AVOIDANCE-001 — Stable 正式版避让 Apple 原生 Stage Manager 缩略栏
 
