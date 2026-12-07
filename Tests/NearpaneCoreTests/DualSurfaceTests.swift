@@ -252,6 +252,47 @@ struct DualSurfaceTests {
         #expect(layout.content.contentHeight == 220)
         #expect(!BuiltinCatalog.productManifests.contains { $0.id == id })
     }
+
+    @Test func savedNarrowThicknessFitsNormalButtonsAndKeepsCaptureCancelInTheGrid() throws {
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+                   BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.lyrics,
+                   BuiltinCatalog.desktop]
+        #expect(DualSurfacePolicy.buttonBoardTracks(horizontal: false, thickness: 168) == 2)
+        #expect(DualSurfacePolicy.buttonBoardTracks(horizontal: false, thickness: 188) == 3)
+        #expect(DualSurfacePolicy.buttonBoardTracks(horizontal: true, thickness: 112) == 1)
+        #expect(DualSurfacePolicy.buttonBoardTracks(horizontal: true, thickness: 128) == 2)
+        let layout = DualSurfaceLayout(width: 168, height: 800,
+            enabledModuleIDs: ids, favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.clock,
+            overflowExpanded: true, captureSessionActive: true)
+        let board = try #require(layout.buttonBoard)
+        let overlay = try #require(layout.overflowBoard)
+        // Four favorites, More and cancel fit three rows of two full 56 pt cells.
+        #expect(board == SurfaceRect(width: 168, height: 188))
+        #expect(overlay == SurfaceRect(width: 168, height: 308))
+        #expect(layout.content.frame(for: BuiltinCatalog.clock)?.y == 196)
+        #expect(layout.baseWidth == 168 && layout.baseHeight == 228)
+        #expect(layout.height == 308)
+
+        let horizontal = DualSurfaceLayout(width: 1000, height: 112,
+            enabledModuleIDs: ids, favoriteButtonCount: 4, activeModuleID: nil)
+        #expect(horizontal.buttonBoard == SurfaceRect(width: 308, height: 112))
+        #expect(horizontal.content.contentWidth == 308)
+    }
+
+    @Test func overflowKeepsTheClosedViewportSizeAvailableForNativeAnchoring() {
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+                   BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.lyrics,
+                   BuiltinCatalog.desktop]
+        func make(_ expanded: Bool) -> DualSurfaceLayout {
+            DualSurfaceLayout(width: 240, height: 800, enabledModuleIDs: ids,
+                favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.clock, overflowExpanded: expanded)
+        }
+        let closed = make(false), open = make(true)
+        #expect(closed.width == open.baseWidth && closed.height == open.baseHeight)
+        #expect(open.height > open.baseHeight)
+        #expect(closed.content.frame(for: BuiltinCatalog.clock) == open.content.frame(for: BuiltinCatalog.clock))
+        #expect(closed.buttonBoard == open.buttonBoard)
+    }
 }
 
 @MainActor private final class FavoriteStore: ConfigurationStore {

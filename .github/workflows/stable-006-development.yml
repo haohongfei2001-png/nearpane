@@ -25,7 +25,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   native:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        # Qualify the dual-surface change on both native macOS 26 architectures.
+        # Independent runner pools also avoid making one allocation queue the
+        # only source of compiler and native interaction results.
+        runner: ${{ fromJSON(github.ref == 'refs/heads/feature/stable-008-dual-surface' && '["macos-26", "macos-26-intel"]' || '["macos-26"]') }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -61,7 +68,7 @@ jobs:
         if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-stable-test-failure-${{ github.sha }}
+          name: Nearpane-stable-test-failure-${{ runner.arch }}-${{ github.sha }}
           path: |
             build/stable-development/tests.log
             build/stable-development/native-test-images
@@ -136,7 +143,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-stable-development-${{ github.sha }}
+          name: Nearpane-stable-development-${{ runner.arch }}-${{ github.sha }}
           path: |
             build/stable-development/*.log
             build/stable-development/*.json

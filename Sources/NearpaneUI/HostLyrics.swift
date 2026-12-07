@@ -23,6 +23,8 @@ final class HostLyrics: HostModule {
     @ObservationIgnored var requestManagementPage: ((String) -> Void)?
     private let verificationOnly: Bool
     @ObservationIgnored var heightDidChange: (() -> Void)?
+    /// The first valid media presentation is observable before any card mounts.
+    @ObservationIgnored var presentationBegan: (() -> Void)?
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var subscriptions = Set<AnyCancellable>()
     @ObservationIgnored private var pendingRefresh = false
@@ -117,6 +119,7 @@ final class HostLyrics: HostModule {
         let visible = requested && module.isPresented && (model.ownsSession || verificationOnly) &&
             policy.shouldPresent(model.snapshot, wasVisible: height > 0 && mounted && !hostHidden, isInteracting: interacting)
         let next = visible ? Double(model.panelContent == .lyrics ? LyricPanelLayout.lyricsHeight : LyricPanelLayout.compactHeight) : 0
+        let beganPresentation = height == 0 && next > 0
         let changed = height != next
         if changed { height = next }
         let nextStatus: String
@@ -127,6 +130,7 @@ final class HostLyrics: HostModule {
         else { nextStatus = model.snapshot.statusMessage ?? (visible ? "正在跟随播放器" : "播放音乐时自动显示") }
         if status != nextStatus { status = nextStatus }
         updateVisibility()
+        if beganPresentation { presentationBegan?() }
         if changed { heightDidChange?() }
         if requested && !module.isPresented && worker == nil && !verificationOnly {
             // Another client explicitly took the shared session. Do not ping-pong.

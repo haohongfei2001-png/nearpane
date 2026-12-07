@@ -226,6 +226,42 @@ struct FullscreenToolSettingsTests {
         }
     }
 
+    @Test func moreKeepsTheClosedSurfaceScreenOriginUntilItsGrowthNeedsScreenClamping() throws {
+        let rect = SurfaceRect(x: 0, y: 0, width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "overflow-origin", frame: rect, visibleFrame: rect)
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+                   BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.lyrics]
+        for edge in SurfaceEdge.allCases {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            settings.fullscreenTools.corner = .topLeft
+            let closed = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
+                enabledModuleIDs: ids, favoriteButtonCount: 4, usesDualSurface: true))
+            let open = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
+                enabledModuleIDs: ids, favoriteButtonCount: 4, buttonBoardExpanded: true,
+                usesDualSurface: true))
+            let closedFrame = try #require(settings.fullscreenToolFrame(on: screen,
+                expanded: true, count: 1, workspace: closed))
+            let openFrame = try #require(settings.fullscreenToolFrame(on: screen,
+                expanded: true, count: 1, workspace: open))
+            #expect(open.baseWidth == closed.width && open.baseHeight == closed.height)
+            #expect(openFrame.x == closedFrame.x)
+            #expect(openFrame.y + openFrame.height == closedFrame.y + closedFrame.height)
+            #expect(screen.visibleFrame.geometry.intersection(openFrame.geometry) == openFrame.geometry)
+        }
+        var right = DisplaySettings()
+        right.edge = .top
+        right.fullscreenTools.corner = .topRight
+        let expanded = try #require(FullscreenWorkspaceLayout(on: screen, settings: right,
+            enabledModuleIDs: ids, favoriteButtonCount: 4, buttonBoardExpanded: true,
+            usesDualSurface: true))
+        let frame = try #require(right.fullscreenToolFrame(on: screen,
+            expanded: true, count: 1, workspace: expanded))
+        // Growth from a right-aligned base has no free space to its right.
+        #expect(frame.x == rect.width - FullscreenRailMetrics.edgeInset - expanded.width)
+        #expect(frame.y + frame.height == rect.height - FullscreenRailMetrics.edgeInset)
+    }
+
     @Test func smallScreensRetainControlSizeAndScrollTheRemainingContent() throws {
         let rect = SurfaceRect(width: 900, height: 300)
         let screen = ScreenGeometry(id: "small", frame: rect, visibleFrame: rect)

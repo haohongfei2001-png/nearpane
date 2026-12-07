@@ -10,13 +10,14 @@ struct DomainButtonBoard: View {
     let selection: DualSurfaceSelection
     let preferences: [ModulePreference]
     let edge: SurfaceEdge
+    let thickness: Double
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
-            edge: edge, settings: settings, modules: modules,
+            edge: edge, thickness: thickness, settings: settings, modules: modules,
             captureSessionActive: captureSessionActive, overflow: false)
     }
 }
@@ -26,13 +27,14 @@ struct DomainButtonOverflowBoard: View {
     let selection: DualSurfaceSelection
     let preferences: [ModulePreference]
     let edge: SurfaceEdge
+    let thickness: Double
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
-            edge: edge, settings: settings, modules: modules,
+            edge: edge, thickness: thickness, settings: settings, modules: modules,
             captureSessionActive: captureSessionActive, overflow: true)
     }
 }
@@ -42,6 +44,7 @@ private struct DomainButtons: View {
     let selection: DualSurfaceSelection
     let preferences: [ModulePreference]
     let edge: SurfaceEdge
+    let thickness: Double
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
@@ -63,11 +66,13 @@ private struct DomainButtons: View {
     var body: some View {
         Group {
             if edge.isHorizontal {
-                LazyHGrid(rows: Array(repeating: GridItem(.fixed(56), spacing: 4), count: 2), spacing: 4) {
+                LazyHGrid(rows: Array(repeating: GridItem(.fixed(56), spacing: 4),
+                    count: DualSurfacePolicy.buttonBoardTracks(horizontal: true, thickness: thickness)), spacing: 4) {
                     cells
                 }
             } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4), count: 3), spacing: 4) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4),
+                    count: DualSurfacePolicy.buttonBoardTracks(horizontal: false, thickness: thickness)), spacing: 4) {
                     cells
                 }
             }
@@ -85,11 +90,25 @@ private struct DomainButtons: View {
     }
 
     @ViewBuilder private var cells: some View {
+        // Cancellation stays in the first visible cell even in a short overlay.
+        #if canImport(NearpaneTray)
+        if showsCancel, let modules {
+            VStack(spacing: 0) {
+                TrayCaptureCancelControl(module: modules.tray, size: 32)
+                Text("取消截图").font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+            .frame(width: 56, height: 56)
+        }
+        #endif
         ForEach(manifests) { manifest in
             DomainButtonCell(host: host, manifest: manifest, selected: selection.activeModuleID == manifest.id) {
                 NotebookTextEditor.finishSidebarEditing()
-                if selection.activeModuleID == manifest.id,
-                   manifest.id == BuiltinCatalog.screenshots, captureSessionActive {
+                // An automatic arrival opens More over its workspace. Its first
+                // choice exposes that workspace; a later manual repeat closes it.
+                let keepsCurrentDomain = selection.activeModuleID == manifest.id &&
+                    ((overflow && !selection.manuallySelected) ||
+                     (manifest.id == BuiltinCatalog.screenshots && captureSessionActive))
+                if keepsCurrentDomain {
                     selection.selectManually(manifest.id, favoriteIDs: favoriteIDs)
                 } else {
                     selection.toggle(manifest.id, favoriteIDs: favoriteIDs)
@@ -116,15 +135,6 @@ private struct DomainButtons: View {
             .help(overflow ? "收起更多功能" : "显示更多功能")
             .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
         }
-        #if canImport(NearpaneTray)
-        if showsCancel, let modules {
-            VStack(spacing: 0) {
-                TrayCaptureCancelControl(module: modules.tray, size: 32)
-                Text("取消截图").font(.system(size: 10)).foregroundStyle(.secondary)
-            }
-            .frame(width: 56, height: 56)
-        }
-        #endif
     }
 }
 

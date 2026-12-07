@@ -1,0 +1,86 @@
+{
+  "observations": [
+    {
+      "epoch": 1796664884.527524,
+      "round": 1,
+      "noticeBeforePreview": true,
+      "previewVisibleAndWarningCleared": true,
+      "oldDraftWhileLocked": true,
+      "oldDraftAt5_5s": true,
+      "warningAt5_5s": false,
+      "oldDraftAtEnd": true,
+      "warningAtEnd": false,
+      "releasedForSeconds": 10.77,
+      "editedTextRetained": true,
+      "reportCountsUnchanged": true,
+      "previewReturn": 0
+    },
+    {
+      "epoch": 1796664898.2472692,
+      "round": 2,
+      "noticeBeforePreview": true,
+      "previewVisibleAndWarningCleared": true,
+      "oldDraftWhileLocked": true,
+      "oldDraftAt5_5s": true,
+      "warningAt5_5s": false,
+      "oldDraftAtEnd": true,
+      "warningAtEnd": false,
+      "releasedForSeconds": 10.76,
+      "editedTextRetained": true,
+      "reportCountsUnchanged": true,
+      "previewReturn": 0
+    },
+    {
+      "epoch": 1796664912.158139,
+      "round": 3,
+      "noticeBeforePreview": true,
+      "previewVisibleAndWarningCleared": true,
+      "oldDraftWhileLocked": true,
+      "oldDraftAt5_5s": true,
+      "warningAt5_5s": false,
+      "oldDraftAtEnd": true,
+      "warningAtEnd": false,
+      "releasedForSeconds": 10.76,
+      "editedTextRetained": true,
+      "reportCountsUnchanged": true,
+      "previewReturn": 0
+    },
+    {
+      "epoch": 1796664925.860244,
+      "round": 4,
+      "noticeBeforePreview": true,
+      "previewVisibleAndWarningCleared": true,
+      "oldDraftWhileLocked": true,
+      "oldDraftAt5_5s": true,
+      "warningAt5_5s": false,
+      "oldDraftAtEnd": true,
+      "warningAtEnd": false,
+      "releasedForSeconds": 10.72,
+      "editedTextRetained": true,
+      "reportCountsUnchanged": true,
+      "previewReturn": 0
+    },
+    {
+      "epoch": 1796664939.5291982,
+      "round": 5,
+      "noticeBeforePreview": true,
+      "previewVisibleAndWarningCleared": true,
+      "oldDraftWhileLocked": true,
+      "oldDraftAt5_5s": true,
+      "warningAt5_5s": false,
+      "oldDraftAtEnd": true,
+      "warningAtEnd": false,
+      "releasedForSeconds": 10.75,
+      "editedTextRetained": true,
+      "reportCountsUnchanged": true,
+      "previewReturn": 0
+    }
+  ],
+  "explicitEditSavingAfterRelease": [
+    true,
+    true,
+    true,
+    true,
+    true
+  ]
+}

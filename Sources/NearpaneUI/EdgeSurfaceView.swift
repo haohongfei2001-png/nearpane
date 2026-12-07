@@ -14,6 +14,7 @@ public struct EdgeSurfaceView: View {
     private let openManagement: ((String, String?) -> Void)?
     @ViewState private var scrollOffset = 0.0
     @ViewState private var localDomainSelection = DualSurfaceSelection()
+    @ViewState private var localNotebookEditorSession = NotebookTextEditor.Session()
     @ViewState private var fileDropTargeted = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -92,6 +93,13 @@ public struct EdgeSurfaceView: View {
                 displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0)
             let layout = composition.content
             let activeID = composition.activeModuleID
+            let captureHeaderClipped = horizontal
+                ? layout.screenshots.x + layout.screenshots.width > geometry.size.width + 0.5
+                    || layout.screenshots.y + WorkbenchVisualPolicy.captureControlsHeight > geometry.size.height + 0.5
+                : layout.screenshots.y + WorkbenchVisualPolicy.captureControlsHeight > geometry.size.height + 0.5
+            let captureScrollAnchor = captureActive && activeID == BuiltinCatalog.screenshots
+                && composition.overflowBoard == nil && captureHeaderClipped
+                ? BuiltinCatalog.screenshots : "nearpane-board-origin"
             let overflows = horizontal ? layout.contentWidth > geometry.size.width + 0.5
                 : layout.contentHeight > geometry.size.height + 0.5
             let visibleLayout = layout.translated(x: horizontal && overflows ? scrollOffset : 0,
@@ -113,6 +121,7 @@ public struct EdgeSurfaceView: View {
                         .overlayScrollbars()
                 }
                 .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
+                .scrollDisabled(captureActive)
                 .scrollIndicators(.hidden)
                 .coordinateSpace(name: "nearpane-module-scroll")
                 .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] in offset.wrappedValue = $0 }
@@ -124,7 +133,17 @@ public struct EdgeSurfaceView: View {
                 .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
                 .onChange(of: selectedEdge) { _, _ in
                     scrollOffset = 0
-                    proxy.scrollTo("nearpane-board-origin", anchor: .topLeading)
+                    proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
+                }
+                .onChange(of: composition.overflowBoard != nil) { _, _ in
+                    scrollOffset = 0
+                    proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
+                }
+                .onChange(of: captureScrollAnchor) { _, target in
+                    proxy.scrollTo(target, anchor: .topLeading)
+                }
+                .onChange(of: geometry.size) { _, _ in
+                    if captureActive { proxy.scrollTo(captureScrollAnchor, anchor: .topLeading) }
                 }
                 .onChange(of: display?.revealModuleID, initial: true) { _, id in
                     if let id { presentDomain(id) }
@@ -134,7 +153,7 @@ public struct EdgeSurfaceView: View {
                 }
                 .onChange(of: activeID, initial: true) { old, next in
                     scrollOffset = 0
-                    proxy.scrollTo("nearpane-board-origin", anchor: .topLeading)
+                    proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
                     #if canImport(NearpaneTray)
                     if old == BuiltinCatalog.screenshots, next != BuiltinCatalog.screenshots {
                         modules?.tray.dismissCaptureMenuIfIdle()
@@ -144,8 +163,10 @@ public struct EdgeSurfaceView: View {
                     updateDesktopExposure(activeID: next)
                 }
                 .onChange(of: display?.interactionVisible) { _, _ in updateDesktopExposure(activeID: activeID) }
-                .onChange(of: modules?.lyricsHeight ?? 0, initial: true) { old, next in
-                    if next > 0, old <= 0 || domainSelection.activeModuleID == nil {
+                .onChange(of: modules?.lyricsHeight ?? 0) { old, next in
+                    // The primary session receives the real playback event
+                    // before Host startup; secondary surfaces keep local choices.
+                    if display?.secondary == true, next > 0, old <= 0 {
                         presentDomain(BuiltinCatalog.lyrics, automatic: true)
                     }
                     if next <= 0, domainSelection.activeModuleID == BuiltinCatalog.lyrics,
@@ -156,7 +177,11 @@ public struct EdgeSurfaceView: View {
                     if next != old { presentDomain(BuiltinCatalog.files, automatic: true) }
                 }
                 .onChange(of: captureActive, initial: true) { _, active in
-                    if active { presentDomain(BuiltinCatalog.screenshots, automatic: true) }
+                    if active {
+                        scrollOffset = 0
+                        proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
+                        presentDomain(BuiltinCatalog.screenshots, automatic: true)
+                    }
                 }
                 .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted) { providers in
                     guard preferences.contains(where: { $0.id == BuiltinCatalog.files }),
@@ -182,6 +207,7 @@ public struct EdgeSurfaceView: View {
     private func moduleContents(composition: DualSurfaceLayout, preferences: [ModulePreference]) -> some View {
         let layout = composition.content
         let activeID = composition.activeModuleID
+        let showsOverflow = composition.overflowBoard != nil
         return ZStack(alignment: .topLeading) {
             if let id = activeID, let rect = layout.frame(for: id) {
                 activeWorkspace(id: id, layout: layout)
@@ -189,21 +215,23 @@ public struct EdgeSurfaceView: View {
                     .accessibilityIdentifier("nearpane-domain-workspace-" + id)
                     .place(in: rect)
                     .id(id)
-                    .accessibilityHidden(domainSelection.overflowExpanded)
-                    .allowsHitTesting(!domainSelection.overflowExpanded)
+                    .accessibilityHidden(showsOverflow)
+                    .allowsHitTesting(!showsOverflow)
             }
             if let rect = composition.buttonBoard {
                 DomainButtonBoard(host: host, selection: domainSelection, preferences: preferences,
-                    edge: selectedEdge, settings: settings, modules: modules,
+                    edge: selectedEdge, thickness: selectedEdge.isHorizontal ? rect.height : rect.width,
+                    settings: settings, modules: modules,
                     captureSessionActive: captureActive)
                     .place(in: rect)
-                    .opacity(domainSelection.overflowExpanded ? 0 : 1)
-                    .allowsHitTesting(!domainSelection.overflowExpanded)
-                    .accessibilityHidden(domainSelection.overflowExpanded)
+                    .opacity(showsOverflow ? 0 : 1)
+                    .allowsHitTesting(!showsOverflow)
+                    .accessibilityHidden(showsOverflow)
             }
             if let rect = composition.overflowBoard {
                 DomainButtonOverflowBoard(host: host, selection: domainSelection, preferences: preferences,
-                    edge: selectedEdge, settings: settings, modules: modules,
+                    edge: selectedEdge, thickness: selectedEdge.isHorizontal ? rect.height : rect.width,
+                    settings: settings, modules: modules,
                     captureSessionActive: captureActive)
                     .place(in: rect)
                     .zIndex(50)
@@ -255,7 +283,8 @@ public struct EdgeSurfaceView: View {
     }
 
     private func notes(_ notebook: SidebarNotebook) -> some View {
-        QuickNotesCard(notebook: notebook) { record in
+        QuickNotesCard(notebook: notebook,
+            editorSession: display?.notebookEditorSession ?? localNotebookEditorSession) { record in
             modules?.openManagementPage?(BuiltinCatalog.memo, record.map { "record:" + $0.uuidString } ?? "library")
         }
     }

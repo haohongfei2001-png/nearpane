@@ -343,6 +343,15 @@ public final class EmbeddedModules {
         lyrics?.openingFailed = { [weak host, weak lyrics = self.lyrics] in
             if let lyrics { host?.registry.reportFailure(BuiltinCatalog.lyrics, from: lyrics) }
         }
+        // Playback may arrive while Host startup is still awaiting another
+        // module. Wire the event here so no mounted SwiftUI observer is required.
+        lyrics?.presentationBegan = { [weak self, weak host] in
+            guard let self, let host else { return }
+            let available = DualSurfacePolicy.enabled(host.registry.preferences)
+            guard available.contains(where: { $0.id == BuiltinCatalog.lyrics }) else { return }
+            let favorites = Set(DualSurfacePolicy.favorites(available).map(\.id))
+            self.domainSelection.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites)
+        }
         #endif
         return host
     }

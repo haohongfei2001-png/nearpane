@@ -101,10 +101,21 @@ public enum DualSurfacePolicy {
         }
     }
 
-    public static func buttonBoardExtent(itemCount: Int, horizontal: Bool, showsOverflow: Bool = true) -> Double {
+    /// Cross-axis tracks adapt to the real panel thickness while every control
+    /// retains its 56 pt side, 4 pt separation and 6 pt surrounding inset.
+    public static func buttonBoardTracks(horizontal: Bool, thickness: Double? = nil) -> Int {
+        let maximum = horizontal ? 2 : 3
+        guard let thickness else { return maximum }
+        guard thickness.isFinite else { return 1 }
+        let fitting = floor((max(0, thickness) - 12 + 4) / 60)
+        return max(1, Int(min(Double(maximum), max(0, fitting))))
+    }
+
+    public static func buttonBoardExtent(itemCount: Int, horizontal: Bool, showsOverflow: Bool = true,
+                                         thickness: Double? = nil) -> Double {
         let count = max(0, itemCount) + (showsOverflow ? 1 : 0)
         guard count > 0 else { return 0 }
-        let tracks = horizontal ? 2 : 3
+        let tracks = buttonBoardTracks(horizontal: horizontal, thickness: thickness)
         let cells = Int(ceil(Double(count) / Double(tracks)))
         return Double(cells) * 56 + Double(max(0, cells - 1)) * 4 + 12
     }
@@ -120,6 +131,10 @@ public struct DualSurfaceLayout: Equatable, Sendable {
     public let content: SurfaceLayout
     public let width: Double
     public let height: Double
+    /// Size with the overflow cover closed, used to keep the same screen origin
+    /// while the same native window grows to contain that cover.
+    public let baseWidth: Double
+    public let baseHeight: Double
 
     public init(width: Double, height: Double, settings: DisplaySettings = .init(),
                 content: PanelContent = .full, enabledModuleIDs: [String],
@@ -149,9 +164,11 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         let showsOverflow = enabled.count > favoriteCount
         let showsCancel = captureSessionActive && active != BuiltinCatalog.screenshots
         let buttonExtent = enabled.isEmpty ? 0 : DualSurfacePolicy.buttonBoardExtent(
-            itemCount: favoriteCount + (showsCancel ? 1 : 0), horizontal: horizontal, showsOverflow: showsOverflow)
+            itemCount: favoriteCount + (showsCancel ? 1 : 0), horizontal: horizontal,
+            showsOverflow: showsOverflow, thickness: thickness)
         let overflowExtent = overflowExpanded && showsOverflow ? DualSurfacePolicy.buttonBoardExtent(
-            itemCount: enabled.count + (captureSessionActive ? 1 : 0), horizontal: horizontal, showsOverflow: true) : 0
+            itemCount: enabled.count + (captureSessionActive ? 1 : 0), horizontal: horizontal,
+            showsOverflow: true, thickness: thickness) : 0
         let offset = buttonExtent + (active == nil ? 0 : DualSurfacePolicy.boardGap)
         let domainAvailable = max(0, available - offset)
         let imageCount = max(0, trayImageCount, trayHasHistory ? 1 : 0)
@@ -180,7 +197,9 @@ public struct DualSurfaceLayout: Equatable, Sendable {
                 .withContentExtent(width: frame.width, height: frame.height)
         }
         let domainExtent = active == nil ? 0 : (horizontal ? base.contentWidth : base.contentHeight)
-        let naturalExtent = max(buttonExtent, offset + domainExtent, overflowExtent)
+        let baseExtent = max(buttonExtent, offset + domainExtent)
+        let naturalExtent = max(baseExtent, overflowExtent)
+        let fittedBaseExtent = min(available, baseExtent)
         let fittedExtent = min(available, naturalExtent)
         let board: SurfaceRect? = buttonExtent > 0 ? (horizontal
             ? .init(width: buttonExtent, height: thickness)
@@ -192,6 +211,8 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         self.overflowBoard = overflow
         self.width = enabled.isEmpty ? 0 : (horizontal ? fittedExtent : thickness)
         self.height = enabled.isEmpty ? 0 : (horizontal ? thickness : fittedExtent)
+        self.baseWidth = enabled.isEmpty ? 0 : (horizontal ? fittedBaseExtent : thickness)
+        self.baseHeight = enabled.isEmpty ? 0 : (horizontal ? thickness : fittedBaseExtent)
         self.content = base.translated(x: horizontal ? offset : 0, y: horizontal ? 0 : offset)
             .withContentExtent(width: enabled.isEmpty ? 0 : (horizontal ? naturalExtent : thickness),
                                height: enabled.isEmpty ? 0 : (horizontal ? thickness : naturalExtent))

@@ -471,9 +471,9 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
-    @Test func cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel() async throws {
+    @Test(arguments: [CGSize(width: 96, height: 72), CGSize(width: 114, height: 44), CGSize(width: 228, height: 44)])
+    func cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel(size: CGSize) async throws {
         let f = try CaptureFixture(); try await f.open()
-        let size = CGSize(width: 96, height: 72)
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
         let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
@@ -492,13 +492,14 @@ struct TrayCaptureSessionTests {
                 + "expanded=\(f.module.expanded), identifiers=\(ids)"
         }
         view.layoutSubtreeIfNeeded()
-        try await render(view, name: "capture-controls-default-started")
+        let dimension = "\(Int(size.width))x\(Int(size.height))"
+        try await render(view, name: "capture-controls-default-started-" + dimension)
         try await until("raising capture controls above selection", diagnostics: diagnostic) {
             view.layoutSubtreeIfNeeded(); return panel.level == InteractiveScreenshotController.controlsWindowLevel
         }
-        try await render(view, name: "capture-controls-region-cancel")
+        try await render(view, name: "capture-controls-region-cancel-" + dimension)
         f.module.capture(.window)
-        try await render(view, name: "capture-controls-window-cancel")
+        try await render(view, name: "capture-controls-window-cancel-" + dimension)
         var cancel: NSObject?
         try await until("publishing the switched X accessibility target", diagnostics: diagnostic) {
             cancel = Self.accessibilityNode("tray-capture-cancel", in: panel)

@@ -38,12 +38,34 @@ struct PanelSizeLayout {
                 displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
             guard composition.buttonBoard != nil else { return nil }
             let extent = horizontal ? composition.width : composition.height
-            guard let rect = settings.panel(on: screen, fallbackEdge: edge,
+            guard var rect = settings.panel(on: screen, fallbackEdge: edge,
                 heightFraction: maximum > 0 ? extent / maximum : 1, floating: floating) else { return nil }
+            if composition.overflowBoard != nil {
+                let baseExtent = horizontal ? composition.baseWidth : composition.baseHeight
+                if let base = settings.panel(on: screen, fallbackEdge: edge,
+                    heightFraction: maximum > 0 ? baseExtent / maximum : 1, floating: floating) {
+                    // Cover the existing buttons in place. Re-centering a larger
+                    // NSPanel would move the domain even with unchanged local frames.
+                    let safe = screen.visibleFrame
+                    rect.x = min(safe.x + safe.width - rect.width, max(safe.x, base.x))
+                    rect.y = min(safe.y + safe.height - rect.height,
+                        max(safe.y, base.y + base.height - rect.height))
+                }
+            }
             frame = rect
             surfaceLayout = composition.content
             let thickness = horizontal ? rect.height : rect.width
-            form = thickness >= (horizontal ? 128 : 188) && extent >= 68 ? .full : .compact
+            let board = composition.buttonBoard!
+            var requiredExtent = horizontal ? board.width : board.height
+            if composition.activeModuleID == BuiltinCatalog.screenshots,
+               composition.overflowBoard == nil {
+                let shots = composition.content.screenshots
+                requiredExtent = horizontal ? shots.x + shots.width
+                    : shots.y + WorkbenchVisualPolicy.captureControlsHeight
+            }
+            // Reflow the selector at narrow widths without shrinking controls.
+            // A short viewport must expose the complete capture entry/cancel path.
+            form = thickness >= 128 && extent >= requiredExtent ? .full : .compact
             return
         }
         let layout = LayoutComposer.compose(width: full.width, height: full.height, pinnedCount: pinnedCount,
