@@ -352,7 +352,7 @@
       },
       "filteredCapture": {
         "addedSource": "riftlet-filtered-capture.swift",
-        "addedSHA256": "6f9c0cb7ed6c7239caaa2bc51bccc2a4b11097ae4fdc562a2cd466be7f6d5ccb",
+        "addedSHA256": "34933f8ec6d7e1c02a177a27708a01537b5523731948b4e314e91669dcd6289a",
         "files": {
           "InteractiveScreenshotController.swift": {
             "patch": "riftlet-filtered-InteractiveScreenshotController.patch",
@@ -365,7 +365,7 @@
             "compiledSHA256": "83ced5a5e1e4a002e8b9549a425dd02c5d1f9c941eb6dfe7a79351e5b9289e92"
           }
         },
-        "compiledSHA256": "b7bef61472264c094f69fa984a5e713ce5449535a29ae5b0b04c163a4c7c2df4"
+        "compiledSHA256": "317eb092a7c23395104f8335c5a6c247508ff4b333bfff64d35d134c6bdc5b1f"
       },
       "warehouseCore": {
         "patchSHA256": "bb0e1b51c6d0daac74bfbdc8e2fef1b575974c7379af14dab55bc46fe26aecc3",

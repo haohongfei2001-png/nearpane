@@ -13,7 +13,7 @@ enum InteractiveScreenshotWindowDiscovery {
     @MainActor
     static func windows(from info: [[String: Any]], primaryScreenTop: CGFloat,
                         excludingPID: Int32, displayBounds: [CGRect]? = nil,
-                        isSystemHost: (Int32) -> Bool = isBackgroundSystemHost) -> [InteractiveScreenshotWindow] {
+                        isSystemHost: @MainActor (Int32) -> Bool = isBackgroundSystemHost) -> [InteractiveScreenshotWindow] {
         // WindowServer's rectangle includes transparent pixels. System UI
         // processes can own elevated display-sized backing surfaces that are
         // not selectable application windows (e.g. notification overlays).
