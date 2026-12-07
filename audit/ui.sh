@@ -105,7 +105,7 @@ static NSArray *keys(NSString *prefix) {
     inventory();
     return [[elements.allKeys filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF BEGINSWITH %@",prefix]] sortedArrayUsingSelector:@selector(compare:)];
 }
-static BOOL typeText(NSString *ident, NSString *text) {
+static BOOL auditEnterText(NSString *ident, NSString *text) {
     inventory(); AXUIElementRef field = (__bridge AXUIElementRef)elements[ident];
     if (!field) { logEvent(@"textInput",@{@"id":ident,@"result":@"no field"}); return NO; }
     AXError rc = AXUIElementSetAttributeValue(field,kAXFocusedAttribute,kCFBooleanTrue);
@@ -134,10 +134,10 @@ static void scenarioTask(void) {
     NSMutableArray *newIds=[keys(@"task-board-editor-") mutableCopy]; [newIds removeObjectsInArray:initial];
     if (newIds.count!=1) {logEvent(@"taskCreate",@{@"newEditors":newIds,@"before":initial}); return;}
     NSString *editor=newIds[0], *token=[NSString stringWithFormat:@"巡检-A8-%d", getpid()];
-    if (!typeText(editor,token)) return;
+    if (!auditEnterText(editor,token)) return;
     NSString *toggle=[editor stringByReplacingOccurrencesOfString:@"task-board-editor-" withString:@"task-board-toggle-"];
     press(toggle); snap(@"tasks-completed",NO);
-    if (!typeText(@"tasks-search",token)) return;
+    if (!auditEnterText(@"tasks-search",token)) return;
     NSArray *filtered=keys(@"task-board-editor-");
     if (!press(@"tasks-add")) return;
     NSArray *afterAdd=keys(@"task-board-editor-");
@@ -171,14 +171,27 @@ static void runAX(void) {
             if(press([@"settings-nav-" stringByAppendingString:page])) snap([@"settings-" stringByAppendingString:page],[page isEqual:@"dimensions"] || [page isEqual:@"permissions"]);
         }
     }
-    if (press(@"main-nav-modules")) snap(@"modules",YES);
+    if (press(@"main-nav-modules")) {
+        snap(@"modules",YES);
+        for(NSString *suffix in @[@"tasks",@"files"]) {
+            NSString *ident = [@"module-enabled-com.holdsnow.nearpane." stringByAppendingString:suffix];
+            inventory();
+            AXUIElementRef toggle=(__bridge AXUIElementRef)elements[ident];
+            if(toggle && [scalar(attr(toggle,@"AXValue")) isEqual:@"0"]) {
+                press(ident); waitMS(550); inventory();
+                toggle=(__bridge AXUIElementRef)elements[ident];
+                logEvent(@"moduleSwitch",@{@"id":ident,@"valueAfter":toggle ? scalar(attr(toggle,@"AXValue")) : @"control unavailable"});
+            }
+        }
+        snap(@"modules-after-enable",NO);
+    }
     if (press(@"main-nav-library")) {
         for(NSString *page in @[@"screenshotArchive",@"fileArchive",@"memoArchive"]) {
             if(press([@"settings-nav-" stringByAppendingString:page])) snap(page,YES);
         }
         inventory();
-        if (elements[@"notebook-editor-document"] && typeText(@"notebook-editor-document",@"云端巡检 A8")) {
-            if (press(@"notebook-show-search") && typeText(@"notebook-search",@"A8")) snap(@"memo-search",YES);
+        if (elements[@"notebook-editor-document"] && auditEnterText(@"notebook-editor-document",@"云端巡检 A8")) {
+            if (press(@"notebook-show-search") && auditEnterText(@"notebook-search",@"A8")) snap(@"memo-search",YES);
         }
         scenarioTask();
     }

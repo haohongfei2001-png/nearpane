@@ -40,11 +40,15 @@ jobs:
       - name: Exercise additional same-process residence scenarios when present
         if: ${{ !cancelled() && env.APP != '' && hashFiles('audit/residence.swift') != '' }}
         timeout-minutes: 10
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: swift audit/residence.swift "$APP" "$PWD/evidence/residence" 300
       - name: Check recoverable isolated data when present
         if: ${{ !cancelled() && env.APP != '' && hashFiles('audit/recovery.sh') != '' }}
         timeout-minutes: 7
-        run: OUT="$PWD/evidence/recovery" bash audit/recovery.sh
+        run: |
+          osascript -e 'tell application id "com.holdsnow.nearpane" to quit' >/dev/null 2>&1 || true
+          OUT="$PWD/evidence" bash audit/recovery.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
