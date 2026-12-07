@@ -1,21 +1,21 @@
 # Nearpane
 
-Nearpane 是 macOS 桌面伴随式工作台。当前正式版 **0.0.5（123）** 完善连续截图与直接附加，并将截图板、文件板、记事本和待办板分别独立。音乐板和记事本默认启用；截图板按需下载安装，文件板与待办板内置、默认关闭。
+Nearpane 是 macOS 桌面伴随式工作台。当前正式版 **0.0.7（127）** 完善侧栏最小化、全屏与普通窗口避让，优化截图滚动、连续记事本、设置与权限。音乐板和记事本默认启用；截图板按需下载安装，文件板与待办板内置、默认关闭。
 
 **唯一产品开发主线：`main`。** 本分支保存最新集成产品；正式成品由不可变版本标签确定。产品定义与现行裁决见 [PRODUCT_CONSTITUTION.md](PRODUCT_CONSTITUTION.md) 和[视觉设计权威](design/NEARPANE-VISUAL-AUTHORITY.md)，开发遵守 [AGENTS.md](AGENTS.md)。
 
-**0.0.5（123）已正式发行，沿用原有签名自动更新通道。** 适用于 Apple 芯片 Mac、macOS 26.0 或更高版本。打开 DMG，将 Nearpane 拖入“应用程序”。[官网下载](https://nearpane.com/#download) · [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.5/Nearpane-0.0.5-123-arm64.dmg) · [GitHub Release](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.5) · [签名自动更新清单](https://nearpane.com/updates/nearpane/appcast.xml)
+**0.0.7（127）已正式发行，沿用原有签名自动更新通道。** 适用于 Apple 芯片 Mac、macOS 26.0 或更高版本。打开 DMG，将 Nearpane 拖入“应用程序”。[官网下载](https://nearpane.com/#download) · [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/Nearpane-0.0.7-127-arm64.dmg) · [GitHub Release](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.7) · [签名自动更新清单](https://nearpane.com/updates/nearpane/appcast.xml)
 
-正式包冻结于 [`2d0789cd`](https://github.com/haohongfei2001-png/nearpane/commit/2d0789cd61cc1067d6008e56419e1c685acca9df)。截图只有一个连续序列，相机始终末位；Chrome 与 Edge 中的 ChatGPT 首页、普通对话、项目、已有草稿与重复附加均已实机验证，消息由用户发送。记事本侧栏只有连续正文，日期与全文搜索在仓库，待办在独立板中使用。安装、资料继承及异常恢复已验证，音乐等未改能力按明确范围继承有效证据；物理触控板的主观手感保留限定。实际兼容版本、成品哈希和验证范围见[发行说明](https://nearpane.com/release-notes.html)及[本次集成 PR #49](https://github.com/haohongfei2001-png/nearpane/pull/49)。
+正式包冻结于 [454d67e0](https://github.com/haohongfei2001-png/nearpane/commit/454d67e0e26c2c8efcc51f3129ac598c5c95177f)。签名、公证、干净安装、资料升级及 Stable 变更范围已验证；未变化的真实音乐与浏览器附加成功路径继承已有实测证据。具体范围、成品校验和未覆盖事项见[发行说明](https://nearpane.com/release-notes.html)及 [ISSUE_CENTER.md](ISSUE_CENTER.md)。
 
-**0.0.7 开发状态：** 本轮源码测试与对应的云端原生验收已完成，主线集成见 [PR #59](https://github.com/haohongfei2001-png/nearpane/pull/59)，验证范围和仍待实机观察的事项见 [ISSUE_CENTER.md](ISSUE_CENTER.md)。0.0.7 尚未正式发行，当前下载与自动更新仍对应上述正式版本。
+**0.0.7 发行状态：** [PR #59](https://github.com/haohongfei2001-png/nearpane/pull/59) 和 [PR #61](https://github.com/haohongfei2001-png/nearpane/pull/61) 已合入；127 的正式宿主和模块资源已发布并通过匿名下载校验。官网及更新通道沿用原有生产签名密钥。
 
 ## 当前产品与独立开发
 
 | 范围 | 当前入口 |
 | --- | --- |
 | App 图标与 Logo | [品牌权威](design/NEARPANE-BRAND-AUTHORITY.md) · [批准校正图](design/assets/brand-20261205/brand-reference-approved.png) |
-| 连续截图、末位相机、直接附加及独立文件板 | [现行设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [交互规范](design/INTERACTION-SPEC.md) · [0.0.5 安装与使用](docs/release/0.0.5/INSTALL.md) |
+| 连续截图、末位相机、直接附加及独立文件板 | [现行设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [交互规范](design/INTERACTION-SPEC.md) · [0.0.7 安装与使用](docs/release/0.0.7/INSTALL.md) |
 | 纯书写记事本与独立待办板 | [连续记事本权威](design/CONTINUOUS-NOTEBOOK.md) · [产品宪章](PRODUCT_CONSTITUTION.md)；侧栏正文不内联待办、日期或搜索。 |
 | 统一主窗口、模块、仓库与设置 | [工作台结构](docs/design/2026-11-28-unified-workbench.md) · [设置结构](docs/design/2026-11-28-settings-convergence.md)；冲突处以现行产品与设计裁决为准。 |
 | 原生全屏精简侧栏与同表面展开 | [现行视觉与交互范围](design/NEARPANE-VISUAL-AUTHORITY.md) |

@@ -21,7 +21,7 @@
 <header class="document-header"><div class="header-inner"><a class="wordmark" href="./" aria-label="Nearpane 首页"><img src="assets/brand/nearpane-logo.png" alt="" width="736" height="112"></a><nav class="document-nav" aria-label="网站导航"><a href="./#music">音乐板</a><a href="help.html">帮助</a><a href="release-notes.html">发行状态</a></nav></div></header>
 <main class="document-main" id="main"><p class="kicker">NEARPANE / 使用帮助</p><h1>从第一首歌开始。</h1><p class="document-lead">音乐板与记事本随 Nearpane 提供。想留下屏幕上的内容，再安装截图板。模块管理、资料仓库和设置，都在同一个主窗口。</p><div class="document-body">
 <div class="document-notice" data-hold-only><p><strong>下载与版本信息</strong></p><p>以下为本版的安装与使用说明。当前正式下载、系统兼容范围和支持的播放器见<a href="release-notes.html">发行说明</a>。</p></div>
-<p class="document-meta">适用于 Nearpane 0.0.5。模块获取方式与实测兼容范围见<a href="release-notes.html#compatibility">发行说明</a>。</p>
+<p class="document-meta">适用于 Nearpane 0.0.7。模块获取方式与实测兼容范围见<a href="release-notes.html#compatibility">发行说明</a>。</p>
 <h2 id="install">安装 Nearpane</h2>
 <ol><li>从<a href="./#download">nearpane.com 的下载入口</a>获取 Nearpane 安装包。确认文件名以 <strong>Nearpane</strong> 开头；独立 LyricTile 的安装包是另一个产品。</li><li>打开 DMG，将 Nearpane 拖入“应用程序”。从“应用程序”打开 Nearpane，然后推出安装磁盘。</li><li>首次打开后，音乐板已经安装并启用。没有正在播放或暂停的有效歌曲时，桌面上没有音乐卡片，这是正常状态。</li><li>点击菜单栏中的 Nearpane，可重新打开主窗口，管理模块、资料和设置。</li></ol>
 <p><span data-release-compatibility>适用于 Apple 芯片 Mac，要求 macOS 26 或更新版本。</span>不需要先安装独立 LyricTile 或 Riftlet，也不需要开发工具。</p>
@@ -43,7 +43,7 @@
 <h2 id="tasks">待办板：单独管理事项</h2>
 <p>待办板内置于 Nearpane，默认关闭，可在主窗口模块页启用。它使用独立的板、启停状态、排序和仓库入口，事项文字和完成状态自动保存，重新打开后继续保留。记事本中已有的事项资料继续保留，交由待办板呈现，不再嵌入书写正文。</p>
 <h2 id="fullscreen">桌面完整展开，全屏轻轻收起</h2>
-<p>普通桌面继续使用完整侧栏，可停靠在屏幕四边。窗口避让默认开启，会为侧栏腾出位置；可以在主窗口设置中关闭。进入 macOS 原生全屏后，Nearpane 不为侧栏预留应用的工作区，也不移动全屏窗口。</p>
+<p>普通桌面可使用完整侧栏，也可从状态栏将它最小化为贴边的精简入口，点击展开同一侧板。侧栏可停靠屏幕四边。窗口避让默认开启，可在主窗口设置中关闭；使用 Apple 原生台前调度时，Nearpane 调整自身位置以尽量避开系统缩略栏。进入 macOS 原生全屏后，Nearpane 不为侧栏预留应用的工作区，也不移动全屏窗口。</p>
 <p>启用全屏工具后，侧栏所在屏幕会显示极窄的贴边工具栏。左右边缘采用竖向排列，上下边缘顺着对应方向排列；鼠标经过不会自动展开。点击入口，在原位展开原来的截图板或音乐板；点击收起，回到精简工具栏。</p>
 <p>展开、收起和返回桌面沿用当前歌曲、暂停状态、截图会话和历史位置。正在截图时，收起的工具栏仍提供取消；截图选择器中也可以按 Escape 退出。</p>
 <p>全屏工具可在主窗口设置中单独关闭。新安装默认开启；升级保留已保存的选择，之前明确关闭的全屏工具不会被重新开启。全屏识别与窗口避让需要辅助功能授权；未授权时，可先使用各模块已经允许的能力，再从设置中的提示进入系统设置。</p>
@@ -64,7 +64,7 @@
 <p>在主窗口模块页操作。停用后，模块停止业务运行并离开侧栏；重新启用会恢复。删除模块能力默认保留你的截图、歌词绑定和其他个人资料，重新下载后仍可继续使用。清除个人资料是另外的操作。</p>
 <p>新安装使用本版预设；升级保留已有模块选择、排序、设置和资料。已经主动删除的模块不会因升级自动装回。音乐板与截图板使用各自的资源包；记事本为内置工具。文件板与待办板采用独立模块入口，不因共享底层资料而合并成同一块板。所有内容搜索都在主窗口仓库，侧栏与全屏工具只保留实际使用内容。</p>
 <h2 id="updates">以后如何升级？</h2>
-<p data-hold-only>0.0.5 沿用 Nearpane 的签名自动更新通道，可在应用内检查更新，或从官网下载最新正式版。</p>
+<p data-hold-only>0.0.7 沿用 Nearpane 的签名自动更新通道，可在应用内检查更新，或从官网下载最新正式版。</p>
 <p>Nearpane 默认每天自动检查并在后台下载更新，正常退出时安装。你也可以在主窗口的“应用更新”中立即安装并重新打开，或关闭自动检查、自动下载安装。已经保存的更新偏好继续保留，不会被新版默认值覆盖。</p>
 <p>旧开发版若尚未启用更新器，需要先退出 Nearpane，用官网新 DMG 中的 Nearpane 替换“应用程序”里的旧版，再重新打开。个人资料会保留，无需先卸载。</p>
 <p>已有 Nearpane 用户继续沿用同一更新通道。手动下载时，请从本站进入 Nearpane 的专属发行页；独立 LyricTile 和 Riftlet 安装包不能替代 Nearpane。</p>

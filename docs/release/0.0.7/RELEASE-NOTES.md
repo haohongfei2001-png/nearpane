@@ -9,4 +9,4 @@
 
 适用于 macOS 26.0 及以上的 Apple silicon Mac。音乐板和记事本默认启用；截图板按需下载，文件板和待办板独立可选。升级保留个人资料、模块选择、排序和设置。本版不包含 Beta R4 空间调度及语音服务。
 
-此文件为候选发行说明。构建、签名、公证和正式发行须以实际成品的资格记录为准。
+正式成品冻结源码：\`454d67e0e26c2c8efcc51f3129ac598c5c95177f\`。下载、校验及增量验收范围见[正式 GitHub Release](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.7)。

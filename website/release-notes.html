@@ -1,42 +1,42 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="查看 Nearpane 0.0.5 的连续截图、独立模块、纯书写记事本，以及下载与实测兼容范围。"><title>Nearpane 0.0.5 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg?v=20261205" type="image/svg+xml" sizes="any"><link rel="icon" href="assets/favicon.png" type="image/png" sizes="64x64"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180"><meta name="application-name" content="Nearpane"><link rel="stylesheet" href="assets/styles.css">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="查看 Nearpane 0.0.7 的侧栏最小化、窗口避让、连续截图、设置与记事本改进，以及下载和实测兼容范围。"><title>Nearpane 0.0.7 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg?v=20261205" type="image/svg+xml" sizes="any"><link rel="icon" href="assets/favicon.png" type="image/png" sizes="64x64"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180"><meta name="application-name" content="Nearpane"><link rel="stylesheet" href="assets/styles.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nearpane">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:title" content="Nearpane 0.0.5 — Nearpane">
-<meta property="og:description" content="查看 Nearpane 0.0.5 的连续截图、独立模块、纯书写记事本，以及下载与实测兼容范围。">
+<meta property="og:title" content="Nearpane 0.0.7 — Nearpane">
+<meta property="og:description" content="查看 Nearpane 0.0.7 的侧栏最小化、窗口避让、连续截图、设置与记事本改进，以及下载和实测兼容范围。">
 <meta property="og:url" content="https://nearpane.com/release-notes.html">
 <meta property="og:image" content="https://nearpane.com/assets/brand/nearpane-social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Nearpane 蓝色图形、App 图标与字标">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Nearpane 0.0.5 — Nearpane">
-<meta name="twitter:description" content="查看 Nearpane 0.0.5 的连续截图、独立模块、纯书写记事本，以及下载与实测兼容范围。">
+<meta name="twitter:title" content="Nearpane 0.0.7 — Nearpane">
+<meta name="twitter:description" content="查看 Nearpane 0.0.7 的侧栏最小化、窗口避让、连续截图、设置与记事本改进，以及下载和实测兼容范围。">
 <meta name="twitter:image" content="https://nearpane.com/assets/brand/nearpane-social.png">
 <meta name="twitter:image:alt" content="Nearpane 蓝色图形、App 图标与字标">
 </head>
 <body class="document-page"><a class="skip" href="#main">跳转至主要内容</a>
 <header class="document-header"><div class="header-inner"><a class="wordmark" href="./" aria-label="Nearpane 首页"><img src="assets/brand/nearpane-logo.png" alt="" width="736" height="112"></a><nav class="document-nav" aria-label="网站导航"><a href="./#music">音乐板</a><a href="help.html">帮助</a><a href="release-notes.html">发行状态</a></nav></div></header>
-<main class="document-main" id="main"><p class="kicker">NEARPANE / 发行说明</p><h1>Nearpane 0.0.5</h1><p class="document-lead">0.0.5 完善连续截图和点击附加，让截图板、文件板、记事本与待办板各自独立。侧栏直接使用，仓库管理资料。</p><div class="document-body">
+<main class="document-main" id="main"><p class="kicker">NEARPANE / 发行说明</p><h1>Nearpane 0.0.7</h1><p class="document-lead">0.0.7 完善桌面与全屏侧栏、普通窗口避让、截图滚动、连续记事本和设置响应。侧栏直接使用，仓库管理资料。</p><div class="document-body">
 <div class="document-notice"><p><strong data-release-status>下载状态暂未载入</strong></p><p data-hold-only>若下载信息未显示，请稍后刷新页面；历史正式版本见本页下方。</p><p data-release-only hidden>当前下载版本的发布日期：<span data-release-date></span>。安装包、校验信息与实测兼容范围见下方。</p></div>
 <div class="release-download"><a class="button button-dark" href="https://github.com/haohongfei2001-png/nearpane" data-download-link><span data-download-label>查看开发进展</span><span aria-hidden="true">↗</span></a><a href="help.html">安装与首次使用帮助</a></div>
 <div class="release-integrity" data-release-only hidden><p><strong data-release-filename></strong> · <span data-release-bytes></span></p><p>SHA-256 <code data-release-sha256></code></p><p>构建号 <span data-release-build></span> · 源码 <code data-release-source></code></p><p><a href="https://github.com/haohongfei2001-png/nearpane" data-release-url>打开本产品的正式 GitHub Release ↗</a></p></div>
 <section aria-labelledby="changes">
-<h2 id="changes">0.0.5 更新</h2>
-<p>截图与历史截图保留在同一个双列序列里，相机始终在末尾。向下连续查看更早截图，向上回到默认可见端；使用、到期和临时显示调序不改变原始采集时间或原图。</p>
-<p>在实测兼容的浏览器与 ChatGPT 页面中，点击截图即可附加，已有文字和附件的草稿可以接着使用，同一张图片也能重复附加。明确未完成时可直接重试，不必到历史截图里重新寻找。</p>
-<p>截图板、文件板、记事本和待办板各自独立启停、排序、呈现，并拥有各自的仓库入口。文件不占截图或相机的位置，待办不嵌入记事本正文；事项文字和完成状态自动保存，重新打开后继续保留。</p>
-<p>记事本侧栏是一张可直接书写的纸，只显示实际正文。跨段、跨天连续选择和编辑，真实日期继续保存。日期、全文搜索与历史阅读都在主窗口仓库；其他模块的内容搜索也只在仓库。</p>
+<h2 id="changes">0.0.7 更新</h2>
+<p>侧栏最小化与原生全屏使用统一的贴边精简入口，点击展开同一侧板，保留模块状态。</p>
+<p>改善普通窗口四边避让及退出恢复，与 Apple 原生台前调度共存时通过调整 Nearpane 自身位置减少缩略栏遮挡。</p>
+<p>截图保持连续历史和末位相机，上下边缘改用纵向单列，修复惯性滚动过程中的提前收起。截图与文件各自独立。</p>
+<p>连续记事本的日期仅在仓库排版，按连续编辑会话归属；改善自动保存、撤销重做与异常恢复。设置操作和权限引导更直接，停用模块与仓库入口联动，卸载保留资料。</p>
 </section>
 <h2 id="included">本版包含的模块</h2>
 <table><thead><tr><th>模块</th><th>首装状态</th><th>获取方式</th></tr></thead><tbody><tr><td>音乐板 LyricTile</td><td>预装、默认启用</td><td>随 Nearpane 安装</td></tr><tr><td>截图板 Riftlet</td><td>未安装、未启用</td><td>在主窗口按需下载安装</td></tr><tr><td>记事本</td><td>内置、默认启用</td><td>无需另行下载</td></tr><tr><td>文件板</td><td>内置、默认关闭</td><td>在主窗口模块页启用</td></tr><tr><td>待办板</td><td>内置、默认关闭</td><td>在主窗口模块页启用</td></tr><tr><td>Spaces、Saytile 与其他模块</td><td>不交付</td><td>尚未开放下载</td></tr></tbody></table>
 <p>模块管理、仓库和设置使用同一个主窗口。升级保留已安装模块、启停选择、排序和个人资料，主动删除的模块不会自动装回。</p>
 <h2>记事本与资料保留</h2>
 <p>记事本保留原生文本输入、中文输入法、自动保存与异常恢复。文字和真实日期保存在本机，升级继续使用已有正文；已有待办资料由独立待办板承接。软件与官网继续使用现行蓝色品牌图标。</p>
-<h2>全屏工具沿用熟悉的操作</h2>
-<p>全屏工具沿用原有的布局、展开与收起方式。</p>
+<h2>统一最小化与全屏工具</h2>
+<p>普通桌面也可将侧栏收成可见的贴边精简入口，点击展开同一侧栏。切换不会停止模块或清除资料。</p>
 <p>普通桌面继续使用完整侧栏。进入 macOS 原生全屏后，启用的全屏工具默认收成极窄的贴边工具栏；鼠标经过不会自动展开，也不为侧栏预留全屏应用的工作区。</p>
 <ul><li>点击入口，在原位展开原来的截图板或音乐板；点击收起，回到精简工具栏。</li><li>左右边缘采用窄竖条，上下边缘沿对应方向排列，保留熟悉的图标与阅读方向。</li><li>展开、收起及返回桌面沿用当前歌曲、暂停状态、截图会话和历史位置。</li><li>截图进行中，收起的工具栏仍提供取消入口；截图选择器中也可以按 Escape 退出。</li><li>新安装默认开启全屏工具；可在主窗口设置中单独关闭。升级保留已有选择，不会重新开启已经关闭的全屏工具。</li></ul>
 <p>全屏识别使用辅助功能权限，可以从主窗口的提示进入系统设置授权；这项只读观察不使用录屏权限，也不会启用 Spaces 调度。</p>
@@ -58,11 +58,14 @@
 <p data-hold-only>兼容信息暂未载入，请稍后刷新页面。</p>
 <table data-release-only hidden><thead><tr><th>项目</th><th>实测范围</th></tr></thead><tbody><tr><td>系统</td><td data-release-compatibility></td></tr><tr><td>播放器</td><td data-release-players></td></tr><tr><td>草稿附加浏览器</td><td data-release-browsers></td></tr><tr><td>AI 网页</td><td data-release-aiDestinations></td></tr></tbody></table>
 <p>上表随当前正式下载版本更新，只列出实际验证的范围。Safari、其他 AI 平台和未列出的播放器不作为已验证支持范围。截图文件仍可拖放到接受图片的应用，实际接收行为由目标应用决定。</p>
-<p data-attachment-scope>本版已验证 Google Chrome 与 Microsoft Edge 中 ChatGPT 的首页、普通对话和项目页面，包括已有文字与附件的草稿、历史原图、同一张图片的重复附加和多张图片连续附加。Chrome 也已在 110% 页面缩放下验证。具体浏览器版本见上表；音乐板未变化的能力沿用此前有效的实测范围。</p>
+<p data-attachment-scope>上述播放器及浏览器兼容范围继承已发布版本的真实成功路径验证；0.0.7 新增布局、权限引导与设置改进已按变化范围进行原生验收。截图附加支持此前验证的 ChatGPT 首页、普通对话和项目页面、已有草稿与重复附加。</p>
 <h2>安装与更新</h2>
 <p>本版继续沿用 Nearpane 专属的签名自动更新通道，安装包和校验信息由本页正式发行入口提供。独立 LyricTile 的版本与更新服务继续保留，不会替代 Nearpane。</p>
 <p><span data-hold-only>可在应用内检查更新，也可通过官网下载安装包。</span>默认每天自动检查、后台下载，在正常退出时安装；也可在主窗口立即安装并重新打开，或关闭自动检查和自动下载安装。已有更新偏好、模块选择与个人资料继续保留。手动替换应用前请先正常退出，详见<a href="help.html#updates">更新帮助</a>。</p>
+<h2>验收范围</h2>
+<p>127 的 Developer ID 签名、公证、干净安装、正常退出与重启、资料升级及变更范围已验证。物理触控板主观手感、真实多屏场景及全新的旧版自动安装周期未重新完整实测；原生产更新密钥的归档与清单签名已验证。Beta R4 不包含在本版。</p>
 <h2>历史正式版本</h2>
+<p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.5/Nearpane-0.0.5-123-arm64.dmg">下载 Nearpane 0.0.5（123）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.5">查看原始发行记录与校验信息</a>。</p>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.4/Nearpane-0.0.4-120-arm64.dmg">下载 Nearpane 0.0.4（120）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.4">查看原始发行记录与校验信息</a>。</p>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.3/Nearpane-0.0.3-118-arm64.dmg">下载 Nearpane 0.0.3（118）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.3">查看原始发行记录与校验信息</a>。</p>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.2/Nearpane-0.0.2-107-arm64.dmg">下载 Nearpane 0.0.2（107）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.2">查看原始发行记录与校验信息</a>。</p>

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.5",
-  "build": 123,
+  "version": "0.0.7",
+  "build": 127,
   "status": "GO",
-  "publishedAt": "2026-12-05T23:16:37Z",
-  "sourceCommit": "2d0789cd61cc1067d6008e56419e1c685acca9df",
+  "publishedAt": "2026-12-07T15:19:00Z",
+  "sourceCommit": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.5",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.7",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.5/Nearpane-0.0.5-123-arm64.dmg",
-    "bytes": 28093585,
-    "sha256": "0c5e674f016890f51decad9161040b043e312d1ea8383a309f256d902abc0ca7"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/Nearpane-0.0.7-127-arm64.dmg",
+    "bytes": 29117488,
+    "sha256": "3d00681b10c39422e1cd03f4ea9a95379cd041b231312e2ce297c8b363736d1e"
   },
   "verification": {
     "signed": true,
@@ -37,6 +37,6 @@
   },
   "acceptanceScope": {
     "result": "ACCEPTED_WITH_LIMITATION",
-    "limitation": "123 exact Developer ID signed and notarized DMG passed clean install, native start and normal restart. The installed final app passed real window capture, original-byte Chrome attachment and live phased/unphased scrolling. Same-tree full 1320-test and native notebook input, migration, strict SIGKILL recovery and complete state readback passed. Chrome and Edge real ChatGPT home, conversation and project attachment, existing drafts, history, repeat use, drag and Chrome 110% zoom are covered. Unchanged music and module installation paths retain scoped 120 evidence. Physical trackpad subjective feel remains unassessed; native scroll events were exercised on the actual Mac. Original production-key archive/feed signatures are verified; no new end-to-end older-version automatic installation cycle is asserted."
+    "limitation": "127 exact signed and notarized DMG passed fresh macOS 26.7.2 install, first launch, normal exit and restart. Signed 124-to-127 data migration 18/18 and Stage Manager geometry passed. Scoped Stable native regression and 1408 source tests passed; existing real music and browser attachment success paths retain prior validated compatibility evidence. Changed layout, permission guidance and settings have scoped native verification. Original production-key archive and feed signatures and anonymous public Host/module bytes are verified. Physical trackpad feel, real multi-display scenarios and a new complete older-version Sparkle automatic installation cycle are not asserted. R4 mixed eight-group failure is outside Stable."
   }
 }
