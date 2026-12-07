@@ -1,0 +1,803 @@
+{
+  "version": "0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "environment": "macOS 27.0 (26A428), signed release in a private profile, left sidebar, boundary avoidance on",
+  "description": "Using the signed main Host, physically Option-clicked its green button. Before the second input, compared its AX button with the exact system hit on its centre. The expanded sidebar returned an unrelated actionable control, so no physical click was issued to that control. With sidebar minimized the two physical clicks went to the same green button and restored the window.",
+  "observed": [
+    {
+      "eventTime": 1796669498.719851,
+      "trial": 1,
+      "mode": "panel-hit",
+      "pid": 3953,
+      "managementWindow": 9296,
+      "windowStates": [
+        {
+          "id": 9296,
+          "layer": 0,
+          "bounds": {
+            "X": 326,
+            "Height": 878,
+            "Y": 116,
+            "Width": 1268
+          },
+          "onScreen": true,
+          "alpha": 1
+        },
+        {
+          "id": 9295,
+          "layer": 3,
+          "bounds": {
+            "X": 6,
+            "Height": 684,
+            "Y": 34,
+            "Width": 240
+          },
+          "onScreen": true,
+          "alpha": 1
+        }
+      ],
+      "before": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "afterZoom": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "afterSecondInputOrGuard": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "physicalSystemHits": [
+        {
+          "hitWindow": 9296,
+          "point": [
+            388,
+            132
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        },
+        {
+          "hitWindow": 9295,
+          "point": [
+            62,
+            46
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "",
+          "hitSameControl": false
+        }
+      ],
+      "sameSpace": true,
+      "physicalSecondClickIssued": false
+    },
+    {
+      "eventTime": 1796669502.197616,
+      "trial": 2,
+      "mode": "panel-hit",
+      "pid": 3953,
+      "managementWindow": 9296,
+      "windowStates": [
+        {
+          "id": 9296,
+          "layer": 0,
+          "bounds": {
+            "X": 326,
+            "Height": 878,
+            "Y": 116,
+            "Width": 1268
+          },
+          "onScreen": true,
+          "alpha": 1
+        },
+        {
+          "id": 9295,
+          "layer": 3,
+          "bounds": {
+            "X": 6,
+            "Height": 684,
+            "Y": 34,
+            "Width": 240
+          },
+          "onScreen": true,
+          "alpha": 1
+        }
+      ],
+      "before": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "afterZoom": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "afterSecondInputOrGuard": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "physicalSystemHits": [
+        {
+          "hitWindow": 9296,
+          "point": [
+            388,
+            132
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        },
+        {
+          "hitWindow": 9295,
+          "point": [
+            62,
+            46
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "",
+          "hitSameControl": false
+        }
+      ],
+      "sameSpace": true,
+      "physicalSecondClickIssued": false
+    },
+    {
+      "eventTime": 1796669505.709419,
+      "trial": 3,
+      "mode": "panel-hit",
+      "pid": 3953,
+      "managementWindow": 9296,
+      "windowStates": [
+        {
+          "id": 9296,
+          "layer": 0,
+          "bounds": {
+            "X": 326,
+            "Height": 878,
+            "Y": 116,
+            "Width": 1268
+          },
+          "onScreen": true,
+          "alpha": 1
+        },
+        {
+          "id": 9295,
+          "layer": 3,
+          "bounds": {
+            "X": 6,
+            "Height": 684,
+            "Y": 34,
+            "Width": 240
+          },
+          "onScreen": true,
+          "alpha": 1
+        }
+      ],
+      "before": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "afterZoom": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "afterSecondInputOrGuard": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "physicalSystemHits": [
+        {
+          "hitWindow": 9296,
+          "point": [
+            388,
+            132
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        },
+        {
+          "hitWindow": 9295,
+          "point": [
+            62,
+            46
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "",
+          "hitSameControl": false
+        }
+      ],
+      "sameSpace": true,
+      "physicalSecondClickIssued": false
+    },
+    {
+      "eventTime": 1796669509.242191,
+      "trial": 4,
+      "mode": "panel-hit",
+      "pid": 3953,
+      "managementWindow": 9296,
+      "windowStates": [
+        {
+          "id": 9296,
+          "layer": 0,
+          "bounds": {
+            "X": 326,
+            "Height": 878,
+            "Y": 116,
+            "Width": 1268
+          },
+          "onScreen": true,
+          "alpha": 1
+        },
+        {
+          "id": 9295,
+          "layer": 3,
+          "bounds": {
+            "X": 6,
+            "Height": 684,
+            "Y": 34,
+            "Width": 240
+          },
+          "onScreen": true,
+          "alpha": 1
+        }
+      ],
+      "before": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "afterZoom": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "afterSecondInputOrGuard": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "physicalSystemHits": [
+        {
+          "hitWindow": 9296,
+          "point": [
+            388,
+            132
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        },
+        {
+          "hitWindow": 9295,
+          "point": [
+            62,
+            46
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "",
+          "hitSameControl": false
+        }
+      ],
+      "sameSpace": true,
+      "physicalSecondClickIssued": false
+    },
+    {
+      "eventTime": 1796669512.755119,
+      "trial": 5,
+      "mode": "panel-hit",
+      "pid": 3953,
+      "managementWindow": 9296,
+      "windowStates": [
+        {
+          "id": 9296,
+          "layer": 0,
+          "bounds": {
+            "X": 326,
+            "Height": 878,
+            "Y": 116,
+            "Width": 1268
+          },
+          "onScreen": true,
+          "alpha": 1
+        },
+        {
+          "id": 9295,
+          "layer": 3,
+          "bounds": {
+            "X": 6,
+            "Height": 684,
+            "Y": 34,
+            "Width": 240
+          },
+          "onScreen": true,
+          "alpha": 1
+        }
+      ],
+      "before": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "afterZoom": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "afterSecondInputOrGuard": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "physicalSystemHits": [
+        {
+          "hitWindow": 9296,
+          "point": [
+            388,
+            132
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        },
+        {
+          "hitWindow": 9295,
+          "point": [
+            62,
+            46
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "",
+          "hitSameControl": false
+        }
+      ],
+      "sameSpace": true,
+      "physicalSecondClickIssued": false
+    },
+    {
+      "eventTime": 1796669521.696675,
+      "trial": 1,
+      "mode": "compact",
+      "pid": 3953,
+      "managementWindow": 9296,
+      "windowStates": [
+        {
+          "id": 9296,
+          "layer": 0,
+          "bounds": {
+            "X": 326,
+            "Height": 878,
+            "Y": 116,
+            "Width": 1268
+          },
+          "onScreen": true,
+          "alpha": 1
+        },
+        {
+          "id": 9295,
+          "layer": 3,
+          "bounds": {
+            "X": 6,
+            "Height": 158,
+            "Y": 34,
+            "Width": 44
+          },
+          "onScreen": true,
+          "alpha": 1
+        }
+      ],
+      "before": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "afterZoom": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "afterSecondInputOrGuard": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "physicalSystemHits": [
+        {
+          "hitWindow": 9296,
+          "point": [
+            388,
+            132
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        },
+        {
+          "hitWindow": 9296,
+          "point": [
+            62,
+            46
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        }
+      ],
+      "sameSpace": true,
+      "physicalSecondClickIssued": true
+    },
+    {
+      "eventTime": 1796669524.276148,
+      "trial": 2,
+      "mode": "compact",
+      "pid": 3953,
+      "managementWindow": 9296,
+      "windowStates": [
+        {
+          "id": 9296,
+          "layer": 0,
+          "bounds": {
+            "X": 326,
+            "Height": 878,
+            "Y": 116,
+            "Width": 1268
+          },
+          "onScreen": true,
+          "alpha": 1
+        },
+        {
+          "id": 9295,
+          "layer": 3,
+          "bounds": {
+            "X": 6,
+            "Height": 158,
+            "Y": 34,
+            "Width": 44
+          },
+          "onScreen": true,
+          "alpha": 1
+        }
+      ],
+      "before": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "afterZoom": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "afterSecondInputOrGuard": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "physicalSystemHits": [
+        {
+          "hitWindow": 9296,
+          "point": [
+            388,
+            132
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        },
+        {
+          "hitWindow": 9296,
+          "point": [
+            62,
+            46
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        }
+      ],
+      "sameSpace": true,
+      "physicalSecondClickIssued": true
+    },
+    {
+      "eventTime": 1796669526.85761,
+      "trial": 3,
+      "mode": "compact",
+      "pid": 3953,
+      "managementWindow": 9296,
+      "windowStates": [
+        {
+          "id": 9296,
+          "layer": 0,
+          "bounds": {
+            "X": 326,
+            "Height": 878,
+            "Y": 116,
+            "Width": 1268
+          },
+          "onScreen": true,
+          "alpha": 1
+        },
+        {
+          "id": 9295,
+          "layer": 3,
+          "bounds": {
+            "X": 6,
+            "Height": 158,
+            "Y": 34,
+            "Width": 44
+          },
+          "onScreen": true,
+          "alpha": 1
+        }
+      ],
+      "before": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "afterZoom": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "afterSecondInputOrGuard": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "physicalSystemHits": [
+        {
+          "hitWindow": 9296,
+          "point": [
+            388,
+            132
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        },
+        {
+          "hitWindow": 9296,
+          "point": [
+            62,
+            46
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        }
+      ],
+      "sameSpace": true,
+      "physicalSecondClickIssued": true
+    },
+    {
+      "eventTime": 1796669529.524637,
+      "trial": 4,
+      "mode": "compact",
+      "pid": 3953,
+      "managementWindow": 9296,
+      "windowStates": [
+        {
+          "id": 9296,
+          "layer": 0,
+          "bounds": {
+            "X": 326,
+            "Height": 878,
+            "Y": 116,
+            "Width": 1268
+          },
+          "onScreen": true,
+          "alpha": 1
+        },
+        {
+          "id": 9295,
+          "layer": 3,
+          "bounds": {
+            "X": 6,
+            "Height": 158,
+            "Y": 34,
+            "Width": 44
+          },
+          "onScreen": true,
+          "alpha": 1
+        }
+      ],
+      "before": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "afterZoom": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "afterSecondInputOrGuard": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "physicalSystemHits": [
+        {
+          "hitWindow": 9296,
+          "point": [
+            388,
+            132
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        },
+        {
+          "hitWindow": 9296,
+          "point": [
+            62,
+            46
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        }
+      ],
+      "sameSpace": true,
+      "physicalSecondClickIssued": true
+    },
+    {
+      "eventTime": 1796669532.146976,
+      "trial": 5,
+      "mode": "compact",
+      "pid": 3953,
+      "managementWindow": 9296,
+      "windowStates": [
+        {
+          "id": 9296,
+          "layer": 0,
+          "bounds": {
+            "X": 326,
+            "Height": 878,
+            "Y": 116,
+            "Width": 1268
+          },
+          "onScreen": true,
+          "alpha": 1
+        },
+        {
+          "id": 9295,
+          "layer": 3,
+          "bounds": {
+            "X": 6,
+            "Height": 158,
+            "Y": 34,
+            "Width": 44
+          },
+          "onScreen": true,
+          "alpha": 1
+        }
+      ],
+      "before": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "afterZoom": [
+        0,
+        30,
+        1920,
+        1050
+      ],
+      "afterSecondInputOrGuard": [
+        326,
+        116,
+        1268,
+        878
+      ],
+      "physicalSystemHits": [
+        {
+          "hitWindow": 9296,
+          "point": [
+            388,
+            132
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        },
+        {
+          "hitWindow": 9296,
+          "point": [
+            62,
+            46
+          ],
+          "hitSameProcess": 1,
+          "buttonSubrole": "AXZoomButton",
+          "hitRole": "AXButton",
+          "hitSubrole": "AXZoomButton",
+          "hitSameControl": true
+        }
+      ],
+      "sameSpace": true,
+      "physicalSecondClickIssued": true
+    }
+  ],
+  "restored": {
+    "epoch": 1796669532.5728881,
+    "event": "compact-restoration",
+    "restored": true
+  }
+}

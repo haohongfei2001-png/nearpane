@@ -573,3 +573,11 @@
 - **现场与用户影响。** 巡检期间恢复了一张由测试窗口生成的截图，核对了原文件字节。在用户界面从截图板拖出这张图片时，整个宿主退出，接收端没有取得这次拖出的文件。预期是完成传输，或让接收端拒绝并保留宿主和截图。事后队列中原记录仍可见、状态 pending、操作计数为零；其他未保存内容是否受影响未知。
 - **发生频率与依据。** 实际捕获一次系统崩溃，稳定复现条件和发生率未确定。macOS 报告主线程收到 SIGTRAP，并记录分配器检测到已释放块损坏；堆栈位于 AppKit 创建拖动会话的过程中，上层调用为 ThumbnailHit.HitView.mouseDragged。冻结 [TraySurface.swift L519–531](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TraySurface.swift#L519-L531) 创建拖动项和会话。该位置是损坏被发现时的调用点，首次破坏内存的组件和时刻尚未查明。现有 NP-TRAY-DRAG-READINESS-001 追踪未准备好原图时缺少反馈，此次有正式宿主终止的独立现场。
 - **恢复、修复与回归。** 调度器随后在同一隔离资料下恢复正式应用。新 PID 3953 下独立核实第 102 张截图仍是原 ID，原 SHA-256 与队列记录相符，状态为 visible/pending，操作计数仍为零，SQLite quick_check 为 ok；未再次执行相关拖动。临时可重开应用并从仓库检查原条目和文件。维护者可审查拖动会话、图像及视图的生命周期和并发更新，使用普通无损测试图执行拖出、拒收、取消及恢复的稳定性回归，并同步核对接收端结果、原图与排队记录。当前没有可证明能消除该崩溃的修复。[脱敏系统诊断与收件回执](docs/verification/stable-0.0.7-patrol/tray-drag-crash.json)
+
+### NP-MAIN-WINDOW-ZOOM-001 — 管理窗放大后，左侧栏遮住绿色缩放按钮
+
+- **P2，管理窗与侧栏窗口，待修复。** 已在签名 Stable 0.0.7（127）、macOS 27.0（26A428）与冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f` 对照。启用桌面避让、将展开的侧栏置于左边缘，在普通桌面打开管理窗。
+- **复现与预期。** 按住 Option 点击管理窗的绿色缩放按钮，窗口放大。将指针移至放大后的绿钮，预期能再次用相同操作恢复原窗口。
+- **实测。** 首次物理输入 5/5 命中管理窗绿钮，管理窗放大到 [0,30,1920,1050]。放大后的绿色按钮中心 [62,46] 位于同 PID 的浮动侧栏 [6,34,240,684] 内。系统指针命中 5/5 返回侧栏按钮，原管理窗被遮住；为避免误触，未再点击该未知按钮。保持同一 PID、管理窗和 Space，将侧栏收成 44 点宽后，连续五轮第二次物理输入均命中管理窗的绿色按钮，能够恢复原几何。未测其他系统缩放比例及三色按钮的全部组合。
+- **影响与临时处理。** 用户放大管理窗后不能直接沿原指针路径恢复窗口。收起左侧栏再 Option 点击绿钮，实测 5/5 恢复。检测到遮挡的同进程窗口号、层级、输入点与几何分别记录在[逐轮取证](docs/verification/stable-0.0.7-patrol/main-window-zoom-hit.json)。
+- **原因与回归。** 已确认点击被自身浮动侧栏拦截。冻结代码将侧栏设为接收鼠标事件的浮动 NSPanel，普通窗口避让排除自身 PID；管理窗几何拟合使用系统可见区域。建议让管理窗缩放和自身侧栏布局共同保证原生窗口按钮可操作，保留用户自选位置。回归四边、避让开关及不同屏幕缩放，分别以真实命中目标和实际几何验证放大、恢复、关闭与最小化。[侧栏窗口 L88–103](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/EdgeWindowController.swift#L88-L103) · [避让候选 L170–176](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/PublicBoundaryAvoidance.swift#L170-L176) · [管理窗几何 L7–18](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/MainWindowGeometry.swift#L7-L18)
