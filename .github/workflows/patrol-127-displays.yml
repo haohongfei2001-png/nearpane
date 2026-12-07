@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   signed-release:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -39,6 +39,10 @@ jobs:
           clang -fobjc-arc -framework AppKit -framework Carbon -framework ApplicationServices "$p/AX.m" -o "$RUNNER_TEMP/np-ax"
           clang -fobjc-arc -framework AppKit -framework Carbon -framework ApplicationServices "$p/Input.m" -o "$RUNNER_TEMP/np-key"
           python3 "$p/patrol.py"
+      - name: Observe the independent signed player and the release music board offline
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
+        run: python3 engineering/verification/stable127-display-patrol/thirdparty_music.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
