@@ -1,0 +1,409 @@
+{
+  "version": "0.0.7 (127)",
+  "frozenSource": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "os": "macOS 27.0 (26A428)",
+  "zone": "Asia/Shanghai",
+  "process": 3953,
+  "panelSamples": [
+    {
+      "epoch": 1796679577.432934,
+      "active": [
+        {
+          "id": 4,
+          "type": 0
+        }
+      ],
+      "panels": [
+        {
+          "id": 9295,
+          "on": true,
+          "memberships": [
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            1095,
+            37,
+            240,
+            772
+          ],
+          "alpha": 1
+        },
+        {
+          "id": 9935,
+          "on": false,
+          "memberships": [
+            33,
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            1420,
+            39,
+            44,
+            196
+          ],
+          "alpha": 1
+        }
+      ]
+    },
+    {
+      "epoch": 1796679597.1403332,
+      "active": [
+        {
+          "id": 1099,
+          "type": 4
+        }
+      ],
+      "panels": [
+        {
+          "id": 9295,
+          "on": false,
+          "memberships": [
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            1224,
+            37,
+            240,
+            772
+          ],
+          "alpha": 1
+        },
+        {
+          "id": 9935,
+          "on": true,
+          "memberships": [
+            33,
+            5,
+            6,
+            4,
+            1099
+          ],
+          "rect": [
+            1420,
+            39,
+            44,
+            196
+          ],
+          "alpha": 1
+        }
+      ]
+    },
+    {
+      "epoch": 1796679610.977316,
+      "active": [
+        {
+          "id": 4,
+          "type": 0
+        }
+      ],
+      "panels": [
+        {
+          "id": 9295,
+          "on": false,
+          "memberships": [
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            1224,
+            37,
+            240,
+            772
+          ],
+          "alpha": 1
+        },
+        {
+          "id": 9935,
+          "on": false,
+          "memberships": [
+            33,
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            1420,
+            39,
+            44,
+            196
+          ],
+          "alpha": 1
+        }
+      ]
+    },
+    {
+      "epoch": 1796679656.512068,
+      "active": [
+        {
+          "id": 4,
+          "type": 0
+        }
+      ],
+      "panels": [
+        {
+          "id": 9295,
+          "on": false,
+          "memberships": [
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            1224,
+            37,
+            240,
+            772
+          ],
+          "alpha": 1
+        },
+        {
+          "id": 9935,
+          "on": false,
+          "memberships": [
+            33,
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            1420,
+            39,
+            44,
+            196
+          ],
+          "alpha": 1
+        }
+      ]
+    },
+    {
+      "epoch": 1796679701.564659,
+      "active": [
+        {
+          "id": 4,
+          "type": 0
+        }
+      ],
+      "panels": [
+        {
+          "id": 9295,
+          "on": false,
+          "memberships": [
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            1224,
+            37,
+            240,
+            772
+          ],
+          "alpha": 1
+        },
+        {
+          "id": 9935,
+          "on": false,
+          "memberships": [
+            33,
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            1420,
+            39,
+            44,
+            196
+          ],
+          "alpha": 1
+        }
+      ]
+    },
+    {
+      "epoch": 1796679731.293549,
+      "active": [
+        {
+          "id": 4,
+          "type": 0
+        }
+      ],
+      "panels": [
+        {
+          "id": 9295,
+          "on": false,
+          "memberships": [
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            -280,
+            37,
+            240,
+            772
+          ],
+          "alpha": 1
+        },
+        {
+          "id": 9935,
+          "on": false,
+          "memberships": [
+            33,
+            5,
+            6,
+            1106,
+            4
+          ],
+          "rect": [
+            -84,
+            39,
+            44,
+            196
+          ],
+          "alpha": 1
+        }
+      ]
+    },
+    {
+      "epoch": 1796679731.746439,
+      "active": [
+        {
+          "id": 1106,
+          "type": 4
+        }
+      ],
+      "panels": [
+        {
+          "id": 9295,
+          "on": false,
+          "memberships": [
+            5,
+            6,
+            4
+          ],
+          "rect": [
+            1224,
+            37,
+            240,
+            772
+          ],
+          "alpha": 1
+        },
+        {
+          "id": 9935,
+          "on": true,
+          "memberships": [
+            33,
+            5,
+            6,
+            4,
+            1106
+          ],
+          "rect": [
+            1420,
+            39,
+            44,
+            196
+          ],
+          "alpha": 1
+        }
+      ]
+    }
+  ],
+  "attemptsWhileNoBoard": [
+    {
+      "startEpoch": 1796679640.448334,
+      "afterNavigation": 0,
+      "target": "file-board-content",
+      "endEpoch": 1796679644.911959,
+      "secondsPolled": 3.165,
+      "fileBoardOrRailAppeared": false,
+      "attempted": "single-file-then-move-source",
+      "sourceEvents": [
+        "ready"
+      ],
+      "sourceSHA256": "fe3b9a2a02eb8eb2c691247cd03d0bfcd64eaf1348f0e66f24833501dd3ea8f8"
+    },
+    {
+      "startEpoch": 1796679645.1731598,
+      "afterNavigation": 0,
+      "target": "file-board-content",
+      "endEpoch": 1796679649.325904,
+      "secondsPolled": 3.025,
+      "fileBoardOrRailAppeared": false,
+      "attempted": "two-same-named-files-then-folder-metadata",
+      "sourceEvents": [
+        "ready"
+      ],
+      "sourceSHA256": "5c36e2f7fb83cbbb384c4b00288f8ed36dd2fb3a0e9a95a6aa4cfb66706c238a"
+    },
+    {
+      "startEpoch": 1796679649.606125,
+      "afterNavigation": 0,
+      "target": "file-board-content",
+      "endEpoch": 1796679653.9223738,
+      "secondsPolled": 3.124,
+      "fileBoardOrRailAppeared": false,
+      "attempted": "two-same-named-files-then-folder-metadata",
+      "sourceEvents": [
+        "ready"
+      ],
+      "sourceSHA256": "24581627278f5d99c78ef0c498a22b4a2d3d2724c9e82a5181774c067a5a4656"
+    },
+    {
+      "startEpoch": 1796679654.181958,
+      "afterNavigation": 0,
+      "target": "file-board-content",
+      "endEpoch": 1796679658.410496,
+      "secondsPolled": 3.059,
+      "fileBoardOrRailAppeared": false,
+      "attempted": "two-same-named-files-then-folder-metadata",
+      "sourceEvents": [
+        "ready"
+      ],
+      "sourceSHA256": "6b6e4958d16bb3401243dd989b1752013d014f33ca72f93ada2eae7eeaf83800"
+    },
+    {
+      "startEpoch": 1796679658.6670232,
+      "afterNavigation": 0,
+      "target": "file-board-content",
+      "endEpoch": 1796679662.918947,
+      "secondsPolled": 3.13,
+      "fileBoardOrRailAppeared": false,
+      "attempted": "two-same-named-files-then-folder-metadata",
+      "sourceEvents": [
+        "ready"
+      ],
+      "sourceSHA256": "e7ac3a840bce7a767374c5ae2d86f5d64528d0c83183197ffe91aae6fbd75687"
+    },
+    {
+      "startEpoch": 1796679663.165537,
+      "afterNavigation": 0,
+      "target": "file-board-content",
+      "endEpoch": 1796679667.39294,
+      "secondsPolled": 3.049,
+      "fileBoardOrRailAppeared": false,
+      "attempted": "two-same-named-files-then-folder-metadata",
+      "sourceEvents": [
+        "ready"
+      ],
+      "sourceSHA256": "14f147eb23abfef5c336a6a365001bef4f4f56131525ea87767b8658abfc3199"
+    }
+  ],
+  "separateSuccessfulFileScenario": {
+    "epoch": 1796679472.157143,
+    "initialMatchingRows": 2,
+    "sameNamedCopies": 2,
+    "rowsWithMetadata": 1,
+    "copiesIndependentBytesVerified": true,
+    "sha256": "be7230c68824d8318f7c8a2d0f393d2593056cd13c86cb324c3b584212417c9e"
+  },
+  "scope": "Window samples and independent file workflow acquisition occur at separate timestamps. No pointer event was dispatched during any of the six blocked attempts. No unique trigger asserted."
+}
