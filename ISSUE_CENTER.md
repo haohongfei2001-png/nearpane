@@ -49,6 +49,9 @@
 
 ### Stable 0.0.7 当前源码与验证（2026-12-07）
 
+- **私有签名公证候选已完成：** 0.0.7（127）采用 Release 原生输入 artifact 16060727497，原生输入内层 ZIP SHA-256 `9a6a515f3a942facb0ab3a38199bc1d08b37bde7e56f8e78c50b50d06caf7384`，严格绑定 clean 源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`（main 合并提交 `b2fcea89` 与其 Git tree 相同）。授权 Mac Developer ID 签名成功；Apple 对 Host ZIP、LyricTile ZIP 和最终 DMG 均返回 Accepted，App/DMG Staple、Gatekeeper、安装器只读挂载与最终 App 文件清单一致性检查通过；四份最终资产 SHA-256 全部核对通过。最终 DMG（29117533 bytes）`e6a7794c0420166259c5c4c5971032556336be3cc34d5f434f0f9e851a168830`；Host ZIP（25190069 bytes）`7b896aa6f4f6ebd7f3d15c09b94b7e19e7cc60303f60e9da43001392c993cb8c`；LyricTile ZIP `afa74717eca47e47f662eb48d1059598d6643e5c308ebb71fa147d3d40a0c60d`；Riftlet ZIP `d679042d3f3800673d355ba4665fd7781a0216b8bbd1248fa8fd21d030ae45f9`。成品及签名/公证回执仅保存在授权 Mac 仓库忽略目录 `.build/release-staging/0.0.7-127-454d67e0`；临时下载、源码 worktree 和测试资料已清理。**未创建正式 Tag、未发布 Release、未更改官网/更新源、未替换日用安装 0.0.6/124。** 当前候选 `decision=HOLD`、`realProductAcceptance=NOT_RUN`，不以签名/公证代替完整正式发行资格。
+- **签名候选实机补充：** 真实公证 App 的独立副本通过正常 Launch Services 启动，使用私有合成记事本资料、关闭该测试资料的普通窗口避让，不接管日用资料或系统设置；已确认独占锁、正常退出并清理。Stage Manager 开启时两次可观测系统缩略栏几何均无交集，后续四次缩略栏未显示，整体 INCONCLUSIVE。见 NP-STAGE-MANAGER-AVOIDANCE-001；该证据是原生启动与局部几何观察，不是干净安装、真实升级、缩略栏点击或物理触控板验收。
+
 - **候选构建与最终开发集成：** [PR #61](https://github.com/haohongfei2001-png/nearpane/pull/61) 已合入 main（`b2fcea8973c21eafe0260719fd81b7df25d108a3`）。版本与 Stable 公开预设一致为 0.0.7（127），未改变预装及默认启用模块范围。修复同屏可用区域变化导致侧栏错误中断交互，并修复仅 Release 配置触发的诊断字段编译错误。CI 验证源码 `ea9fb019a9b02d5dc63a260ff03ed66b0fc961d6` 与上述 main 合并提交的 Git tree 完全一致（`97858405a0b8510914b2d1fe6ff59cd562cfb128`）。
 - **最新工程候选证据：** [Release 47819266965](https://github.com/haohongfei2001-png/nearpane/actions/runs/47819266965) SUCCESS，优化构建、源码测试、Stable 宿主与模块工程装配、DMG 与包完整性检查通过。原生签名输入 artifact 16060727497（SHA-256 `e60cc5c765b6e9c3d573e82a13bdb96ec5a214407a2c7c0431d02736855be4fc`），工程候选 artifact 16062335150（SHA-256 `29719520edead515013ec18993ff7c27da967ef9e9928e511456a0b3783741a2`）。当前为开发集成、工程候选已构建，不代表 Developer ID 签名、公证、升级及正式发行完成。
 - **最新原生测试范围：** [47819266891](https://github.com/haohongfei2001-png/nearpane/actions/runs/47819266891) 中 1408 tests / 222 suites PASS、统一工作台 PASS、Quick Notes 原生输入及进程恢复 PASS。总体 FAIL 原样保留：唯一失败步骤在六工具＋八 R4 工作组的混合视觉场景，参见 NP-R4-LYRIC-VIEWPORT-001；Stable 不含该组压力场景，不将其当作 Stable 发行阻断，也不删除或伪称该检查通过。此前 `bce2b66a` 的专项原生证据按未变范围继承。
@@ -279,7 +282,7 @@
 ### NP-STAGE-MANAGER-AVOIDANCE-001 — Stable 正式版避让 Apple 原生 Stage Manager 缩略栏
 
 - **优先级：** P1
-- **状态：** 待验证（授权 Mac 同侧 A/B 样本未观察到 auxiliary 自动重排；已根据实际系统几何实现自身避让及普通窗口预留联动，8 项策略与 3 项实际控制器回归已通过，修复后真实系统联动因连接工具额度暂停未运行）
+- **状态：** 待验证（8 项策略与 3 项真实 NSPanel 控制器回归通过；2026-12-07 已签名公证 0.0.7/127 在授权 Mac 正常 Launch Services 启动，独立资料锁确认；同侧中心锚点下两次真实缩略栏样本实际交集 0 pt²、名义位置交集 13066 pt²；后四次系统缩略栏未显示，整体观测 INCONCLUSIVE。系统缩略图点击、动态切换、真实多屏尚未完整覆盖；不宣称精确下移或全场景 PASS）
 - **范围：** Stable 正式版，不包含 Nearpane 自有 Spaces/R4 的产品形态。
 - **问题：** macOS 原生 Stage Manager 的应用缩略栏可能出现在 Nearpane 产品后面，被产品窗口遮挡，导致系统缩略图不可见或不可点击。屏幕下方仍有可用空间，当前系统缩略栏没有按 Nearpane 产品的下边缘作为上边界继续展开。
 - **目标：** Stable 与 Apple 原生 Stage Manager 正常共存。Nearpane 产品不得遮挡系统缩略栏；当产品占据同侧上方区域且下方有空间时，优先让系统缩略栏从产品下边缘开始向下展开，充分利用剩余空间。
