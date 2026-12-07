@@ -762,6 +762,8 @@
 
 **同一默认窗宽的逐页原图。** [待办](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/tasks-start.png) · [权限](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/settings-permissions.png) · [文件仓库](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/fileArchive.png) · [模块管理](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/modules.png)。
 
+**并行开发交叉核对。** 0.0.9 的 [`19357d3e`](https://github.com/haohongfei2001-png/nearpane/commit/19357d3e966cbe4a3fb76b213342603de2cc2a72) 已根据浮板的位置和停靠边重算管理窗可用空间。当时的 #64 头 `0bd65808` 在普通打开、布局后和窗口缩放路径均已接入。0.0.8 的遮挡证据保留，0.0.9 应在 1024 × 768 下分别验证先开浮板、后开浮板以及已有管理窗，然后用同一按钮做前后真实鼠标命中比较。当前记录没有在 0.0.9 上运行该用例。[0.0.9 源码位置](https://github.com/haohongfei2001-png/nearpane/blob/0bd65808f90f45edb57465f449b41e675ccc563f/Sources/NearpaneHost/MainWindowGeometry.swift#L10-L27)
+
 ### NP-NOTE-IME-COMPOSITION-001 — 拼音仍在候选状态时切换仓库，未敲入的撇号随拼音写入正文
 
 - **P2，已在正式应用复现，提交时机待定位。** 记事本仓库与待办仓库。Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`，macOS 27.0（26A428），同一签名 Host、独立测试资料，当前系统输入法为微信键盘拼音。测试向该进程发送五个字母键的按下和抬起事件。
