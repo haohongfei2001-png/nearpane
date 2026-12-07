@@ -11,6 +11,101 @@ import Testing
         override var undoManager: UndoManager? { history }
     }
 
+    /// A deterministic input-client boundary: native focus resignation resolves
+    /// the provisional display exactly as an input method's insertText does.
+    /// This does not claim to simulate a particular system keyboard.
+    final class FinalizingEditor: NSTextView {
+        var committedComposition = ""
+        override func resignFirstResponder() -> Bool {
+            if hasMarkedText() {
+                insertText(committedComposition, replacementRange: markedRange())
+            }
+            return super.resignFirstResponder()
+        }
+    }
+
+    @Test func nativeWindowHandoffRefreshesBeforeTypingAndDormantTeardownCannotOverwriteIt() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-fast-handoff-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.updateContinuousText("原文"))
+        @MainActor func surface(_ id: String) -> (NotebookTextEditor.TextView, NSScrollView, NSWindow, NotebookTextEditor.Coordinator) {
+            let coordinator = NotebookTextEditor(text: Binding(get: { notebook.continuousText },
+                set: { _ = notebook.updateContinuousText($0, asynchronously: true) }), identifier: id,
+                revision: notebook.textRevision, onTextEdit: { notebook.acceptContinuousEdit($0, text: $1) }).makeCoordinator()
+            let editor = NotebookTextEditor.TextView(frame: NSRect(x: 0, y: 0, width: 320, height: 180))
+            editor.isRichText = false; editor.allowsUndo = true
+            editor.string = notebook.continuousText; editor.delegate = coordinator
+            let scroll = NSScrollView(frame: editor.frame)
+            scroll.documentView = editor
+            let window = NSWindow(contentRect: editor.frame, styleMask: .titled, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false; window.contentView = scroll
+            return (editor, scroll, window, coordinator)
+        }
+        let (first, _, firstWindow, firstCoordinator) = surface("quick-notes-editor")
+        let (second, secondScroll, secondWindow, secondCoordinator) = surface("notebook-editor-document")
+        defer { firstWindow.close(); secondWindow.close() }
+        // No SwiftUI render occurs between these events. Native focus and key
+        // transitions must see the latest shared text on their own.
+        firstWindow.makeKeyAndOrderFront(nil)
+        try #require(firstWindow.makeFirstResponder(first))
+        let firstHistory = try #require(first.undoManager)
+        firstHistory.groupsByEvent = false
+        firstHistory.beginUndoGrouping(); first.insertText("甲", replacementRange: NSRange(location: 2, length: 0)); firstHistory.endUndoGrouping()
+        secondWindow.makeKeyAndOrderFront(nil)
+        try #require(secondWindow.makeFirstResponder(second))
+        #expect(second.string == "原文甲")
+        let secondHistory = try #require(second.undoManager)
+        secondHistory.groupsByEvent = false
+        secondHistory.beginUndoGrouping(); second.insertText("乙", replacementRange: NSRange(location: 3, length: 0)); secondHistory.endUndoGrouping()
+        firstWindow.makeKeyAndOrderFront(nil)
+        #expect(firstWindow.firstResponder === first && first.string == "原文甲乙")
+        firstHistory.beginUndoGrouping(); first.insertText("丙", replacementRange: NSRange(location: 4, length: 0)); firstHistory.endUndoGrouping()
+        #expect(second.string == "原文甲乙")
+        NotebookTextEditor.dismantleNSView(secondScroll, coordinator: secondCoordinator)
+        #expect(notebook.continuousText == "原文甲乙丙")
+        #expect(first.delegate === firstCoordinator && firstHistory.canUndo)
+        firstHistory.undo()
+        #expect(first.string == "原文甲乙" && notebook.continuousText == first.string)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == "原文甲乙")
+    }
+
+    @Test func navigationStoresNativeCommitInsteadOfTheMarkedDisplaySnapshot() throws {
+        _ = NSApplication.shared
+        var stored = "。"
+        let coordinator = NotebookTextEditor(text: Binding(get: { stored }, set: { stored = $0 }),
+            identifier: "notebook-editor-document").makeCoordinator()
+        let editor = FinalizingEditor(frame: NSRect(x: 0, y: 0, width: 320, height: 200))
+        editor.isRichText = false
+        editor.string = stored
+        editor.delegate = coordinator
+        editor.setAccessibilityIdentifier("notebook-editor-document")
+        let window = NSWindow(contentRect: editor.frame, styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = editor
+        window.makeKeyAndOrderFront(nil)
+        try #require(window.makeFirstResponder(editor))
+        editor.setMarkedText("ni'hao", selectedRange: NSRange(location: 6, length: 0),
+            replacementRange: NSRange(location: 1, length: 0))
+        try #require(editor.hasMarkedText())
+        coordinator.textDidChange(Notification(name: NSText.didChangeNotification, object: editor))
+        #expect(stored == "。")
+        editor.committedComposition = "nihao"
+        let navigation = SettingsNavigation()
+        navigation.showNotebookLibrary()
+        navigation.showNotebookLibrary("tasks")
+        #expect(!editor.hasMarkedText())
+        #expect(editor.string == "。nihao" && stored == editor.string)
+        #expect(window.firstResponder !== editor)
+
+        try #require(window.makeFirstResponder(editor))
+        editor.insertText("'", replacementRange: NSRange(location: (editor.string as NSString).length, length: 0))
+        #expect(stored == "。nihao'")
+    }
+
     @Test func typographyPreservesTextSelectionAndUndoAndDefersDuringComposition() throws {
         _ = NSApplication.shared
         let original = "先记下一个想法。\n下一行继续。"

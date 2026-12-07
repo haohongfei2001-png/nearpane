@@ -25,6 +25,9 @@ import Testing
                                             replacement: insertion)
             text += insertion
             #expect(notebook.acceptContinuousEdit(change, text: text) != nil)
+            // Returning to either surface while a write is pending must not
+            // turn small ordered edits into synchronous full-document saves.
+            #expect(notebook.activate(asynchronously: true))
         }
         let inputDuration = inputStarted.duration(to: .now)
         #expect(await notebook.finishSaving())
@@ -55,6 +58,31 @@ import Testing
         let reopened = SidebarNotebook(directory: root)
         #expect(reopened.continuousText == "甲🧪乙")
         #expect(reopened.record(task)?.isCompleted == true)
+    }
+
+    @Test func taskInputAndManagementDrainInOrderBesideQueuedNotebookEdits() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let original = String(repeating: "已经保存的记事🧪。", count: 20_000)
+        #expect(notebook.updateContinuousText(original))
+        let removed = try #require(notebook.appendTaskBlock(body: "即将删除的待办"))
+        #expect(notebook.updateContinuousText(original + "继续", asynchronously: true))
+        let id = try #require(notebook.appendTaskBlock(asynchronously: true))
+        var taskText = ""
+        for insertion in ["中", "文", "🧪", "输入", "与保存"] {
+            let change = NotebookTextChange(range: NSRange(location: (taskText as NSString).length, length: 0),
+                replacement: insertion)
+            taskText += insertion
+            #expect(notebook.acceptRecordEdit(id, change: change, body: taskText) != nil)
+        }
+        #expect(notebook.setCompleted(id, completed: true, asynchronously: true))
+        #expect(notebook.deleteRecord(removed, asynchronously: true))
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == original + "继续")
+        #expect(reopened.taskRecords.map(\.id) == [id])
+        #expect(reopened.record(id)?.body == taskText && reopened.record(id)?.isCompleted == true)
     }
 
     @Test func failedQueuedEditsStayInMemoryUntilAnOrderedSnapshotRetrySucceeds() async throws {

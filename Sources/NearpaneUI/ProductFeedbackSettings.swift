@@ -18,6 +18,7 @@ public final class ProductFeedbackController: ObservableObject {
     @Published public private(set) var preview: ProductFeedbackPreview?
     @Published public private(set) var records: [FeedbackRecord] = []
     @Published public private(set) var notice: String?
+    @Published public private(set) var draftSaveIssue: String?
     @Published public private(set) var ready = false
     @Published public private(set) var busy = false
     @Published public private(set) var stopping = false
@@ -31,6 +32,7 @@ public final class ProductFeedbackController: ObservableObject {
     private let markClean: @Sendable (FeedbackStore) async throws -> Void
     private var engine: FeedbackEngine?
     private var revision: Int64 = 0
+    private var savedDraftRevision: Int64 = 0
     private var starting = false
     private var saveTask: Task<Void, Never>?
 
@@ -71,6 +73,7 @@ public final class ProductFeedbackController: ObservableObject {
             guard !stopping else { try await store.markClean(); return }
             let loaded = try await store.draft()
             revision = loaded.revision
+            savedDraftRevision = loaded.revision
             content = ProductFeedbackContent.restore(body: loaded.text, kind: ProductFeedbackKind(rawValue: loaded.kind.rawValue) ?? .problem)
             if storedDraft.text != loaded.text {
                 guard revision < Int64.max - 1 else { throw FeedbackFailure.storageUnavailable }
@@ -79,6 +82,7 @@ public final class ProductFeedbackController: ObservableObject {
             let active = FeedbackEngine(store: store, secrets: secrets, transport: transport)
             engine = active
             ready = true
+            if revision != savedDraftRevision { scheduleDraftSave() }
             await active.pump()
             await refreshRecords()
         } catch { notice = "无法打开本机反馈记录。草稿尚未发送，请稍后重试。" }
@@ -90,10 +94,21 @@ public final class ProductFeedbackController: ObservableObject {
         revision += 1
         preview = nil
         notice = nil
+        scheduleDraftSave()
+    }
+
+    private func scheduleDraftSave() {
         saveTask?.cancel()
         saveTask = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
-            _ = await self?.saveDraft()
+            var delay = 250
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+                guard let self, ready, !stopping else { return }
+                if await saveDraft() { return }
+                // Retry the latest draft while it is still owned by the Host.
+                // Previewing or leaving the page never clears a failed save.
+                delay = min(5_000, max(1_000, delay * 2))
+            }
         }
     }
 
@@ -116,13 +131,20 @@ public final class ProductFeedbackController: ObservableObject {
             _ = try await engine.enqueue(draft, appVersion: preview.appVersion)
             let fresh = try await engine.store.draft()
             revision = fresh.revision
+            savedDraftRevision = fresh.revision
+            draftSaveIssue = nil
             content = ProductFeedbackContent()
             self.preview = nil
             notice = "已保存在本机反馈记录中。"
             await refreshRecords()
             await engine.pump()
             await refreshRecords()
-        } catch { notice = "反馈未完成提交，文字已保留。请检查本机记录后重试。" }
+        } catch {
+            notice = "反馈未完成提交，文字已保留。请检查本机记录后重试。"
+            // Enqueue may have failed before its local draft write. Resume only
+            // local persistence; a failed send never authorizes another send.
+            scheduleDraftSave()
+        }
     }
 
     public func refresh(id: String) async {
@@ -138,7 +160,12 @@ public final class ProductFeedbackController: ObservableObject {
         guard !busy, !stopping, let engine else { return }
         busy = true
         defer { busy = false }
-        do { try await engine.requestDeletion(id: id); notice = "删除状态将显示在这条反馈下方。" }
+        do {
+            try await engine.requestDeletion(id: id)
+            await refreshRecords()
+            notice = records.first(where: { $0.id == id })?.state == .cancelled
+                ? "已取消投递，内容未发送。" : "删除状态将显示在这条反馈下方。"
+        }
         catch { notice = "删除申请尚未完成，本机记录和原状态已保留。" }
         await refreshRecords()
     }
@@ -161,7 +188,11 @@ public final class ProductFeedbackController: ObservableObject {
         saveTask = nil
         acceptedSave?.cancel()
         await acceptedSave?.value
-        guard await saveDraft() else { stopping = false; expanded = true; return false }
+        guard await saveDraft() else {
+            stopping = false; expanded = true
+            scheduleDraftSave()
+            return false
+        }
         await engine?.stop()
         await engine?.finishCurrentFlight()
         do {
@@ -193,10 +224,18 @@ public final class ProductFeedbackController: ObservableObject {
 
     private func saveDraft() async -> Bool {
         guard ready, let engine else { return true }
+        let draft = storedDraft
         do {
-            try await persistDraft(storedDraft, engine.store)
+            try await persistDraft(draft, engine.store)
+            savedDraftRevision = max(savedDraftRevision, draft.revision)
+            if savedDraftRevision >= revision { draftSaveIssue = nil }
             return true
-        } catch { notice = "草稿尚未保存，请保持此窗口打开并稍后重试。"; return false }
+        } catch {
+            if savedDraftRevision < revision {
+                draftSaveIssue = "草稿尚未保存，正在重试。请暂时不要退出 Nearpane。"
+            }
+            return false
+        }
     }
 
     private var storedDraft: FeedbackDraft {
@@ -268,6 +307,10 @@ public struct ProductFeedbackSettings: View {
             }
             if !controller.networkAllowed { Text("当前隔离环境只保存本机草稿。反馈发送已停用。").font(.caption) }
             if let notice = controller.notice { Text(notice).font(.callout).foregroundStyle(.secondary) }
+            if let issue = controller.draftSaveIssue {
+                Text(issue).font(.callout).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("np.feedback.draft-save-issue")
+            }
             if !controller.ready { Button("重新打开反馈记录") { Task { await controller.start() } } }
             if !controller.records.isEmpty {
                 DisclosureGroup("反馈记录（\(controller.records.count)）") {
@@ -281,7 +324,11 @@ public struct ProductFeedbackSettings: View {
                                     Button("移除本机记录") { Task { await controller.forget(id: record.id) } }
                                 } else {
                                     Button("刷新状态") { Task { await controller.refresh(id: record.id) } }.disabled(!controller.networkAllowed)
-                                    Button(record.attempts == 0 ? "取消投递" : "申请删除") { deletionID = record.id }
+                                    Button(record.attempts == 0 ? "取消投递" : "申请删除") {
+                                        if record.attempts == 0 {
+                                            Task { await controller.delete(id: record.id) }
+                                        } else { deletionID = record.id }
+                                    }
                                 }
                             }
                             Divider()

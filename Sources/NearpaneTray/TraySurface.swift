@@ -449,22 +449,7 @@ struct ThumbnailHit: NSViewRepresentable {
     let left: Bool
     func makeNSView(context: Context) -> HitView { HitView() }
     func updateNSView(_ view: HitView, context: Context) {
-        if view.row?.id != row.id || view.row?.visibilityRevision != row.visibilityRevision { view.abort() }
-        if view.row?.id != row.id {
-            view.dragURL = nil; view.dragImage = nil; view.dragLoad?.cancel()
-            if let session = module.archiveSession {
-                view.dragLoad = Task { [weak view] in
-                    let url = await module.archiveOriginalURL(row.image, session: session)
-                    guard let view, !Task.isCancelled, view.row?.id == row.id else { return }
-                    view.dragURL = url
-                }
-                module.thumbnail(row, pixels: 256) { [weak view] image in
-                    guard let view, view.row?.id == row.id, let image else { return }
-                    view.dragImage = NSImage(cgImage: image, size: view.bounds.size)
-                }
-            }
-        }
-        view.module = module; view.row = row
+        view.configure(row: row, module: module)
         if arrivalID == row.id {
             module.thumbnail(row, pixels: 256) { [weak view] image in
                 guard let view, view.row?.id == row.id, let image else { return }
@@ -485,16 +470,83 @@ struct ThumbnailHit: NSViewRepresentable {
     }
     static func dismantleNSView(_ view: HitView, coordinator: ()) { view.abort(); view.dragLoad?.cancel() }
 
-    final class HitView: NSView, NSDraggingSource {
+    class HitView: NSView, NSDraggingSource {
         weak var module: TrayModule?
         var row: AssetRecord?
         var held: TrayPress?
         var downPoint: CGPoint?
         var dragURL: URL?
-        var dragImage: NSImage?
+        var dragImage: CGImage?
         var dragLoad: Task<Void, Never>?
         var activeDrag: (module: TrayModule, row: AssetRecord, session: UUID)?
+        private var downEvent: NSEvent?
+        private var pendingDragEvent: NSEvent?
+        private var originalReadFailed = false
+        private struct OriginalIdentity: Equatable {
+            let id: UUID
+            let fingerprint: String
+            let session: UUID?
+        }
+        private var originalIdentity: OriginalIdentity?
+        // SwiftUI may remove/reuse the view while AppKit's asynchronous drag
+        // still calls its source. The source and immutable preview survive until
+        // AppKit reports the real outcome, independently of that view hierarchy.
+        private var draggingLifetime: HitView?
+        private var draggingPreview: NSImage?
+        var mouseButtonIsDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
         private var tracking: NSTrackingArea?
+
+        func configure(row: AssetRecord, module: TrayModule) {
+            if self.row?.id != row.id || self.row?.visibilityRevision != row.visibilityRevision { abort() }
+            let identity = OriginalIdentity(id: row.id, fingerprint: row.image.sha256, session: module.archiveSession)
+            let changed = originalIdentity != identity || self.module !== module
+            // A cached thumbnail can complete synchronously: install identity
+            // before requesting it, not after a callback has rejected the new row.
+            self.module = module; self.row = row
+            guard changed else { return }
+            originalIdentity = identity
+            dragLoad?.cancel(); dragLoad = nil
+            dragURL = nil; dragImage = nil; originalReadFailed = false
+            prepareOriginal()
+            module.thumbnail(row, pixels: 256) { [weak self] image in
+                guard let self, self.originalIdentity == identity else { return }
+                self.dragImage = image
+            }
+        }
+
+        private func prepareOriginal() {
+            guard dragURL == nil, dragLoad == nil, let module, let row,
+                  let session = module.archiveSession else { return }
+            originalReadFailed = false
+            let identity = originalIdentity
+            dragLoad = Task { [weak self] in
+                let url = await module.archiveOriginalURL(row.image, session: session)
+                guard let self, !Task.isCancelled, self.originalIdentity == identity,
+                      self.row?.id == row.id, self.module === module, module.archiveSession == session else { return }
+                self.dragLoad = nil
+                self.originalPrepared(url)
+            }
+        }
+
+        func originalPrepared(_ url: URL?) {
+            dragURL = url; originalReadFailed = url == nil
+            if url != nil, let module, let session = module.archiveSession {
+                module.reportDragPreparationIssue(nil, session: session)
+            }
+            needsDisplay = true
+            guard pendingDragEvent != nil else { return }
+            if url != nil { beginPreparedDrag() }
+            else { reportUnavailableOriginal() }
+        }
+
+        override func draw(_ dirtyRect: NSRect) {
+            super.draw(dirtyRect)
+            guard pendingDragEvent != nil, dragURL == nil, !originalReadFailed else { return }
+            let badge = NSRect(x: max(0, bounds.maxX - 23), y: max(0, bounds.minY + 3), width: 20, height: 20)
+            NSColor.windowBackgroundColor.withAlphaComponent(0.9).setFill()
+            NSBezierPath(ovalIn: badge).fill()
+            NSImage(systemSymbolName: "clock", accessibilityDescription: nil)?.draw(in: badge.insetBy(dx: 3, dy: 3))
+        }
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
             if let tracking { removeTrackingArea(tracking) }
@@ -506,14 +558,25 @@ struct ThumbnailHit: NSViewRepresentable {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) {
             abort()
+            if let row, let module { configure(row: row, module: module) }
             downPoint = convert(event.locationInWindow, from: nil)
+            downEvent = event
+            prepareOriginal() // Retry a previous failed prefetch on a new user gesture.
             guard let row, let module, !module.localOnly,
                   module.pointer.begin(assetID: row.id) else { return }
             held = module.beginPress(row, eventUptime: event.timestamp)
             if held == nil { module.pointer.cancel() }
         }
         override func mouseUp(with event: NSEvent) {
-            downPoint = nil
+            let unfinishedDrag = pendingDragEvent != nil
+            downPoint = nil; downEvent = nil; pendingDragEvent = nil; needsDisplay = true
+            if unfinishedDrag {
+                if originalReadFailed { reportUnavailableOriginal() }
+                else if let module, let session = module.archiveSession {
+                    module.reportDragPreparationIssue("原图仍在准备，完成后可直接拖出。", session: session)
+                }
+                return
+            }
             guard let module, let press = held else { return }
             held = nil
             let inside = bounds.contains(convert(event.locationInWindow, from: nil))
@@ -524,22 +587,40 @@ struct ThumbnailHit: NSViewRepresentable {
             guard let downPoint else { return }
             let point = convert(event.locationInWindow, from: nil)
             guard hypot(point.x - downPoint.x, point.y - downPoint.y) >= 4 else { return }
-            // A slow original-file read must not turn an intended drag into an
-            // attachment click on mouse-up. Keep tracking this drag while the
-            // verified original becomes ready, but retire its click immediately.
             cancelAttachmentPress()
-            guard let dragURL else { return }
-            self.downPoint = nil
-            // AppKit can finish after SwiftUI has reused or dismantled this cell.
-            // Keep the actual source image and library session, never the later row.
-            activeDrag = nil
-            if let row, let module, let session = module.archiveSession {
-                activeDrag = (module, row, session)
-            }
-            // A verified original file, independent of all browser permissions.
+            pendingDragEvent = event
+            needsDisplay = true
+            if dragURL != nil { beginPreparedDrag() }
+            else if originalReadFailed { reportUnavailableOriginal() }
+            // Completion resumes this same held gesture, even when the pointer
+            // has stopped moving. A release/cancel never synthesizes a later drag.
+        }
+
+        private func beginPreparedDrag() {
+            guard pendingDragEvent != nil, downPoint != nil, let downEvent,
+                  mouseButtonIsDown(), let dragURL, let row, let module,
+                  let session = module.archiveSession, activeDrag == nil,
+                  originalIdentity == OriginalIdentity(id: row.id, fingerprint: row.image.sha256, session: session),
+                  window != nil, !bounds.isEmpty else { return }
+            downPoint = nil; self.downEvent = nil; pendingDragEvent = nil; needsDisplay = true
+            activeDrag = (module, row, session)
+            let preview = dragImage.map { NSImage(cgImage: $0, size: bounds.size) }
+                ?? NSImage(systemSymbolName: "photo", accessibilityDescription: nil)
+                ?? NSImage(size: bounds.size)
+            draggingPreview = preview
+            draggingLifetime = self
             let item = NSDraggingItem(pasteboardWriter: dragURL as NSURL)
-            item.setDraggingFrame(bounds, contents: dragImage ?? NSWorkspace.shared.icon(forFile: dragURL.path))
+            item.setDraggingFrame(bounds, contents: preview)
+            startDragging(item, event: downEvent)
+        }
+
+        func startDragging(_ item: NSDraggingItem, event: NSEvent) {
             beginDraggingSession(with: [item], event: event, source: self)
+        }
+
+        private func reportUnavailableOriginal() {
+            guard let module, let session = module.archiveSession else { return }
+            module.reportDragPreparationIssue("暂时无法读取原图，请在截图仓库检查这张图片后重试。", session: session)
         }
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
         func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
@@ -548,6 +629,7 @@ struct ThumbnailHit: NSViewRepresentable {
         func finishDrag(_ operation: NSDragOperation) -> Task<Void, Never>? {
             let completed = activeDrag
             activeDrag = nil
+            draggingPreview = nil; draggingLifetime = nil
             guard operation == .copy, let completed else { return nil }
             return Task { await completed.module.finishDrag(completed.row, session: completed.session) }
         }
@@ -556,7 +638,7 @@ struct ThumbnailHit: NSViewRepresentable {
             cancelAttachmentPress()
             // Retire an earlier mouse-down. A system drag already in flight keeps
             // its frozen activeDrag until AppKit reports completion or cancellation.
-            downPoint = nil
+            downPoint = nil; downEvent = nil; pendingDragEvent = nil; needsDisplay = true
         }
         private func cancelAttachmentPress() {
             if let held {

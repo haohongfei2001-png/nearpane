@@ -458,10 +458,10 @@ extension SidebarNotebook {
         return item.id
     }
 
-    @discardableResult func appendTaskBlock(body: String = "") -> UUID? {
+    @discardableResult func appendTaskBlock(body: String = "", asynchronously: Bool = false) -> UUID? {
         guard readable else { return nil }
         let now = Date(), item = Record(body: body, kind: .task, createdAt: now, updatedAt: now)
-        guard edit({ $0.appendForSidebar(item, at: now) }) else { return nil }
+        guard edit(asynchronously: asynchronously, { $0.appendForSidebar(item, at: now) }) else { return nil }
         return item.id
     }
 
@@ -520,9 +520,9 @@ extension SidebarNotebook {
     @discardableResult func endNote() -> Bool { readable }
     @discardableResult func focusRecord(_ id: UUID) -> Bool { record(id) != nil }
 
-    @discardableResult func updateRecord(_ id: UUID, body: String) -> Bool {
+    @discardableResult func updateRecord(_ id: UUID, body: String, asynchronously: Bool = false) -> Bool {
         guard record(id) != nil else { return false }
-        return journalUpdateRecord(id, body: body)
+        return journalUpdateRecord(id, body: body, asynchronously: asynchronously)
     }
 
     @discardableResult func createTask(body: String) -> UUID? { appendTaskBlock(body: body) }
@@ -542,10 +542,10 @@ extension SidebarNotebook {
         }
     }
 
-    @discardableResult func setCompleted(_ id: UUID, completed: Bool) -> Bool {
+    @discardableResult func setCompleted(_ id: UUID, completed: Bool, asynchronously: Bool = false) -> Bool {
         guard let item = record(id), item.kind == .task else { return false }
-        guard item.isCompleted != completed else { return !hasUnsavedChanges || retrySave() }
-        return edit { data in
+        guard item.isCompleted != completed else { return asynchronously || !hasUnsavedChanges || retrySave() }
+        return edit(asynchronously: asynchronously) { data in
             guard let location = data.locationForSidebar(id) else { return }
             data.mutateForSidebar(location) { item in
                 let now = Date()
@@ -556,25 +556,26 @@ extension SidebarNotebook {
         }
     }
 
-    @discardableResult func deleteRecord(_ id: UUID) -> Bool {
-        edit { data in
+    @discardableResult func deleteRecord(_ id: UUID, asynchronously: Bool = false) -> Bool {
+        edit(asynchronously: asynchronously) { data in
             data.removeForSidebar(id)
         }
     }
 
     func search(_ query: String) -> [(day: Day?, block: Record)] {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return [] }
         let projection = continuousProjection
-        var matching = Set<UUID>(), start = projection.text.startIndex
-        while start < projection.text.endIndex,
-              let hit = projection.text.range(of: term, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
-                  range: start..<projection.text.endIndex, locale: .current) {
-            let span = NSRange(hit, in: projection.text)
-            for section in projection.sections where NSIntersectionRange(section.bodyRange, span).length > 0 {
-                matching.insert(section.id)
+        let ranges = NotebookTextSearch.ranges(in: projection.text, query: query) ?? []
+        var matching = Set<UUID>(), sectionIndex = 0
+        for span in ranges {
+            while sectionIndex < projection.sections.count,
+                  NSMaxRange(projection.sections[sectionIndex].bodyRange) <= span.location { sectionIndex += 1 }
+            var index = sectionIndex
+            while index < projection.sections.count,
+                  projection.sections[index].bodyRange.location < NSMaxRange(span) {
+                let section = projection.sections[index]
+                if NSIntersectionRange(section.bodyRange, span).length > 0 { matching.insert(section.id) }
+                index += 1
             }
-            start = hit.upperBound
         }
         var result: [(Day?, Record)] = contents.undatedBlocks.filter { matching.contains($0.id) }.map { (nil, $0) }
         for day in contents.days {

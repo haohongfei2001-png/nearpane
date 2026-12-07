@@ -17,13 +17,15 @@ struct TaskBoardCard: View {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 6) {
                                 ForEach(notebook.taskRecords) { task in
-                                    TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width, focusRequest: addedTaskID == task.id ? 1 : 0)
+                                    TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
+                                        focusRequest: addedTaskID == task.id ? 1 : 0,
+                                        onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } })
                                         .id(task.id)
                                 }
                             }
                         }
                         .overlayScrollbars()
-                        .onChange(of: notebook.taskRecords.last?.id) { _, id in
+                        .onChange(of: addedTaskID) { _, id in
                             guard let id else { return }
                             reader.scrollTo(id, anchor: .bottom)
                         }
@@ -33,7 +35,7 @@ struct TaskBoardCard: View {
                     Spacer()
                     Button {
                         NotebookTextEditor.finishMarkedText()
-                        addedTaskID = notebook.appendTaskBlock()
+                        addedTaskID = notebook.appendTaskBlock(asynchronously: true)
                     } label: {
                         Image(systemName: "plus").font(.system(size: 13))
                             .frame(width: 28, height: 28).contentShape(Rectangle())
@@ -49,7 +51,7 @@ struct TaskBoardCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task-board")
-        .onAppear { _ = notebook.activate() }
+        .onAppear { _ = notebook.activate(asynchronously: true) }
     }
 }
 
@@ -58,12 +60,14 @@ struct TaskBoardRow: View {
     let task: SidebarNotebook.Record
     let width: Double
     var focusRequest = 0
+    var onFocusAcquired: () -> Void = {}
+    @TaskBoardState private var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             Button {
                 NotebookTextEditor.finishMarkedText()
-                _ = notebook.setCompleted(task.id, completed: !task.isCompleted)
+                _ = notebook.setCompleted(task.id, completed: !task.isCompleted, asynchronously: true)
             } label: {
                 Image(systemName: task.isCompleted ? "checkmark.circle" : "circle")
                     .font(.system(size: 15)).foregroundStyle(.secondary)
@@ -73,12 +77,25 @@ struct TaskBoardRow: View {
             .accessibilityLabel(task.isCompleted ? "取消完成" : "完成待办")
             .accessibilityIdentifier("task-board-toggle-" + task.id.uuidString)
             NotebookTextEditor(
-                text: Binding(get: { notebook.record(task.id)?.body ?? "" },
-                              set: { _ = notebook.updateRecord(task.id, body: $0) }),
+                text: Binding(get: { [notebook, id = task.id] in notebook.record(id)?.body ?? "" },
+                              set: { [notebook, id = task.id] in _ = notebook.updateRecord(id, body: $0, asynchronously: true) }),
                 identifier: "task-board-editor-" + task.id.uuidString,
-                fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest)
-                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 30)))
+                fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest,
+                onFocusChanged: { [onFocusAcquired] in if $0 { onFocusAcquired() } },
+                revision: notebook.textRevision, session: editorSession,
+                onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
+                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 60)))
                 .opacity(task.isCompleted ? 0.5 : 1)
+            Button {
+                NotebookTextEditor.finishMarkedText()
+                _ = notebook.deleteRecord(task.id, asynchronously: true)
+            } label: {
+                Image(systemName: "trash").font(.system(size: 12)).foregroundStyle(.secondary)
+                    .frame(width: 24, height: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("删除待办")
+            .accessibilityIdentifier("task-board-delete-" + task.id.uuidString)
         }
     }
 }

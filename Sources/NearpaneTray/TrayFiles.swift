@@ -18,11 +18,19 @@ protocol TrayFileStorage: Sendable {
     func save(_ source: URL) async throws -> SavedTrayFile
     func recent(now: Date) async throws -> [SavedTrayFile]
     func inventory(now: Date) async throws -> TrayFileInventory
+    func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) async throws
+    func rename(_ file: SavedTrayFile, to name: String) async throws -> SavedTrayFile
 }
 
 extension TrayFileStorage {
     func inventory(now: Date) async throws -> TrayFileInventory {
         .init(files: try await recent(now: now), incomplete: false)
+    }
+    func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) async throws {
+        throw CocoaError(.featureUnsupported)
+    }
+    func rename(_ file: SavedTrayFile, to name: String) async throws -> SavedTrayFile {
+        throw CocoaError(.featureUnsupported)
     }
 }
 
@@ -77,6 +85,55 @@ actor TrayFileStore: TrayFileStorage {
 
     func recent(now: Date = .now) throws -> [SavedTrayFile] {
         try inventory(now: now).files
+    }
+
+    /// User actions operate only on this record's owned directory. Never use a
+    /// source path remembered by an importer, and never follow a replaced link.
+    private func ownedDirectory(for file: SavedTrayFile) throws -> URL {
+        let directory = root.appendingPathComponent(file.id.uuidString, isDirectory: true)
+        guard file.url.isFileURL,
+              file.url.deletingLastPathComponent().resolvingSymlinksInPath() == directory.resolvingSymlinksInPath(),
+              !file.url.lastPathComponent.isEmpty else { throw CocoaError(.fileReadNoPermission) }
+        for location in [root, directory] {
+            let values = try location.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values.isDirectory == true, values.isSymbolicLink != true else {
+                throw CocoaError(.fileReadNoPermission)
+            }
+        }
+        let values = try file.url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard values.isRegularFile == true, values.isSymbolicLink != true else {
+            throw CocoaError(.fileReadNoPermission)
+        }
+        return directory
+    }
+
+    func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) throws {
+        let directory = try ownedDirectory(for: file)
+        // Trash the owned container so Finder metadata does not leave a broken
+        // empty record behind. The complete saved copy remains recoverable.
+        try move(directory)
+        try? FileManager.default.removeItem(at: metadataURL(file.id))
+    }
+
+    func rename(_ file: SavedTrayFile, to proposedName: String) throws -> SavedTrayFile {
+        let name = proposedName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"),
+              !name.contains(":"), !name.utf8.contains(0) else { throw CocoaError(.fileWriteInvalidFileName) }
+        let directory = try ownedDirectory(for: file)
+        let target = directory.appendingPathComponent(name)
+        guard target != file.url else { return file }
+        let fm = FileManager.default
+        try fm.moveItem(at: file.url, to: target)
+        do {
+            try JSONEncoder().encode(RecordMetadata(name: name, savedAt: file.savedAt))
+                .write(to: metadataURL(file.id), options: .atomic)
+        } catch {
+            // A failed metadata write must not report a successful rename. The
+            // inventory also recognizes a sole renamed payload after a crash.
+            try? fm.moveItem(at: target, to: file.url)
+            throw error
+        }
+        return .init(id: file.id, url: target, savedAt: file.savedAt)
     }
 
     func inventory(now: Date = .now) throws -> TrayFileInventory {

@@ -1,0 +1,140 @@
+import Foundation
+import Testing
+@testable import NearpaneTray
+
+struct FileArchiveManagementTests {
+    @Test func rangeAndToggleSelectionKeepStableIdentitiesAcrossReorderAndRemoval() {
+        let order = (0..<8).map { _ in UUID() }
+        var selection = ArchiveSelection()
+        selection.select(order[1], in: order, extending: false, toggling: false)
+        selection.select(order[4], in: order, extending: true, toggling: false)
+        #expect(selection.ids == Set(order[1...4]))
+        selection.select(order[2], in: order, extending: false, toggling: true)
+        #expect(!selection.ids.contains(order[2]))
+        selection.select(order[6], in: order, extending: false, toggling: true)
+        selection.retain(Set(order.reversed().filter { $0 != order[1] }))
+        #expect(selection.ids == Set([order[3], order[4], order[6]]))
+    }
+
+    @Test func trashMovesOnlyTheChosenOwnedContainerAndKeepsOtherAndExternalCopies() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("same.txt"), bytes = Data("external original".utf8)
+        try bytes.write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let first = try await store.save(source), second = try await store.save(source)
+        let trash = root.appendingPathComponent("trash")
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
+        try Data("Finder metadata".utf8).write(to: first.url.deletingLastPathComponent().appendingPathComponent(".DS_Store"))
+        try await store.trash(first) { directory in
+            try FileManager.default.moveItem(at: directory, to: trash.appendingPathComponent(directory.lastPathComponent))
+        }
+        #expect(try await store.recent().map(\.id) == [second.id])
+        #expect(try Data(contentsOf: source) == bytes)
+        #expect(try Data(contentsOf: second.url) == bytes)
+        #expect(try Data(contentsOf: trash.appendingPathComponent(first.id.uuidString).appendingPathComponent("same.txt")) == bytes)
+        #expect(try await store.inventory().incomplete == false)
+    }
+
+    @Test func renameKeepsImportDateAndIdentityAcrossRestartWithoutChangingTheSource() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("原文件.txt"), bytes = Data("原内容".utf8)
+        try bytes.write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let saved = try await store.save(source)
+        let renamed = try await store.rename(saved, to: "新名称.txt")
+        #expect(renamed.id == saved.id && renamed.savedAt == saved.savedAt)
+        #expect(renamed.url.lastPathComponent == "新名称.txt")
+        let reopened = TrayFileStore(root: root.appendingPathComponent("files"))
+        let records = try await reopened.recent()
+        #expect(records.count == 1 && records[0].id == saved.id && records[0].savedAt == saved.savedAt)
+        #expect(records[0].url.lastPathComponent == "新名称.txt")
+        #expect(try Data(contentsOf: records[0].url) == bytes)
+        #expect(try Data(contentsOf: source) == bytes)
+        await #expect(throws: (any Error).self) { try await reopened.rename(records[0], to: "../outside.txt") }
+    }
+
+    @Test func rejectedExternalOrLinkedRecordNeverInvokesTrash() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("external.txt"), bytes = Data("untouched".utf8)
+        try bytes.write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let saved = try await store.save(source)
+        let forged = SavedTrayFile(id: saved.id, url: source, savedAt: saved.savedAt)
+        await #expect(throws: (any Error).self) {
+            try await store.trash(forged) { _ in Issue.record("External file reached trash callback") }
+        }
+        try FileManager.default.removeItem(at: saved.url)
+        try FileManager.default.createSymbolicLink(at: saved.url, withDestinationURL: source)
+        await #expect(throws: (any Error).self) {
+            try await store.trash(saved) { _ in Issue.record("Linked file reached trash callback") }
+        }
+        #expect(try Data(contentsOf: source) == bytes)
+    }
+
+    @Test @MainActor func partialBulkFailureKeepsTheFailedCopyAndHealthyRowsStayUsable() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("data.txt"), bytes = Data("keep external".utf8)
+        try bytes.write(to: source)
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
+        try module.start()
+        await module.importFiles([source, source, source])
+        let records = module.archivedFiles
+        #expect(records.count == 3)
+        let rejected = records[1].id
+        let trash = root.appendingPathComponent("trash")
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
+        module.moveSavedFileToTrash = { directory in
+            if directory.lastPathComponent == rejected.uuidString { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.moveItem(at: directory, to: trash.appendingPathComponent(directory.lastPathComponent))
+        }
+        let removed = await module.removeFiles(Set(records.map(\.id)))
+        #expect(removed == Set([records[0].id, records[2].id]))
+        #expect(module.archivedFiles.map(\.id) == [rejected] && module.visibleIDs == [rejected])
+        #expect(module.issue != nil && !module.isBusy)
+        #expect(try Data(contentsOf: records[1].url) == bytes)
+        #expect(try Data(contentsOf: source) == bytes)
+        module.stop(); await module.finishStopping()
+    }
+
+    @Test @MainActor func importFailuresAreVisibleAndDoNotExposeTemporaryPaths() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
+        try module.start()
+        await module.importFiles([root])
+        #expect(module.issue?.contains("仅支持普通文件") == true)
+        #expect(module.feedbackHeight > 0 && module.visibleIDs.isEmpty)
+        #expect(module.issue?.contains(root.path) == false)
+        let noSpace = NSError(domain: NSCocoaErrorDomain, code: CocoaError.Code.fileWriteOutOfSpace.rawValue,
+            userInfo: [NSFilePathErrorKey: "/private/internal/.UUID"])
+        let message = FileTrayModule.importMessage(noSpace, name: "example.pdf")
+        #expect(message.contains("磁盘空间不足") && !message.contains("UUID"))
+        module.stop(); await module.finishStopping()
+    }
+
+    @Test @MainActor func successfulArchiveMutationDoesNotDismissAnUnrelatedFailedImport() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("valid.txt")
+        try Data("saved".utf8).write(to: source)
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
+        try module.start()
+        await module.importFiles([source])
+        let saved = try #require(module.archivedFiles.first)
+        await module.importFiles([root.appendingPathComponent("missing.txt")])
+        let warning = try #require(module.importIssue)
+        #expect(await module.renameFile(saved, to: "renamed.txt"))
+        #expect(module.importIssue == warning && module.issue == warning && module.mutationIssue == nil)
+        module.stop(); await module.finishStopping()
+    }
+}

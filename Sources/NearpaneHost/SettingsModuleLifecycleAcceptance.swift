@@ -274,7 +274,7 @@ enum SettingsModuleLifecycleAcceptance {
                     ? nativeSearchField(content, in: window) != nil : contains(content)
                 bookmarkRestored = contentPresent && (search.isEmpty || fieldValue(search) == "Lifecycle")
                 if id == BuiltinCatalog.memo {
-                    let hit = contains("notebook-search-hit-" + note.uuidString)
+                    let hit = contains("notebook-search-count") && containsText("1 / 1")
                     let text = containsText("Lifecycle note — preserve this exact saved text.")
                     contentCheck = "notebook-bookmark-search-result-retained"
                     contentRestored = hit && text

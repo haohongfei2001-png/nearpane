@@ -79,6 +79,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         fileprivate func coordinator(for parent: NotebookTextEditor) -> Coordinator {
             if let editorCoordinator {
                 editorCoordinator.parent = parent.coordinatorParent
+                // View-local command counters restart when a library page is
+                // rebuilt. Zero means no new navigation, not a jump to the end.
+                editorCoordinator.lastScrollRequest = 0
                 return editorCoordinator
             }
             let value = Coordinator(parent.coordinatorParent)
@@ -110,13 +113,26 @@ struct NotebookTextEditor: NSViewRepresentable {
     var scrollRange: NSRange? = nil
     var onTextEdit: ((NotebookTextChange, String) -> NotebookTextAcceptance?)? = nil
 
-    @MainActor static func finishMarkedText() {
+    @MainActor static func finishMarkedText(matching acceptsIdentifier: (String) -> Bool = { _ in true }) {
         guard let editor = NSApp?.keyWindow?.firstResponder as? NSTextView,
-              let coordinator = editor.delegate as? Coordinator, editor.hasMarkedText() else { return }
-        let composed = editor.string
-        editor.unmarkText()
-        coordinator.parent.text = composed
-        coordinator.applyTypographyIfNeeded(to: editor)
+              let coordinator = editor.delegate as? Coordinator, editor.hasMarkedText(),
+              acceptsIdentifier(editor.accessibilityIdentifier() ?? "") else { return }
+        finishNativeEditing(editor, coordinator: coordinator)
+    }
+
+    /// Let AppKit deactivate the input context while the real client and its
+    /// delegate are still attached. An IME's marked display can contain syllable
+    /// separators which are absent from its eventual insertText callback.
+    @MainActor private static func finishNativeEditing(_ editor: NSTextView, coordinator: Coordinator) {
+        let wasComposing = editor.hasMarkedText()
+        let previousText = editor.string
+        if let window = editor.window, window.firstResponder === editor {
+            guard window.makeFirstResponder(nil) else { return }
+        }
+        // Read only AFTER the responder transition and native unmarking. Never
+        // promote a pre-transition snapshot of provisional input to user text.
+        guard !editor.hasMarkedText(), wasComposing || editor.string != previousText else { return }
+        coordinator.synchronizeCommittedText(in: editor)
     }
 
     /// A domain button must finish the sidebar's live composition before its
@@ -198,22 +214,14 @@ struct NotebookTextEditor: NSViewRepresentable {
         var replacedText = false
         let alreadyCurrent = revision != nil && context.coordinator.displayedRevision == revision &&
             context.coordinator.recordIdentifier == identifier
-        if !alreadyCurrent && !editor.hasMarkedText() && editor.string != text {
-            let selection = editor.selectedRange()
-            editor.string = text
-            replacedText = true
-            let count = (text as NSString).length
-            editor.setSelectedRange(NSRange(location: min(selection.location, count),
-                length: min(selection.length, max(0, count - min(selection.location, count)))))
-            // An external edit from the other surface invalidates native undo
-            // ranges in this view. Its own accepted edits never enter this path.
-            editor.undoManager?.removeAllActions()
+        if !alreadyCurrent {
+            replacedText = context.coordinator.synchronizeModelText(in: editor)
         }
         if !editor.hasMarkedText() { context.coordinator.displayedRevision = revision }
         context.coordinator.applyTypographyIfNeeded(to: editor, force: replacedText)
         context.coordinator.recordIdentifier = identifier
         if let native = editor as? TextView, !editor.hasMarkedText() { native.dateMarkers = dateMarkers }
-        if scrollRequest != context.coordinator.lastScrollRequest, let scrollRange {
+        if scrollRequest > 0, scrollRequest != context.coordinator.lastScrollRequest, let scrollRange {
             context.coordinator.lastScrollRequest = scrollRequest
             let count = (editor.string as NSString).length
             let start = min(max(0, scrollRange.location), count)
@@ -237,12 +245,10 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         guard let editor = scroll.documentView as? NSTextView else { return }
-        // Finish only this editor's live composition. Unconditionally writing a
-        // dormant view would overwrite an edit made from the other surface.
-        if editor.hasMarkedText() {
-            let composed = editor.string
-            editor.unmarkText()
-            coordinator.parent.text = composed
+        // Only the focused or composing editor may finish native input. A
+        // dormant view must not overwrite a newer edit from another surface.
+        if editor.hasMarkedText() || editor.window?.firstResponder === editor {
+            finishNativeEditing(editor, coordinator: coordinator)
         }
         coordinator.parent.position?.selection = editor.selectedRange()
         if editor.window?.firstResponder === editor { editor.window?.makeFirstResponder(nil) }
@@ -389,17 +395,41 @@ struct NotebookTextEditor: NSViewRepresentable {
         weak var contextMenuOwner: Coordinator?
         private weak var observedUndoManager: UndoManager?
         private weak var observedUndoStorage: NSTextStorage?
+        private weak var observedKeyWindow: NSWindow?
         private var undoChangedCharacters = false
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: observedKeyWindow)
+            observedKeyWindow = window
+            if let window {
+                center.addObserver(self, selector: #selector(windowBecameKey(_:)),
+                    name: NSWindow.didBecomeKeyNotification, object: window)
+            }
             observeUndoManager()
         }
 
         override func becomeFirstResponder() -> Bool {
             let accepted = super.becomeFirstResponder()
-            if accepted { observeUndoManager() }
+            if accepted {
+                synchronizeBeforeInput()
+                observeUndoManager()
+            }
             return accepted
+        }
+
+        @objc private func windowBecameKey(_ notification: Notification) {
+            guard window?.firstResponder === self else { return }
+            synchronizeBeforeInput()
+        }
+
+        private func synchronizeBeforeInput() {
+            // Focus can move before SwiftUI renders the other surface's edit.
+            // Refresh at the native boundary, before the next input uses an old
+            // range. Unchanged text keeps its original native undo history.
+            guard let owner = delegate as? Coordinator else { return }
+            if owner.synchronizeModelText(in: self) { owner.applyTypographyIfNeeded(to: self, force: true) }
         }
 
         private func observeUndoManager() {
@@ -496,6 +526,22 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var appliedForeground: NSColor?
         init(_ parent: NotebookTextEditor) { self.parent = parent }
 
+        @discardableResult func synchronizeModelText(in editor: NSTextView) -> Bool {
+            guard !editor.hasMarkedText() else { return false }
+            let value = parent.text
+            guard editor.string != value else { return false }
+            let selection = editor.selectedRange()
+            editor.string = value
+            let count = (value as NSString).length
+            let start = min(selection.location, count)
+            editor.setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))
+            // External changes invalidate only this surface's native ranges.
+            // Its own accepted input never enters this path.
+            editor.undoManager?.removeAllActions()
+            displayedRevision = parent.revision
+            return true
+        }
+
         /// Display attributes are uniform and never enter the String binding or
         /// the notebook document. Avoid reformatting live IME text and avoid
         /// rebuilding attributes on each ordinary model/hover update.
@@ -563,6 +609,11 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
+            guard !editor.hasMarkedText() else {
+                pendingNativeRange = nil
+                ambiguousNativeEdit = false
+                return
+            }
             let value = editor.string
             let native: NSString = editor.textStorage?.mutableString ?? (value as NSString)
             var accepted = false
@@ -600,6 +651,15 @@ struct NotebookTextEditor: NSViewRepresentable {
                 }
             }
             applyTypographyIfNeeded(to: editor)
+        }
+
+        func synchronizeCommittedText(in editor: NSTextView) {
+            guard !editor.hasMarkedText(), parent.text != editor.string else { return }
+            // Native focus finalization need not produce a delegate notification.
+            // Reconcile its final accepted value through the same range/undo path.
+            pendingNativeRange = nil
+            ambiguousNativeEdit = false
+            textDidChange(Notification(name: NSText.didChangeNotification, object: editor))
         }
 
         private func registerStructureUndo(_ action: NotebookTextUndo, manager: UndoManager) {

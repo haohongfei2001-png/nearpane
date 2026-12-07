@@ -62,7 +62,7 @@ struct QuickNotesCard: View {
                     .padding(.vertical, 9)
                     .accessibilityIdentifier("quick-notes-timeline")
                     .onAppear {
-                        _ = notebook.activate()
+                        _ = notebook.activate(asynchronously: true)
                     }
             } else {
                 ScrollView { NotebookSaveStatus(notebook: notebook).padding(QuickNotesMetrics.inset) }
@@ -86,7 +86,7 @@ struct NotebookSaveStatus: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if notebook.hasUnsavedChanges {
-                Button("重试保存") { _ = notebook.retrySave() }
+                Button("重试保存") { _ = notebook.retrySave(asynchronously: true) }
                     .font(.caption).buttonStyle(.borderless)
             } else if notebook.recoveryAvailable {
                 Button("恢复最近保存的副本") { _ = notebook.recoverLastSavedCopy() }

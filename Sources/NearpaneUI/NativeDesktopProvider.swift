@@ -1,6 +1,5 @@
 import AppKit
 import ApplicationServices
-import CryptoKit
 import NearpaneCore
 import WindowGeometryCore
 
@@ -51,11 +50,9 @@ import WindowGeometryCore
     static func packagedReader(overview: Bool = false) -> Read? {
         guard Bundle.main.bundleURL.pathExtension == "app", let expected = Bundle.main.object(forInfoDictionaryKey: "NearpaneDesktopReaderSHA256") as? String,
               expected.count == 64, let executable = readerURL(in: Bundle.main.bundleURL) else { return nil }
+        let integrity = DesktopReaderIntegrity(executable: executable, expectedSHA256: expected)
         return { request in
-            try await Task.detached(priority: .utility) {
-                let bytes = try Data(contentsOf: executable, options: .mappedIfSafe)
-                guard SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == expected else { throw ReaderFailure.unavailable }
-            }.value
+            try await integrity.verify()
             return try await DesktopReaderProcess.read(executable: executable, request: request, overview: overview)
         }
     }

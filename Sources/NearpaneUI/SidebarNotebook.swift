@@ -131,11 +131,14 @@ import SwiftUI
 
     /// Panel geometry may instantiate the lazy notebook while the module is
     /// disabled. Commit migration and replayed journal changes only when opened.
-    @discardableResult func activate() -> Bool {
+    @discardableResult func activate(asynchronously: Bool = false) -> Bool {
         guard readable else { return false }
         guard contents.migratedFromLegacy || pendingLegacyBackup != nil || hasUnsavedChanges else { return true }
+        // A newly mounted surface must not drain the shared writer or enqueue
+        // another full checkpoint just because accepted input is still saving.
+        if asynchronously, saveSequence > completedSaveSequence, !needsSnapshotAfterFailure { return true }
         hasUnsavedChanges = true
-        return retrySave()
+        return retrySave(asynchronously: asynchronously)
     }
 
     func rebuildBlockIndex() {
@@ -322,8 +325,9 @@ import SwiftUI
         return true
     }
 
-    @discardableResult func retrySave() -> Bool {
+    @discardableResult func retrySave(asynchronously: Bool = false) -> Bool {
         guard readable else { return false }
+        if asynchronously { return enqueueSnapshot() }
         saveSequence &+= 1
         let result = persistence.save(contents, original: pendingLegacyBackup,
             legacyVersion: pendingLegacyVersion, damagedJournals: pendingDamagedJournals, sequence: saveSequence)

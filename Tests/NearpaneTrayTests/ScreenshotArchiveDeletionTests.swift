@@ -217,6 +217,45 @@ struct ScreenshotArchiveDeletionTests {
         await fixture.close()
     }
 
+    @Test(arguments: ["missing", "changed", "linked"])
+    func explicitInvalidRecordCleanupRetiresTheRecordAndNeverTouchesFiles(kind: String) async throws {
+        let fixture = try Fixture()
+        let row = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        if kind == "changed" {
+            try Data("changed saved bytes".utf8).write(to: fixture.media)
+        } else {
+            try FileManager.default.removeItem(at: fixture.media)
+            if kind == "linked" {
+                try FileManager.default.createSymbolicLink(at: fixture.media, withDestinationURL: fixture.external)
+            }
+        }
+        fixture.module.moveArchiveFileToTrash = { _ in Issue.record("Invalid-record cleanup moved a file") }
+        #expect(await fixture.module.archiveRecordIsInvalid(row.image, session: session))
+        let removed = await fixture.module.deleteArchiveImages([row], session: session, invalidRecordsOnly: true)
+        #expect(removed == [row.id])
+        #expect(try await fixture.store.isRetiredMedia(row.id))
+        #expect(try await fixture.module.archivePage(offset: 0, session: session).entries.isEmpty)
+        #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
+        if kind == "changed" { #expect(try Data(contentsOf: fixture.media) == Data("changed saved bytes".utf8)) }
+        if kind == "linked" { #expect(try FileManager.default.destinationOfSymbolicLink(atPath: fixture.media.path) == fixture.external.path) }
+        await fixture.close()
+    }
+
+    @Test func invalidRecordActionDoesNotRemoveAHealthyOrActivelySelectedCapture() async throws {
+        let fixture = try Fixture()
+        let row = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        #expect(await fixture.module.deleteArchiveImages([row], session: session, invalidRecordsOnly: true).isEmpty)
+        #expect(try await !fixture.store.isRetiredMedia(row.id))
+        try await fixture.store.reserveSelection(row.id, visibilityRevision: row.visibilityRevision)
+        try FileManager.default.removeItem(at: fixture.media)
+        #expect(await fixture.module.deleteArchiveImages([row], session: session, invalidRecordsOnly: true).isEmpty)
+        #expect(try await !fixture.store.isRetiredMedia(row.id))
+        await fixture.store.releaseSelection(row.id)
+        await fixture.close()
+    }
+
     @Test func disabledModuleArchiveRecoversAnInterruptedDeleteWithoutStartingBusiness() async throws {
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("Nearpane-disabled-delete-" + UUID().uuidString)

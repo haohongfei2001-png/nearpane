@@ -392,6 +392,8 @@ struct TrayDomainTests {
         let reader = ScreenshotArchiveMedia()
         let pixels = try #require(await reader.preview(image, root: dir, pixels: 40))
         #expect(pixels.width == 40 && pixels.height == 17)
+        let cached = try #require(await reader.preview(image, root: dir, pixels: 40))
+        #expect(cached === pixels)
 
         var changed = data
         changed[changed.startIndex] ^= 1
@@ -1789,6 +1791,86 @@ extension TrayDomainTests {
         #expect(try Data(contentsOf: file) == bytes)
         #expect(try await store.checkpoint(for: "nearpane-last-selected-asset-v1") == nil)
         #expect(try await store.historySnapshot().filter { $0.operation != nil }.count == 1)
+        tray.stop(); await tray.finishStopping()
+    }
+}
+
+
+@MainActor private final class ObservedThumbnailDrag: ThumbnailHit.HitView {
+    private(set) var launches: [(url: URL?, eventType: NSEvent.EventType, frame: CGRect)] = []
+    override func startDragging(_ item: NSDraggingItem, event: NSEvent) {
+        launches.append((item.item as? URL, event.type, item.draggingFrame))
+    }
+}
+
+extension TrayDomainTests {
+    @Test func originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let image = ImportedAsset(sourceKey: "drag-readiness", fileName: "drag.png", sha256: String(repeating: "a", count: 64),
+            byteCount: 10, pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let tray = TrayModule { changed, report in
+            TrayOwner(store: store, root: dir, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60),
+            styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        func event(_ type: NSEvent.EventType, x: CGFloat, time: TimeInterval) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20), modifierFlags: [],
+                timestamp: time, windowNumber: window.windowNumber, context: nil, eventNumber: Int(time), clickCount: 1,
+                pressure: type == .leftMouseUp ? 0 : 1))
+        }
+        let originalURL = dir.appendingPathComponent("media").appendingPathComponent(image.fileName)
+        var view: ObservedThumbnailDrag? = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        weak var retainedView = view
+        window.contentView = view
+        view?.configure(row: row, module: tray); view?.mouseButtonIsDown = { true }
+        view?.mouseDown(with: try event(.leftMouseDown, x: 10, time: 1))
+        view?.mouseDragged(with: try event(.leftMouseDragged, x: 40, time: 2))
+        #expect(view?.launches.isEmpty == true && view?.held == nil)
+        view?.originalPrepared(originalURL) // Controlled completion of the already-verified original request.
+        #expect(view?.launches.count == 1 && view?.launches.first?.url == originalURL)
+        #expect(view?.launches.first?.eventType == .leftMouseDown)
+        #expect(view?.launches.first?.frame == view?.bounds)
+        view?.dragLoad?.cancel()
+        view?.abort(); window.contentView = nil; view = nil
+        #expect(retainedView != nil) // The drag source outlives a dismantled SwiftUI cell.
+        #expect(retainedView?.finishDrag([]) == nil)
+        #expect(retainedView == nil) // Rejected/cancelled completion releases the retained source.
+        #expect(try await store.asset(id: row.id)?.visibility == .visible)
+        tray.stop(); await tray.finishStopping()
+    }
+
+    @Test func releaseBeforeOriginalIsReadyCannotStartALateDragOrBecomeAnAttachmentClick() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let row = try await store.importAsset(.init(sourceKey: "released-drag", fileName: "released.png",
+            sha256: String(repeating: "a", count: 64), byteCount: 10, pixelWidth: 40, pixelHeight: 17,
+            mediaType: "image/png", origin: .synthetic))
+        let tray = TrayModule { changed, report in
+            TrayOwner(store: store, root: dir, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        let view = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        view.configure(row: row, module: tray); view.mouseButtonIsDown = { true }
+        func event(_ type: NSEvent.EventType, x: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20), modifierFlags: [],
+                timestamp: 1, windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        view.mouseDown(with: try event(.leftMouseDown, x: 10))
+        view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
+        view.mouseUp(with: try event(.leftMouseUp, x: 40))
+        #expect(view.held == nil && view.downPoint == nil && view.launches.isEmpty)
+        view.originalPrepared(dir.appendingPathComponent("media/released.png"))
+        #expect(view.launches.isEmpty && view.activeDrag == nil)
+        #expect(try await store.asset(id: row.id)?.visibility == .visible)
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
+        view.dragLoad?.cancel()
         tray.stop(); await tray.finishStopping()
     }
 }

@@ -64,6 +64,56 @@ import Testing
         #expect(!held)
     }
 
+    @Test func ownOrdinaryMainWindowRestoresOnlyPresentationAfterAnUnknownDesktopHandoff() {
+        let host = HostSession(store: MemoryConfigurationStore())
+        let view = FullscreenPresentation(host: host, domains: nil)
+        let screen = ScreenGeometry(id: "display", frame: frame, visibleFrame: frame)
+        let session = UUID(), date = Date()
+        let window = ManagedWindowID(pid: 91, launch: 101, number: 12, element: UUID())
+        var events = [String]()
+        view.management = { _, state, _ in events.append(state) }
+        view.updateTopology([screen], uptime: 99)
+        func sample(_ revision: UInt64, _ observation: DesktopFullscreenObservation, began: Double) -> FullscreenDisplaySample {
+            .init(session: session, revision: revision, validUntil: began + 12,
+                  observation: observation, beganUptime: began)
+        }
+        let native = sample(1, .native(window: window), began: 100)
+        #expect(view.sample(screen: screen, override: native, now: date, uptime: 101))
+        view.sessionBoundary(uptime: 102)
+        // The cached pre-boundary native read is inadmissible. Our ordinary main
+        // window still supplies a current public presentation fact without AX.
+        #expect(!view.sample(screen: screen, override: native, now: date, uptime: 103,
+                             systemOverview: .unknown, ownedOrdinaryWindow: true))
+        #expect(events == ["hold", "unknown"])
+        #expect(host.bus.desktop == nil)
+        // A later actual fullscreen/ordinary cycle is accepted normally and
+        // never manufactures a return to the lost source Space.
+        #expect(view.sample(screen: screen, override: sample(2, .native(window: window), began: 104),
+                            now: date, uptime: 105))
+        #expect(!view.sample(screen: screen, override: sample(3, .ordinary(workspace: nil), began: 106),
+                             now: date, uptime: 107))
+        #expect(events == ["hold", "unknown", "hold", "ordinary"])
+    }
+
+    @Test func ownedWindowPresentationCannotCrossSuspensionOrAnExposedSystemOverview() {
+        let host = HostSession(store: MemoryConfigurationStore())
+        let view = FullscreenPresentation(host: host, domains: nil)
+        let screen = ScreenGeometry(id: "display", frame: frame, visibleFrame: frame)
+        let session = UUID(), date = Date()
+        let window = ManagedWindowID(pid: 91, launch: 101, number: 12, element: UUID())
+        var events = [String]()
+        view.management = { _, state, _ in events.append(state) }
+        #expect(view.sample(screen: screen, override: .init(session: session, revision: 1, validUntil: 120,
+            observation: .native(window: window)), now: date, uptime: 100))
+        #expect(view.sample(screen: screen, override: nil, now: date, uptime: 101,
+                            suspended: true, systemOverview: .ordinary, ownedOrdinaryWindow: true))
+        #expect(view.sample(screen: screen, override: .init(session: session, revision: 2, validUntil: 120,
+            observation: .unknown), now: date, uptime: 102, systemOverview: .exposed, ownedOrdinaryWindow: true))
+        #expect(!view.sample(screen: screen, override: .init(session: session, revision: 3, validUntil: 120,
+            observation: .unknown), now: date, uptime: 103, systemOverview: .ordinary, ownedOrdinaryWindow: true))
+        #expect(events == ["hold", "unknown"])
+    }
+
     @Test func emptyReturnDoesNotUseAnExpiredOrUnstampedOrdinaryDockRead() {
         let host = HostSession(store: MemoryConfigurationStore())
         let primary = EdgeWindowController(host: host)

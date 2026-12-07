@@ -11,8 +11,8 @@ public enum PublicReleasePreset {
     /// Embedded capabilities are registered by the Host and are not installable packages.
     public static let hostModuleIDs: Set<String> = moduleIDs.union([BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks])
     public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.memo]
-    public static let version = "0.0.8"
-    public static let build = 128
+    public static let version = "0.0.9"
+    public static let build = 129
     public static let teamID = "ZB9D4T66QB"
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
 }

@@ -39,9 +39,14 @@ final class ModuleSwitchCoordinator {
             issues[id] = "请先下载模块；安装完成后即可启用。"
             return
         }
-        if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id), !enabled, modules?.prepareNotebookShutdown() == false {
-            issues[id] = "书写内容尚未保存，请先重试保存。"
-            return
+        if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id), !enabled {
+            // These modules only stop presenting their host-owned document. They
+            // do not release it, so an unrelated failed save must not veto the
+            // other board's switch. Actual shutdown still drains and checks it.
+            NotebookTextEditor.finishMarkedText(matching: { identifier in
+                id == BuiltinCatalog.tasks ? identifier.hasPrefix("task-board") :
+                    identifier == "quick-notes-editor" || identifier == "notebook-editor-document"
+            })
         }
         let stage = modules?.windowPreviews.currentDesktop?.stageEngine
         guard id == BuiltinCatalog.desktop, !enabled, stage != nil || prepareSpacesOverride != nil else {

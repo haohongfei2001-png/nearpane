@@ -61,7 +61,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
             do {
                 let data = try await perform(path: "/api/get/\(id)", query: [])
                 let record = try decodeRecord(data)
-                guard record.id == id else { throw invalid("The lyric service returned a different record.") }
+                guard record.id == id else { throw LyricDomain.SourceFailure.invalidServiceResponse }
                 remember(record)
                 if !record.isExcluded(by: excluding) { return candidate(record, request: request) }
             } catch LyricDomain.SourceFailure.notFound { /* Continue with full metadata. */ }
@@ -92,7 +92,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
         let data = try await perform(path: "/api/search", query: items)
         let records: [Record]
         do { records = try JSONDecoder().decode([Record].self, from: data) }
-        catch { throw invalid("The lyric service returned invalid search data.") }
+        catch { throw LyricDomain.SourceFailure.invalidServiceResponse }
         return records.prefix(40).filter { !$0.isExcluded(by: excluding) }.map { record in
             remember(record)
             return candidate(record, request: request)
@@ -114,12 +114,12 @@ public actor LRCLIBProvider: LyricSourceProviding {
             let data = try await perform(path: "/api/get/\(id)", query: [])
             record = try decodeRecord(data)
         }
-        guard record.id == id else { throw invalid("The lyric service returned a different record.") }
+        guard record.id == id else { throw LyricDomain.SourceFailure.invalidServiceResponse }
         guard !record.isExcluded(by: excluding) else { throw LyricContentError.rejected }
         let evidence = matcher.evidence(for: record.identity, against: candidate.recording)
         guard evidence.titleSimilarity == 1, !evidence.mainArtistConflict, !evidence.versionConflict,
               evidence.durationDeltaMS.map({ $0 <= 2_000 }) ?? true else {
-            throw invalid("The lyric record changed identity after selection.")
+            throw LyricDomain.SourceFailure.invalidServiceResponse
         }
         remember(record)
         let source = LyricDomain.SourceProvenance(providerID: "lrclib", providerRecordID: String(id),
@@ -150,9 +150,12 @@ public actor LRCLIBProvider: LyricSourceProviding {
                     matchedRecording: record.identity)
                 remember(payload: .init(format: format, bytes: bytes), hash: document.contentHash)
                 return document
-            } catch { lastFailure = error }
+            } catch {
+                if error is CancellationError || Task.isCancelled { throw CancellationError() }
+                lastFailure = error
+            }
         }
-        if let lastFailure { throw lastFailure }
+        if lastFailure != nil { throw LyricDomain.SourceFailure.invalidServiceResponse }
         throw LyricDomain.SourceFailure.notFound
     }
 
@@ -219,7 +222,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
         guard response.status == 200 else { throw LyricDomain.SourceFailure.transportUnavailable }
         guard response.body.count <= 8 * 1024 * 1024,
               response.headers["content-type"]?.lowercased().contains("json") == true else {
-            throw invalid("The lyric service did not return bounded JSON data.")
+            throw LyricDomain.SourceFailure.invalidServiceResponse
         }
         return response.body
     }
@@ -238,7 +241,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
     }
     private func decodeRecord(_ data: Data) throws -> Record {
         do { return try JSONDecoder().decode(Record.self, from: data) }
-        catch { throw invalid("The lyric service returned an invalid record.") }
+        catch { throw LyricDomain.SourceFailure.invalidServiceResponse }
     }
     private func candidate(_ record: Record, request: LyricDomain.Request) -> LyricDomain.Candidate {
         let identity = record.identity

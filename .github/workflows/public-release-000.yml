@@ -38,7 +38,7 @@ jobs:
   candidate:
     # Experience iterations run the focused native gate first. Dispatch this complete
     # release build explicitly on the frozen passing revision before signing.
-    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.validation_mode != 'installation-smoke') && (github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'feature/stable-007-core-experience' && github.head_ref != 'feature/stable-008-dual-surface') }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.validation_mode != 'installation-smoke') && (github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'feature/stable-007-core-experience' && github.head_ref != 'feature/stable-008-dual-surface' && github.head_ref != 'fix/stable-009-maturity') }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:

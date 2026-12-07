@@ -21,17 +21,28 @@ struct NotebookLibraryView: View {
     @ViewState private var pendingRemoval: UUID?
     @ViewState private var showsSearch = false
     @ViewState private var showsDateNavigation = false
+    @ViewState private var matchingRanges: [NSRange] = []
+    @ViewState private var searchedQuery = ""
+    @ViewState private var searchedRevision: UInt64?
+    @ViewState private var selectedMatchIndex = 0
+    @ViewState private var searchNavigationActive = false
+    @ViewState private var taskFilter = TaskFilter.all
+    @ViewState private var addedTaskID: UUID?
+    @ViewState private var localEditorSession = NotebookTextEditor.Session()
 
-    private struct SearchHit: Identifiable {
-        let id: UUID
-        let dateKey: String?
-        let block: SidebarNotebook.Record
+    private enum TaskFilter: String, CaseIterable {
+        case all = "全部", unfinished = "未完成", completed = "已完成"
+        func includes(_ task: SidebarNotebook.Record) -> Bool {
+            self == .all || (self == .completed) == task.isCompleted
+        }
     }
 
-    private var hits: [SearchHit] {
-        notebook.search(query).map { value in
-            SearchHit(id: value.block.id, dateKey: value.day?.dateKey, block: value.block)
-        }
+    private var searchRequest: NotebookTextSearch.Request {
+        .init(query: NotebookTextSearch.normalizedQuery(query), revision: notebook.textRevision)
+    }
+
+    private var searchIsCurrent: Bool {
+        searchedQuery == searchRequest.query && searchedRevision == searchRequest.revision
     }
 
     var body: some View {
@@ -64,6 +75,7 @@ struct NotebookLibraryView: View {
                         TextField("搜索记事本", text: $query)
                             .textFieldStyle(.plain)
                             .accessibilityIdentifier("notebook-search")
+                            .onSubmit { selectSearchMatch(step: 1) }
                         Button { query = ""; showsSearch = false } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
                         }
@@ -89,6 +101,7 @@ struct NotebookLibraryView: View {
                                 NotebookTextEditor.finishMarkedText()
                                 selectedDate = date
                                 targetBlockID = nil
+                                searchNavigationActive = false
                                 focusRevision &+= 1
                                 showsDateNavigation = false
                             }), displayedComponents: .date)
@@ -98,6 +111,7 @@ struct NotebookLibraryView: View {
                     NotebookTextEditor.finishMarkedText()
                     selectedDate = nil
                     targetBlockID = nil
+                    searchNavigationActive = false
                     focusRevision &+= 1
                 }
                 .buttonStyle(.borderless)
@@ -105,72 +119,60 @@ struct NotebookLibraryView: View {
             }
             .frame(height: 32)
 
-            if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { searchResults }
+            if !searchRequest.query.isEmpty { searchResults }
+            if selectedDate != nil, !searchNavigationActive, documentNavigationRange == nil {
+                Text("这一天没有记录").font(.caption).foregroundStyle(.secondary)
+            }
 
             NotebookTextEditor(
-                text: Binding(get: { notebook.continuousText },
-                              set: { _ = notebook.updateContinuousText($0, asynchronously: true) }),
+                text: Binding(get: { [notebook] in notebook.continuousText },
+                              set: { [notebook] in _ = notebook.updateContinuousText($0, asynchronously: true) }),
                 identifier: "notebook-editor-document",
                 fontSize: 15, lineSpacing: 3, foreground: SidebarTextColor.primary,
                 startsAtEnd: true, revision: notebook.textRevision,
                 dateMarkers: notebook.documentDateMarkers, position: notebook.editingPosition,
+                session: navigation?.notebookEditorSession ?? localEditorSession,
                 scrollRequest: focusRevision, scrollRange: documentNavigationRange,
-                onTextEdit: { notebook.acceptContinuousEdit($0, text: $1) })
+                onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
                 .frame(maxWidth: 820, maxHeight: .infinity)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 .accessibilityIdentifier("notebook-continuous-timeline")
-                .onAppear { _ = notebook.activate() }
+                .onAppear { _ = notebook.activate(asynchronously: true) }
 
             if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
         }
+        .task(id: searchRequest) { await updateSearch() }
     }
 
     private var searchResults: some View {
-        let matches = hits
         return Group {
-            if matches.isEmpty {
+            if !searchIsCurrent {
+                ProgressView().controlSize(.small).frame(height: 24)
+            } else if matchingRanges.isEmpty {
                 Text("没有找到匹配内容")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(matches) { hit in
-                            Button {
-                                targetBlockID = hit.id
-                                if let key = hit.dateKey {
-                                    selectedDate = Self.date(from: key) ?? selectedDate
-                                }
-                                focusRevision &+= 1
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(hit.dateKey ?? "日期不详")
-                                        .font(.caption2).foregroundStyle(.secondary)
-                                    Text(hit.block.preview.isEmpty ? hit.block.body : hit.block.preview)
-                                        .font(.system(size: 12)).lineLimit(2)
-                                        .foregroundStyle(.primary)
-                                }
-                                .padding(9)
-                                .frame(width: 180, alignment: .leading)
-                                .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("notebook-search-hit-" + hit.id.uuidString)
-                        }
-                    }
+                HStack(spacing: 12) {
+                    Text("\(selectedMatchIndex + 1) / \(matchingRanges.count)")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("notebook-search-count")
+                    Button { selectSearchMatch(step: -1) } label: { Image(systemName: "chevron.up") }
+                        .accessibilityLabel("上一个匹配").accessibilityIdentifier("notebook-search-previous")
+                    Button { selectSearchMatch(step: 1) } label: { Image(systemName: "chevron.down") }
+                        .accessibilityLabel("下一个匹配").accessibilityIdentifier("notebook-search-next")
                 }
-                .scrollIndicators(.hidden)
+                .buttonStyle(.borderless)
             }
         }
+        .frame(height: 24)
     }
 
-    private var documentNavigationRange: NSRange {
+    private var documentNavigationRange: NSRange? {
+        if searchNavigationActive, searchIsCurrent, matchingRanges.indices.contains(selectedMatchIndex) {
+            return matchingRanges[selectedMatchIndex]
+        }
         let projection = notebook.continuousProjection
         if let targetBlockID, let section = projection.sections.first(where: { $0.id == targetBlockID }) {
-            if !query.isEmpty, let value = notebook.record(targetBlockID),
-               let match = value.body.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) {
-                let local = NSRange(match, in: value.body)
-                return NSRange(location: section.bodyRange.location + local.location, length: local.length)
-            }
             return NSRange(location: section.bodyRange.location, length: 0)
         }
         if let selectedDate {
@@ -178,8 +180,47 @@ struct NotebookLibraryView: View {
             if let section = projection.sections.first(where: { notebook.record($0.id)?.localDayKey == key }) {
                 return NSRange(location: section.bodyRange.location, length: 0)
             }
+            return nil
         }
         return NSRange(location: (projection.text as NSString).length, length: 0)
+    }
+
+    private func updateSearch() async {
+        let request = searchRequest
+        guard !request.query.isEmpty else {
+            matchingRanges = []; searchedQuery = ""; searchedRevision = request.revision
+            searchNavigationActive = false
+            return
+        }
+        do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+        let text = notebook.continuousText, locale = Locale.current
+        let worker = Task.detached(priority: .userInitiated) {
+            NotebookTextSearch.ranges(in: text, query: request.query, locale: locale,
+                isCancelled: { Task.isCancelled })
+        }
+        let result = await withTaskCancellationHandler(operation: { await worker.value },
+            onCancel: { worker.cancel() })
+        guard !Task.isCancelled, request == searchRequest, let result else { return }
+        let queryChanged = searchedQuery != request.query
+        if queryChanged, !searchedQuery.isEmpty { selectedMatchIndex = 0 }
+        matchingRanges = result
+        selectedMatchIndex = min(selectedMatchIndex, max(0, result.count - 1))
+        searchedQuery = request.query
+        searchedRevision = request.revision
+        if queryChanged, !result.isEmpty {
+            selectedDate = nil; targetBlockID = nil
+            searchNavigationActive = true
+            focusRevision &+= 1
+        }
+    }
+
+    private func selectSearchMatch(step: Int) {
+        guard searchIsCurrent, !matchingRanges.isEmpty else { return }
+        NotebookTextEditor.finishMarkedText()
+        selectedMatchIndex = (selectedMatchIndex + step + matchingRanges.count) % matchingRanges.count
+        selectedDate = nil; targetBlockID = nil
+        searchNavigationActive = true
+        focusRevision &+= 1
     }
 
     private var tasks: some View {
@@ -190,18 +231,32 @@ struct NotebookLibraryView: View {
                     .accessibilityIdentifier("tasks-search")
                 Button {
                     NotebookTextEditor.finishMarkedText()
-                    _ = notebook.appendTaskBlock()
+                    guard let id = notebook.appendTaskBlock(asynchronously: true) else { return }
+                    query = ""
+                    if taskFilter == .completed { taskFilter = .unfinished }
+                    targetBlockID = id
+                    addedTaskID = id
+                    focusRevision &+= 1
                 } label: { Image(systemName: "plus") }
                 .buttonStyle(.borderless).accessibilityLabel("添加待办")
                 .accessibilityIdentifier("tasks-add")
             }
+            Picker("待办状态", selection: $taskFilter) {
+                ForEach(TaskFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented).frame(maxWidth: 240)
+            .accessibilityIdentifier("tasks-status-filter")
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
-                        ForEach(notebook.taskRecords.filter { query.isEmpty || $0.body.localizedStandardContains(query) }) { task in
+                        ForEach(notebook.taskRecords.filter {
+                            taskFilter.includes($0) && (query.isEmpty || $0.body.localizedStandardContains(query))
+                        }) { task in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
-                                TaskBoardRow(notebook: notebook, task: task, width: 700)
+                                TaskBoardRow(notebook: notebook, task: task, width: 700,
+                                    focusRequest: addedTaskID == task.id ? 1 : 0,
+                                    onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } })
                             }
                             .id(task.id)
                         }
@@ -221,7 +276,7 @@ struct NotebookLibraryView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tasks-library")
-        .onAppear { _ = notebook.activate() }
+        .onAppear { _ = notebook.activate(asynchronously: true) }
     }
 
     private var vocabulary: some View {
@@ -287,6 +342,7 @@ struct NotebookLibraryView: View {
             selectedDate = bookmark.selectedDate
             targetBlockID = bookmark.targetBlockID
             handledLinkRevision = bookmark.handledLinkRevision
+            selectedMatchIndex = bookmark.searchMatchIndex
             if targetBlockID != nil || selectedDate != nil { focusRevision &+= 1 }
         }
         applyNavigation()
@@ -295,7 +351,8 @@ struct NotebookLibraryView: View {
     private func rememberNavigation() {
         guard kind != .vocabulary else { return }
         navigation?.rememberNotebookBookmark(.init(query: query, selectedDate: selectedDate,
-            targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision), for: archivePage)
+            targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision,
+            searchMatchIndex: selectedMatchIndex), for: archivePage)
     }
 
     private func applyNavigation() {

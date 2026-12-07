@@ -336,14 +336,18 @@ public struct LyricAuxiliaryView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
                         ForEach(model.leadCues, id: \.id) { cue in
-                            Text(cue.text).font(.system(size: 18, weight: model.currentCue?.id == cue.id ? .medium : .regular))
-                                .foregroundStyle(model.currentCue?.id == cue.id ? Color.primary : Color.secondary)
+                            let selection = model.snapshot.selection
+                            let documentHash = model.document?.contentHash
+                            LyricSelectableLine(text: cue.text, identifier: "lyrics-line-" + cue.id,
+                                current: model.currentCue?.id == cue.id,
+                                canSeek: model.canSeek && cue.sourceStartMS != nil,
+                                seekTitle: localized("从这一句播放", "Play from this line"), seek: {
+                                    guard model.snapshot.selection == selection,
+                                          model.document?.contentHash == documentHash else { return }
+                                    model.seek(to: cue)
+                                }, interact: { followsCurrentLine = false })
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .textSelection(.enabled).id(cue.id)
-                                .contextMenu {
-                                    Button(localized("从这一句播放", "Play from this line")) { model.seek(to: cue) }
-                                        .disabled(!model.canSeek || cue.sourceStartMS == nil)
-                                }
+                                .id(cue.id)
                         }
                     }.padding(contentInsets(22))
                         .background(LyricLiveScrollObserver { followsCurrentLine = false })

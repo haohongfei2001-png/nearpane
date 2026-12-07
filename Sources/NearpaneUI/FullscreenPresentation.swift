@@ -24,12 +24,11 @@ import NearpaneCore
     }
 
     func sample(screen: ScreenGeometry, override: FullscreenDisplaySample?, now: Date, uptime: Double,
-                suspended: Bool = false, systemOverview: MissionControlVisibility = .unknown) -> Bool {
+                suspended: Bool = false, systemOverview: MissionControlVisibility = .unknown,
+                ownedOrdinaryWindow: Bool = false) -> Bool {
         let id = screen.id
         var state = transitions[id] ?? .init()
-        if suspended || host.bus.desktop?.native?.accessibility == .denied {
-            state.invalidatePresentation()
-        }
+        if suspended { state.invalidatePresentation() }
         let reading = suspended ? nil : override ?? host.bus.desktop.flatMap { desktop -> FullscreenDisplaySample? in
             guard let native = desktop.native, native.population == .workWindows else { return nil }
             var observation = desktop.fullscreenObservation(for: id, now: now, uptime: uptime)
@@ -57,17 +56,27 @@ import NearpaneCore
             return sample
         }
         let accepted = state.observe(measured, uptime: uptime)
+        // Our main window is excluded from the external work-window reader. Its
+        // public active-Space state can nevertheless place our own sidebar after
+        // a fullscreen return, including a desktop with no external work windows.
+        let restoredOwnPresentation = !suspended && systemOverview != .exposed &&
+            ownedOrdinaryWindow && state.presentsOwnTools
+        if restoredOwnPresentation { state.restoreOwnOrdinaryPresentation() }
         transitions[id] = state
         if state.phase == .native {
             host.reportFullscreen(state.permitsTool(at: uptime)
                 ? "已识别本屏原生全屏，普通面板已收起。"
-                : "全屏窗口暂时无法核对，精简工具已收起。", on: id)
+                : "全屏状态暂时无法核对，侧栏仍可从竖条展开。", on: id)
+        } else if restoredOwnPresentation {
+            host.reportFullscreen(nil, on: id)
         } else if accepted, state.returnEvidence == .unconfirmedSource {
             host.reportFullscreen("普通面板已恢复。原空间或原窗口未能核对，未执行空间切换。", on: id)
         } else if accepted, state.returnEvidence == .witnessedSource {
             host.reportFullscreen("系统已返回来源空间，窗口布局由管理器独立核对。", on: id)
         }
-        if accepted, let measured {
+        if restoredOwnPresentation {
+            revokeManagementWitness(on: id)
+        } else if accepted, let measured {
             let result: String?
             switch measured.observation {
             case .native where state.phase == .native: result = "hold"
@@ -82,7 +91,31 @@ import NearpaneCore
         } else if measured == nil || measured?.observation == .unknown || (measured?.validUntil ?? 0) <= uptime {
             revokeManagementWitness(on: id)
         }
-        return state.phase == .native
+        return state.presentsOwnTools
+    }
+
+    /// Read only public state of this process's ordinary windows. A fullscreen
+    /// auxiliary, all-Spaces window, panel or obscured off-Space window must not
+    /// manufacture an ordinary desktop or a Space identity.
+    static func hasOrdinaryOwnedWindow(on screen: ScreenGeometry, windows: [NSWindow]) -> Bool {
+        windows.contains { window in
+            guard !(window is NSPanel), window.windowNumber > 0, window.level == .normal,
+                  window.isVisible, !window.isMiniaturized, window.isOnActiveSpace,
+                  window.occlusionState.contains(.visible), window.styleMask.contains(.titled),
+                  !window.styleMask.contains(.fullScreen), !window.styleMask.contains(.nonactivatingPanel),
+                  !window.collectionBehavior.contains(.canJoinAllSpaces),
+                  !window.collectionBehavior.contains(.moveToActiveSpace),
+                  !window.collectionBehavior.contains(.fullScreenAuxiliary),
+                  let actual = window.screen, actual.frame == screen.frame.nsRect,
+                  NSContainsRect(actual.frame, window.frame),
+                  let number = actual.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
+                  CGDisplayIsInMirrorSet(number.uint32Value) == 0,
+                  let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue(),
+                  CFUUIDCreateString(nil, uuid) as String == screen.id else { return false }
+            if #available(macOS 15.0, *), window.collectionBehavior.contains(.canJoinAllApplications) ||
+                window.collectionBehavior.contains(.auxiliary) { return false }
+            return true
+        }
     }
 
     /// Neither a still-valid pre-sleep sample nor a read begun while the session
@@ -139,11 +172,11 @@ import NearpaneCore
     /// Used by the status menu as well as the rail; both operate the one panel.
     @discardableResult func toggleMinimization() -> Bool {
         guard let id = visibleOn, let state = transitions[id],
-              state.permitsTool(at: ProcessInfo.processInfo.systemUptime) else { return false }
+              state.presentsOwnTools, safe(id) else { return false }
         if state.toolsOpen {
             transitions[id]?.hideTools(); selection = nil
         } else {
-            transitions[id]?.clickStatusStrip()
+            transitions[id]?.openOwnTools()
             selection = (id, .workspace, state.selectionGeneration)
         }
         refresh?()
@@ -153,7 +186,7 @@ import NearpaneCore
     /// Lock, fast user switching, a non-console session, and mirroring
     /// veto the overlay. Third-party application sharing has no universal public indicator.
     private func safe(_ display: String) -> Bool {
-        guard AXIsProcessTrusted(), let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
               session[kCGSessionOnConsoleKey as String] as? Bool == true,
               session[kCGSessionLoginDoneKey as String] as? Bool == true,
               session["CGSSessionScreenIsLocked"] as? Bool != true else { return false }
@@ -168,8 +201,11 @@ import NearpaneCore
     func present(on screen: ScreenGeometry, allowed: Bool, concealedForCapture: Bool = false) {
         let id = screen.id
         let prefs = host.configuration.displays[id]?.fullscreenTools ?? .init()
+        if transitions[id]?.expireObservation(at: ProcessInfo.processInfo.systemUptime) == true {
+            revokeManagementWitness(on: id)
+        }
         guard allowed, host.isRunning, !host.configuration.surfaceHidden, prefs.enabled,
-              let state = transitions[id], state.permitsTool(at: ProcessInfo.processInfo.systemUptime),
+              let state = transitions[id], state.presentsOwnTools,
               safe(id) else { hide(); return }
         if visibleOn != id { hide(); visibleOn = id }
         let generation = state.selectionGeneration, lease = visibilityLease
@@ -181,12 +217,12 @@ import NearpaneCore
             return visibleOn == id && self.visibilityLease == lease && self.host.isRunning && !self.host.configuration.surfaceHidden &&
                 (self.host.configuration.displays[id]?.fullscreenTools ?? .init()).enabled &&
                 self.transitions[id]?.selectionGeneration == generation &&
-                self.transitions[id]?.permitsTool(at: ProcessInfo.processInfo.systemUptime) == true && self.safe(id)
+                self.transitions[id]?.presentsOwnTools == true && self.safe(id)
         }
         tools.show(on: screen, expanded: transitions[id]?.toolsOpen == true ? selection?.kind : nil,
             presentationID: generation, concealedForCapture: concealedForCapture, permitInteraction: valid, open: { [weak self] kind in
                 guard let self, valid(), (self.host.configuration.displays[id]?.fullscreenTools ?? .init()).allows(kind) else { return }
-                self.transitions[id]?.clickStatusStrip()
+                self.transitions[id]?.openOwnTools()
                 self.selection = (id, kind, generation)
                 self.refresh?()
             }, close: { [weak self] in
@@ -198,8 +234,12 @@ import NearpaneCore
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(1)) } catch { return }
                     guard let self, let id = self.visibleOn else { return }
-                    if self.transitions[id]?.permitsTool(at: ProcessInfo.processInfo.systemUptime) != true || !self.safe(id) {
+                    if self.transitions[id]?.presentsOwnTools != true || !self.safe(id) {
                         self.hide(); return
+                    }
+                    if self.transitions[id]?.expireObservation(at: ProcessInfo.processInfo.systemUptime) == true {
+                        self.revokeManagementWitness(on: id)
+                        self.refresh?()
                     }
                 }
             }

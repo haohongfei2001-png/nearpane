@@ -389,6 +389,34 @@ struct FileTrayTests {
         }
     }
 
+    @Test @MainActor func eachResolvedProviderAppearsBeforeASlowLaterProviderAndBatchDoesNotReopenTheBoard() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = root.appendingPathComponent("first.txt"), second = root.appendingPathComponent("second.txt")
+        try Data("first".utf8).write(to: first); try Data("second".utf8).write(to: second)
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
+        let signal = AsyncStream<Void>.makeStream()
+        let delayed = DeferredDropProvider(entered: signal.continuation)
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) { completion in
+            delayed.hold(completion)
+            return nil
+        }
+        try module.start()
+        #expect(module.importDroppedFiles([NSItemProvider(object: first as NSURL), provider]))
+        var entered = signal.stream.makeAsyncIterator()
+        _ = await entered.next()
+        #expect(module.archivedFiles.count == 1 && module.archivedFiles[0].url.lastPathComponent == "first.txt")
+        #expect(module.isBusy && module.feedbackHeight > 0)
+        #expect(module.importedFilesRevision == 1)
+        delayed.finish(with: second.dataRepresentation)
+        await module.finishStopping()
+        #expect(module.archivedFiles.count == 2 && module.lastImportedFileIDs.count == 2)
+        #expect(module.importedFilesRevision == 1 && !module.isBusy)
+        module.stop()
+    }
+
     @Test @MainActor func acceptedDropOwnsSlowProvidersBeforeShutdownAndPreservesEveryOriginal() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)

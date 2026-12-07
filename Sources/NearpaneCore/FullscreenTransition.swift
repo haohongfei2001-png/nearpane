@@ -30,6 +30,11 @@ public struct FullscreenTransitionCoordinator {
         phase == .native && displayedWindow != nil && uptime.isFinite && uptime < validUntil
     }
 
+    /// The last known fullscreen presentation still needs an accessible way to
+    /// use Nearpane's own tools while the external window reader is unavailable.
+    /// This is not a window, Space or return witness.
+    public var presentsOwnTools: Bool { phase == .native }
+
     private mutating func clearToolSelection() {
         if displayedWindow != nil || toolsOpen { selectionGeneration = UUID() }
         displayedWindow = nil
@@ -37,9 +42,9 @@ public struct FullscreenTransitionCoordinator {
         hideTools()
     }
 
-    /// Lock, loss of permission, a change of displays or a gap in observation ends
-    /// the chain of witnesses. Keep a known fullscreen display suppressed until
-    /// a fresh ordinary sample. Never carry its recovery evidence across that gap.
+    /// A session or display boundary ends the chain of witnesses and any previous
+    /// expansion. The caller may present a collapsed own-tools rail on the current
+    /// available display; this never carries recovery evidence across the gap.
     public mutating func invalidatePresentation() {
         clearToolSelection()
         enteredFrom = nil
@@ -50,20 +55,42 @@ public struct FullscreenTransitionCoordinator {
         returnEvidence = .none
     }
 
+    /// Expiry collapses the old presentation once. Later unavailable reads must
+    /// not repeatedly close tools the user explicitly opened from the rail.
+    @discardableResult
+    public mutating func expireObservation(at uptime: Double) -> Bool {
+        guard (displayedWindow != nil && uptime >= validUntil) ||
+              (lastOrdinary != nil && uptime >= ordinaryDeadline) else { return false }
+        invalidatePresentation()
+        return true
+    }
+
+    /// A visible ordinary NSWindow owned by Nearpane can establish where its UI
+    /// belongs. It cannot identify a native Space or restore a foreign layout.
+    public mutating func restoreOwnOrdinaryPresentation() {
+        invalidatePresentation()
+        phase = .ordinary
+        origin = nil
+    }
+
+    /// Opening an owned notebook/music/etc. board needs a live product surface,
+    /// not an AX identity belonging to another application.
+    public mutating func openOwnTools() {
+        if presentsOwnTools { toolsOpen = true }
+    }
+
     /// True only for a newly accepted ordinary/native sample. A caller forwarding
     /// management notifications must never derive one from a superseded sample.
     @discardableResult
     public mutating func observe(_ sample: FullscreenDisplaySample?, uptime: Double) -> Bool {
         guard uptime.isFinite, uptime >= 0 else { invalidatePresentation(); return false }
+        expireObservation(at: uptime)
         guard let sample else { observationGap(at: uptime); return false }
         if let readSession, readSession != sample.session { return false }
-        if (displayedWindow != nil && uptime >= validUntil) || (lastOrdinary != nil && uptime >= ordinaryDeadline) {
-            invalidatePresentation()
-        }
         guard sample.revision > (lastRevision ?? 0) else { return false }
         readSession = sample.session
         lastRevision = sample.revision
-        guard sample.validUntil.isFinite, uptime < sample.validUntil else { invalidatePresentation(); return false }
+        guard sample.validUntil.isFinite, uptime < sample.validUntil else { observationGap(at: uptime); return false }
 
         switch sample.observation {
         case .unknown:
@@ -72,7 +99,8 @@ public struct FullscreenTransitionCoordinator {
         case let .native(window):
             // UI can remain in the same position on this display across fresh
             // reads. PID/birth/number continuity is never authority to restore.
-            let continuingPresentation = sameWindow(displayedWindow, window)
+            let continuingPresentation = sameWindow(displayedWindow, window) ||
+                (presentsOwnTools && displayedWindow == nil && toolsOpen)
             if phase != .native {
                 enteredFrom = ordinaryDeadline > uptime && ordinaryMembers.contains(window) ? lastOrdinary : nil
                 lastOrdinary = nil
@@ -123,7 +151,7 @@ public struct FullscreenTransitionCoordinator {
         ordinaryMembers.removeAll()
         ordinaryDeadline = 0
         returnEvidence = .none
-        if uptime >= validUntil { invalidatePresentation() }
+        expireObservation(at: uptime)
     }
     public mutating func enter(
         _ from: FullscreenOrigin, verifiedNative: Bool, separate: Bool,

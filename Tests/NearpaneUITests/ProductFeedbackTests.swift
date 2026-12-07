@@ -66,9 +66,45 @@ private actor FeedbackCleanFailure {
     }
 }
 
+private actor FeedbackRecoverableDraftStorage {
+    private var failing = true
+    private(set) var attempts = 0
+    func restore() { failing = false }
+    func persist(_ draft: FeedbackDraft, store: FeedbackStore) async throws {
+        attempts += 1
+        if failing { throw FeedbackFailure.storageUnavailable }
+        try await store.saveDraft(draft)
+    }
+}
+
 @Suite("Nearpane private feedback")
 @MainActor
 struct ProductFeedbackUITests {
+    @Test func previewCannotHideAnUnsavedDraftAndStorageRecoveryRetriesWithoutAnotherEdit() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneFeedbackRetry-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gate = FeedbackRecoverableDraftStorage(), transport = FeedbackRecorder()
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.9", systemVersion: "27",
+            transport: transport, secrets: MemoryFeedbackSecrets(),
+            persistDraft: { draft, store in try await gate.persist(draft, store: store) })
+        await controller.start()
+        controller.edit { $0.text = "保持正文，恢复磁盘后自动保存。" }
+        for _ in 0..<80 where controller.draftSaveIssue == nil { try await Task.sleep(for: .milliseconds(25)) }
+        try #require(controller.draftSaveIssue != nil)
+        controller.preparePreview()
+        #expect(controller.preview != nil && controller.draftSaveIssue != nil)
+        await gate.restore()
+        for _ in 0..<120 where controller.draftSaveIssue != nil { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(controller.draftSaveIssue == nil)
+        #expect(await gate.attempts >= 2)
+        let independent = try FeedbackStore(directory: root)
+        let persisted = try await independent.draft()
+        #expect(persisted.text.hasSuffix(controller.content.text))
+        #expect(await transport.requests.isEmpty)
+        try await independent.closeForTesting(clean: false)
+        #expect(await controller.prepareForTermination())
+    }
+
     @Test func updateDeferredAfterFeedbackDrainsRestoresTheEditableDraftWithoutSending() async throws {
         let transport = FeedbackRecorder()
         let (root, controller) = try fixture(transport: transport)
