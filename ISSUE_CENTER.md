@@ -551,6 +551,16 @@
 
 **目标定位的追加对照。** 在同一位置，AX 指针命中的是 220×167 pt 的合成普通窗口；按冻结实现的候选筛选与由前至后顺序读回，第一项是 `com.apple.notificationcenterui` 的 1920×1080 pt、layer 21 系统表面，真正的测试窗口排在第二项。让系统 screencapture 按该夹具自己提供的窗口 ID 取图，去阴影后得到 440×334，青色占 72.34%、橙色占 7.13%；错误成图两色均为零。说明首项矩形命中与指针实际可操作目标不同，支持系统覆盖层干扰选择的解释。此次没有取得产品提交给 ScreenCaptureKit 的最终窗口 ID，也未执行原生指针选窗的同场对照。
 
+### NP-TASK-ACCESSIBILITY-001 — 待办仓库按下「添加待办」返回 AX 错误，实际已新增一项
+
+- **P2，正式签名包已复现，根因待定位。** 模块为待办仓库和 macOS 辅助功能。Nearpane Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。macOS 27.0（26A428），普通桌面，已获辅助功能权限的本机客户端，测试专用资料。两轮使用同一正式进程。
+- **前置与复现。** 打开管理窗口的「仓库 → 待办仓库」，保留空查询，读出原有待办 UUID 集合。两轮原有 95、100 项。确认标识 `tasks-add` 的「添加待办」为已启用按钮。以辅助功能客户端对该对象仅调用一次 `AXUIElementPerformAction(…, kAXPressAction)`，记录返回值，重新读取持久化的条目集合。在新条目填写专用文字，再从管理窗口搜索并按 UUID 核对。
+- **预期与实测。** 新增生效时客户端应收到成功回执且仅出现一个新 UUID。两次实际请求均返回 `-25200`，各新增一个且仅一个 UUID；独立读者核对了对应正文，原待办与笔记保持原值。第二轮请求用时 22.4 ms，返回后 517.8 ms 的首次磁盘采样已读到新空项，编辑和搜索后仍只有该 UUID。该时间是首次采样间隔。按系统 SDK，`-25200` 为通用 `kAXErrorFailure`。 [Apple AXError.failure](https://developer.apple.com/documentation/applicationservices/axerror/failure)
+- **对照。** 两轮鼠标中心命中预检都在发出鼠标事件前退出。第二轮 9 点探测中，左、中两列的 6 点落在侧栏窗口 9295，右侧 3 点落在管理窗 9296 的原按钮；后续直接对该按钮发出的 AXPress 不依赖鼠标坐标。API 返回后约 26、188、511 ms，原按钮引用均可读取角色，从同一管理窗重新找到的按钮及窗口引用均与原引用相等。[两次请求、落盘和九点只读命中记录](docs/verification/stable-0.0.7-patrol/tasks-add-ax-result.json)
+- **用户影响与边界。** 依赖 AX 返回值的辅助工具会把已执行的新建报告为失败。按失败自动重试可能产生额外待办。本次两轮均无重复新增；VoiceOver 播报、相同条件下其他系统版本和标准 AppKit 按钮的回执仍待验证。NP-TASK-WAREHOUSE-001 的既有记录涉及筛选或滚动后新行不可见，本项在空查询下比较 API 回执与持久化结果。
+- **源码与定位。** 仓库使用 SwiftUI 无边框 Button，按下后结束组合输入并调用 appendTaskBlock，按钮标识绑定到此控件。该模型方法创建唯一待办记录，保存成功后返回 ID。冻结源码及实测尚不能确认错误由 SwiftUI、AppKit、系统 AX 服务或产品的状态更新环节产生，回调实际执行次数也未直接观测。 [按钮及标识](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookLibraryView.swift#L191) · [模型创建记录](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/QuickNoteRecords.swift#L461)
+- **缓解、修复与回归。** 客户端收到此错误后先重新读取待办列表并核对差异，再决定是否重试。建议在同一系统、同一窗口构造 SwiftUI 与原生按钮对照，定位返回值与动作完成的分歧。回归覆盖侧栏展开及收起、按钮完整露出及中心被遮挡、空查询和有查询的场景，逐次核对单个按压的返回码、实际新增数、UUID 与旧内容，并补以实际辅助技术验证。
+
 ## 4.4 Stable 0.0.8 双板开发（2026-12-08）
 
 ### NP-DUAL-SURFACE-001 — 统一功能按钮与单一领域工作板
