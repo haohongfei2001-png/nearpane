@@ -289,6 +289,8 @@
 - **设计依据：** [产品宪章第 7 条](PRODUCT_CONSTITUTION.md)；[视觉权威第 6.6 节](design/NEARPANE-VISUAL-AUTHORITY.md)；[交互规格「侧栏最小化与全屏呈现」](design/INTERACTION-SPEC.md)。
 
 
+**2026-12-08 正式版全屏退出观察，待定位。** macOS 27.0（26A428），0.0.7（127）、冻结源码 454d67e0，自有 AppKit 窗口从普通桌面进入并退出原生全屏，观察 WindowServer 的当前屏幕窗口，在退出后再归还原前台。预期返还普通桌面时先前的侧栏及操作入口可及时访问。五个相同初态回合中，普通窗口阶段均有 240×400 面板，进入原生全屏后均有 44×158 竖条。原生退出通知后第一次采样及归还前台后的第二次采样均未列出 Nearpane 在屏窗口，两点间隔 672–682 ms；原生进入／退出通知每轮各一次，Space 变化通知每轮两次。两次快照之间的每一帧、原 Space ID、系统合成动画结束时间和不可操作时长均未测定，不能据此断言永久消失。实际影响可能是切回桌面时入口短暂不在屏；稳态恢复和点击命中继续跟踪。退出侧的宿主拓扑刷新与窗口暂时退出是待查路径，尚未确认根因。建议在相同系统动画阶段连续采集视窗归属、AX 命中和是否恢复同一会话，再区分系统过渡和产品交接行为。[NearpaneApp.swift L1266](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/NearpaneApp.swift#L1266)、[DisplayPanels.swift L192–203](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/DisplayPanels.swift#L192-L203)。
+
 ### NP-STAGE-MANAGER-AVOIDANCE-001 — Stable 正式版避让 Apple 原生 Stage Manager 缩略栏
 
 - **优先级：** P1
@@ -465,7 +467,7 @@
 
 - **P2，待开发。** 文件板与文件仓库，Stable 0.0.7（127），源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。macOS 27.0（26A428），在独立合成目录编译执行冻结版 FileTrayModule 类、TrayFileStore 和相关偏好方法。宿主协议使用占位类型，未操作安装版窗口。
 - **复现**　1. 设置有限显示期限，保存五个文件，让收录时间超过期限。2. 确认板上条目为 0，仓库仍有 5 条。3. 在保存副本的目录内将其中一个文件改名再改回。4. 刷新仓库；逐项重复。不调整系统时钟，不更改文件字节。
-- **结果与影响**　内容、记录 ID 和最初的导入操作均未改变。预期旧文件留在仓库，显示期限仍以收录时间计算。合成模型日志：`at-import 5 5 → expired 0 5`；五个旧文件各自改名往返后均出现 `visibleAgain=true same=true`。验证配置为有效的 10 秒，实际经过至少 11 秒。用户在 Finder 管理保存副本时旧内容可能挤占近期文件位置，仓库次序也以更新后的时间重排。已确认模型行为，尚未在正式版 UI 复现。
+- **结果与影响**　内容、记录 ID 和最初的导入操作均未改变。预期旧文件留在仓库，显示期限仍以收录时间计算。合成模型日志：`at-import 5 5 → expired 0 5`；五个旧文件各自改名往返后均出现 `visibleAgain=true same=true`。先以有效的 10 秒配置在经过 11 秒后复现，又用界面可选的 60 秒配置在经过 63 秒后独立复现 5/5 次。用户在 Finder 管理保存副本时旧内容可能挤占近期文件位置，仓库次序也以更新后的时间重排。已确认模型行为，尚未在正式版 UI 复现。
 - **源码**　导入时将收录时刻写入目录修改日期，枚举时把当前目录修改日期当作保存时间并排序。文件板以该值计算可见期限。目录条目正常改名即可改变修改日期。[TrayFiles.swift L42–62](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L42-L62)、[FileTrayModule.swift L85–99](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L85-L99)。
 - **临时处理、修复与回归**　再次经过显示期限后旧文件可自动收起。为保存记录持久化不可变的导入时间，保留已有资料；覆盖改名往返、Finder 元数据变更、重启、同名批量导入、到期和无期限两种设置。
 
