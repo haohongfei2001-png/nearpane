@@ -1,9 +1,32 @@
 import Foundation
 import CoreGraphics
+import NearpaneCore
 
 /// Fits the complete native window frame, including its title bar. Existing
 /// on-screen placement is preserved; only overflowing edges or size change.
 enum MainWindowGeometry {
+    /// Our floating sidebar is excluded from the external AX avoidance service.
+    /// The product's own window still needs an unobscured title bar after zoom.
+    static func workArea(in visibleFrame: CGRect, sidebarFrame: CGRect?, edge: SurfaceEdge) -> CGRect {
+        guard let sidebarFrame else { return visibleFrame }
+        let overlap = visibleFrame.intersection(sidebarFrame)
+        guard !overlap.isNull, overlap.width > 0, overlap.height > 0 else { return visibleFrame }
+        var available = visibleFrame
+        switch edge {
+        case .left:
+            available.origin.x = overlap.maxX
+            available.size.width = visibleFrame.maxX - overlap.maxX
+        case .right:
+            available.size.width = overlap.minX - visibleFrame.minX
+        case .top:
+            available.size.height = overlap.minY - visibleFrame.minY
+        case .bottom:
+            available.origin.y = overlap.maxY
+            available.size.height = visibleFrame.maxY - overlap.maxY
+        }
+        return available.width > 0 && available.height > 0 ? available : visibleFrame
+    }
+
     static func fitting(_ frame: CGRect, in visibleFrame: CGRect) -> CGRect? {
         let values = [frame.minX, frame.minY, frame.width, frame.height,
                       visibleFrame.minX, visibleFrame.minY, visibleFrame.width, visibleFrame.height]

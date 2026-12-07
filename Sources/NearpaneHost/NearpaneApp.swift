@@ -392,7 +392,7 @@ enum HostOpenIntent: String {
 }
 
 @MainActor
-final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     #if canImport(RiftletCore) && canImport(SaytileKit)
     private var profileTrial: Bool {
         guard CandidateProfile.selected, passiveDisplayID != nil, !requestsDesktopFixture, let acceptanceSession else { return false }
@@ -648,15 +648,22 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         wakeReadback?.cancel()
         readDesktopAvailability(event)
         applyDesktopSessionState()
-        guard settling, sessionUnavailable else { return }
+        guard settling, desktopAvailability.awaitingSystemReadback else { return }
         wakeReadback = Task { [weak self] in
-            for delay in [300, 1_500] {
+            var attempt = 0
+            while !Task.isCancelled {
+                // Fast initial recovery, then a bounded idle cost. A fixed last
+                // attempt can strand the entire sidebar if the console becomes
+                // readable just after it and sends no further notification.
+                let delays = [300, 1_500, 3_000, 5_000]
+                let delay = delays[min(attempt, delays.count - 1)]
                 do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
                 guard let self, terminationTask == nil else { return }
                 let before = desktopAvailability
                 readDesktopAvailability(.sample)
                 if before != desktopAvailability { applyDesktopSessionState() }
-                if !sessionUnavailable { return }
+                if !desktopAvailability.awaitingSystemReadback { return }
+                attempt = min(attempt + 1, delays.count - 1)
             }
         }
     }
@@ -1348,6 +1355,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.title = "Nearpane"
             window.identifier = .init("nearpane-main-window")
             window.tabbingMode = .disallowed
+            window.delegate = self
             window.titlebarAppearsTransparent = true
             window.isReleasedWhenClosed = false
             if let screen = surface?.window?.screen {
@@ -1457,12 +1465,33 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if target == nil { target = liveScreen(surface?.window?.screen) }
         if target == nil { target = NSScreen.main }
         if target == nil { target = screens.first }
-        guard let screen = target,
-              let fitted = MainWindowGeometry.fitting(window.frame, in: screen.visibleFrame) else { return }
-        let availableContent = window.contentRect(forFrameRect: screen.visibleFrame).size
+        guard let screen = target else { return }
+        let workArea = settingsWorkArea(on: screen)
+        guard let fitted = MainWindowGeometry.fitting(window.frame, in: workArea) else { return }
+        let availableContent = window.contentRect(forFrameRect: workArea).size
         window.contentMinSize = NSSize(width: min(740, max(0, availableContent.width)),
                                        height: min(520, max(0, availableContent.height)))
         if window.frame != fitted { window.setFrame(fitted, display: window.isVisible) }
+    }
+
+    private func settingsWorkArea(on screen: NSScreen) -> CGRect {
+        guard let sidebar = surface?.window, sidebar.isVisible, let host else { return screen.visibleFrame }
+        let screenID = SystemScreens.geometry().first { geometry in
+            geometry.frame.x == screen.frame.minX && geometry.frame.y == screen.frame.minY &&
+            geometry.frame.width == screen.frame.width && geometry.frame.height == screen.frame.height
+        }?.id
+        let edge = screenID.flatMap { host.configuration.displays[$0]?.edge } ?? host.configuration.edge
+        return MainWindowGeometry.workArea(in: screen.visibleFrame, sidebarFrame: sidebar.frame, edge: edge)
+    }
+
+    func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame newFrame: NSRect) -> NSRect {
+        guard window === settings?.window, let screen = window.screen else { return newFrame }
+        return MainWindowGeometry.fitting(newFrame, in: settingsWorkArea(on: screen)) ?? newFrame
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settings?.window else { return }
+        constrainSettingsWindow()
     }
     private func refreshSettingsExposure() {
         guard settingsWindowOpen, let window = settings?.window, host?.isRunning == true else {

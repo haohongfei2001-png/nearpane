@@ -226,7 +226,7 @@ public final class TrayModule: HostModule {
     /// the current user action may present it in the board's feedback row.
     var boardFeedback: String? {
         guard !captureSessionActive else { return nil }
-        if let immediate = captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) { return immediate }
+        if let immediate = captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) ?? warehouseReadIssue { return immediate }
         guard let message = presentedAttachmentFeedback,
               !message.hasPrefix("已"), !message.hasPrefix("正在") else { return nil }
         return message
@@ -280,6 +280,7 @@ public final class TrayModule: HostModule {
     private var storedGeneralIssue: String?
     @ObservationIgnored private var generalIssueIsCollection = false
     private var backgroundAttachmentIssue: String?
+    private var warehouseReadIssue: String?
     private var presentsGeneralIssue = true
     private var generalIssue: String? {
         get { storedGeneralIssue }
@@ -295,7 +296,7 @@ public final class TrayModule: HostModule {
     private var captureIssueRequiresPermission = false
     @ObservationIgnored public var screenCapturePermissionRequired: (() -> Void)?
     @ObservationIgnored public var attachmentPermissionRequired: (() -> Void)?
-    public var issue: String? { captureIssue ?? generalIssue ?? preferencesIssue ?? backgroundAttachmentIssue }
+    public var issue: String? { captureIssue ?? generalIssue ?? warehouseReadIssue ?? preferencesIssue ?? backgroundAttachmentIssue }
     private(set) var menuOrder = TrayCapture.menuCases
     private var hidden = false
     private(set) var arrival: TrayArrival?
@@ -652,7 +653,7 @@ public final class TrayModule: HostModule {
         acceptedRows = [:]; swallowing = []; expanded = false
         captureSelection = nil; captureSessionActive = false
         captureEntry = false; mayAttach = false; connected = false; connecting = false; generalIssue = nil; captureIssue = nil
-        backgroundAttachmentIssue = nil
+        backgroundAttachmentIssue = nil; warehouseReadIssue = nil
     }
     // A permission loss during mouse-down must survive a fast disconnect/reopen.
     // Serialize with explicit reauthorization and disable in the user's action order.
@@ -1380,19 +1381,15 @@ public final class TrayModule: HostModule {
                     ticket = try await owner.store.beginTraySelection(assetID: press.id,
                         expectedRevision: current?.visibilityRevision ?? press.revision,
                         fromHistory: fromHistory, entireWarehouse: true)
-                    await refresh()
+                    // The selection transaction already verifies the actual row.
+                    // Rendering every historical record is not an input prerequisite;
+                    // the transfer's change callback publishes its visible result.
                 }
                 let selection = try await owner.authority.accept(id: click, assetID: press.id,
                     visibilityRevision: ticket?.originalRevision ?? press.revision,
                     target: press.target, isCurrent: { self.active && !self.hidden && self.interaction == press.epoch &&
                         (ticket != nil || self.acceptedRows[press.id] == press.revision) && self.mayAttach })
                 if productAttachments {
-                    do {
-                        try await owner.store.saveCheckpoint(Data(press.id.uuidString.utf8), for: Self.feedbackKey)
-                    } catch {
-                        owner.authority.cancel(id: click)
-                        throw error
-                    }
                     guard self.owner === owner, interaction == press.epoch, mayAttach else {
                         owner.authority.cancel(id: click)
                         throw CancellationError()
@@ -1408,6 +1405,12 @@ public final class TrayModule: HostModule {
                     try await owner.transfer.reattach(selection, replacing: recovery.operationID, traySelection: ticket)
                 } else {
                     try await owner.transfer.select(selection, traySelection: ticket)
+                }
+                // This bookmark restores the last explanation after relaunch. It
+                // neither authorizes input nor proves delivery, and a failed write
+                // must not prevent an otherwise valid user-requested attachment.
+                if productAttachments, currentFeedbackAsset == press.id {
+                    try? await owner.store.saveCheckpoint(Data(press.id.uuidString.utf8), for: Self.feedbackKey)
                 }
             }
             guard self.owner === owner else { return }
@@ -1518,6 +1521,7 @@ public final class TrayModule: HostModule {
                     presentedAttachmentFeedback = feedback
                 }
             }
+            warehouseReadIssue = nil
             acceptedRows = Dictionary(uniqueKeysWithValues: next.filter { $0.visibility == .visible }
                 .map { ($0.id, $0.visibilityRevision) })
             exitingRows = rows.filter { starts.contains($0.id) }
@@ -1542,10 +1546,10 @@ public final class TrayModule: HostModule {
             }
         } catch {
             if self.owner === owner && request == revision {
-                acceptedRows = [:]
-                // A stale historical snapshot is not a fresh click authorization.
-                warehouseRows = []; rows = []
-                generalIssue = "暂时无法读取截图仓库；资料未删除，请稍后重试。"
+                // Keep the last successful presentation and its scroll anchor.
+                // Each attachment/deletion still validates the current store row;
+                // a failed read does not mean that the user's library is empty.
+                warehouseReadIssue = "暂时无法读取截图仓库；资料未删除，请稍后重试。"
             }
         }
     }

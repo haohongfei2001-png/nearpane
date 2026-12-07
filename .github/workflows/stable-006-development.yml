@@ -1,7 +1,7 @@
 name: Stable development
 on:
   push:
-    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface]
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity]
     paths:
       - 'Sources/**'
       - 'Tests/**'
@@ -30,7 +30,7 @@ jobs:
       matrix:
         # Exercise ARM with full Xcode on macOS 27 and Intel on the supported
         # minimum macOS 26. Keep their actual OS/toolchain evidence distinct.
-        runner: ${{ fromJSON(github.ref == 'refs/heads/feature/stable-008-dual-surface' && '["xcode-27", "macos-26-intel"]' || '["macos-26"]') }}
+        runner: ${{ fromJSON(github.ref == 'refs/heads/feature/stable-008-dual-surface' && '["xcode-27", "macos-26-intel"]' || github.ref == 'refs/heads/fix/stable-009-maturity' && '["xcode-27"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.runner }}
     # Intel's source suite and independent app build can use the former budget
     # before native UI scenarios begin. Keep each scenario's own timeout below.

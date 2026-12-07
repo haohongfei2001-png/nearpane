@@ -1,4 +1,5 @@
 import CryptoKit
+import CSQLite
 import Foundation
 import Carbon
 import AppKit
@@ -1684,6 +1685,110 @@ extension TrayDomainTests {
         tray.disconnect(); await tray.connect(); await tray.finishPress(stale)
         #expect(await adapter.appends == 0)
         #expect(try await store.asset(id: image.id)?.activeOperationID == nil)
+        tray.stop(); await tray.finishStopping()
+    }
+}
+
+
+// Faults affect only a test-owned SQLite database. Exercise the production
+// store and module instead of replacing their reads/writes with mock results.
+private func mutateTrayFixture(_ database: URL, sql: String) throws {
+    var handle: OpaquePointer?
+    guard sqlite3_open_v2(database.path, &handle, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK,
+          let handle else { throw CocoaError(.fileReadUnknown) }
+    defer { sqlite3_close(handle) }
+    guard sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK else {
+        throw NSError(domain: "TrayFixtureSQLite", code: Int(sqlite3_errcode(handle)),
+                      userInfo: [NSLocalizedDescriptionKey: String(cString: sqlite3_errmsg(handle))])
+    }
+}
+
+extension TrayDomainTests {
+    @Test func transientWarehouseReadFailureKeepsImagesAndAnchorAndClearsOnlyItsOwnWarning() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let database = dir.appendingPathComponent("queue.sqlite")
+        let store = try QueueStore(databaseURL: database, mode: .simulation)
+        var reportIssue: ((String) -> Void)?
+        let tray = TrayModule { changed, report in
+            reportIssue = report
+            return TrayOwner(store: store, root: dir, adapter: UnavailableAdapter(), policy: .init(),
+                captureEntry: true, pin: { throw CancellationError() }, permission: { _, _ in .denied },
+                notify: changed, report: report)
+        }
+        for index in 0..<24 {
+            _ = try await store.importAsset(.init(sourceKey: "retained-\(index)", fileName: "retained-\(index).png",
+                sha256: String(repeating: "a", count: 64), byteCount: 10, pixelWidth: 40, pixelHeight: 17,
+                mediaType: "image/png", firstSeenAt: .now.addingTimeInterval(Double(index - 24)), origin: .synthetic))
+        }
+        try tray.start(); await tray.connect()
+        let originalIDs = tray.warehouseRows.map(\.id), originalSlots = tray.slots
+        let anchor = TrayWarehouseAnchor(slot: .shot(try #require(originalIDs.dropFirst(12).first)), offsetWithinRow: 7)
+        tray.warehouseScrollAnchor = anchor
+        tray.recordScrollOffset(621, browsing: true)
+        for pass in 0..<2 {
+            try mutateTrayFixture(database, sql: "ALTER TABLE assets RENAME TO unavailable_assets")
+            await tray.refresh()
+            #expect(tray.warehouseRows.map(\.id) == originalIDs && tray.slots == originalSlots)
+            #expect(tray.warehouseScrollAnchor == anchor && tray.historyScrollOffset == 621 && tray.browsingWarehouse)
+            #expect(tray.issue?.contains("暂时无法读取截图仓库") == true)
+            if pass == 1 { reportIssue?("另一项操作尚未完成。") }
+            try mutateTrayFixture(database, sql: "ALTER TABLE unavailable_assets RENAME TO assets")
+            await tray.refresh()
+            #expect(tray.warehouseRows.map(\.id) == originalIDs && tray.slots == originalSlots)
+            #expect(tray.warehouseScrollAnchor == anchor && tray.historyScrollOffset == 621 && tray.browsingWarehouse)
+            #expect(tray.issue == (pass == 1 ? "另一项操作尚未完成。" : nil))
+        }
+        // A successful empty read still publishes genuine deletion.
+        try mutateTrayFixture(database, sql: "DELETE FROM assets")
+        await tray.refresh()
+        #expect(tray.warehouseRows.isEmpty && tray.rows.isEmpty)
+        tray.stop(); await tray.finishStopping()
+    }
+
+    @Test func optionalFeedbackBookmarkFailureCannotCancelAnAuthorizedAttachment() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let database = dir.appendingPathComponent("queue.sqlite")
+        let store = try QueueStore(databaseURL: database, mode: .simulation)
+        let media = dir.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let file = media.appendingPathComponent("attachment.png")
+        try makePNG(file)
+        let bytes = try Data(contentsOf: file)
+        let image = ImportedAsset(sourceKey: "feedback-write-fault", fileName: file.lastPathComponent,
+            sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+            byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let transport = Transport()
+        await transport.configure(.verifiedReady)
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            let owner = TrayOwner(store: store, root: dir, adapter: OrdinaryFileInput(transport: transport),
+                policy: .init(), captureEntry: true, pin: { Task { try await transport.captureTarget() } },
+                permission: { _, _ in .granted }, permissionAtInput: true, notify: changed, report: report)
+            owner.resolvesAttachmentTargetsOnClick = true
+            return owner
+        }
+        try tray.start(); await tray.connect()
+        try mutateTrayFixture(database, sql: """
+            CREATE TRIGGER reject_feedback_insert BEFORE INSERT ON checkpoints
+            WHEN NEW.key = 'nearpane-last-selected-asset-v1'
+            BEGIN SELECT RAISE(FAIL, 'synthetic optional feedback failure'); END;
+            CREATE TRIGGER reject_feedback_update BEFORE UPDATE ON checkpoints
+            WHEN NEW.key = 'nearpane-last-selected-asset-v1'
+            BEGIN SELECT RAISE(FAIL, 'synthetic optional feedback failure'); END;
+            """)
+        let press = try #require(tray.beginPress(row))
+        await tray.finishPress(press)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while await tray.updateRequiresTrayToFinish(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await !tray.updateRequiresTrayToFinish())
+        #expect(await transport.appends == 1)
+        let delivered = try #require(try await store.asset(id: row.id))
+        #expect(delivered.status == .used && delivered.image.sha256 == image.sha256)
+        #expect(try Data(contentsOf: file) == bytes)
+        #expect(try await store.checkpoint(for: "nearpane-last-selected-asset-v1") == nil)
+        #expect(try await store.historySnapshot().filter { $0.operation != nil }.count == 1)
         tray.stop(); await tray.finishStopping()
     }
 }
