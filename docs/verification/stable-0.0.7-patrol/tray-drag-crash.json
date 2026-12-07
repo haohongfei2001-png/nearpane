@@ -63,5 +63,17 @@
       3953
     ]
   },
-  "sourceOfEarlierMemoryDamage": "Unknown"
+  "sourceOfEarlierMemoryDamage": "Unknown",
+  "afterHostRecovery": {
+    "asset": 102,
+    "sameAssetID": true,
+    "originalSHA256": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+    "restoredBytesMatchBookedOriginal": true,
+    "currentVisibility": "visible",
+    "currentStatus": "pending",
+    "revision": 0,
+    "operations": 0,
+    "sqliteQuickCheck": "ok",
+    "pendingImageRecovery": false
+  }
 }
