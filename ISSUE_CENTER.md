@@ -190,6 +190,8 @@
 - `e190fb53`：截图仓库、连续记事本/待办/词句仓库、设置导航/内容页、模块管理、Spaces 桌面卡片和侧栏板统一隐藏 SwiftUI 滚动指示器；不再使用 `.automatic` 显示系统滚动条。
 - `01c24d8a`：记事本编辑器和截图仓库的 AppKit `NSScrollView` 不再创建可见滚动条；共享 overlay modifier 也默认隐藏指示器。鼠标滚轮与触控板仍使用原生滚动，不改系统全局偏好。
 
+**0.0.8 原生画面补证，截图仓库及模块页须重验。** 在 `53c08df`（ARM macOS 27.0.1）截图仓库点击图片，再从设置返回，前后两张 920 × 679 窗口图在 y=210 处均可见 x=414…424 的深灰 `#7A7A7A` 指示器。对应 AX 树读出 11 × 402 pt 的指示区。另在 `138b4b4` 的 macOS 26.7.2 工程夹具中，模块列表三种窗宽／外观画面出现约 11 px 宽的滚动条，截图发生在改变条件后的约 400 ms。窗口证据足以重开上述路径的视觉复验；持续可见时间、系统「显示滚动条」偏好和完整 Stable 五模块组合另测。建议同一内容在空闲 0.4／2／5 秒、主动滚动、设置返回三种条件下取证。保留其他表面以前的通过结果。[截图仓库及 AX 回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791) · [模块页三张原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47927796362/artifacts/16109957809)
+
 ### NP-SETTINGS-PERF-001 — 设置操作响应与性能达到消费级标准
 
 - **优先级：** P1
@@ -627,6 +629,11 @@
 
 - **P2 · 音乐板 · 源码潜在缺陷，待原生复现。** 0.0.8 `a1b712f`。选有多屏歌词的歌曲，在中后段命中某行时暂停，首次打开完整歌词并点「回到当前句」。初始跟随标志已经为真，列表只在当前句 ID 或跟随标志变化时执行滚动；重复设为真可能不触发定位。若发生，页面会把用户留在开头，音乐暂停时也不会靠自动切句纠正。[冻结源码](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Products/LyricTile/Sources/LyricUI/LyricAuxiliaryController.swift#L326-L357)
 - 检查按钮点击后的可见行和播放位置，用手动滚动后再次点击作对照。若复现，首次显示与显式跳转均应直接定位当前句，并保持播放位置。
+
+### NP-FILE-CLICK-ATTACH-001 — 文件板承诺可主动附加，文件卡片只接入拖出
+
+- **P1 · 文件板 · 源码确认交互入口缺失，外部草稿待候选实操。** 0.0.8（128）`a1b712f`。启用文件板，拖入支持格式的文件；打开可接受该文件的草稿，回到文件卡片单击，并用同一文件拖出作对照。宪章允许主动点击附加，模块列表也向用户说明可随时附加。该版文件格只有 `.onDrag`，无主操作，模块 `perform` 也为空；文件仓库另有 Finder 操作。尚未在此版本观察具体外部目标的接收结果。[宪章](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/PRODUCT_CONSTITUTION.md#L17) · [文件卡片实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneTray/FileTrayModule.swift#L178-L199) · [模块说明](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneCore/ModuleCapabilities.swift#L35)
+- 用户在截图板学到的附加操作到了文件板无法沿用。建议文件板接入适用的主动附加路径。验收时使用可区分的文件名和字节，比较单击与拖放；同时核对原草稿保留、一次操作只交付一份、没有发送消息。与既有同一文件连续拖出第二次失败的 NP-FILE-DRAG-001 分开复验。
 
 ## 5. 关闭与继承规则
 
