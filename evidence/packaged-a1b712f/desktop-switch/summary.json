@@ -1,0 +1,41 @@
+{
+  "ax" : true,
+  "build" : 128,
+  "clickedControl" : "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+  "controlsAfterReturn" : [
+    "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+    "nearpane-domain-com.holdsnow.nearpane.memo"
+  ],
+  "controlsOnA" : [
+    "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+    "nearpane-domain-com.holdsnow.nearpane.memo"
+  ],
+  "controlsOnB" : [
+    "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+    "nearpane-domain-com.holdsnow.nearpane.memo"
+  ],
+  "domainAfterReturn" : "CLICK_SENT_READBACK_RECORDED",
+  "elapsedSeconds" : 14.266768874999997,
+  "event" : true,
+  "hostSurfaceObservedBeforeSwitch" : true,
+  "initialTileCount" : 1,
+  "missionControlAXVerified" : true,
+  "os" : "Version 26.7.2 (Build 25G332)",
+  "returnStatus" : "VERIFIED_BY_TWO_MARKERS_AND_CLOSED_OVERVIEW",
+  "screen" : true,
+  "source" : "a1b712f2e72da91b042ff990adf2519bc446fd4c",
+  "spaceStatus" : "VERIFIED_BY_TWO_MARKERS_AND_CLOSED_OVERVIEW",
+  "systemTileLabels" : [
+    [
+      "Desktop 1",
+      "exit to Desktop 1"
+    ],
+    [
+      "Desktop 2",
+      "exit to Desktop 2"
+    ]
+  ],
+  "tileCountAfterAdd" : 2,
+  "workspaceNotificationsOnB" : 0,
+  "workspaceNotificationsOnReturn" : 0
+}

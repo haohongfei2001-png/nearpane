@@ -1,0 +1,37 @@
+{"uptime":130.86442895833335,"id":"product-permission-guidance-close","kind":"realPointer","point":[759,111]}
+{"uptime":131.96594400000001,"id":"main-nav-modules","kind":"realPointer","point":[144,142]}
+{"uptime":132.76251641666667,"id":"module-enabled-com.holdsnow.nearpane.tasks","kind":"realPointer","point":[922,384]}
+{"uptime":133.56558341666667,"id":"main-nav-library","kind":"realPointer","point":[144,184]}
+{"uptime":134.34965212500001,"id":"settings-nav-memoArchive","kind":"realPointer","point":[144,286]}
+{"uptime":134.48267000000001,"original":"com.apple.keylayout.US","found":[{"id":"com.apple.keylayout.PinyinKeyboard","name":"Pinyin – Simplified","selectable":false},{"id":"com.apple.keylayout.TraditionalPinyinKeyboard","name":"Pinyin – Traditional","selectable":false},{"id":"com.apple.inputmethod.SCIM","name":"Chinese, Simplified","selectable":false},{"id":"com.apple.inputmethod.SCIM.ITABC","name":"Pinyin – Simplified","selectable":true},{"id":"com.apple.inputmethod.SCIM.Shuangpin","name":"Shuangpin – Simplified","selectable":true},{"id":"com.apple.inputmethod.SCIM.WBX","name":"Wubi – Simplified","selectable":true},{"id":"com.apple.inputmethod.SCIM.WBH","name":"Stroke – Simplified","selectable":true},{"id":"com.apple.inputmethod.TCIM.Pinyin","name":"Pinyin – Traditional","selectable":true}],"OS":"Version 26.7.2 (Build 25G332)","kind":"sources","target":"com.apple.inputmethod.SCIM.ITABC"}
+{"uptime":134.50918633333333,"kind":"preflightModes","mode":{"id":"com.apple.inputmethod.SCIM.ITABC","listedEnabled":0,"enabled":false,"installed":1,"enableCapable":true,"selectCapable":true},"parent":{"id":"com.apple.inputmethod.SCIM","listedEnabled":0,"enabled":false,"installed":1,"enableCapable":true,"selectCapable":false}}
+{"parent":{"id":"com.apple.inputmethod.SCIM","listedEnabled":1,"enabled":true,"installed":1,"enableCapable":true,"selectCapable":false},"attempt":1,"selectStatus":0,"mode":{"id":"com.apple.inputmethod.SCIM.ITABC","listedEnabled":1,"enabled":true,"installed":1,"enableCapable":true,"selectCapable":true},"uptime":136.12392025,"selected":"com.apple.inputmethod.SCIM.ITABC","modeEnableStatus":0,"kind":"modeAttempt","parentEnableStatus":0}
+{"uptime":136.12639920833334,"enableStatus":0,"selectStatus":0,"selected":"com.apple.inputmethod.SCIM.ITABC","kind":"select","previouslyEnabled":false}
+{"uptime":136.89956975000001,"id":"main-nav-library","kind":"realPointer","point":[144,184]}
+{"uptime":137.67374633333336,"id":"settings-nav-memoArchive","kind":"realPointer","point":[144,286]}
+{"uptime":140.10662958333333,"beforeLength":6,"kind":"fixturePrefix","route":"space","separatorObserved":true,"ax":0}
+{"index":1,"controlHanCommitsSoFar":1,"physicalLetterSequence":"nihao","afterSuffix":"你好","issuedFinalActionAndVerifiedNavigationWhenApplicable":true,"AXMarkedTextRangeBeforeFinal":"unavailable","source":"com.apple.inputmethod.SCIM.ITABC","beforeTail":" A8-1。","duringSuffix":"ni hao","IMEWindowsDuring":[],"preExistingIMEWindows":[],"route":"space","IMEWindowsAfter":[],"kind":"trial","uptime":144.93055179166669}
+{"uptime":145.54702279166668,"id":"main-nav-library","kind":"realPointer","point":[144,184]}
+{"uptime":146.2918195,"id":"settings-nav-memoArchive","kind":"realPointer","point":[144,286]}
+{"uptime":146.84933687500001,"beforeLength":14,"kind":"fixturePrefix","route":"escape","separatorObserved":true,"ax":0}
+{"index":2,"controlHanCommitsSoFar":1,"physicalLetterSequence":"nihao","afterSuffix":"","issuedFinalActionAndVerifiedNavigationWhenApplicable":true,"AXMarkedTextRangeBeforeFinal":"unavailable","source":"com.apple.inputmethod.SCIM.ITABC","beforeTail":" A8-1。你好 A8-2。","duringSuffix":"ni hao","IMEWindowsDuring":[],"preExistingIMEWindows":[],"route":"escape","IMEWindowsAfter":[],"kind":"trial","uptime":150.32138629166667}
+{"uptime":151.00669400000001,"id":"main-nav-library","kind":"realPointer","point":[144,184]}
+{"uptime":151.71672833333335,"id":"settings-nav-memoArchive","kind":"realPointer","point":[144,286]}
+{"uptime":152.50011116666667,"beforeLength":20,"kind":"fixturePrefix","route":"switch","separatorObserved":true,"ax":0}
+{"uptime":155.50629800000002,"id":"settings-nav-tasksArchive","kind":"realPointer","point":[144,321]}
+{"uptime":155.56138445833335,"naturalClick":true,"taskArchiveAndNoNotebook":true,"kind":"navigation"}
+{"uptime":156.30436025,"id":"settings-nav-memoArchive","kind":"realPointer","point":[144,286]}
+{"index":3,"controlHanCommitsSoFar":1,"physicalLetterSequence":"nihao","afterSuffix":"ni hao","issuedFinalActionAndVerifiedNavigationWhenApplicable":true,"AXMarkedTextRangeBeforeFinal":"unavailable","source":"com.apple.inputmethod.SCIM.ITABC","beforeTail":" A8-1。你好 A8-2。 A8-3。","duringSuffix":"ni hao","IMEWindowsDuring":[],"preExistingIMEWindows":[],"route":"switch","IMEWindowsAfter":[],"kind":"trial","uptime":157.10006979166667}
+{"uptime":157.83223529166668,"id":"main-nav-library","kind":"realPointer","point":[144,184]}
+{"uptime":158.55132233333333,"id":"settings-nav-memoArchive","kind":"realPointer","point":[144,286]}
+{"uptime":159.23595300000002,"beforeLength":32,"kind":"fixturePrefix","route":"switch","separatorObserved":true,"ax":0}
+{"uptime":162.34503816666668,"id":"settings-nav-tasksArchive","kind":"realPointer","point":[144,321]}
+{"uptime":162.40274916666667,"naturalClick":true,"taskArchiveAndNoNotebook":true,"kind":"navigation"}
+{"uptime":163.13402808333333,"id":"settings-nav-memoArchive","kind":"realPointer","point":[144,286]}
+{"index":4,"controlHanCommitsSoFar":1,"physicalLetterSequence":"nihao","afterSuffix":"ni hao","issuedFinalActionAndVerifiedNavigationWhenApplicable":true,"AXMarkedTextRangeBeforeFinal":"unavailable","source":"com.apple.inputmethod.SCIM.ITABC","beforeTail":" A8-1。你好 A8-2。 A8-3。ni hao A8-4。","duringSuffix":"ni hao","IMEWindowsDuring":[],"preExistingIMEWindows":[],"route":"switch","IMEWindowsAfter":[],"kind":"trial","uptime":163.92743891666669}
+{"uptime":164.65904479166667,"id":"main-nav-library","kind":"realPointer","point":[144,184]}
+{"uptime":165.3736705,"id":"settings-nav-memoArchive","kind":"realPointer","point":[144,286]}
+{"uptime":165.89012329166667,"beforeLength":44,"kind":"fixturePrefix","route":"space","separatorObserved":true,"ax":0}
+{"index":5,"controlHanCommitsSoFar":2,"physicalLetterSequence":"nihao","afterSuffix":"你好","issuedFinalActionAndVerifiedNavigationWhenApplicable":true,"AXMarkedTextRangeBeforeFinal":"unavailable","source":"com.apple.inputmethod.SCIM.ITABC","beforeTail":" A8-1。你好 A8-2。 A8-3。ni hao A8-4。ni hao A8-5。","duringSuffix":"ni hao","IMEWindowsDuring":[],"preExistingIMEWindows":[],"route":"space","IMEWindowsAfter":[],"kind":"trial","uptime":168.87492795833333}
+{"uptime":169.31181595833334,"kind":"restoredSourceTree","parentDisable":0,"mode":{"id":"com.apple.inputmethod.SCIM.ITABC","listedEnabled":1,"enabled":true,"installed":1,"enableCapable":true,"selectCapable":true},"parent":{"id":"com.apple.inputmethod.SCIM","listedEnabled":0,"enabled":false,"installed":1,"enableCapable":true,"selectCapable":false}}
+{"uptime":169.317897125,"positiveHanControls":2,"interpretation":"No Chinese space-key control or no composition evidence means no validation of system IME; Apple Pinyin only, not WeChat Pinyin.","skippedTrials":0,"original":"com.apple.keylayout.US","actualRestored":"com.apple.keylayout.US","restoreStatus":0,"disableStatus":0,"kind":"finish"}
