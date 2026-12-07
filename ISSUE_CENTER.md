@@ -352,6 +352,7 @@
 - **确认问题：** 正式版 [ScreenshotArchiveView.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/ScreenshotArchiveView.swift#L7-L171) 只保存单个 selectedID；删除位于单图详情页。固定 24 张 offset 分页，翻页清除选中，刷新时如果目标移出当前页则清除选中。更早日期合并成单组，长期积累的资料缺少有效定位与成批管理。
 - **目标：** 支持自然的连续浏览、日期组织、仓库内必要检索、原生多选和批量删除；新截图进入、删除、页面切换均保持合理阅读锚点及仍存在的选中身份。批量删除复用真实资料删除机制，不能误删外部来源文件或已附加的内容。
 - **验收：** 以至少 200 张跨日期合成截图，验证连续新增时的稳定定位、多选/范围选择、批量删除与剩余原图/记录一致性，不只测单张图。
+- **127 实机复现，阅读中的截图移到下一页：** macOS 27.0（26A428），签名正式包和独立资料。打开一页末张合成截图的详情，在已授权的专用收录目录中加入一张新的系统截图，等待仓库自动刷新。6/6 次原图顺延至下一页首位，原详情随即消失。逐轮核对当前页可见卡片与磁盘活动记录一致，在下一页按原 ID 可重新打开，原文件 SHA-256 保持不变。同样的新图到达时，原图仅在同页顺延一位的 6/6 次均保留详情（位置对照见逐轮记录）。用户须翻页重开方能继续阅读。冻结实现按原页偏移重新查询，并在当前页找不到选中 ID 时直接清除它。建议用记录 ID 独立维持详情，并在返回列表时定位其新位置。回归需涵盖跨页新增、页内新增、真实删除和空页回退。[逐轮配对数据](docs/verification/stable-0.0.7-patrol/archive-page-selection.json) · [冻结源码 L98–106](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/ScreenshotArchiveView.swift#L98-L106)
 
 ### NP-WAREHOUSE-SCREENSHOT-002 — 无效截图条目无法清理及预览重复读取
 
