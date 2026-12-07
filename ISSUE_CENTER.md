@@ -566,3 +566,10 @@
 - **独立平台对照。** 在同一桌面、输入发生器与接收窗口下，仅保留 SwiftUI List 中一行 HStack.onDrag，首轮成功，后四轮只见源窗口按下，未调用提供者。改用 VStack 布局，5/5 收到文件。相同 Finder 图标连续拖入正式文件板也有 5/5 份匹配副本。 独立重做的第二批仍是 List 仅首轮送达，VStack 五轮均送达；两批共计 List 2/10、VStack 10/10。真实截图图库卡片的另一组五次拖出均交付原 PNG，队列未变，也没有误打开详情。当前证据将故障条件缩小到列表行拖拽及其状态保持，SwiftUI 或 AppKit 内部原因尚待确认。[逐轮输入、粘贴板与接收端对照](docs/verification/stable-0.0.7-patrol/file-warehouse-repeat-drag.json)
 - **用户影响与临时处理。** 连续向其他应用附加同一文件时，第二次及后续手势可能没有传输反馈。测试中离开文件仓库再返回可重新拖出。源码中每条仓库记录位于 List 内，在 HStack 上附加 onDrag，并返回同一文件 URL 的 NSItemProvider。[FileTrayModule.swift L203–215](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L203-L215)
 - **修复与回归。** 可在实际系统上比较具有滚动、选择和搜索功能的列表行拖拽实现，确保每次按下、拖动与释放都能开启新的传输。覆盖同一行连续五次、交替两行、重新筛选、接收方拒收后重试，以及真实鼠标和触控板。每轮同时核对接收事件及文件摘要。
+
+### NP-TRAY-DRAG-CRASH-001 — 从截图板拖出时，正式宿主被系统终止
+
+- **P1，截图板拖出与宿主稳定性，待排查。** macOS 27.0（26A428），2026-12-08 02:49:52.8375 +0800。Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`，独立巡检资料和原生本地接收窗口。
+- **现场与用户影响。** 巡检期间恢复了一张由测试窗口生成的截图，核对了原文件字节。在用户界面从截图板拖出这张图片时，整个宿主退出，接收端没有取得这次拖出的文件。预期是完成传输，或让接收端拒绝并保留宿主和截图。事后队列中原记录仍可见、状态 pending、操作计数为零；其他未保存内容是否受影响未知。
+- **发生频率与依据。** 实际捕获一次系统崩溃，稳定复现条件和发生率未确定。macOS 报告主线程收到 SIGTRAP，并记录分配器检测到已释放块损坏；堆栈位于 AppKit 创建拖动会话的过程中，上层调用为 ThumbnailHit.HitView.mouseDragged。冻结 [TraySurface.swift L519–531](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TraySurface.swift#L519-L531) 创建拖动项和会话。该位置是损坏被发现时的调用点，首次破坏内存的组件和时刻尚未查明。现有 NP-TRAY-DRAG-READINESS-001 追踪未准备好原图时缺少反馈，此次有正式宿主终止的独立现场。
+- **恢复、修复与回归。** 调度器随后在同一隔离资料下恢复正式应用；临时可重开应用并从仓库检查原条目和文件。维护者可审查拖动会话、图像及视图的生命周期和并发更新，使用普通无损测试图执行拖出、拒收、取消及恢复的稳定性回归，并同步核对接收端结果、原图与排队记录。当前没有可证明能消除该崩溃的修复。[脱敏系统诊断与收件回执](docs/verification/stable-0.0.7-patrol/tray-drag-crash.json)
