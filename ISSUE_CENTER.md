@@ -714,6 +714,12 @@
 - 定向原生复核包括文件仓库连续拖放、筛选时创建与改写待办、简体拼音的实际组字、桌面 A/B 切换、截图模块安装与本地窗口截取，以及真实 Music 的长歌词。[新一轮运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243)。前一轮已实际进入 Mission Control，并用系统空间条证实桌面数由 1 变 2；当时缺少窗口确实跨入第二桌面的对照，不据此认定“换桌面时侧栏消失”或排除它。
 - 当前 Stable 清单不提供语音和 Beta R4；语音的工程用例不计入 Stable 覆盖。多物理屏、睡眠唤醒、锁屏解锁、生产网站登录上传以及 0.0.9 是否仍受影响均无本轮直接证据。持续运行的有效时长以每份原始回执的起止时间核算，并行时段不叠加。[主巡检运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805)。
 
+### 巡检检查点 4 · 中文输入、待办、系统桌面与空闲
+
+- 系统拼音在未选词时跨仓库留下 `ni hao`，同进程两次复现；保留正常选词及 Esc 取消的对照。筛选中的待办改写，查询不再匹配时编辑器消失，三个实际按键只保留首字。普通桌面 A→B→A 的一次真实往返未复现侧栏消失。三项证据用固定提交保留。[系统拼音候选窗](https://github.com/haohongfei2001-png/nearpane/tree/41bc689a0699514254fd5189a4df16bb44a6b6ce/evidence/packaged-a1b712f/apple-pinyin) · [待办逐键回执](https://github.com/haohongfei2001-png/nearpane/tree/41bc689a0699514254fd5189a4df16bb44a6b6ce/evidence/packaged-a1b712f/tasks-filtered-edit) · [两桌面的独立见证窗与截图](https://github.com/haohongfei2001-png/nearpane/tree/41bc689a0699514254fd5189a4df16bb44a6b6ce/evidence/packaged-a1b712f/desktop-switch)。
+- 六段静置样本共 451.46 秒，见 NP-STABLE-BACKGROUND-COST-001。Stage Manager 的首次系统设置实验点击后，开关仍读回关闭，产品尚未进入场景；单轮没有缩略条遮挡的结论。[系统开关及原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47943922108/artifacts/16117545385)。
+- [独立补测](https://github.com/haohongfei2001-png/nearpane/actions/runs/47945978308)使用新的干净虚拟机，检查移开权限引导后的仓库真实行、待办逐键输入与重启、WindowServer 创建和移除第二块虚拟屏、显示器休眠/唤醒。这里的虚拟屏和显示器电源状态分别不能代替物理外接显示器或整机睡眠的验证。
+
 ## 5. 关闭与继承规则
 
 问题完成代码修改后先进入「待验证」；只有与问题范围相称的实际验证通过后才进入「已验证」。未验证、仅文档更新或仅有单元测试结果的项目不得标记为已解决。所有未完成项目在后续版本和开发分支中持续继承，除非产品所有者明确取消或改变目标。
