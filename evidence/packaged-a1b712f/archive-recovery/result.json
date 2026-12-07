@@ -1,0 +1,13 @@
+{
+  "healthyPageControl": true,
+  "bothWarehouseErrorsAndNoRecoveryAXButton": true,
+  "sidebarRecoveryButton": true,
+  "bothRecordsRestoredOnDisk": true,
+  "damagedOriginalPreserved": true,
+  "files": {
+    "sidebar-notebook.json": "d4cbd2f085e8dbefa39fbc6f8a46f35f736a735c0eaad588b9f9ef10404bee14",
+    "sidebar-notebook.recovery.json": "d4cbd2f085e8dbefa39fbc6f8a46f35f736a735c0eaad588b9f9ef10404bee14",
+    "sidebar-notebook.unreadable-2A76581C-483B-466E-A5B0-807F35546DEA.json": "48a66c9f337f3d8c5fd5e526a0bf52cafae9ee45500c0f80bb71627f81286ec8"
+  },
+  "confirmedInThisRun": true
+}

@@ -1,0 +1,275 @@
+{
+  "source": "a1b712f2e72da91b042ff990adf2519bc446fd4c",
+  "status": "COMPLETED",
+  "actions": [
+    {
+      "action": "permissions",
+      "monotonic": 72.254,
+      "post": true,
+      "screen": true,
+      "ax": 1
+    },
+    {
+      "action": "host-running",
+      "monotonic": 72.262,
+      "pid": 1277,
+      "app": "/Users/runner/work/_temp/installed/Nearpane.app"
+    },
+    {
+      "action": "ax-press",
+      "monotonic": 73.118,
+      "identifier": "main-nav-modules",
+      "dispatch": 0
+    },
+    {
+      "action": "ax-press",
+      "monotonic": 73.258,
+      "identifier": "module-enabled-com.holdsnow.nearpane.files",
+      "dispatch": 0
+    },
+    {
+      "action": "ax-press",
+      "monotonic": 73.566,
+      "identifier": "nearpane-domain-com.holdsnow.nearpane.files",
+      "dispatch": 0
+    },
+    {
+      "action": "fixture",
+      "monotonic": 73.655,
+      "name": "np008-ed12091029.txt",
+      "sha256": "81b77e56e6e266ac0a9c69584fda16c46a308fb3e711a5504b5e8cbd88e4a2dd",
+      "size": 44
+    },
+    {
+      "action": "finder-board-drag",
+      "monotonic": 78.817,
+      "start": [
+        303,
+        189
+      ],
+      "end": [
+        898,
+        137
+      ]
+    },
+    {
+      "action": "import-visible",
+      "monotonic": 80.344,
+      "node": {
+        "id": "file-board-item-BDD6D952-8CE4-4981-BC01-A88A438A4F63",
+        "title": "",
+        "value": "np008-ed12091029.txt",
+        "description": "",
+        "role": "AXStaticText",
+        "frame": [
+          786.5,
+          157.5,
+          106,
+          13
+        ]
+      }
+    },
+    {
+      "action": "file-tile-single-click",
+      "monotonic": 87.799,
+      "point": [
+        840,
+        164
+      ]
+    },
+    {
+      "action": "board-browser-drag",
+      "monotonic": 94.739,
+      "attempt": 1,
+      "start": [
+        840,
+        164
+      ],
+      "end": [
+        519,
+        357
+      ],
+      "received": [
+        {
+          "name": "np008-ed12091029.txt",
+          "size": 44,
+          "sha256": "81b77e56e6e266ac0a9c69584fda16c46a308fb3e711a5504b5e8cbd88e4a2dd",
+          "draft": "Existing synthetic draft, preserved.",
+          "method": "drop",
+          "trusted": true,
+          "monotonic": 94.629
+        }
+      ]
+    },
+    {
+      "action": "board-browser-drag",
+      "monotonic": 98.576,
+      "attempt": 2,
+      "start": [
+        840,
+        164
+      ],
+      "end": [
+        519,
+        357
+      ],
+      "received": [
+        {
+          "name": "np008-ed12091029.txt",
+          "size": 44,
+          "sha256": "81b77e56e6e266ac0a9c69584fda16c46a308fb3e711a5504b5e8cbd88e4a2dd",
+          "draft": "Existing synthetic draft, preserved.",
+          "method": "drop",
+          "trusted": true,
+          "monotonic": 98.452
+        }
+      ]
+    }
+  ],
+  "receiver": [
+    {
+      "ready": true,
+      "draft": "Existing synthetic draft, preserved.",
+      "draftBox": {
+        "center": [
+          510,
+          212.5
+        ],
+        "client": [
+          273,
+          40.5
+        ]
+      },
+      "fileBox": {
+        "center": [
+          519,
+          357
+        ],
+        "client": [
+          282,
+          185
+        ]
+      },
+      "viewport": [
+        600,
+        393
+      ],
+      "monotonic": 85.058
+    },
+    {
+      "hit": "draft",
+      "client": [
+        273,
+        52
+      ],
+      "trusted": true,
+      "monotonic": 85.724
+    },
+    {
+      "hit": "field",
+      "client": [
+        282,
+        185
+      ],
+      "trusted": true,
+      "monotonic": 86.545
+    },
+    {
+      "hit": "draft",
+      "client": [
+        273,
+        28
+      ],
+      "trusted": true,
+      "monotonic": 86.812
+    },
+    {
+      "hit": "other",
+      "client": [
+        562,
+        16
+      ],
+      "trusted": true,
+      "monotonic": 91.863
+    },
+    {
+      "hit": "field",
+      "client": [
+        282,
+        185
+      ],
+      "trusted": true,
+      "monotonic": 94.578
+    },
+    {
+      "name": "np008-ed12091029.txt",
+      "size": 44,
+      "sha256": "81b77e56e6e266ac0a9c69584fda16c46a308fb3e711a5504b5e8cbd88e4a2dd",
+      "draft": "Existing synthetic draft, preserved.",
+      "method": "drop",
+      "trusted": true,
+      "monotonic": 94.629
+    },
+    {
+      "hit": "other",
+      "client": [
+        562,
+        16
+      ],
+      "trusted": true,
+      "monotonic": 95.513
+    },
+    {
+      "hit": "field",
+      "client": [
+        282,
+        185
+      ],
+      "trusted": true,
+      "monotonic": 98.443
+    },
+    {
+      "name": "np008-ed12091029.txt",
+      "size": 44,
+      "sha256": "81b77e56e6e266ac0a9c69584fda16c46a308fb3e711a5504b5e8cbd88e4a2dd",
+      "draft": "Existing synthetic draft, preserved.",
+      "method": "drop",
+      "trusted": true,
+      "monotonic": 98.452
+    }
+  ],
+  "scope": "Stable preset, real Finder-to-board and board-to-local-Chrome GUI interactions. A local HTML file control is a byte-verified drag receiver, not a production chat-service integration.",
+  "host": {
+    "CFBundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "CFBundleVersion": "128",
+    "CFBundleShortVersionString": "0.0.8",
+    "NearpaneReleasePreset": "0.0.8",
+    "NearpaneStageEngineSourceRevision": "a1b712f2e72da91b042ff990adf2519bc446fd4c",
+    "executableSHA256": "e5f4886726c6272728366374271c04d1270c2d2b2a103153c195e1e858201397"
+  },
+  "clickResult": [],
+  "dragResults": [
+    [
+      {
+        "name": "np008-ed12091029.txt",
+        "size": 44,
+        "sha256": "81b77e56e6e266ac0a9c69584fda16c46a308fb3e711a5504b5e8cbd88e4a2dd",
+        "draft": "Existing synthetic draft, preserved.",
+        "method": "drop",
+        "trusted": true,
+        "monotonic": 94.629
+      }
+    ],
+    [
+      {
+        "name": "np008-ed12091029.txt",
+        "size": 44,
+        "sha256": "81b77e56e6e266ac0a9c69584fda16c46a308fb3e711a5504b5e8cbd88e4a2dd",
+        "draft": "Existing synthetic draft, preserved.",
+        "method": "drop",
+        "trusted": true,
+        "monotonic": 98.452
+      }
+    ]
+  ]
+}

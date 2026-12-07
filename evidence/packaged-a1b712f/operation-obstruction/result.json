@@ -1,0 +1,1440 @@
+{
+  "ax" : 1,
+  "build" : "128",
+  "bundle" : "com.holdsnow.nearpane.alpha",
+  "candidateSource" : "a1b712f2e72da91b042ff990adf2519bc446fd4c",
+  "controlMoveStatus" : 0,
+  "coveredAfter" : {
+    "buttonFrame" : [
+      931,
+      126,
+      11,
+      11
+    ],
+    "buttonID" : "tasks-add",
+    "center" : [
+      936.5,
+      131.5
+    ],
+    "displayBounds" : [
+      0,
+      0,
+      1024,
+      768
+    ],
+    "existingEditors" : [
+
+    ],
+    "frontHostWindow" : {
+      "bounds" : [
+        778,
+        35,
+        240,
+        128
+      ],
+      "id" : 30,
+      "layer" : 3,
+      "pid" : 1284
+    },
+    "frontWindow" : {
+      "bounds" : [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "id" : 6,
+      "layer" : 20,
+      "pid" : 370
+    },
+    "hitPath" : [
+      {
+        "queryStatus" : 0
+      },
+      {
+        "description" : "",
+        "frame" : [
+          810,
+          41,
+          176,
+          116
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXOpaqueProviderGroup"
+      },
+      {
+        "description" : "功能按钮板",
+        "frame" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : "nearpane-domain-button-board",
+        "pid" : 1284,
+        "role" : "AXGroup"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : "sidebar-module-scroll",
+        "pid" : 1284,
+        "role" : "AXScrollArea"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXGroup"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXWindow"
+      },
+      {
+        "description" : "",
+        "frame" : [
+
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXApplication"
+      }
+    ],
+    "hostWindowsFrontToBack" : [
+      {
+        "bounds" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : 30,
+        "layer" : 3,
+        "pid" : 1284
+      },
+      {
+        "bounds" : [
+          52,
+          31,
+          920,
+          674
+        ],
+        "id" : 32,
+        "layer" : 0,
+        "pid" : 1284
+      }
+    ],
+    "mainFrame" : [
+      52,
+      31,
+      920,
+      674
+    ],
+    "mainWindowID" : 32,
+    "pointOnDisplay" : true,
+    "windowsAtPointFrontToBack" : [
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 6,
+        "layer" : 20,
+        "pid" : 370
+      },
+      {
+        "bounds" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : 30,
+        "layer" : 3,
+        "pid" : 1284
+      },
+      {
+        "bounds" : [
+          52,
+          31,
+          920,
+          674
+        ],
+        "id" : 32,
+        "layer" : 0,
+        "pid" : 1284
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 9,
+        "layer" : -2147483603,
+        "pid" : 374
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 7,
+        "layer" : -2147483624,
+        "pid" : 370
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 2,
+        "layer" : -2147483626,
+        "pid" : 158
+      }
+    ]
+  },
+  "coveredAXHitIncludesAdd" : false,
+  "coveredBefore" : {
+    "buttonFrame" : [
+      931,
+      126,
+      11,
+      11
+    ],
+    "buttonID" : "tasks-add",
+    "center" : [
+      936.5,
+      131.5
+    ],
+    "displayBounds" : [
+      0,
+      0,
+      1024,
+      768
+    ],
+    "existingEditors" : [
+
+    ],
+    "frontHostWindow" : {
+      "bounds" : [
+        778,
+        35,
+        240,
+        128
+      ],
+      "id" : 30,
+      "layer" : 3,
+      "pid" : 1284
+    },
+    "frontWindow" : {
+      "bounds" : [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "id" : 6,
+      "layer" : 20,
+      "pid" : 370
+    },
+    "hitPath" : [
+      {
+        "queryStatus" : 0
+      },
+      {
+        "description" : "",
+        "frame" : [
+          810,
+          41,
+          176,
+          116
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXOpaqueProviderGroup"
+      },
+      {
+        "description" : "功能按钮板",
+        "frame" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : "nearpane-domain-button-board",
+        "pid" : 1284,
+        "role" : "AXGroup"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : "sidebar-module-scroll",
+        "pid" : 1284,
+        "role" : "AXScrollArea"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXGroup"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXWindow"
+      },
+      {
+        "description" : "",
+        "frame" : [
+
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXApplication"
+      }
+    ],
+    "hostWindowsFrontToBack" : [
+      {
+        "bounds" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : 30,
+        "layer" : 3,
+        "pid" : 1284
+      },
+      {
+        "bounds" : [
+          52,
+          31,
+          920,
+          674
+        ],
+        "id" : 32,
+        "layer" : 0,
+        "pid" : 1284
+      }
+    ],
+    "mainFrame" : [
+      52,
+      31,
+      920,
+      674
+    ],
+    "mainWindowID" : 32,
+    "pointOnDisplay" : true,
+    "windowsAtPointFrontToBack" : [
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 6,
+        "layer" : 20,
+        "pid" : 370
+      },
+      {
+        "bounds" : [
+          778,
+          35,
+          240,
+          128
+        ],
+        "id" : 30,
+        "layer" : 3,
+        "pid" : 1284
+      },
+      {
+        "bounds" : [
+          52,
+          31,
+          920,
+          674
+        ],
+        "id" : 32,
+        "layer" : 0,
+        "pid" : 1284
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 9,
+        "layer" : -2147483603,
+        "pid" : 374
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 7,
+        "layer" : -2147483624,
+        "pid" : 370
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 2,
+        "layer" : -2147483626,
+        "pid" : 158
+      }
+    ]
+  },
+  "coveredClickPosted" : true,
+  "detail" : "Same app and management window: overlaid physical click did not create a task; the exposed physical click created exactly one new editor.",
+  "exposedAfter" : {
+    "buttonFrame" : [
+      931,
+      236,
+      11,
+      11
+    ],
+    "buttonID" : "tasks-add",
+    "center" : [
+      936.5,
+      241.5
+    ],
+    "displayBounds" : [
+      0,
+      0,
+      1024,
+      768
+    ],
+    "existingEditors" : [
+      "task-board-editor-1BC899A5-DF05-4CB2-9401-032F70DD57A7"
+    ],
+    "frontHostWindow" : {
+      "bounds" : [
+        52,
+        141,
+        920,
+        674
+      ],
+      "id" : 32,
+      "layer" : 0,
+      "pid" : 1284
+    },
+    "frontWindow" : {
+      "bounds" : [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "id" : 6,
+      "layer" : 20,
+      "pid" : 370
+    },
+    "hitPath" : [
+      {
+        "queryStatus" : 0
+      },
+      {
+        "description" : "添加待办",
+        "frame" : [
+          931,
+          236,
+          11,
+          11
+        ],
+        "id" : "tasks-add",
+        "pid" : 1284,
+        "role" : "AXButton"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          264,
+          233,
+          680,
+          558
+        ],
+        "id" : "tasks-library",
+        "pid" : 1284,
+        "role" : "AXGroup"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          52,
+          173,
+          920,
+          642
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXGroup"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          52,
+          141,
+          920,
+          674
+        ],
+        "id" : "nearpane-main-window",
+        "pid" : 1284,
+        "role" : "AXWindow"
+      },
+      {
+        "description" : "",
+        "frame" : [
+
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXApplication"
+      }
+    ],
+    "hostWindowsFrontToBack" : [
+      {
+        "bounds" : [
+          52,
+          141,
+          920,
+          674
+        ],
+        "id" : 32,
+        "layer" : 0,
+        "pid" : 1284
+      }
+    ],
+    "mainFrame" : [
+      52,
+      141,
+      920,
+      674
+    ],
+    "mainWindowID" : 32,
+    "pointOnDisplay" : true,
+    "windowsAtPointFrontToBack" : [
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 6,
+        "layer" : 20,
+        "pid" : 370
+      },
+      {
+        "bounds" : [
+          52,
+          141,
+          920,
+          674
+        ],
+        "id" : 32,
+        "layer" : 0,
+        "pid" : 1284
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 9,
+        "layer" : -2147483603,
+        "pid" : 374
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 7,
+        "layer" : -2147483624,
+        "pid" : 370
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 2,
+        "layer" : -2147483626,
+        "pid" : 158
+      }
+    ]
+  },
+  "exposedAXHitIncludesAdd" : true,
+  "exposedBefore" : {
+    "buttonFrame" : [
+      931,
+      236,
+      11,
+      11
+    ],
+    "buttonID" : "tasks-add",
+    "center" : [
+      936.5,
+      241.5
+    ],
+    "displayBounds" : [
+      0,
+      0,
+      1024,
+      768
+    ],
+    "existingEditors" : [
+
+    ],
+    "frontHostWindow" : {
+      "bounds" : [
+        52,
+        141,
+        920,
+        674
+      ],
+      "id" : 32,
+      "layer" : 0,
+      "pid" : 1284
+    },
+    "frontWindow" : {
+      "bounds" : [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "id" : 6,
+      "layer" : 20,
+      "pid" : 370
+    },
+    "hitPath" : [
+      {
+        "queryStatus" : 0
+      },
+      {
+        "description" : "添加待办",
+        "frame" : [
+          931,
+          236,
+          11,
+          11
+        ],
+        "id" : "tasks-add",
+        "pid" : 1284,
+        "role" : "AXButton"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          264,
+          233,
+          680,
+          558
+        ],
+        "id" : "tasks-library",
+        "pid" : 1284,
+        "role" : "AXGroup"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          52,
+          173,
+          920,
+          642
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXGroup"
+      },
+      {
+        "description" : "",
+        "frame" : [
+          52,
+          141,
+          920,
+          674
+        ],
+        "id" : "nearpane-main-window",
+        "pid" : 1284,
+        "role" : "AXWindow"
+      },
+      {
+        "description" : "",
+        "frame" : [
+
+        ],
+        "id" : "",
+        "pid" : 1284,
+        "role" : "AXApplication"
+      }
+    ],
+    "hostWindowsFrontToBack" : [
+      {
+        "bounds" : [
+          52,
+          141,
+          920,
+          674
+        ],
+        "id" : 32,
+        "layer" : 0,
+        "pid" : 1284
+      }
+    ],
+    "mainFrame" : [
+      52,
+      141,
+      920,
+      674
+    ],
+    "mainWindowID" : 32,
+    "pointOnDisplay" : true,
+    "windowsAtPointFrontToBack" : [
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 6,
+        "layer" : 20,
+        "pid" : 370
+      },
+      {
+        "bounds" : [
+          52,
+          141,
+          920,
+          674
+        ],
+        "id" : 32,
+        "layer" : 0,
+        "pid" : 1284
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 9,
+        "layer" : -2147483603,
+        "pid" : 374
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 7,
+        "layer" : -2147483624,
+        "pid" : 370
+      },
+      {
+        "bounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "id" : 2,
+        "layer" : -2147483626,
+        "pid" : 158
+      }
+    ]
+  },
+  "exposedClickPosted" : true,
+  "hostPID" : 1284,
+  "input" : "Global HID mouse down\/up at live AX control center in both trials; no AXPress on tasks-add.",
+  "leftNavigationControl" : {
+    "libraryClick" : true,
+    "libraryObserved" : true,
+    "settingsObserved" : true,
+    "taskAddObserved" : 1,
+    "taskNavClick" : true
+  },
+  "newTaskEditors" : [
+    "task-board-editor-1BC899A5-DF05-4CB2-9401-032F70DD57A7"
+  ],
+  "os" : "Version 26.7.2 (Build 25G332)",
+  "postEvent" : true,
+  "screen" : true,
+  "setup" : [
+    {
+      "AXButton" : 0,
+      "guideBefore" : {
+        "guideHeading" : false,
+        "laterPoint" : [
+
+        ],
+        "ocrOK" : true,
+        "screenshot" : "initial-guide-before.png"
+      },
+      "noGuideInOCRorAX" : true,
+      "stage" : "initial-guide"
+    },
+    {
+      "id" : "main-nav-modules",
+      "method" : "AXPress used only for setup navigation\/module selection",
+      "status" : 0
+    },
+    {
+      "id" : "module-enabled-com.holdsnow.nearpane.tasks",
+      "method" : "AXPress used only for setup navigation\/module selection",
+      "status" : 0
+    },
+    {
+      "AXButton" : 0,
+      "guideBefore" : {
+        "guideHeading" : false,
+        "laterPoint" : [
+
+        ],
+        "ocrOK" : true,
+        "screenshot" : "after-module-setup-guide-before.png"
+      },
+      "noGuideInOCRorAX" : true,
+      "stage" : "after-module-setup-guide"
+    },
+    {
+      "id" : "main-nav-library",
+      "method" : "AXPress used only for setup navigation\/module selection",
+      "status" : 0
+    },
+    {
+      "id" : "settings-nav-tasksArchive",
+      "method" : "AXPress used only for setup navigation\/module selection",
+      "status" : 0
+    },
+    {
+      "before" : {
+        "buttonFrame" : [
+          62,
+          207,
+          164,
+          38
+        ],
+        "buttonID" : "main-nav-settings",
+        "center" : [
+          144,
+          226
+        ],
+        "displayBounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "existingEditors" : [
+
+        ],
+        "frontHostWindow" : {
+          "bounds" : [
+            52,
+            31,
+            920,
+            674
+          ],
+          "id" : 32,
+          "layer" : 0,
+          "pid" : 1284
+        },
+        "frontWindow" : {
+          "bounds" : [
+            0,
+            0,
+            1024,
+            768
+          ],
+          "id" : 6,
+          "layer" : 20,
+          "pid" : 370
+        },
+        "hitPath" : [
+          {
+            "queryStatus" : 0
+          },
+          {
+            "description" : "设置",
+            "frame" : [
+              62,
+              207,
+              164,
+              38
+            ],
+            "id" : "main-nav-settings",
+            "pid" : 1284,
+            "role" : "AXButton"
+          },
+          {
+            "description" : "",
+            "frame" : [
+              52,
+              63,
+              920,
+              642
+            ],
+            "id" : "",
+            "pid" : 1284,
+            "role" : "AXGroup"
+          },
+          {
+            "description" : "",
+            "frame" : [
+              52,
+              31,
+              920,
+              674
+            ],
+            "id" : "nearpane-main-window",
+            "pid" : 1284,
+            "role" : "AXWindow"
+          },
+          {
+            "description" : "",
+            "frame" : [
+
+            ],
+            "id" : "",
+            "pid" : 1284,
+            "role" : "AXApplication"
+          }
+        ],
+        "hostWindowsFrontToBack" : [
+          {
+            "bounds" : [
+              52,
+              31,
+              920,
+              674
+            ],
+            "id" : 32,
+            "layer" : 0,
+            "pid" : 1284
+          }
+        ],
+        "mainFrame" : [
+          52,
+          31,
+          920,
+          674
+        ],
+        "mainWindowID" : 32,
+        "pointOnDisplay" : true,
+        "windowsAtPointFrontToBack" : [
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 6,
+            "layer" : 20,
+            "pid" : 370
+          },
+          {
+            "bounds" : [
+              52,
+              31,
+              920,
+              674
+            ],
+            "id" : 32,
+            "layer" : 0,
+            "pid" : 1284
+          },
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 9,
+            "layer" : -2147483603,
+            "pid" : 374
+          },
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 7,
+            "layer" : -2147483624,
+            "pid" : 370
+          },
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 2,
+            "layer" : -2147483626,
+            "pid" : 158
+          }
+        ]
+      },
+      "control" : "main-nav-settings",
+      "method" : "HID left-navigation click",
+      "posted" : true,
+      "stage" : "left-settings"
+    },
+    {
+      "before" : {
+        "buttonFrame" : [
+          62,
+          165,
+          164,
+          38
+        ],
+        "buttonID" : "main-nav-library",
+        "center" : [
+          144,
+          184
+        ],
+        "displayBounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "existingEditors" : [
+
+        ],
+        "frontHostWindow" : {
+          "bounds" : [
+            52,
+            31,
+            920,
+            674
+          ],
+          "id" : 32,
+          "layer" : 0,
+          "pid" : 1284
+        },
+        "frontWindow" : {
+          "bounds" : [
+            0,
+            0,
+            1024,
+            768
+          ],
+          "id" : 6,
+          "layer" : 20,
+          "pid" : 370
+        },
+        "hitPath" : [
+          {
+            "queryStatus" : 0
+          },
+          {
+            "description" : "仓库",
+            "frame" : [
+              62,
+              165,
+              164,
+              38
+            ],
+            "id" : "main-nav-library",
+            "pid" : 1284,
+            "role" : "AXButton"
+          },
+          {
+            "description" : "",
+            "frame" : [
+              52,
+              63,
+              920,
+              642
+            ],
+            "id" : "",
+            "pid" : 1284,
+            "role" : "AXGroup"
+          },
+          {
+            "description" : "",
+            "frame" : [
+              52,
+              31,
+              920,
+              674
+            ],
+            "id" : "nearpane-main-window",
+            "pid" : 1284,
+            "role" : "AXWindow"
+          },
+          {
+            "description" : "",
+            "frame" : [
+
+            ],
+            "id" : "",
+            "pid" : 1284,
+            "role" : "AXApplication"
+          }
+        ],
+        "hostWindowsFrontToBack" : [
+          {
+            "bounds" : [
+              52,
+              31,
+              920,
+              674
+            ],
+            "id" : 32,
+            "layer" : 0,
+            "pid" : 1284
+          }
+        ],
+        "mainFrame" : [
+          52,
+          31,
+          920,
+          674
+        ],
+        "mainWindowID" : 32,
+        "pointOnDisplay" : true,
+        "windowsAtPointFrontToBack" : [
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 6,
+            "layer" : 20,
+            "pid" : 370
+          },
+          {
+            "bounds" : [
+              52,
+              31,
+              920,
+              674
+            ],
+            "id" : 32,
+            "layer" : 0,
+            "pid" : 1284
+          },
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 9,
+            "layer" : -2147483603,
+            "pid" : 374
+          },
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 7,
+            "layer" : -2147483624,
+            "pid" : 370
+          },
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 2,
+            "layer" : -2147483626,
+            "pid" : 158
+          }
+        ]
+      },
+      "control" : "main-nav-library",
+      "method" : "HID left-navigation click",
+      "posted" : true,
+      "stage" : "left-library"
+    },
+    {
+      "before" : {
+        "buttonFrame" : [
+          62,
+          340,
+          164,
+          32
+        ],
+        "buttonID" : "settings-nav-tasksArchive",
+        "center" : [
+          144,
+          356
+        ],
+        "displayBounds" : [
+          0,
+          0,
+          1024,
+          768
+        ],
+        "existingEditors" : [
+
+        ],
+        "frontHostWindow" : {
+          "bounds" : [
+            52,
+            31,
+            920,
+            674
+          ],
+          "id" : 32,
+          "layer" : 0,
+          "pid" : 1284
+        },
+        "frontWindow" : {
+          "bounds" : [
+            0,
+            0,
+            1024,
+            768
+          ],
+          "id" : 6,
+          "layer" : 20,
+          "pid" : 370
+        },
+        "hitPath" : [
+          {
+            "queryStatus" : 0
+          },
+          {
+            "description" : "待办",
+            "frame" : [
+              62,
+              340,
+              164,
+              32
+            ],
+            "id" : "settings-nav-tasksArchive",
+            "pid" : 1284,
+            "role" : "AXButton"
+          },
+          {
+            "description" : "Nearpane 页面导航",
+            "frame" : [
+              52,
+              270,
+              184,
+              435
+            ],
+            "id" : "",
+            "pid" : 1284,
+            "role" : "AXScrollArea"
+          },
+          {
+            "description" : "",
+            "frame" : [
+              52,
+              63,
+              920,
+              642
+            ],
+            "id" : "",
+            "pid" : 1284,
+            "role" : "AXGroup"
+          },
+          {
+            "description" : "",
+            "frame" : [
+              52,
+              31,
+              920,
+              674
+            ],
+            "id" : "nearpane-main-window",
+            "pid" : 1284,
+            "role" : "AXWindow"
+          },
+          {
+            "description" : "",
+            "frame" : [
+
+            ],
+            "id" : "",
+            "pid" : 1284,
+            "role" : "AXApplication"
+          }
+        ],
+        "hostWindowsFrontToBack" : [
+          {
+            "bounds" : [
+              52,
+              31,
+              920,
+              674
+            ],
+            "id" : 32,
+            "layer" : 0,
+            "pid" : 1284
+          }
+        ],
+        "mainFrame" : [
+          52,
+          31,
+          920,
+          674
+        ],
+        "mainWindowID" : 32,
+        "pointOnDisplay" : true,
+        "windowsAtPointFrontToBack" : [
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 6,
+            "layer" : 20,
+            "pid" : 370
+          },
+          {
+            "bounds" : [
+              52,
+              31,
+              920,
+              674
+            ],
+            "id" : 32,
+            "layer" : 0,
+            "pid" : 1284
+          },
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 9,
+            "layer" : -2147483603,
+            "pid" : 374
+          },
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 7,
+            "layer" : -2147483624,
+            "pid" : 370
+          },
+          {
+            "bounds" : [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "id" : 2,
+            "layer" : -2147483626,
+            "pid" : 158
+          }
+        ]
+      },
+      "control" : "settings-nav-tasksArchive",
+      "method" : "HID left-navigation click",
+      "posted" : true,
+      "stage" : "left-tasks"
+    },
+    {
+      "AXButton" : 0,
+      "guideBefore" : {
+        "guideHeading" : false,
+        "laterPoint" : [
+
+        ],
+        "ocrOK" : true,
+        "screenshot" : "tasks-ready-guide-before.png"
+      },
+      "noGuideInOCRorAX" : true,
+      "stage" : "tasks-ready-guide"
+    }
+  ],
+  "status" : "CONFIRMED",
+  "version" : "0.0.8"
+}
