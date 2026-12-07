@@ -1,0 +1,48 @@
+name: Stable 127 disposable display patrol
+on:
+  push:
+    branches: [qa/stable127-displays-20261208]
+    paths:
+      - .github/workflows/patrol-127-displays.yml
+      - engineering/verification/stable127-display-patrol/**
+permissions:
+  contents: read
+jobs:
+  signed-release:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify and install the published binary on the disposable runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nearpane-display-receipts" "$RUNNER_TEMP/release"
+          sw_vers > "$RUNNER_TEMP/nearpane-display-receipts/os.txt"
+          cd "$RUNNER_TEMP/release"
+          curl --fail --location --retry 1 --max-time 120 --silent --show-error -o stable.zip https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/Nearpane-0.0.7-127-arm64.zip
+          echo '75368339062db9cb21c5e9317f32b3ec30507da41579e355034a97df13a9818f  stable.zip' | shasum -a 256 -c -
+          ditto -x -k stable.zip .
+          package="$(find . -name Nearpane.app -type d -prune | head -1)"
+          test -n "$package"
+          test ! -e /Applications/Nearpane.app
+          ditto "$package" /Applications/Nearpane.app
+      - name: Observe the real application across hosted virtual display changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=engineering/verification/stable127-display-patrol
+          lab=engineering/verification/stage-groups/visibility-feasibility/poc
+          clang -fobjc-arc -Wno-deprecated-declarations -framework AppKit -framework ApplicationServices -I "$lab" "$p/DisplayPatrol.m" -o "$RUNNER_TEMP/np-display"
+          clang -fobjc-arc -framework AppKit -framework Carbon -framework ApplicationServices "$p/AX.m" -o "$RUNNER_TEMP/np-ax"
+          clang -fobjc-arc -framework AppKit -framework Carbon -framework ApplicationServices "$p/Input.m" -o "$RUNNER_TEMP/np-key"
+          python3 "$p/patrol.py"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: signed127-display-evidence
+          path: ${{ runner.temp }}/nearpane-display-receipts
+          if-no-files-found: error
+          retention-days: 14
