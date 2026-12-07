@@ -1,0 +1,320 @@
+{
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "version": "Stable 0.0.7 (127)",
+  "os": "macOS 27.0 (26A428)",
+  "timezone": "Asia/Shanghai",
+  "fullScreenReturn": {
+    "signedHostPID": 3953,
+    "originalPanel": 9295,
+    "originalSpace": 4,
+    "exitNotification": "2026-12-08T06:52:30.208+08:00",
+    "notifications": {
+      "enter": 1,
+      "exit": 1
+    },
+    "frameObservations": [
+      {
+        "seconds": 0.112,
+        "previousPollSeconds": -0.138,
+        "onScreen": false,
+        "bounds": [
+          1224,
+          37,
+          240,
+          772
+        ],
+        "memberSpaces": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "seconds": 0.336,
+        "previousPollSeconds": 0.112,
+        "onScreen": false,
+        "bounds": [
+          1224,
+          37,
+          240,
+          772
+        ],
+        "memberSpaces": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "seconds": 45.626,
+        "previousPollSeconds": 44.672,
+        "onScreen": false,
+        "bounds": [
+          1224,
+          37,
+          240,
+          772
+        ],
+        "memberSpaces": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "seconds": 90.711,
+        "previousPollSeconds": 89.754,
+        "onScreen": false,
+        "bounds": [
+          1224,
+          37,
+          240,
+          772
+        ],
+        "memberSpaces": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "seconds": 130.978,
+        "previousPollSeconds": 130.025,
+        "onScreen": false,
+        "bounds": [
+          -178,
+          37,
+          240,
+          772
+        ],
+        "memberSpaces": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "seconds": 140.636,
+        "previousPollSeconds": 140.408,
+        "onScreen": false,
+        "bounds": [
+          1224,
+          37,
+          240,
+          772
+        ],
+        "memberSpaces": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "seconds": 141.091,
+        "previousPollSeconds": 140.861,
+        "onScreen": false,
+        "bounds": [
+          1224,
+          37,
+          240,
+          772
+        ],
+        "memberSpaces": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "seconds": 186.427,
+        "previousPollSeconds": 185.462,
+        "onScreen": false,
+        "bounds": [
+          1224,
+          37,
+          240,
+          772
+        ],
+        "memberSpaces": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "seconds": 231.493,
+        "previousPollSeconds": 230.529,
+        "onScreen": false,
+        "bounds": [
+          1224,
+          37,
+          240,
+          772
+        ],
+        "memberSpaces": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "seconds": 245.886,
+        "previousPollSeconds": 244.928,
+        "onScreen": true,
+        "bounds": [
+          1095,
+          37,
+          240,
+          772
+        ],
+        "memberSpaces": [
+          4,
+          5,
+          6
+        ]
+      }
+    ],
+    "returnedOnScreenBoundsSeconds": [
+      244.928,
+      245.886
+    ],
+    "restorationSource": "original space-watch change with previous poll epoch",
+    "businessCompletedAtSeconds": 40.728,
+    "originalSpaceContinuouslyActive": false,
+    "interveningNativeFullscreen": [
+      {
+        "seconds": 131.211,
+        "space": 1229
+      },
+      {
+        "seconds": 131.436,
+        "space": 1229
+      },
+      {
+        "seconds": 133.942,
+        "space": 1229
+      },
+      {
+        "seconds": 139.952,
+        "space": 1229
+      },
+      {
+        "seconds": 140.179,
+        "space": 1229
+      },
+      {
+        "seconds": 140.408,
+        "space": 1229
+      }
+    ],
+    "interveningActionsPossible": true,
+    "observedNearbyActions": [
+      {
+        "step": "main-nav-settings",
+        "beginSeconds": 244.105,
+        "endSeconds": 244.209
+      },
+      {
+        "step": "settings-nav-app",
+        "beginSeconds": 244.263,
+        "endSeconds": 244.359
+      },
+      {
+        "step": "AXCloseButton",
+        "beginSeconds": 244.412,
+        "endSeconds": 244.509
+      },
+      {
+        "step": "openMainWindow",
+        "beginSeconds": 244.563,
+        "endSeconds": 245.081
+      },
+      {
+        "step": "main-nav-library",
+        "beginSeconds": 245.397,
+        "endSeconds": 245.554
+      },
+      {
+        "step": "settings-nav-memoArchive",
+        "beginSeconds": 245.61,
+        "endSeconds": 246.091
+      }
+    ]
+  },
+  "independentControl": {
+    "signedHostPID": 3953,
+    "originalPanel": 9295,
+    "originalSpace": 4,
+    "displayId": 1,
+    "displayLogicalFrame": [
+      0,
+      0,
+      1470,
+      956
+    ],
+    "fixtureReturn": "2026-12-08T06:48:43.435+08:00",
+    "originalVisible": true,
+    "onScreenAtFirstRead": false,
+    "originalVisibleBoundsSeconds": [
+      0.851,
+      1.083
+    ],
+    "manager": 9296,
+    "managerActivationSeconds": 15.345,
+    "managerForegroundAndFocusConfirmed": true,
+    "unexpectedForeground": false,
+    "deltaForFourteenSystemInputCounters": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "observationSeconds": 94.221
+  },
+  "statusMenuAttemptDuringLongReturn": {
+    "preconditions": [
+      {
+        "time": "2026-12-08T06:54:30.499+08:00",
+        "secondsSinceLongReturn": 120.292,
+        "onScreen": false
+      },
+      {
+        "time": "2026-12-08T06:54:31.376+08:00",
+        "secondsSinceLongReturn": 121.169,
+        "onScreen": false
+      },
+      {
+        "time": "2026-12-08T06:54:32.263+08:00",
+        "secondsSinceLongReturn": 122.055,
+        "onScreen": false
+      },
+      {
+        "time": "2026-12-08T06:54:33.144+08:00",
+        "secondsSinceLongReturn": 122.937,
+        "onScreen": false
+      }
+    ],
+    "ownedIconIdentified": false,
+    "firstCommandSent": false,
+    "secondCommandAttempted": false,
+    "signedCommandCount": 0,
+    "reason": "native menu or enabled action unavailable",
+    "configurationChanged": false
+  },
+  "locallyVerifiedInputSHA256": {
+    "nativeFullscreen": "a2fbfd992397e710733555249f1d0887068711b043a81a24543b59de5cffbcc6",
+    "delayedObservation": "5706679bebee4137029a12d54e46f457cd8ffabb2c8dee4701a83c89654aed0a",
+    "workflow": "367bd02c3fbe06b75bfbcd9df73c168ac8054b182318012becbec530c6bd4798",
+    "independentControl": "86deab5273889e5ccd69432a1b24453a191fead93d40bfccf1de11dade062c8a"
+  }
+}
