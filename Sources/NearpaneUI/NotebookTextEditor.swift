@@ -123,9 +123,10 @@ struct NotebookTextEditor: NSViewRepresentable {
     /// editor leaves the view tree, without touching the management editor.
     @MainActor static func finishSidebarEditing() {
         guard let window = NSApp?.keyWindow,
-              let editor = window.firstResponder as? NSTextView,
-              let id = editor.accessibilityIdentifier(),
-              id == "quick-notes-editor" || id.hasPrefix("task-board") else { return }
+              let editor = window.firstResponder as? NSTextView else { return }
+        let identifier: String? = editor.accessibilityIdentifier()
+        guard let identifier,
+              identifier == "quick-notes-editor" || identifier.hasPrefix("task-board") else { return }
         finishMarkedText()
         window.makeFirstResponder(nil)
     }

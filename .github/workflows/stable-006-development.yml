@@ -28,16 +28,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Qualify the dual-surface change on both native macOS 26 architectures.
-        # Independent runner pools also avoid making one allocation queue the
-        # only source of compiler and native interaction results.
-        runner: ${{ fromJSON(github.ref == 'refs/heads/feature/stable-008-dual-surface' && '["macos-26", "macos-26-intel"]' || '["macos-26"]') }}
+        # Exercise ARM with full Xcode on macOS 27 and Intel on the supported
+        # minimum macOS 26. Keep their actual OS/toolchain evidence distinct.
+        runner: ${{ fromJSON(github.ref == 'refs/heads/feature/stable-008-dual-surface' && '["xcode-27", "macos-26-intel"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Record the actual native toolchain and source
+        env:
+          NEARPANE_CI_RUNNER: ${{ matrix.runner }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess
+          def output(*command):
+              return subprocess.check_output(command, text=True).strip()
+          evidence = {
+              'source_revision': output('git', 'rev-parse', 'HEAD'),
+              'runner_label': os.environ['NEARPANE_CI_RUNNER'],
+              'runner_arch': os.environ['RUNNER_ARCH'],
+              'machine_arch': output('uname', '-m'),
+              'macos': output('sw_vers'),
+              'developer_directory': output('xcode-select', '-p'),
+              'xcode': output('xcodebuild', '-version'),
+              'swift': output('xcrun', 'swift', '--version'),
+              'macos_sdk': output('xcrun', '--sdk', 'macosx', '--show-sdk-version'),
+          }
+          target = pathlib.Path('build/stable-development/toolchain.json')
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
+          print(target.read_text())
+          PY
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         id: native-cache
         with:

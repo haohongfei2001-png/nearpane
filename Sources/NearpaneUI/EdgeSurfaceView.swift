@@ -55,6 +55,17 @@ public struct EdgeSurfaceView: View {
         }
     }
 
+    #if canImport(NearpaneTray)
+    private func acceptFileDrop(_ providers: [NSItemProvider]) -> Bool {
+        let filesEnabled = eligiblePreferences.contains { $0.id == BuiltinCatalog.files }
+        guard filesEnabled, let files = modules?.fileTray else { return false }
+        guard files.importDroppedFiles(providers) else { return false }
+        presentDomain(BuiltinCatalog.files)
+        domainSelection.collapseOverflow()
+        return true
+    }
+    #endif
+
     private var settings: DisplaySettings {
         let id = display?.id ?? host.configuration.preferredDisplayID ?? ""
         var settings = host.panelPresentationSettings(on: id)
@@ -183,13 +194,7 @@ public struct EdgeSurfaceView: View {
                         presentDomain(BuiltinCatalog.screenshots, automatic: true)
                     }
                 }
-                .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted) { providers in
-                    guard preferences.contains(where: { $0.id == BuiltinCatalog.files }),
-                          modules?.fileTray.importDroppedFiles(providers) == true else { return false }
-                    presentDomain(BuiltinCatalog.files)
-                    domainSelection.collapseOverflow()
-                    return true
-                }
+                .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
                 #endif
             }
         }
