@@ -698,6 +698,13 @@
 
 **持续运行检查点。** 未改包候选已开始同一进程的长时场景。首 65.13 秒试运行共派发 129 次操作，留存 65 次正向回读；按键／调用派发约 9.58 秒，AX 查询约 5.93 秒。日志中仍有部分入口不可用，不能将 65 次回读解读为所有路径可用，亦不能外推 24 小时完成。当前分批运行使用界面输入、状态回读和 CPU／RSS 采样，每小时保存新的证据。[试运行原始产物](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805/artifacts/16114294803) · [正在执行的桌面、文件、音乐、截图和前景命中对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942727848)
 
+### 巡检检查点 3 · 0.0.8 原包鼠标、文件和备份对照
+
+- 以下三份证据已随测试分支的固定提交保存。原始画面均为隔离桌面和测试资料，候选为 `a1b712f`，0.0.8（128）。[实际鼠标遮挡与暴露对照](https://github.com/haohongfei2001-png/nearpane/tree/17ab61097b41a069aed596b1fa8336c6263b8611/evidence/packaged-a1b712f/operation-obstruction) · [文件单击、重复拖入和接收端回执](https://github.com/haohongfei2001-png/nearpane/tree/17ab61097b41a069aed596b1fa8336c6263b8611/evidence/packaged-a1b712f/file-attachment) · [主档损坏、仓库界面与侧栏恢复](https://github.com/haohongfei2001-png/nearpane/tree/17ab61097b41a069aed596b1fa8336c6263b8611/evidence/packaged-a1b712f/archive-recovery)。
+- 独立 XCTest 通过真实点击打开模块、文件／待办、设置各页和仓库，再次发现待办新增按钮虽可枚举，实际落点却不具备可点击条件。该轮止于加号；另一次成对物理点击才验证新增数 0 对 1。系统 Music 的真实播放、暂停与换曲，有同一源码的完整开发包阳性对照，详见 NP-MUSIC-UNAVAILABLE-SURFACE-001。[XCTest 附件](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942727848/artifacts/16115432332)。
+- 定向原生复核包括文件仓库连续拖放、筛选时创建与改写待办、简体拼音的实际组字、桌面 A/B 切换、截图模块安装与本地窗口截取，以及真实 Music 的长歌词。[新一轮运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243)。前一轮已实际进入 Mission Control，并用系统空间条证实桌面数由 1 变 2；当时缺少窗口确实跨入第二桌面的对照，不据此认定“换桌面时侧栏消失”或排除它。
+- 当前 Stable 清单不提供语音和 Beta R4；语音的工程用例不计入 Stable 覆盖。多物理屏、睡眠唤醒、锁屏解锁、生产网站登录上传以及 0.0.9 是否仍受影响均无本轮直接证据。持续运行的有效时长以每份原始回执的起止时间核算，并行时段不叠加。[主巡检运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805)。
+
 ## 5. 关闭与继承规则
 
 问题完成代码修改后先进入「待验证」；只有与问题范围相称的实际验证通过后才进入「已验证」。未验证、仅文档更新或仅有单元测试结果的项目不得标记为已解决。所有未完成项目在后续版本和开发分支中持续继承，除非产品所有者明确取消或改变目标。
