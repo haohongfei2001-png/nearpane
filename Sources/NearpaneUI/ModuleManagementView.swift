@@ -73,7 +73,7 @@ struct ModuleManagementView: View {
                 }
             }.padding(.horizontal, 28).padding(.bottom, 28)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .accessibilityIdentifier("module-management")
     }
 

@@ -24,7 +24,7 @@ struct TaskBoardCard: View {
                                 }
                             }
                         }
-                        .overlayScrollbars()
+                        .scrollIndicators(.never)
                         .onChange(of: addedTaskID) { _, id in
                             guard let id else { return }
                             reader.scrollTo(id, anchor: .bottom)

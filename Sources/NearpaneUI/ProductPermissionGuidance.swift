@@ -49,7 +49,7 @@ public struct ProductPermissionGuidance: View {
                 .frame(maxHeight: .infinity)
                 .accessibilityIdentifier("product-permission-guidance-list")
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: min(maximumHeight, 120 + CGFloat(permissions.guidanceRequirements.count) * 66), alignment: .top)

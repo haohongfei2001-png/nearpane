@@ -1064,6 +1064,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             // race in this MainActor turn before releasing the profile; normally
             // this barrier has no remaining disk work.
             guard modules?.prepareNotebookShutdown() != false else {
+                #if canImport(SaytileKit)
+                await feedback?.resumeAfterDeferredUpdate()
+                #endif
                 settingsNavigation.showNotebookLibrary()
                 showSettings()
                 terminationTask = nil

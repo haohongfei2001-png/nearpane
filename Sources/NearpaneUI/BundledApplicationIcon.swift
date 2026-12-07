@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 
+private typealias IconState<Value> = State<Value>
+
 /// Product chrome uses the approved packaged pixels, without a system icon lookup.
 @MainActor
 final class BundledApplicationIcon {
@@ -33,7 +35,7 @@ final class BundledApplicationIcon {
 
 @MainActor
 struct BundledApplicationIconView: View {
-    @State private var image: NSImage?
+    @IconState private var image: NSImage?
 
     var body: some View {
         Group {

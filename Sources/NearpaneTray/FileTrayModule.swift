@@ -409,7 +409,7 @@ public struct FileTraySurface: View {
                         }
                     }.padding(padding)
                 }
-                .scrollIndicators(.hidden)
+                .scrollIndicators(.never)
                 if module.imports > 0 {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small)
@@ -500,7 +500,7 @@ public struct FileTraySurface: View {
                         ForEach(files) { file in row(file, order: order) }
                     }
                     .padding(2)
-                }.scrollIndicators(.hidden)
+                }.scrollIndicators(.never)
             }
             if module.imports > 0 {
                 HStack { ProgressView().controlSize(.small); Text("正在收录文件…").font(.caption) }

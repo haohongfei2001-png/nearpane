@@ -1,13 +1,15 @@
 import SwiftUI
 import NearpaneCore
 
+private typealias GlassState<Value> = State<Value>
+
 /// One optical control for the whole sidebar. Layer balance and geometry are design tokens.
 struct PanelGlassEditor: View {
     let saved: PanelGlassSettings
     let apply: (PanelGlassSettings) -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduced
-    @State private var draftTransparency: Double?
+    @GlassState private var draftTransparency: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

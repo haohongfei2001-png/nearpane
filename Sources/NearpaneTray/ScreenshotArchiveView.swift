@@ -73,6 +73,8 @@ private typealias ViewState<T> = State<T>
     @ViewState private var confirmingRecovery = false
     @ViewState private var deleting = false
     @ViewState private var invalidRecord = false
+    @ViewState private var openingOriginal = false
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         @Bindable var navigation = navigation
@@ -115,15 +117,24 @@ private typealias ViewState<T> = State<T>
                         ContentUnavailableView(navigation.query.isEmpty ? "还没有截图" : "没有匹配的截图", systemImage: "photo.stack")
                     } else {
                         GeometryReader { geometry in
-                            if let entry = selectedEntry {
-                                if geometry.size.width >= 600 {
-                                    HStack(spacing: 16) {
-                                        library
-                                        Divider()
-                                        detail(entry).frame(width: min(300, geometry.size.width * 0.40))
+                            let layout = ScreenshotArchiveLayout(width: geometry.size.width, showingDetail: selectedEntry != nil)
+                            library
+                                .frame(width: layout.libraryWidth, height: geometry.size.height)
+                                .opacity(layout.showsLibrary ? 1 : 0)
+                                .disabled(!layout.showsLibrary)
+                                .allowsHitTesting(layout.showsLibrary)
+                                .accessibilityHidden(!layout.showsLibrary)
+                                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
+                                .overlay(alignment: .trailing) {
+                                    if let entry = selectedEntry {
+                                        HStack(spacing: ScreenshotArchiveLayout.paneSpacing) {
+                                            if layout.showsDivider {
+                                                Divider().frame(width: ScreenshotArchiveLayout.dividerWidth)
+                                            }
+                                            detail(entry).frame(width: layout.detailWidth, height: geometry.size.height)
+                                        }
                                     }
-                                } else { detail(entry) }
-                            } else { library }
+                                }
                         }
                     }
                 } else {
@@ -269,7 +280,7 @@ private typealias ViewState<T> = State<T>
                 }
             }.padding(4)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .scrollPosition(id: $navigation.scrollID, anchor: .top)
     }
 
@@ -291,8 +302,22 @@ private typealias ViewState<T> = State<T>
     private func detail(_ entry: ScreenshotArchiveEntry) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button { navigation.selectedID = nil } label: { Label("返回截图仓库", systemImage: "chevron.left") }
+                Button { navigation.selectedID = nil } label: { Label("返回", systemImage: "chevron.left") }
+                    .accessibilityLabel("返回截图仓库")
+                    .accessibilityIdentifier("screenshot-library-back")
                 Spacer()
+                Button {
+                    openingOriginal = true
+                    Task {
+                        defer { openingOriginal = false }
+                        let original = await module.archiveOriginalURL(entry.record.image, session: session)
+                        let opened = original.map { NSWorkspace.shared.open($0) } ?? false
+                        if !opened && navigation.selectedID == entry.id { copyNotice = "原图暂时无法打开" }
+                    }
+                } label: { Label("查看原图", systemImage: "arrow.up.right.square") }
+                .disabled(openingOriginal)
+                .help("在系统应用中查看完整分辨率原图")
+                .accessibilityIdentifier("screenshot-library-open-original")
                 Button {
                     Task {
                         copyNotice = await module.copyArchiveImage(entry.record.image, session: session) ? "已复制原图" : "原图暂时不可用"
@@ -300,8 +325,12 @@ private typealias ViewState<T> = State<T>
                 } label: { Label("复制", systemImage: "doc.on.doc") }
                 .accessibilityIdentifier("screenshot-library-copy")
             }
-            ArchiveImage(module: module, session: session, entry: entry, pixels: 1536)
-                .frame(maxHeight: .infinity)
+            GeometryReader { preview in
+                ArchiveImage(module: module, session: session, entry: entry,
+                    pixels: ScreenshotArchivePreview.pixels(for: entry.record.image, in: preview.size, displayScale: displayScale))
+                    .frame(width: preview.size.width, height: preview.size.height)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityIdentifier("screenshot-library-preview")
             Text("截图 \(entry.record.sequence)").font(.title3.weight(.semibold))
             Text(entry.date.formatted(date: .long, time: .standard)).monospacedDigit()
             Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight) px · \(ByteCountFormatter.string(fromByteCount: entry.record.image.byteCount, countStyle: .file))")
@@ -370,6 +399,13 @@ private typealias ViewState<T> = State<T>
     @Environment(\.colorScheme) private var colorScheme
     @ViewState private var image: CGImage?
     @ViewState private var loaded = false
+    @ViewState private var renderedAsset: ImportedAsset?
+    @ViewState private var renderedPixels = 0
+
+    private struct PreviewKey: Equatable {
+        let asset: ImportedAsset
+        let pixels: Int
+    }
 
     var body: some View {
         ZStack {
@@ -380,19 +416,29 @@ private typealias ViewState<T> = State<T>
                     shape.strokeBorder(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(contrast == .increased ? 0.55 : 0.15)),
                                        lineWidth: selected || contrast == .increased ? 2 : 1)
                 }
-            if let image {
+            if let image, renderedAsset == entry.record.image {
                 Image(decorative: image, scale: 1).resizable().scaledToFit().padding(10)
-            } else if loaded {
+            } else if loaded && renderedAsset == entry.record.image {
                 Label("图像不可用", systemImage: "photo").foregroundStyle(.secondary).font(.caption)
             }
         }
         .onDrag { module.archiveDragProvider(entry.record.image, session: session) }
-        .task(id: entry.record.image) {
-            loaded = false
-            image = nil
+        .task(id: PreviewKey(asset: entry.record.image, pixels: pixels)) {
+            guard pixels > 0 else { return }
+            if renderedAsset == entry.record.image, image != nil {
+                // Keep the existing image visible through resizing; decode a
+                // sharper replacement only once the size settles.
+                if pixels <= renderedPixels { return }
+                do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+            } else {
+                loaded = false
+                image = nil
+            }
             let rendered = await module.archiveImage(entry.record.image, pixels: pixels, session: session)
             guard !Task.isCancelled else { return }
             image = rendered
+            renderedAsset = entry.record.image
+            renderedPixels = pixels
             loaded = true
         }
     }

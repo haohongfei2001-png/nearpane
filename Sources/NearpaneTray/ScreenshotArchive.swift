@@ -89,6 +89,39 @@ struct ScreenshotArchivePage {
     }
 }
 
+/// Keep the history usable while giving the selected screenshot the remaining
+/// width. A compact detail covers the retained list instead of rebuilding it.
+struct ScreenshotArchiveLayout {
+    static let paneSpacing: CGFloat = 12
+    static let dividerWidth: CGFloat = 1
+    static var splitSpacing: CGFloat { paneSpacing * 2 + dividerWidth }
+    let libraryWidth: CGFloat
+    let detailWidth: CGFloat
+    let showsLibrary: Bool
+    let showsDivider: Bool
+
+    init(width: CGFloat, showingDetail: Bool) {
+        let width = max(0, width)
+        showsDivider = showingDetail && width >= 600
+        showsLibrary = !showingDetail || showsDivider
+        libraryWidth = showsDivider ? min(360, floor(width * 0.32)) : width
+        detailWidth = showingDetail ? (showsDivider ? width - libraryWidth - Self.splitSpacing : width) : 0
+    }
+}
+
+enum ScreenshotArchivePreview {
+    /// Decode for the image's fitted size on this display, preserving its
+    /// aspect ratio. Buckets avoid a new bitmap for every point of live resize.
+    static func pixels(for image: ImportedAsset, in bounds: CGSize, displayScale: CGFloat) -> Int {
+        guard image.pixelWidth > 0, image.pixelHeight > 0, bounds.width > 20, bounds.height > 20 else { return 0 }
+        let scale = min((bounds.width - 20) / CGFloat(image.pixelWidth),
+                        (bounds.height - 20) / CGFloat(image.pixelHeight)) * max(1, displayScale)
+        let original = max(image.pixelWidth, image.pixelHeight)
+        let fitted = min(CGFloat(original), ceil(CGFloat(original) * scale))
+        return min(original, max(1, Int(ceil(fitted / 512)) * 512))
+    }
+}
+
 /// The archive includes old media that may have gone missing or been replaced since import.
 /// Read from one no-follow descriptor and decode only the bytes matching Riftlet's manifest.
 actor ScreenshotArchiveMedia {
@@ -154,7 +187,7 @@ actor ScreenshotArchiveMedia {
 
     func preview(_ image: ImportedAsset, root: URL, pixels: Int) async -> CGImage? {
         guard pixels > 0, !Task.isCancelled, let stamp = Self.fingerprint(image, root: root) else { return nil }
-        let size = min(pixels, 1536)
+        let size = min(pixels, max(image.pixelWidth, image.pixelHeight))
         let key = root.path + "/" + image.fileName + ":" + image.sha256 + ":" + stamp + ":" + String(size)
         if let cached = previews.object(forKey: key as NSString) { return cached.image }
         if let pending = pendingPreviews[key] { return await pending.value }

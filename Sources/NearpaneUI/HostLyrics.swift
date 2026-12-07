@@ -177,7 +177,6 @@ struct HostLyricsCard: View {
             ScrollView(.vertical) {
                 lyrics.module.view
                     .frame(height: max(geometry.size.height, CGFloat(lyrics.height)))
-                    .overlayScrollbars()
                     .background {
                         HostLyricsScrollSemantics()
                             .allowsHitTesting(false)
@@ -185,7 +184,7 @@ struct HostLyricsCard: View {
                     }
             }
             .scrollDisabled(geometry.size.height >= CGFloat(lyrics.height))
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
         }
             .onAppear { lyrics.setMounted(presented, surface: surfaceID) }
             .onChange(of: presented) { _, visible in lyrics.setMounted(visible, surface: surfaceID) }

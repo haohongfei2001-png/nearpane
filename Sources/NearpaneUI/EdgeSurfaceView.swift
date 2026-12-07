@@ -124,7 +124,7 @@ public struct EdgeSurfaceView: View {
                     activeID: activeID, proxy: proxy, captureScrollAnchor: captureScrollAnchor)
             }
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .productAccent(host.configuration.accent)
         .nativeVerificationAccessibility()
     }
@@ -148,11 +148,10 @@ public struct EdgeSurfaceView: View {
                             value: Double(horizontal ? rect.minX : rect.minY))
                     }
                 }
-                .overlayScrollbars()
         }
         .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
         .scrollDisabled(captureActive)
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .coordinateSpace(name: "nearpane-module-scroll")
         .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] in offset.wrappedValue = $0 }
         .accessibilityIdentifier("sidebar-module-scroll")
@@ -438,7 +437,7 @@ public struct EdgeSurfaceView: View {
                     }
                 }
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             Spacer(minLength: 0)
         }
         .padding(settings.points(.modulePadding,in:width))

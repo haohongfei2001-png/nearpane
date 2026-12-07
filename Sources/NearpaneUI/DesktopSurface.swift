@@ -276,9 +276,8 @@ struct DesktopSurface: View {
                                     now: now, uptime: uptime)
                                 #endif
                             }
-                            .overlayScrollbars()
                         }
-                        .scrollIndicators(.hidden)
+                        .scrollIndicators(.never)
                         .frame(width: area.size.width, height: area.size.height, alignment: .topLeading)
                         .task(id: BadgeRefresh(session: snapshot.sessionID, members: badgeRows(windows, in: snapshot, on: screen).compactMap(DesktopWindowKey.init), visible: currentCardsPresented)) {
                             if currentCardsPresented {

@@ -75,6 +75,6 @@ struct WorkspacePolicySettings: View {
                 }
             }.padding()
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
     }
 }

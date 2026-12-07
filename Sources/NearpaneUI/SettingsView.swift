@@ -73,7 +73,7 @@ public struct SettingsView: View {
                 .background(Color(nsColor: .windowBackgroundColor))
             }
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .onAppear(perform: recoverUnavailableDestination)
         .onChange(of: navigation.page) { _, _ in recoverUnavailableDestination() }
         .onChange(of: availablePages) { _, _ in recoverUnavailableDestination() }
@@ -142,7 +142,7 @@ public struct SettingsView: View {
                         }
                     }
                 }.padding(.horizontal, 10)
-            }.scrollIndicators(.hidden).accessibilityLabel("Nearpane 页面导航")
+            }.scrollIndicators(.never).accessibilityLabel("Nearpane 页面导航")
         }
     }
 
@@ -421,7 +421,7 @@ public struct SettingsView: View {
                     Button("外观与布局", action: navigation.showAppearance).font(.callout)
                 }.padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
         }
     }
 
@@ -448,7 +448,7 @@ public struct SettingsView: View {
                 }
             }.padding(.horizontal, 28).padding(.bottom, 24)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
     }
 
     private var desktopOptions: some View {
@@ -531,6 +531,6 @@ public struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(16)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
     }
 }
