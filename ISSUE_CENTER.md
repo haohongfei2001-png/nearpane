@@ -2,7 +2,7 @@
 
 **用途：** 产品所有者与 Nearpane 开发过程使用的唯一内部问题台账。  
 **性质：** 开发文档，不是 Nearpane 面向用户的产品功能，不进入应用界面，不替代用户反馈中心。  
-**最近更新：** 2026-12-07（Stable 0.0.7 持续开发，吸收最新方向与共存避让裁决）  
+**最近更新：** 2026-12-07（Stable 0.0.7 已发行；补充正式版实际使用复审）  
 **开发真源：** 本文件随 `haohongfei2001-png/nearpane` 仓库维护。
 
 ## 1. 定位与维护原则
@@ -329,6 +329,52 @@
   3. 空托盘、单张截图、多张截图、历史溢出、相机菜单展开、活动截图取消、使用/到期临时调序均正确。
   4. 历史浏览方向连续，滚动锚点不跳变，相机始终是完整序列最后一项，图像比例和命中区域正确。
 - **设计依据：** 视觉权威第 3.3、6.3 节；产品宪章第 4 条。
+
+## 4.1 Stable 0.0.7 正式版实际使用复审（2026-12-07）
+
+以正式发行源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f` 为依据，核对了实际安装身份。以下区分确定的实现行为与尚需测量的实际体验；不把静态源码分析写作真实 UI 操作验收。与正在推进的 0.0.8 设计任务协同，不重新构建或改变已发行 127。
+
+### NP-WAREHOUSE-SCREENSHOT-001 — 截图仓库资料管理与大规模浏览
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认问题：** 正式版 [ScreenshotArchiveView.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/ScreenshotArchiveView.swift#L7-L171) 只保存单个 selectedID；删除位于单图详情页。固定 24 张 offset 分页，翻页清除选中，刷新时如果目标移出当前页则清除选中。更早日期合并成单组，长期积累的资料缺少有效定位与成批管理。
+- **目标：** 支持自然的连续浏览、日期组织、仓库内必要检索、原生多选和批量删除；新截图进入、删除、页面切换均保持合理阅读锚点及仍存在的选中身份。批量删除复用真实资料删除机制，不能误删外部来源文件或已附加的内容。
+- **验收：** 以至少 200 张跨日期合成截图，验证连续新增时的稳定定位、多选/范围选择、批量删除与剩余原图/记录一致性，不只测单张图。
+
+### NP-WAREHOUSE-SCREENSHOT-002 — 无效截图条目无法清理及预览重复读取
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认问题：** [TrayModule.swift L1121–1154](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayModule.swift#L1121-L1154) 要求原图完整读取并校验成功才删除条目；原图已缺失或损坏时提前失败，没有正常清除无效记录的独立路径。[ScreenshotArchive.swift L93–129](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/ScreenshotArchive.swift#L93-L129) 的仓库预览每次请求都完整读取、哈希原图，再生成缩略图，经同一个 actor 串行处理；缺少可复用的仓库缩略图路径。实际耗时需单独测量。
+- **目标：** 区分删除有效原图与移除无效资料记录；保留必要的身份核对和恢复能力。复用有界缩略图缓存，浏览不阻塞完整原图验证、复制及拖出。
+- **验收：** 缺失原图、被修改原图、正常原图、并发新增/删除和批量浏览；保证不误删除非产品所有的文件。记录冷/热预览与多图连续滚动真实耗时。
+
+### NP-SIDEBAR-ENTRY-001 — 模块入口随业务状态消失
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认问题：** [SidebarToolRail.swift L93–108](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/SidebarToolRail.swift#L93-L108) 在音乐板没有可显示高度时过滤音乐入口；[EdgeWindowController.swift L284–292、L436–458](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/EdgeWindowController.swift#L436-L458) 在没有可见入口时返回 nil，最小化表面可能被撤下而非保留入口。当前精简按钮作用为展开共享表面并定位模块，不是独立可配置的功能切换层。
+- **目标：** 与统一功能按钮/快速启用专项协调，使模块业务状态与可达性解耦；不以空板长期占空间为代价。最小化及全屏回退入口稳定可达。
+- **验收：** 单模块、无播放会话、模块停用/重启、所有板收起、连续点击和四边全屏；明确区分空音乐板不占位与音乐入口消失。
+
+### NP-NOTE-SEARCH-001 — 连续记事本检索无法遍历精确匹配
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认问题：** [QuickNoteRecords.swift L565–585](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/QuickNoteRecords.swift#L565-L585) 搜索完整正文后只保留命中 block ID；[NotebookLibraryView.swift L128–182](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookLibraryView.swift#L128-L182) 只重新定位块内首次匹配，两处匹配参数也不一致（trim、widthInsensitive、locale 等），跨块命中和全半角匹配可能无法准确定位；无命中日期回落到正文末尾。搜索在 UI 计算路径遍历整篇正文，命中时逐个扫描全部 sections，存在大文档成本。
+- **目标：** 以连续文档 UTF-16 精确匹配范围作为检索真源；逐个定位命中，统一匹配和跳转语义，无匹配日期明确处理。长文档搜索采用可取消的异步计算、合理去抖与有界渲染，不拆分记事本。
+- **验收：** 同段多次命中、跨日期块、大小写/全半角、前后空白、中文及 emoji，长文档连续输入搜索与定位；不破坏原生编辑、正文和日期结构。
+
+### NP-STABLE-BACKGROUND-COST-001 — 常驻桌面观察的重复轮询和完整校验
+
+- **优先级：** P1；**状态：** 待验证（已确定重复工作路径，实际闲置成本及优化收益待控制测量）。
+- **依据：** [DisplayPanels.swift L88–110](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/DisplayPanels.swift#L88-L110) 以 350ms 周期进行系统所有权观察；[HostSession.swift L446–508](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneCore/HostSession.swift#L446-L508) 即使不启用 Spaces，启用普通模块仍可持续 5 秒桌面采样并在状态变化时 250ms 密集采样；[NativeDesktopProvider.swift L51–59](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NativeDesktopProvider.swift#L51-L59) 每次读取重新计算 helper 完整哈希，随后创建独立子进程。短时日常实机观察可见 Host CPU 波动及辅助进程，不等同于受控空闲数据，不认定内存泄漏。
+- **目标：** 普通侧栏仅在实际需要时进行桌面观察，以事件驱动与稳定事实复用减少反复读取、重校验和进程启动。保留全屏/避让的正确观察及必要签名完整性，不以关闭功能或降低响应速度代替优化。
+- **验收：** 分别测量无业务活动、音乐播放、连续截图、设置/仓库切换、窗口/全屏变化下的 Host 与 helper 总 CPU、内存、启动频率和响应延迟；对比优化前后，真实场景不退化。
+
+### NP-PERMISSION-GUIDANCE-001 — 日常启动浏览器时的非主动授权引导
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认问题：** [ProductPermissions.swift L127–137、L212–223、L296–303](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductPermissions.swift#L285-L303) 在应用启动/激活等事件时刷新，新的自动化目标出现且缺权限时主动打开引导；[EmbeddedModules.swift L190–216](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/EmbeddedModules.swift#L190-L216) 将运行中的支持浏览器加入授权需求；[NearpaneApp.swift L1146–1147](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/NearpaneApp.swift#L1144-L1148) 引导回调请求打开主窗口。用户只打开新浏览器、尚未点击附加也可能被引导；与实际操作才请求相关权限的设计存在冲突。
+- **目标：** 首次安装/明确启用模块可提供必要引导；日常出现新的浏览器目标只静默更新权限状态，实际点击附加时才引导本次目标所需的权限。已授权不重复请求；不降低系统权限保障。
+- **验收：** 首装/启用模块、打开未授权 Chrome/Edge、纯拖拽、实际点击附加、拒绝和恢复授权，检查不相关模块与当前桌面操作不受干扰。
 
 ## 5. 关闭与继承规则
 
