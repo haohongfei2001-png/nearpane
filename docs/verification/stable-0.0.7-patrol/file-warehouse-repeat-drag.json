@@ -396,5 +396,185 @@
       "sameFinderWindow": "7707",
       "sourceIntact": true
     }
+  ],
+  "secondMinimalSwiftUIBatch": [
+    {
+      "epoch": 1796668161.060904,
+      "trial": 1,
+      "mode": "list",
+      "provider": true,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged",
+        "provider"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    },
+    {
+      "epoch": 1796668163.504302,
+      "trial": 2,
+      "mode": "list",
+      "provider": false,
+      "received": false,
+      "sourceEvents": [
+        "down"
+      ],
+      "receiverEvents": []
+    },
+    {
+      "epoch": 1796668165.963944,
+      "trial": 3,
+      "mode": "list",
+      "provider": false,
+      "received": false,
+      "sourceEvents": [
+        "down"
+      ],
+      "receiverEvents": []
+    },
+    {
+      "epoch": 1796668168.407892,
+      "trial": 4,
+      "mode": "list",
+      "provider": false,
+      "received": false,
+      "sourceEvents": [
+        "down"
+      ],
+      "receiverEvents": []
+    },
+    {
+      "epoch": 1796668170.8256361,
+      "trial": 5,
+      "mode": "list",
+      "provider": false,
+      "received": false,
+      "sourceEvents": [
+        "down"
+      ],
+      "receiverEvents": []
+    },
+    {
+      "epoch": 1796668174.2099369,
+      "trial": 1,
+      "mode": "stack",
+      "provider": true,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged",
+        "provider"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    },
+    {
+      "epoch": 1796668176.618865,
+      "trial": 2,
+      "mode": "stack",
+      "provider": false,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    },
+    {
+      "epoch": 1796668179.0527942,
+      "trial": 3,
+      "mode": "stack",
+      "provider": false,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    },
+    {
+      "epoch": 1796668181.491143,
+      "trial": 4,
+      "mode": "stack",
+      "provider": false,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    },
+    {
+      "epoch": 1796668183.926631,
+      "trial": 5,
+      "mode": "stack",
+      "provider": false,
+      "received": true,
+      "sourceEvents": [
+        "down",
+        "dragged"
+      ],
+      "receiverEvents": [
+        "drag-entered",
+        "sink-received"
+      ]
+    }
+  ],
+  "galleryControl": [
+    {
+      "trial": 1,
+      "epoch": 1796668135.557665,
+      "matched": true,
+      "expectedSHA256": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+      "module": "screenshots",
+      "queueUnchanged": true
+    },
+    {
+      "trial": 2,
+      "epoch": 1796668141.108733,
+      "matched": true,
+      "expectedSHA256": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+      "module": "screenshots",
+      "queueUnchanged": true
+    },
+    {
+      "trial": 3,
+      "epoch": 1796668146.6437042,
+      "matched": true,
+      "expectedSHA256": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+      "module": "screenshots",
+      "queueUnchanged": true
+    },
+    {
+      "trial": 4,
+      "epoch": 1796668152.144612,
+      "matched": true,
+      "expectedSHA256": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+      "module": "screenshots",
+      "queueUnchanged": true
+    },
+    {
+      "trial": 5,
+      "epoch": 1796668157.6648011,
+      "matched": true,
+      "expectedSHA256": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+      "module": "screenshots",
+      "queueUnchanged": true
+    }
   ]
 }
