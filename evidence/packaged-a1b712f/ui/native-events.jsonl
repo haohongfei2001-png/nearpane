@@ -1,0 +1,53 @@
+{"bundle":"com.holdsnow.nearpane.alpha","bundlePath":"\/Users\/runner\/work\/_temp\/installed\/Nearpane.app","screenAccess":true,"os":"Version 26.7.2 (Build 25G332)","pid":1325,"axAccess":1,"uptime":87.782872375000011,"kind":"environment","postEventAccess":true}
+{"desktopCaptureExit":0,"uptime":89.317262291666665,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":68,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"startup","axCount":41}
+{"uptime":89.430498374999999,"id":"nearpane-domain-com.holdsnow.nearpane.memo","kind":"control","axPress":0,"dispatchMS":28.483624999992685}
+{"desktopCaptureExit":0,"uptime":90.157664333333344,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":189,"Y":34,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"domain-memo","axCount":44}
+{"uptime":90.197463249999998,"id":"nearpane-domain-com.holdsnow.nearpane.memo","kind":"control","axPress":-25200,"dispatchMS":4.8253749999958018}
+{"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":68,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"uptime":90.647716541666668,"kind":"snapshot","front":"com.holdsnow.nearpane.alpha","axCount":41,"stage":"domain-memo-repeat"}
+{"result":"unavailable in current AX windows","id":"nearpane-domain-more","kind":"control","uptime":90.70205858333334}
+{"result":"unavailable in current AX windows","id":"nearpane-domain-com.holdsnow.nearpane.riftlet","kind":"control","uptime":90.727291333333341}
+{"result":"unavailable in current AX windows","id":"nearpane-domain-more","kind":"control","uptime":90.793554}
+{"result":"unavailable in current AX windows","id":"nearpane-domain-com.holdsnow.nearpane.files","kind":"control","uptime":90.824769000000003}
+{"uptime":90.899529916666665,"id":"nearpane-domain-com.holdsnow.nearpane.lyrictile","kind":"control","axPress":-25205,"dispatchMS":13.14862499999947}
+{"result":"unavailable in current AX windows","id":"nearpane-domain-more","kind":"control","uptime":91.34635491666667}
+{"result":"unavailable in current AX windows","id":"nearpane-domain-com.holdsnow.nearpane.tasks","kind":"control","uptime":91.391527750000009}
+{"desktopCaptureExit":0,"uptime":92.80220270833334,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":180,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"reopened","axCount":43}
+{"uptime":92.926034333333334,"id":"main-nav-settings","kind":"control","axPress":0,"dispatchMS":88.760625000006144}
+{"uptime":93.392138125000002,"id":"settings-nav-general","kind":"control","axPress":0,"dispatchMS":3.389625000011165}
+{"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":180,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"uptime":93.831293500000001,"kind":"snapshot","front":"com.holdsnow.nearpane.alpha","axCount":36,"stage":"settings-general"}
+{"uptime":94.047427458333345,"id":"settings-nav-displays","kind":"control","axPress":0,"dispatchMS":190.11979166667459}
+{"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":180,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"uptime":94.616971583333338,"kind":"snapshot","front":"com.holdsnow.nearpane.alpha","axCount":54,"stage":"settings-displays"}
+{"uptime":94.768890124999999,"id":"settings-nav-dimensions","kind":"control","axPress":0,"dispatchMS":89.767291666674964}
+{"desktopCaptureExit":0,"uptime":95.606525708333336,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":180,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"settings-dimensions","axCount":38}
+{"uptime":95.714952708333342,"id":"settings-nav-permissions","kind":"control","axPress":0,"dispatchMS":45.949958333324048}
+{"desktopCaptureExit":0,"uptime":96.390033500000001,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":180,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"settings-permissions","axCount":27}
+{"uptime":96.478769166666666,"id":"settings-nav-app","kind":"control","axPress":0,"dispatchMS":62.180541666677414}
+{"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":180,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"uptime":96.923565958333342,"kind":"snapshot","front":"com.holdsnow.nearpane.alpha","axCount":33,"stage":"settings-app"}
+{"uptime":97.040567041666677,"id":"main-nav-modules","kind":"control","axPress":0,"dispatchMS":80.952749999994467}
+{"desktopCaptureExit":0,"uptime":97.585034875000005,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":180,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"modules","axCount":36}
+{"uptime":97.653081333333333,"id":"module-enabled-com.holdsnow.nearpane.tasks","kind":"control","axPress":0,"dispatchMS":0.26766666665878347}
+{"uptime":98.681115541666671,"id":"module-enabled-com.holdsnow.nearpane.tasks","valueAfter":"1","kind":"moduleSwitch"}
+{"uptime":98.807973583333336,"id":"module-enabled-com.holdsnow.nearpane.files","kind":"control","axPress":0,"dispatchMS":0.22604166666440051}
+{"uptime":99.85786529166667,"id":"module-enabled-com.holdsnow.nearpane.files","valueAfter":"1","kind":"moduleSwitch"}
+{"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":240,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"uptime":99.899960958333338,"kind":"snapshot","front":"com.holdsnow.nearpane.alpha","axCount":39,"stage":"modules-after-enable"}
+{"uptime":99.998275833333338,"id":"main-nav-library","kind":"control","axPress":0,"dispatchMS":55.795208333336177}
+{"result":"unavailable in current AX windows","id":"settings-nav-screenshotArchive","kind":"control","uptime":100.43542633333334}
+{"uptime":100.49314470833333,"id":"settings-nav-fileArchive","kind":"control","axPress":0,"dispatchMS":39.383666666665818}
+{"desktopCaptureExit":0,"uptime":101.00935179166667,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":240,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"fileArchive","axCount":23}
+{"uptime":101.04601875,"id":"settings-nav-memoArchive","kind":"control","axPress":0,"dispatchMS":18.178666666656795}
+{"desktopCaptureExit":0,"uptime":101.53993916666667,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":240,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"memoArchive","axCount":25}
+{"uptime":102.34612691666668,"id":"notebook-editor-document","method":"targeted Unicode keyboard event (not IME)","readback":"云端巡检 A8","markerObserved":true,"kind":"textInput"}
+{"uptime":102.37793995833334,"id":"notebook-show-search","kind":"control","axPress":0,"dispatchMS":11.966874999998822}
+{"uptime":103.48439554166667,"id":"notebook-search","method":"targeted Unicode keyboard event (not IME)","readback":"A8","markerObserved":true,"kind":"textInput"}
+{"desktopCaptureExit":0,"uptime":103.65991662500001,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":240,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"memo-search","axCount":28}
+{"uptime":103.71428241666668,"id":"settings-nav-tasksArchive","kind":"control","axPress":0,"dispatchMS":26.21308333333161}
+{"desktopCaptureExit":0,"uptime":104.21158662500001,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":240,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"tasks-start","axCount":24}
+{"uptime":104.25481925000001,"id":"tasks-add","kind":"control","axPress":0,"dispatchMS":10.904583333328333}
+{"uptime":105.39673466666667,"id":"task-board-editor-57DC28C8-BB6C-4E04-BD28-409579D1A3C8","method":"targeted Unicode keyboard event (not IME)","readback":"巡检-A8-1349","markerObserved":true,"kind":"textInput"}
+{"uptime":105.44641845833334,"id":"task-board-toggle-57DC28C8-BB6C-4E04-BD28-409579D1A3C8","kind":"control","axPress":-25200,"dispatchMS":8.6309583333417095}
+{"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":240,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"uptime":105.90631654166667,"kind":"snapshot","front":"com.holdsnow.nearpane.alpha","axCount":27,"stage":"tasks-completed"}
+{"uptime":106.635428875,"id":"tasks-search","method":"targeted Unicode keyboard event (not IME)","readback":"巡检-A8-1349","markerObserved":true,"kind":"textInput"}
+{"uptime":106.68814466666667,"id":"tasks-add","kind":"control","axPress":-25200,"dispatchMS":9.731833333333384}
+{"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":240,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"uptime":107.66682920833334,"kind":"snapshot","front":"com.holdsnow.nearpane.alpha","axCount":27,"stage":"hidden"}
+{"desktopCaptureExit":0,"uptime":108.960074875,"windows":[{"id":29,"layer":3,"title":"","bounds":{"X":778,"Height":240,"Y":35,"Width":240}},{"id":31,"layer":0,"title":"Nearpane","bounds":{"X":52,"Height":674,"Y":31,"Width":920}}],"front":"com.holdsnow.nearpane.alpha","kind":"snapshot","stage":"restored","axCount":27}
+{"unhideRequest":false,"uptime":108.96073645833334,"kind":"finish","hideRequest":false,"openExit":0,"appTerminated":false}

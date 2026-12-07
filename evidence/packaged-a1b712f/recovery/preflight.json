@@ -1,0 +1,9 @@
+{
+  "screen" : true,
+  "bundle" : "com.holdsnow.nearpane.alpha",
+  "ax" : 1,
+  "build" : "128",
+  "os" : "Version 26.7.2 (Build 25G332)",
+  "existingInstances" : 1,
+  "version" : "0.0.8"
+}

@@ -151,6 +151,7 @@ int main(void){@autoreleasepool{
     for(NSRunningApplication *a in NSWorkspace.sharedWorkspace.runningApplications)if([[a.bundleURL.path stringByResolvingSymlinksInPath] isEqual:path]){host=a.processIdentifier;break;}
     if(!host)return save(@"NOT_RUN",@"Exact application process unavailable.");
     root=AXUIElementCreateApplication(host);AXUIElementSetMessagingTimeout(root,1);report[@"hostPID"]=@(host);
+    if(ident(@"product-permission-guidance-close",nil))setupPress(@"product-permission-guidance-close",nil);
     if(!mainWindow()){run(@"/usr/bin/open",@[path]);usleep(900000);}
     id w=mainWindow();if(!w)return save(@"NOT_RUN",@"Retained management window unavailable.");
     setupPress(@"main-nav-modules",w);

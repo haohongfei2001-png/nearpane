@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		26.7.2
+BuildVersion:		25G332
+arm64
+0744100a917b8d88a3ffc2ca545f9ace2ff5593cef01d2547d5c911238fd7000  /Users/runner/work/_temp/package/public-0.0.8-128/Nearpane-0.0.8-128-arm64.zip
+128

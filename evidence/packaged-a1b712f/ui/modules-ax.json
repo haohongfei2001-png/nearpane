@@ -1,0 +1,203 @@
+[
+  {
+    "depth" : 0,
+    "role" : "AXWindow"
+  },
+  {
+    "depth" : 2,
+    "role" : "AXScrollArea",
+    "id" : "sidebar-module-scroll"
+  },
+  {
+    "id" : "nearpane-domain-button-board",
+    "depth" : 3,
+    "role" : "AXGroup",
+    "description" : "功能按钮板"
+  },
+  {
+    "id" : "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+    "depth" : 5,
+    "role" : "AXButton",
+    "description" : "音乐板"
+  },
+  {
+    "id" : "nearpane-domain-com.holdsnow.nearpane.memo",
+    "depth" : 5,
+    "role" : "AXButton",
+    "description" : "记事本"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXGroup",
+    "id" : "nearpane-domain-workspace-com.holdsnow.nearpane.lyrictile"
+  },
+  {
+    "id" : "nearpane-lyrics-card",
+    "depth" : 4,
+    "role" : "AXScrollArea",
+    "description" : "音乐板"
+  },
+  {
+    "id" : "nearpane-main-window",
+    "title" : "Nearpane",
+    "depth" : 0,
+    "role" : "AXWindow"
+  },
+  {
+    "depth" : 2,
+    "role" : "AXStaticText",
+    "value" : "Nearpane"
+  },
+  {
+    "depth" : 2,
+    "role" : "AXHeading",
+    "description" : "模块"
+  },
+  {
+    "id" : "main-nav-modules",
+    "depth" : 2,
+    "role" : "AXButton",
+    "description" : "模块"
+  },
+  {
+    "id" : "main-nav-library",
+    "depth" : 2,
+    "role" : "AXButton",
+    "description" : "仓库"
+  },
+  {
+    "id" : "main-nav-settings",
+    "depth" : 2,
+    "role" : "AXButton",
+    "description" : "设置"
+  },
+  {
+    "depth" : 2,
+    "role" : "AXScrollArea",
+    "description" : "Nearpane 页面导航"
+  },
+  {
+    "depth" : 2,
+    "role" : "AXScrollArea",
+    "id" : "module-management"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXStaticText",
+    "value" : "已启用"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXStaticText",
+    "value" : "1"
+  },
+  {
+    "id" : "module-open-com.holdsnow.nearpane.memo",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "记事本, 一本连续书写、自动保存的记事本。"
+  },
+  {
+    "id" : "module-favorite-com.holdsnow.nearpane.memo",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "从常用按钮移除"
+  },
+  {
+    "id" : "module-enabled-com.holdsnow.nearpane.memo",
+    "value" : "1",
+    "depth" : 3,
+    "role" : "AXCheckBox",
+    "description" : "启用记事本"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXStaticText",
+    "value" : "未启用"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXStaticText",
+    "value" : "2"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXStaticText",
+    "value" : "随时添加"
+  },
+  {
+    "id" : "module-open-com.holdsnow.nearpane.files",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "文件板, 拖入文件，随时附加或拖到正在使用的应用。"
+  },
+  {
+    "id" : "module-enabled-com.holdsnow.nearpane.files",
+    "value" : "0",
+    "depth" : 3,
+    "role" : "AXCheckBox",
+    "description" : "启用文件板"
+  },
+  {
+    "id" : "module-open-com.holdsnow.nearpane.tasks",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "待办板, 直接添加和处理待办。"
+  },
+  {
+    "id" : "module-enabled-com.holdsnow.nearpane.tasks",
+    "value" : "0",
+    "depth" : 3,
+    "role" : "AXCheckBox",
+    "description" : "启用待办板"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXStaticText",
+    "value" : "可安装"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXStaticText",
+    "value" : "2"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXStaticText",
+    "value" : "按需添加"
+  },
+  {
+    "id" : "module-open-com.holdsnow.nearpane.riftlet",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "截图板, 收录截图，点按附加或拖入正在使用的应用。"
+  },
+  {
+    "id" : "module-download-com.holdsnow.nearpane.riftlet",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "下载"
+  },
+  {
+    "id" : "module-download-retry-com.holdsnow.nearpane.lyrictile",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "重新安装"
+  },
+  {
+    "id" : "module-open-com.holdsnow.nearpane.lyrictile",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "音乐板, 暂不可用, 跟随音乐显示歌词，暂停后仍可就地继续播放。"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXStaticText",
+    "value" : "Nearpane 随附模块的官方签名未通过验证，已停止安装。请从 Nearpane 官网重新获取并安装完整应用，已有资料不会被删除。"
+  },
+  {
+    "depth" : 1,
+    "role" : "AXStaticText",
+    "value" : "Nearpane"
+  }
+]

@@ -142,11 +142,30 @@ static void notebook(NSString *token){
         if(hits.count)tap(hits.firstObject);
     }
 }
+static BOOL clearTaskFilter(void) {
+    NSString *ident=@"tasks-search";
+    if(!valueOf(ident).length)return YES;
+    inventory();AXUIElementRef f=(__bridge AXUIElementRef)elements[ident];
+    if(!f||!CGPreflightPostEventAccess())return NO;
+    AXUIElementSetAttributeValue(f,kAXFocusedAttribute,kCFBooleanTrue);waitMS(120);
+    if(![attr(f,@"AXFocused") boolValue]||NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=app.processIdentifier)return NO;
+    double t=now();
+    const int codes[]={0,0,51,51};
+    for(int i=0;i<4;i++){
+        CGEventRef e=CGEventCreateKeyboardEvent(NULL,codes[i],i%2==0);
+        if(i<2)CGEventSetFlags(e,kCGEventFlagMaskCommand);
+        CGEventPostToPid(app.processIdentifier,e);CFRelease(e);
+    }
+    activeTime+=now()-t;waitMS(320);
+    BOOL cleared=!valueOf(ident).length;
+    if(cleared)delivered++;
+    checkResult(@"prior task search cleared",cleared,@"empty",valueOf(ident));return cleared;
+}
 static void taskFlow(NSString *token){
     if(!tap(@"main-nav-modules"))return;ensureEnabled(@"tasks");
     if(!tap(@"main-nav-library")||!tap(@"settings-nav-tasksArchive"))return;
-    // Newly opened pane should have the default query; leave an existing user filter intact.
-    if(valueOf(@"tasks-search").length){journal(@"unavailable",@{@"action":@"create unfiltered task",@"reason":@"existing filter"});return;}
+    // Previous scenarios legitimately leave the search term in the disposable test UI.
+    if(!clearTaskFilter()){journal(@"unavailable",@{@"action":@"create unfiltered task",@"reason":@"could not clear current search by keyboard"});return;}
     NSArray *before=keys(@"task-board-editor-");if(!tap(@"tasks-add"))return;
     NSMutableArray *delta=[keys(@"task-board-editor-") mutableCopy];[delta removeObjectsInArray:before];
     checkResult(@"new task editor",delta.count==1,@"one new UUID",@(delta.count));if(delta.count!=1)return;

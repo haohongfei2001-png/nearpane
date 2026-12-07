@@ -1,0 +1,154 @@
+[
+  {
+    "depth" : 0,
+    "role" : "AXWindow"
+  },
+  {
+    "depth" : 2,
+    "role" : "AXScrollArea",
+    "id" : "sidebar-module-scroll"
+  },
+  {
+    "id" : "nearpane-domain-button-board",
+    "depth" : 3,
+    "role" : "AXGroup",
+    "description" : "功能按钮板"
+  },
+  {
+    "id" : "nearpane-domain-com.holdsnow.nearpane.files",
+    "depth" : 5,
+    "role" : "AXButton",
+    "description" : "文件板"
+  },
+  {
+    "id" : "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+    "depth" : 5,
+    "role" : "AXButton",
+    "description" : "音乐板"
+  },
+  {
+    "id" : "nearpane-domain-com.holdsnow.nearpane.memo",
+    "depth" : 5,
+    "role" : "AXButton",
+    "description" : "记事本"
+  },
+  {
+    "id" : "nearpane-domain-more",
+    "depth" : 5,
+    "role" : "AXButton",
+    "description" : "更多"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXGroup",
+    "id" : "nearpane-domain-workspace-com.holdsnow.nearpane.lyrictile"
+  },
+  {
+    "id" : "nearpane-lyrics-card",
+    "depth" : 4,
+    "role" : "AXScrollArea",
+    "description" : "音乐板"
+  },
+  {
+    "id" : "nearpane-main-window",
+    "title" : "Nearpane",
+    "depth" : 0,
+    "role" : "AXWindow"
+  },
+  {
+    "depth" : 2,
+    "role" : "AXStaticText",
+    "value" : "Nearpane"
+  },
+  {
+    "depth" : 2,
+    "role" : "AXHeading",
+    "description" : "待办"
+  },
+  {
+    "id" : "main-nav-modules",
+    "depth" : 2,
+    "role" : "AXButton",
+    "description" : "模块"
+  },
+  {
+    "id" : "main-nav-library",
+    "depth" : 2,
+    "role" : "AXButton",
+    "description" : "仓库"
+  },
+  {
+    "id" : "main-nav-settings",
+    "depth" : 2,
+    "role" : "AXButton",
+    "description" : "设置"
+  },
+  {
+    "depth" : 2,
+    "role" : "AXScrollArea",
+    "description" : "Nearpane 页面导航"
+  },
+  {
+    "id" : "settings-nav-fileArchive",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "文件"
+  },
+  {
+    "id" : "settings-nav-memoArchive",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "记事本"
+  },
+  {
+    "id" : "settings-nav-tasksArchive",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "待办"
+  },
+  {
+    "depth" : 2,
+    "role" : "AXGroup",
+    "id" : "tasks-library"
+  },
+  {
+    "id" : "magnifyingglass",
+    "depth" : 3,
+    "role" : "AXImage",
+    "description" : "Search"
+  },
+  {
+    "depth" : 3,
+    "role" : "AXTextField",
+    "id" : "tasks-search"
+  },
+  {
+    "id" : "tasks-add",
+    "depth" : 3,
+    "role" : "AXButton",
+    "description" : "添加待办"
+  },
+  {
+    "depth" : 5,
+    "role" : "AXStaticText",
+    "value" : "2026-12-07"
+  },
+  {
+    "id" : "task-board-toggle-57DC28C8-BB6C-4E04-BD28-409579D1A3C8",
+    "depth" : 5,
+    "role" : "AXButton",
+    "description" : "取消完成"
+  },
+  {
+    "id" : "task-board-editor-57DC28C8-BB6C-4E04-BD28-409579D1A3C8",
+    "value" : "巡检-A8-1349",
+    "depth" : 6,
+    "role" : "AXTextArea",
+    "description" : "待办正文"
+  },
+  {
+    "depth" : 1,
+    "role" : "AXStaticText",
+    "value" : "Nearpane"
+  }
+]
