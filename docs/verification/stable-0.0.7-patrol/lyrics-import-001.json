@@ -1,0 +1,41 @@
+{
+  "syntheticLRC": "[offset:not-a-number]\n[00:01.00]这份测试文件有意使用无效偏移\n",
+  "sha256": "53fd36f0be839383e7c9e08d05f916449cdf7ab7c2e8d97cc723f8ba0059114b",
+  "observations": [
+    {
+      "epoch": 1796665874.863876,
+      "round": 1,
+      "privateLyricsUnchanged": true,
+      "priorFullPageRetained": true,
+      "prompt": "歌词文件无法读取：Invalid LRC offset."
+    },
+    {
+      "epoch": 1796665878.4553862,
+      "round": 2,
+      "privateLyricsUnchanged": true,
+      "priorFullPageRetained": true,
+      "prompt": "歌词文件无法读取：Invalid LRC offset."
+    },
+    {
+      "epoch": 1796665882.0125382,
+      "round": 3,
+      "privateLyricsUnchanged": true,
+      "priorFullPageRetained": true,
+      "prompt": "歌词文件无法读取：Invalid LRC offset."
+    },
+    {
+      "epoch": 1796665885.561868,
+      "round": 4,
+      "privateLyricsUnchanged": true,
+      "priorFullPageRetained": true,
+      "prompt": "歌词文件无法读取：Invalid LRC offset."
+    },
+    {
+      "epoch": 1796665889.134764,
+      "round": 5,
+      "privateLyricsUnchanged": true,
+      "priorFullPageRetained": true,
+      "prompt": "歌词文件无法读取：Invalid LRC offset."
+    }
+  ]
+}

@@ -116,91 +116,116 @@ public struct EdgeSurfaceView: View {
             let visibleLayout = layout.translated(x: horizontal && overflows ? scrollOffset : 0,
                                                   y: !horizontal && overflows ? scrollOffset : 0)
             ScrollViewReader { proxy in
-                ScrollView(horizontal ? .horizontal : .vertical) {
-                    moduleContents(composition: composition, preferences: preferences)
-                        .frame(width: horizontal ? max(geometry.size.width, layout.contentWidth) : geometry.size.width,
-                               height: horizontal ? geometry.size.height : max(geometry.size.height, layout.contentHeight),
-                               alignment: .topLeading)
-                        .id("nearpane-board-origin")
-                        .background {
-                            GeometryReader { child in
-                                let rect = child.frame(in: .named("nearpane-module-scroll"))
-                                Color.clear.preference(key: SidebarScrollOffsetKey.self,
-                                    value: Double(horizontal ? rect.minX : rect.minY))
-                            }
-                        }
-                        .overlayScrollbars()
-                }
-                .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
-                .scrollDisabled(captureActive)
-                .scrollIndicators(.hidden)
-                .coordinateSpace(name: "nearpane-module-scroll")
-                .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] in offset.wrappedValue = $0 }
-                .accessibilityIdentifier("sidebar-module-scroll")
-                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
-                .clipped()
-                .onChange(of: visibleLayout, initial: true) { _, next in display?.updateMaterial?(next, notesHeight) }
-                .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
-                .onChange(of: selectedEdge) { _, _ in
-                    scrollOffset = 0
-                    proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
-                }
-                .onChange(of: composition.overflowBoard != nil) { _, _ in
-                    scrollOffset = 0
-                    proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
-                }
-                .onChange(of: captureScrollAnchor) { _, target in
-                    proxy.scrollTo(target, anchor: .topLeading)
-                }
-                .onChange(of: geometry.size) { _, _ in
-                    if captureActive { proxy.scrollTo(captureScrollAnchor, anchor: .topLeading) }
-                }
-                .onChange(of: display?.revealModuleID, initial: true) { _, id in
-                    if let id { presentDomain(id) }
-                }
-                .onChange(of: host.registry.preferences) { _, preferences in
-                    domainSelection.reconcile(availableModuleIDs: Set(preferences.filter(\.enabled).map(\.id)))
-                }
-                .onChange(of: activeID, initial: true) { old, next in
-                    scrollOffset = 0
-                    proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
-                    #if canImport(NearpaneTray)
-                    if old == BuiltinCatalog.screenshots, next != BuiltinCatalog.screenshots {
-                        modules?.tray.dismissCaptureMenuIfIdle()
-                    }
-                    if next == BuiltinCatalog.screenshots { Task { await modules?.tray.prepareCaptureDomain() } }
-                    #endif
-                    updateDesktopExposure(activeID: next)
-                }
-                .onChange(of: display?.interactionVisible) { _, _ in updateDesktopExposure(activeID: activeID) }
-                .onChange(of: modules?.lyricsHeight ?? 0) { old, next in
-                    // The primary session receives the real playback event
-                    // before Host startup; secondary surfaces keep local choices.
-                    if display?.secondary == true, next > 0, old <= 0 {
-                        presentDomain(BuiltinCatalog.lyrics, automatic: true)
-                    }
-                    if next <= 0, domainSelection.activeModuleID == BuiltinCatalog.lyrics,
-                       !domainSelection.manuallySelected { domainSelection.closeDomain() }
-                }
-                #if canImport(NearpaneTray)
-                .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in
-                    if next != old { presentDomain(BuiltinCatalog.files, automatic: true) }
-                }
-                .onChange(of: captureActive, initial: true) { _, active in
-                    if active {
-                        scrollOffset = 0
-                        proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
-                        presentDomain(BuiltinCatalog.screenshots, automatic: true)
-                    }
-                }
-                .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
-                #endif
+                withDomainUpdates(
+                    withLayoutUpdates(
+                        scrollSurface(composition: composition, preferences: preferences, size: geometry.size),
+                        composition: composition, visibleLayout: visibleLayout, notesHeight: notesHeight,
+                        size: geometry.size, proxy: proxy, captureScrollAnchor: captureScrollAnchor),
+                    activeID: activeID, proxy: proxy, captureScrollAnchor: captureScrollAnchor)
             }
         }
         .scrollIndicators(.hidden)
         .productAccent(host.configuration.accent)
         .nativeVerificationAccessibility()
+    }
+
+    // Opaque view boundaries keep the native scroll surface and its event
+    // chains small enough for each supported SwiftUI compiler to type-check.
+    private func scrollSurface(composition: DualSurfaceLayout, preferences: [ModulePreference],
+                               size: CGSize) -> some View {
+        let horizontal = selectedEdge.isHorizontal
+        let layout = composition.content
+        return ScrollView(horizontal ? .horizontal : .vertical) {
+            moduleContents(composition: composition, preferences: preferences)
+                .frame(width: horizontal ? max(size.width, layout.contentWidth) : size.width,
+                       height: horizontal ? size.height : max(size.height, layout.contentHeight),
+                       alignment: .topLeading)
+                .id("nearpane-board-origin")
+                .background {
+                    GeometryReader { child in
+                        let rect = child.frame(in: .named("nearpane-module-scroll"))
+                        Color.clear.preference(key: SidebarScrollOffsetKey.self,
+                            value: Double(horizontal ? rect.minX : rect.minY))
+                    }
+                }
+                .overlayScrollbars()
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
+        .scrollDisabled(captureActive)
+        .scrollIndicators(.hidden)
+        .coordinateSpace(name: "nearpane-module-scroll")
+        .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] in offset.wrappedValue = $0 }
+        .accessibilityIdentifier("sidebar-module-scroll")
+        .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .clipped()
+    }
+
+    private func withLayoutUpdates<Surface: View>(_ surface: Surface,
+        composition: DualSurfaceLayout, visibleLayout: SurfaceLayout, notesHeight: Double,
+        size: CGSize, proxy: ScrollViewProxy, captureScrollAnchor: String) -> some View {
+        return surface
+        .onChange(of: visibleLayout, initial: true) { _, next in display?.updateMaterial?(next, notesHeight) }
+        .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
+        .onChange(of: selectedEdge) { _, _ in
+            scrollOffset = 0
+            proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
+        }
+        .onChange(of: composition.overflowBoard != nil) { _, _ in
+            scrollOffset = 0
+            proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
+        }
+        .onChange(of: captureScrollAnchor) { _, target in
+            proxy.scrollTo(target, anchor: .topLeading)
+        }
+        .onChange(of: size) { _, _ in
+            if captureActive { proxy.scrollTo(captureScrollAnchor, anchor: .topLeading) }
+        }
+    }
+
+    private func withDomainUpdates<Surface: View>(_ surface: Surface, activeID: String?,
+        proxy: ScrollViewProxy, captureScrollAnchor: String) -> some View {
+        return surface
+        .onChange(of: display?.revealModuleID, initial: true) { _, id in
+            if let id { presentDomain(id) }
+        }
+        .onChange(of: host.registry.preferences) { _, preferences in
+            domainSelection.reconcile(availableModuleIDs: Set(preferences.filter(\.enabled).map(\.id)))
+        }
+        .onChange(of: activeID, initial: true) { old, next in
+            scrollOffset = 0
+            proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
+            #if canImport(NearpaneTray)
+            if old == BuiltinCatalog.screenshots, next != BuiltinCatalog.screenshots {
+                modules?.tray.dismissCaptureMenuIfIdle()
+            }
+            if next == BuiltinCatalog.screenshots { Task { await modules?.tray.prepareCaptureDomain() } }
+            #endif
+            updateDesktopExposure(activeID: next)
+        }
+        .onChange(of: display?.interactionVisible) { _, _ in updateDesktopExposure(activeID: activeID) }
+        .onChange(of: modules?.lyricsHeight ?? 0) { old, next in
+            // The primary session receives the real playback event
+            // before Host startup; secondary surfaces keep local choices.
+            if display?.secondary == true, next > 0, old <= 0 {
+                presentDomain(BuiltinCatalog.lyrics, automatic: true)
+            }
+            if next <= 0, domainSelection.activeModuleID == BuiltinCatalog.lyrics,
+               !domainSelection.manuallySelected { domainSelection.closeDomain() }
+        }
+        #if canImport(NearpaneTray)
+        .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in
+            if next != old { presentDomain(BuiltinCatalog.files, automatic: true) }
+        }
+        .onChange(of: captureActive, initial: true) { _, active in
+            if active {
+                scrollOffset = 0
+                proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
+                presentDomain(BuiltinCatalog.screenshots, automatic: true)
+            }
+        }
+        .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
+        #endif
     }
 
     private func updateDesktopExposure(activeID: String?) {

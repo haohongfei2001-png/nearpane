@@ -359,7 +359,7 @@ struct IntegratedHostTests {
         host.stop(); await domains.finishStopping()
     }
 
-    @Test func realHiddenPanelCanMountBothDomainsAndReflowWithoutOrderingFront() async throws {
+    @Test func realHiddenPanelSwitchesDomainsAndReflowsWithoutOrderingFront() async throws {
         _ = NSApplication.shared
         let root = fixtureRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let support = root.appendingPathComponent("Nearpane")
@@ -367,6 +367,7 @@ struct IntegratedHostTests {
         let domains = EmbeddedModules(support: support), host = domains.makeHost(store: MemoryConfigurationStore())
         await host.start(); await domains.voice.waitForTransition(); await domains.tray.connect()
         try #require(domains.tray.rows.count == 3 && domains.voice.rows.count == 2)
+        let voice = domains.voice, tray = domains.tray
         let controller = EdgeWindowController(host: host, modules: domains)
         let frame = SurfaceRect(width: 1920, height: 960)
         let screen = ScreenGeometry(id: "fixture", frame: frame, visibleFrame: frame)
@@ -378,65 +379,66 @@ struct IntegratedHostTests {
         content.layoutSubtreeIfNeeded()
         #expect(window.frame.width == 240 && window.frame.height > 0 && window.frame.height < 960 && !window.isVisible)
         let hosting = try #require(content.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
-        for state in ["collapsed", "expanded"] {
-            if state == "expanded" { domains.tray.toggleMenu() }
+        for (moduleID, state) in [(BuiltinCatalog.voice, "voice"), (BuiltinCatalog.screenshots, "screenshots")] {
+            controller.domainSelection.selectManually(moduleID,
+                favoriteIDs: Set(DualSurfacePolicy.favorites(host.registry.preferences).map(\.id)))
+            controller.domainSelection.collapseOverflow()
+            controller.place(on: screen, primary: screen.id, content: .full)
             hosting.layoutSubtreeIfNeeded(); hosting.displayIfNeeded()
-            #expect(hosting.bounds.size == window.frame.size && !window.isVisible)
-            #expect(domains.tray.expanded == (state == "expanded"))
+            #expect(controller.window === window && hosting.bounds.size == window.frame.size && !window.isVisible)
+            #expect(controller.domainSelection.activeModuleID == moduleID)
+            #expect(domains.voice === voice && domains.tray === tray)
+            #expect(domains.tray.rows.count == 3 && domains.voice.rows.count == 2)
             let export = ProcessInfo.processInfo.environment["NEARPANE_RENDER_FIXTURES"] == "1"
-            if state == "collapsed" || export {
-                // The view is attached to a never-shown panel, so no screen capture or desktop pixels are read.
-                try await Task.sleep(for: .milliseconds(240))
-                hosting.layoutSubtreeIfNeeded()
-                let rect = hosting.bounds
-                let rep = try #require(hosting.bitmapImageRepForCachingDisplay(in: rect))
-                hosting.cacheDisplay(in: rect, to: rep)
-                // In a hidden window the behind-window material has no desktop. Supply a documented
-                // neutral backdrop for the transparent view pixels rather than capturing anything behind it.
-                let source = try #require(rep.cgImage)
-                let flat = try #require(CGContext(data: nil, width: source.width, height: source.height,
-                    bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-                let pixels = CGRect(x: 0, y: 0, width: source.width, height: source.height)
-                flat.setFillColor(CGColor(gray: darkExport ? 0.13 : 0.95, alpha: 1)); flat.fill(pixels)
-                flat.draw(source, in: pixels)
-                if state == "collapsed" {
-                    // The outer sidebar fits here. A gesture over its nested
-                    // tray must not rubber-band the complete module panel.
-                    func firstScrollView(_ view: NSView) -> NSScrollView? {
-                        if let scroll = view as? NSScrollView { return scroll }
-                        return view.subviews.lazy.compactMap(firstScrollView).first
-                    }
-                    let sidebar = try #require(firstScrollView(hosting))
-                    let document = try #require(sidebar.documentView)
-                    #expect(document.frame.height <= sidebar.contentView.bounds.height + 0.5)
-                    #expect(sidebar.verticalScrollElasticity == .none)
-                    // No observed Spaces means no roster viewport at all. The V2
-                    // panel ends at its last actual tool; sampling imaginary pixels
-                    // after that edge would read outside this content-fitting bitmap.
-                    let preferences = host.registry.preferences
-                    let settings = host.panelPresentationSettings(on: screen.id)
-                    let fullFrame = try #require(settings.panel(on: screen, fallbackEdge: host.configuration.edge))
-                    let layout = LayoutComposer.compose(width: rect.width, height: fullFrame.height,
-                        pinnedCount: host.registry.pinnedModules.count, expanded: host.registry.expandedID != nil,
-                        settings: settings, content: .full,
-                        voiceEnabled: preferences.contains { $0.id == BuiltinCatalog.voice && $0.enabled },
-                        trayEnabled: preferences.contains { $0.id == BuiltinCatalog.screenshots && $0.enabled },
-                        referenceHeight: fullFrame.height, voiceCompact: domains.voiceCompact,
-                        trayRows: domains.trayRowCount, lyricsHeight: domains.lyricsHeight,
-                        notesHeight: domains.notebook.sidebarHeight(width: rect.width),
-                        toolOrder: preferences.filter(\.enabled).map(\.id), spaceCount: 0,
-                        displayAspectRatio: frame.width / frame.height)
-                    #expect(layout.windowArea.height == 0)
-                    #expect(abs(layout.contentHeight - rect.height) < 1)
-                }
-                guard export else { continue }
-                let bitmap = NSBitmapImageRep(cgImage: try #require(flat.makeImage()))
-                let data = try #require(bitmap.representation(using: .png, properties: [:]))
-                let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("build/verification/hidden")
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try data.write(to: folder.appendingPathComponent("host-\(state)\(darkExport ? "-dark" : "").png"))
+            // The view is attached to a never-shown panel, so no screen capture or desktop pixels are read.
+            try await Task.sleep(for: .milliseconds(240))
+            hosting.layoutSubtreeIfNeeded()
+            let rect = hosting.bounds
+            let rep = try #require(hosting.bitmapImageRepForCachingDisplay(in: rect))
+            hosting.cacheDisplay(in: rect, to: rep)
+            // In a hidden window the behind-window material has no desktop. Supply a documented
+            // neutral backdrop for the transparent view pixels rather than capturing anything behind it.
+            let source = try #require(rep.cgImage)
+            let flat = try #require(CGContext(data: nil, width: source.width, height: source.height,
+                bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            let pixels = CGRect(x: 0, y: 0, width: source.width, height: source.height)
+            flat.setFillColor(CGColor(gray: darkExport ? 0.13 : 0.95, alpha: 1)); flat.fill(pixels)
+            flat.draw(source, in: pixels)
+            // Each selected domain fits here. Gestures over its nested content
+            // must not rubber-band the complete module panel.
+            func firstScrollView(_ view: NSView) -> NSScrollView? {
+                if let scroll = view as? NSScrollView { return scroll }
+                return view.subviews.lazy.compactMap(firstScrollView).first
             }
+            let sidebar = try #require(firstScrollView(hosting))
+            let document = try #require(sidebar.documentView)
+            #expect(document.frame.height <= sidebar.contentView.bounds.height + 0.5)
+            #expect(sidebar.verticalScrollElasticity == .none)
+            let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: .full)
+            let settings = host.panelPresentationSettings(on: screen.id)
+            let fullFrame = try #require(settings.panel(on: screen, fallbackEdge: host.configuration.edge))
+            let composition = DualSurfaceLayout(width: rect.width, height: fullFrame.height,
+                settings: settings, content: .full, enabledModuleIDs: preferences.map(\.id),
+                favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
+                activeModuleID: moduleID, voiceCompact: domains.voiceCompact,
+                trayRows: domains.trayRowCount, trayImageCount: domains.trayImageCount,
+                trayFeedbackHeight: domains.trayFeedbackHeight,
+                lyricsHeight: domains.lyricsHeight, notesHeight: domains.notebook.sidebarHeight(width: rect.width),
+                notesMinimumHeight: domains.notebook.sidebarMinimumHeight,
+                voiceMinimumHeight: domains.voiceMinimumHeight,
+                edge: settings.edge ?? host.configuration.edge, spaceCount: 0,
+                displayAspectRatio: frame.width / frame.height)
+            let layout = composition.content
+            #expect(layout.windowArea.height == 0)
+            #expect(moduleID == BuiltinCatalog.voice ? layout.screenshots.height == 0 : layout.voice.height == 0)
+            #expect(abs(layout.contentHeight - rect.height) < 1)
+            guard export else { continue }
+            let bitmap = NSBitmapImageRep(cgImage: try #require(flat.makeImage()))
+            let data = try #require(bitmap.representation(using: .png, properties: [:]))
+            let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("build/verification/hidden")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: folder.appendingPathComponent("host-\(state)\(darkExport ? "-dark" : "").png"))
         }
         #expect(!window.isVisible && !window.isKeyWindow && !window.isMainWindow)
         controller.close(); host.stop(); await domains.finishStopping()

@@ -883,7 +883,13 @@ import RiftletCore
                 targetIdentityFailure = ["predicates": predicates, "values": values,
                     "failedPredicates": predicates.filter { !$0.value }.map(\.key).sorted()]
             }
-            let observedFailure = evidence()
+            var observedFailure = evidence()
+            if let window = fullscreenPanel() {
+                observedFailure["fullscreenPanel"] = [
+                    "number": window.windowNumber, "frame": NSStringFromRect(window.frame),
+                    "visibleDomainIDs": UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window).sorted(),
+                    "nodes": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)]
+            }
             modules.tray.collapseMenu()
             let visibilityRestored = await restoreApplications()
             if applicationVisibility.contains(where: \.restorationOwed) {

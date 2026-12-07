@@ -106,7 +106,7 @@ import NearpaneCore
         }
     }
 
-    @Test func nativeRosterKeepsDisplaySizedCardsAfterToolsAndScrollsWithoutShrinking() async throws {
+    @Test func selectedNativeRosterKeepsItsCardGeometryAndScrollsWithoutShrinking() async throws {
         _ = NSApplication.shared
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
         await host.start()
@@ -149,26 +149,37 @@ import NearpaneCore
             try #require(host.bus.acceptDesktop(sample))
             let content: PanelContent = voice || tray || (pinClock && primary) ? .full : .spacesOnly
             controller.place(on: screen, primary: primary ? screen.id : "other-display", content: content)
+            controller.domainSelection.selectManually(BuiltinCatalog.desktop, favoriteIDs: [])
+            controller.domainSelection.collapseOverflow()
+            controller.place(on: screen, primary: primary ? screen.id : "other-display", content: content)
             // The live roster intentionally renders only for a presented panel. Exercise
             // that existing lifecycle with synthetic observations and no domain services.
             controller.presentIfNeeded()
             try #require(window.isVisible && !window.isKeyWindow)
-            surface.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(70))
-            surface.displayIfNeeded()
             let hosting = try #require(surface.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
+            let fullPanel = try #require(settings.panel(on: screen, fallbackEdge: .right))
+            let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: content)
+            let composition = DualSurfaceLayout(width: fullPanel.width, height: fullPanel.height,
+                settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
+                favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
+                activeModuleID: BuiltinCatalog.desktop, edge: .right, spaceCount: count,
+                displayAspectRatio: frame.width / frame.height)
+            let layout = composition.content
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            repeat {
+                surface.layoutSubtreeIfNeeded()
+                surface.displayIfNeeded()
+                if abs(hosting.bounds.height - composition.height) <= 2 { break }
+                try await Task.sleep(for: .milliseconds(20))
+            } while ContinuousClock.now < deadline
+            try #require(abs(hosting.bounds.height - composition.height) <= 2)
+            #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.desktop)
             let pixels = try #require(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
             hosting.cacheDisplay(in: hosting.bounds, to: pixels)
             if let dir = ProcessInfo.processInfo.environment["NEARPANE_ROSTER_SAMPLE_DIR"] {
                 try #require(pixels.representation(using: .png, properties: [:]))
                     .write(to: URL(fileURLWithPath:dir).appendingPathComponent("roster-\(voice)-\(tray)-\(pinClock)-\(primary)-\(count).png"))
             }
-            let fullPanel = try #require(settings.panel(on: screen, fallbackEdge: .right))
-            let layout = LayoutComposer.compose(width: 220, height: fullPanel.height,
-                pinnedCount: primary ? host.registry.pinnedModules.count : 0,
-                expanded: false, settings: settings, content: content, voiceEnabled: voice, trayEnabled: tray,
-                toolOrder: host.registry.preferences.filter(\.enabled).map(\.id), spaceCount: count,
-                displayAspectRatio: frame.width / frame.height)
             // V2 gives every Space the full display ratio plus 8pt internal glass.
             // Window images keep their own size and offset inside that stable canvas;
             // the old per-window card heights and 18pt captions no longer apply.
@@ -236,8 +247,8 @@ import NearpaneCore
                 func containsScroller(_ view: NSView) -> Bool {
                     view is NSScrollView || view.subviews.contains { containsScroller($0) }
                 }
-                // The tools above the roster may have their own independent scroll view.
-                // Supply the same presentation prerequisites to this isolated roster fixture.
+                // Supply the same selected-domain presentation prerequisites to
+                // this isolated roster fixture, preserving its own scroll view.
                 let display = SurfaceDisplay()
                 display.id = screen.id
                 display.interactionVisible = true

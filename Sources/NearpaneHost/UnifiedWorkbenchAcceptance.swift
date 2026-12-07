@@ -441,6 +441,28 @@ enum UnifiedWorkbenchAcceptance {
             guard failures == 0 else { throw Failure("\(failures) verification checks failed; native images and separate input diagnostics were preserved.") }
             writeReceipt("PASS")
         } catch {
+            // Preserve the live native state before withdrawing the panel. A
+            // missing semantic workspace must remain distinguishable from a
+            // failed button action or an editor that did not remount.
+            if let panel = sidebar?.window, panel.isVisible {
+                let editor = nativeTextEditor("quick-notes-editor", in: panel)
+                let failure: [String: Any] = [
+                    "error": error.localizedDescription,
+                    "windowNumber": panel.windowNumber, "windowFrame": NSStringFromRect(panel.frame),
+                    "visibleDomainIDs": visibleDomainIDs(in: panel).sorted(),
+                    "nativeNotebookEditorVisible": editor != nil,
+                    "nativeNotebookEditorFrame": editor.map {
+                        NSStringFromRect(panel.convertToScreen($0.convert($0.bounds, to: nil)))
+                    } ?? "unavailable",
+                    "nodes": nativeAccessibilityDiagnostics(in: panel)
+                ]
+                if let data = try? JSONSerialization.data(withJSONObject: failure, options: [.prettyPrinted, .sortedKeys]) {
+                    try? data.write(to: output.appendingPathComponent("failed-sidebar-state.json"), options: .atomic)
+                }
+                if let picture = try? await capture(panel, name: "failed-sidebar-state", to: output) {
+                    pictures.append(picture)
+                }
+            }
             sidebar?.hide()
             writeReceipt("FAIL", error: error.localizedDescription)
             throw error
@@ -450,22 +472,52 @@ enum UnifiedWorkbenchAcceptance {
     /// Observe the real selected workspace, excluding clipped or hidden native
     /// accessibility nodes. No model selection is read or changed by these helpers.
     static func visibleDomainFrame(_ moduleID: String, in window: NSWindow) -> NSRect? {
-        let identifier = "nearpane-domain-workspace-" + moduleID
-        return nativeSemanticFrames(in: window).first { row in
-            guard row.identifier == identifier, let frame = row.frame else { return false }
-            let shown = frame.intersection(window.frame)
-            return shown.width > 1 && shown.height > 1
-        }?.frame
+        visibleDomainFrames(in: window)[moduleID]
     }
 
     static func visibleDomainIDs(in window: NSWindow) -> Set<String> {
-        let prefix = "nearpane-domain-workspace-"
-        return Set(nativeSemanticFrames(in: window).compactMap { row in
-            guard row.identifier.hasPrefix(prefix), let frame = row.frame else { return nil }
+        Set(visibleDomainFrames(in: window).keys)
+    }
+
+    private static func visibleDomainFrames(in window: NSWindow) -> [String: NSRect] {
+        guard window.isVisible else { return [:] }
+        func visible(_ frame: NSRect?) -> Bool {
+            guard let frame, frame.origin.x.isFinite, frame.origin.y.isFinite,
+                  frame.width.isFinite, frame.height.isFinite else { return false }
             let shown = frame.intersection(window.frame)
-            guard shown.width > 1 && shown.height > 1 else { return nil }
-            return String(row.identifier.dropFirst(prefix.count))
-        })
+            return shown.width > 1 && shown.height > 1
+        }
+        let rows = nativeSemanticFrames(in: window)
+        // The covering function board makes the workspace inaccessible even
+        // when an embedded native editor remains mounted underneath it.
+        guard !rows.contains(where: {
+            $0.identifier == "nearpane-domain-overflow-close" && visible($0.frame)
+        }) else { return [:] }
+        let prefix = "nearpane-domain-workspace-"
+        var frames: [String: NSRect] = [:]
+        for row in rows where row.identifier.hasPrefix(prefix) && visible(row.frame) {
+            frames[String(row.identifier.dropFirst(prefix.count))] = row.frame
+        }
+        // Embedded native scroll surfaces expose their own identities; SwiftUI
+        // need not retain a second AX node for the enclosing workspace marker.
+        // Require the actual visible editor/lyric viewport, not a selected button.
+        if frames[BuiltinCatalog.memo] == nil,
+           let editor = nativeTextEditor("quick-notes-editor", in: window),
+           let viewport = editor.enclosingScrollView, viewport.window === window,
+           !viewport.isHiddenOrHasHiddenAncestor {
+            let shown = viewport.visibleRect.intersection(viewport.bounds)
+            if shown.width > 1 && shown.height > 1 {
+                let frame = window.convertToScreen(viewport.convert(shown, to: nil))
+                if visible(frame) { frames[BuiltinCatalog.memo] = frame }
+            }
+        }
+        if frames[BuiltinCatalog.lyrics] == nil,
+           let row = rows.first(where: {
+               $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" && visible($0.frame)
+           }) {
+            frames[BuiltinCatalog.lyrics] = row.frame
+        }
+        return frames
     }
 
     static func waitForDomains(_ expected: Set<String>, in window: NSWindow) async throws {

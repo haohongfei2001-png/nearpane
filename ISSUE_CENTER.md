@@ -297,6 +297,8 @@
 
 **代码跟踪。** Space 边界变更时，FullscreenPresentation 会撤下工具表面并舍弃前次呈现的观测依据；状态机仍保留前一阶段，接到新的普通桌面观测后才切回 ordinary。普通侧栏的抑制又以该阶段判定。这些路径可解释两个表面交接时出现空档；较长时间只剩主窗的个案究竟缺哪个状态更新仍待同步内部跟踪。[FullscreenPresentation.swift L85–95](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/FullscreenPresentation.swift#L85-L95)、[FullscreenTransition.swift L90–102](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneCore/FullscreenTransition.swift#L90-L102)。
 
+**全屏中的五个入口与回到普通桌面后的恢复。** 01:48（UTC+8）从普通 Space 4 的 240×772 pt 侧栏进入原生全屏 Space 427。在收起竖条上逐个用鼠标点击待办、记事本、截图、音乐和文件，五项均能命中相应模块的实际元素，随后再次收起。夹具收到原生退出通知，回到原前台及 Space 4，当次快照中普通侧栏未出现。随后三轮恢复操作分别在普通 Space 4 下等待、打开主窗、进入显示设置、更换屏幕边缘、恢复原边缘、更改全屏竖条设置及恢复原值。更改的选项均读回为目标值。21 个观察段各长 1.857–2.079 秒，合计 187 次窗口采样均未见侧栏。该结果限定于各观察段；另一次正常重启后侧栏恢复见上文。回归应连续操作五个入口后再退出全屏，同时核对原 Space、原侧栏和五个入口的实际可点击性。[逐项脱敏回执](docs/verification/stable-0.0.7-patrol/sidebar-fullscreen-returns.json)。
+
 ### NP-STAGE-MANAGER-AVOIDANCE-001 — Stable 正式版避让 Apple 原生 Stage Manager 缩略栏
 
 - **优先级：** P1
@@ -424,6 +426,8 @@
 
 **2026-12-08 正式包失写与恢复实测。** Stable 0.0.7（127），冻结提交 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`，macOS 27.0（26A428），普通用户。给隔离测试资料中的文件板保存目录设置用户不可变标志后，将已知字节的合成小文件真实拖入侧栏。预期侧栏可识别本次保存失败。5/5 次未新增条目或半成品，侧栏可访问性树中没有本次失败说明，转入仓库均发现中文前缀搭配英文权限说明，暴露内部临时 UUID。解除测试目录标志后，同一文件 5/5 次重新拖入并与源文件逐字节相符。临时处理为到仓库查看失败、恢复保存目录可写后重拖。修复及回归还应核对前台反馈可见、错误可本地化且不披露内部临时名。实测未覆盖屏幕阅读器朗读、指针悬停帮助或慢文件进行中呈现。[逐轮脱敏记录](docs/verification/stable-0.0.7-patrol/file-import-recovery-001.json)
 
+**2026-12-08 隔离小卷的实际磁盘耗尽。** 同一正式签名 127 在 24 MiB HFS+ 测试卷仅余 2,535,424 字节时，从文件板正常拖入 6,291,456 字节的合成文件。5/5 次导入失败，仓库显示中文「文件未保存」后接英文系统错误，并显示内部以点开头的临时 UUID；未留下新目的条目或半成品，原有对照文件哈希一致。释放空间至 24,555,520 字节后，同一文件重新拖入 5/5 次出现实际仓库行，已存副本与外部源文件哈希一致。原保存目录身份已恢复，测试卷已卸载。本轮记录的是仓库提示；文件板当时有无提示没有单独采样。建议为磁盘空间不足提供用户可读的可恢复原因，避免展示产品临时文件名。[五轮字节、错误与恢复记录](docs/verification/stable-0.0.7-patrol/file-import-disk-full.json) · [FileTrayModule.swift L134](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L134)。
+
 ### NP-TASK-WAREHOUSE-001 — 待办缺失基本管理且检索状态下新增不可达
 
 - **优先级：** P1；**状态：** 待开发。
@@ -511,12 +515,14 @@
 
 ### NP-DUAL-SURFACE-001 — 统一功能按钮与单一领域工作板
 
-- **状态：** 开发中，源码待 macOS 构建及原生交互验证；不表示已发行。
+- **状态：** 开发中；macOS 27 ARM 已编译出真实开发应用，完成部分原生验收。Intel 编译与完整双板原生场景仍待修正后重跑，不表示已发行。
 - **范围：** 四个常用入口与更多覆盖层、独立领域切换、真实新文件和音乐自动呈现、手动选择保护、截图三模式与四张图片、历史到期后仍可滚动、普通/全屏共用选择、四边可见恢复竖条。
 - **实现：** 普通和全屏采用同一布局计算与领域状态；模块数据和业务实例继续由既有宿主拥有。只挂载实际选中工作板，记事本按表面保留同一个原生编辑器、撤销记录、光标及滚动位置，切换时提交组合输入并释放焦点。文件新到达依据成功导入事件；音乐自动呈现从共享模块真实状态转换触发，避免启动遗漏和重建回放。窄面板按正常按钮尺寸换列；更多扩展保留原屏幕起点；短面板与活动截图保留取消入口。常用入口一次保存，隐藏入口不等于停用。
 - **验证计划：** 现有 Stable 开发 CI 执行完整源码测试、打包与原生界面场景；新版场景通过真实鼠标点击检查单域可达、记事本输入/切换、截图模式/取消、更多及四边全屏。状态根据实际结果更新。历史 V2.3 与旧 R4 多板图集不作为本次双板已通过的依据。
 - **首次云端运行：** [run 47877842192](https://github.com/haohongfei2001-png/nearpane/actions/runs/47877842192)，源码 `cd7165cc3e8cd522ba7260965b93ca4673c21d40`。运行最终为 failure、唯一 native job 为 cancelled，未分配执行器、没有任何步骤或可下载日志；不构成编译失败或测试通过的证据。后续双板分支同时请求 Apple Silicon 与 Intel 的 macOS 26 原生执行器，保持产品部署版本与全部验收步骤，按实际架构分别保存结果。
 - **首次实际编译：** [run 47881824633](https://github.com/haohongfei2001-png/nearpane/actions/runs/47881824633)，源码 `dce0fda08e1e64cf3c2ca94a050a9e39eb5d794b`。Intel执行器进入编译，发现原生无障碍标识符的非Optional返回值被条件绑定，以及SwiftUI拖放闭包类型检查超时；测试尚未执行。已分别规范化标识符类型、将拖放操作提取为明确类型的独立方法，待重新编译确认。该轮ARM任务仍未分配执行器并被取消；下一轮改用标准`xcode-27`获取macOS 27 ARM构建与原生结果，保留Intel macOS 26覆盖最低支持系统，并记录实际操作系统、架构、Xcode、Swift及源码身份。不同环境的结果不互相冒用。
+- **首轮 ARM 原生结果：** [run 47885967218](https://github.com/haohongfei2001-png/nearpane/actions/runs/47885967218)，源码 `7288bd7ef3b19d88d2c4b8f02c5f9b3ea55b18c5`。ARM 实际环境为 macOS 27.0.1／Xcode 27.1／Swift 6.4；源码测试执行 1,446 项、225 个 suite，记录 10 个 issue，不能据此称整套通过。原生编辑器重新挂载后的撤销、光标与滚动保留，音乐真实到达事件，窄板换列、四边 44×82 竖条、更多原点及短视口回归已通过。独立 debug 应用构建成功，记事本编辑/恢复/正常退出及设置验收 PASS。Stable 预设打包因缺少 0.0.8 文档失败；普通窗口验收未执行。统一工作台、全屏工具、浏览器全屏在工作区可见性查询处失败；后两个失败截图实际显示正确的原生歌词/记事本，不能把语义查询失败等同于未渲染，也不能用图片替代余下场景的完整通过。Stage Manager 系统开关未开启，观察为 NOT_RUN。
+- **针对该轮的修正：** 测试显式选择需要验证的领域、给横向夹具传入正确边缘、使合成障碍与实际面板相交，并补齐原生按钮测试的无障碍环境。原生场景用目标窗口内真正可见的编辑器/歌词视口补充外层工作区标识，保留物理点击、恰好一个领域与切回后的正文/组合输入/文档身份断言；失败前新增截图及 AX 状态。0.0.8 安装和隐私文档已补齐。该轮 Intel 实际环境为 macOS 26.6.1／Xcode 26.6／Swift 6.3.3，原标识符错误已消失，仍有 ScrollView 长表达式类型检查超时；现将渲染、布局回调与领域回调分成返回 opaque View 的方法，保持原滚动和状态语义，待下一轮实际编译验证。
 - **继承：** NP-SIDEBAR-ENTRY-001 的可达性由本批修复与验证。其他已登记的 0.0.7 仓库、截图目标、避让、搜索及全屏返回缺陷继续开放，不因改版自动关闭。
 
 ## 5. 关闭与继承规则
@@ -533,3 +539,31 @@
 - **源码。** [编辑与预览](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductFeedbackSettings.swift#L87-L104) 由编辑发起一次延迟保存，成功创建预览会清空共用 notice。[草稿落盘及面板轮询](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductFeedbackSettings.swift#L187-L200) 在保存失败时将同一 notice 设为警告，周期任务只刷新投递记录。两条状态目前没有独立的已保存修订标记支撑。
 - **临时处理与修复。** 保持窗口打开，等存储恢复后再编辑一次。建议独立跟踪最后成功写入的修订，直至实际补存后再撤销未保存提示；为仍脏的草稿提供可见重试，并避免并发旧修订覆盖新文字。
 - **回归。** 对包含新正文的本机预览重复注入忙写与恢复，分别核对预览、未保存提示和独立数据库。覆盖保持不动、再次编辑、手动重试、正常退出和异常终止恢复。所有本机步骤应保持投递计数不变。[五轮脱敏回执](docs/verification/stable-0.0.7-patrol/feedback-draft-001.json)
+
+
+### NP-LYRICS-IMPORT-001 — 中文音乐板把 LRC 偏移格式错误提示成读文件失败，并显示英文解析器原文
+
+- **P3，音乐板／本地歌词导入，待修复。** 2026-12-08，macOS 27.0（26A428），已核对身份的 Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。已在正式签名程序与独立歌词资料实机验证。
+- **复现。** 在可读取的普通文本文件中写入 `[offset:not-a-number]`，下一行给出正常时间戳与合成歌词，保存为 UTF-8 编码的 .lrc。真实 Music 处于播放状态时，在音乐板设置中点击「导入歌词」，从原生面板选择该文件并确认。
+- **期望。** 中文反馈能区分不能访问文件与已读到文件、字段格式无效，说明 offset 要填整数毫秒，并表明此前歌词是否保留。
+- **实测。** 五次实际选择、确认后均见「歌词文件无法读取：Invalid LRC offset.」。使用者容易误查文件权限或编码，仍需自行理解英文才能找到应改的项目。此前私有歌词目录逐文件哈希及原有完整歌词入口保持不变。
+- **已确认的路径。** [LRCReader.swift 第 34 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricServices/LRCReader.swift#L34) 将非整数偏移识别为无效文档并生成英文原因；[LyricAppModel.swift 第 801 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L801) 将原因直接拼接进中文读文件提示。与文件板的导入反馈及旧 R4 歌词视口问题分别追踪。
+- **临时处理与修复。** 删除无效 offset 标签或改为整数，例如 `[offset:0]`，再导入。建议解析层提供可本地化的错误类别及字段位置，界面按类别给出中文原因和修正示例。回归时分别覆盖文件不可读、无效偏移、无效时间戳及有效文件，核对旧绑定、中文提示和再次导入。[合成输入及五轮回执](docs/verification/stable-0.0.7-patrol/lyrics-import-001.json)
+
+### NP-FEEDBACK-CANCEL-001 — 尚未投递的反馈在取消时要求「申请删除」，并提示等待服务回执
+
+- **P3，反馈与建议／反馈记录，待修复。** 适用版本 Stable 0.0.7（127），冻结提交 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。2026-12-08，macOS 27.0（26A428）。将未改动的正式反馈视图、控制器及锁定版本的 SQLite 存储装入独立图形测试应用，使用进程内传输对象记录调用。已在该冻结界面实测，正式签名安装包的此条记录路径尚未实测。
+- **前置与复现。** 在独立反馈库中准备一条 `queued`、`attempts=0` 的虚构反馈。打开反馈记录，确认「已保存在本机，等待服务接收」，点击「取消投递」。先关闭确认框检查行状态，再重复点击并确认，核对该 UUID 的 SQLite 状态与传输调用次数。
+- **预期。** 清楚说明将停止本机待投递任务，确认按钮与入口动作一致。**实际。** 确认框写着「申请删除这条反馈？已经进入私有反馈中心的副本需要维护者处理，结果以服务回执为准。」，操作按钮写着「申请删除」。5/5 个独立 UUID 均复现。关闭确认时仍是 queued；确认后各自变为 cancelled，尝试次数与传输调用都是 0。已投递控制记录另覆盖提交、查状态、删除的进程内调用各五次。
+- **影响与临时处理。** 准备撤回仍在本机的反馈时，用户难以判断正文是否已经离开电脑。对于明确显示等待接收、尝试次数为零的测试记录，确认会在本机取消，随后可在记录中核对状态。实际向外传输 0 次。[五轮状态与调用记录](docs/verification/stable-0.0.7-patrol/feedback-cancel-001.json) · [冻结反馈界面实机截图](docs/verification/stable-0.0.7-patrol/feedback-cancel-001.png)
+- **根因与修复。** 列表根据 attempts 选择动作标题，两种动作却只把记录 ID 传给相同的确认框。控制器完成后也统一使用删除状态提示。建议在打开确认时保存待确认的动作类型，并让对话框、确认按钮、完成提示与存储层状态一致。[ProductFeedbackSettings.swift L233–238](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductFeedbackSettings.swift#L233-L238) · [列表入口 L280–285](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductFeedbackSettings.swift#L280-L285) · [完成提示 L137–143](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductFeedbackSettings.swift#L137-L143) · [锁定的 FeedbackStore.swift L218–224](https://github.com/haohongfei2001-png/Riftlet/blob/51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f/Sources/RiftletFeedback/FeedbackStore.swift#L218-L224)
+- **回归。** 分别建立未尝试投递、已尝试但未获回执、已送达三种记录。逐种核对入口、关闭确认、确认操作、数据库状态、HTTP 调用与可见的完成提示。对第一种情况确认关闭不改状态，确认撤回仅发生在本机。
+
+### NP-LYRICS-LINE-SEEK-001 — 完整歌词页右键歌词正文只出现文本菜单，缺少「从这一句播放」
+
+- **P2，音乐板／完整歌词，待修复。** 2026-12-08，macOS 27.0（26A428），正式签名 Nearpane Stable 0.0.7（127），冻结提交 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。Apple Music 播放本地曲目，在独立 Nearpane 资料导入含原文、译文及逐句时间戳的原创 LRCX。当前歌词绑定已与输入文件逐字节比对。
+- **复现。** 播放曲目，打开「设置 → 音乐板 → 完整歌词」。滚至 00:40 的原创句「巡检040 细雨停在窗边」。用鼠标在歌词文字上按右键。测试时 AX 命中该句，WindowServer 同时观测到弹出菜单。
+- **预期。** 用户可直接在该句菜单选择「从这一句播放」，按当前录音及歌词校准时间跳转。**实测。** 菜单的 Look Up、Translate 均引用刚点中的整句，其他可见项含 Copy、Share、Font、Speech 等，完整菜单中没有逐句播放。留有正文及完整菜单截图的这一轮已在签名应用复现。追加七轮正文右键，7/7 都留下完整的系统文字菜单图，均缺少「从这一句播放」。连同首次，目前共有八张经核对的菜单图。追加的前六轮，查询及翻译项显示的整句与点击前的 AX 目标一致。第七轮 AX 原计划点 14 秒句，菜单实际显示 20 秒句，当时自动跟随播放，该差异没有归因。另有未读到菜单的早期尝试，单列在台账。[七轮完整菜单](docs/verification/stable-0.0.7-patrol/lyrics-line-seek-001-seven.png) 另一次真实播放进度条拖动 5/5 可从 Music 读回目标进度。[现场图](docs/verification/stable-0.0.7-patrol/lyrics-line-seek-001.png) · [窗口及原创夹具指纹](docs/verification/stable-0.0.7-patrol/lyrics-line-seek-001.json)
+- **用户影响与临时处理。** 在长歌词中找到目标句后，右键正文无法直接跳到该时间。当前可返回音乐板手动拖动播放进度。
+- **源码与定位。** 同一 `Text(cue.text)` 同时启用系统文本选择，并附加含「从这一句播放」的 SwiftUI contextMenu。实际所见是所选正文的系统菜单。文本处理层与行菜单的优先关系是待对照的解释。播放器跳转函数已定义，当前截图无法证明请求到达播放器。[LyricAuxiliaryController.swift L335–346](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricUI/LyricAuxiliaryController.swift#L335-L346) · [LyricAppModel.swift L365–369](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L365-L369)
+- **修复与回归。** 让正文右键能直接到达逐句播放，并保留复制和选择。分别右键实词、空白行内区域、已有选区，核对未选中过的五个不同时间点。再用 Apple Music 自身的位置验证跳转，并覆盖已校准歌词、无法跳转的曲目、纯文本歌词与无障碍键盘路径。

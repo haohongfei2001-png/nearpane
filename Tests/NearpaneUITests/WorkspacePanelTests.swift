@@ -321,9 +321,15 @@ import Testing
         panels.request(screen.id)
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .toolsOnly)
-        // No display observation has supplied a Space card in this fixture.
-        // Yielding the switcher therefore cannot remove a phantom placeholder.
-        #expect(try #require(panel.requestedFrame?.height) == originalHeight)
+        // Stage Manager removes the Spaces selector. Its removal can reduce
+        // the number of button rows even when no domain is currently selected.
+        let tools = DualSurfacePolicy.enabled(host.registry.preferences, content: .toolsOnly)
+        let favorites = DualSurfacePolicy.favorites(tools)
+        let stagedFrame = try #require(panel.requestedFrame)
+        let selectorHeight = DualSurfacePolicy.buttonBoardExtent(itemCount: favorites.count,
+            horizontal: false, showsOverflow: tools.count > favorites.count, thickness: Double(stagedFrame.width))
+        #expect(stagedFrame.height == CGFloat(selectorHeight) && stagedFrame.height <= originalHeight)
+        #expect(panel.domainSelection.activeModuleID == nil)
         #expect(panel.window?.collectionBehavior.contains(.transient) == true)
         #expect(panel.window?.collectionBehavior.contains(.stationary) == false)
         panels.setMissionControl(.exposed)

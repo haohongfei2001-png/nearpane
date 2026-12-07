@@ -151,7 +151,12 @@ struct NativeStagePanelPlacementTests {
 
     private func thumbnailColumn(overlapping frame: CGRect, edge: SurfaceEdge) -> [CGRect] {
         let safe = visibleFrame, width: CGFloat = 240, height: CGFloat = 140
-        let x = edge == .left || edge == .top ? safe.minX + 6 : safe.maxX - 6 - width
+        // A buttons-only horizontal panel is naturally short and centered; it
+        // need not touch a screen-edge column. Put the synthetic obstruction
+        // across its actual frame so this fixture still exercises avoidance.
+        let x = edge.isHorizontal
+            ? min(safe.maxX - width, max(safe.minX, frame.midX - width / 2))
+            : edge == .left ? safe.minX + 6 : safe.maxX - 6 - width
         let y = min(safe.maxY - height, max(safe.minY, frame.midY - height / 2))
         let secondY = y - height - 24 >= safe.minY ? y - height - 24 : y + height + 24
         return [CGRect(x: x, y: y, width: width, height: height),

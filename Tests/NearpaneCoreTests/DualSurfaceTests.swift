@@ -274,7 +274,7 @@ struct DualSurfaceTests {
         #expect(layout.height == 308)
 
         let horizontal = DualSurfaceLayout(width: 1000, height: 112,
-            enabledModuleIDs: ids, favoriteButtonCount: 4, activeModuleID: nil)
+            enabledModuleIDs: ids, favoriteButtonCount: 4, activeModuleID: nil, edge: .top)
         #expect(horizontal.buttonBoard == SurfaceRect(width: 308, height: 112))
         #expect(horizontal.content.contentWidth == 308)
     }

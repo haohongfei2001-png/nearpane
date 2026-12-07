@@ -430,6 +430,12 @@ import NearpaneUI
             receipt["normalNativeExitObserved"] = true
             save("PASS")
         } catch {
+            if let surface = panel() {
+                receipt["failurePanel"] = [
+                    "number": surface.windowNumber, "frame": NSStringFromRect(surface.frame),
+                    "visibleDomainIDs": UnifiedWorkbenchAcceptance.visibleDomainIDs(in: surface).sorted(),
+                    "nodes": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: surface)]
+            }
             if !boundaryFinished {
                 boundaryFinished = await boundary.finish()
                 receipt["ordinaryBoundaryFailureRecoveryCompleted"] = boundaryFinished
