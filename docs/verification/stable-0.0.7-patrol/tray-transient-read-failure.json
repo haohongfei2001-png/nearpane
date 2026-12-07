@@ -1,0 +1,212 @@
+{
+  "layer": "Frozen TrayModule with its production TrayOwner, QueueStore and native SQLite, simulation mode, denied external transport and a throwaway directory. No UI or signed host is claimed in these five cycles.",
+  "frozen": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "dependency": "haohongfei2001-png/Riftlet@51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f, domain verified by the frozen dependency lock",
+  "rounds": [
+    {
+      "verified": true,
+      "notice": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "epoch": 1796675003.675815,
+      "originalsIntact": true,
+      "warehouseBefore": [
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B"
+      ],
+      "after": [
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "camera"
+      ],
+      "round": 1,
+      "warehouseDuring": [],
+      "warehouseAfter": [
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B"
+      ],
+      "during": [
+        "camera"
+      ],
+      "before": [
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "camera"
+      ]
+    },
+    {
+      "warehouseAfter": [
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B"
+      ],
+      "epoch": 1796675003.67675,
+      "verified": true,
+      "before": [
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "camera"
+      ],
+      "during": [
+        "camera"
+      ],
+      "notice": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "warehouseBefore": [
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B"
+      ],
+      "warehouseDuring": [],
+      "originalsIntact": true,
+      "after": [
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "camera"
+      ],
+      "round": 2
+    },
+    {
+      "warehouseAfter": [
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B"
+      ],
+      "epoch": 1796675003.6775389,
+      "verified": true,
+      "before": [
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "camera"
+      ],
+      "during": [
+        "camera"
+      ],
+      "notice": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "warehouseBefore": [
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B"
+      ],
+      "warehouseDuring": [],
+      "originalsIntact": true,
+      "after": [
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "camera"
+      ],
+      "round": 3
+    },
+    {
+      "warehouseAfter": [
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B"
+      ],
+      "epoch": 1796675003.678283,
+      "verified": true,
+      "before": [
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "camera"
+      ],
+      "during": [
+        "camera"
+      ],
+      "notice": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "warehouseBefore": [
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B"
+      ],
+      "warehouseDuring": [],
+      "originalsIntact": true,
+      "after": [
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "camera"
+      ],
+      "round": 4
+    },
+    {
+      "warehouseAfter": [
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B"
+      ],
+      "epoch": 1796675003.678946,
+      "verified": true,
+      "before": [
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "camera"
+      ],
+      "during": [
+        "camera"
+      ],
+      "notice": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "warehouseBefore": [
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B"
+      ],
+      "warehouseDuring": [],
+      "originalsIntact": true,
+      "after": [
+        "54E6FD5B-60FC-44F0-AAC0-6AEB484F251B",
+        "F9A45D1F-92ED-4169-8FFD-487F09D1CBB2",
+        "966C1D58-2FF1-488B-A3B3-4AC1F336288F",
+        "478F2F21-EFDB-4B01-B883-6D4B14BA373F",
+        "35FD9F87-2BB9-45AC-9EB8-4A9E5DC39A63",
+        "camera"
+      ],
+      "round": 5
+    }
+  ]
+}
