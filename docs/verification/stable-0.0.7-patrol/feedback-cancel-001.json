@@ -1,0 +1,74 @@
+{
+  "formalVersion": "Stable 0.0.7 (127)",
+  "testedLayer": "macOS GUI fixture compiled with unchanged frozen ProductFeedbackSettings and pinned storage, in-process transport spy",
+  "revision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "storageRevision": "51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f",
+  "sourceHashes": {
+    "RiftletFeedback/FeedbackStore.swift": "81a88a4236cb1ee3d637d2e57914884a4671f314ebfd8a83a548e6ff04c9cf69",
+    "Fixture/ProductFeedbackSettings.swift": "7b65891ea58408cc992d49e1d60398bd0008132c05742779b5a04865f4210f58"
+  },
+  "cancelCopy": [
+    {
+      "run": "2cdcac18-0fa7-469e-b339-5b6f6e3d9122",
+      "id": "3cea7563-f8d5-4853-a121-14b6ef58aa02",
+      "before": "queued",
+      "after": "cancelled",
+      "attempts": 0,
+      "transport": 0,
+      "alert": "申请删除这条反馈？已经进入私有反馈中心的副本需要维护者处理，结果以服务回执为准。",
+      "confirmation": "申请删除",
+      "dialogSHA256": "e7447e28445240e783586bb98861ec03a5c3a1527e2903ef284f483758bc5995"
+    },
+    {
+      "run": "475c24de-700c-483f-a3b8-b369f856bfdd",
+      "id": "41785629-1c27-465d-8e19-0624181bd0a7",
+      "before": "queued",
+      "after": "cancelled",
+      "attempts": 0,
+      "transport": 0,
+      "alert": "申请删除这条反馈？已经进入私有反馈中心的副本需要维护者处理，结果以服务回执为准。",
+      "confirmation": "申请删除",
+      "dialogSHA256": "acdb1b85ead21e15c8064e95e0098d5d98b97134ac0ae355e04e838c0730b6d4"
+    },
+    {
+      "run": "8052a81f-f7c8-4bf8-a5f3-ef05e0d36bbd",
+      "id": "81d7c631-9b22-432f-9761-a60bbdedf9e2",
+      "before": "queued",
+      "after": "cancelled",
+      "attempts": 0,
+      "transport": 0,
+      "alert": "申请删除这条反馈？已经进入私有反馈中心的副本需要维护者处理，结果以服务回执为准。",
+      "confirmation": "申请删除",
+      "dialogSHA256": "c580f2e22bd5b6804b306fc2e81a57f770f82a7f00b1de72c6c24c384e423a2d"
+    },
+    {
+      "run": "d64b66ef-e1e8-43b3-8421-5c32337d1ceb",
+      "id": "9428e57c-b3a7-4125-b70f-94b2d50bba97",
+      "before": "queued",
+      "after": "cancelled",
+      "attempts": 0,
+      "transport": 0,
+      "alert": "申请删除这条反馈？已经进入私有反馈中心的副本需要维护者处理，结果以服务回执为准。",
+      "confirmation": "申请删除",
+      "dialogSHA256": "c4d88ca6f86d8619973ff4c3a9602ece61130012d639a6e202c24d6dc7e9e5d1"
+    },
+    {
+      "run": "e5dc40b7-4300-4cd6-9b17-e3ebecf106fe",
+      "id": "76fcafe5-2fe6-4e0a-bbab-f9b637995b0f",
+      "before": "queued",
+      "after": "cancelled",
+      "attempts": 0,
+      "transport": 0,
+      "alert": "申请删除这条反馈？已经进入私有反馈中心的副本需要维护者处理，结果以服务回执为准。",
+      "confirmation": "申请删除",
+      "dialogSHA256": "290cd5bba9b2c89cc4c7a52d740b42ded89f659a278b19616e7e292b4843d024"
+    }
+  ],
+  "separatelyDeliveredRecords": {
+    "submit": 5,
+    "status": 5,
+    "delete": 5
+  },
+  "externalNetworkRequests": 0,
+  "screenshotSHA256": "9f286471b8875726cfa14f902eaf06a1d54929e6100bea7f10bc36327a64d7db"
+}
