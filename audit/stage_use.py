@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Observe the unmodified candidate beside genuine Stage Manager thumbnails on a disposable Mac."""
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+SOURCE = "a1b712f2e72da91b042ff990adf2519bc446fd4c"
+OBSERVER = r'''
+#import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
+static id getAX(AXUIElementRef e, CFStringRef k) {
+    CFTypeRef v = NULL; if (AXUIElementCopyAttributeValue(e,k,&v)!=kAXErrorSuccess) return nil;
+    return CFBridgingRelease(v);
+}
+static BOOL isPanel(AXUIElementRef e, int depth) {
+    if (depth>10) return NO;
+    NSString *i=getAX(e,kAXIdentifierAttribute);
+    if ([i isKindOfClass:NSString.class] && ([i isEqualToString:@"sidebar-module-scroll"] ||
+        [i isEqualToString:@"nearpane-open-panel"] || [i hasPrefix:@"nearpane-domain-"])) return YES;
+    for (id c in getAX(e,kAXChildrenAttribute))
+        if (isPanel((__bridge AXUIElementRef)c,depth+1)) return YES;
+    return NO;
+}
+static NSDictionary *frame(AXUIElementRef e) {
+    id pos=getAX(e,kAXPositionAttribute),size=getAX(e,kAXSizeAttribute); CGPoint p; CGSize s;
+    if (!pos || !size || CFGetTypeID((__bridge CFTypeRef)pos)!=AXValueGetTypeID() ||
+        CFGetTypeID((__bridge CFTypeRef)size)!=AXValueGetTypeID() ||
+        !AXValueGetValue((__bridge AXValueRef)pos,kAXValueCGPointType,&p) ||
+        !AXValueGetValue((__bridge AXValueRef)size,kAXValueCGSizeType,&s)) return nil;
+    return CFBridgingRelease(CGRectCreateDictionaryRepresentation((CGRect){p,s}));
+}
+int main(int argc,char**argv){@autoreleasepool{
+    if(argc<3)return 2; pid_t pid=atoi(argv[1]), target=atoi(argv[2]);
+    if(argc==4){BOOL b=[[NSRunningApplication runningApplicationWithProcessIdentifier:target] activateWithOptions:NSApplicationActivateIgnoringOtherApps]; printf("%d\n",b); return 0;}
+    NSArray *wins=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
+    AXUIElementRef app=AXUIElementCreateApplication(pid);AXUIElementSetMessagingTimeout(app,0.2f);
+    NSMutableArray *ax=[NSMutableArray array], *host=[NSMutableArray array], *system=[NSMutableArray array], *targetRows=[NSMutableArray array];
+    if(AXIsProcessTrusted()) for(id w in getAX(app,kAXWindowsAttribute)){
+        AXUIElementRef e=(__bridge AXUIElementRef)w;
+        NSDictionary *f=frame(e);
+        // Skip the management window before walking descendants.
+        if(![getAX(e,kAXIdentifierAttribute) isEqual:@"nearpane-main-window"] && f && isPanel(e,0)) [ax addObject:f];
+    }
+    CFRelease(app);
+    CGRect display=CGDisplayBounds(CGMainDisplayID());
+    for(NSDictionary *w in wins){
+        NSDictionary *b=w[(id)kCGWindowBounds];CGRect r; if(!b || !CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)b,&r))continue;
+        if([w[(id)kCGWindowAlpha] doubleValue]<=0 || CGRectIsEmpty(r))continue;
+        NSDictionary *v=@{@"bounds":b,@"id":w[(id)kCGWindowNumber],@"layer":w[(id)kCGWindowLayer]};
+        int owner=[w[(id)kCGWindowOwnerPID] intValue];
+        if(owner==pid)[host addObject:v]; if(owner==target)[targetRows addObject:v];
+        if([w[(id)kCGWindowOwnerName] isEqual:@"WindowManager"] && [w[(id)kCGWindowLayer] intValue]==0 && r.size.width<=display.size.width/4 &&
+           r.size.height<=display.size.height/2 && !CGRectIsEmpty(CGRectIntersection(r,display)) &&
+           (CGRectGetMaxX(r)<=CGRectGetMinX(display)+display.size.width/4 || CGRectGetMinX(r)>=CGRectGetMaxX(display)-display.size.width/4))[system addObject:v];
+    }
+    NSDictionary *v=@{@"frontmost":@(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier),@"expectedFixture":@(target),@"targetOnScreen":targetRows,
+            @"hostOnScreen":host,@"axPanels":ax,@"windowManagerStripCandidates":system,@"canCapture":@(CGPreflightScreenCaptureAccess())};
+    NSData *d=[NSJSONSerialization dataWithJSONObject:v options:0 error:nil]; fwrite(d.bytes,1,d.length,stdout);
+    return 0;
+}}
+'''
+
+
+def save(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+
+
+def command(args, **kwargs):
+    return subprocess.run([str(a) for a in args], check=True, capture_output=True, text=True, **kwargs)
+
+
+def rect(d):
+    return tuple(float(d[k]) for k in ("X", "Y", "Width", "Height"))
+
+
+def overlap(a, b):
+    x, y, w, h = a
+    u, v, z, s = b
+    return max(0, min(x+w, u+z)-max(x, u)) * max(0, min(y+h, v+s)-max(y, v))
+
+
+def main():
+    if len(sys.argv) != 4 or sys.platform != "darwin" or os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted":
+        raise SystemExit("Usage on GitHub-hosted macOS: stage_use.py APP OUTPUT PINNED_SOURCE_DIRECTORY")
+    app, output, src = (Path(v).resolve() for v in sys.argv[1:])
+    output.mkdir(parents=True, exist_ok=True)
+    info = plistlib.loads((app/"Contents/Info.plist").read_bytes())
+    if (info.get("NearpaneSourceRevision"),str(info.get("CFBundleVersion")),info.get("NearpaneReleasePreset")) != (SOURCE,"128","0.0.8"):
+        raise RuntimeError("Unexpected candidate identity")
+    report = {"source":SOURCE, "stage":"NOT_COVERED", "observations":[], "os":command(["sw_vers","-productVersion"]).stdout.strip()}
+    children = []
+    with tempfile.TemporaryDirectory(prefix="stage-patrol-") as temp:
+        temp = Path(temp)
+        helper = temp/"StageProbe"
+        observer = temp/"Observer"
+        original = None
+        def control(state, name):
+            d = output/name
+            d.mkdir(parents=True, exist_ok=True)
+            p = subprocess.run([str(helper),"stage",state], text=True, capture_output=True, timeout=48,
+                               env={**os.environ,"NEARPANE_STAGE_MANAGER_DIAGNOSTICS":str(d)})
+            (d/"driver.log").write_text(p.stdout+"\n"+p.stderr)
+            value = json.loads(p.stdout.strip().splitlines()[-1])
+            save(d/"readback.json",value)
+            return value
+        def start(path, args, name, extra=None):
+            with (output/(name+".log")).open("wb") as log:
+                child=subprocess.Popen([str(path),*map(str,args)],stdout=log,stderr=log,env={**os.environ,**(extra or {})})
+            children.append(child)
+            return child
+        try:
+            driver = src/"scripts/acceptance/stage-manager-control.swift"
+            command(["xcrun","swiftc","-swift-version","5",driver,"-o",helper],timeout=85)
+            (temp/"Observer.m").write_text(OBSERVER)
+            command(["xcrun","clang","-fobjc-arc",temp/"Observer.m","-framework","AppKit","-framework","ApplicationServices","-o",observer],timeout=40)
+            # Establish the actual switch state before requesting a change.
+            initial=control("read","initial")
+            original=initial.get("original")
+            if initial.get("status")!="OK" or not isinstance(original,bool):
+                report["reason"]=initial.get("reason","System switch state unknown"); return
+            enabled=control("on","enable")
+            if enabled.get("status")!="OK" or enabled.get("current") is not True:
+                report["reason"]=enabled.get("reason","Stage Manager did not become active"); return
+            home=temp/"profile";home.mkdir()
+            host=start(app/"Contents/MacOS"/info["CFBundleExecutable"],[],"nearpane",{"CFFIXED_USER_HOME":str(home)})
+            time.sleep(4)
+            if host.poll() is not None: raise RuntimeError("Candidate exited at startup")
+            targets=[]
+            for label in ("A","B"):
+                payload=temp/(f"Stage {label}.app"); binary=payload/"Contents/MacOS/StageProbe"
+                binary.parent.mkdir(parents=True);shutil.copy2(helper,binary)
+                (payload/"Contents/Info.plist").write_bytes(plistlib.dumps(dict(CFBundleName=f"Patrol {label}",CFBundleExecutable="StageProbe",
+                    CFBundleIdentifier=f"com.example.nearpane-patrol-stage.{label.lower()}", CFBundlePackageType="APPL")))
+                command(["codesign","--force","--sign","-",payload])
+                ready=temp/(label+".json")
+                proc=start(binary,["window","Patrol "+label,ready],"target-"+label)
+                end=time.monotonic()+10
+                while time.monotonic()<end and not ready.exists() and proc.poll() is None:time.sleep(.15)
+                if not ready.exists():raise RuntimeError("An independent fixture did not create its real window")
+                targets.append((label,proc.pid,json.loads(ready.read_text())["windowNumber"]))
+            for idx,(label,pid,window) in enumerate([targets[1],targets[0],targets[1]]):
+                command([observer,host.pid,pid,"activate"]);time.sleep(1.3)
+                row=json.loads(command([observer,host.pid,pid],timeout=12).stdout)
+                row["expectedFixtureOnScreen"]=any(w["id"]==window for w in row["targetOnScreen"])
+                areas=[]
+                for h in row["hostOnScreen"]:
+                    hr=rect(h["bounds"])
+                    if not any(max(abs(a-b) for a,b in zip(hr,rect(f)))<=2 for f in row["axPanels"]):continue
+                    for s in row["windowManagerStripCandidates"]:
+                        areas.append({"panel":h["id"],"systemWindow":s["id"],"intersectionPt2":overlap(hr,rect(s["bounds"]))})
+                row["comparisons"]=areas;row["label"]=label
+                if row["canCapture"]:
+                    dest=output/f"{idx+1}-{label}.png"
+                    z=subprocess.run(["/usr/sbin/screencapture","-x",str(dest)],capture_output=True,timeout=12)
+                    if z.returncode==0 and dest.is_file():row["screenshot"]=dest.name
+                report["observations"].append(row)
+                save(output/"receipt.json",report)
+            report["stage"]="OBSERVED_REVIEW_SCREENSHOTS" if any(
+                x["frontmost"]==x["expectedFixture"] and x["expectedFixtureOnScreen"] and x["comparisons"]
+                for x in report["observations"]) else "ON_BUT_NO_COMPARABLE_STRIP_OR_PANEL"
+        except Exception as exc:
+            report["reason"]=str(exc)
+            if isinstance(exc, subprocess.CalledProcessError): (output/"failed-command.log").write_text(str(exc.stderr))
+        finally:
+            for child in reversed(children):
+                if child.poll() is None:
+                    child.terminate()
+                    try: child.wait(timeout=4)
+                    except subprocess.TimeoutExpired: child.kill();child.wait(timeout=4)
+            if isinstance(original,bool):
+                try:
+                    restore=control("on" if original else "off","restore")
+                    report["restored"]=restore.get("status")=="OK" and restore.get("current") is original
+                except Exception as exc:report["restored"]=False;report["restorationError"]=str(exc)
+            save(output/"receipt.json",report)
+
+if __name__=="__main__":
+    main()

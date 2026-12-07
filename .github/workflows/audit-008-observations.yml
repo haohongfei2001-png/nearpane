@@ -1,0 +1,68 @@
+name: Stable 0.0.8 focused input and idle observations
+on:
+  push:
+    branches: [audit/stable-008-native-20261208]
+    paths: ['.github/workflows/audit-008-observations.yml', 'audit/round-observations']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  observe:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        scenario: [hit, ime, feedback, idle, stage]
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Retrieve immutable 0.0.8 (128) engineering package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p evidence "$RUNNER_TEMP/package" "$RUNNER_TEMP/installed"
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16112989045/zip > "$RUNNER_TEMP/candidate.zip"
+          echo "31f5676857ed20a89ad2efd63ee67ae3d55da839b46932b794db8a0b62705148  $RUNNER_TEMP/candidate.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/candidate.zip" -d "$RUNNER_TEMP/package"
+          archive=$(find "$RUNNER_TEMP/package" -name 'Nearpane-0.0.8-128-arm64*.zip' -print -quit)
+          test -f "$archive"
+          ditto -x -k "$archive" "$RUNNER_TEMP/installed"
+          app=$(find "$RUNNER_TEMP/installed" -name Nearpane.app -type d -print -quit)
+          test -x "$app/Contents/MacOS/NearpaneHost"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneStageEngineSourceRevision' "$app/Contents/Info.plist")" = a1b712f2e72da91b042ff990adf2519bc446fd4c
+          { sw_vers; uname -m; shasum -a 256 "$archive"; /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"; system_profiler SPDisplaysDataType; } > evidence/environment.txt
+          echo "APP=$app" >> "$GITHUB_ENV"
+          if [[ "${{ matrix.scenario }}" != stage ]]; then /usr/bin/open "$app"; sleep 2; /usr/bin/open "$app"; fi
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario == 'stage'
+        with:
+          ref: a1b712f2e72da91b042ff990adf2519bc446fd4c
+          path: frozen
+          sparse-checkout: scripts/acceptance
+          persist-credentials: false
+      - name: Independently observe the frozen candidate
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        timeout-minutes: 16
+        run: |
+          export OUT="$PWD/evidence/${{ matrix.scenario }}"
+          case "${{ matrix.scenario }}" in
+            hit)
+              OUT="$PWD/evidence/business-control" bash audit/occlusion.sh || true
+              bash audit/occlusion-corroborate.sh ;;
+            ime) bash audit/ime.sh ;;
+            feedback) bash audit/feedback.sh ;;
+            idle) python3 audit/idle_use.py ;;
+            stage) python3 audit/stage_use.py "$APP" "$OUT" "$PWD/frozen" ;;
+          esac
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-focus-${{ matrix.scenario }}
+          path: evidence
+          retention-days: 21

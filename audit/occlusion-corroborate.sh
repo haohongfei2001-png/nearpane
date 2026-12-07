@@ -12,6 +12,7 @@ cat > "$work/probe.m" <<'OBJC'
 #import <ApplicationServices/ApplicationServices.h>
 #import <unistd.h>
 #import <math.h>
+#import <Vision/Vision.h>
 
 static NSString *out;
 static AXUIElementRef root;
@@ -89,12 +90,12 @@ static NSArray *hitPath(CGPoint p){
     id node=CFBridgingRelease(el);
     for(int i=0;node&&i<16;i++){
         pid_t pid=0;AXUIElementGetPid((__bridge AXUIElementRef)node,&pid);
-        [chain addObject:@{@"pid":@(pid),@"id":str(node,@"AXIdentifier"),@"role":str(node,@"AXRole"),@"description":str(node,@"AXDescription")}];
+        [chain addObject:@{@"pid":@(pid),@"id":str(node,@"AXIdentifier"),@"role":str(node,@"AXRole"),@"description":str(node,@"AXDescription"),@"frame":box(frame(node))}];
         node=get(node,@"AXParent");
     }return chain;
 }
-static NSMutableDictionary *observe(void){
-    id w=mainWindow(),el=w?ident(addID,w):nil;CGRect m=frame(w),c=frame(el);
+static NSMutableDictionary *observeID(NSString *key){
+    id w=mainWindow(),el=w?ident(key,w):nil;CGRect m=frame(w),c=frame(el);
     NSMutableDictionary *r=[@{@"mainFrame":box(m),@"buttonFrame":box(c),@"buttonID":el?str(el,@"AXIdentifier"):@"",@"existingEditors":tasks()} mutableCopy];
     if(CGRectIsNull(c)||CGRectIsNull(m))return r;
     CGPoint p=CGPointMake(CGRectGetMidX(c),CGRectGetMidY(c));r[@"center"]=@[@(p.x),@(p.y)];r[@"hitPath"]=hitPath(p);
@@ -104,14 +105,34 @@ static NSMutableDictionary *observe(void){
         if(CGRectContainsPoint(b,p))[under addObject:win];
     }
     r[@"windowsAtPointFrontToBack"]=under;r[@"frontWindow"]=under.firstObject?:@{};
+    NSMutableArray *own=[NSMutableArray new];
+    for(NSDictionary *win in under)if([win[@"pid"] intValue]==host)[own addObject:win];
+    r[@"hostWindowsFrontToBack"]=own;r[@"frontHostWindow"]=own.firstObject?:@{};
     r[@"displayBounds"]=box(CGDisplayBounds(CGMainDisplayID()));r[@"pointOnDisplay"]=@(CGRectContainsPoint(CGDisplayBounds(CGMainDisplayID()),p));
     return r;
 }
+static NSMutableDictionary *observe(void){return observeID(addID);}
+static BOOL hostHit(NSArray *chain) {
+    return chain.count>1 && [chain[0][@"queryStatus"] intValue]==kAXErrorSuccess && [chain[1][@"pid"] intValue]==host;
+}
+static BOOL chainID(NSArray *chain,NSString *key){
+    for(NSDictionary *e in chain)if([e[@"pid"] intValue]==host&&[e[@"id"] isEqual:key])return YES;
+    return NO;
+}
 static BOOL layered(NSDictionary *r) {
-    NSDictionary *w=r[@"frontWindow"];return [r[@"pointOnDisplay"] boolValue]&&r[@"mainWindowID"]&&[w[@"pid"] intValue]==host&&[w[@"layer"] intValue]>0&&![w[@"id"] isEqual:r[@"mainWindowID"]];
+    NSArray *chain=r[@"hitPath"];NSDictionary *w=r[@"frontHostWindow"];
+    if(!hostHit(chain)||![r[@"pointOnDisplay"] boolValue]||!r[@"mainWindowID"]||![w[@"layer"] integerValue]||
+       [w[@"id"] isEqual:r[@"mainWindowID"]]||chainID(chain,mainID))return NO;
+    for(NSDictionary *e in chain)if([e[@"pid"] intValue]==host &&
+       ([e[@"id"] hasPrefix:@"nearpane-domain-"]||[e[@"id"] isEqual:@"sidebar-module-scroll"]||[e[@"id"] isEqual:@"nearpane-lyrics-card"]||
+        ([e[@"role"] isEqual:@"AXWindow"] && [e[@"frame"] isEqual:w[@"bounds"]])))return YES;
+    return NO;
 }
 static BOOL exposed(NSDictionary *r) {
-    return [r[@"pointOnDisplay"] boolValue]&&r[@"mainWindowID"]&&[r[@"frontWindow"][@"id"] isEqual:r[@"mainWindowID"]];
+    NSArray *chain=r[@"hitPath"];
+    return hostHit(chain)&&[r[@"pointOnDisplay"] boolValue]&&r[@"mainWindowID"]&&
+        [r[@"frontHostWindow"][@"id"] isEqual:r[@"mainWindowID"]]&&
+        (chainID(chain,r[@"buttonID"])||chainID(chain,mainID));
 }
 static BOOL hover(NSDictionary *r){
     NSArray *c=r[@"center"];if(c.count!=2||![r[@"pointOnDisplay"] boolValue])return NO;
@@ -121,6 +142,7 @@ static BOOL hover(NSDictionary *r){
 static BOOL physicalClick(NSDictionary *r){
     NSArray *c=r[@"center"];if(!CGPreflightPostEventAccess()||c.count!=2||![r[@"pointOnDisplay"] boolValue])return NO;
     CGPoint p=CGPointMake([c[0] doubleValue],[c[1] doubleValue]);
+    if(!hostHit(hitPath(p)))return NO; // Query again immediately before posting a global click.
     CGEventSourceRef source=CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
     if(!source)return NO;
     CGEventRef d=CGEventCreateMouseEvent(source,kCGEventLeftMouseDown,p,kCGMouseButtonLeft);
@@ -129,6 +151,70 @@ static BOOL physicalClick(NSDictionary *r){
     CGEventSetIntegerValueField(d,kCGMouseEventClickState,1);CGEventSetIntegerValueField(u,kCGMouseEventClickState,1);
     CGEventPost(kCGHIDEventTap,d);usleep(75000);CGEventPost(kCGHIDEventTap,u);
     CFRelease(d);CFRelease(u);CFRelease(source);usleep(1250000);return YES;
+}
+// Read only the two guide strings (a native overlay sometimes is omitted from the AX tree).
+static NSDictionary *readGuide(NSString *tag){
+    NSString *name=[tag stringByAppendingString:@".png"];NSString *file=[out stringByAppendingPathComponent:name];
+    if(!CGPreflightScreenCaptureAccess()||run(@"/usr/sbin/screencapture",@[@"-x",@"-D",@"1",file])!=0)return @{@"ocrOK":@NO};
+    VNRecognizeTextRequest *request=[VNRecognizeTextRequest new];request.recognitionLevel=VNRequestTextRecognitionLevelAccurate;
+    request.recognitionLanguages=@[@"zh-Hans",@"en-US"];request.usesLanguageCorrection=YES;
+    VNImageRequestHandler *handler=[[VNImageRequestHandler alloc] initWithURL:[NSURL fileURLWithPath:file] options:@{}];
+    NSError *error=nil;if(![handler performRequests:@[request] error:&error])return @{@"ocrOK":@NO,@"error":error.localizedDescription?:@""};
+    BOOL heading=NO;NSArray *point=@[];CGRect screen=CGDisplayBounds(CGMainDisplayID()),main=frame(mainWindow());
+    for(VNRecognizedTextObservation *obs in request.results){
+        VNRecognizedText *result=[obs topCandidates:1].firstObject;NSString *t=[[result.string componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsJoinedByString:@""];
+        if(!t.length)continue;
+        CGRect b=obs.boundingBox;CGPoint pt=CGPointMake(CGRectGetMinX(screen)+CGRectGetMidX(b)*screen.size.width,CGRectGetMinY(screen)+(1-CGRectGetMidY(b))*screen.size.height);
+        if(!CGRectContainsPoint(main,pt) || pt.y>CGRectGetMinY(main)+CGRectGetHeight(main)*.5)continue;
+        if([t containsString:@"需要的系统权限"]||[t containsString:@"需要的系統權限"]||[t containsString:@"授权后会自动更新"]||[t containsString:@"暂不授权也可以继续"])heading=YES;
+        if([t isEqual:@"稍后"]||[t isEqual:@"稍後"])point=@[@(pt.x),@(pt.y)];
+    }
+    return @{@"ocrOK":@YES,@"guideHeading":@(heading),@"laterPoint":point,@"screenshot":name};
+}
+static id laterButton(void){
+    id hit=ident(@"product-permission-guidance-close",nil);
+    if(hit)return hit;
+    for(id n in nodes(nil))if([str(n,@"AXRole") isEqual:@"AXButton"]&&
+        ([str(n,@"AXTitle") isEqual:@"稍后"]||[str(n,@"AXDescription") isEqual:@"稍后"]))return n;
+    return nil;
+}
+static BOOL dismissGuide(NSString *tag){
+    NSDictionary *seen=readGuide([tag stringByAppendingString:@"-before"]);id button=laterButton();
+    BOOL present=button||[seen[@"guideHeading"] boolValue]||[seen[@"laterPoint"] count];
+    NSMutableDictionary *e=[@{@"stage":tag,@"guideBefore":seen,@"AXButton":@(button!=nil)} mutableCopy];
+    [setupEvents addObject:e];
+    if(!present){e[@"noGuideInOCRorAX"]=seen[@"ocrOK"]?:@NO;return [seen[@"ocrOK"] boolValue];}
+    if(button){e[@"dismissAXStatus"]=@(AXUIElementPerformAction((__bridge AXUIElementRef)button,kAXPressAction));usleep(500000);}
+    NSDictionary *post=button?readGuide([tag stringByAppendingString:@"-after-ax"]):seen;
+    if(!button||[post[@"guideHeading"] boolValue]||[post[@"laterPoint"] count]||laterButton()){
+        NSArray *pt=post[@"laterPoint"];if(pt.count!=2)pt=seen[@"laterPoint"];
+        if(pt.count==2){
+            NSArray *hit=hitPath(CGPointMake([pt[0] doubleValue],[pt[1] doubleValue]));e[@"laterHit"]=hit;
+            if(hostHit(hit)&&!chainID(hit,@"sidebar-module-scroll")){
+                e[@"dismissPointerPosted"]=@(physicalClick(@{@"center":pt,@"pointOnDisplay":@YES}));
+            }
+        }
+    }
+    NSDictionary *end=readGuide([tag stringByAppendingString:@"-after"]);
+    // Inactive windows can consume the first mouse-down only to activate. Re-read the label first.
+    if([end[@"guideHeading"] boolValue]&&[end[@"laterPoint"] count]==2){
+        NSArray *pt=end[@"laterPoint"];NSArray *hit=hitPath(CGPointMake([pt[0] doubleValue],[pt[1] doubleValue]));
+        if(hostHit(hit)&&!chainID(hit,@"sidebar-module-scroll")){
+            e[@"secondVerifiedDismissPointerPosted"]=@(physicalClick(@{@"center":pt,@"pointOnDisplay":@YES}));
+            end=readGuide([tag stringByAppendingString:@"-after-second"]);
+        }
+    }
+    e[@"guideAfter"]=end;
+    return [end[@"ocrOK"] boolValue]&&!laterButton()&&![end[@"guideHeading"] boolValue]&&![end[@"laterPoint"] count];
+}
+static BOOL navigatePhysically(NSString *key,NSString *tag){
+    NSDictionary *witness=observeID(key);if(exposed(witness)&&hover(witness))witness=observeID(key);
+    BOOL allowed=exposed(witness)&&chainID(witness[@"hitPath"],key);
+    // When AX reports the hosting group instead of its child, retain the window match and verify the page.
+    if(!allowed&&exposed(witness)&&chainID(witness[@"hitPath"],mainID))allowed=YES;
+    BOOL posted=allowed&&physicalClick(witness);
+    [setupEvents addObject:@{@"stage":tag,@"method":@"HID left-navigation click",@"control":key,@"posted":@(posted),@"before":witness}];
+    return posted;
 }
 static AXError moveWindow(id w,CGPoint p) {
     AXValueRef value=AXValueCreate(kAXValueCGPointType,&p);
@@ -151,15 +237,26 @@ int main(void){@autoreleasepool{
     for(NSRunningApplication *a in NSWorkspace.sharedWorkspace.runningApplications)if([[a.bundleURL.path stringByResolvingSymlinksInPath] isEqual:path]){host=a.processIdentifier;break;}
     if(!host)return save(@"NOT_RUN",@"Exact application process unavailable.");
     root=AXUIElementCreateApplication(host);AXUIElementSetMessagingTimeout(root,1);report[@"hostPID"]=@(host);
-    if(ident(@"product-permission-guidance-close",nil))setupPress(@"product-permission-guidance-close",nil);
     if(!mainWindow()){run(@"/usr/bin/open",@[path]);usleep(900000);}
     id w=mainWindow();if(!w)return save(@"NOT_RUN",@"Retained management window unavailable.");
+    if(!dismissGuide(@"initial-guide"))return save(@"NOT_RUN",@"Unable to verify that the initial permission guidance closed.");
     setupPress(@"main-nav-modules",w);
     for(NSString *domain in @[@"files",@"memo",@"tasks"]) {
         NSString *key=[@"module-enabled-com.holdsnow.nearpane." stringByAppendingString:domain];id toggle=ident(key,w);id v=get(toggle,@"AXValue");
         if(v&&[v respondsToSelector:@selector(boolValue)]&&![v boolValue])setupPress(key,w);
     }
+    if(!dismissGuide(@"after-module-setup-guide"))return save(@"NOT_RUN",@"Permission guidance remained after module setup.");
     setupPress(@"main-nav-library",w);setupPress(@"settings-nav-tasksArchive",w);
+    // Make the retained management window foreground through the left navigation prior to pointer trials.
+    // A page change and return demonstrate actual event delivery independent of AXPress.
+    navigatePhysically(@"main-nav-settings",@"left-settings");
+    BOOL sawSettings=ident(@"settings-nav-general",mainWindow())!=nil;
+    BOOL libraryClick=navigatePhysically(@"main-nav-library",@"left-library");
+    BOOL sawLibrary=ident(@"settings-nav-tasksArchive",mainWindow())!=nil;
+    BOOL taskNav=navigatePhysically(@"settings-nav-tasksArchive",@"left-tasks");
+    report[@"leftNavigationControl"]=@{@"settingsObserved":@(sawSettings),@"libraryClick":@(libraryClick),@"libraryObserved":@(sawLibrary),@"taskNavClick":@(taskNav),@"taskAddObserved":@(ident(addID,mainWindow())!=nil)};
+    if(!ident(addID,mainWindow())){setupPress(@"main-nav-library",w);setupPress(@"settings-nav-tasksArchive",w);}
+    if(!dismissGuide(@"tasks-ready-guide"))return save(@"NOT_RUN",@"Permission guidance remained over the target workflow.");
     if(!ident(addID,w)){shot(@"no-tasks-control");return save(@"NOT_RUN",@"Tasks warehouse add control unavailable.");}
     if(str(ident(@"tasks-search",w),@"AXValue").length)return save(@"NOT_RUN",@"A search filter is active.");
     NSDictionary *before=observe();
@@ -179,7 +276,7 @@ int main(void){@autoreleasepool{
     BOOL first=physicalClick(before);NSDictionary *after=observe();report[@"coveredAfter"]=after;report[@"coveredClickPosted"]=@(first);shot(@"covered-after");
     w=mainWindow();if(!w||!ident(addID,w))return save(@"INCONCLUSIVE",@"After the physical input, the original warehouse controls were no longer present.");
     CGRect original=frame(w);if(CGRectIsNull(original))return save(@"INCONCLUSIVE",@"Original window frame unavailable for control.");
-    CGRect layer=unbox(before[@"frontWindow"][@"bounds"]);NSArray *center=before[@"center"];
+    CGRect layer=unbox(before[@"frontHostWindow"][@"bounds"]);NSArray *center=before[@"center"];
     CGFloat delta=CGRectGetMaxY(layer)-[center[1] doubleValue]+65;
     CGPoint pos=original.origin;pos.y+=MAX(110,delta);
     AXError move=moveWindow(w,pos);report[@"controlMoveStatus"]=@(move);
@@ -203,5 +300,5 @@ int main(void){@autoreleasepool{
     return save(confirmed?@"CONFIRMED":@"INCONCLUSIVE",confirmed?@"Same app and management window: overlaid physical click did not create a task; the exposed physical click created exactly one new editor.":@"The required paired physical-click, window identity, and task count postconditions did not all hold.");
 }}
 OBJC
-/usr/bin/xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices "$work/probe.m" -o "$work/probe"
+/usr/bin/xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices -framework Vision "$work/probe.m" -o "$work/probe"
 "$work/probe"

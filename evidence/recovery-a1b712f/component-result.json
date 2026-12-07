@@ -1,0 +1,323 @@
+{
+  "confirmedInNativeViewHost" : true,
+  "damagedOriginalPreserved" : true,
+  "noteBoardRecoveryAXButton" : true,
+  "notesWarehouseHasError" : true,
+  "noteWarehouseRecoveryAXButton" : false,
+  "pressReturned" : true,
+  "recordsReadBackAfterBoardAction" : true,
+  "scope" : "Production SwiftUI notebook\/task components in live AppKit test-host windows; not the Release app process",
+  "taskBoardRecoveryAXButton" : true,
+  "tasksWarehouseHasError" : true,
+  "tasksWarehouseRecoveryAXButton" : false,
+  "views" : {
+    "sidebar-notes" : [
+      {
+        "label" : "",
+        "role" : "AXScrollArea",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXScrollBar",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "恢复最近保存的副本",
+        "role" : "AXButton",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXStaticText",
+        "title" : "",
+        "value" : "暂时无法打开已保存的工具资料。原文件已保留。"
+      },
+      {
+        "label" : "",
+        "role" : "AXWindow",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXGroup",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      }
+    ],
+    "sidebar-tasks" : [
+      {
+        "label" : "",
+        "role" : "AXGroup",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXGroup",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "恢复最近保存的副本",
+        "role" : "AXButton",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXStaticText",
+        "title" : "",
+        "value" : "暂时无法打开已保存的工具资料。原文件已保留。"
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXUnknown",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXWindow",
+        "title" : "",
+        "value" : ""
+      }
+    ],
+    "warehouse-notes" : [
+      {
+        "label" : "",
+        "role" : "AXGroup",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXStaticText",
+        "title" : "",
+        "value" : "暂时无法打开已保存的工具资料。原文件已保留。"
+      },
+      {
+        "label" : "",
+        "role" : "AXStaticText",
+        "title" : "",
+        "value" : "暂时无法打开记事本"
+      },
+      {
+        "label" : "exclamationmark.doc",
+        "role" : "AXImage",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXWindow",
+        "title" : "",
+        "value" : ""
+      }
+    ],
+    "warehouse-tasks" : [
+      {
+        "label" : "",
+        "role" : "AXGroup",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXStaticText",
+        "title" : "",
+        "value" : "暂时无法打开已保存的工具资料。原文件已保留。"
+      },
+      {
+        "label" : "",
+        "role" : "AXStaticText",
+        "title" : "",
+        "value" : "暂时无法打开记事本"
+      },
+      {
+        "label" : "exclamationmark.doc",
+        "role" : "AXImage",
+        "title" : "",
+        "value" : ""
+      },
+      {
+        "label" : "",
+        "role" : "AXWindow",
+        "title" : "",
+        "value" : ""
+      }
+    ]
+  }
+}
