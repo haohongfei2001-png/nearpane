@@ -27,7 +27,7 @@ extension TrayFileStorage {
 }
 
 actor TrayFileStore: TrayFileStorage {
-    let root: URL
+    nonisolated let root: URL
     init(root: URL) { self.root = root }
 
     // Metadata lives next to, not inside, the UUID directory. Older builds
