@@ -1,0 +1,126 @@
+{
+  "signedBuildSearch": [
+    {
+      "event": "hidden-file-search",
+      "epoch": 1796664268.637515,
+      "trial": 1,
+      "before": {
+        "rows": 3,
+        "names": 3,
+        "reveal": 3
+      },
+      "visibleName": {
+        "rows": 4,
+        "names": 4,
+        "reveal": 4
+      },
+      "hiddenAgain": {
+        "rows": 3,
+        "names": 3,
+        "reveal": 3
+      },
+      "originalFlags": 32768,
+      "samePayload": true,
+      "sha256": "e6ffb1333eb1ec531660ee9d834e84566fd3885168dc731f583f2589630150f7"
+    },
+    {
+      "event": "hidden-file-search",
+      "epoch": 1796664274.438475,
+      "trial": 2,
+      "before": {
+        "rows": 3,
+        "names": 3,
+        "reveal": 3
+      },
+      "visibleName": {
+        "rows": 4,
+        "names": 4,
+        "reveal": 4
+      },
+      "hiddenAgain": {
+        "rows": 3,
+        "names": 3,
+        "reveal": 3
+      },
+      "originalFlags": 32768,
+      "samePayload": true,
+      "sha256": "e6ffb1333eb1ec531660ee9d834e84566fd3885168dc731f583f2589630150f7"
+    },
+    {
+      "event": "hidden-file-search",
+      "epoch": 1796664280.1789389,
+      "trial": 3,
+      "before": {
+        "rows": 3,
+        "names": 3,
+        "reveal": 3
+      },
+      "visibleName": {
+        "rows": 4,
+        "names": 4,
+        "reveal": 4
+      },
+      "hiddenAgain": {
+        "rows": 3,
+        "names": 3,
+        "reveal": 3
+      },
+      "originalFlags": 32768,
+      "samePayload": true,
+      "sha256": "e6ffb1333eb1ec531660ee9d834e84566fd3885168dc731f583f2589630150f7"
+    },
+    {
+      "event": "hidden-file-search",
+      "epoch": 1796664285.96358,
+      "trial": 4,
+      "before": {
+        "rows": 3,
+        "names": 3,
+        "reveal": 3
+      },
+      "visibleName": {
+        "rows": 4,
+        "names": 4,
+        "reveal": 4
+      },
+      "hiddenAgain": {
+        "rows": 3,
+        "names": 3,
+        "reveal": 3
+      },
+      "originalFlags": 32768,
+      "samePayload": true,
+      "sha256": "e6ffb1333eb1ec531660ee9d834e84566fd3885168dc731f583f2589630150f7"
+    },
+    {
+      "event": "hidden-file-search",
+      "epoch": 1796664291.681489,
+      "trial": 5,
+      "before": {
+        "rows": 3,
+        "names": 3,
+        "reveal": 3
+      },
+      "visibleName": {
+        "rows": 4,
+        "names": 4,
+        "reveal": 4
+      },
+      "hiddenAgain": {
+        "rows": 3,
+        "names": 3,
+        "reveal": 3
+      },
+      "originalFlags": 32768,
+      "samePayload": true,
+      "sha256": "e6ffb1333eb1ec531660ee9d834e84566fd3885168dc731f583f2589630150f7"
+    }
+  ],
+  "frozenStorageControl": [
+    "condition=same-source created=96 parentsHiddenAtSave=0 parentsHiddenAtRead=0 hiddenPayloads=0 listed=96",
+    "condition=alternate-same-name created=96 parentsHiddenAtSave=0 parentsHiddenAtRead=0 hiddenPayloads=0 listed=96",
+    "condition=input-hidden-flag created=16 parentsHiddenAtSave=0 parentsHiddenAtRead=0 hiddenPayloads=16 listed=16",
+    "condition=input-dot-name created=16 parentsHiddenAtSave=0 parentsHiddenAtRead=0 hiddenPayloads=0 listed=16"
+  ],
+  "sourceOfDirectoryFlag": "undetermined"
+}

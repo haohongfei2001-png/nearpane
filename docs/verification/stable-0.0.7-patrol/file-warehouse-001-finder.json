@@ -1,0 +1,57 @@
+[
+  {
+    "event": "finder-reveal",
+    "epoch": 1796664182.157543,
+    "trial": 1,
+    "independentLocations": true,
+    "selectedProductCopy": true,
+    "distinctSourceIntact": true,
+    "matchingSHA": true,
+    "finderCreatedMetadata": false,
+    "dedicatedWindow": true
+  },
+  {
+    "event": "finder-reveal",
+    "epoch": 1796664184.315145,
+    "trial": 2,
+    "independentLocations": true,
+    "selectedProductCopy": true,
+    "distinctSourceIntact": true,
+    "matchingSHA": true,
+    "finderCreatedMetadata": false,
+    "dedicatedWindow": true
+  },
+  {
+    "event": "finder-reveal",
+    "epoch": 1796664186.4093618,
+    "trial": 3,
+    "independentLocations": true,
+    "selectedProductCopy": true,
+    "distinctSourceIntact": true,
+    "matchingSHA": true,
+    "finderCreatedMetadata": false,
+    "dedicatedWindow": true
+  },
+  {
+    "event": "finder-reveal",
+    "epoch": 1796664188.670757,
+    "trial": 4,
+    "independentLocations": true,
+    "selectedProductCopy": true,
+    "distinctSourceIntact": true,
+    "matchingSHA": true,
+    "finderCreatedMetadata": false,
+    "dedicatedWindow": true
+  },
+  {
+    "event": "finder-reveal",
+    "epoch": 1796664191.000915,
+    "trial": 5,
+    "independentLocations": true,
+    "selectedProductCopy": true,
+    "distinctSourceIntact": true,
+    "matchingSHA": true,
+    "finderCreatedMetadata": false,
+    "dedicatedWindow": true
+  }
+]
