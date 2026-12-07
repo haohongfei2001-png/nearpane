@@ -569,6 +569,8 @@
 - **对照。** 两轮鼠标中心命中预检都在发出鼠标事件前退出。第二轮 9 点探测中，左、中两列的 6 点落在侧栏窗口 9295，右侧 3 点落在管理窗 9296 的原按钮；后续直接对该按钮发出的 AXPress 不依赖鼠标坐标。API 返回后约 26、188、511 ms，原按钮引用均可读取角色，从同一管理窗重新找到的按钮及窗口引用均与原引用相等。[两次请求、落盘和九点只读命中记录](docs/verification/stable-0.0.7-patrol/tasks-add-ax-result.json)
 - **用户影响与边界。** 依赖 AX 返回值的辅助工具会把已执行的新建报告为失败。按失败自动重试可能产生额外待办。本次两轮均无重复新增；VoiceOver 播报、相同条件下其他系统版本和标准 AppKit 按钮的回执仍待验证。NP-TASK-WAREHOUSE-001 的既有记录涉及筛选或滚动后新行不可见，本项在空查询下比较 API 回执与持久化结果。
 - **源码与定位。** 仓库使用 SwiftUI 无边框 Button，按下后结束组合输入并调用 appendTaskBlock，按钮标识绑定到此控件。该模型方法创建唯一待办记录，保存成功后返回 ID。冻结源码及实测尚不能确认错误由 SwiftUI、AppKit、系统 AX 服务或产品的状态更新环节产生，回调实际执行次数也未直接观测。 [按钮及标识](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookLibraryView.swift#L191) · [模型创建记录](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/QuickNoteRecords.swift#L461)
+- **同窗对照与通用驱动。** 07:09，在独立对照进程的同一扇窗口内，对 AppKit 按钮和采用相同图标、名称及无边框样式的 SwiftUI 按钮分别按压。Nearpane 在前台时每个按钮 5 次，对照窗在前台时再各 5 次。20/20 次系统返回 0，另一进程逐次核实只增加一个 UUID，结束后回到原管理窗。在正式版通用驱动的 49 次请求中，48 次已从磁盘确认新增待办，其中工具以成功退出 20 次、以操作失败退出 28 次。早期记录没有保留原始 AX 错误数值。这组数据能区分普通按钮与正式仓库的结果，错误产生的具体环节仍待定位。[每次返回、窗口归属及 UUID](docs/verification/stable-0.0.7-patrol/task-button-framework-controls.json)
+
 - **缓解、修复与回归。** 客户端收到此错误后先重新读取待办列表并核对差异，再决定是否重试。建议在同一系统、同一窗口构造 SwiftUI 与原生按钮对照，定位返回值与动作完成的分歧。回归覆盖侧栏展开及收起、按钮完整露出及中心被遮挡、空查询和有查询的场景，逐次核对单个按压的返回码、实际新增数、UUID 与旧内容，并补以实际辅助技术验证。
 
 ## 4.4 Stable 0.0.8 双板开发（2026-12-08）
