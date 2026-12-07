@@ -2,7 +2,7 @@
 
 **用途：** 产品所有者与 Nearpane 开发过程使用的唯一内部问题台账。  
 **性质：** 开发文档，不是 Nearpane 面向用户的产品功能，不进入应用界面，不替代用户反馈中心。  
-**最近更新：** 2026-12-08（Stable 0.0.7 正式版持续巡检）
+**最近更新：** 2026-12-08（Stable 0.0.7 正式版与 0.0.8 工程候选持续巡检，见 §4.3–4.5）
 **开发真源：** 本文件随 `haohongfei2001-png/nearpane` 仓库维护。
 
 ## 1. 定位与维护原则
@@ -382,6 +382,8 @@
 
 **冻结提交原生复现。** `a1b712f`、ARM macOS 26.7.2，920 × 677 的管理窗内，320 × 180 源图占 x=471…722、y=261…402（252 × 142），右边仍约有 187 px 空白。[本轮详情原图](https://github.com/haohongfei2001-png/nearpane/blob/45e3eb45e8bf73df4a32848513c5ab9ff9ad6164/evidence/a1b712f/10-selected-screenshot.png)
 
+**0.0.8 候选源码风险，跨图操作提示归属待验证。** 在 A 详情发起复制或「准备重新附加」后立即选中 B。切换会清除提示，但 A 的异步完成仍可能把成功消息写到 B 的详情；删除回执有单独的 ID 核对。此处尚未观察到复制错图。建议以可明显区分的两张图在冷缓存／热缓存各测，分别核对当前详情、实际剪贴板图像与提示归属。[候选详情回执](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneTray/ScreenshotArchiveView.swift#L174-L235)
+
 ### NP-WAREHOUSE-SCREENSHOT-002 — 无效截图条目无法清理及预览重复读取
 
 - **优先级：** P1；**状态：** 待开发。
@@ -476,6 +478,8 @@
 
 **2026-12-08 正式版本 UI 复现。** macOS 27.0（26A428），Stable 0.0.7（127），同一冻结签名程序在独立合成资料下运行。打开待办仓库，以真实聚焦文本输入键入不会命中任何条目的查询；通过 AXPress 操作「新增」，在保留查询时读取可编辑行，再清空查询核对新条目及磁盘变化。预期新建后可立即输入，实测 00:16:32–00:16:41（UTC+8）连续 5/5 次新增后筛选视图仍为 0 行，每次持久化资料均有变化。手动清空查询后实际编辑行总数分别为 4、5、6、7、8（起始 3），每次多一个独立的新编辑器 ID。用户容易认为按钮无效并重复创建空待办；临时方案为清空查询后再输入。该实机复现仅覆盖搜索期间新增及恢复可见性，其余管理需求保持原状态。
 - **127 实机复现，无查询的长列表：** macOS 27.0（26A428），正式签名应用和独立合成资料。打开待办仓库，清空搜索并滚到顶部，在已有 48 至 52 条待办时点击加号。5/5 次均能读回独立新 UUID，但新增并未把新行带到视口，原首行仍可见。驱动每轮需向列表尾部发送 9 至 10 次滚轮输入才看见新行，随后选中、输入唯一正文并核实已保存。该次数描述本轮滚动步幅。用户无法直接开始编辑新增项，临时可滚到列表末尾。仓库已有 ScrollViewReader，但加号只调用 appendTaskBlock，定位监听出现在页面出现或 focusRevision 变化时。侧栏则在末项 ID 变化时 scrollTo。建议在仓库新增完成时按该 UUID 定位并聚焦，分别回归空查询与已有查询两种状态。[独立逐轮回执](docs/verification/stable-0.0.7-patrol/tasks-long-list-add.json) · [仓库 L190–222](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookLibraryView.swift#L190-L222) · [侧栏 L26–29](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/TaskBoardCard.swift#L26-L29)
+
+**0.0.8 候选源码扩展，待实际布局／输入验证。** 同一个筛选条件也控制正在编辑的行是否继续存在。若把筛中条目替换为与筛选词不匹配的文本，首个字符就可能移除编辑器，随后字符失去焦点；用同一行清除查询后逐键输入作对照。另发现仓库行将 700 pt 固定传作正文高度测量宽度，用户缩窄管理窗后，长中文待办可能需要在过矮的正文区内滚动。须先对照真实窄／宽窗相同行，再确认是否裁切。[过滤与行宽](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/NotebookLibraryView.swift#L182-L211) · [行实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/TaskBoardCard.swift)
 
 ### NP-TASK-PERSISTENCE-001 — 待办输入同步等待磁盘且停用与记事本相互耦合
 
@@ -634,6 +638,8 @@
 
 **冻结提交原生复现。** `a1b712f` 调试构建在另一台 ARM macOS 26.7.2 上，用 920 × 677 的 WindowServer 原图复核，导航线 x=183，三个详情页正文首墨点 x=185，对照音乐设置 x=214。选中曲目为合成资料。[完整歌词原图](https://github.com/haohongfei2001-png/nearpane/blob/45e3eb45e8bf73df4a32848513c5ab9ff9ad6164/evidence/a1b712f/lyrics-fullLyrics.png) · [来源](https://github.com/haohongfei2001-png/nearpane/blob/45e3eb45e8bf73df4a32848513c5ab9ff9ad6164/evidence/a1b712f/lyrics-source.png) · [时间校准](https://github.com/haohongfei2001-png/nearpane/blob/45e3eb45e8bf73df4a32848513c5ab9ff9ad6164/evidence/a1b712f/lyrics-adjustment.png)
 
+同轮中文来源页将来源值显示为 `local`，下一行又写「本地歌词」，格式显示为 `lrc`。建议使用一个明确的中文本地来源名称，格式按常用写法 LRC 呈现；第三方来源保留可辨认的名称。[本轮原图](https://github.com/haohongfei2001-png/nearpane/blob/45e3eb45e8bf73df4a32848513c5ab9ff9ad6164/evidence/a1b712f/lyrics-source.png)
+
 ### NP-DUAL-SURFACE-LABEL-CONTRAST-001 — 按钮板选中项的小字号标签在两种外观下对比度偏低
 
 - **P2 · 按钮板 · 历史原生截图测量／设计改进。** 在同一轮 ARM 0.0.8 `53c08df` 选中截图板，原始画面 240 × 264 px。对 `13-sidebar-screenshots.png` 和 `13-sidebar-screenshots-dark.png` 按内嵌配置转 sRGB，标签字心 (66,45) 为 `#007AFF`，附近底色 (38,47) 分别为 `#E0EFFF` 和 `#202E3E`，两者测得约 3.44∶1。比较对象为选中项的小字；未据此认定图标或所有标签均难读。[两张原始图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791)
@@ -654,7 +660,7 @@
 ### NP-MUSIC-UNAVAILABLE-SURFACE-001 — 模块已经提示不可用，按钮板仍能打开空白音乐工作板
 
 - **P2 · 模块状态与音乐板 · 未改包工程候选实测。** 0.0.8（128）`a1b712f`，ARM macOS 26.7.2（25G332），1024 × 768 桌面。工程包的签名校验使音乐模块处于「暂不可用／重新安装」状态，模块页「已启用」只有记事本。点击按钮板音乐入口后，按钮变蓝、浮窗从 240 × 68 扩至 240 × 180，出现约 240 × 104 的空白工作板。窗口与 AX 树同时出现音乐工作板、歌词区域和模块重新安装操作。该次外部 AX 返回错误，但画面和工作板身份确实发生了变化。[未改包候选原图 `ui/modules.png` 与事件、AX 树](https://github.com/haohongfei2001-png/nearpane/actions/runs/47940886705/artifacts/16115066059)
-- 即便模块当前无法运行，用户仍能打开一块没有内容也没有恢复入口的板；在小屏上它还会挡住管理窗口。工作板根据启用偏好选中音乐并分配最小高度，模块管理页则呈现实际安装状态。建议在空闲的正常音乐会话与模块不可运行之间做区别；后者的主动点击应能到达现有恢复路径。对正常签名包、故意损坏的隔离模块、真正的暂停或无曲目各自复验。工程签名造成的校验结果不能预测正式签名包。[候选双板实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/DualSurface.swift)
+- 即便模块当前无法运行，用户仍能打开一块没有内容也没有恢复入口的板；在小屏上它还会挡住管理窗口。工作板根据启用偏好选中音乐并分配最小高度，模块管理页则呈现实际安装状态。建议在空闲的正常音乐会话与模块不可运行之间做区别；后者的主动点击应能到达现有恢复路径。对正常签名包、故意损坏的隔离模块、真正的暂停或无曲目各自复验。工程签名造成的校验结果不能预测正式签名包。[候选双板实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneCore/DualSurface.swift)
 
 **检查点 2 · 2026-12-08。** 已操作冻结源的两个构建配置，原始记录可分别回读。
 
@@ -664,6 +670,13 @@
 | 相同源码和系统的未改包 Stable 工程候选，PID 1325；独立云端桌面 | 同一笔记正文和检索词均有外部键盘输入回读；启用文件和待办、写入可辨识待办、完成后勾选按钮变「取消完成」。连续 300.36 秒同一进程内，23 次切到 Finder 及 23 次重开均得到状态读回，另 7 次重复打开仍复用管理窗。Host RSS 首末约 138.0／127.3 MiB。 | 11 次后台 hide 请求被系统拒绝，不能认定已测试用户隐藏恢复或桌面切换。此段是同进程观察时间，包含自然停留。五分钟样本不能推断长期内存表现。两轮存在重叠，不把 221 秒与 300.36 秒相加。[外部操作、界面及驻留记录](https://github.com/haohongfei2001-png/nearpane/actions/runs/47940886705/artifacts/16115066059) |
 
 长时任务已配置六个串行的同进程批次，每批最多四个连续一小时的场景，按小时保存详细产物。实际完成时间和有效输入以各批次原始回读为准。[持续巡检运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805) · [文件交付、原生 XCTest 与恢复复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/47941293076)
+
+### NP-FEEDBACK-QUIT-RESUME-001 — 记事本最后一次保存阻止退出后，反馈面板可能留在停止状态
+
+- **P2 · 反馈中心／退出恢复 · 源码潜在缺陷。** `a1b712f`。在隔离配置中打开反馈草稿并编辑记事本，发起退出，在最后等待配置落盘期间再编辑，令记事本最终同步保存失败。宿主会取消退出并恢复管理窗。在更早的退出失败分支，宿主会恢复反馈服务；最后一次记事本保存失败的分支没有调用恢复操作。反馈面板在 `stopping` 为真时禁用，可能要重启才能继续用。触发窗口很窄，本轮未在用户桌面或原生候选上复现。[宿主退出分支](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneHost/NearpaneApp.swift#L1015-L1066) · [反馈停止／恢复](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/ProductFeedbackSettings.swift#L154-L185)
+- 建议统一处理已准备退出又需要留在应用中的恢复。验证时分别让记事本保存成功和失败；在退出取消后继续编辑、预览本地草稿，检查保留此前内容。全程无需实际外发反馈。
+
+**持续运行检查点。** 未改包候选已开始同一进程的长时场景。首 65.13 秒试运行共派发 129 次操作，留存 65 次正向回读；按键／调用派发约 9.58 秒，AX 查询约 5.93 秒。日志中仍有部分入口不可用，不能将 65 次回读解读为所有路径可用，亦不能外推 24 小时完成。当前分批运行使用界面输入、状态回读和 CPU／RSS 采样，每小时保存新的证据。[试运行原始产物](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805/artifacts/16114294803) · [正在执行的桌面、文件、音乐、截图和前景命中对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942727848)
 
 ## 5. 关闭与继承规则
 
@@ -681,6 +694,7 @@
 - **临时处理与修复。** 保持窗口打开，等存储恢复后再编辑一次。建议独立跟踪最后成功写入的修订，直至实际补存后再撤销未保存提示；为仍脏的草稿提供可见重试，并避免并发旧修订覆盖新文字。
 - **回归。** 对包含新正文的本机预览重复注入忙写与恢复，分别核对预览、未保存提示和独立数据库。覆盖保持不动、再次编辑、手动重试、正常退出和异常终止恢复。所有本机步骤应保持投递计数不变。[五轮脱敏回执](docs/verification/stable-0.0.7-patrol/feedback-draft-001.json)
 
+**0.0.8（128）首次载入期间的另一条风险，源码／待验证。** `a1b712f` 异步打开反馈存储和旧草稿，`ready == false` 时模型直接忽略编辑。界面的编辑区主要按 busy／stopping 禁用，没有相应的 ready 判断。可能在首次加载很慢或存储无法打开时，看得到可编辑表面但输入没有保留。该路径发生在初始加载，与原条目已可编辑后的保存失败不同。请用隔离的慢读／不可读存储打开反馈面板立即编辑，再恢复读取；核对可见文本、本地预览和重新打开后的草稿，无需发送。[模型](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/ProductFeedbackSettings.swift#L64-L93) · [编辑界面](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/ProductFeedbackSettings.swift#L220-L293)
 
 ### NP-LYRICS-IMPORT-001 — 中文音乐板把 LRC 偏移格式错误提示成读文件失败，并显示英文解析器原文
 
@@ -735,6 +749,8 @@
 - **原因与回归。** 已确认点击被自身浮动侧栏拦截。冻结代码将侧栏设为接收鼠标事件的浮动 NSPanel，普通窗口避让排除自身 PID；管理窗几何拟合使用系统可见区域。建议让管理窗缩放和自身侧栏布局共同保证原生窗口按钮可操作，保留用户自选位置。回归四边、避让开关及不同屏幕缩放，分别以真实命中目标和实际几何验证放大、恢复、关闭与最小化。[侧栏窗口 L88–103](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/EdgeWindowController.swift#L88-L103) · [避让候选 L170–176](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/PublicBoundaryAvoidance.swift#L170-L176) · [管理窗几何 L7–18](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/MainWindowGeometry.swift#L7-L18)
 
 **0.0.8（128）影响扩展，未放大的管理窗也被同一宿主的浮板遮挡。** `a1b712f`，ARM macOS 26.7.2（25G332），真实 1024 × 768 云端桌面。未改包工程候选的管理窗 #31（层 0）处于默认位置 (52,31)，大小 920 × 674；右上浮板 #29（层 3）位于 (778,35)，宽 240。权限页的「允许…」、待办的加号、文件仓库设置、模块列表第一行的固定／启停操作落在浮板下。全桌面 PNG 中看不到这些控件，但各页 AX 树里仍有对应的按钮。此轮确认了实际视觉遮挡；对照移动／收起浮板后的真实指针命中另测。建议用普通窗宽和四边停靠复验业务控件与系统标题栏两类入口。[桌面图 `ui/{settings-permissions,tasks-start,fileArchive,modules}.png` 和窗口几何](https://github.com/haohongfei2001-png/nearpane/actions/runs/47940886705/artifacts/16115066059)
+
+上述未改包截图的系统菜单栏显示 Finder，管理窗处于显示状态；另有宿主前台回读。仅靠静态几何不能推断正常鼠标点亮管理窗后的行为。固定源码的管理窗初始居中与后续 fitting 采用系统 visibleFrame，工作板属于 floating 窗口，二者可在视觉上相交。后续对照记录同一管理窗 ID、按钮中心、最前窗口、物理输入前后的任务 UUID。[管理窗定位](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneHost/NearpaneApp.swift#L1343-L1356) · [浮层层级](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/EdgeWindowController.swift#L101)
 
 ### NP-NOTE-IME-COMPOSITION-001 — 拼音仍在候选状态时切换仓库，未敲入的撇号随拼音写入正文
 
