@@ -1,0 +1,166 @@
+{
+  "version": "Stable 0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "environment": "macOS 27.0 (26A428). Signed release with an isolated profile. One physical and one independent temporary virtual display.",
+  "batches": [
+    {
+      "id": "batch-6709311906",
+      "epoch": 1796673449.485974,
+      "gestures": [
+        {
+          "ordinal": 1,
+          "case": "within-main",
+          "pid": 3953,
+          "fixture": 85966,
+          "window": 12128,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": false,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1549,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1549,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": true,
+          "journal": null
+        },
+        {
+          "ordinal": 1,
+          "case": "center-on-secondary",
+          "pid": 3953,
+          "fixture": 85966,
+          "window": 12128,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "secondary",
+          "released": [
+            1861,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1920,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12128,
+            "pid": 85966,
+            "original": {
+              "width": 250,
+              "height": 202,
+              "y": 210,
+              "x": 1861
+            },
+            "applied": {
+              "width": 250,
+              "height": 202,
+              "y": 210,
+              "x": 1920
+            }
+          }
+        },
+        {
+          "ordinal": 1,
+          "case": "center-on-main",
+          "pid": 3953,
+          "fixture": 85966,
+          "window": 12128,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1706,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1670,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12128,
+            "pid": 85966,
+            "original": {
+              "width": 250,
+              "height": 202,
+              "y": 210,
+              "x": 1706
+            },
+            "applied": {
+              "width": 250,
+              "height": 202,
+              "y": 210,
+              "x": 1670
+            }
+          }
+        }
+      ],
+      "restoration": {
+        "physicalTopology": true,
+        "sameSpace": true,
+        "physicalMode": true,
+        "productConfig": true,
+        "avoidanceStillEnabled": true,
+        "sameHost": true,
+        "sidePanelReturned": true
+      }
+    }
+  ]
+}
