@@ -38,6 +38,7 @@ def run():
         work = Path(folder).resolve()
         holder = None
         fixture = None
+        host_child = None
         initial_toggle = None
 
         def call(*args, timeout=15):
@@ -110,9 +111,9 @@ def run():
             for k in ("product-permission-guidance-close","main-nav-settings","settings-nav-displays"):
                 probe("press",k);time.sleep(.3)
 
-        def seed():
+        def seed(index=1):
             nonce=str(uuid.uuid4());temp=work/"new-command"
-            temp.write_text(json.dumps({"nonce":nonce,"index":0,"op":"seed"}));temp.replace(work/"A.command")
+            temp.write_text(json.dumps({"nonce":nonce,"index":index,"op":"seed"}));temp.replace(work/"A.command")
             return await_json(work/("A-"+nonce+".json"),3)
 
         start=time.monotonic()
@@ -127,30 +128,51 @@ def run():
             options=sum((["--env",k+"="+os.environ[k]] for k in base),[])
             fixture=sp.Popen(["open","-g","-n","-W",*options,"-a",str(bundle),"--args","A",str(work)],stdout=log,stderr=log)
             await_json(work/"A.json")
-            call("open",str(app));time.sleep(1);settings()
+            # Reuse the repo's public-boundary acceptance launcher so the frozen
+            # binary may inherit the hosted runner's normal accessibility authority.
+            previous=probe("snapshot")
+            if previous.get("candidatePID"):
+                summary["stopExisting"]=probe("terminate-owned")
+                for _ in range(65):
+                    if not probe("snapshot").get("candidatePID"):break
+                    time.sleep(.2)
+                else:raise RuntimeError("Existing candidate did not quit normally")
+            host_child=sp.Popen([str(app/"Contents/MacOS"/info["CFBundleExecutable"])],stdout=log,stderr=log)
+            for _ in range(55):
+                if probe("snapshot").get("candidatePID")==host_child.pid:break
+                if host_child.poll() is not None:raise RuntimeError("Candidate child exited during startup")
+                time.sleep(.2)
+            else:raise RuntimeError("Direct candidate failed to register under its own bundle")
+            summary["launch"]={"method":"original candidate child of CI driver", "pid":host_child.pid,
+                               "observedParent":call("ps","-p",str(host_child.pid),"-o","ppid="),"driverPID":os.getpid()}
+            settings()
             baseline=snap("01-single"); initial_toggle=flag(baseline)
             if len(screens(baseline))!=1: raise RuntimeError("Runner did not start with one active display")
-            main_id,main=next(iter(screens(baseline).items()));mx,my,mw,mh=main["bounds"]
+            main_id=next(iter(screens(baseline)))
             holder=sp.Popen([str(work/"Display"),str(work)],stdout=log,stderr=log)
             spec=await_json(work/"display.json");summary["virtualDescriptor"]=spec
             if spec.get("status")!="READY":raise RuntimeError("WindowServer denied software display")
             vid=spec["id"];summary["arrange"]=probe("arrange");time.sleep(1.2)
             dual=snap("02-dual-left"); ds=screens(dual);v=ds.get(vid)
-            if len(ds)!=2 or not v or not ds[main_id]["main"] or v["mirrors"] or abs(v["bounds"][0]+v["bounds"][2]-mx)>1 or abs(v["bounds"][1]-my)>1:
+            if len(ds)!=2 or not v or main_id not in ds or not ds[main_id]["main"]:
+                raise RuntimeError("Connecting the virtual screen did not produce two distinct active displays")
+            mx,my,mw,mh=ds[main_id]["bounds"]
+            if v["mirrors"] or abs(v["bounds"][0]+v["bounds"][2]-mx)>1 or abs(v["bounds"][1]-my)>1:
                 raise RuntimeError("Public display enumeration did not witness distinct left-hand, nonmirrored secondary")
             vx,vy,vw,vh=v["bounds"]
             settings(); p=panel(probe("snapshot"))
             if p is not None and p["frame"][0] > mx + mw*.55:
-                width=p["frame"][2]; hpos=p["frame"][0]
+                hpos,hpy,pw,ph=p["frame"]
                 if boundary(False):
                     frame0,ax0=both_frames(probe("snapshot"),0);frame1,ax1=both_frames(probe("snapshot"),1)
                     if close(frame0,ax0) and close(frame1,ax1):
-                        layout=[[mx-round(frame0[2]*.32),my+125],[max(mx+20,min(hpos+22,mx+mw-frame1[2]-8)),my+215]]
+                        layout=[[mx-round(frame0[2]*.32),my+125],
+                                [max(mx+20,min(hpos+22,mx+mw-frame1[2]-8)),max(my+35,min(hpy+8,my+mh-frame1[3]-5))]]
                         summary["fixtureMove"]=[probe("move","A"+str(i),*loc) for i,loc in enumerate(layout)]
                         seed();time.sleep(1.0);off=snap("03-off-control");shot("03-off-main");shot("03-off-virtual",2)
                         o0,oa0=both_frames(off,0);o1,oa1=both_frames(off,1)
                         legal=bool(close(o0,oa0) and o0[0]<mx<o0[0]+o0[2] and o0[0]+o0[2] < hpos)
-                        positive=bool(close(o1,oa1) and o1[0]+o1[2] > hpos)
+                        positive=bool(close(o1,oa1) and o1[0]<hpos+pw and o1[0]+o1[2]>hpos and o1[1]<hpy+ph and o1[1]+o1[3]>hpy)
                         # Native AX toggles the shipping UI, then returns frontmost status to the known test app.
                         if boundary(True):
                             save("fixture-owner-after-enable.json",seed());time.sleep(1.4)
@@ -176,8 +198,9 @@ def run():
                 time.sleep(.2)
             time.sleep(1.2);after=snap("08-unplug-no-reopen");shot("08-unplug-no-reopen")
             summary["virtualRemoved"]=vid not in screens(after) and set(screens(after))=={main_id}
-            summary["panelRecoveredWithoutReopening"]=bool(summary["beforeRemovePanelOnVirtual"] and is_on(panel(after),main["bounds"]))
-            summary["managerReturnedWithoutReopening"]=bool(summary["beforeRemoveManagerOnVirtual"] and any(w["layer"]==0 and is_on(w,main["bounds"]) for w in after["hostCG"]))
+            final_main=screens(after).get(main_id)
+            summary["panelRecoveredWithoutReopening"]=bool(final_main and summary["beforeRemovePanelOnVirtual"] and is_on(panel(after),final_main["bounds"]))
+            summary["managerReturnedWithoutReopening"]=bool(final_main and summary["beforeRemoveManagerOnVirtual"] and any(w["layer"]==0 and is_on(w,final_main["bounds"]) for w in after["hostCG"]))
             summary["status"]="OBSERVED"
         except Exception as e:
             summary["status"]="PARTIAL";summary["reason"]=str(e)
@@ -190,6 +213,9 @@ def run():
             if initial_toggle is not None:
                 try:settings();summary["restoredOriginalToggle"]=boundary(initial_toggle)
                 except Exception as e:summary["restoreNote"]=str(e)
+            if host_child is not None and host_child.poll() is None:
+                try:probe("terminate-owned");host_child.wait(timeout=8)
+                except (sp.TimeoutExpired,sp.SubprocessError):pass
             save("result.json",summary)
     print(json.dumps(summary,ensure_ascii=False))
 

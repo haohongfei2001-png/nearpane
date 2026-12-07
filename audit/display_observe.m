@@ -31,6 +31,7 @@ int main(int argc,char **argv){@autoreleasepool{
     if(argc<4||!hosted())return 64;NSString *base=@(argv[1]),*path=[@(argv[2]) stringByResolvingSymlinksInPath],*op=@(argv[3]);
     NSRunningApplication *host=nil;for(NSRunningApplication *a in NSWorkspace.sharedWorkspace.runningApplications)if([a.bundleURL.path.stringByResolvingSymlinksInPath isEqual:path]){host=a;break;}
     if(!host){emit(@{@"error":@"candidate is not running"});return 0;}
+    if([op isEqual:@"terminate-owned"]){emit(@{@"candidatePID":@(host.processIdentifier),@"accepted":@([host terminate])});return 0;}
     NSDictionary *a=fixtureIdentity(base,@"A");id app=CFBridgingRelease(AXUIElementCreateApplication(host.processIdentifier));
     id ext=a?CFBridgingRelease(AXUIElementCreateApplication([a[@"pid"] intValue])):nil;
     AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)app,1);NSArray *nodes=indexed(app);
@@ -51,7 +52,7 @@ int main(int argc,char **argv){@autoreleasepool{
     }else if([op isEqual:@"select-virtual"]){
         id target=find(nodes,@"sidebar-display");NSMutableArray *matches=[NSMutableArray new],*titles=[NSMutableArray new];if(target){press(target);usleep(330000);}
         for(id item in indexed(app))if([str(item,@"AXRole") isEqual:@"AXMenuItem"]){
-            NSString *title=str(item,@"AXTitle");if(!title.length)title=str(item,@"AXDescription");[titles addObject:title];
+            NSString *title=str(item,@"AXTitle");if(!title.length)title=str(item,@"AXDescription");if([title containsString:@"显示器"])[titles addObject:title];
             if([title containsString:@"800"]&&[title containsString:@"600"])[matches addObject:item];
         }
         report[@"pickerFound"]=@(target!=nil);report[@"menuTitles"]=titles;
