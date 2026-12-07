@@ -1,0 +1,57 @@
+[
+  {
+    "epochUTC": 1796662020.483865,
+    "absentPartialEntries": true,
+    "sidebarText": [],
+    "warehouseText": [
+      "文件未保存：You don’t have permission to save the file “.<temporary-UUID>” in the folder “files”."
+    ],
+    "restored": true,
+    "reimportMatches": true,
+    "fixtureSHA256": "5599cb3c3d3fa8773298ccb907b8564684021975f9bb28a043e402d3e7a55219"
+  },
+  {
+    "epochUTC": 1796662031.908426,
+    "absentPartialEntries": true,
+    "sidebarText": [],
+    "warehouseText": [
+      "文件未保存：You don’t have permission to save the file “.<temporary-UUID>” in the folder “files”."
+    ],
+    "restored": true,
+    "reimportMatches": true,
+    "fixtureSHA256": "6d0f6e4dfe49dd4c92a002e5bdce58c862b00ac5c2daf579345b7d81c0240ce7"
+  },
+  {
+    "epochUTC": 1796662101.7365508,
+    "absentPartialEntries": true,
+    "sidebarText": [],
+    "warehouseText": [
+      "文件未保存：You don’t have permission to save the file “.<temporary-UUID>” in the folder “files”."
+    ],
+    "restored": true,
+    "reimportMatches": true,
+    "fixtureSHA256": "9a841e87d8c9c2d8f77f2ad185a3f9d480c5816761542ac589ef7cf9ac8684c7"
+  },
+  {
+    "epochUTC": 1796662122.380237,
+    "absentPartialEntries": true,
+    "sidebarText": [],
+    "warehouseText": [
+      "文件未保存：You don’t have permission to save the file “.<temporary-UUID>” in the folder “files”."
+    ],
+    "restored": true,
+    "reimportMatches": true,
+    "fixtureSHA256": "053e6c16e71bd241435c28d3c349bbb11b3b7bfb6f7aaa4ebdddc3b7f47dd3ca"
+  },
+  {
+    "epochUTC": 1796662140.5472791,
+    "absentPartialEntries": true,
+    "sidebarText": [],
+    "warehouseText": [
+      "文件未保存：You don’t have permission to save the file “.<temporary-UUID>” in the folder “files”."
+    ],
+    "restored": true,
+    "reimportMatches": true,
+    "fixtureSHA256": "d4a42f1e26104084a1861e736627ee30ce771d759256afa24195404d033a9adb"
+  }
+]
