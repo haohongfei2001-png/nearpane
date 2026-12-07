@@ -32,7 +32,9 @@ jobs:
         # minimum macOS 26. Keep their actual OS/toolchain evidence distinct.
         runner: ${{ fromJSON(github.ref == 'refs/heads/feature/stable-008-dual-surface' && '["xcode-27", "macos-26-intel"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    # Intel's source suite and independent app build can use the former budget
+    # before native UI scenarios begin. Keep each scenario's own timeout below.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

@@ -1,0 +1,593 @@
+[
+  {
+    "trial": "trial-23c24d4d7fc0",
+    "begin": {
+      "epoch": 1796673679.573889,
+      "event": "start",
+      "pid": 3953,
+      "panel": {
+        "id": 9295,
+        "layer": 3,
+        "onScreen": true,
+        "alpha": 1,
+        "bounds": {
+          "X": 6,
+          "Height": 772,
+          "Y": 34,
+          "Width": 240
+        },
+        "memberships": [
+          5,
+          6,
+          4
+        ]
+      },
+      "stage": true,
+      "spaces": [
+        {
+          "type": 0,
+          "active": 4
+        }
+      ]
+    },
+    "actions": [],
+    "ungrouped": [
+      {
+        "event": "not-clicked",
+        "reason": "no unique positively matched visible marker on same side",
+        "step": 1
+      }
+    ],
+    "restored": {
+      "epoch": 1796673685.397811,
+      "event": "restored",
+      "fullProductSettings": true,
+      "stage": true,
+      "samePID": true,
+      "sameSpace": true,
+      "originalPanelNumberVisible": true,
+      "fixtureExit": [
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "trial": "trial-920ac0344a69",
+    "begin": {
+      "epoch": 1796673781.941761,
+      "event": "start",
+      "pid": 3953,
+      "panel": {
+        "id": 9295,
+        "layer": 3,
+        "onScreen": true,
+        "alpha": 1,
+        "bounds": {
+          "X": 6,
+          "Height": 772,
+          "Y": 34,
+          "Width": 240
+        },
+        "memberships": [
+          5,
+          6,
+          4
+        ]
+      },
+      "stage": true,
+      "spaces": [
+        {
+          "type": 0,
+          "active": 4
+        }
+      ]
+    },
+    "actions": [
+      {
+        "step": 1,
+        "epoch": 1796673791.215909,
+        "pattern": "413250253",
+        "visibleWMMatches": [
+          {
+            "frame": [
+              1804,
+              796,
+              100,
+              116
+            ],
+            "leftSide": false,
+            "panelOverlapArea": 0,
+            "score": 9,
+            "matchingScanlines": 19,
+            "ownedPatternPoint": [
+              1854.25,
+              853
+            ],
+            "id": 79,
+            "scanlines": 33
+          }
+        ],
+        "panel": [
+          1544,
+          34,
+          240,
+          772
+        ],
+        "panelNumber": 9295,
+        "positiveAXWindowManagerHit": true,
+        "stackEligibility": true,
+        "beforeFrontFixture": 93315,
+        "beforeTargetKey": false,
+        "target": 93311,
+        "targetWindow": 12397,
+        "uuid": "165f4148-51b5-40f8-8971-f645f924511f",
+        "clicked": true,
+        "recoveredSameKeyWindow": true,
+        "afterKey": true,
+        "afterFront": 93311,
+        "space": [
+          {
+            "type": 0,
+            "active": 4
+          }
+        ]
+      },
+      {
+        "step": 2,
+        "epoch": 1796673793.542306,
+        "pattern": "251340523",
+        "visibleWMMatches": [
+          {
+            "score": 9,
+            "leftSide": false,
+            "id": 79,
+            "panelOverlapArea": 0,
+            "ownedPatternPoint": [
+              1854.25,
+              853
+            ],
+            "matchingScanlines": 19,
+            "frame": [
+              1804,
+              796,
+              100,
+              116
+            ],
+            "scanlines": 33
+          }
+        ],
+        "panel": [
+          1544,
+          34,
+          240,
+          772
+        ],
+        "panelNumber": 9295,
+        "positiveAXWindowManagerHit": true,
+        "stackEligibility": true,
+        "beforeFrontFixture": 93311,
+        "beforeTargetKey": false,
+        "target": 93315,
+        "targetWindow": 12402,
+        "uuid": "f301a8c7-25c6-498d-8262-bd748c071276",
+        "clicked": true,
+        "recoveredSameKeyWindow": true,
+        "afterKey": true,
+        "afterFront": 93315,
+        "space": [
+          {
+            "type": 0,
+            "active": 4
+          }
+        ]
+      },
+      {
+        "step": 3,
+        "epoch": 1796673795.8285198,
+        "pattern": "413250253",
+        "visibleWMMatches": [
+          {
+            "matchingScanlines": 19,
+            "leftSide": false,
+            "score": 9,
+            "scanlines": 33,
+            "frame": [
+              1804,
+              796,
+              100,
+              116
+            ],
+            "id": 79,
+            "panelOverlapArea": 0,
+            "ownedPatternPoint": [
+              1854.25,
+              853
+            ]
+          }
+        ],
+        "panel": [
+          1544,
+          34,
+          240,
+          772
+        ],
+        "panelNumber": 9295,
+        "positiveAXWindowManagerHit": true,
+        "stackEligibility": true,
+        "beforeFrontFixture": 93315,
+        "beforeTargetKey": false,
+        "target": 93311,
+        "targetWindow": 12397,
+        "uuid": "165f4148-51b5-40f8-8971-f645f924511f",
+        "clicked": true,
+        "recoveredSameKeyWindow": true,
+        "afterKey": true,
+        "afterFront": 93311,
+        "space": [
+          {
+            "type": 0,
+            "active": 4
+          }
+        ]
+      },
+      {
+        "step": 4,
+        "epoch": 1796673798.131615,
+        "pattern": "251340523",
+        "visibleWMMatches": [
+          {
+            "leftSide": false,
+            "panelOverlapArea": 0,
+            "matchingScanlines": 19,
+            "frame": [
+              1804,
+              796,
+              100,
+              116
+            ],
+            "ownedPatternPoint": [
+              1854.25,
+              853
+            ],
+            "scanlines": 33,
+            "id": 79,
+            "score": 9
+          }
+        ],
+        "panel": [
+          1544,
+          34,
+          240,
+          772
+        ],
+        "panelNumber": 9295,
+        "positiveAXWindowManagerHit": true,
+        "stackEligibility": true,
+        "beforeFrontFixture": 93311,
+        "beforeTargetKey": false,
+        "target": 93315,
+        "targetWindow": 12402,
+        "uuid": "f301a8c7-25c6-498d-8262-bd748c071276",
+        "clicked": true,
+        "recoveredSameKeyWindow": true,
+        "afterKey": true,
+        "afterFront": 93315,
+        "space": [
+          {
+            "type": 0,
+            "active": 4
+          }
+        ]
+      },
+      {
+        "step": 5,
+        "epoch": 1796673800.4522939,
+        "pattern": "413250253",
+        "visibleWMMatches": [
+          {
+            "frame": [
+              1804,
+              796,
+              100,
+              116
+            ],
+            "score": 9,
+            "matchingScanlines": 19,
+            "leftSide": false,
+            "scanlines": 33,
+            "panelOverlapArea": 0,
+            "id": 79,
+            "ownedPatternPoint": [
+              1854.25,
+              853
+            ]
+          }
+        ],
+        "panel": [
+          1544,
+          34,
+          240,
+          772
+        ],
+        "panelNumber": 9295,
+        "positiveAXWindowManagerHit": true,
+        "stackEligibility": true,
+        "beforeFrontFixture": 93315,
+        "beforeTargetKey": false,
+        "target": 93311,
+        "targetWindow": 12397,
+        "uuid": "165f4148-51b5-40f8-8971-f645f924511f",
+        "clicked": true,
+        "recoveredSameKeyWindow": true,
+        "afterKey": true,
+        "afterFront": 93311,
+        "space": [
+          {
+            "type": 0,
+            "active": 4
+          }
+        ]
+      },
+      {
+        "step": 6,
+        "epoch": 1796673802.769846,
+        "pattern": "251340523",
+        "visibleWMMatches": [
+          {
+            "panelOverlapArea": 0,
+            "id": 79,
+            "frame": [
+              1804,
+              796,
+              100,
+              116
+            ],
+            "score": 9,
+            "matchingScanlines": 19,
+            "leftSide": false,
+            "ownedPatternPoint": [
+              1854.25,
+              853
+            ],
+            "scanlines": 33
+          }
+        ],
+        "panel": [
+          1544,
+          34,
+          240,
+          772
+        ],
+        "panelNumber": 9295,
+        "positiveAXWindowManagerHit": true,
+        "stackEligibility": true,
+        "beforeFrontFixture": 93311,
+        "beforeTargetKey": false,
+        "target": 93315,
+        "targetWindow": 12402,
+        "uuid": "f301a8c7-25c6-498d-8262-bd748c071276",
+        "clicked": true,
+        "recoveredSameKeyWindow": true,
+        "afterKey": true,
+        "afterFront": 93315,
+        "space": [
+          {
+            "type": 0,
+            "active": 4
+          }
+        ]
+      },
+      {
+        "step": 7,
+        "epoch": 1796673805.106164,
+        "pattern": "413250253",
+        "visibleWMMatches": [
+          {
+            "matchingScanlines": 19,
+            "scanlines": 33,
+            "leftSide": false,
+            "score": 9,
+            "frame": [
+              1804,
+              796,
+              100,
+              116
+            ],
+            "panelOverlapArea": 0,
+            "id": 79,
+            "ownedPatternPoint": [
+              1854.25,
+              853
+            ]
+          }
+        ],
+        "panel": [
+          1544,
+          34,
+          240,
+          772
+        ],
+        "panelNumber": 9295,
+        "positiveAXWindowManagerHit": true,
+        "stackEligibility": true,
+        "beforeFrontFixture": 93315,
+        "beforeTargetKey": false,
+        "target": 93311,
+        "targetWindow": 12397,
+        "uuid": "165f4148-51b5-40f8-8971-f645f924511f",
+        "clicked": true,
+        "recoveredSameKeyWindow": true,
+        "afterKey": true,
+        "afterFront": 93311,
+        "space": [
+          {
+            "type": 0,
+            "active": 4
+          }
+        ]
+      },
+      {
+        "step": 8,
+        "epoch": 1796673807.468153,
+        "pattern": "251340523",
+        "visibleWMMatches": [
+          {
+            "score": 9,
+            "matchingScanlines": 19,
+            "scanlines": 33,
+            "leftSide": false,
+            "frame": [
+              1804,
+              796,
+              100,
+              116
+            ],
+            "ownedPatternPoint": [
+              1854.25,
+              853
+            ],
+            "panelOverlapArea": 0,
+            "id": 79
+          }
+        ],
+        "panel": [
+          1544,
+          34,
+          240,
+          772
+        ],
+        "panelNumber": 9295,
+        "positiveAXWindowManagerHit": true,
+        "stackEligibility": true,
+        "beforeFrontFixture": 93311,
+        "beforeTargetKey": false,
+        "target": 93315,
+        "targetWindow": 12402,
+        "uuid": "f301a8c7-25c6-498d-8262-bd748c071276",
+        "clicked": true,
+        "recoveredSameKeyWindow": true,
+        "afterKey": true,
+        "afterFront": 93315,
+        "space": [
+          {
+            "type": 0,
+            "active": 4
+          }
+        ]
+      },
+      {
+        "step": 9,
+        "epoch": 1796673809.796343,
+        "pattern": "413250253",
+        "visibleWMMatches": [
+          {
+            "score": 9,
+            "leftSide": false,
+            "panelOverlapArea": 0,
+            "frame": [
+              1804,
+              796,
+              100,
+              116
+            ],
+            "scanlines": 33,
+            "id": 79,
+            "matchingScanlines": 19,
+            "ownedPatternPoint": [
+              1854.25,
+              853
+            ]
+          }
+        ],
+        "panel": [
+          1544,
+          34,
+          240,
+          772
+        ],
+        "panelNumber": 9295,
+        "positiveAXWindowManagerHit": true,
+        "stackEligibility": true,
+        "beforeFrontFixture": 93315,
+        "beforeTargetKey": false,
+        "target": 93311,
+        "targetWindow": 12397,
+        "uuid": "165f4148-51b5-40f8-8971-f645f924511f",
+        "clicked": true,
+        "recoveredSameKeyWindow": true,
+        "afterKey": true,
+        "afterFront": 93311,
+        "space": [
+          {
+            "type": 0,
+            "active": 4
+          }
+        ]
+      },
+      {
+        "step": 10,
+        "epoch": 1796673812.140835,
+        "pattern": "251340523",
+        "visibleWMMatches": [
+          {
+            "id": 79,
+            "frame": [
+              1804,
+              796,
+              100,
+              116
+            ],
+            "panelOverlapArea": 0,
+            "scanlines": 33,
+            "ownedPatternPoint": [
+              1854.25,
+              853
+            ],
+            "matchingScanlines": 19,
+            "score": 9,
+            "leftSide": false
+          }
+        ],
+        "panel": [
+          1544,
+          34,
+          240,
+          772
+        ],
+        "panelNumber": 9295,
+        "positiveAXWindowManagerHit": true,
+        "stackEligibility": true,
+        "beforeFrontFixture": 93311,
+        "beforeTargetKey": false,
+        "target": 93315,
+        "targetWindow": 12402,
+        "uuid": "f301a8c7-25c6-498d-8262-bd748c071276",
+        "clicked": true,
+        "recoveredSameKeyWindow": true,
+        "afterKey": true,
+        "afterFront": 93315,
+        "space": [
+          {
+            "type": 0,
+            "active": 4
+          }
+        ]
+      }
+    ],
+    "ungrouped": [],
+    "restored": {
+      "epoch": 1796673814.483555,
+      "event": "restored",
+      "fullProductSettings": true,
+      "stage": true,
+      "samePID": true,
+      "sameSpace": true,
+      "originalPanelNumberVisible": true,
+      "fixtureExit": [
+        0,
+        0
+      ]
+    }
+  }
+]
