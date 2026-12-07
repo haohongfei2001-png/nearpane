@@ -1,0 +1,102 @@
+name: Stage verified Stable 127 distribution
+on:
+  push:
+    branches: [release/stable-007-distribution]
+    paths: ['.github/workflows/stage-stable-127-distribution.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Copy frozen signed assets and verify formal draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,subprocess,zipfile,io
+          R='haohongfei2001-png/nearpane'
+          S='454d67e0e26c2c8efcc51f3129ac598c5c95177f'
+          T='nearpane-v0.0.7'
+          E='319f25ad2c0fa3e2e8d2fd441a3d385eb80d7d83e883e4ec85cd49998ff4b993'
+          def api(path,*args):
+              return json.loads(subprocess.check_output(['gh','api','repos/'+R+'/'+path,*args]))
+          def digest(b): return hashlib.sha256(b).hexdigest()
+          def fetch_asset(release,asset_id,name,expected,size):
+              a=next(x for x in release['assets'] if x['id']==asset_id)
+              assert a['name']==name and a['size']==size and a['digest']=='sha256:'+expected
+              data=subprocess.check_output(['gh','api',f'repos/{R}/releases/assets/{asset_id}','-H','Accept: application/octet-stream'])
+              assert len(data)==size and digest(data)==expected
+              pathlib.Path(name).write_bytes(data)
+              print(name,'exact SHA256 PASS',flush=True)
+              return data
+          h=api('releases/472316224')
+          m=api('releases/472434473')
+          assert h['draft'] and h['target_commitish']==S and h['tag_name']=='nearpane-engineering-0.0.7-127-454d67e0'
+          assert m['draft'] and m['target_commitish']==S and m['tag_name']=='nearpane-modules-0.0.7-127'
+          expected={
+            'Nearpane-0.0.7-127-arm64.dmg':(845618471,'3d00681b10c39422e1cd03f4ea9a95379cd041b231312e2ce297c8b363736d1e',29117488),
+            'Nearpane-0.0.7-127-arm64.zip':(845618469,'75368339062db9cb21c5e9317f32b3ec30507da41579e355034a97df13a9818f',25190009),
+            'package-verification.json':(845618619,'e3876d0315bb8d8229882c63b5e698165a1338b569876c680bf6b1480d3085f8',4910),
+            'prepared-appcast.xml':(845979601,'0895da34d5b23cc5a370e5c4da12fe15627f9d772d8a3322c67e841f695a7efa',1342),
+            'prepared-appcast-verification.json':(845979604,'d5ddafb3d985542df47d693aaf8dad38be7c015021d02f5524cadc86627bb875',771),
+            'signed-stage-observation.json':(845624606,'685c2f98cfe6bd65286bc0b2759b6a666e48801f316bdeb1f30f1c790936696c',1836),
+            'upgrade-observation.json':(845917951,'6efaec9bcedd98076b03d8c191c16484569722700fe53a44d8f2740d3d98517c',1764)
+          }
+          for name,(aid,sha,size) in expected.items(): fetch_asset(h,aid,name,sha,size)
+          p=json.loads(pathlib.Path('package-verification.json').read_bytes())
+          assert p['build']==127 and p['sourceRevision']==S and p['signing']=='DEVELOPER_ID' and p['notarization']=='ACCEPTED_APP_MODULE_AND_DMG' and p['gatekeeper']=='PASS' and p['app']['executableSHA256']==E
+          feed=json.loads(pathlib.Path('prepared-appcast-verification.json').read_bytes())
+          assert feed['hostZipSHA256']==expected['Nearpane-0.0.7-127-arm64.zip'][1] and feed['feedSignatureVerification']=='PASS' and feed['archiveSignatureVerification']=='PASS' and feed['publicKeyMatchesProduction']=='PASS'
+          a=subprocess.check_output(['gh','api',f'repos/{R}/actions/artifacts/16073347511/zip'])
+          with zipfile.ZipFile(io.BytesIO(a)) as z:
+              receipt=z.read('installation-smoke.json')
+          assert digest(receipt)=='376fcb0309c9fdb7a99d1a39e90eff381772d7c155f0c2c4aeaa60a4d5bead4f'
+          c=json.loads(receipt)
+          assert c['status']=='PASS_CLEAN_INSTALL_START_RESTART' and c['sourceRevision']==S and c['build']==127 and c['download']['assetID']==845618471 and c['download']['sha256']==expected['Nearpane-0.0.7-127-arm64.dmg'][1] and c['executableSHA256']==E
+          assert len(c['checks'])==10 and c['checks']['exactStandardAppleFirstOpenConfirmationRequest']=='ACCEPTED_OBSERVE_LAUNCH_SEPARATELY'
+          assert all(v=='PASS' for k,v in c['checks'].items() if k!='exactStandardAppleFirstOpenConfirmationRequest') and len(c['runtimeCopies'])==2 and not c['quarantineRemoved'] and not c['tccModified'] and c['activeOwnedProcessAtFinish'] is None
+          pathlib.Path('clean-install-127.json').write_bytes(receipt)
+          module_expected={
+            'Nearpane-0.0.7-127-lyrics.zip':(845974003,'f9f5c80c4d68e70f3652422684f23b9d520c0c9d3ca7d1a7a042e954ddd3dfe1',66257),
+            'Nearpane-0.0.7-127-riftlet.zip':(845973979,'edb947f19ca44ce592efc7e48da8a6b02f5e7acfd80c80e9fd51d3c6d3fdedc9',284774),
+            'OfficialModules.json':(845974001,'1cc61b042da1fd5118756483170128a77ff763c051abdbf6588b1987c9cd2e96',1290)
+          }
+          for name,(aid,sha,size) in module_expected.items(): fetch_asset(m,aid,name,sha,size)
+          catalog=json.loads(pathlib.Path('OfficialModules.json').read_bytes())
+          assert catalog['hostBuild']==127 and len(catalog['modules'])==2
+          for item in catalog['modules']:
+              name=item['archiveName']; assert item['sha256']==module_expected[name][1] and item['byteCount']==module_expected[name][2] and item['url']==f'https://github.com/{R}/releases/download/nearpane-modules-0.0.7-127/{name}'
+          names=[f'Nearpane-0.0.7-127-arm64.{ext}' for ext in ('dmg','zip')]
+          pathlib.Path('SHA256SUMS').write_text(''.join(expected[n][1]+'  '+n+'\n' for n in names))
+          readiness=dict(p)
+          readiness.update(decision='READY_FOR_PUBLIC_READBACK',realProductAcceptance='ACCEPTED_WITH_LIMITATION',
+            qualificationScope={'method':'incremental release assessment, not a new execution of every legacy gate',
+              'cleanInstall':{'status':c['status'],'workflowRun':47827999499,'attempt':4,'artifact':16073347511,'receiptSHA256':digest(receipt)},
+              'stableNativeRun':47713261938,'releaseCandidateRun':47819266965,'mergedMainRun':47825908446,
+              'signedStageGeometryAsset':845624606,'signedUpgradeAsset':845917951,
+              'inherited':'Existing verified 123 real music and browser attachment success-path evidence; 127 changed permission guidance, layout and settings are covered by scoped native validation. Updater changes are settings/presentation only, not a new transfer mechanism.',
+              'limitations':['No new actual older-version Sparkle automatic installation cycle; original key archive and feed verification PASS.','Physical trackpad feel, real multi-display/rotation/hotplug and system input-method keyboard operation not fully tested.','R4 eight-group mixed visual failure is retained, not within Stable preset.','Feedback end-to-end write/delete not newly exercised.'],
+              'publicReadback':'NOT_RUN','websiteReadback':'NOT_RUN'})
+          pathlib.Path('release-readiness.json').write_text(json.dumps(readiness,ensure_ascii=False,indent=2)+'\n')
+          notes=bytes(api('contents/docs/release/0.0.7/RELEASE-NOTES.md?ref='+S)['content'].replace('\n',''),'ascii')
+          import base64
+          notes=base64.b64decode(notes).decode().split('此文件为候选发行说明。')[0].strip()
+          notes+='\n\n冻结源码：'+S+'。\n\n本版采用增量验收：签名、公证、干净安装、正常退出/重启、资料升级及 Stable 原生变更范围已验证；未变更的真实播放器与浏览器附加链路继承既有验证。物理触控板手感、真实多屏及全新的自动安装周期未重新完整实测。\n'
+          pathlib.Path('release-notes.md').write_text(notes)
+          releases=api('releases?per_page=100')
+          assert not any(x['tag_name']==T for x in releases),'Formal tag already has a release: do not duplicate'
+          subprocess.run(['gh','release','create',T,*names,'SHA256SUMS','release-readiness.json','clean-install-127.json','-R',R,'--draft','--latest=false','--target',S,'--title','Nearpane 0.0.7','--notes-file','release-notes.md'],check=True)
+          d=next(x for x in api('releases?per_page=100') if x['tag_name']==T or x['name']=='Nearpane 0.0.7')
+          assert d['draft'] and d['target_commitish']==S
+          if d['tag_name']!=T: d=api('releases/'+str(d['id']),'-X','PATCH','-f','tag_name='+T,'-F','draft=true')
+          assert d['draft'] and d['tag_name']==T and d['target_commitish']==S
+          for item in d['assets']:
+              data=pathlib.Path(item['name']).read_bytes()
+              assert item['size']==len(data) and item['digest']=='sha256:'+digest(data)
+          assert len(d['assets'])==5
+          print(json.dumps({'result':'FORMAL_DRAFT_VERIFIED','id':d['id'],'tag':T,'source':S,'draft':d['draft'],'assets':[{k:x[k] for k in ('id','name','size','digest')} for x in d['assets']]}),flush=True)
+          PY
