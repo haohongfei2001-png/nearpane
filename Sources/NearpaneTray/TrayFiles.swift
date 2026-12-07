@@ -1,10 +1,15 @@
 import AppKit
 import Foundation
 
-struct SavedTrayFile: Identifiable, Equatable {
+struct SavedTrayFile: Identifiable, Equatable, Sendable {
     let id: UUID
     let url: URL
     let savedAt: Date
+}
+
+struct TrayFileInventory: Sendable {
+    let files: [SavedTrayFile]
+    let incomplete: Bool
 }
 
 /// A completed import is one uniquely named directory. Hiding a tile never removes its file.
@@ -12,11 +17,29 @@ protocol TrayFileStorage: Sendable {
     var root: URL { get }
     func save(_ source: URL) async throws -> SavedTrayFile
     func recent(now: Date) async throws -> [SavedTrayFile]
+    func inventory(now: Date) async throws -> TrayFileInventory
+}
+
+extension TrayFileStorage {
+    func inventory(now: Date) async throws -> TrayFileInventory {
+        .init(files: try await recent(now: now), incomplete: false)
+    }
 }
 
 actor TrayFileStore: TrayFileStorage {
     let root: URL
     init(root: URL) { self.root = root }
+
+    // Metadata lives next to, not inside, the UUID directory. Older builds
+    // still see the same single-payload format, and even a user file named
+    // ".DS_Store" or another dotfile remains a valid original.
+    private struct RecordMetadata: Codable {
+        let name: String
+        let savedAt: Date
+    }
+    private func metadataURL(_ id: UUID) -> URL {
+        root.appendingPathComponent(".nearpane-record-" + id.uuidString + ".json")
+    }
 
     func save(_ source: URL) throws -> SavedTrayFile {
         guard source.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
@@ -41,25 +64,94 @@ actor TrayFileStore: TrayFileStorage {
         try copied.get()
         let now = Date()
         try fm.setAttributes([.modificationDate: now], ofItemAtPath: stage.path)
-        try fm.moveItem(at: stage, to: final)
+        let metadata = metadataURL(id)
+        try JSONEncoder().encode(RecordMetadata(name: source.lastPathComponent, savedAt: now))
+            .write(to: metadata, options: .atomic)
+        // The visible UUID directory is the commit point. A failed move
+        // cleans only this import's metadata; a crash beforehand leaves an
+        // ignored sidecar, never an apparent completed import.
+        do { try fm.moveItem(at: stage, to: final) }
+        catch { try? fm.removeItem(at: metadata); throw error }
         return .init(id: id, url: final.appendingPathComponent(source.lastPathComponent), savedAt: now)
     }
 
     func recent(now: Date = .now) throws -> [SavedTrayFile] {
+        try inventory(now: now).files
+    }
+
+    func inventory(now: Date = .now) throws -> TrayFileInventory {
         let fm = FileManager.default
-        guard fm.fileExists(atPath: root.path) else { return [] }
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey]
-        let folders = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
-        return try folders.compactMap { dir in
-            guard let id = UUID(uuidString: dir.lastPathComponent) else { return nil }
-            let attrs = try dir.resourceValues(forKeys: keys)
-            // Duration belongs to the host presentation policy, never to storage.
-            guard attrs.isDirectory == true, attrs.isSymbolicLink != true,
-                  let date = attrs.contentModificationDate else { return nil }
-            let files = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
-            guard files.count == 1 else { return nil }
-            return SavedTrayFile(id: id, url: files[0], savedAt: date)
-        }.sorted { $0.savedAt > $1.savedAt }
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .creationDateKey, .contentModificationDateKey]
+        let folders: [URL]
+        do {
+            // A UUID folder's Finder hidden flag is not a staging marker.
+            // Only the UUID name determines whether an import was committed.
+            folders = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: Array(keys))
+        } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
+            [CocoaError.Code.fileReadNoSuchFile.rawValue, CocoaError.Code.fileNoSuchFile.rawValue].contains(error.code) {
+            return .init(files: [], incomplete: false)
+        }
+        let names = Set(folders.map(\.lastPathComponent))
+        var incomplete = false
+        var result: [SavedTrayFile] = []
+        for dir in folders {
+            guard let id = UUID(uuidString: dir.lastPathComponent) else { continue }
+            do {
+                let attrs = try dir.resourceValues(forKeys: keys)
+                guard attrs.isDirectory == true, attrs.isSymbolicLink != true else {
+                    incomplete = true; continue
+                }
+                let children = try fm.contentsOfDirectory(at: dir,
+                    includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                let metadata = metadataURL(id)
+                var record: RecordMetadata?
+                if names.contains(metadata.lastPathComponent) {
+                    do {
+                        let decoded = try JSONDecoder().decode(RecordMetadata.self, from: Data(contentsOf: metadata))
+                        guard decoded.savedAt.timeIntervalSinceReferenceDate.isFinite,
+                              !decoded.name.isEmpty, decoded.name != ".", decoded.name != "..",
+                              !decoded.name.contains("/") else { throw CocoaError(.fileReadCorruptFile) }
+                        record = decoded
+                    } catch {
+                        // Preserve an unambiguous payload even when its sidecar
+                        // was damaged. Report the partial inventory, not success.
+                        incomplete = true
+                    }
+                }
+                let candidates = try children.filter { child in
+                    let values = try child.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                    return values.isRegularFile == true && values.isSymbolicLink != true
+                }
+                let named = record.flatMap { value in children.first { $0.lastPathComponent == value.name } }
+                let payload: URL?
+                if let named {
+                    // A replaced named payload must not silently become a
+                    // different file (or a symlink to an external file).
+                    payload = candidates.first { $0 == named }
+                } else if record == nil && candidates.count == 1 {
+                    payload = candidates.first
+                } else {
+                    // Finder may append .DS_Store. If the original was renamed,
+                    // accept the single remaining non-metadata regular file.
+                    let originals = candidates.filter { $0.lastPathComponent != ".DS_Store" }
+                    payload = originals.count == 1 ? originals.first : nil
+                }
+                // Legacy records predate the explicit timestamp. Creation time
+                // is the best available stable approximation; directory mtime
+                // is not a reliable import timestamp after Finder changes.
+                guard let payload, let date = record?.savedAt ?? attrs.creationDate ?? attrs.contentModificationDate else {
+                    incomplete = true; continue
+                }
+                result.append(.init(id: id, url: payload, savedAt: date))
+            } catch {
+                // One inaccessible, missing or malformed UUID directory must
+                // never erase otherwise healthy records from the warehouse.
+                incomplete = true
+            }
+        }
+        return .init(files: result.sorted {
+            $0.savedAt == $1.savedAt ? $0.id.uuidString < $1.id.uuidString : $0.savedAt > $1.savedAt
+        }, incomplete: incomplete)
     }
 }
 

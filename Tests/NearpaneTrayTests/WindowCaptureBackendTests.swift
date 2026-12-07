@@ -99,6 +99,28 @@ struct WindowCaptureBackendTests {
         #expect(panels.first(where: { $0.rect.contains(point) })?.id == 32)
     }
 
+    @Test func elevatedSystemBackingSurfacesCannotStealAWindowOnEitherDisplay() throws {
+        let left = CGRect(x: -1280, y: -100, width: 1280, height: 800)
+        let right = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let target = CGRect(x: 150, y: 150, width: 220, height: 167)
+        let smallPanel = CGRect(x: 800, y: 400, width: 250, height: 350)
+        let input = [
+            record(81, pid: 900, layer: 21, rect: right),
+            record(82, pid: 900, layer: 21, rect: left),
+            record(83, pid: 900, layer: 21, rect: smallPanel),
+            record(41, pid: 700, layer: NSWindow.Level.floating.rawValue, rect: target),
+            record(42, pid: 700, layer: 21, rect: right),
+            record(43, pid: 900, layer: 0, rect: left)
+        ]
+        var queried: [Int32] = []
+        let windows = InteractiveScreenshotWindowDiscovery.windows(from: input,
+            primaryScreenTop: 1080, excludingPID: 99, displayBounds: [left, right],
+            isSystemHost: { pid in queried.append(pid); return pid == 900 })
+        #expect(windows.map(\.id) == [83, 41, 42, 43])
+        #expect(queried == [900, 700])
+        #expect(windows.first(where: { $0.rect.contains(CGPoint(x: 200, y: 900)) })?.id == 41)
+    }
+
     @Test func actualSelectionPanelRetainsItsLevelAndFullScreenInputPixels() async throws {
         _ = NSApplication.shared
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }

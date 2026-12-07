@@ -23,7 +23,9 @@ public final class FileTrayModule: HostModule {
     public private(set) var lastImportedFileIDs: [UUID] = []
     public private(set) var active = false
     private(set) var imports = 0
-    private(set) var issue: String?
+    private(set) var importIssue: String?
+    private(set) var readIssue: String?
+    var issue: String? { importIssue ?? readIssue }
     public private(set) var preferencesIssue: String?
     public private(set) var fileDisplaySeconds: TimeInterval?
     public let savedFilesDirectory: URL
@@ -78,13 +80,16 @@ public final class FileTrayModule: HostModule {
         readRevision &+= 1
         let request = readRevision
         do {
-            let values = try await store.recent(now: .now)
+            let inventory = try await store.inventory(now: .now)
             guard request == readRevision else { return }
-            archivedFiles = values
+            archivedFiles = inventory.files
+            if generation == token {
+                readIssue = inventory.incomplete ? "部分文件暂时无法读取，已保留保存的文件。" : nil
+            }
             guard active, generation == token else { return }
             publishVisibleFiles()
         } catch {
-            if request == readRevision, generation == token { issue = "暂时无法读取文件，原件已保留。" }
+            if request == readRevision, generation == token { readIssue = "暂时无法读取文件，已保留保存的文件。" }
         }
     }
     private func publishVisibleFiles() {
@@ -106,7 +111,7 @@ public final class FileTrayModule: HostModule {
     }
     func importFiles(_ urls: [URL]) async {
         guard active else { return }
-        issue = nil
+        importIssue = nil
         imports += 1
         defer { finishImport() }
         await save(urls, acceptedGeneration: generation)
@@ -115,7 +120,7 @@ public final class FileTrayModule: HostModule {
         guard active else { return false }
         let providers = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !providers.isEmpty else { return false }
-        issue = nil
+        importIssue = nil
         imports += 1
         let token = generation
         Task {
@@ -128,7 +133,7 @@ public final class FileTrayModule: HostModule {
                     }
                 }
                 if let url, url.isFileURL { urls.append(url) }
-                else if generation == token { issue = "未能读取拖入的文件，请重新拖入。" }
+                else if generation == token { importIssue = "未能读取拖入的文件，请重新拖入。" }
             }
             await save(urls, acceptedGeneration: token)
         }
@@ -139,7 +144,7 @@ public final class FileTrayModule: HostModule {
         for url in urls {
             do { saved.append(try await store.save(url)) }
             catch {
-                if generation == acceptedGeneration { issue = "文件未保存：" + error.localizedDescription }
+                if generation == acceptedGeneration { importIssue = "部分文件未能保存，请检查文件或重新拖入。" }
             }
         }
         if !saved.isEmpty {
@@ -236,7 +241,8 @@ public struct FileArchiveView: View {
                         .resizable().scaledToFit().frame(width: 24, height: 24)
                     Text(file.url.lastPathComponent).lineLimit(1)
                     Spacer()
-                    Button("显示原件") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
+                    Button("在 Finder 中显示保存副本") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
+                        .accessibilityIdentifier("file-archive-reveal-" + file.id.uuidString)
                 }
                 .onDrag { NSItemProvider(object: file.url as NSURL) }
             }
