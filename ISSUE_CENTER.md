@@ -439,6 +439,7 @@
 - **验收：** 空列表、搜索非空时添加、部分完成、删除、连续输入、两处界面同步及重启。
 
 **2026-12-08 正式版本 UI 复现。** macOS 27.0（26A428），Stable 0.0.7（127），同一冻结签名程序在独立合成资料下运行。打开待办仓库，以真实聚焦文本输入键入不会命中任何条目的查询；通过 AXPress 操作「新增」，在保留查询时读取可编辑行，再清空查询核对新条目及磁盘变化。预期新建后可立即输入，实测 00:16:32–00:16:41（UTC+8）连续 5/5 次新增后筛选视图仍为 0 行，每次持久化资料均有变化。手动清空查询后实际编辑行总数分别为 4、5、6、7、8（起始 3），每次多一个独立的新编辑器 ID。用户容易认为按钮无效并重复创建空待办；临时方案为清空查询后再输入。该实机复现仅覆盖搜索期间新增及恢复可见性，其余管理需求保持原状态。
+- **127 实机复现，无查询的长列表：** macOS 27.0（26A428），正式签名应用和独立合成资料。打开待办仓库，清空搜索并滚到顶部，在已有 48 至 52 条待办时点击加号。5/5 次均能读回独立新 UUID，但新增并未把新行带到视口，原首行仍可见。驱动每轮需向列表尾部发送 9 至 10 次滚轮输入才看见新行，随后选中、输入唯一正文并核实已保存。该次数描述本轮滚动步幅。用户无法直接开始编辑新增项，临时可滚到列表末尾。仓库已有 ScrollViewReader，但加号只调用 appendTaskBlock，定位监听出现在页面出现或 focusRevision 变化时。侧栏则在末项 ID 变化时 scrollTo。建议在仓库新增完成时按该 UUID 定位并聚焦，分别回归空查询与已有查询两种状态。[独立逐轮回执](docs/verification/stable-0.0.7-patrol/tasks-long-list-add.json) · [仓库 L190–222](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookLibraryView.swift#L190-L222) · [侧栏 L26–29](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/TaskBoardCard.swift#L26-L29)
 
 ### NP-TASK-PERSISTENCE-001 — 待办输入同步等待磁盘且停用与记事本相互耦合
 
