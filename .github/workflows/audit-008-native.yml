@@ -1,0 +1,78 @@
+name: Stable 0.0.8 native experience audit
+on:
+  push:
+    branches: [audit/stable-008-native-20261208]
+    paths: ['.github/workflows/audit-008-native.yml', 'audit/round-native']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original:
+    runs-on: macos-26
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a1b712f2e72da91b042ff990adf2519bc446fd4c
+          persist-credentials: false
+      - name: Record candidate and native desktop
+        run: |
+          mkdir -p build/audit
+          { git rev-parse HEAD; sw_vers; uname -m; xcodebuild -version; system_profiler SPDisplaysDataType; } | tee build/audit/environment.txt
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-a1b712f2e72da91b042ff990adf2519bc446fd4c
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build exact candidate with native diagnostic entry points
+        id: build
+        run: bash scripts/build-app.sh debug > build/audit/build.log 2>&1 || { tail -100 build/audit/build.log; exit 1; }
+      - name: Operate the native workbench
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 6
+        run: python3 -B scripts/acceptance/unified-workbench/run.py build/debug/Nearpane.app
+      - name: Operate notebook and verify recovery
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
+      - name: Operate settings
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 7
+        run: python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
+      - name: Operate native fullscreen and same-surface tools
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 9
+        run: python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --empty-desktop --output build/audit/fullscreen
+      - name: Cross into browser fullscreen
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 -B scripts/acceptance/browser-fullscreen.py build/debug/Nearpane.app --output build/audit/browser
+      - name: Archive exact debug app for additional native diagnostic rounds
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ditto -c -k --keepParent build/debug/Nearpane.app "$RUNNER_TEMP/native-debug.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        with:
+          name: audit-008-debug-candidate
+          path: ${{ runner.temp }}/native-debug.zip
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: audit-008-native-observations
+          path: |
+            build/audit
+            build/unified-workbench-evidence
+            build/quick-notes-evidence
+            build/stable-settings-evidence
+          retention-days: 21
