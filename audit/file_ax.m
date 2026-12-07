@@ -29,12 +29,16 @@ static NSDictionary *probe(AXUIElementRef app, NSString *mode, NSString *needle,
         NSString *ident=str(get(e,@"AXIdentifier")), *role=str(get(e,@"AXRole"));
         NSString *t=str(get(e,@"AXTitle")), *d=str(get(e,@"AXDescription")), *v=str(get(e,@"AXValue"));
         BOOL matches=([mode isEqual:@"id"] && [ident isEqual:needle]) ||
+          ([mode isEqual:@"subtree"] && [ident isEqual:needle]) ||
           ([mode isEqual:@"prefix"] && [ident hasPrefix:needle]) ||
           ([mode isEqual:@"text"] && ([t isEqual:needle]||[d isEqual:needle]||[v isEqual:needle])) ||
           ([mode isEqual:@"role"] && [role isEqual:needle]);
         if ([mode isEqual:@"collect"] && (ident.length || t.length || d.length || v.length) && seen.count<600) {
             NSMutableArray *rows=(NSMutableArray *)[NSThread currentThread].threadDictionary[@"auditRows"];
             if (rows.count<180 && (role.length>0)) [rows addObject:@{@"identifier":ident,@"role":role,@"title":t,@"description":d,@"value":v.length>150 ? [v substringToIndex:150] : v}];
+        }
+        if (matches && [mode isEqual:@"subtree"]) {
+            [NSThread currentThread].threadDictionary[@"subtreeRoot"]=node; return @{};
         }
         if (matches) {
             CGRect r=CGRectZero;
@@ -73,19 +77,78 @@ int main(int argc, const char **argv) { @autoreleasepool {
         AXUIElementRef a=AXUIElementCreateApplication(atoi(argv[2])); AXUIElementSetMessagingTimeout(a,0.6);
         output(probe(a,@(argv[3]),@(argv[4]),[op isEqual:@"press"]));CFRelease(a);return 0;
     }
+    if (([op isEqual:@"inside"] && argc==6) || ([op isEqual:@"place"] && argc==8)) {
+        AXUIElementRef a=AXUIElementCreateApplication(atoi(argv[2]));AXUIElementSetMessagingTimeout(a,0.6);
+        probe(a,@"subtree",@(argv[3]),NO);
+        id anchor=[NSThread currentThread].threadDictionary[@"subtreeRoot"];
+        if (!anchor) { CFRelease(a); output(@{}); return 0; }
+        AXUIElementRef e=(__bridge AXUIElementRef)anchor;
+        if ([op isEqual:@"inside"]) { output(probe(e,@(argv[4]),@(argv[5]),NO)); }
+        else {
+            CGPoint p=CGPointMake(atof(argv[4]),atof(argv[5])); CGSize s=CGSizeMake(atof(argv[6]),atof(argv[7]));
+            AXValueRef vp=AXValueCreate(kAXValueCGPointType,&p), vs=AXValueCreate(kAXValueCGSizeType,&s);
+            AXError rs=AXUIElementSetAttributeValue(e,kAXSizeAttribute,vs), rp=AXUIElementSetAttributeValue(e,kAXPositionAttribute,vp);
+            CFRelease(vp);CFRelease(vs);usleep(180000);
+            CGRect outRect=CGRectZero;rect(e,&outRect);
+            output(@{@"setSize":@(rs),@"setPosition":@(rp),@"frame":@[@(outRect.origin.x),@(outRect.origin.y),@(outRect.size.width),@(outRect.size.height)]});
+        }
+        CFRelease(a);return 0;
+    }
+    if([op isEqual:@"display"] && argc==2) {
+        CGRect r=CGDisplayBounds(CGMainDisplayID());output(@{@"width":@(r.size.width),@"height":@(r.size.height)});return 0;
+    }
+    if([op isEqual:@"front"] && argc==2) {
+        NSRunningApplication *p=NSWorkspace.sharedWorkspace.frontmostApplication;
+        output(@{@"pid":@(p.processIdentifier),@"bundle":p.bundleIdentifier ?: @""});return 0;
+    }
+    if([op isEqual:@"keyboard"] && argc>=4) {
+        if (!CGPreflightPostEventAccess()) return 4;
+        pid_t intended=atoi(argv[2]);NSRunningApplication *front=NSWorkspace.sharedWorkspace.frontmostApplication;
+        if (front.processIdentifier!=intended) { output(@{@"posted":@NO,@"foreground":@(front.processIdentifier)});return 0; }
+        NSString *action=@(argv[3]);CGKeyCode code;CGEventFlags flags=0;
+        if([action isEqual:@"folder"]) {code=5; flags=kCGEventFlagMaskCommand|kCGEventFlagMaskShift;}
+        else if([action isEqual:@"return"])code=36;
+        else if([action isEqual:@"text"] && argc==5)code=0;
+        else return 2;
+        for(int i=0;i<2;i++) {
+            CGEventRef e=CGEventCreateKeyboardEvent(NULL,code,i==0);
+            if(flags)CGEventSetFlags(e,flags);
+            if([action isEqual:@"text"]) {
+                NSString *s=@(argv[4]); if(s.length>1024){CFRelease(e);return 2;}
+                UniChar b[1024];[s getCharacters:b range:NSMakeRange(0,s.length)];CGEventKeyboardSetUnicodeString(e,s.length,b);
+            }
+            CGEventPost(kCGHIDEventTap,e);CFRelease(e);usleep(35000);
+        }
+        output(@{@"posted":@YES});return 0;
+    }
+    if([op isEqual:@"wheel"] && argc==5) {
+        if (!CGPreflightPostEventAccess())return 4;
+        CGPoint p=CGPointMake(atof(argv[2]),atof(argv[3]));
+        post(kCGEventMouseMoved,p);usleep(75000);
+        CGEventRef e=CGEventCreateScrollWheelEvent(NULL,kCGScrollEventUnitLine,1,atoi(argv[4]));
+        CGEventSetLocation(e,p);CGEventPost(kCGHIDEventTap,e);CFRelease(e);output(@{@"posted":@YES});return 0;
+    }
     if([op isEqual:@"hover"] && argc==4) {
         if (!CGPreflightPostEventAccess()) return 4;
         post(kCGEventMouseMoved,CGPointMake(atof(argv[2]),atof(argv[3]))); output(@{@"posted":@YES});return 0;
     }
-    if([op isEqual:@"dump"] && argc==3) {
+    if(([op isEqual:@"dump"] && argc==3) || ([op isEqual:@"subtree"] && argc==4)) {
         NSMutableArray *rows=[NSMutableArray array]; [NSThread currentThread].threadDictionary[@"auditRows"]=rows;
         AXUIElementRef a=AXUIElementCreateApplication(atoi(argv[2])); AXUIElementSetMessagingTimeout(a,0.5);
-        probe(a,@"collect",@"",NO); CFRelease(a);output(rows);return 0;
+        if ([op isEqual:@"subtree"]) {
+            probe(a,@"subtree",@(argv[3]),NO);
+            id anchor=[NSThread currentThread].threadDictionary[@"subtreeRoot"];
+            if (anchor) probe((__bridge AXUIElementRef)anchor,@"collect",@"",NO);
+        } else { probe(a,@"collect",@"",NO); }
+        CFRelease(a);output(rows);return 0;
     }
     if([op isEqual:@"point"] && argc==4) {
         AXUIElementRef sys=AXUIElementCreateSystemWide(),hit=NULL; pid_t pid=-1;
         AXError rc=AXUIElementCopyElementAtPosition(sys,atof(argv[2]),atof(argv[3]),&hit);
-        if(hit) { AXUIElementGetPid(hit,&pid); CFRelease(hit); } CFRelease(sys);output(@{@"pid":@(pid),@"rc":@(rc)});return 0;
+        NSMutableDictionary *row=[@{@"rc":@(rc)} mutableCopy];
+        if(hit) { AXUIElementGetPid(hit,&pid); row[@"role"]=str(get(hit,@"AXRole"));row[@"value"]=str(get(hit,@"AXValue"));
+            row[@"title"]=str(get(hit,@"AXTitle"));row[@"description"]=str(get(hit,@"AXDescription"));CFRelease(hit); }
+        row[@"pid"]=@(pid);CFRelease(sys);output(row);return 0;
     }
     if(([op isEqual:@"click"] && argc==4)||([op isEqual:@"drag"] && argc==6)) {
         if (!CGPreflightPostEventAccess()) return 4;

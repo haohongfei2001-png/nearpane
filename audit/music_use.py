@@ -34,6 +34,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("app",type=Path);p.add_argument("out",type=Path)
     p.add_argument("--linked-build",action="store_true",help="Use the original packaged full native build, separately labelled; distinct from the Stable preset.")
+    p.add_argument("--lyrics",action="store_true",help="Exercise local-LRC import and the current-line action for a late paused cue.")
     opts=p.parse_args()
     if sys.platform!="darwin" or os.environ.get("GITHUB_ACTIONS")!="true":
         p.error("Use an ephemeral macOS Actions runner.")
@@ -70,7 +71,7 @@ def main():
             try:
                 resp=command([binary,*args],timeout=10);return json.loads(resp.stdout) if resp.returncode==0 else {}
             except (subprocess.TimeoutExpired,ValueError):
-                return [] if args[0] in ("apps","dump") else {}
+                return [] if args[0] in ("apps","dump","subtree") else {}
         access=ctl("access");emit("permissions",**access)
         if ctl("apps",MUSIC):raise RuntimeError("Music was already running; no playback changes attempted.")
         hosts=[h for h in ctl("apps",b) if Path(h["path"]).resolve()==app]
@@ -100,6 +101,10 @@ def main():
                 button=node(mpid,"text",caption)
                 if button.get("role")=="AXButton":
                     shot("music-before-welcome");press(mpid,"text",caption);time.sleep(.5)
+            for caption in ("Not Now","暂不","以后再说"):
+                btn=node(mpid,"text",caption)
+                if btn.get("role")=="AXButton":
+                    press(mpid,"text",caption);time.sleep(.4);break
             for bid in ("com.apple.SecurityAgent","com.apple.CoreServicesUIAgent","com.apple.UserNotificationCenter"):
                 for proc in ctl("apps",bid):
                     items=ctl("dump",proc["pid"])
@@ -162,8 +167,13 @@ def main():
         def ready(state,title):
             return state.get("exit")==0 and state.get("state") in ("playing","paused") and title in (state.get("title") or "")
         def view(label,title):
-            raw=dump(host,label)
-            found=any(title in str(row.get(key,"")) for row in raw for key in ("title","description","value"))
+            raw=ctl("subtree",host,"nearpane-lyrics-card") if access.get("ax") else []
+            (out/(label+"-music-card-ax.json")).write_text(json.dumps(raw,ensure_ascii=False))
+            # The process' global menus contain system-wide recent files, including audio that
+            # was only opened by Music. Those rows are never evidence of a Nearpane song title.
+            found=any(title in str(row.get(key,"")) for row in raw
+                      if row.get("role") not in ("AXMenuItem","AXMenu","AXMenuBarItem")
+                      and row.get("identifier")!="_recentItemRequested:" for key in ("title","description","value"))
             shot(label);emit("nearpane-observation",label=label,expectedTitle=title,hostAXRead=bool(raw),hasTitle=found)
             return found
         key=uuid.uuid4().hex[:6];titles=["NP008-A-"+key,"NP008-B-"+key]
@@ -234,6 +244,9 @@ def main():
         observed_b=view("nearpane-B",titles[1])
         report["playerTrackTransition"]=r.returncode==0 and ready(b,titles[1]) and b["state"]=="playing"
         report["nearpaneObservedAandB"]=observed_a and observed_b
+        if opts.lyrics and report["playerTrackTransition"]:
+            from music_lyrics import exercise
+            exercise(host=host,mpid=music_start,title=titles[1],app=app,tmp=tmp,out=out,ctl=ctl,node=node,press=press,script=script,read=read,command=command,emit=emit,report=report)
         report["status"]="COMPLETED" if report["playerTrackTransition"] and report["nearpaneObservedAandB"] and all(x["hostConfirmedByMusic"] for x in controls) else "PARTIAL"
     except (RuntimeError,OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:
         report["status"]="BLOCKED";report["reason"]=str(exc)[:750]

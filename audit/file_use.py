@@ -55,6 +55,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--warehouse", action="store_true", help="Use the same imported file from the warehouse twice, without remounting the list.")
     args = parser.parse_args()
     app, out = args.app.resolve(), args.out.resolve()
     if sys.platform != "darwin" or os.environ.get("GITHUB_ACTIONS") != "true":
@@ -65,6 +66,8 @@ def main():
     entries, receiver, children = [], [], []
     report = {"source": SOURCE, "status": "IN_PROGRESS", "actions": entries, "receiver": receiver,
               "scope": "Stable preset, real Finder-to-board and board-to-local-Chrome GUI interactions. A local HTML file control is a byte-verified drag receiver, not a production chat-service integration."}
+    if args.warehouse:
+        report["scope"]="Stable preset, original Finder import and two physical drags from one unchanged native warehouse list row to a local Chrome receiver; no sidebar drag is counted."
     def save():
         p = out / "receipt.tmp"
         p.write_text(json.dumps(report, ensure_ascii=False, indent=2))
@@ -164,6 +167,18 @@ def main():
             return tile if tile and (name in (tile.get("title"),tile.get("description"),tile.get("value"))) else None
         tile=wait_for(imported,"The unique imported filename did not appear on the live board.")
         log("import-visible",node=tile);snap("file-imported")
+        if args.warehouse:
+            command_window="nearpane-main-window"
+            run(["open",app]);time.sleep(.6)
+            press_if(host,"main-nav-library");time.sleep(.25);press_if(host,"settings-nav-fileArchive");time.sleep(.35)
+            layout=native("place",host,command_window,0,34,740,535)
+            log("place-file-warehouse",**layout)
+            def warehouse_source():
+                return native("inside",host,command_window,"text",name)
+            tile=wait_for(warehouse_source,"The named file did not appear under the real management window.")
+            if not tile.get("frame"):raise Blocked("The native warehouse row has no usable frame.")
+            log("warehouse-row",node=tile)
+            snap("warehouse-before-drag")
         chrome=Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
         if not chrome.exists(): raise Blocked("Chrome binary is not installed on the runner.")
         class Receiver(http.server.BaseHTTPRequestHandler):
@@ -181,7 +196,7 @@ def main():
         server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Receiver)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         browser=subprocess.Popen([str(chrome),"--user-data-dir="+str(scratch/"chrome"),"--no-first-run","--no-default-browser-check",
-                                  "--disable-background-networking","--force-renderer-accessibility","--window-size=600,480","--window-position=237,85",
+                                  "--disable-background-networking","--force-renderer-accessibility","--window-size=550,480" if args.warehouse else "--window-size=600,480","--window-position=482,85" if args.warehouse else "--window-position=237,85",
                                   "http://127.0.0.1:"+str(server.server_port)+"/"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         children.append(browser)
         wait_for(lambda:any(r.get("ready") for r in receiver),"The Chrome receiver did not load.",15)
@@ -192,7 +207,7 @@ def main():
             # Geometry is read from the page, not used to synthesize its reply. Require a
             # real system mouse move and the expected DOM recipient before file gestures.
             for adjust in (0,12,-12,25,-25):
-                candidate=[point[0],point[1]+adjust]
+                candidate=[point[0]+(100 if args.warehouse else 0),point[1]+adjust]
                 if not exposed(candidate,browserpid): continue
                 native("hover",*candidate);time.sleep(.13)
                 hits=[e for e in receiver if "hit" in e]
@@ -206,18 +221,20 @@ def main():
             if not exposed(p,owner):
                 snap("browser-board-occlusion")
                 raise Blocked("Browser receiver and current Nearpane file could not both be hit at their measured coordinates.")
-        native("click",*draft_point)
-        native("click",*source_point)
-        log("file-tile-single-click",point=source_point)
-        time.sleep(3.0)
         def accepted(start):
             return [v for v in receiver[start:] if v.get("name")==name and v.get("sha256")==expected and v.get("size")==len(payload) and v.get("draft")=="Existing synthetic draft, preserved."]
-        click=accepted(0)
-        report["clickResult"]=click
-        snap("after-single-click")
+        native("click",*draft_point)
+        if not args.warehouse:
+            native("click",*source_point)
+            log("file-tile-single-click",point=source_point)
+            time.sleep(3.0)
+            report["clickResult"]=accepted(0)
+            snap("after-single-click")
+        else:
+            snap("warehouse-browser-start")
         results=[]
         for i in range(2):
-            tile=imported()
+            tile=warehouse_source() if args.warehouse else imported()
             if not tile: raise Blocked("The named source is no longer in the live AX tree.")
             source_point=center(tile)
             if not exposed(source_point,host) or not exposed(target_point,browserpid):
@@ -227,7 +244,9 @@ def main():
             deadline=time.monotonic()+3
             while not accepted(offset) and time.monotonic()<deadline:time.sleep(.1)
             results.append(accepted(offset))
-            log("board-browser-drag",attempt=i+1,start=source_point,end=target_point,received=results[-1])
+            log("warehouse-browser-drag" if args.warehouse else "board-browser-drag",attempt=i+1,
+                sourceNode=tile,start=source_point,end=target_point,received=results[-1])
+            if args.warehouse:snap("warehouse-after-drag-"+str(i+1))
         report["dragResults"]=results
         # A failed drag can reflect the harness/site, so don't promote a negative to a product defect.
         report["status"]="COMPLETED" if results[0] else "INCONCLUSIVE"

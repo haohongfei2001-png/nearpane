@@ -4,6 +4,7 @@
 APP=... OUT=... [CAPTURE_REPO=source-checkout] python3 capture_use.py
 Requires adjacent file_ax.m and capture_probe.m; runs the repository's unmodified independent-stage document fixture.
 """
+import argparse
 import hashlib
 import json
 import os
@@ -31,7 +32,11 @@ def pause(fn, why, limit=8):
         if time.monotonic()>=end:raise Blocked(why)
         time.sleep(.22)
 def main():
-    app=Path(os.environ["APP"]).resolve(); out=Path(os.environ["OUT"]).resolve()/"capture"
+    arguments=argparse.ArgumentParser(description=__doc__)
+    arguments.add_argument("--linked-build", action="store_true", help="Run the normal fully linked engineering app from the same source, separate from the Stable preset.")
+    mode=arguments.parse_args()
+    app=Path(os.environ["APP"]).resolve()
+    out=Path(os.environ["OUT"]).resolve()/("capture-linked" if mode.linked_build else "capture")
     out.mkdir(parents=True,exist_ok=True)
     if sys.platform!="darwin" or os.environ.get("GITHUB_ACTIONS")!="true":raise SystemExit("Disposable hosted macOS runner required")
     tools=Path(__file__).resolve().parent
@@ -39,6 +44,8 @@ def main():
     report={"scope":"Unmodified Release host, real camera buttons and Quartz pointer events, independently captured known CGWindowID controls, isolated input. No successful upload is inferred.","scenarios":{}}
     def save():
         p=out/"capture.tmp";p.write_text(json.dumps(report,indent=2,ensure_ascii=False));p.replace(out/"capture.json")
+    report["scope"]=("Unmodified fully linked development host from the frozen 0.0.8 source; regular application startup, external native camera controls. Distinct from the Stable-distribution preset and installation path." if mode.linked_build else report["scope"])
+    report["buildConfiguration"]="linked-development" if mode.linked_build else "public-preset"
     children=[]
     def proc(args,**kw):
         f=(out/("process-"+str(len(children))+".log")).open("wb")
@@ -56,7 +63,9 @@ def main():
         stamp=info.get("NearpaneSourceRevision") or info.get("NearpaneStageEngineSourceRevision")
         bundle=info["CFBundleIdentifier"];exe=app/"Contents/MacOS"/info["CFBundleExecutable"]
         report["identity"]={"app":str(app),"sha":sha(exe),"revision":stamp,"build":info.get("CFBundleVersion"),"version":info.get("CFBundleShortVersionString"),"preset":info.get("NearpaneReleasePreset")}
-        if str(info.get("CFBundleVersion"))!="128" or info.get("NearpaneReleasePreset")!="0.0.8" or stamp!=SHA:fail("Frozen 0.0.8 (128) Release identity not established")
+        preset=info.get("NearpaneReleasePreset")
+        if (bool(preset) if mode.linked_build else preset!="0.0.8") or str(info.get("CFBundleVersion"))!="128" or stamp!=SHA:
+            fail("0.0.8 (128) source stamp and requested build configuration do not match")
         if ctl("apps",bundle):fail("Another instance is active. Run as a separate stage after it exits")
         if not all(access.get(k) for k in ["ax","post","screen"]):fail("External driver lacks Accessibility, screen read or event-posting capability; no capture-button delivery was inferred")
         fixture_src=tmp/"fixture.m";fixture_src.write_bytes(run(["git","-C",repo,"show",SHA+":"+FIXTURE]).stdout)
@@ -82,6 +91,20 @@ def main():
         if find("main-nav-modules"):press("main-nav-modules")
         mod="com.holdsnow.nearpane.riftlet"
         row=find("module-enabled-"+mod)
+        if not mode.linked_build and not row and find("module-download-"+mod):
+            report["freshInstall"]= {"method":"Normal module management Download button", "dispatched":press("module-download-"+mod).get("press")}
+            save()
+            deadline=time.monotonic()+30
+            while time.monotonic()<deadline:
+                row=find("module-enabled-"+mod)
+                if row:break
+                retry=find("module-download-retry-"+mod)
+                if retry:break
+                time.sleep(.35)
+            if not row:
+                report["freshInstall"]["observedControls"]=ctl("dump",host)
+                report["freshInstall"]["retryAvailable"]=bool(find("module-download-retry-"+mod))
+                fail("Fresh candidate presented Download, then never reached an installed module toggle; see the actual module management state")
         if str(row.get("value","")).lower() in ("0","false"):press("module-enabled-"+mod);time.sleep(.4)
         if not find("tray-capture-mode-window"):
             if not find("nearpane-domain-"+mod):
@@ -90,9 +113,19 @@ def main():
                     if find("nearpane-domain-"+mod):break
             press("nearpane-domain-"+mod)
         pause(lambda:find("tray-capture-mode-window"),"Camera window-mode control not exposed after enabling/opening screenshot domain")
-        queues=list(h.rglob("queue.sqlite"))
-        if len(queues)!=1:fail("Expected exactly one isolated Riftlet queue after module startup; found "+str(len(queues)))
-        db=queues[0];media=db.parent/"media"
+        def queue():
+            all_queues=list(h.rglob("queue.sqlite"))
+            if len(all_queues)==1:return all_queues[0]
+            if len(all_queues)>1:
+                indices=list(h.rglob("profile-index.json"))
+                if len(indices)==1:
+                    idx=indices[0]
+                    active=str(uuid.UUID(json.loads(idx.read_text())["active"]))
+                    chosen=idx.parent/"generations"/active/"Riftlet"/"queue.sqlite"
+                    if chosen in all_queues:return chosen
+            return None
+        db=pause(queue,"Active isolated Riftlet queue was not uniquely identifiable after camera domain startup",10)
+        media=db.parent/"media";report["isolatedQueueRelativePath"]=str(db.relative_to(h))
         def model():
             # Read-only transaction; WAL remains visible. No database, trigger or journal changes.
             with sqlite3.connect(db.as_uri()+"?mode=ro",uri=True,timeout=4) as c:
@@ -141,7 +174,13 @@ def main():
         def sample_record(name, action):
             record=report["scenarios"][name]={}
             try:action(record)
-            except (Blocked,subprocess.SubprocessError, OSError, ValueError,sqlite3.Error) as e:record["blocked"]=str(e)
+            except (Blocked,subprocess.SubprocessError, OSError, ValueError,sqlite3.Error) as e:
+                record["blocked"]=str(e)
+                try:
+                    record["hostAtBlock"]=ctl("dump",host)
+                    run(["/usr/sbin/screencapture","-x",out/(name+"-blocked.png")],timeout=5)
+                except (OSError,subprocess.SubprocessError,ValueError):
+                    record["additionalUIReadback"]="unavailable"
             save()
             if find(cancel):press(cancel)
         def cancel_test(r):

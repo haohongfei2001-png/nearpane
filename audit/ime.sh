@@ -22,6 +22,62 @@ static TISInputSourceRef chosen;
 static id tisValue(TISInputSourceRef source,CFStringRef key){return source?(__bridge id)TISGetInputSourceProperty(source,key):nil;}
 static NSString *imeID(TISInputSourceRef source){return scalar(tisValue(source,kTISPropertyInputSourceID));}
 static NSString *currentIME(void){TISInputSourceRef current=TISCopyCurrentKeyboardInputSource();NSString *s=imeID(current);if(current)CFRelease(current);return s;}
+static TISInputSourceRef lookupSource(NSString *ident,BOOL allInstalled){
+ NSDictionary *f=@{(__bridge NSString *)kTISPropertyInputSourceID:ident};
+ NSArray *sources=CFBridgingRelease(TISCreateInputSourceList((__bridge CFDictionaryRef)f,allInstalled));
+ for(id box in sources){TISInputSourceRef source=(__bridge TISInputSourceRef)box;if([imeID(source) isEqual:ident]){CFRetain(source);return source;}}
+ return NULL;
+}
+static NSDictionary *describeMode(NSString *ident){
+ TISInputSourceRef all=lookupSource(ident,YES),live=lookupSource(ident,NO);
+ NSDictionary *result=@{@"id":ident,@"installed":@(all!=NULL),@"listedEnabled":@(live!=NULL),
+   @"enabled":tisValue(all,kTISPropertyInputSourceIsEnabled)?:@NO,@"enableCapable":tisValue(all,kTISPropertyInputSourceIsEnableCapable)?:@NO,
+   @"selectCapable":tisValue(all,kTISPropertyInputSourceIsSelectCapable)?:@NO};
+ if(all)CFRelease(all);if(live)CFRelease(live);return result;
+}
+static NSArray *ownedMenuNodes(id start,NSString *desired){
+ NSMutableArray *found=[NSMutableArray new],*queue=[NSMutableArray new];NSMutableSet *seen=[NSMutableSet new];
+ if(start)[queue addObject:start];
+ for(NSUInteger i=0;i<queue.count&&i<360;i++){id e=queue[i];if([seen containsObject:e])continue;[seen addObject:e];
+    AXUIElementRef el=(__bridge AXUIElementRef)e;if([scalar(attr(el,@"AXRole")) isEqual:desired])[found addObject:e];
+    id kids=attr(el,@"AXChildren");if([kids isKindOfClass:NSArray.class])[queue addObjectsFromArray:kids];
+ }
+ return found;
+}
+static BOOL chooseInputMenu(void){
+ NSArray *agents=@[@"com.apple.TextInputMenuAgent",@"com.apple.controlcenter",@"com.apple.systemuiserver"];
+ for(NSString *bid in agents)for(NSRunningApplication *owner in [NSRunningApplication runningApplicationsWithBundleIdentifier:bid]){
+   if(owner.terminated)continue;
+   AXUIElementRef ax=AXUIElementCreateApplication(owner.processIdentifier);AXUIElementSetMessagingTimeout(ax,0.6);
+   NSMutableArray *bars=[NSMutableArray new];for(NSString *key in @[@"AXExtrasMenuBar",@"AXMenuBar"]){id b=attr(ax,key);if(b)[bars addObject:b];}
+   for(id bar in bars){
+     NSArray *items=ownedMenuNodes(bar,@"AXMenuBarItem");NSMutableArray *available=[NSMutableArray new];
+     for(id box in items){AXUIElementRef x=(__bridge AXUIElementRef)box;NSString *ident=scalar(attr(x,@"AXIdentifier")), *title=scalar(attr(x,@"AXTitle")), *desc=scalar(attr(x,@"AXDescription"));
+       NSString *token=[[NSString stringWithFormat:@"%@ %@ %@",ident,title,desc] lowercaseString];[available addObject:token];
+       BOOL exactOwner=[bid caseInsensitiveCompare:@"com.apple.TextInputMenuAgent"]==NSOrderedSame && items.count==1;
+       BOOL known=NO;for(NSString *m in @[@"input menu",@"input source",@"inputmenu",@"menuextra.textinput",@"textinputmenu",@"输入法",@"输入菜单"])if([token containsString:m])known=YES;
+       if(!known&&!exactOwner)continue;
+       AXError pressRC=AXUIElementPerformAction(x,kAXPressAction);waitMS(400);
+       NSMutableArray *names=[NSMutableArray new];BOOL selected=NO;
+       for(id row in ownedMenuNodes(box,@"AXMenuItem")){
+          AXUIElementRef menu=(__bridge AXUIElementRef)row;NSString *name=scalar(attr(menu,@"AXTitle"));
+          [names addObject:name];NSString *low=name.lowercaseString;
+          BOOL matches=([low containsString:@"pinyin"] && [low containsString:@"simplified"])||[name isEqual:@"简体拼音"]||[name containsString:@"拼音 - 简体"];
+          if(matches){AXError rc=AXUIElementPerformAction(menu,kAXPressAction);waitMS(550);
+            selected=[currentIME() isEqual:@"com.apple.inputmethod.SCIM.ITABC"];
+            logEvent(@"systemInputMenuSelection",@{@"selectedLabel":name,@"ax":@(rc),@"current":currentIME()});break;}
+       }
+       logEvent(@"systemInputMenu",@{@"owner":bid,@"status":@(pressRC),@"labels":names,@"inputItem":token,@"selected":@(selected)});
+       if(selected){CFRelease(ax);return YES;}
+       id menu=attr(x,@"AXChildren");if([menu isKindOfClass:NSArray.class])for(id node in menu){
+          if([scalar(attr((__bridge AXUIElementRef)node,@"AXRole")) isEqual:@"AXMenu"])AXUIElementPerformAction((__bridge AXUIElementRef)node,CFSTR("AXCancel"));}
+     }
+     if(available.count)logEvent(@"systemInputMenuInventory",@{@"agent":bid,@"items":available});
+   }
+   CFRelease(ax);
+ }
+ return NO;
+}
 static NSArray *candidateWindows(void){
     NSArray *all=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly,kCGNullWindowID));
     NSMutableArray *rows=[NSMutableArray new];
@@ -127,14 +183,33 @@ int main(void){@autoreleasepool{
  logEvent(@"sources",@{@"original":imeID(original),@"found":choices,@"target":imeID(chosen),@"OS":NSProcessInfo.processInfo.operatingSystemVersionString});
  if(!chosen||!original){logEvent(@"blocked",@{@"reason":@"Apple Simplified Pinyin or original source unavailable"});if(original)CFRelease(original);CFRelease(root);return 77;}
  CFRetain(chosen);
- BOOL wasEnabled=[tisValue(chosen,kTISPropertyInputSourceIsEnabled) boolValue];OSStatus e=wasEnabled?noErr:TISEnableInputSource(chosen);
- OSStatus pick=e==noErr?TISSelectInputSource(chosen):e;waitMS(600);
+ NSString *groupID=@"com.apple.inputmethod.SCIM",*modeID=imeID(chosen);
+ TISInputSourceRef parent=lookupSource(groupID,YES);
+ BOOL wasEnabled=[tisValue(chosen,kTISPropertyInputSourceIsEnabled) boolValue],parentWasEnabled=[tisValue(parent,kTISPropertyInputSourceIsEnabled) boolValue];
+ logEvent(@"preflightModes",@{@"parent":describeMode(groupID),@"mode":describeMode(modeID)});
+ OSStatus parentEnable=parent&&!parentWasEnabled?TISEnableInputSource(parent):noErr;
+ waitMS(750);
+ // The initial inert object predated enabling its parent. Requery first and select the live enabled reference last.
+ TISInputSourceRef fresh=lookupSource(modeID,YES);
+ OSStatus e=fresh&&!wasEnabled?TISEnableInputSource(fresh):noErr;
+ if(fresh)CFRelease(fresh);
+ OSStatus pick=paramErr;
+ for(int attempt=0;attempt<5;attempt++){
+   waitMS(250+attempt*160);TISInputSourceRef enabled=lookupSource(modeID,NO);
+   if(enabled){pick=TISSelectInputSource(enabled);CFRelease(enabled);waitMS(220);}
+   logEvent(@"modeAttempt",@{@"attempt":@(attempt+1),@"parentEnableStatus":@(parentEnable),@"modeEnableStatus":@(e),@"selectStatus":@(pick),@"parent":describeMode(groupID),@"mode":describeMode(modeID),@"selected":currentIME()});
+   if([currentIME() isEqual:modeID]){pick=noErr;break;}
+ }
+ if(![currentIME() isEqual:modeID]&&chooseInputMenu())pick=noErr;
  logEvent(@"select",@{@"enableStatus":@(e),@"selectStatus":@(pick),@"selected":currentIME(),@"previouslyEnabled":@(wasEnabled)});
  if(pick==noErr&&[currentIME() isEqual:imeID(chosen)]){
    trial(@"space",1);trial(@"escape",2);trial(@"switch",3);trial(@"switch",4);trial(@"space",5);
  }else logEvent(@"blocked",@{@"reason":@"TIS selection not established"});
  OSStatus restore=TISSelectInputSource(original);waitMS(250);NSString *restored=currentIME();
  OSStatus disabled=(!wasEnabled&&![restored isEqual:imeID(chosen)])?TISDisableInputSource(chosen):noErr;
+ OSStatus parentDisable=(parent&&!parentWasEnabled&&[restored isEqual:imeID(original)]&&![restored hasPrefix:groupID])?TISDisableInputSource(parent):noErr;
+ logEvent(@"restoredSourceTree",@{@"parentDisable":@(parentDisable),@"parent":describeMode(groupID),@"mode":describeMode(modeID)});
+ if(parent)CFRelease(parent);
  logEvent(@"finish",@{@"positiveHanControls":@(ace),@"skippedTrials":@(skipped),@"original":imeID(original),@"actualRestored":restored,@"restoreStatus":@(restore),@"disableStatus":@(disabled),@"interpretation":@"No Chinese space-key control or no composition evidence means no validation of system IME; Apple Pinyin only, not WeChat Pinyin."});
  CFRelease(chosen);CFRelease(original);CFRelease(root);return ace>0?0:77;
 }}

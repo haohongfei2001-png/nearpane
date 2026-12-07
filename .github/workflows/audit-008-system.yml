@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        scenario: [occlusion, file, spaces, capture, music, xcui, linked-music]
+        scenario: [warehouse, taskfilter, ime, spaces, capture, linked-capture, linked-music]
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -38,18 +38,18 @@ jobs:
           { sw_vers; uname -m; shasum -a 256 "$archive"; /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"; system_profiler SPDisplaysDataType; } > evidence/environment.txt
           echo "APP=$app" >> "$GITHUB_ENV"
           case "${{ matrix.scenario }}" in
-            capture|spaces|linked-music) ;;
+            capture|spaces|linked-music|linked-capture) ;;
             *) /usr/bin/open "$app"; sleep 2; /usr/bin/open "$app" ;;
           esac
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        if: matrix.scenario == 'capture'
+        if: matrix.scenario == 'capture' || matrix.scenario == 'linked-capture'
         with:
           ref: a1b712f2e72da91b042ff990adf2519bc446fd4c
           path: fixture-source
           sparse-checkout: scripts/acceptance/independent-stage
           persist-credentials: false
       - name: Verify original debug input for the separate linked music control
-        if: matrix.scenario == 'linked-music'
+        if: matrix.scenario == 'linked-music' || matrix.scenario == 'linked-capture'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -58,7 +58,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/debug-app"
           unzip -oq "$RUNNER_TEMP/debug-outer.zip" -d "$RUNNER_TEMP/debug-app"
           ditto -x -k "$RUNNER_TEMP/debug-app/native-debug.zip" "$RUNNER_TEMP/debug-app"
-          /usr/bin/open "$RUNNER_TEMP/debug-app/Nearpane.app"
+          if [[ "${{ matrix.scenario }}" == linked-music ]]; then /usr/bin/open "$RUNNER_TEMP/debug-app/Nearpane.app"; fi
       - name: Exercise an isolated user workflow
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -68,11 +68,14 @@ jobs:
           export OUT="$PWD/evidence/${{ matrix.scenario }}"
           case "${{ matrix.scenario }}" in
             occlusion) bash audit/occlusion-corroborate.sh ;;
-            file) python3 audit/file_use.py "$APP" "$OUT" ;;
+            warehouse) python3 audit/file_use.py "$APP" "$OUT" --warehouse ;;
+            taskfilter) bash audit/task-filter.sh ;;
+            ime) bash audit/ime.sh ;;
+            linked-capture) APP="$RUNNER_TEMP/debug-app/Nearpane.app" python3 audit/capture_use.py --linked-build ;;
             spaces) xcrun swiftc -swift-version 5 audit/spaces.swift -o "$RUNNER_TEMP/spaces"; "$RUNNER_TEMP/spaces" "$APP" "$OUT" ;;
             capture) python3 audit/capture_use.py ;;
             music) python3 audit/music_use.py "$APP" "$OUT" ;;
-            linked-music) python3 audit/music_use.py "$RUNNER_TEMP/debug-app/Nearpane.app" "$OUT" --linked-build ;;
+            linked-music) python3 audit/music_use.py "$RUNNER_TEMP/debug-app/Nearpane.app" "$OUT" --linked-build --lyrics ;;
             xcui) bash audit/ui-xctest.sh ;;
           esac
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

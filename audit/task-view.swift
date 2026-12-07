@@ -43,8 +43,10 @@ import Testing
         }
         func ids() -> [String] {
             Self.views(content).compactMap { view -> String? in
-                guard let t=view as? NSTextView, let ident=t.accessibilityIdentifier(), ident.hasPrefix(prefix),
-                      t.window === window, !t.isHiddenOrHasHiddenAncestor, !t.visibleRect.isEmpty else { return nil }
+                guard let t=view as? NSTextView, t.window === window,
+                      !t.isHiddenOrHasHiddenAncestor, !t.visibleRect.isEmpty else { return nil }
+                let ident: String? = t.accessibilityIdentifier()
+                guard let ident, ident.hasPrefix(prefix) else { return nil }
                 return ident
             }.sorted()
         }
@@ -59,7 +61,11 @@ import Testing
             }
         }
         func responderName() -> String {
-            if let t=window.firstResponder as? NSTextView { return t.accessibilityIdentifier() ?? (t.isFieldEditor ? "native-search-field-editor" : "anonymous-NSTextView") }
+            if let t=window.firstResponder as? NSTextView {
+                let ident:String?=t.accessibilityIdentifier()
+                if let ident,!ident.isEmpty {return ident}
+                return t.isFieldEditor ? "native-search-field-editor" : "anonymous-NSTextView"
+            }
             return window.firstResponder.map { String(describing:type(of:$0)) } ?? "none"
         }
         func send(_ character: Character) {

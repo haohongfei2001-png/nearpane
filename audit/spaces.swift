@@ -163,6 +163,10 @@ func runScenario() {
     func atA() -> Bool { marker.isOnActiveSpace && list(true).contains {cgID($0) == marker.windowNumber} && !marker.isMiniaturized }
     func offA() -> Bool { !marker.isOnActiveSpace && !list(true).contains {cgID($0) == marker.windowNumber} && !marker.isMiniaturized && list(false).contains {cgID($0) == marker.windowNumber} }
     guard waitFor(5,atA) else { report["reason"]="Initial ordinary marker was not on current desktop";return }
+    // A registered NSRunningApplication can precede publication of its panels.
+    // Start sampling the user scenario after the external surface has appeared.
+    let beforeReady = waitFor(20) { !visibleHostControls(pid).isEmpty }
+    report["hostSurfaceObservedBeforeSwitch"] = beforeReady
     let a = take("ordinaryA",marker:marker); snap("01-desktop-A")
     guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier:"com.apple.dock").first else { report["reason"]="Dock unavailable"; return }
     let dockRoot = AXUIElementCreateApplication(dock.processIdentifier); AXUIElementSetMessagingTimeout(dockRoot,0.16)
@@ -194,48 +198,87 @@ func runScenario() {
     report["systemTileLabels"] = tiles.map { item in
         [kAXTitleAttribute,kAXDescriptionAttribute].compactMap { value(item,$0) as? String }
     }
-    // A fresh hosted session normally begins on its first desktop. Prefer a
-    // named second thumbnail. If the current one was already #2, the independent
-    // witness below prevents counting it as a successful change.
-    if tiles.count >= 2 {
-        let targetTile = tiles[1]
-        let action = AXUIElementPerformAction(targetTile,kAXPressAction as CFString)
-        record("selectSecondSystemTile",["ax":action.rawValue])
-        if !waitFor(3,offA), let rect = axRect(targetTile), rect.width > 8, rect.height > 8,
-           dockNode("mc.spaces.list") != nil, CGDisplayBounds(CGMainDisplayID()).contains(CGPoint(x:rect.midX,y:rect.midY)) {
-            click(CGPoint(x:rect.midX,y:rect.midY)); record("clickSecondSystemTile"); nap(0.6)
+    func overviewVisible() -> Bool { dockNode("mc.spaces.list") != nil || dockNode("mc") != nil }
+    func selectTile(_ index: Int, label: String) -> Bool {
+        let available = tileList()
+        guard available.indices.contains(index) else { return false }
+        let tile=available[index], title = value(tile,kAXTitleAttribute) as? String ?? ""
+        // Hit-test through the system before clicking the thumbnail's visible body.
+        // Fresh AX objects and geometry avoid acting on a closed overview.
+        if let rect=axRect(tile), rect.width>10, rect.height>10 {
+            let point=CGPoint(x:rect.midX,y:rect.midY)
+            var hit:AXUIElement?
+            var belongs=false
+            if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(point.x),Float(point.y),&hit) == .success {
+                var ancestor=hit
+                for _ in 0..<10 {
+                    guard let node=ancestor else {break}
+                    if CFEqual(node,tile) {belongs=true;break}
+                    guard let raw=value(node,kAXParentAttribute), CFGetTypeID(raw)==AXUIElementGetTypeID() else {break}
+                    ancestor=(raw as! AXUIElement)
+                }
+            }
+            record("tileBodyHitTest",["label":label,"title":title,"frame":NSStringFromRect(rect),"matched":belongs])
+            if belongs {
+                click(point); record("tileBodyClick",["title":title,"label":label])
+                if waitFor(3,{!overviewVisible()}) {return true}
+            }
         }
+        guard let fresh=tileList().enumerated().first(where:{$0.offset==index})?.element else {return !overviewVisible()}
+        let result=AXUIElementPerformAction(fresh,kAXPressAction as CFString)
+        record("systemTileAXPress",["label":label,"title":title,"ax":result.rawValue])
+        return waitFor(4,{!overviewVisible()})
     }
-    if dockNode("mc.spaces.list") != nil || tiles.isEmpty {
-        key(53); nap(0.6)
+    // In a one-desktop baseline, the two system-labeled ordinary tiles have
+    // stable identities. If there were already multiple, disjoint marker pairs
+    // still govern whether a transfer has occurred.
+    guard tiles.count >= 2 else { report["reason"]="No pair of actual system desktop tiles was enumerated";return }
+    snap("02b-two-system-tiles")
+    let hiddenAfterSelect=selectTile(1,label:"B")
+    record("afterSelectB",["overviewGone":hiddenAfterSelect,"marker":witness(marker),"notifications":changes.count])
+    if !hiddenAfterSelect && overviewVisible() {key(53);nap(0.8)}
+    if !offA() && !overviewVisible() {
+        key(124,flags:.maskControl);record("systemControlRight")
     }
-    if !offA() {
-        key(124,flags:.maskControl); record("systemControlRight")
-    }
-    let switched = waitFor(6) { offA() && changes.count > 0 }
-    if !switched && atA() {
-        key(123,flags:.maskControl); record("systemControlLeftAlternative")
-    }
-    guard switched || waitFor(4,{ offA() && changes.count > 0 }) else {
+    guard waitFor(6,{offA() && !overviewVisible()}) else {
         _=take("switchUnverified",marker:marker); snap("03-switch-unverified")
-        report["reason"]="No normal Space switch with a matching active-Space notification and off-Space ordinary window"; return
+        report["reason"]="Ordinary marker A did not leave screen and the active Space after the overview closed";return
     }
-    if dockNode("mc.spaces.list") != nil { key(53); nap(0.8) }
-    guard offA() else {report["reason"]="The marker returned when Mission Control closed"; return}
-    report["spaceStatus"]="VERIFIED_WITH_MARKER_AND_NOTIFICATION"
+    // Use another ordinary, non-activating window on the newly selected
+    // desktop. AppKit's own Space membership and WindowServer's visibility are
+    // independent observations. A notification is supplemental, not a prerequisite.
+    let markerB=NSWindow(contentRect:NSRect(x:360,y:265,width:275,height:135),styleMask:[.titled,.closable],backing:.buffered,defer:false)
+    markerB.title="Nearpane audit — Desktop B marker";markerB.isReleasedWhenClosed=false
+    markerB.collectionBehavior=[.managed];markerB.backgroundColor = .systemPurple;markerB.orderFrontRegardless()
+    defer {markerB.orderOut(nil);markerB.close()}
+    func membership(_ w:NSWindow,on:Bool) -> Bool {
+        let present=list(true).contains{cgID($0)==w.windowNumber}
+        return w.isOnActiveSpace==on && present==on && !w.isMiniaturized && list(false).contains{cgID($0)==w.windowNumber}
+    }
+    func pair(_ onB:Bool) -> Bool {
+        !overviewVisible() && membership(marker,on:!onB) && membership(markerB,on:onB)
+    }
+    func steady(_ onB:Bool) -> Bool {
+        guard waitFor(7,{pair(onB)}) else{return false}
+        for i in 0..<3 {nap(0.22);guard pair(onB) else{return false}
+            record("markerPair",["expected":onB ? "B":"A","sample":i,"A":witness(marker),"B":witness(markerB),"notifications":changes.count])}
+        return true
+    }
+    guard steady(true) else {report["reason"]="The two independent ordinary marker windows did not establish mutually exclusive native Space membership on B";snap("03-pair-unverified");return}
+    report["spaceStatus"]="VERIFIED_BY_TWO_MARKERS_AND_CLOSED_OVERVIEW"
     let b = take("ordinaryB",marker:marker); snap("03-desktop-B")
-    report["controlsOnA"]=a.map{ $0.0 }; report["controlsOnB"]=b.map{ $0.0 }
-    let changeCount = changes.count
-    // Try the adjacent directions separately; count a return only if the same
-    // witness is back on screen, on the active Space and still not minimized.
-    key(123,flags:.maskControl); record("returnControlLeft")
-    if !waitFor(4,{ atA() && changes.count > changeCount }) {
-        key(124,flags:.maskControl); record("returnControlRightAlternative")
-    }
-    guard waitFor(5, {atA() && changes.count > changeCount}) else {
-        report["returnStatus"]="UNVERIFIED";_ = take("returnUnverified",marker:marker); return
-    }
-    report["returnStatus"]="VERIFIED_WITH_MARKER_AND_NOTIFICATION"
+    report["controlsOnA"]=a.map{$0.0};report["controlsOnB"]=b.map{$0.0}
+    report["workspaceNotificationsOnB"]=changes.count
+    // Return through the system tile, not only through a shortcut. Re-check
+    // that A is visible and B is not, both windows retain their original IDs,
+    // and the overview has closed, before inspecting the product again.
+    overview();let gone=selectTile(0,label:"A")
+    record("afterSelectA",["overviewGone":gone,"A":witness(marker),"B":witness(markerB),"notifications":changes.count])
+    if !gone && overviewVisible() {key(53);nap(0.8)}
+    if !pair(false) && !overviewVisible(){key(123,flags:.maskControl);record("returnControlLeft")}
+    guard steady(false) else {report["returnStatus"]="UNVERIFIED";_=take("returnUnverified",marker:marker);snap("04-return-unverified");return}
+    report["returnStatus"]="VERIFIED_BY_TWO_MARKERS_AND_CLOSED_OVERVIEW"
+    report["workspaceNotificationsOnReturn"]=changes.count
     let back = take("ordinaryAAfterReturn",marker:marker); snap("04-desktop-A-return")
     report["controlsAfterReturn"]=back.map{$0.0}
     guard let control=back.first(where:{$0.0=="nearpane-open-panel"}) ?? back.first(where:{$0.0.hasPrefix("nearpane-domain-com.")}) else { return }
