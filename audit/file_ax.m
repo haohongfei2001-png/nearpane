@@ -30,6 +30,7 @@ static NSDictionary *probe(AXUIElementRef app, NSString *mode, NSString *needle,
         NSString *t=str(get(e,@"AXTitle")), *d=str(get(e,@"AXDescription")), *v=str(get(e,@"AXValue"));
         BOOL matches=([mode isEqual:@"id"] && [ident isEqual:needle]) ||
           ([mode isEqual:@"subtree"] && [ident isEqual:needle]) ||
+          ([mode isEqual:@"windowTitle"] && [role isEqual:@"AXWindow"] && [t isEqual:needle]) ||
           ([mode isEqual:@"prefix"] && [ident hasPrefix:needle]) ||
           ([mode isEqual:@"text"] && ([t isEqual:needle]||[d isEqual:needle]||[v isEqual:needle])) ||
           ([mode isEqual:@"role"] && [role isEqual:needle]);
@@ -37,7 +38,7 @@ static NSDictionary *probe(AXUIElementRef app, NSString *mode, NSString *needle,
             NSMutableArray *rows=(NSMutableArray *)[NSThread currentThread].threadDictionary[@"auditRows"];
             if (rows.count<180 && (role.length>0)) [rows addObject:@{@"identifier":ident,@"role":role,@"title":t,@"description":d,@"value":v.length>150 ? [v substringToIndex:150] : v}];
         }
-        if (matches && [mode isEqual:@"subtree"]) {
+        if (matches && ([mode isEqual:@"subtree"] || [mode isEqual:@"windowTitle"])) {
             [NSThread currentThread].threadDictionary[@"subtreeRoot"]=node; return @{};
         }
         if (matches) {
@@ -77,9 +78,9 @@ int main(int argc, const char **argv) { @autoreleasepool {
         AXUIElementRef a=AXUIElementCreateApplication(atoi(argv[2])); AXUIElementSetMessagingTimeout(a,0.6);
         output(probe(a,@(argv[3]),@(argv[4]),[op isEqual:@"press"]));CFRelease(a);return 0;
     }
-    if (([op isEqual:@"inside"] && argc==6) || ([op isEqual:@"place"] && argc==8)) {
+    if (([op isEqual:@"inside"] && argc==6) || (([op isEqual:@"place"] || [op isEqual:@"windowplace"]) && argc==8)) {
         AXUIElementRef a=AXUIElementCreateApplication(atoi(argv[2]));AXUIElementSetMessagingTimeout(a,0.6);
-        probe(a,@"subtree",@(argv[3]),NO);
+        probe(a,[op isEqual:@"windowplace"]?@"windowTitle":@"subtree",@(argv[3]),NO);
         id anchor=[NSThread currentThread].threadDictionary[@"subtreeRoot"];
         if (!anchor) { CFRelease(a); output(@{}); return 0; }
         AXUIElementRef e=(__bridge AXUIElementRef)anchor;
@@ -108,6 +109,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
         NSString *action=@(argv[3]);CGKeyCode code;CGEventFlags flags=0;
         if([action isEqual:@"folder"]) {code=5; flags=kCGEventFlagMaskCommand|kCGEventFlagMaskShift;}
         else if([action isEqual:@"return"])code=36;
+        else if([action isEqual:@"escape"])code=53;
         else if([action isEqual:@"text"] && argc==5)code=0;
         else return 2;
         for(int i=0;i<2;i++) {
@@ -179,6 +181,16 @@ int main(int argc, const char **argv) { @autoreleasepool {
             }
             CFRelease(hit); }
         row[@"pid"]=@(pid);CFRelease(sys);output(row);return 0;
+    }
+    if([op isEqual:@"contextclick"] && argc==4) {
+        if (!CGPreflightPostEventAccess())return 4;
+        CGPoint p=CGPointMake(atof(argv[2]),atof(argv[3]));post(kCGEventMouseMoved,p);usleep(100000);
+        for (int i=0;i<2;i++) {
+            CGEventRef e=CGEventCreateMouseEvent(NULL,i?kCGEventRightMouseUp:kCGEventRightMouseDown,p,kCGMouseButtonRight);
+            if (!e)return 3;CGEventSetIntegerValueField(e,kCGMouseEventClickState,1);
+            CGEventPost(kCGHIDEventTap,e);CFRelease(e);usleep(60000);
+        }
+        output(@{@"posted":@YES});return 0;
     }
     if(([op isEqual:@"click"] && argc==4)||([op isEqual:@"drag"] && argc==6)) {
         if (!CGPreflightPostEventAccess()) return 4;

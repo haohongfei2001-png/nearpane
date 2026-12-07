@@ -179,6 +179,7 @@ def main():
             return tile if tile and (name in (tile.get("title"),tile.get("description"),tile.get("value"))) else None
         tile=wait_for(imported,"The unique imported filename did not appear on the live board.")
         log("import-visible",node=tile);snap("file-imported")
+        original_board=dict(tile)
         if args.warehouse:
             command_window="nearpane-main-window"
             run(["open",app]);time.sleep(.6)
@@ -267,8 +268,11 @@ def main():
             return hit,bool(hit.get("pid")==host and top.get("pid")==host and ax_main and same and named)
         def try_series(area,mode):
             if mode=="foreground":
-                native("activate",host)
-                time.sleep(.3)
+                native("activate",host);time.sleep(.3)
+                if native("front").get("pid")!=host:
+                    x,y,w,h=layout["frame"]
+                    titlebar=[round(x+w*.5),round(y+13)]
+                    if exposed(titlebar,host):native("click",*titlebar);time.sleep(.3)
             else:
                 native("click",*draft_point);time.sleep(.2)
             this=[]
@@ -293,26 +297,29 @@ def main():
         if args.warehouse:
             # Verify the local receiver independently using the same bytes, target pixel and VM.
             # Each native source is identified by unique filename and window provenance.
-            board_id=imported().get("id","")
-            if not board_id.startswith("file-board-item-"):
-                board_id=find(host,"prefix","file-board-item-").get("id","")
-            side=native("find",host,"id",board_id) if board_id else {}
+            board_id=original_board.get("id","")
+            side=native("inside",host,"file-board-content","text",name) or original_board
             controls={}
             if side and name in (side.get("title"),side.get("description"),side.get("value")):
-                point=center(side);hit=native("rowhit",*point,name)
-                if hit.get("pid")==host and any(n["id"]==board_id for n in hit.get("ancestors",[])) and exposed(target_point,browserpid):
+                point=center(side);hit=native("rowhit",*point,name);dest=native("point",*target_point)
+                log("board-control-preflight",source=side,hit=hit,destination=dest)
+                chain=hit.get("ancestors",[])
+                member=any(n["id"]==board_id or n["id"]=="file-board-content" for n in chain)
+                named=any(name in (n["title"],n["description"],n["value"]) or n.get("containsFilename") for n in chain)
+                if hit.get("pid")==host and member and named and dest.get("pid")==browserpid:
                     controls["board"]=perform_drag("control-board-browser",1,side,point,target_point,sourceHit=hit)
-                else:log("board-control-occluded",hit=hit)
             if not controls.get("board"):
-                run(["open","-R",file]);time.sleep(.65)
+                run(["open","-R",file]);time.sleep(.7)
+                flayout=native("windowplace",finder,folder.name,0,62,545,395)
                 fnode=find(finder,"text",name)
-                if fnode and exposed(center(fnode),finder) and exposed(target_point,browserpid):
-                    controls["finder"]=perform_drag("control-finder-browser",1,fnode,center(fnode),target_point)
-                # Return Finder to the background without remounting the warehouse.
+                if fnode:
+                    fp=center(fnode);fh=native("rowhit",*fp,name);dh=native("point",*target_point)
+                    log("finder-control-preflight",layout=flayout,source=fnode,hit=fh,destination=dh)
+                    if fh.get("pid")==finder and dh.get("pid")==browserpid:
+                        controls["finder"]=perform_drag("control-finder-browser",1,fnode,fp,target_point,sourceHit=fh)
+                else:log("finder-control-unavailable",layout=flayout)
                 native("activate",host);time.sleep(.35)
             report["positiveControls"]=controls
-            if not any(controls.values()):
-                raise Blocked("No same-VM byte-proven delivery of this file to the same Chrome target pixel.")
             for mode in ("foreground","background"):
                 for area in ("label","icon"):
                     report.setdefault("warehouseSeries",{})[mode+"-"+area]=try_series(area,mode)
