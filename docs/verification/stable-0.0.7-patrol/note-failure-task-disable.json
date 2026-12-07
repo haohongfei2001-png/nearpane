@@ -66,6 +66,99 @@
       "taskSwitchRestored": true,
       "taskRecordsUnchanged": true,
       "originalHostStillOwnsProfile": true
+    },
+    {
+      "epoch": 1796673831.28915,
+      "hostPID": 3953,
+      "token": "专项停用29659f2c",
+      "dedicatedNotebookFiles": [
+        {
+          "name": "sidebar-notebook.journal-v2.jsonl",
+          "writableProbeErrno": 1
+        },
+        {
+          "name": "sidebar-notebook.json",
+          "writableProbeErrno": 1
+        },
+        {
+          "name": "sidebar-notebook.recovery.json",
+          "writableProbeErrno": 1
+        }
+      ],
+      "unchangedWritableHostConfigInode": true,
+      "saveRetryShown": true,
+      "tokenMissingOnDiskWhenRestricted": true,
+      "tasksRefusalShown": true,
+      "taskSwitchStillOn": true,
+      "onDiskTaskStillOn": true,
+      "originalFlagsRestored": true,
+      "noteEditSavedAfterRecovery": true,
+      "taskSwitchSuccessfullyOffAfterRecovery": true,
+      "taskSwitchRestored": true,
+      "taskRecordsUnchanged": true,
+      "originalHostStillOwnsProfile": true
+    },
+    {
+      "epoch": 1796673835.744519,
+      "hostPID": 3953,
+      "token": "专项停用4e3e3ec4",
+      "dedicatedNotebookFiles": [
+        {
+          "name": "sidebar-notebook.journal-v2.jsonl",
+          "writableProbeErrno": 1
+        },
+        {
+          "name": "sidebar-notebook.json",
+          "writableProbeErrno": 1
+        },
+        {
+          "name": "sidebar-notebook.recovery.json",
+          "writableProbeErrno": 1
+        }
+      ],
+      "unchangedWritableHostConfigInode": true,
+      "saveRetryShown": true,
+      "tokenMissingOnDiskWhenRestricted": true,
+      "tasksRefusalShown": true,
+      "taskSwitchStillOn": true,
+      "onDiskTaskStillOn": true,
+      "originalFlagsRestored": true,
+      "noteEditSavedAfterRecovery": true,
+      "taskSwitchSuccessfullyOffAfterRecovery": true,
+      "taskSwitchRestored": true,
+      "taskRecordsUnchanged": true,
+      "originalHostStillOwnsProfile": true
+    },
+    {
+      "epoch": 1796673840.217709,
+      "hostPID": 3953,
+      "token": "专项停用e800be43",
+      "dedicatedNotebookFiles": [
+        {
+          "name": "sidebar-notebook.journal-v2.jsonl",
+          "writableProbeErrno": 1
+        },
+        {
+          "name": "sidebar-notebook.json",
+          "writableProbeErrno": 1
+        },
+        {
+          "name": "sidebar-notebook.recovery.json",
+          "writableProbeErrno": 1
+        }
+      ],
+      "unchangedWritableHostConfigInode": true,
+      "saveRetryShown": true,
+      "tokenMissingOnDiskWhenRestricted": true,
+      "tasksRefusalShown": true,
+      "taskSwitchStillOn": true,
+      "onDiskTaskStillOn": true,
+      "originalFlagsRestored": true,
+      "noteEditSavedAfterRecovery": true,
+      "taskSwitchSuccessfullyOffAfterRecovery": true,
+      "taskSwitchRestored": true,
+      "taskRecordsUnchanged": true,
+      "originalHostStillOwnsProfile": true
     }
   ]
 }

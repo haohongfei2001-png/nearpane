@@ -326,6 +326,8 @@
   4. 关闭 Stage Manager 时 Nearpane 侧栏仍正常；Beta R4 不出现原生与 Nearpane 两套缩略栏并存。
 - **参考：** Apple canJoinAllApplications、Apple auxiliary；源码 Sources/NearpaneUI/EdgeWindowController.swift。
 
+**2026-12-08，同侧系统缩略图的真实点击。** macOS 27.0（26A428），正式签名 Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。在单台物理显示器打开台前调度，将 Nearpane 和系统缩略栏同时放在右侧。让两个独立测试应用轮流退入原生缩略栏，用各自的九色标记确认系统目标，向实际属于 WindowManager 的位置点击。10/10 次目标原窗成为键盘焦点、对应应用成为前台且普通桌面保持，两个方向各 5 次。10 次匹配的系统缩略窗矩形与侧栏交集均为零。另一次未能唯一识别测试缩略图时没有点击；不计入分母。恢复后已核对原侧栏边缘、进程、窗号和 Space。这覆盖同侧点击和动态切换；副屏、不同锚点与实际发生遮挡时的行为仍缺对应实测，维持原问题状态。[逐次系统命中及应用切换记录](docs/verification/stable-0.0.7-patrol/stage-manager-thumbnail-clicks.json)。
+
 ### NP-TRAY-ORIENTATION-001 — 横向工作台中的截图板改为纵向单列
 
 - **优先级：** P1
@@ -454,7 +456,7 @@
 - **要求：** 以稳定记录身份统一非阻塞输入和持久化机制；单个板的关闭/停用不应因为另一板的写入异常而失去可用性。保存失败时保留未保存内容和可恢复路径，不得用丢写换性能。
 - **验收：** 大记事本下连续修改待办、添加、完成、撤销/恢复、慢磁盘、模拟写失败、停用/重新启用及正常退出的真实响应和持久化结果。
 
-**2026-12-08，正式应用停用耦合。** macOS 27.0（26A428），Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`，正式签名应用、独立资料。启用记事本和待办，只让当轮的记事主文件、恢复文件、编辑日志暂时不可写；主机配置及其父目录始终可写。1. 在记事本末尾输入唯一文本。2. 看到「重试保存」并核对磁盘中尚无该文本。3. 切到模块管理，按待办的停用开关。2/2 次实际显示「书写内容尚未保存，请先重试保存。」，待办开关和磁盘配置仍为开启。同轮解除记事文件限制后，草稿能落盘，此时能关闭待办并重新启用，已有待办记录逐项摘要保持一致。先前 1 次未成功制造保存失败，未计入分母。该实测确认停用耦合，逐键耗时另需量测。源码 [ModuleSwitchCoordinator.swift:42](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ModuleSwitchCoordinator.swift#L42) 对两块板使用同一保存门槛，[EmbeddedModules.swift:222](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/EmbeddedModules.swift#L222) 同步清空记事写入。临时可恢复记事本写权限并确认草稿落盘，再停用待办。建议让模块停用分别保留各自未保存的内容，以两板同时开启和各自写入失败作为回归条件。[逐次开关、磁盘和正文读回](docs/verification/stable-0.0.7-patrol/note-failure-task-disable.json)。
+**2026-12-08，正式应用停用耦合。** macOS 27.0（26A428），Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`，正式签名应用、独立资料。启用记事本和待办，只让当轮的记事主文件、恢复文件、编辑日志暂时不可写；主机配置及其父目录始终可写。1. 在记事本末尾输入唯一文本。2. 看到「重试保存」并核对磁盘中尚无该文本。3. 切到模块管理，按待办的停用开关。5/5 次实际显示「书写内容尚未保存，请先重试保存。」，待办开关和磁盘配置仍为开启。同轮解除记事文件限制后，草稿能落盘，此时能关闭待办并重新启用，已有待办记录逐项摘要保持一致。先前 1 次未成功制造保存失败，未计入分母。该实测确认停用耦合，逐键耗时另需量测。源码 [ModuleSwitchCoordinator.swift:42](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ModuleSwitchCoordinator.swift#L42) 对两块板使用同一保存门槛，[EmbeddedModules.swift:222](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/EmbeddedModules.swift#L222) 同步清空记事写入。临时可恢复记事本写权限并确认草稿落盘，再停用待办。建议让模块停用分别保留各自未保存的内容，以两板同时开启和各自写入失败作为回归条件。[逐次开关、磁盘和正文读回](docs/verification/stable-0.0.7-patrol/note-failure-task-disable.json)。
 
 ### NP-TRAY-REFRESH-001 — 临时截图列表读取失败清空可见历史
 
