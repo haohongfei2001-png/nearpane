@@ -1,0 +1,84 @@
+name: Publish qualified Stable 127 assets
+on:
+  push:
+    branches: [release/stable-007-distribution]
+    paths: ['.github/workflows/publish-stable-127-assets.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Publish exact frozen assets and read back anonymously
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,subprocess,urllib.request,time
+          R='haohongfei2001-png/nearpane'; S='454d67e0e26c2c8efcc51f3129ac598c5c95177f'
+          HT='nearpane-v0.0.7'; MT='nearpane-modules-0.0.7-127'
+          H=472484534; M=472434473; E=472316224
+          host={
+            'Nearpane-0.0.7-127-arm64.dmg':(846114965,29117488,'3d00681b10c39422e1cd03f4ea9a95379cd041b231312e2ce297c8b363736d1e'),
+            'Nearpane-0.0.7-127-arm64.zip':(846114979,25190009,'75368339062db9cb21c5e9317f32b3ec30507da41579e355034a97df13a9818f'),
+            'clean-install-127.json':(846114969,4376,'376fcb0309c9fdb7a99d1a39e90eff381772d7c155f0c2c4aeaa60a4d5bead4f'),
+            'release-readiness.json':(846114971,6280,'c336c1d22cd5f4b3b3b26bd6377c6949f34db16111dddfb807412a3af454c0c8'),
+            'SHA256SUMS':(846114975,190,'6442d9966c405546f8de2d6557f224fa2222b698cd1ce998771fda8c1dc2c93f')}
+          modules={
+            'Nearpane-0.0.7-127-lyrics.zip':(845974003,66257,'f9f5c80c4d68e70f3652422684f23b9d520c0c9d3ca7d1a7a042e954ddd3dfe1'),
+            'Nearpane-0.0.7-127-riftlet.zip':(845973979,284774,'edb947f19ca44ce592efc7e48da8a6b02f5e7acfd80c80e9fd51d3c6d3fdedc9'),
+            'OfficialModules.json':(845974001,1290,'1cc61b042da1fd5118756483170128a77ff763c051abdbf6588b1987c9cd2e96'),
+            'SHA256SUMS':(845973997,280,'8349d62039d66d553e42387521542d506abccc4da4a4dea1f37f8cda724f63da')}
+          def api(p,*a): return json.loads(subprocess.check_output(['gh','api','repos/'+R+'/'+p,*a]))
+          def check(r,tag,expect):
+              assert r['tag_name']==tag and r['target_commitish']==S and not r['prerelease']
+              aa={a['name']:(a['id'],a['size'],a['digest'].removeprefix('sha256:')) for a in r['assets']}
+              assert aa==expect,(tag,aa)
+          def readasset(i,n,sha):
+              b=subprocess.check_output(['gh','api',f'repos/{R}/releases/assets/{i}','-H','Accept: application/octet-stream'])
+              assert len(b)==n and hashlib.sha256(b).hexdigest()==sha
+              return json.loads(b)
+          h=api(f'releases/{H}'); m=api(f'releases/{M}')
+          check(h,HT,host); check(m,MT,modules)
+          assert api(f'releases/{E}')['draft']
+          q=readasset(*host['release-readiness.json'])
+          c=readasset(*host['clean-install-127.json'])
+          assert q['decision']=='READY_FOR_PUBLIC_READBACK' and q['sourceRevision']==S and q['build']==127
+          assert q['realProductAcceptance']=='ACCEPTED_WITH_LIMITATION'
+          assert q['qualificationScope']['cleanInstall']['artifact']==16073347511
+          assert c['status']=='PASS_CLEAN_INSTALL_START_RESTART' and c['sourceRevision']==S
+          assert api('actions/runs/47852128303')['conclusion']=='success'
+          assert api('actions/runs/47827999499')['conclusion']=='success'
+          def public(r,tag):
+              assert not r['draft'] and not r['prerelease'] and r['published_at']
+              ref=api('git/ref/tags/'+tag)['object']; assert ref['type']=='commit' and ref['sha']==S
+              assert api('releases/tags/'+tag)['id']==r['id']
+          def publish(r,tag,expect):
+              if r['draft']:
+                  r=api('releases/'+str(r['id']),'-X','PATCH','-F','draft=false','-F','prerelease=false','-f','make_latest=false')
+              check(r,tag,expect); public(r,tag)
+              print('Published',tag,r['published_at'],flush=True)
+              return r
+          def readback(tag,expect):
+              result=[]
+              for name,(aid,size,sha) in expect.items():
+                  url=f'https://github.com/{R}/releases/download/{tag}/{name}'
+                  file=pathlib.Path('public-'+str(aid))
+                  subprocess.run(['curl','--fail','--silent','--show-error','--location','--retry','4','--retry-all-errors','--max-time','120','-o',str(file),url],check=True)
+                  actual=file.read_bytes(); assert len(actual)==size and hashlib.sha256(actual).hexdigest()==sha
+                  result.append({'name':name,'assetID':aid,'byteCount':size,'sha256':sha,'url':url,'anonymousReadback':'PASS'})
+                  print('Public bytes verified',name,flush=True)
+              return result
+          m=publish(m,MT,modules); mr=readback(MT,modules)
+          h=publish(h,HT,host); hr=readback(HT,host)
+          assert api(f'releases/{E}')['draft']
+          h=api(f'releases/{H}','-X','PATCH','-f','make_latest=true')
+          public(h,HT); assert api('releases/latest')['id']==H
+          receipt={'format':1,'decision':'READY_FOR_WEBSITE_READBACK','sourceRevision':S,'version':'0.0.7','build':127,'hostReleaseID':H,'hostTag':HT,'hostPublishedAt':h['published_at'],'moduleReleaseID':M,'moduleTag':MT,'modulePublishedAt':m['published_at'],'hostAssets':hr,'moduleAssets':mr,'anonymousReadback':'PASS','engineeringDraftPreserved':True,'websiteReadback':'NOT_RUN'}
+          pathlib.Path('public-distribution-127.json').write_text(json.dumps(receipt,indent=2)+'\n')
+          subprocess.run(['gh','release','upload',HT,'public-distribution-127.json','-R',R],check=True)
+          print(json.dumps(receipt),flush=True)
+          PY
