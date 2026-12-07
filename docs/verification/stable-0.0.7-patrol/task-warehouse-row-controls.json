@@ -1,0 +1,1035 @@
+{
+  "condition": "2 isolated windows per row implementation, 96 seed tasks per window, rotating three nonempty focused queries. No new empty task matches the queries. One product AXPress per UUID. These runs are under the fixture only. The 30 frozen originals are a subset of the earlier 125. Only 60 extra diagnostic variant inputs were made in this comparison.",
+  "frozenSource": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "versions": {
+    "static-editor": {
+      "mode": "static-editor",
+      "sourceFile": "TaskBoardCard.swift",
+      "baseSHA256": "246e3a1faf44b4cdda57bc6e767368737e4872bfd285f314219171fa87026382",
+      "variantSHA256": "91a22e3ffcc804712b8a622aeea026b7cc6e2371e4b86238024c2737d1e3f673",
+      "unchangedUnits": {
+        "MainWindowNavigation.swift": "c631bd04353832215ade3d60b301e73b9e9326a6854048cca2468299b24f315e",
+        "ModuleManagementView.swift": "304f2941da2d9e546aa2943d3aaaf119e59b01a4f61185d8dd2202413d612de5",
+        "NativeVerificationAccessibility.swift": "d236ee981b22f7828e2d3d9762969eec52310d2f0acf1e593f49411129630953",
+        "NotebookLibraryView.swift": "4999d8008500eb2e1a1b15d9d98adf4d621c0be0b2785f493c162ff50285c4ec",
+        "NotebookPersistence.swift": "4d193243381a2930f41625e19eb74f2d7b75ce3f2cfd5a0b2c7149636c801908",
+        "NotebookTextEditor.swift": "38ecb50652583b16d6e4d628c19420ca0157f57ba84c8cb606a2393d32802a6f",
+        "NotebookTextProjection.swift": "f11893670c7ac35be50242ec55971dc7227f823bbc90be9c657d4f1025390878",
+        "QuickNoteRecords.swift": "6ca4f51348e751d2e01b400a5a9038cd8886a00fc4a4cd8f37525c7442bcc55e",
+        "QuickNotesCard.swift": "ac8905633f999386eed5e203204ffb054938c0eb39cf672c05a6d0d7ab0fd8ea",
+        "SidebarNotebook.swift": "7f9142057b2b130b51595d172bb4b0b071302b992910dc9489c4a7bc23a19037",
+        "TranslationInbox.swift": "c8b2b5b9cb03925bb4952a4856a574f5b30c313e5ae0924847b776e7b39e358c"
+      },
+      "comment": "One diagnostic source substitution. All other compiled Swift sources and linked Core objects are the same as the original fixture.",
+      "changedSource": "import SwiftUI\nimport NearpaneCore\nstruct TaskBoardRow: View {\n    let notebook: SidebarNotebook\n    let task: SidebarNotebook.Record\n    let width: Double\n    var focusRequest = 0\n\n    var body: some View {\n        HStack(alignment: .top, spacing: 6) {\n            Button {\n                NotebookTextEditor.finishMarkedText()\n                _ = notebook.setCompleted(task.id, completed: !task.isCompleted)\n            } label: {\n                Image(systemName: task.isCompleted ? \"checkmark.circle\" : \"circle\")\n                    .font(.system(size: 15)).foregroundStyle(.secondary)\n                    .frame(width: 24, height: 28).contentShape(Rectangle())\n            }\n            .buttonStyle(.plain)\n            .accessibilityLabel(task.isCompleted ? \"取消完成\" : \"完成待办\")\n            .accessibilityIdentifier(\"task-board-toggle-\" + task.id.uuidString)\n            Text(notebook.record(task.id)?.body ?? \"\")\n                .accessibilityIdentifier(\"task-board-editor-\" + task.id.uuidString)\n                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 30)))\n                .opacity(task.isCompleted ? 0.5 : 1)\n        }\n    }\n}\n"
+    },
+    "basic-nstextview": {
+      "mode": "basic-nstextview",
+      "sourceFile": "TaskBoardCard.swift",
+      "baseSHA256": "246e3a1faf44b4cdda57bc6e767368737e4872bfd285f314219171fa87026382",
+      "variantSHA256": "89c07eb43f747ac1f44df8365b0e01c8a4308ce32fd578944bd9c3fb89564e8e",
+      "unchangedUnits": {
+        "MainWindowNavigation.swift": "c631bd04353832215ade3d60b301e73b9e9326a6854048cca2468299b24f315e",
+        "ModuleManagementView.swift": "304f2941da2d9e546aa2943d3aaaf119e59b01a4f61185d8dd2202413d612de5",
+        "NativeVerificationAccessibility.swift": "d236ee981b22f7828e2d3d9762969eec52310d2f0acf1e593f49411129630953",
+        "NotebookLibraryView.swift": "4999d8008500eb2e1a1b15d9d98adf4d621c0be0b2785f493c162ff50285c4ec",
+        "NotebookPersistence.swift": "4d193243381a2930f41625e19eb74f2d7b75ce3f2cfd5a0b2c7149636c801908",
+        "NotebookTextEditor.swift": "38ecb50652583b16d6e4d628c19420ca0157f57ba84c8cb606a2393d32802a6f",
+        "NotebookTextProjection.swift": "f11893670c7ac35be50242ec55971dc7227f823bbc90be9c657d4f1025390878",
+        "QuickNoteRecords.swift": "6ca4f51348e751d2e01b400a5a9038cd8886a00fc4a4cd8f37525c7442bcc55e",
+        "QuickNotesCard.swift": "ac8905633f999386eed5e203204ffb054938c0eb39cf672c05a6d0d7ab0fd8ea",
+        "SidebarNotebook.swift": "7f9142057b2b130b51595d172bb4b0b071302b992910dc9489c4a7bc23a19037",
+        "TranslationInbox.swift": "c8b2b5b9cb03925bb4952a4856a574f5b30c313e5ae0924847b776e7b39e358c"
+      },
+      "comment": "One diagnostic source substitution. All other compiled Swift sources and linked Core objects are the same as the original fixture.",
+      "changedSource": "import SwiftUI\nimport NearpaneCore\nstruct TaskBoardRow: View {\n    let notebook: SidebarNotebook\n    let task: SidebarNotebook.Record\n    let width: Double\n    var focusRequest = 0\n\n    var body: some View {\n        HStack(alignment: .top, spacing: 6) {\n            Button {\n                NotebookTextEditor.finishMarkedText()\n                _ = notebook.setCompleted(task.id, completed: !task.isCompleted)\n            } label: {\n                Image(systemName: task.isCompleted ? \"checkmark.circle\" : \"circle\")\n                    .font(.system(size: 15)).foregroundStyle(.secondary)\n                    .frame(width: 24, height: 28).contentShape(Rectangle())\n            }\n            .buttonStyle(.plain)\n            .accessibilityLabel(task.isCompleted ? \"取消完成\" : \"完成待办\")\n            .accessibilityIdentifier(\"task-board-toggle-\" + task.id.uuidString)\n            PlainNativeRow(value:notebook.record(task.id)?.body ?? \"\", identifier:\"task-board-editor-\" + task.id.uuidString)\n                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 30)))\n                .opacity(task.isCompleted ? 0.5 : 1)\n        }\n    }\n}\n\nstruct PlainNativeRow: NSViewRepresentable {\n    let value: String\n    let identifier: String\n    func makeNSView(context: Context) -> NSScrollView {\n        let sv=NSScrollView(); let ed=NSTextView(frame:.zero)\n        ed.isEditable=true; ed.isRichText=false; ed.isVerticallyResizable=true\n        ed.autoresizingMask=[.width]; ed.textContainer?.widthTracksTextView=true\n        sv.documentView=ed; return sv\n    }\n    func updateNSView(_ sv:NSScrollView,context:Context) {\n        guard let ed=sv.documentView as? NSTextView else {return}\n        if ed.string != value {ed.string=value}\n        ed.setAccessibilityIdentifier(identifier)\n    }\n}\n"
+    }
+  },
+  "counts": {
+    "frozen": {
+      "search-all": {
+        "-25200": 10
+      },
+      "search-one": {
+        "-25200": 10
+      },
+      "search-nonempty": {
+        "0": 10
+      }
+    },
+    "static-editor": {
+      "search-all": {
+        "0": 10
+      },
+      "search-one": {
+        "0": 10
+      },
+      "search-nonempty": {
+        "0": 10
+      }
+    },
+    "basic-nstextview": {
+      "search-all": {
+        "-25200": 2,
+        "0": 8
+      },
+      "search-one": {
+        "0": 10
+      },
+      "search-nonempty": {
+        "0": 10
+      }
+    }
+  },
+  "sessions": {
+    "frozen": [
+      {
+        "id": "b0bc3b57723944bd841bccee6cd50ba7",
+        "receiptSHA256": "00c8252e8d0c69757ef07ff976f4e7ff25baff68a84c204e8f7ec6808a922346",
+        "restore": true,
+        "presses": [
+          {
+            "mode": "search-all",
+            "index": 1,
+            "rawAX": -25200,
+            "newUUID": "C265B259-9CD7-4448-B490-45DE342A174B",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 96,
+            "newCount": 97
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "D0E20E5E-7E61-4FAC-A0AC-703715E83F84",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 97,
+            "newCount": 98
+          },
+          {
+            "mode": "search-one",
+            "index": 1,
+            "rawAX": -25200,
+            "newUUID": "602A5E87-6416-4708-8BB7-8338474AD65D",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 98,
+            "newCount": 99
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "80D0A3D4-5224-41C3-921A-40F20D37E527",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 99,
+            "newCount": 100
+          },
+          {
+            "mode": "search-one",
+            "index": 2,
+            "rawAX": -25200,
+            "newUUID": "50EEFB12-2C6D-47C1-828C-3C71C7EE76F4",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 100,
+            "newCount": 101
+          },
+          {
+            "mode": "search-all",
+            "index": 2,
+            "rawAX": -25200,
+            "newUUID": "634734E6-1A94-4FC2-A66C-3C438B758502",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 101,
+            "newCount": 102
+          },
+          {
+            "mode": "search-one",
+            "index": 3,
+            "rawAX": -25200,
+            "newUUID": "C6389A7E-EC35-470D-B659-F112E18D0929",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 102,
+            "newCount": 103
+          },
+          {
+            "mode": "search-all",
+            "index": 3,
+            "rawAX": -25200,
+            "newUUID": "6986E442-10B2-4F22-A0CF-11BB4AB4972B",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 103,
+            "newCount": 104
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "219BA497-2998-4CB0-8716-6DD7CB46C8BD",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 104,
+            "newCount": 105
+          },
+          {
+            "mode": "search-all",
+            "index": 4,
+            "rawAX": -25200,
+            "newUUID": "B5DB96CA-8441-4E19-84ED-739CF8428130",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 105,
+            "newCount": 106
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "4CF0B735-4C40-4BC4-BB71-DF24AC519D7F",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 106,
+            "newCount": 107
+          },
+          {
+            "mode": "search-one",
+            "index": 4,
+            "rawAX": -25200,
+            "newUUID": "D4D5F79F-AE42-460D-A0F8-CF6893AB0F0F",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 107,
+            "newCount": 108
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "37657D60-13FF-4214-A37E-713DA572C233",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 108,
+            "newCount": 109
+          },
+          {
+            "mode": "search-one",
+            "index": 5,
+            "rawAX": -25200,
+            "newUUID": "EFF6245B-6E58-4D8F-A2A9-14FCB6E4077A",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 109,
+            "newCount": 110
+          },
+          {
+            "mode": "search-all",
+            "index": 5,
+            "rawAX": -25200,
+            "newUUID": "56636243-8BC4-4FA9-9F2B-DD70873CA2EA",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 110,
+            "newCount": 111
+          }
+        ]
+      },
+      {
+        "id": "2bd5ba1cc0ae485fb8bb2a6e9260ddd3",
+        "receiptSHA256": "ff062ba7d2138477bb8fc4b0e4e912c354585c314c14f11fd58f3fc90ff4d264",
+        "restore": true,
+        "presses": [
+          {
+            "mode": "search-all",
+            "index": 1,
+            "rawAX": -25200,
+            "newUUID": "6C26DDE7-D676-4924-99F9-2F7DA7F22D08",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 96,
+            "newCount": 97
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "7ADA291B-DD04-416C-B09B-61761AEC23BF",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 97,
+            "newCount": 98
+          },
+          {
+            "mode": "search-one",
+            "index": 1,
+            "rawAX": -25200,
+            "newUUID": "4D39D790-ADA0-4089-8A24-ABAEFF24F164",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 98,
+            "newCount": 99
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "B38F58BD-54C1-4EF4-9865-FAF3177D12D4",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 99,
+            "newCount": 100
+          },
+          {
+            "mode": "search-one",
+            "index": 2,
+            "rawAX": -25200,
+            "newUUID": "EBB8D9A2-92B5-4178-AC3D-E28988119329",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 100,
+            "newCount": 101
+          },
+          {
+            "mode": "search-all",
+            "index": 2,
+            "rawAX": -25200,
+            "newUUID": "2AAAE0CE-239A-49AC-B684-CB619FDBE114",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 101,
+            "newCount": 102
+          },
+          {
+            "mode": "search-one",
+            "index": 3,
+            "rawAX": -25200,
+            "newUUID": "F52CA718-DBD2-455C-AFD3-F6DA9BFE8A11",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 102,
+            "newCount": 103
+          },
+          {
+            "mode": "search-all",
+            "index": 3,
+            "rawAX": -25200,
+            "newUUID": "03F8B519-1B04-4FF2-8FAB-22E0F8FA959F",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 103,
+            "newCount": 104
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "2C856061-89D5-40F4-8AAF-4FB0D45FC15B",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 104,
+            "newCount": 105
+          },
+          {
+            "mode": "search-all",
+            "index": 4,
+            "rawAX": -25200,
+            "newUUID": "48FF3000-0F47-4AB3-97BA-8FDA9BC01F0D",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 105,
+            "newCount": 106
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "E9ACCF73-68F1-4372-8EDD-8C2A404E3B4C",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 106,
+            "newCount": 107
+          },
+          {
+            "mode": "search-one",
+            "index": 4,
+            "rawAX": -25200,
+            "newUUID": "39AB77C9-8077-4F28-8368-B721876FA2AF",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 107,
+            "newCount": 108
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "4638D9BF-EB41-41B9-9976-7DCFE06AFC0C",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 108,
+            "newCount": 109
+          },
+          {
+            "mode": "search-one",
+            "index": 5,
+            "rawAX": -25200,
+            "newUUID": "5F458D3E-1DDA-4DFF-B735-52C679A0F916",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 109,
+            "newCount": 110
+          },
+          {
+            "mode": "search-all",
+            "index": 5,
+            "rawAX": -25200,
+            "newUUID": "A2BA46A3-CBBD-4D1A-8E77-669CD63842DF",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 110,
+            "newCount": 111
+          }
+        ]
+      }
+    ],
+    "static-editor": [
+      {
+        "id": "768088e5ec6749a3970781adb2053b62",
+        "receiptSHA256": "a14cdbd1c42be28fad9ed343517b1a8352562af700a7293534e03facc39fa06e",
+        "restore": true,
+        "presses": [
+          {
+            "mode": "search-all",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "33010D11-D140-4FF3-B434-01E42B8FC858",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 96,
+            "newCount": 97
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "27DDC91D-C0DC-4BCD-ACBE-F5969693FF5A",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 97,
+            "newCount": 98
+          },
+          {
+            "mode": "search-one",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "7EA462C6-CC59-460A-BA8C-F4F96351A990",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 98,
+            "newCount": 99
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "10EA1AB9-D10D-4AC9-B548-6FF130F25D81",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 99,
+            "newCount": 100
+          },
+          {
+            "mode": "search-one",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "8B07F26C-9689-4E18-8D35-880FE59D8FAF",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 100,
+            "newCount": 101
+          },
+          {
+            "mode": "search-all",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "CA16DC3B-BA21-4006-AA7A-7F598F83B10E",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 101,
+            "newCount": 102
+          },
+          {
+            "mode": "search-one",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "7FBFB4AA-0ECA-4D51-B007-5E18D14E7266",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 102,
+            "newCount": 103
+          },
+          {
+            "mode": "search-all",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "B31ED64B-1825-4D25-AF61-989C7390DAE9",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 103,
+            "newCount": 104
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "396E1C33-909A-46BC-83E7-1C99A73FB0D9",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 104,
+            "newCount": 105
+          },
+          {
+            "mode": "search-all",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "30E453AD-B314-4CAC-8D51-30EA0E53B647",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 105,
+            "newCount": 106
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "ACC78168-5C3E-4CCC-8779-0FA0792EFEBB",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 106,
+            "newCount": 107
+          },
+          {
+            "mode": "search-one",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "BD2DE0A1-D3C0-43BD-B434-6232EB7BD02F",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 107,
+            "newCount": 108
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "56DE42D9-4120-4534-95D2-2717D32DE8C3",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 108,
+            "newCount": 109
+          },
+          {
+            "mode": "search-one",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "F2430625-B580-43D0-BCA7-14812DB4543B",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 109,
+            "newCount": 110
+          },
+          {
+            "mode": "search-all",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "AAC9A6DB-70F8-46A8-B53F-3140903A9BA3",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 110,
+            "newCount": 111
+          }
+        ]
+      },
+      {
+        "id": "b5625b7a661c4294ad4bfd0c24b7cce0",
+        "receiptSHA256": "2aca079b48a0e361066f50beb46c7fd5c8728d1921428df01f0d0c3e850c0249",
+        "restore": true,
+        "presses": [
+          {
+            "mode": "search-all",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "4C3AACDF-2A8C-45C0-8A72-CAC98D7492C8",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 96,
+            "newCount": 97
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "8BF5AEB4-8AC7-4235-99C8-F8095EE107A1",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 97,
+            "newCount": 98
+          },
+          {
+            "mode": "search-one",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "FC4B6763-9FFD-442B-A97A-D73C733285B8",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 98,
+            "newCount": 99
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "BE5C6848-8A06-497A-ABB8-98083E8E9B86",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 99,
+            "newCount": 100
+          },
+          {
+            "mode": "search-one",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "1066936C-8875-4CCA-A95A-208BFF7AEC20",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 100,
+            "newCount": 101
+          },
+          {
+            "mode": "search-all",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "CC2ED91A-0E69-49FF-820F-E6123DA1AF7B",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 101,
+            "newCount": 102
+          },
+          {
+            "mode": "search-one",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "62C2CCE6-B9EA-4369-8587-74B324CA19DF",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 102,
+            "newCount": 103
+          },
+          {
+            "mode": "search-all",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "04D0E334-D9F3-42BC-B44A-3D4237B19E3D",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 103,
+            "newCount": 104
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "477A04AC-4CB8-426F-A990-8CC45AD5B1F3",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 104,
+            "newCount": 105
+          },
+          {
+            "mode": "search-all",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "9ECD3FD5-1785-4E30-99A4-209E01EE7D75",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 105,
+            "newCount": 106
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "87A60EF8-71C6-4BA0-9175-FE7450432908",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 106,
+            "newCount": 107
+          },
+          {
+            "mode": "search-one",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "78799281-23EA-4D26-84A3-5ADC2BAFEC59",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 107,
+            "newCount": 108
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "E99E828A-70A5-4935-BC26-9D478EDC7AE8",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 108,
+            "newCount": 109
+          },
+          {
+            "mode": "search-one",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "A9E1FCA8-C743-4DE3-B5EF-DFF461D3C79C",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 109,
+            "newCount": 110
+          },
+          {
+            "mode": "search-all",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "18DE006F-615F-4BA0-BFA5-E4EE77D4F519",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 110,
+            "newCount": 111
+          }
+        ]
+      }
+    ],
+    "basic-nstextview": [
+      {
+        "id": "cfc43ec8569f4a3eb1133352fa4968d9",
+        "receiptSHA256": "06a368174f73edab19dfd56ac2082f7fbfd5f928185a2fe98ffb68197cd988b8",
+        "restore": true,
+        "presses": [
+          {
+            "mode": "search-all",
+            "index": 1,
+            "rawAX": -25200,
+            "newUUID": "D237B3B8-20B3-49BE-BEAA-353C2033162E",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 96,
+            "newCount": 97
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "A2168713-217A-4C1E-8BC5-D0B393F6E9EE",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 97,
+            "newCount": 98
+          },
+          {
+            "mode": "search-one",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "42CC7762-368B-4200-8086-34664221E623",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 98,
+            "newCount": 99
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "0E13F601-8F5B-4EE6-9C4E-A7222AE46912",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 99,
+            "newCount": 100
+          },
+          {
+            "mode": "search-one",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "9666EA2F-A7A1-4EEB-8634-5B80A358989D",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 100,
+            "newCount": 101
+          },
+          {
+            "mode": "search-all",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "31FBC543-4006-4621-A5A6-0960ED5AB68C",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 101,
+            "newCount": 102
+          },
+          {
+            "mode": "search-one",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "2F20EA2D-6858-4E74-B7FF-3412593E862F",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 102,
+            "newCount": 103
+          },
+          {
+            "mode": "search-all",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "3C0E5171-58E1-47DD-8776-F8B80F5D1B1C",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 103,
+            "newCount": 104
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "1DB22054-4E2A-4B49-B224-503D13BE7E63",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 104,
+            "newCount": 105
+          },
+          {
+            "mode": "search-all",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "487B776B-D2F3-4F23-BC36-A16CC10D3935",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 105,
+            "newCount": 106
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "158AC78B-4A0A-41DA-80F1-8C54C6D7B346",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 106,
+            "newCount": 107
+          },
+          {
+            "mode": "search-one",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "AB165E0E-5D5C-400A-923E-E22EB641E597",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 107,
+            "newCount": 108
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "99DCC58D-6BED-4CFF-97CD-9CD737A2AA65",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 108,
+            "newCount": 109
+          },
+          {
+            "mode": "search-one",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "CE99CE6B-4B17-4B3E-BC61-3ADDF952091E",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 109,
+            "newCount": 110
+          },
+          {
+            "mode": "search-all",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "0AE751D9-5E3F-4FEF-A0BF-36C676A5AB25",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 110,
+            "newCount": 111
+          }
+        ]
+      },
+      {
+        "id": "f551fe92f815418981961d51dff2c001",
+        "receiptSHA256": "cbb4dcb3bd03ce7afadaf0bbc26bbc41267cb1f590356c2d08f510a432cd8352",
+        "restore": true,
+        "presses": [
+          {
+            "mode": "search-all",
+            "index": 1,
+            "rawAX": -25200,
+            "newUUID": "E901D2B3-DBF2-41E0-9FA5-2DAE9E5057CC",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 96,
+            "newCount": 97
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "DA4B99EC-C065-4B8F-9DB9-6BF81599BABB",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 97,
+            "newCount": 98
+          },
+          {
+            "mode": "search-one",
+            "index": 1,
+            "rawAX": 0,
+            "newUUID": "8ABF8391-D384-458D-854A-8A0DF06D5886",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 98,
+            "newCount": 99
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "439A9080-6B08-4AEB-97F9-C9A2404EB17B",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 99,
+            "newCount": 100
+          },
+          {
+            "mode": "search-one",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "3D265D0D-DD9A-4909-84DE-7C15D38DB7EC",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 100,
+            "newCount": 101
+          },
+          {
+            "mode": "search-all",
+            "index": 2,
+            "rawAX": 0,
+            "newUUID": "39952B3B-35A2-46CC-B495-3E6FFDA05117",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 101,
+            "newCount": 102
+          },
+          {
+            "mode": "search-one",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "4CC0881D-49A8-4D0A-A128-2B8819BA6585",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 102,
+            "newCount": 103
+          },
+          {
+            "mode": "search-all",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "5BD5937D-FF6F-4BBB-9EEA-D1CF04760477",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 103,
+            "newCount": 104
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 3,
+            "rawAX": 0,
+            "newUUID": "37A5C7B2-982B-43D2-886C-D4AEDC6BBB43",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 104,
+            "newCount": 105
+          },
+          {
+            "mode": "search-all",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "A0DAC99D-F04C-41FC-A4B0-8C54CE6F1A19",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 105,
+            "newCount": 106
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "F7A07002-6079-46CC-B289-289BC4A351F3",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 106,
+            "newCount": 107
+          },
+          {
+            "mode": "search-one",
+            "index": 4,
+            "rawAX": 0,
+            "newUUID": "659909E2-D25B-4D43-B954-E38E709CB010",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 107,
+            "newCount": 108
+          },
+          {
+            "mode": "search-nonempty",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "5CD3C456-EABF-45E1-AE68-3381729163F1",
+            "seedZero": false,
+            "seedOne": false,
+            "oldCount": 108,
+            "newCount": 109
+          },
+          {
+            "mode": "search-one",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "153D4DEF-17F8-453A-B02E-851F6E5DEF27",
+            "seedZero": true,
+            "seedOne": false,
+            "oldCount": 109,
+            "newCount": 110
+          },
+          {
+            "mode": "search-all",
+            "index": 5,
+            "rawAX": 0,
+            "newUUID": "98A2DAD5-E838-4A62-B499-F3823509B774",
+            "seedZero": true,
+            "seedOne": true,
+            "oldCount": 110,
+            "newCount": 111
+          }
+        ]
+      }
+    ]
+  },
+  "earlierDriverHashScope": "Previous artifact driver hashes describe the files at compilation/reporting checkpoint. Earlier attempts used the recorded precondition/presence protocol of each receipt. Frozen production view, model and original task-add code bytes did not change."
+}

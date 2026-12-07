@@ -1,0 +1,715 @@
+{
+ "version": "Stable 0.0.7",
+ "build": 127,
+ "commit": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+ "normalImports": 20,
+ "physicalNativeReceipts": 10,
+ "distinctClickedFiles": 9,
+ "distinctReadbacksWithFullRecovery": 5,
+ "helperCrashBeforeInput": 2,
+ "platform": "macOS 27.0 (26A428), Apple M5",
+ "receiver": "Owned native AppKit text receiver. No browser opened in this control. Queue observations apply to the screenshot queue and do not represent a file attachment path.",
+ "dedicatedBrowserTrialsAtPublication": 0,
+ "clicks": [
+  {
+   "clickTime": "2026-12-08T07:26:33.869+08:00",
+   "filename": "NP127-file-click-4672dfb2f0c6-marker.png",
+   "productUUID": "9DAFEA38-4ADB-4495-BA02-3FAD62603414",
+   "bytes": 8721,
+   "sha256": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+   "signedPID": 3953,
+   "sidebarWindow": 9295,
+   "sourceStillMatches": true,
+   "actualDownUp": true,
+   "point": [
+    1109.5,
+    126.5
+   ],
+   "taggedHIDAnnotation": [
+    {
+     "type": 1,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:26:33.883+08:00"
+    },
+    {
+     "type": 2,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:26:33.952+08:00"
+    }
+   ],
+   "eventCounterDelta": [
+    1,
+    1,
+    0
+   ],
+   "queueBefore": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "queueAfter": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "sameQueueThroughSecondRead": true,
+   "receiverWindow": 16797,
+   "receiverPID": 19910,
+   "receiverStayedFocusedDuringClick": true,
+   "receivedFileURLs": 0,
+   "exactFileMatches": 0,
+   "pasteCallbacks": 0,
+   "dragCallbacks": 0,
+   "postSamples": 10,
+   "receiverClosed": true,
+   "originalDesktopAndForegroundRestored": false,
+   "charBefore": 36,
+   "charAfter": 36,
+   "contentUnchanged": true,
+   "uniqueMatchingFileAndName": true,
+   "directAXLeaf": false
+  },
+  {
+   "clickTime": "2026-12-08T07:27:27.526+08:00",
+   "filename": "NP127-file-click-4672dfb2f0c6-marker.png",
+   "productUUID": "9DAFEA38-4ADB-4495-BA02-3FAD62603414",
+   "bytes": 8721,
+   "sha256": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+   "signedPID": 3953,
+   "sidebarWindow": 9295,
+   "sourceStillMatches": true,
+   "actualDownUp": true,
+   "point": [
+    1102.5,
+    126.5
+   ],
+   "taggedHIDAnnotation": [
+    {
+     "type": 1,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1102.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:27:27.545+08:00"
+    },
+    {
+     "type": 2,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1102.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:27:27.624+08:00"
+    }
+   ],
+   "eventCounterDelta": [
+    1,
+    1,
+    0
+   ],
+   "queueBefore": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "queueAfter": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "sameQueueThroughSecondRead": true,
+   "receiverWindow": 16809,
+   "receiverPID": 21017,
+   "receiverStayedFocusedDuringClick": true,
+   "receivedFileURLs": 0,
+   "exactFileMatches": 0,
+   "pasteCallbacks": 0,
+   "dragCallbacks": 0,
+   "postSamples": 10,
+   "receiverClosed": true,
+   "originalDesktopAndForegroundRestored": false,
+   "charBefore": 36,
+   "charAfter": 36,
+   "contentUnchanged": true,
+   "uniqueMatchingFileAndName": true,
+   "directAXLeaf": false
+  },
+  {
+   "clickTime": "2026-12-08T07:28:45.128+08:00",
+   "filename": "NP127-file-click-98749367f567-marker.png",
+   "productUUID": "C340A3A0-ACF7-44BC-A244-7DAA38018B71",
+   "bytes": 8721,
+   "sha256": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+   "signedPID": 3953,
+   "sidebarWindow": 9295,
+   "sourceStillMatches": true,
+   "actualDownUp": true,
+   "point": [
+    1109.5,
+    126.5
+   ],
+   "taggedHIDAnnotation": [
+    {
+     "type": 1,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:28:45.146+08:00"
+    },
+    {
+     "type": 2,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:28:45.212+08:00"
+    }
+   ],
+   "eventCounterDelta": [
+    1,
+    1,
+    0
+   ],
+   "queueBefore": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "queueAfter": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "sameQueueThroughSecondRead": true,
+   "receiverWindow": 16878,
+   "receiverPID": 22828,
+   "receiverStayedFocusedDuringClick": true,
+   "receivedFileURLs": 0,
+   "exactFileMatches": 0,
+   "pasteCallbacks": 0,
+   "dragCallbacks": 0,
+   "postSamples": 10,
+   "receiverClosed": true,
+   "originalDesktopAndForegroundRestored": false,
+   "charBefore": 36,
+   "charAfter": 36,
+   "contentUnchanged": true,
+   "uniqueMatchingFileAndName": true,
+   "directAXLeaf": false
+  },
+  {
+   "clickTime": "2026-12-08T07:29:34.751+08:00",
+   "filename": "NP127-file-click-968cefa151bf-marker.png",
+   "productUUID": "A62DDC5B-B760-477C-B8A5-04D4A74AB31B",
+   "bytes": 10938,
+   "sha256": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+   "signedPID": 3953,
+   "sidebarWindow": 9295,
+   "sourceStillMatches": true,
+   "actualDownUp": true,
+   "point": [
+    1109.5,
+    126.5
+   ],
+   "taggedHIDAnnotation": [
+    {
+     "type": 1,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:29:34.765+08:00"
+    },
+    {
+     "type": 2,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:29:34.836+08:00"
+    }
+   ],
+   "eventCounterDelta": [
+    1,
+    1,
+    0
+   ],
+   "queueBefore": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "queueAfter": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "sameQueueThroughSecondRead": true,
+   "receiverWindow": 16902,
+   "receiverPID": 23927,
+   "receiverStayedFocusedDuringClick": true,
+   "receivedFileURLs": 0,
+   "exactFileMatches": 0,
+   "pasteCallbacks": 0,
+   "dragCallbacks": 0,
+   "postSamples": 10,
+   "receiverClosed": true,
+   "originalDesktopAndForegroundRestored": false,
+   "charBefore": 36,
+   "charAfter": 36,
+   "contentUnchanged": true,
+   "uniqueMatchingFileAndName": true,
+   "directAXLeaf": false
+  },
+  {
+   "clickTime": "2026-12-08T07:30:14.935+08:00",
+   "filename": "NP127-file-click-f4b0e87774fe-marker.png",
+   "productUUID": "A9AD54C0-1613-4007-A372-9069596E3AB2",
+   "bytes": 8721,
+   "sha256": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+   "signedPID": 3953,
+   "sidebarWindow": 9295,
+   "sourceStillMatches": true,
+   "actualDownUp": true,
+   "point": [
+    1109.5,
+    126.5
+   ],
+   "taggedHIDAnnotation": [
+    {
+     "type": 1,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:30:14.951+08:00"
+    },
+    {
+     "type": 2,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:30:15.022+08:00"
+    }
+   ],
+   "eventCounterDelta": [
+    1,
+    1,
+    0
+   ],
+   "queueBefore": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "queueAfter": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "sameQueueThroughSecondRead": true,
+   "receiverWindow": 16917,
+   "receiverPID": 24689,
+   "receiverStayedFocusedDuringClick": true,
+   "receivedFileURLs": 0,
+   "exactFileMatches": 0,
+   "pasteCallbacks": 0,
+   "dragCallbacks": 0,
+   "postSamples": 10,
+   "receiverClosed": true,
+   "originalDesktopAndForegroundRestored": false,
+   "charBefore": 36,
+   "charAfter": 36,
+   "contentUnchanged": true,
+   "uniqueMatchingFileAndName": true,
+   "directAXLeaf": false
+  },
+  {
+   "clickTime": "2026-12-08T07:31:42.157+08:00",
+   "filename": "NP127-file-click-a5cb7b4ffab2-marker.png",
+   "productUUID": "27A05C21-A9F5-479B-85A9-01791AECCAEB",
+   "bytes": 10938,
+   "sha256": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+   "signedPID": 3953,
+   "sidebarWindow": 9295,
+   "sourceStillMatches": true,
+   "actualDownUp": true,
+   "point": [
+    1109.5,
+    126.5
+   ],
+   "taggedHIDAnnotation": [
+    {
+     "type": 1,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:31:42.192+08:00"
+    },
+    {
+     "type": 2,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:31:42.246+08:00"
+    }
+   ],
+   "eventCounterDelta": [
+    1,
+    1,
+    0
+   ],
+   "queueBefore": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "queueAfter": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "sameQueueThroughSecondRead": true,
+   "receiverWindow": 16938,
+   "receiverPID": 26234,
+   "receiverStayedFocusedDuringClick": true,
+   "receivedFileURLs": 0,
+   "exactFileMatches": 0,
+   "pasteCallbacks": 0,
+   "dragCallbacks": 0,
+   "postSamples": 10,
+   "receiverClosed": true,
+   "originalDesktopAndForegroundRestored": true,
+   "charBefore": 36,
+   "charAfter": 36,
+   "contentUnchanged": true,
+   "uniqueMatchingFileAndName": true,
+   "directAXLeaf": false
+  },
+  {
+   "clickTime": "2026-12-08T07:32:11.603+08:00",
+   "filename": "NP127-file-click-347082ed3a82-marker.png",
+   "productUUID": "C25D51C7-AE68-4211-BEDE-9AE9E543FFB1",
+   "bytes": 8721,
+   "sha256": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+   "signedPID": 3953,
+   "sidebarWindow": 9295,
+   "sourceStillMatches": true,
+   "actualDownUp": true,
+   "point": [
+    1109.5,
+    126.5
+   ],
+   "taggedHIDAnnotation": [
+    {
+     "type": 1,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:32:11.617+08:00"
+    },
+    {
+     "type": 2,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:32:11.687+08:00"
+    }
+   ],
+   "eventCounterDelta": [
+    1,
+    1,
+    0
+   ],
+   "queueBefore": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "queueAfter": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "sameQueueThroughSecondRead": true,
+   "receiverWindow": 16953,
+   "receiverPID": 29342,
+   "receiverStayedFocusedDuringClick": true,
+   "receivedFileURLs": 0,
+   "exactFileMatches": 0,
+   "pasteCallbacks": 0,
+   "dragCallbacks": 0,
+   "postSamples": 9,
+   "receiverClosed": true,
+   "originalDesktopAndForegroundRestored": true,
+   "charBefore": 36,
+   "charAfter": 36,
+   "contentUnchanged": true,
+   "uniqueMatchingFileAndName": true,
+   "directAXLeaf": false
+  },
+  {
+   "clickTime": "2026-12-08T07:32:27.472+08:00",
+   "filename": "NP127-file-click-2c2ed2569c4b-marker.png",
+   "productUUID": "30EF22A9-AF7C-4D30-9EBC-8A54EF9FB0E4",
+   "bytes": 10938,
+   "sha256": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+   "signedPID": 3953,
+   "sidebarWindow": 9295,
+   "sourceStillMatches": true,
+   "actualDownUp": true,
+   "point": [
+    1109.5,
+    126.5
+   ],
+   "taggedHIDAnnotation": [
+    {
+     "type": 1,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:32:27.486+08:00"
+    },
+    {
+     "type": 2,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:32:27.559+08:00"
+    }
+   ],
+   "eventCounterDelta": [
+    1,
+    1,
+    0
+   ],
+   "queueBefore": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "queueAfter": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "sameQueueThroughSecondRead": true,
+   "receiverWindow": 16966,
+   "receiverPID": 33265,
+   "receiverStayedFocusedDuringClick": true,
+   "receivedFileURLs": 0,
+   "exactFileMatches": 0,
+   "pasteCallbacks": 0,
+   "dragCallbacks": 0,
+   "postSamples": 10,
+   "receiverClosed": true,
+   "originalDesktopAndForegroundRestored": true,
+   "charBefore": 36,
+   "charAfter": 36,
+   "contentUnchanged": true,
+   "uniqueMatchingFileAndName": true,
+   "directAXLeaf": false
+  },
+  {
+   "clickTime": "2026-12-08T07:32:43.128+08:00",
+   "filename": "NP127-file-click-586ae5141b8c-marker.png",
+   "productUUID": "6DBE162A-3414-4EE6-8853-D94F44954148",
+   "bytes": 8721,
+   "sha256": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+   "signedPID": 3953,
+   "sidebarWindow": 9295,
+   "sourceStillMatches": true,
+   "actualDownUp": true,
+   "point": [
+    1109.5,
+    126.5
+   ],
+   "taggedHIDAnnotation": [
+    {
+     "type": 1,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:32:43.142+08:00"
+    },
+    {
+     "type": 2,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:32:43.213+08:00"
+    }
+   ],
+   "eventCounterDelta": [
+    1,
+    1,
+    0
+   ],
+   "queueBefore": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "queueAfter": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "sameQueueThroughSecondRead": true,
+   "receiverWindow": 16979,
+   "receiverPID": 35156,
+   "receiverStayedFocusedDuringClick": true,
+   "receivedFileURLs": 0,
+   "exactFileMatches": 0,
+   "pasteCallbacks": 0,
+   "dragCallbacks": 0,
+   "postSamples": 10,
+   "receiverClosed": true,
+   "originalDesktopAndForegroundRestored": true,
+   "charBefore": 36,
+   "charAfter": 36,
+   "contentUnchanged": true,
+   "uniqueMatchingFileAndName": true,
+   "directAXLeaf": false
+  },
+  {
+   "clickTime": "2026-12-08T07:33:47.252+08:00",
+   "filename": "NP127-file-click-d9f2d7867db9-marker.png",
+   "productUUID": "F549E3FE-7489-4DE1-8325-B86E4C728E97",
+   "bytes": 10938,
+   "sha256": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+   "signedPID": 3953,
+   "sidebarWindow": 9295,
+   "sourceStillMatches": true,
+   "actualDownUp": true,
+   "point": [
+    1109.5,
+    126.5
+   ],
+   "taggedHIDAnnotation": [
+    {
+     "type": 1,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:33:47.265+08:00"
+    },
+    {
+     "type": 2,
+     "window": 9295,
+     "pid": 3953,
+     "point": [
+      1109.5,
+      126.5
+     ],
+     "time": "2026-12-08T07:33:47.328+08:00"
+    }
+   ],
+   "eventCounterDelta": [
+    1,
+    1,
+    0
+   ],
+   "queueBefore": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "queueAfter": {
+    "assets": 155,
+    "operations": 0,
+    "assetStateDigest": "4aac2047d3014f011ef5ad607b96487b54f8b682c057a5fec0001e2be59469c4",
+    "operationDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   "sameQueueThroughSecondRead": true,
+   "receiverWindow": 17007,
+   "receiverPID": 36554,
+   "receiverStayedFocusedDuringClick": true,
+   "receivedFileURLs": 0,
+   "exactFileMatches": 0,
+   "pasteCallbacks": 0,
+   "dragCallbacks": 0,
+   "postSamples": 10,
+   "receiverClosed": true,
+   "originalDesktopAndForegroundRestored": true,
+   "charBefore": 36,
+   "charAfter": 36,
+   "contentUnchanged": true,
+   "uniqueMatchingFileAndName": true,
+   "directAXLeaf": false
+  }
+ ]
+}

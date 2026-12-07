@@ -471,25 +471,7 @@ public struct FileTraySurface: View {
                 ScrollView(.vertical) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: 6) {
                         ForEach(module.visibleFiles) { file in
-                            Button { module.attach(file) } label: {
-                                VStack(spacing: 3) {
-                                    SavedFileIcon(url: file.url, size: 28)
-                                        .overlay { if module.attachingFileIDs.contains(file.id) { ProgressView().controlSize(.small) } }
-                                    Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
-                                    if let originHint = originHints[file.id] {
-                                        Text(originHint).font(.caption2).foregroundStyle(.secondary)
-                                            .lineLimit(1).truncationMode(.middle)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity).frame(height: 63)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .onDrag { NSItemProvider(object: file.url as NSURL) }
-                            .help("点击附加到草稿；也可拖出使用。\n" + file.url.lastPathComponent
-                                + (originHints[file.id].map { "\n收录来源：" + (file.originDescription ?? $0) } ?? ""))
-                            .accessibilityValue(originHints[file.id].map { "收录来源：" + (file.originDescription ?? $0) } ?? "")
-                            .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
+                            FileBoardItem(module: module, file: file, originHint: originHints[file.id])
                         }
                     }.padding(padding)
                 }
@@ -519,6 +501,44 @@ public struct FileTraySurface: View {
             .accessibilityElement(children: .contain).accessibilityLabel("文件板，可拖入文件")
             .accessibilityIdentifier("file-board-content")
         }
+    }
+}
+
+@MainActor private struct FileBoardItem: View {
+    let module: FileTrayModule
+    let file: SavedTrayFile
+    let originHint: String?
+
+    private var originLabel: String {
+        guard let originHint else { return "" }
+        return "收录来源：" + (file.originDescription ?? originHint)
+    }
+    private var helpText: String {
+        let title = "点击附加到草稿；也可拖出使用。\n" + file.url.lastPathComponent
+        return originHint == nil ? title : title + "\n" + originLabel
+    }
+
+    var body: some View {
+        Button { module.attach(file) } label: {
+            VStack(spacing: 3) {
+                SavedFileIcon(url: file.url, size: 28)
+                    .overlay {
+                        if module.attachingFileIDs.contains(file.id) { ProgressView().controlSize(.small) }
+                    }
+                Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
+                if let originHint {
+                    Text(originHint).font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+            }
+            .frame(maxWidth: .infinity).frame(height: 63)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onDrag { NSItemProvider(object: file.url as NSURL) }
+        .help(helpText)
+        .accessibilityValue(originLabel)
+        .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
     }
 }
 
