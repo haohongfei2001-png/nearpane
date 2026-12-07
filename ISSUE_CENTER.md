@@ -376,6 +376,75 @@
 - **目标：** 首次安装/明确启用模块可提供必要引导；日常出现新的浏览器目标只静默更新权限状态，实际点击附加时才引导本次目标所需的权限。已授权不重复请求；不降低系统权限保障。
 - **验收：** 首装/启用模块、打开未授权 Chrome/Edge、纯拖拽、实际点击附加、拒绝和恢复授权，检查不相关模块与当前桌面操作不受干扰。
 
+## 4.2 Stable 0.0.7 正式版实际使用复审第二批（2026-12-07）
+
+继续以正式发行源码 454d67e0 为准。以下问题来自生产实现核对及独立合成数据复现，不代表正在开发的 0.0.8 已包含这些缺陷。实机测试只编译提取的原版 Swift 类型和函数，不覆盖日用安装，不接触用户数据；工作中的 0.0.8 本地分支未被修改。
+
+### NP-FILE-WAREHOUSE-001 — 文件仓库缺少清理能力且原件标识错误
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认：** [TrayFiles.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L11-L45) 的存储协议只有 save/recent，导入时生成 Nearpane 管理的独立副本；[FileTrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L194-L218) 的文件仓库只提供搜索、拖出和“显示原件”，后者实际定位的是保存副本。没有产品内删除操作，长期积累无法正常管理。
+- **要求：** 提供明确的打开/显示保存副本、单项及批量移除能力；区分用户原始文件与产品保存副本，删除只处理用户主动选中的 Nearpane 管理内容。重复导入是否保留多个副本属于产品设计选择，不把现有重复导入直接定义为缺陷。
+- **验收：** 多批文件导入、查找、拖出、单项/批量清理、重启及源文件不受影响。
+
+### NP-FILE-WAREHOUSE-002 — 合法保存文件被目录附加元数据隐藏
+
+- **优先级：** P1；**状态：** 待开发（已实机复现底层存储）。
+- **根因：** [TrayFiles.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L48-L63) 枚举保存目录时，要求子目录内恰好有一个条目；普通隐藏附加文件也计入数量，整个导入记录因此被静默忽略。
+- **复现：** Mac 上使用固定版本的原始 TrayFiles.swift、合成文本和临时目录单独编译测试。导入后 visible=1；在保存副本的目录加入合成 .DS_Store 后 visible=0、保存文件仍存在；移除 .DS_Store 后 visible=1。证明确认的是目录读取缺陷，不声称真实日用资料已丢失。
+- **要求：** 使用稳定的保存记录识别实际负载，正常附加元数据不影响可达性；异常状态准确显示、可恢复或清理，而不是静默丢掉条目。保持路径身份校验，避免把旁路文件认成用户原件。
+- **验收：** .DS_Store、附加文件、缺失载荷、重复同名导入、跨重启及清理回归。
+
+### NP-FILE-IMPORT-001 — 拖入文件缺少可感知的处理中和失败状态
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认：** [FileTrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L102-L141) 接收拖入后异步逐项保存，整个批次完成后刷新；isBusy 已存在但 [FileTrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L144-L184) 的文件板没有可见导入进度或结果，错误通过 help 呈现。慢文件/批量导入时用户可能只看到无反应；部分失败也没有明确逐项结果。仓库中的错误文本不等于侧栏反馈已做好。
+- **要求：** 拖入后即时且克制的进行中反馈，逐项到达，成功/部分失败可辨识；支持必要的失败重试。不要要求用户先进入仓库确认，也不做无意义的永久说明文字。
+- **验收：** 大文件、多个文件、部分保存失败、重复拖入及导入期间切换模块，不丢成功记录，不把失败当成功。
+
+### NP-TASK-WAREHOUSE-001 — 待办缺失基本管理且检索状态下新增不可达
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认：** [TaskBoardCard.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/TaskBoardCard.swift#L13-L82) 的侧栏待办及 [NotebookLibraryView.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookLibraryView.swift#L185-L224) 的仓库待办只支持新增、正文编辑和完成切换；没有删除入口或按完成状态筛选。底层 [QuickNoteRecords.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/QuickNoteRecords.swift#L545-L562) 已有 setCompleted/deleteRecord。仓库搜索非空时，新增空任务不匹配筛选条件而不可见；新增也未明确定位到新条目。
+- **要求：** 复用底层删除和状态逻辑，提供简单可达的删除、完成/未完成管理及明确的新建反馈；搜索不应令用户创建后找不到任务。
+- **验收：** 空列表、搜索非空时添加、部分完成、删除、连续输入、两处界面同步及重启。
+
+### NP-TASK-PERSISTENCE-001 — 待办输入同步等待磁盘且停用与记事本相互耦合
+
+- **优先级：** P1；**状态：** 待开发（阻塞路径已确定，实际延迟待控制测量）。
+- **根因：** [TaskBoardCard.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/TaskBoardCard.swift#L64-L81) 的正文绑定使用 updateRecord，而 [QuickNoteRecords.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/QuickNoteRecords.swift#L523-L562) 的任务新增、完成及正文编辑走默认同步保存；[SidebarNotebook.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/SidebarNotebook.swift#L205-L267)、[NotebookPersistence.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookPersistence.swift#L96-L126) 证实调用队列 sync，新增与完成还走整份快照。增量日志写入调用 synchronize。记事本已采用异步输入，待办却未统一。[ModuleSwitchCoordinator.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ModuleSwitchCoordinator.swift#L34-L49) 在停用任一写作模块时调用 [EmbeddedModules.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/EmbeddedModules.swift#L220-L230) 的同步共享存储排空；写入缓慢或失败可同时牵连另一模块。
+- **要求：** 以稳定记录身份统一非阻塞输入和持久化机制；单个板的关闭/停用不应因为另一板的写入异常而失去可用性。保存失败时保留未保存内容和可恢复路径，不得用丢写换性能。
+- **验收：** 大记事本下连续修改待办、添加、完成、撤销/恢复、慢磁盘、模拟写失败、停用/重新启用及正常退出的真实响应和持久化结果。
+
+### NP-TRAY-REFRESH-001 — 临时截图列表读取失败清空可见历史
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认：** [TrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayModule.swift#L1459-L1521) 在刷新读取/处理异常时清空 acceptedRows、warehouseRows 和 rows；[TrayWarehouseScroll.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayWarehouseScroll.swift#L235-L265) 在列表为空或只剩相机时重置历史锚点和展开状态。因此短暂读取失败会被呈现成整个仓库消失并可能丢失浏览位置，而非保留原列表等待恢复。此结论不等于底层媒体被删除。
+- **要求：** 区分真实空列表与读取失败；保留最后有效呈现、浏览锚点及独立相机可达性，必要时显示可重试反馈。缓存状态不应被误当作新鲜的附加授权或删除依据；操作时核对实际记录。
+- **验收：** 注入一次可恢复的读取失败、连续刷新、历史浏览中读取失败及恢复后新增/删除/附加。
+
+### NP-TRAY-ATTACH-CRITICAL-001 — 附加关键路径依赖全量刷新和反馈持久化
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认：** [TrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayModule.swift#L1340-L1384) 在 beginTraySelection 后 await refresh，实际 transfer.select/reattach 前还必须写入用于反馈的 checkpoint；该 checkpoint 写失败会取消点击并抛出错误。[TrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayModule.swift#L1459-L1519) 的刷新读取完整截图资产列表、计算展示及反馈并准备后续附加；记录数增长时扩大关键路径工作量。
+- **要求：** 保留必要的图片身份、真实目标、用户主动操作与提交状态保障；将展示更新和非必要反馈检查点从关键路径中解耦，不因辅助反馈存储故障拒绝可安全完成的发送，不伪报成功。
+- **验收：** 大历史、缓慢刷新、反馈检查点故障、浏览器草稿变化和连续点击；核对实际目标、文件完整性、避免重复提交以及端到端耗时。
+
+### NP-TRAY-DRAG-READINESS-001 — 原图尚未准备完成时拖动无结果
+
+- **优先级：** P1；**状态：** 待开发。
+- **确认：** [TraySurface.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TraySurface.swift#L435-L449) 异步读取/验证拖拽原图；[TraySurface.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TraySurface.swift#L508-L528) 超过拖动阈值后取消附加点击，但 dragURL 未就绪便直接返回，只有继续移动等到读完才可能开始系统拖拽；用户立即释放时没有明确反馈。该问题的触发时序由源码确认，尚未做真实指针复测。
+- **要求：** 拖动意图优先、准备状态可感知；采用可靠的原图拖出机制，保持完整性校验，避免要求反复尝试或把拖动解释成附加点击。
+- **验收：** 冷缓存大截图、刚滚入的历史图、快速拖动、取消拖动、拖放接受/拒绝以及截图并发到达。
+
+### NP-AVOIDANCE-CROSS-DISPLAY-001 — 不遮挡预留边缘的跨屏窗口仍被移回单屏
+
+- **优先级：** P1；**状态：** 待开发（原始几何函数已实机合成复现，真实双屏 AX 验证待做）。
+- **根因：** [PublicBoundaryPolicy.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneCore/PublicBoundaryPolicy.swift#L96-L160) 对中心位于有预留屏幕内的窗口直接调用 [ManagedWindowBoundary.swift](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneCore/ManagedWindowBoundary.swift#L13-L40) 的完整工作区包含约束，而不是先判断是否实际遮挡预留条带。这把普通避让变成单屏窗口强制归位。
+- **复现：** Mac 上从 127 固定源码提取原始 SurfaceRect、Rect、PublicBoundaryReservation、correction 和 ManagedWindowBoundary 类型及函数编译执行。A 屏 1000×800，左侧预留 200 点，右侧为未预留的第二屏；窗口 x=600、y=100、宽600、高500，完全未碰左侧预留条带，但 correction 返回 x=400、宽600，强制移回 A 屏。对正常工作区内窗口的对照测试返回 nil。该复现不是实际双屏窗口被移动的证据。
+- **要求：** 普通避让只修正真实冲突，不因合法跨屏或不相关的屏幕边缘而强制移动窗口。保留默认整条边缘预留策略、用户调整保护、必要可访问性身份检查及恢复记录。
+- **验收：** 跨屏不遮挡、跨屏确实遮挡、四边/浮动副屏、显示器不等高与负坐标、真实窗口拖动和退出恢复；不强迫用户的合法布局归入单屏。
+
 ## 5. 关闭与继承规则
 
 问题完成代码修改后先进入「待验证」；只有与问题范围相称的实际验证通过后才进入「已验证」。未验证、仅文档更新或仅有单元测试结果的项目不得标记为已解决。所有未完成项目在后续版本和开发分支中持续继承，除非产品所有者明确取消或改变目标。
