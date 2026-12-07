@@ -1,0 +1,156 @@
+name: Publish Stable 127 website and signed update feed
+on:
+  push:
+    branches: [release/stable-007-distribution]
+    paths: ['.github/workflows/publish-stable-127-website.yml']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Publish matching website metadata and the original signed feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,pathlib,re,subprocess,time,xml.etree.ElementTree as ET
+          R='haohongfei2001-png/nearpane'
+          S='454d67e0e26c2c8efcc51f3129ac598c5c95177f'
+          T='nearpane-v0.0.7'
+          H=472484534
+          def api(path,*args,payload=None,empty=False):
+              cmd=['gh','api','repos/'+R+'/'+path,*args]
+              data=subprocess.check_output(cmd+(['--input','-'] if payload is not None else []),input=json.dumps(payload,ensure_ascii=False).encode() if payload is not None else None)
+              return None if empty else json.loads(data)
+          def digest(data): return hashlib.sha256(data).hexdigest()
+          def asset(aid,sha,size):
+              b=subprocess.check_output(['gh','api',f'repos/{R}/releases/assets/{aid}','-H','Accept: application/octet-stream'])
+              assert len(b)==size and digest(b)==sha
+              return b
+          h=api('releases/'+str(H)); m=api('releases/472434473')
+          assert not h['draft'] and not h['prerelease'] and h['tag_name']==T and h['target_commitish']==S
+          assert api('releases/latest')['id']==H
+          assert not m['draft'] and m['tag_name']=='nearpane-modules-0.0.7-127' and m['target_commitish']==S
+          assert api('actions/runs/47852496653')['conclusion']=='success'
+          receipt=json.loads(asset(846122524,'2ba9e3652025a7f9ed8f709b7338868139065ee391a30d194ea18022753a0867',3692))
+          assert receipt['anonymousReadback']=='PASS' and receipt['sourceRevision']==S and receipt['hostReleaseID']==H and receipt['moduleReleaseID']==m['id']
+          assert all(x['anonymousReadback']=='PASS' for x in receipt['hostAssets']+receipt['moduleAssets'])
+          qualification=json.loads(asset(846114971,'c336c1d22cd5f4b3b3b26bd6377c6949f34db16111dddfb807412a3af454c0c8',6280))
+          assert qualification['decision']=='READY_FOR_PUBLIC_READBACK' and qualification['realProductAcceptance']=='ACCEPTED_WITH_LIMITATION'
+          feed=asset(845979601,'0895da34d5b23cc5a370e5c4da12fe15627f9d772d8a3322c67e841f695a7efa',1342)
+          fv=json.loads(asset(845979604,'d5ddafb3d985542df47d693aaf8dad38be7c015021d02f5524cadc86627bb875',771))
+          assert fv['feedSignatureVerification']=='PASS' and fv['archiveSignatureVerification']=='PASS' and fv['publicKeyMatchesProduction']=='PASS' and fv['feedSHA256']==digest(feed)
+          ns='{http://www.andymatuschak.org/xml-namespaces/sparkle}'
+          items=ET.fromstring(feed).findall('./channel/item')
+          assert len(items)==1 and items[0].findtext(ns+'version')=='127' and items[0].findtext(ns+'shortVersionString')=='0.0.7'
+          enclosure=items[0].find('enclosure')
+          assert enclosure.get('url')==f'https://github.com/{R}/releases/download/{T}/Nearpane-0.0.7-127-arm64.zip' and enclosure.get('length')=='25190009' and enclosure.get(ns+'edSignature')
+          base=api('git/ref/heads/main')['object']['sha']
+          def fetch(path,ref=base):
+              x=api('contents/'+path+'?ref='+ref)
+              assert x['encoding']=='base64'
+              return base64.b64decode(x['content']).decode('utf-8')
+          def once(s,a,b):
+              assert s.count(a)==1, a[:120]
+              return s.replace(a,b,1)
+          def line(s,pattern,replacement):
+              s,n=re.subn(pattern,lambda _:replacement,s,flags=re.M)
+              assert n==1,pattern
+              return s
+          manifest=json.loads(fetch('website/release.json'))
+          assert manifest['version']=='0.0.5' and manifest['build']==123 and manifest['status']=='GO'
+          manifest.update(version='0.0.7',build=127,status='GO',publishedAt=h['published_at'],sourceCommit=S,
+              releaseURL=f'https://github.com/{R}/releases/tag/{T}',
+              download={'url':f'https://github.com/{R}/releases/download/{T}/Nearpane-0.0.7-127-arm64.dmg','bytes':29117488,'sha256':'3d00681b10c39422e1cd03f4ea9a95379cd041b231312e2ce297c8b363736d1e'})
+          assert all(manifest['verification'][k] for k in ('signed','notarized','gatekeeper','cleanInstall','realMusicPlayback','realScreenshotAttachment'))
+          manifest['acceptanceScope']={'result':'ACCEPTED_WITH_LIMITATION','limitation':'127 exact signed and notarized DMG passed fresh macOS 26.7.2 install, first launch, normal exit and restart. Signed 124-to-127 data migration 18/18 and Stage Manager geometry passed. Scoped Stable native regression and 1408 source tests passed; existing real music and browser attachment success paths retain prior validated compatibility evidence. Changed layout, permission guidance and settings have scoped native verification. Original production-key archive and feed signatures and anonymous public Host/module bytes are verified. Physical trackpad feel, real multi-display scenarios and a new complete older-version Sparkle automatic installation cycle are not asserted. R4 mixed eight-group failure is outside Stable.'}
+          changes={'website/release.json':json.dumps(manifest,ensure_ascii=False,indent=2)+'\n','website/updates/nearpane/appcast.xml':feed.decode('utf-8')}
+          for path in ('website/README.md','website/help.html','website/index.html','website/privacy.html'):
+              s=fetch(path); assert '0.0.5' in s
+              s=s.replace('0.0.5','0.0.7')
+              if path=='website/README.md': s=s.replace('build 123','build 127')
+              if path=='website/help.html':
+                  s=once(s,'普通桌面继续使用完整侧栏，可停靠在屏幕四边。窗口避让默认开启，会为侧栏腾出位置；可以在主窗口设置中关闭。','普通桌面可使用完整侧栏，也可从状态栏将它最小化为贴边的精简入口，点击展开同一侧板。侧栏可停靠屏幕四边。窗口避让默认开启，可在主窗口设置中关闭；使用 Apple 原生台前调度时，Nearpane 调整自身位置以尽量避开系统缩略栏。')
+              changes[path]=s
+          p='website/release-notes.html'
+          s=fetch(p).replace('0.0.5','0.0.7')
+          s=s.replace('查看 Nearpane 0.0.7 的连续截图、独立模块、纯书写记事本，以及下载与实测兼容范围。','查看 Nearpane 0.0.7 的侧栏最小化、窗口避让、连续截图、设置与记事本改进，以及下载和实测兼容范围。')
+          s=once(s,'0.0.7 完善连续截图和点击附加，让截图板、文件板、记事本与待办板各自独立。侧栏直接使用，仓库管理资料。','0.0.7 完善桌面与全屏侧栏、普通窗口避让、截图滚动、连续记事本和设置响应。侧栏直接使用，仓库管理资料。')
+          s,n=re.subn(r'(<h2 id="changes">0\.0\.7 更新</h2>).*?(</section>)',lambda m:m[1]+'\n<p>侧栏最小化与原生全屏使用统一的贴边精简入口，点击展开同一侧板，保留模块状态。</p>\n<p>改善普通窗口四边避让及退出恢复，与 Apple 原生台前调度共存时通过调整 Nearpane 自身位置减少缩略栏遮挡。</p>\n<p>截图保持连续历史和末位相机，上下边缘改用纵向单列，修复惯性滚动过程中的提前收起。截图与文件各自独立。</p>\n<p>连续记事本的日期仅在仓库排版，按连续编辑会话归属；改善自动保存、撤销重做与异常恢复。设置操作和权限引导更直接，停用模块与仓库入口联动，卸载保留资料。</p>\n'+m[2],s,flags=re.S)
+          assert n==1
+          s=once(s,'<h2>全屏工具沿用熟悉的操作</h2>\n<p>全屏工具沿用原有的布局、展开与收起方式。</p>','<h2>统一最小化与全屏工具</h2>\n<p>普通桌面也可将侧栏收成可见的贴边精简入口，点击展开同一侧栏。切换不会停止模块或清除资料。</p>')
+          s=once(s,'本版已验证 Google Chrome 与 Microsoft Edge 中 ChatGPT 的首页、普通对话和项目页面，包括已有文字与附件的草稿、历史原图、同一张图片的重复附加和多张图片连续附加。Chrome 也已在 110% 页面缩放下验证。具体浏览器版本见上表；音乐板未变化的能力沿用此前有效的实测范围。','上述播放器及浏览器兼容范围继承已发布版本的真实成功路径验证；0.0.7 新增布局、权限引导与设置改进已按变化范围进行原生验收。截图附加支持此前验证的 ChatGPT 首页、普通对话和项目页面、已有草稿与重复附加。')
+          s=once(s,'<h2>历史正式版本</h2>','<h2>验收范围</h2>\n<p>127 的 Developer ID 签名、公证、干净安装、正常退出与重启、资料升级及变更范围已验证。物理触控板主观手感、真实多屏场景及全新的旧版自动安装周期未重新完整实测；原生产更新密钥的归档与清单签名已验证。Beta R4 不包含在本版。</p>\n<h2>历史正式版本</h2>\n<p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.5/Nearpane-0.0.5-123-arm64.dmg">下载 Nearpane 0.0.5（123）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.5">查看原始发行记录与校验信息</a>。</p>')
+          changes[p]=s
+          p='README.md'; s=fetch(p)
+          s=once(s,'当前正式版 **0.0.5（123）** 完善连续截图与直接附加，并将截图板、文件板、记事本和待办板分别独立。','当前正式版 **0.0.7（127）** 完善侧栏最小化、全屏与普通窗口避让，优化截图滚动、连续记事本、设置与权限。')
+          s=s.replace('0.0.5（123）','0.0.7（127）').replace('nearpane-v0.0.5','nearpane-v0.0.7').replace('Nearpane-0.0.5-123-arm64.dmg','Nearpane-0.0.7-127-arm64.dmg').replace('0.0.5 安装与使用','0.0.7 安装与使用').replace('docs/release/0.0.5/INSTALL.md','docs/release/0.0.7/INSTALL.md')
+          s=line(s,r'^正式包冻结于 .*$',f'正式包冻结于 [{S[:8]}](https://github.com/{R}/commit/{S})。签名、公证、干净安装、资料升级及 Stable 变更范围已验证；未变化的真实音乐与浏览器附加成功路径继承已有实测证据。具体范围、成品校验和未覆盖事项见[发行说明](https://nearpane.com/release-notes.html)及 [ISSUE_CENTER.md](ISSUE_CENTER.md)。')
+          s=line(s,r'^\*\*0\.0\.7 开发状态：\*\*.*$','**0.0.7 发行状态：** [PR #59](https://github.com/haohongfei2001-png/nearpane/pull/59) 和 [PR #61](https://github.com/haohongfei2001-png/nearpane/pull/61) 已合入；127 的正式宿主和模块资源已发布并通过匿名下载校验。官网及更新通道沿用原有生产签名密钥。')
+          changes[p]=s
+          p='docs/release/0.0.7/RELEASE-NOTES.md'
+          changes[p]=once(fetch(p),'此文件为候选发行说明。构建、签名、公证和正式发行须以实际成品的资格记录为准。',f'正式成品冻结源码：\`{S}\`。下载、校验及增量验收范围见[正式 GitHub Release](https://github.com/{R}/releases/tag/{T})。')
+          p='ISSUE_CENTER.md'; s=fetch(p)
+          s=once(s,'第 3 次已请求重跑同一 job，已读回 attempt=3 / QUEUED；以实际收据为准，不提前标记安装通过。','第 3 次在未分配 runner、未执行步骤时被取消。第 4 次 SUCCESS，实际干净 macOS 26.7.2 首次启动、正常退出、重启、模块持久化及真实运行成品身份通过；artifact 16073347511，正式收据 asset 846114969 / SHA-256 \`376fcb0309c9fdb7a99d1a39e90eff381772d7c155f0c2c4aeaa60a4d5bead4f\`。没有修改 TCC、移除隔离属性或强制退出。')
+          status='- **Stable 0.0.7（127）正式发行（2026-12-07）：** 宿主 Release 472484534（nearpane-v0.0.7）与配套模块 Release 472434473（nearpane-modules-0.0.7-127）已公开，冻结源 \`454d67e0e26c2c8efcc51f3129ac598c5c95177f\`；两份正式 Host 包和模块资源匿名字节读回通过（run 47852496653，receipt 846122524），原工程草稿 472316224 保留。按变化范围做增量资格判定，不冒称重跑全部历史门禁；物理触控板、真实多屏、全新实际自动安装周期仍未完整覆盖，Beta 混合压力失败保留。官网及签名更新源：已提交同步，线上读回待完成。'
+          marker='### Stable 0.0.7 当前源码与验证（2026-12-07）'
+          s=once(s,marker,marker+'\n\n'+status)
+          changes[p]=s
+          for p,v in changes.items():
+              f=pathlib.Path(p); f.parent.mkdir(parents=True,exist_ok=True); f.write_bytes(v.encode())
+          for p in ('website/assets/release.js','website/tests/release.test.mjs'):
+              f=pathlib.Path(p); f.parent.mkdir(parents=True,exist_ok=True); f.write_bytes(fetch(p).encode())
+          assert digest(pathlib.Path('website/updates/nearpane/appcast.xml').read_bytes())==digest(feed)
+          subprocess.run(['node','--test','website/tests/release.test.mjs'],check=True)
+          def commit(parent,files,message):
+              assert api('git/ref/heads/main')['object']['sha']==parent,'Main advanced: stop rather than overwrite'
+              tree=api('git/commits/'+parent)['tree']['sha']
+              newtree=api('git/trees','-X','POST',payload={'base_tree':tree,'tree':[{'path':p,'mode':'100644','type':'blob','content':v} for p,v in files.items()]})['sha']
+              new=api('git/commits','-X','POST',payload={'message':message,'tree':newtree,'parents':[parent]})['sha']
+              assert api('git/ref/heads/main')['object']['sha']==parent
+              assert api('git/refs/heads/main','-X','PATCH',payload={'sha':new,'force':False})['object']['sha']==new
+              return new
+          new=commit(base,changes,'Publish Nearpane 0.0.7 build 127 website and exact signed update feed')
+          assert fetch('website/updates/nearpane/appcast.xml',new).encode()==feed
+          print('Website source commit',new,flush=True)
+          api('actions/workflows/publish-nearpane-website.yml/dispatches','-X','POST',payload={'ref':'main'},empty=True)
+          print('Pages workflow dispatched',flush=True)
+          expected_json=changes['website/release.json'].encode()
+          def online(path):
+              target='https://nearpane.com/'+path+'?release=127-'+new[:12]
+              return subprocess.check_output(['curl','--fail','--silent','--show-error','--location','--max-time','15','-H','Cache-Control: no-cache',target])
+          ok=False
+          for attempt in range(50):
+              try:
+                  live=online('release.json'); livefeed=online('updates/nearpane/appcast.xml')
+                  if live==expected_json and livefeed==feed:
+                      pages=api('actions/workflows/publish-nearpane-website.yml/runs?head_sha='+new+'&per_page=10')['workflow_runs']
+                      completed=[w for w in pages if w['conclusion']=='success']
+                      if completed:
+                          livepage=online('release-notes.html')
+                          assert b'Nearpane 0.0.7' in livepage and livepage==changes['website/release-notes.html'].encode()
+                          assert online('assets/release.js')==pathlib.Path('website/assets/release.js').read_bytes()
+                          ok=True; break
+              except (subprocess.SubprocessError,ValueError,AssertionError) as err:
+                  print('Awaiting exact website readback',type(err).__name__,flush=True)
+              time.sleep(6)
+          assert ok,'Website readback not yet complete; preserve actual source and do not claim full release GO'
+          final=dict(qualification)
+          final['decision']='GO'
+          final['qualificationScope'].update(publicReadback='PASS',websiteReadback='PASS')
+          final.update(publicDistributionReceipt={'assetID':846122524,'sha256':'2ba9e3652025a7f9ed8f709b7338868139065ee391a30d194ea18022753a0867'},website={'sourceCommit':new,'pagesRun':completed[0]['id'],'manifestSHA256':digest(expected_json),'signedFeedSHA256':digest(feed),'releaseNotesSHA256':digest(livepage),'originalProductionKeyVerification':'PASS','actualAutomaticUpgrade':'NOT_RUN','onlineReadback':'PASS'})
+          pathlib.Path('release-verification.json').write_text(json.dumps(final,ensure_ascii=False,indent=2)+'\n')
+          subprocess.run(['gh','release','upload',T,'release-verification.json','-R',R],check=True)
+          f=next(x for x in api('releases/'+str(H))['assets'] if x['name']=='release-verification.json')
+          assert f['digest']=='sha256:'+digest(pathlib.Path('release-verification.json').read_bytes())
+          tip=api('git/ref/heads/main')['object']['sha']
+          p='ISSUE_CENTER.md'
+          update=fetch(p,tip)
+          update=once(update,'官网及签名更新源：已提交同步，线上读回待完成。',f'官网及原生产签名更新源已上线，精确字节读回 PASS（website commit {new[:8]}，Pages run {completed[0]["id"]}，最终发行验证 asset {f["id"]} / {f["digest"]}）。实际旧版自动安装周期未声称重新完成。')
+          final_commit=commit(tip,{p:update},'Record Stable 127 public website and signed feed readback')
+          print(json.dumps({'decision':'GO','releaseID':H,'websiteCommit':new,'pagesRun':completed[0]['id'],'verificationAsset':f['id'],'finalRecordCommit':final_commit,'signedFeedSHA256':digest(feed),'actualAutomaticUpgrade':'NOT_RUN'},ensure_ascii=False),flush=True)
+          PY
