@@ -1,0 +1,167 @@
+{
+  "version": "0.0.8",
+  "build": 128,
+  "sourceCommit": "53c08df962419ee19cd5ebb6c44b0817270d1866",
+  "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760",
+  "job": "https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/job/146977851895",
+  "artifact": "https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791",
+  "artifact_zip_sha256": "7c56d9b44eb0822ad098e28800f897bb565c36bbdb0b68c46e423c2aa60e3740",
+  "toolchain": {
+    "source_revision": "53c08df962419ee19cd5ebb6c44b0817270d1866",
+    "runner_label": "xcode-27",
+    "runner_arch": "ARM64",
+    "machine_arch": "arm64",
+    "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+    "developer_directory": "/Applications/Xcode_27.1.app/Contents/Developer",
+    "xcode": "Xcode 27.1\nBuild version 27A9275",
+    "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+    "macos_sdk": "27.0"
+  },
+  "scope": "此前运行的 Apple 芯片云端 0.0.8 工程候选。视图为实际 Nearpane 窗口，截图和歌词使用隔离的合成资料。本次独立检查只重读原图与原生回执。",
+  "screenshots": [
+    {
+      "file": "13-sidebar-screenshots.png",
+      "original_path": "unified-workbench-evidence/native/13-sidebar-screenshots.png",
+      "receipt": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "receipt_sha256": "5e2e9eae4328772a7082cc3c3db57740c75dd1c1df67a6a7ba55761c7ab5bf90",
+      "sha256": "45a5cd3be19cd77dafbf653d9fa1bab9de3685570f0cc98c60239e132eb65c48",
+      "bytes": 29356,
+      "method": "WindowServer screencapture",
+      "windowServerVisible": true,
+      "windowNumber": 119,
+      "appearance": "NSAppearanceNameAqua",
+      "pixels": [
+        240,
+        264
+      ]
+    },
+    {
+      "file": "13-sidebar-screenshots-dark.png",
+      "original_path": "unified-workbench-evidence/native/13-sidebar-screenshots-dark.png",
+      "receipt": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "receipt_sha256": "5e2e9eae4328772a7082cc3c3db57740c75dd1c1df67a6a7ba55761c7ab5bf90",
+      "sha256": "ff90cb19bdf0f09bdf55bf44c29497bbfed02ca571b3afe930897282b726ab93",
+      "bytes": 27094,
+      "method": "WindowServer screencapture",
+      "windowServerVisible": true,
+      "windowNumber": 119,
+      "appearance": "NSAppearanceNameDarkAqua",
+      "pixels": [
+        240,
+        264
+      ]
+    },
+    {
+      "file": "12b-sidebar-switched-to-screenshots.png",
+      "original_path": "unified-workbench-evidence/native/12b-sidebar-switched-to-screenshots.png",
+      "receipt": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "receipt_sha256": "5e2e9eae4328772a7082cc3c3db57740c75dd1c1df67a6a7ba55761c7ab5bf90",
+      "sha256": "e3f4035324d68b6375f7476f1e526b5892a7638b5877b0e21bfbdbac099f0981",
+      "bytes": 30273,
+      "method": "WindowServer screencapture",
+      "windowServerVisible": true,
+      "windowNumber": 119,
+      "appearance": "NSAppearanceNameAqua",
+      "pixels": [
+        240,
+        264
+      ]
+    },
+    {
+      "file": "lyrics-settings.png",
+      "original_path": "unified-workbench-evidence/native/lyrics-settings.png",
+      "receipt": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "receipt_sha256": "5e2e9eae4328772a7082cc3c3db57740c75dd1c1df67a6a7ba55761c7ab5bf90",
+      "sha256": "12776db0fd8cc0da534b6a56c018277abbe645ed107382a45b6368e6d0576db8",
+      "bytes": 71792,
+      "method": "WindowServer screencapture",
+      "windowServerVisible": true,
+      "windowNumber": 115,
+      "appearance": "NSAppearanceNameAqua",
+      "pixels": [
+        920,
+        677
+      ]
+    },
+    {
+      "file": "lyrics-source.png",
+      "original_path": "unified-workbench-evidence/native/lyrics-source.png",
+      "receipt": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "receipt_sha256": "5e2e9eae4328772a7082cc3c3db57740c75dd1c1df67a6a7ba55761c7ab5bf90",
+      "sha256": "a3f44acc7112ffab4b47f91a37b3dd4ffa907cd7ef9834fddf87e9356ddfad3b",
+      "bytes": 61024,
+      "method": "WindowServer screencapture",
+      "windowServerVisible": true,
+      "windowNumber": 115,
+      "appearance": "NSAppearanceNameAqua",
+      "pixels": [
+        920,
+        677
+      ]
+    },
+    {
+      "file": "lyrics-adjustment.png",
+      "original_path": "unified-workbench-evidence/native/lyrics-adjustment.png",
+      "receipt": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "receipt_sha256": "5e2e9eae4328772a7082cc3c3db57740c75dd1c1df67a6a7ba55761c7ab5bf90",
+      "sha256": "3a59862564753d1a382adece33ebd6c67a96c91bf0073adb44823ca9f2111264",
+      "bytes": 63525,
+      "method": "WindowServer screencapture",
+      "windowServerVisible": true,
+      "windowNumber": 115,
+      "appearance": "NSAppearanceNameAqua",
+      "pixels": [
+        920,
+        677
+      ]
+    },
+    {
+      "file": "lyrics-fullLyrics.png",
+      "original_path": "unified-workbench-evidence/native/lyrics-fullLyrics.png",
+      "receipt": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "receipt_sha256": "5e2e9eae4328772a7082cc3c3db57740c75dd1c1df67a6a7ba55761c7ab5bf90",
+      "sha256": "342f4a53601ff093cf8c2ee89b97d2868afaf199c59a2d0e758b73d9bbb28bd4",
+      "bytes": 65036,
+      "method": "WindowServer screencapture",
+      "windowServerVisible": true,
+      "windowNumber": 115,
+      "appearance": "NSAppearanceNameAqua",
+      "pixels": [
+        920,
+        677
+      ]
+    },
+    {
+      "file": "10-screenshot-library.png",
+      "original_path": "stable-settings-evidence/native/10-screenshot-library.png",
+      "receipt": "stable-settings-evidence/native/native-settings-receipt.json",
+      "receipt_sha256": "3ce38ce9efcb3cf37c59f522f49e8e291b4b3395564a2016890c3273e9189699",
+      "sha256": "bc0132699b00b1119be68f6ff1cb954bab86ba88a8f4870d224bb98fdd514fff",
+      "bytes": 56595,
+      "method": "WindowServer screencapture",
+      "windowServerVisible": true,
+      "windowNumber": 277,
+      "appearance": "NSAppearanceNameAqua",
+      "pixels": [
+        920,
+        679
+      ]
+    },
+    {
+      "file": "10-selected-screenshot.png",
+      "original_path": "stable-settings-evidence/native/10-selected-screenshot.png",
+      "receipt": "stable-settings-evidence/native/native-settings-receipt.json",
+      "receipt_sha256": "3ce38ce9efcb3cf37c59f522f49e8e291b4b3395564a2016890c3273e9189699",
+      "sha256": "72308b9943b873fd309f50bfc3d5a6bce9b1c04040909382520edabb229a075c",
+      "bytes": 81732,
+      "method": "WindowServer screencapture",
+      "windowServerVisible": true,
+      "windowNumber": 277,
+      "appearance": "NSAppearanceNameAqua",
+      "pixels": [
+        920,
+        679
+      ]
+    }
+  ]
+}

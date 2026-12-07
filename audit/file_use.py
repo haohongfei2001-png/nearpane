@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Disposable macOS runner only. Exercise the 0.0.8 production file board against a local browser draft."""
+import argparse
+import hashlib
+import http.server
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+
+SOURCE = "a1b712f2e72da91b042ff990adf2519bc446fd4c"
+FILE_ID = "com.holdsnow.nearpane.files"
+PAGE = b'''<!doctype html><html lang="en"><meta charset="utf-8"><title>Nearpane audit receiver</title>
+<style>body{margin:0;font:16px sans-serif}textarea{width:90%;height:75px}input{display:block;width:94%;height:200px;background:#dfefe7}</style>
+<textarea aria-label="Nearpane audit draft">Existing synthetic draft, preserved.</textarea>
+<input type="file" multiple aria-label="Nearpane audit attachments"><p id="status">No attachments received</p>
+<script>const draft=document.querySelector('textarea'), field=document.querySelector('input');
+const emit=x=>fetch('/receipt',{method:'POST',body:JSON.stringify(x)});
+async function publish(files,method,event){for(const f of files){
+ const b=await f.arrayBuffer(),h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).map(x=>x.toString(16).padStart(2,'0')).join('');
+ await emit({name:f.name,size:f.size,sha256:h,draft:draft.value,method,trusted:event.isTrusted});
+ document.querySelector('#status').textContent='Received '+f.name;}}
+field.addEventListener('change',e=>publish(field.files,'input-change',e));
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();publish(e.dataTransfer.files,'drop',e)});
+emit({ready:true,draft:draft.value});</script></html>'''
+
+
+class Blocked(Exception):
+    pass
+
+
+def run(args, timeout=12, **kwargs):
+    return subprocess.run([str(x) for x in args], timeout=timeout, check=True, capture_output=True, **kwargs)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("app", type=Path)
+    parser.add_argument("out", type=Path)
+    args = parser.parse_args()
+    app, out = args.app.resolve(), args.out.resolve()
+    if sys.platform != "darwin" or os.environ.get("GITHUB_ACTIONS") != "true":
+        parser.error("Run on an ephemeral macOS Actions runner.")
+    out.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if (out / "receipt.json").exists():
+        parser.error("Choose a fresh evidence directory.")
+    entries, receiver, children = [], [], []
+    report = {"source": SOURCE, "status": "IN_PROGRESS", "actions": entries, "receiver": receiver,
+              "scope": "Stable preset, real Finder-to-board and board-to-local-Chrome GUI interactions. A local HTML file control is a byte-verified drag receiver, not a production chat-service integration."}
+    def save():
+        p = out / "receipt.tmp"
+        p.write_text(json.dumps(report, ensure_ascii=False, indent=2))
+        p.replace(out / "receipt.json")
+    def log(kind, **data):
+        entries.append({"action": kind, "monotonic": round(time.monotonic(), 3), **data})
+        save()
+    scratch = Path(tempfile.mkdtemp(prefix="nearpane-file-patrol-"))
+    server = None
+    try:
+        info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+        pidname, bundle = info["CFBundleExecutable"], info["CFBundleIdentifier"]
+        report["host"] = {k: info.get(k) for k in ("CFBundleIdentifier", "CFBundleVersion", "CFBundleShortVersionString", "NearpaneReleasePreset", "NearpaneStageEngineSourceRevision")}
+        report["host"]["executableSHA256"] = hashlib.sha256((app / "Contents/MacOS" / pidname).read_bytes()).hexdigest()
+        if (str(info.get("CFBundleVersion")), info.get("NearpaneReleasePreset"), info.get("NearpaneStageEngineSourceRevision")) != ("128", "0.0.8", SOURCE):
+            raise Blocked("Bundle identity or embedded source stamp does not match the frozen Stable candidate.")
+        ctl = scratch / "input"
+        run(["xcrun", "clang", "-O1", "-fobjc-arc", "-framework", "AppKit", "-framework", "ApplicationServices", Path(__file__).with_name("file_ax.m"), "-o", ctl], timeout=80)
+        def native(*args, timeout=12):
+            return json.loads(run([ctl, *args], timeout=timeout).stdout)
+        access = native("access")
+        log("permissions", **access)
+        def snap(name):
+            if access["screen"]:
+                try:
+                    run(["/usr/sbin/screencapture", "-x", out / (name + ".png")], timeout=5)
+                except (subprocess.SubprocessError, OSError):
+                    log("capture-unavailable", stage=name)
+        if not access["ax"] or not access["post"]:
+            snap("permission-boundary")
+            raise Blocked("Test client lacks accessibility or event-posting access; no native click or drag was attempted.")
+        def wait_for(fn, description, seconds=7):
+            deadline=time.monotonic()+seconds
+            while True:
+                v=fn()
+                if v: return v
+                if time.monotonic() >= deadline: raise Blocked(description)
+                time.sleep(.22)
+        def hosts():
+            return [p for p in native("apps", bundle) if Path(p["path"]).resolve() == app]
+        ids=hosts()
+        if not ids:
+            home=scratch/"host-home"; home.mkdir()
+            p=subprocess.Popen([str(app/"Contents/MacOS"/pidname)], env={**os.environ,"CFFIXED_USER_HOME":str(home)}, stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            children.append(p)
+            ids=wait_for(hosts, "The isolated candidate did not register a native application.", 15)
+        if len(ids)!=1: raise Blocked("Cannot establish a unique candidate process.")
+        host=ids[0]["pid"]
+        log("host-running", pid=host, app=str(app))
+        def find(pid, mode, needle):
+            return native("find",pid,mode,needle)
+        def press_if(pid, ident):
+            v=native("press",pid,"id",ident)
+            if v: log("ax-press", identifier=ident, dispatch=v.get("press"))
+            return v
+        run(["open", app]);time.sleep(.7)
+        press_if(host, "main-nav-modules")
+        toggle="module-enabled-"+FILE_ID
+        row=find(host,"id",toggle)
+        if row.get("value") in ("0","false"):
+            press_if(host,toggle)
+            wait_for(lambda:find(host,"id",toggle).get("value") in ("1","true"),"The file board could not be enabled through module management.")
+        elif not row:
+            log("module-toggle-unavailable")
+        domain="nearpane-domain-"+FILE_ID
+        if not find(host,"id","file-board-content"):
+            if not find(host,"id",domain): press_if(host,"nearpane-domain-more")
+            press_if(host,domain)
+        board=wait_for(lambda:find(host,"id","file-board-content"),"No native file-board drop region found.")
+        def center(r):
+            x,y,w,h=r["frame"]; return [round(x+w*.5),round(y+h*.5)]
+        def exposed(point,pid):
+            return native("point",*point).get("pid")==pid
+        key="np008-"+uuid.uuid4().hex[:10]
+        name=key+".txt"
+        folder=scratch/"finder-input";folder.mkdir()
+        file=folder/name
+        payload=("Original synthetic payload "+key+"\n").encode()
+        file.write_bytes(payload)
+        expected=hashlib.sha256(payload).hexdigest()
+        log("fixture", name=name, sha256=expected, size=len(payload))
+        run(["open","-R",file]);time.sleep(.8)
+        finder=wait_for(lambda:native("apps","com.apple.finder"),"Finder did not start.")[0]["pid"]
+        source=wait_for(lambda:find(finder,"text",name),"The revealed Finder item was not exposed as an AX item with its filename.")
+        a,b=center(source),center(board)
+        if not (exposed(a,finder) and exposed(b,host)):
+            snap("finder-board-occlusion")
+            raise Blocked("Finder source and Nearpane board could not be hit independently at their actual coordinates.")
+        native("drag",*a,*b)
+        log("finder-board-drag",start=a,end=b)
+        def imported():
+            # A prior file must never be mistaken for the current probe. Require the unique
+            # name in the host's actual accessibility tree before using any source coordinates.
+            node=find(host,"text",name)
+            if node and "frame" in node: return node
+            tile=find(host,"prefix","file-board-item-")
+            return tile if tile and (name in (tile.get("title"),tile.get("description"),tile.get("value"))) else None
+        tile=wait_for(imported,"The unique imported filename did not appear on the live board.")
+        log("import-visible",node=tile);snap("file-imported")
+        chrome=Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+        if not chrome.exists(): raise Blocked("Chrome binary is not installed on the runner.")
+        class Receiver(http.server.BaseHTTPRequestHandler):
+            def log_message(self,*args): pass
+            def do_GET(self):
+                self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(PAGE)
+            def do_POST(self):
+                try:
+                    n=int(self.headers.get("Content-Length","0"))
+                    if self.path!="/receipt" or not 0<n<=1300: raise ValueError()
+                    row=json.loads(self.rfile.read(n)); receiver.append({**row,"monotonic":round(time.monotonic(),3)})
+                    self.send_response(204)
+                except (ValueError,TypeError): self.send_response(400)
+                self.end_headers()
+        server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Receiver)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        browser=subprocess.Popen([str(chrome),"--user-data-dir="+str(scratch/"chrome"),"--no-first-run","--no-default-browser-check",
+                                  "--disable-background-networking","--force-renderer-accessibility","--window-size=600,480","--window-position=237,85",
+                                  "http://127.0.0.1:"+str(server.server_port)+"/"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        children.append(browser)
+        wait_for(lambda:any(r.get("ready") for r in receiver),"The Chrome receiver did not load.",15)
+        browserpid=browser.pid
+        edit=wait_for(lambda:find(browserpid,"text","Nearpane audit draft"),"Chrome did not expose the named draft.")
+        target=wait_for(lambda:find(browserpid,"text","Nearpane audit attachments"),"Chrome did not expose the named native file input.")
+        source_point=center(tile); draft_point=center(edit); target_point=center(target)
+        for p,owner in [(source_point,host),(draft_point,browserpid),(target_point,browserpid)]:
+            if not exposed(p,owner):
+                snap("browser-board-occlusion")
+                raise Blocked("Browser receiver and current Nearpane file could not both be hit at their measured coordinates.")
+        native("click",*draft_point)
+        native("click",*source_point)
+        log("file-tile-single-click",point=source_point)
+        time.sleep(3.0)
+        def accepted(start):
+            return [v for v in receiver[start:] if v.get("name")==name and v.get("sha256")==expected and v.get("size")==len(payload) and v.get("draft")=="Existing synthetic draft, preserved."]
+        click=accepted(0)
+        report["clickResult"]=click
+        snap("after-single-click")
+        results=[]
+        for i in range(2):
+            tile=imported()
+            if not tile: raise Blocked("The named source is no longer in the live AX tree.")
+            source_point=center(tile)
+            if not exposed(source_point,host) or not exposed(target_point,browserpid):
+                raise Blocked("A source or receiving window lost hit-test ownership before drag.")
+            offset=len(receiver)
+            native("drag",*source_point,*target_point)
+            deadline=time.monotonic()+3
+            while not accepted(offset) and time.monotonic()<deadline:time.sleep(.1)
+            results.append(accepted(offset))
+            log("board-browser-drag",attempt=i+1,start=source_point,end=target_point,received=results[-1])
+        report["dragResults"]=results
+        # A failed drag can reflect the harness/site, so don't promote a negative to a product defect.
+        report["status"]="COMPLETED" if results[0] else "INCONCLUSIVE"
+        snap("after-repeated-drag")
+    except (Blocked,subprocess.SubprocessError, OSError, KeyError, ValueError) as e:
+        report["status"]="BLOCKED";report["reason"]=str(e)[:1000]
+        if isinstance(e,subprocess.CalledProcessError) and e.stderr:
+            report["commandError"]=e.stderr.decode(errors="replace")[-1600:]
+    finally:
+        if server: server.shutdown();server.server_close()
+        for p in reversed(children):
+            if p.poll() is None:
+                p.terminate()
+                try: p.wait(timeout=5)
+                except subprocess.TimeoutExpired: p.kill();p.wait()
+        save()
+        shutil.rmtree(scratch,ignore_errors=True)
+    print(json.dumps({"status":report["status"],"reason":report.get("reason"),"actions":len(entries),"receipt":str(out/"receipt.json")},ensure_ascii=False))
+
+if __name__=="__main__":
+    main()
