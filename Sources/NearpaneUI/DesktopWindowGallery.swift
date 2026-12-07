@@ -1116,7 +1116,9 @@ struct DesktopWindowTarget: Equatable {
                     }
                     guard let pipe = await WindowFrameStream(window: window, target: target, audit: audit,
                         onPreparationFailure: { [weak self] failure in
+                            #if DEBUG
                             self?.desktopVisualStreamFailures[key] = failure
+                            #endif
                         }) else { continue }
                     guard await Self.awaitDispatchTurn(current: currentRun) else { pipe.finishOutput(); return }
                     // Construction may cross a click, hide, close, display change or
