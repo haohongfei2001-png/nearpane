@@ -1,0 +1,151 @@
+{
+  "version": "Stable 0.0.7 (127)",
+  "frozen": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "environment": "macOS 27.0 (26A428), signed app, isolated profile, ordinary source window and opaque synthetic backdrop. No unrelated images included.",
+  "rounds": [
+    {
+      "localTrial": "033231-d74af1c",
+      "epoch": 1796671953.526807,
+      "officialHostPID": 3953,
+      "fixtureAXOwned": true,
+      "backdropSeparate": true,
+      "fixtureGeometryPoints": [
+        850,
+        662,
+        220,
+        167
+      ],
+      "candidateSelectedByFrozenFilter": {
+        "systemOwner": "com.apple.notificationcenterui",
+        "windowLevel": 21,
+        "geometryPoints": [
+          0,
+          0,
+          1920,
+          1080
+        ]
+      },
+      "controlByKnownFixtureWindowID": {
+        "height": 334,
+        "matchesFixture": true,
+        "orangeFraction": 0.0712890625,
+        "orangeRelativeX": 0.22651663405088063,
+        "tealFraction": 0.723388671875,
+        "width": 440
+      },
+      "modeGuard": {
+        "cancelVisible": true,
+        "alternateModeAvailability": [
+          false,
+          true,
+          true
+        ]
+      },
+      "newQueueRows": 1,
+      "signedProductResult": {
+        "height": 260,
+        "matchesFixture": false,
+        "orangeFraction": 0,
+        "orangeRelativeX": -1,
+        "tealFraction": 0,
+        "width": 776
+      }
+    },
+    {
+      "localTrial": "034001-4aafc7f",
+      "epoch": 1796672402.807046,
+      "officialHostPID": 3953,
+      "fixtureAXOwned": true,
+      "backdropSeparate": true,
+      "fixtureGeometryPoints": [
+        850,
+        662,
+        220,
+        167
+      ],
+      "candidateSelectedByFrozenFilter": {
+        "systemOwner": "com.apple.notificationcenterui",
+        "windowLevel": 21,
+        "geometryPoints": [
+          0,
+          0,
+          1920,
+          1080
+        ]
+      },
+      "controlByKnownFixtureWindowID": {
+        "height": 334,
+        "matchesFixture": true,
+        "orangeFraction": 0.0712890625,
+        "orangeRelativeX": 0.22651663405088063,
+        "tealFraction": 0.723388671875,
+        "width": 440
+      },
+      "modeGuard": {
+        "cancelVisible": true,
+        "alternateModeAvailability": [
+          false,
+          true,
+          true
+        ]
+      },
+      "newQueueRows": 1,
+      "signedProductResult": {
+        "height": 260,
+        "matchesFixture": false,
+        "orangeFraction": 0,
+        "orangeRelativeX": -1,
+        "tealFraction": 0,
+        "width": 776
+      }
+    },
+    {
+      "localTrial": "034201-400b65e",
+      "epoch": 1796672523.929632,
+      "officialHostPID": 3953,
+      "fixtureAXOwned": true,
+      "backdropSeparate": true,
+      "fixtureGeometryPoints": [
+        850,
+        662,
+        220,
+        167
+      ],
+      "candidateSelectedByFrozenFilter": {
+        "systemOwner": "com.apple.notificationcenterui",
+        "windowLevel": 21,
+        "geometryPoints": [
+          0,
+          0,
+          1920,
+          1080
+        ]
+      },
+      "controlByKnownFixtureWindowID": {
+        "height": 334,
+        "matchesFixture": true,
+        "orangeFraction": 0.0712890625,
+        "orangeRelativeX": 0.22651663405088063,
+        "tealFraction": 0.723388671875,
+        "width": 440
+      },
+      "modeGuard": {
+        "cancelVisible": true,
+        "alternateModeAvailability": [
+          false,
+          true,
+          true
+        ]
+      },
+      "newQueueRows": 1,
+      "signedProductResult": {
+        "height": 260,
+        "matchesFixture": false,
+        "orangeFraction": 0,
+        "orangeRelativeX": -1,
+        "tealFraction": 0,
+        "width": 776
+      }
+    }
+  ]
+}
