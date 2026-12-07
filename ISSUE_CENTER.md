@@ -635,6 +635,8 @@
 - 主管理窗在 `readable == false` 时直接显示空状态；内层的保存／恢复控件不会挂载。待办也显示「暂时无法打开记事本」。小板在 `recoveryAvailable` 时有「恢复最近保存的副本」。用户从最需要管理资料的窗口看不到现有恢复办法。未观察到原始用户资料丢失。[仓库路由](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/NotebookLibraryView.swift#L37-L49) · [小板恢复操作](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/QuickNotesCard.swift#L83-L98) · [恢复实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/SidebarNotebook.swift#L368-L401)
 - 建议仓库错误态复用现有恢复操作，并标明受影响的资料。分别用有效和无效备份验证入口、操作结果及重启后的内容，核实损坏原件仍可追溯。
 
+**同一损坏资料、四个原生表面的对照。** 将 `a1b712f` 的生产 SwiftUI 视图装入云端 AppKit 原生窗口，用同一损坏主档及有效备份分别打开记事本仓库、待办仓库、记事本小板和待办小板。两个仓库均有「暂时无法打开记事本」，恢复操作 0/2；两个小板均有「恢复最近保存的副本」，2/2。通过记事本小板实际按下恢复按钮后，重开存储读回原中文正文及已完成的待办，损坏原字节另存仍在。该实验证实差异位于界面入口，恢复数据链路可用。范围为候选的原生组件宿主，未改包完整应用结果另列。[四个界面的原图、控件树与恢复回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47941293076/artifacts/16116046409)
+
 ### NP-LYRICS-DETAIL-INSETS-001 — 音乐详情正文贴导航分栏，右侧操作贴窗边
 
 - **P2 · 音乐板／设置 · 历史原生截图确认。** 0.0.8（128），`53c08df`，ARM macOS 27.0.1，920 × 677 像素原生管理窗，合成曲目。由设置→音乐板分别进入完整歌词、歌词来源、时间校准。三页正文都从左侧分界旁约 1–2 px 起笔，「回到当前句」贴到右缘；同窗常规音乐设置正文有约 30 px 内距。视线很难把歌词与左栏区分开。原图为 `unified-workbench-evidence/native/lyrics-{fullLyrics,source,adjustment}.png`。[原生运行与图像](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791)
