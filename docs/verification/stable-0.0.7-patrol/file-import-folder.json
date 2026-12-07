@@ -91,5 +91,126 @@
       "sourceUnchanged": true,
       "issueCleared": true
     }
-  ]
+  ],
+  "additionalIndependentAXRowContrast": {
+    "failedFolderDrops": [
+      {
+        "event": "folder-only-result",
+        "epoch": 1796671979.9333901,
+        "trial": 1,
+        "warehouseRowCheck": "AXStaticText",
+        "noNewEntries": true,
+        "memberAbsent": true,
+        "sourceUnchanged": true,
+        "sidebarMessage": [],
+        "archiveMessage": [
+          "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+        ]
+      },
+      {
+        "event": "folder-only-result",
+        "epoch": 1796671998.599652,
+        "trial": 2,
+        "warehouseRowCheck": "AXStaticText",
+        "noNewEntries": true,
+        "memberAbsent": true,
+        "sourceUnchanged": true,
+        "sidebarMessage": [],
+        "archiveMessage": [
+          "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+        ]
+      },
+      {
+        "event": "folder-only-result",
+        "epoch": 1796672017.3588989,
+        "trial": 3,
+        "warehouseRowCheck": "AXStaticText",
+        "noNewEntries": true,
+        "memberAbsent": true,
+        "sourceUnchanged": true,
+        "sidebarMessage": [],
+        "archiveMessage": [
+          "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+        ]
+      },
+      {
+        "event": "folder-only-result",
+        "epoch": 1796672037.7140741,
+        "trial": 4,
+        "warehouseRowCheck": "AXStaticText",
+        "noNewEntries": true,
+        "memberAbsent": true,
+        "sourceUnchanged": true,
+        "sidebarMessage": [],
+        "archiveMessage": [
+          "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+        ]
+      },
+      {
+        "event": "folder-only-result",
+        "epoch": 1796672060.8633,
+        "trial": 5,
+        "warehouseRowCheck": "AXStaticText",
+        "noNewEntries": true,
+        "memberAbsent": true,
+        "sourceUnchanged": true,
+        "sidebarMessage": [],
+        "archiveMessage": [
+          "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+        ]
+      }
+    ],
+    "successfulMemberDrops": [
+      {
+        "event": "folder-only-recovery",
+        "epoch": 1796671984.467978,
+        "trial": 1,
+        "warehouseRowCheck": "AXStaticText",
+        "exactRegularCopy": true,
+        "visible": true,
+        "issueCleared": true,
+        "sourceUnchanged": true
+      },
+      {
+        "event": "folder-only-recovery",
+        "epoch": 1796672003.129945,
+        "trial": 2,
+        "warehouseRowCheck": "AXStaticText",
+        "exactRegularCopy": true,
+        "visible": true,
+        "issueCleared": true,
+        "sourceUnchanged": true
+      },
+      {
+        "event": "folder-only-recovery",
+        "epoch": 1796672021.867558,
+        "trial": 3,
+        "warehouseRowCheck": "AXStaticText",
+        "exactRegularCopy": true,
+        "visible": true,
+        "issueCleared": true,
+        "sourceUnchanged": true
+      },
+      {
+        "event": "folder-only-recovery",
+        "epoch": 1796672042.1164029,
+        "trial": 4,
+        "warehouseRowCheck": "AXStaticText",
+        "exactRegularCopy": true,
+        "visible": true,
+        "issueCleared": true,
+        "sourceUnchanged": true
+      },
+      {
+        "event": "folder-only-recovery",
+        "epoch": 1796672065.219795,
+        "trial": 5,
+        "warehouseRowCheck": "AXStaticText",
+        "exactRegularCopy": true,
+        "visible": true,
+        "issueCleared": true,
+        "sourceUnchanged": true
+      }
+    ]
+  }
 }
