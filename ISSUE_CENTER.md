@@ -459,6 +459,22 @@
 - **代码与根因**　通用页在 `.notFound` 下无条件禁用开关并显示移动提示，未核对当前应用路径；同页直接读取 `SMAppService.mainApp.status`。已确认错误提示的映射，系统返回该状态的原因未知。[MainWindowGeneralSettings.swift L19–29](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/MainWindowGeneralSettings.swift#L19-L29)、[L68–73](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/MainWindowGeneralSettings.swift#L68-L73)。
 - **临时处理与回归**　手动启动 Nearpane 可以继续使用其余功能。本次未验证可恢复登录启动的替代操作。建议只在确实需要移动时提示移动；已安装时显示服务状态、重试或系统设置入口。对应用程序目录内外、未注册、待批准、已注册和服务不可用逐项验证，覆盖真实启用／停用、重启和重新登录后的结果。
 
+### NP-FILE-DISPLAY-TIME-001 — 外部改名会重置保存时间，已到期文件重新出现在文件板
+
+- **P2，待开发。** 文件板与文件仓库，Stable 0.0.7（127），源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。macOS 27.0（26A428），在独立合成目录编译执行冻结版 FileTrayModule 类、TrayFileStore 和相关偏好方法。宿主协议使用占位类型，未操作安装版窗口。
+- **复现**　1. 设置有限显示期限，保存五个文件，让收录时间超过期限。2. 确认板上条目为 0，仓库仍有 5 条。3. 在保存副本的目录内将其中一个文件改名再改回。4. 刷新仓库；逐项重复。不调整系统时钟，不更改文件字节。
+- **结果与影响**　内容、记录 ID 和最初的导入操作均未改变。预期旧文件留在仓库，显示期限仍以收录时间计算。合成模型日志：`at-import 5 5 → expired 0 5`；五个旧文件各自改名往返后均出现 `visibleAgain=true same=true`。验证配置为有效的 10 秒，实际经过至少 11 秒。用户在 Finder 管理保存副本时旧内容可能挤占近期文件位置，仓库次序也以更新后的时间重排。已确认模型行为，尚未在正式版 UI 复现。
+- **源码**　导入时将收录时刻写入目录修改日期，枚举时把当前目录修改日期当作保存时间并排序。文件板以该值计算可见期限。目录条目正常改名即可改变修改日期。[TrayFiles.swift L42–62](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L42-L62)、[FileTrayModule.swift L85–99](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L85-L99)。
+- **临时处理、修复与回归**　再次经过显示期限后旧文件可自动收起。为保存记录持久化不可变的导入时间，保留已有资料；覆盖改名往返、Finder 元数据变更、重启、同名批量导入、到期和无期限两种设置。
+
+### NP-FILE-WAREHOUSE-003 — 单个保存目录不可读会阻断其他文件，恢复后仍提示读取失败
+
+- **P1，待开发。** 文件板与文件仓库，Stable 0.0.7（127），源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。macOS 27.0（26A428），普通用户，使用与上一条相同的冻结存储与模块类，在五个独立合成仓库重复。模型实际复现；窗口端影响按生产视图的绑定推导。
+- **复现**　1. 每个仓库保存两份普通文件。2. 仅使其中一个合成保存子目录暂时对当前用户不可读。3. 创建新的文件板模型，启动后刷新。4. 恢复原目录权限，刷新同一模型。测试期间没有修改系统权限。
+- **预期**　健康文件保持可访问，可说明哪个条目读取失败。重试恢复后清除对应已恢复的读取错误。**实际**　五轮冷读均为 0 条，提示「暂时无法读取文件，原件已保留。」；恢复权限后五轮均有 2 条，但错误仍在。五条日志相同字段为 `initialCount=0, firstError=暂时无法读取文件，原件已保留。, restoredCount=2, afterError=暂时无法读取文件，原件已保留。`。既有健康文件可能在冷启动不可见，恢复后提示仍令人误判；有热缓存时旧画面可能保留。
+- **根因**　枚举所有目录共用一个抛错边界，一个子目录的读取失败中断整个列表。模块只在异常分支赋读取错误，成功分支更新资料但不清除该错误，仓库在列表下直接显示 issue。这与 NP-FILE-WAREHOUSE-002 中某个条目因额外文件被跳过不同。[TrayFiles.swift L48–62](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L48-L62)、[FileTrayModule.swift L71–83](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L71-L83)、[L205–218](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L205-L218)。
+- **临时处理、修复与回归**　恢复测试目录访问后刷新可取回清单。建议区分仓库整体失败与单记录失败，发布其余健康条目；分别管理导入错误与读取错误，读取恢复后消除过期反馈。验证冷／热启动、单项／整个仓库不可读、恢复后重复刷新以及同批导入部分失败。
+
 ## 5. 关闭与继承规则
 
 问题完成代码修改后先进入「待验证」；只有与问题范围相称的实际验证通过后才进入「已验证」。未验证、仅文档更新或仅有单元测试结果的项目不得标记为已解决。所有未完成项目在后续版本和开发分支中持续继承，除非产品所有者明确取消或改变目标。
