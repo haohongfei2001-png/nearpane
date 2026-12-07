@@ -257,5 +257,101 @@
       "onScreenPanelObservations": 0
     }
   ],
-  "samplingLimits": "Each intervention was observed for roughly two seconds. The intervals between individual reads and long-term recovery are not covered by these trials."
+  "samplingLimits": "Each intervention was observed for roughly two seconds. The intervals between individual reads and long-term recovery are not covered by these trials.",
+  "laterSameWindowObservations": [
+    {
+      "returnRecorded": "2026-12-08T01:48:18+0800",
+      "onScreenPanelsAtReturn": 0,
+      "samples": [
+        {
+          "collectorStartSecondsAfterTestReturn": 41.933,
+          "windowSnapshotSecondsAfterTestReturn": 42.107,
+          "space": 4,
+          "spaceType": 0,
+          "windowID": 4853,
+          "hostPID": 14001,
+          "windowSpaceMembership": [
+            6,
+            5,
+            4
+          ],
+          "alpha": 1,
+          "onScreen": false
+        },
+        {
+          "collectorStartSecondsAfterTestReturn": 87.642,
+          "windowSnapshotSecondsAfterTestReturn": 87.763,
+          "space": 4,
+          "spaceType": 0,
+          "windowID": 4853,
+          "hostPID": 14001,
+          "windowSpaceMembership": [
+            6,
+            5,
+            4
+          ],
+          "alpha": 1,
+          "onScreen": true
+        }
+      ]
+    },
+    {
+      "returnRecorded": "2026-12-08T01:57:31+0800",
+      "onScreenPanelsAtReturn": 0,
+      "samples": [
+        {
+          "collectorStartSecondsAfterTestReturn": 35.624,
+          "windowSnapshotSecondsAfterTestReturn": 35.781,
+          "space": 4,
+          "spaceType": 0,
+          "windowID": 4853,
+          "hostPID": 14001,
+          "windowSpaceMembership": [
+            6,
+            5,
+            4
+          ],
+          "alpha": 1,
+          "onScreen": true
+        }
+      ]
+    },
+    {
+      "returnRecorded": "2026-12-08T02:05:28+0800",
+      "onScreenPanelsAtReturn": 0,
+      "samples": [
+        {
+          "collectorStartSecondsAfterTestReturn": 13.942,
+          "windowSnapshotSecondsAfterTestReturn": 14.096,
+          "space": 4,
+          "spaceType": 0,
+          "windowID": 6880,
+          "hostPID": 39066,
+          "windowSpaceMembership": [
+            6,
+            5,
+            4
+          ],
+          "alpha": 1,
+          "onScreen": false
+        },
+        {
+          "collectorStartSecondsAfterTestReturn": 59.38,
+          "windowSnapshotSecondsAfterTestReturn": 59.583,
+          "space": 4,
+          "spaceType": 0,
+          "windowID": 6880,
+          "hostPID": 39066,
+          "windowSpaceMembership": [
+            6,
+            5,
+            4
+          ],
+          "alpha": 1,
+          "onScreen": true
+        }
+      ]
+    }
+  ],
+  "attribution": "Intervening actions occurred. A separate pair of overlapping full-screen cycles around 01:52/01:53 is excluded from recovery-time comparisons. Sampler time points do not identify which user operation or internal event restored the window."
 }

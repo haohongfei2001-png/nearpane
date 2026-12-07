@@ -247,15 +247,31 @@ struct NearpaneApp {
                     #endif
                     if CandidateProfile.selected, args[1] == "--native-settings-readback" {
                         let session = try NativeAcceptanceSession(id: args[2], prepare: false)
+                        session.traceStartup("arguments-matched")
+                        session.traceStartup("application-create-begin")
                         let application = NSApplication.shared
+                        session.traceStartup("application-create-end")
                         application.setActivationPolicy(.regular)
+                        session.traceStartup("activation-policy-set")
                         Task { @MainActor in
-                            do { try await HostAppDelegate().renderSettingsReadback(session); exit(0) }
-                            catch { FileHandle.standardError.write(Data("Native product window readback failed: \(error)\n".utf8)); exit(3) }
+                            session.traceStartup("task-entered")
+                            do {
+                                session.traceStartup("delegate-create-begin")
+                                let delegate = HostAppDelegate()
+                                session.traceStartup("delegate-create-end")
+                                try await delegate.renderSettingsReadback(session)
+                                session.traceStartup("readback-complete")
+                                exit(0)
+                            } catch {
+                                session.traceStartup("readback-failed")
+                                FileHandle.standardError.write(Data("Native product window readback failed: \(error)\n".utf8)); exit(3)
+                            }
                         }
                         // Real window input needs AppKit's event dispatch, not
                         // only a run loop that services async polling tasks.
+                        session.traceStartup("application-run-begin")
                         application.run()
+                        session.traceStartup("application-run-returned")
                         return
                     }
                     if CandidateProfile.selected, args[1] == "--profile-acceptance-open" {
@@ -1484,8 +1500,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Exercise the packaged product in an executable-bound, disposable cloud profile.
     func renderSettingsReadback(_ session: NativeAcceptanceSession) async throws {
         #if DEBUG
+        session.traceStartup("render-entered")
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
+        session.traceStartup("render-activation-policy-set")
+        session.traceStartup("profile-prepare-begin")
         let desktopVisual = ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent
         if desktopVisual { try await SidebarDesktopAcceptance.prepareAssets(session) }
         let settingsExperience = ProcessInfo.processInfo.environment["NEARPANE_SETTINGS_EXPERIENCE"] == session.directory.lastPathComponent
@@ -1493,8 +1512,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if settingsExperience {
             settingsInstallation = try await SettingsModuleLifecycleAcceptance.prepareInstallation(session)
         } else { settingsInstallation = nil }
+        session.traceStartup("profile-prepare-end")
+        session.traceStartup("embedded-create-begin")
         let embedded = EmbeddedModules(support: session.support.appendingPathComponent("Nearpane"),
                                        testSession: session.directory, candidate: true, installation: settingsInstallation)
+        session.traceStartup("embedded-create-end")
         modules = embedded
         connectManagementNavigation(embedded)
         let store = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
@@ -1503,6 +1525,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Settings uses real installation/lifecycle gates with local ad-hoc fixture
         // ZIPs. Fullscreen fixtures exercise linked Stable tools. Neither qualifies
         // official release signatures; production installation/defaults are unchanged.
+        session.traceStartup("host-create-begin")
         let host: HostSession
         if settingsExperience {
             host = embedded.makeHost(store: store, provider: UnavailableDesktopProvider())
@@ -1515,22 +1538,36 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             host = embedded.makeHost(store: store, provider: UnavailableDesktopProvider())
         }
+        session.traceStartup("host-create-end")
         self.host = host
+        session.traceStartup("host-start-begin")
         await host.start()
+        session.traceStartup("host-start-end")
+        session.traceStartup("voice-wait-begin")
         await embedded.voice.waitForTransition()
+        session.traceStartup("voice-wait-end")
+        session.traceStartup("tray-connect-begin")
         await embedded.tray.connect()
+        session.traceStartup("tray-connect-end")
         if settingsExperience {
+            session.traceStartup("permission-refresh-begin")
             embedded.startPermissionGuidance(host: host, presentAutomaticGuidance: false)
             await embedded.permissions.refresh()
+            session.traceStartup("permission-refresh-end")
         }
+        session.traceStartup("settings-prepare-begin")
         updater = ApplicationUpdater(allowNetwork: false)
         settingsScreens.update(SystemScreens.geometry())
         settingsNavigation.showModules()
+        session.traceStartup("settings-prepare-end")
         // Construct the window through the same path used by the menu and module
         // deep links, including its retained controller and close notifications.
+        session.traceStartup("show-settings-begin")
         showSettings()
+        session.traceStartup("show-settings-end")
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
+        session.traceStartup("acceptance-dispatch-begin")
         do {
             if browserFullscreen {
                 try await BrowserFullscreenAcceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
@@ -1575,6 +1612,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         return settings?.window
                     })
             }
+            session.traceStartup("acceptance-dispatch-end")
             let menu = makeStatusMenu()
             let entries = menu.items.filter { !$0.isSeparatorItem }
             guard entries.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "检查更新", "退出 Nearpane"],
@@ -1583,6 +1621,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             try JSONEncoder().encode(entries.map(\.title)).write(to: session.directory.appendingPathComponent("status-menu.json"), options: .atomic)
         } catch {
+            session.traceStartup("acceptance-failed")
             window.close()
             _ = await embedded.prepareStageWindowShutdown()
             host.stop()

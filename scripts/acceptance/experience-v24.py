@@ -17,6 +17,9 @@ import tempfile
 import time
 import uuid
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from native_process_diagnostics import wait_for_host
+
 ROOT = Path(__file__).resolve().parents[2]
 TARGET_BUNDLE_ID = "com.nearpane.acceptance.fullscreen-target"
 TARGET_EXECUTABLE = "NearpaneFullscreenTarget"
@@ -113,8 +116,11 @@ def main():
     targets = None
     try:
         with (output / "native.log").open("wb") as log:
-            subprocess.run([str(executable), "--verify-bundled-resources", "--native-acceptance-prepare-draft", token],
-                           cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
+            prepare = subprocess.Popen([str(executable), "--verify-bundled-resources", "--native-acceptance-prepare-draft", token],
+                                       cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+            prepare_code = wait_for_host(prepare, timeout=60, output=output, label="native-prepare")
+            if prepare_code:
+                raise subprocess.CalledProcessError(prepare_code, prepare.args)
             targets = subprocess.Popen([str(target_binary), str(target_manifest), token],
                                        stdout=log, stderr=subprocess.STDOUT)
             deadline = time.monotonic() + 15
@@ -123,8 +129,9 @@ def main():
             if not target_manifest.exists():
                 raise RuntimeError("Independent native target windows did not open")
             validate_target_identity(json.loads(target_manifest.read_text()), token, revision, targets.pid)
-            result = subprocess.run([str(executable), "--verify-bundled-resources", "--native-settings-readback", token],
-                                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=360).returncode
+            host = subprocess.Popen([str(executable), "--verify-bundled-resources", "--native-settings-readback", token],
+                                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+            result = wait_for_host(host, timeout=360, output=output, label="native-readback")
     except (subprocess.SubprocessError, OSError, RuntimeError) as exc:
         error = str(exc)
     finally:
@@ -138,6 +145,8 @@ def main():
         evidence = session / "experience-v24"
         if target_manifest.is_file():
             shutil.copyfile(target_manifest, output / "target-manifest.json")
+        if (session / "app-startup.jsonl").is_file():
+            shutil.copyfile(session / "app-startup.jsonl", output / "app-startup.jsonl")
         if evidence.is_dir():
             for item in evidence.iterdir():
                 if item.is_file() and item.suffix in (".png", ".json"):

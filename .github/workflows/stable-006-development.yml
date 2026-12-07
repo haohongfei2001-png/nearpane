@@ -119,21 +119,52 @@ jobs:
           set -o pipefail
           python3 scripts/public-release.py prepare build/debug/Nearpane.app build/stable-development/package --identity - 2>&1 | tee build/stable-development/prepare.log
           ditto -c -k --keepParent build/stable-development/package/Nearpane.app build/stable-development/Nearpane-Stable-development-only.zip
+      - name: Save completed native compilation before GUI scenarios
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}
       - name: Exercise main-window navigation and native dual-surface editing
+        id: dual_workbench_native
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 5
         run: python3 -B scripts/acceptance/unified-workbench/run.py build/debug/Nearpane.app
+      - name: Preserve the failed native workbench state immediately
+        if: ${{ !cancelled() && steps.dual_workbench_native.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-native-workbench-failure-${{ runner.arch }}-${{ github.sha }}
+          path: build/unified-workbench-evidence
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Verify native notebook editing, recovery and normal exit
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
       - name: Exercise native fullscreen presentation and same-surface tools
+        id: fullscreen_native
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
         run: |
           # This fixture uses linked screenshot/music domains and the real native
           # fullscreen reader. It does not claim signed module-install validation.
           python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --empty-desktop --output build/stable-development/fullscreen-native
+      - name: Preserve the failed native fullscreen state immediately
+        if: ${{ !cancelled() && steps.fullscreen_native.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-native-fullscreen-failure-${{ runner.arch }}-${{ github.sha }}
+          path: build/stable-development/fullscreen-native
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Exercise ordinary window avoidance and restoration
         if: ${{ !cancelled() && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
@@ -149,9 +180,18 @@ jobs:
               '--output', 'build/stable-development/boundary-native'], check=True)
           PY
       - name: Exercise a real browser native fullscreen window
+        id: browser_native
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 5
         run: python3 -B scripts/acceptance/browser-fullscreen.py build/debug/Nearpane.app --output build/stable-development/fullscreen-browser
+      - name: Preserve the failed browser fullscreen state immediately
+        if: ${{ !cancelled() && steps.browser_native.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-native-browser-failure-${{ runner.arch }}-${{ github.sha }}
+          path: build/stable-development/fullscreen-browser
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Exercise integrated settings and permission management
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
@@ -183,15 +223,3 @@ jobs:
             build/stable-settings-evidence
           retention-days: 14
           if-no-files-found: warn
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
-        if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
-        with:
-          path: |
-            .build/native
-            .build/app-native
-            .build/cache
-            .build/domain-cache-v1
-            .build/update-runtime
-            .build/window-engine
-            .build/helper-runtime
-          key: ${{ steps.native-cache.outputs.cache-primary-key }}

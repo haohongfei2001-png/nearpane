@@ -26,6 +26,12 @@ enum UnifiedWorkbenchAcceptance {
         let originalCounts = try CandidateProfile.inspectStores(in: session.support, counts: true)
         let originalNumber = window.windowNumber
         var sidebar: EdgeWindowController?
+        var syntheticDesktopSession: UUID?
+        defer {
+            if let syntheticDesktopSession, host.bus.desktop?.sessionID == syntheticDesktopSession {
+                host.bus.resetDesktopSession()
+            }
+        }
 
         func check(_ name: String, _ success: Bool, detail: String, required: Bool = false) throws {
             checks.append(["check": name, "passed": success, "detail": detail])
@@ -305,10 +311,41 @@ enum UnifiedWorkbenchAcceptance {
                               containsAccessibilityIdentifier("nearpane-domain-overflow-board", in: panel),
                               detail: "The real More button opens the function overlay in the same panel; the selected clock workspace remains underneath.", required: true)
                     pictures.append(try await capture(panel, name: "13-all-tools-button-overlay", to: output))
+                    // This acceptance Host deliberately has no real desktop
+                    // reader. Supply the same marked, non-actionable observation
+                    // used by the native roster tests before expecting cards.
+                    guard host.bus.desktop == nil, !host.providerFailed else {
+                        throw Failure("The synthetic desktop scene requires the isolated, unavailable desktop reader.")
+                    }
+                    let now = Date(), uptime = ProcessInfo.processInfo.systemUptime
+                    let fixtureWindows = (1...2).map { index in
+                        let bounds = SurfaceRect(x: screen.frame.x + screen.frame.width * Double(index) * 0.1,
+                            y: screen.frame.y + screen.frame.height * 0.15,
+                            width: screen.frame.width * 0.55, height: screen.frame.height * 0.6)
+                        return WindowObservation(id: "workbench-synthetic-window-\(index)", displayID: screen.id,
+                            bounds: bounds, membership: .unknown, confidence: .unknown,
+                            metadata: .init(number: UInt32(index), pid: 100_000, launchMicroseconds: 100,
+                                element: nil, globalFrame: bounds, frontToBack: index - 1,
+                                minimized: false, fullScreen: false, isOnscreen: true,
+                                onActiveDesktop: true, hasCatalogGeometry: true))
+                    }
+                    let desktopFixture = DesktopSnapshot.observed(.init(session: UUID(), revision: 1,
+                        parentPID: getpid(), fixtureWindows: fixtureWindows.compactMap { $0.metadata?.number },
+                        anchors: [], experimentalSpaces: false), from: now, to: now, build: "synthetic-workbench",
+                        topology: "one-synthetic-display", consistent: true, separateSpaces: true,
+                        displays: [.init(id: screen.id, frame: screen.frame, rotationDegrees: 0,
+                            backingScale: 1, usable: screen.visibleFrame)], scopes: [], windows: fixtureWindows,
+                        evidence: .init(population: .markedFixture, accessibility: .denied, spaces: .unavailable,
+                            rows: [], windowLimitReached: false, beganUptime: uptime, endedUptime: uptime))
+                    syntheticDesktopSession = desktopFixture.sessionID
+                    try check("synthetic-desktop-observation", host.bus.acceptDesktop(desktopFixture),
+                              detail: "Two labelled synthetic window observations seed the isolated roster; Accessibility is denied and Spaces is unavailable. No real window is read or dispatched.", required: true)
                     try await selectDomain(BuiltinCatalog.desktop, in: panel)
                     pictures.append(try await capture(panel, name: "13-spaces-domain", to: output))
                     try check("one-domain-with-all-modules-enabled", visibleDomainIDs(in: panel) == [BuiltinCatalog.desktop],
                               detail: "Spaces is selected through its real function button. Other enabled domains are not simultaneously exposed. Synthetic desktop content; no real window dispatch.", required: true)
+                    host.bus.resetDesktopSession()
+                    syntheticDesktopSession = nil
                 }
                 // Exercise the real borderless controller on every edge. Model
                 // geometry alone cannot verify AppKit placement or native clipping.
@@ -554,10 +591,11 @@ enum UnifiedWorkbenchAcceptance {
         }
     }
 
-    private static func nativeTextEditor(_ identifier: String, in window: NSWindow) -> NSTextView? {
+    static func nativeTextEditor(_ identifier: String, in window: NSWindow) -> NSTextView? {
         var pending = window.contentView.map { [$0] } ?? []
         while let view = pending.popLast() {
-            if let editor = view as? NSTextView, editor.accessibilityIdentifier() == identifier,
+            if let editor = view as? NSTextView, editor.window === window,
+               editor.accessibilityIdentifier() == identifier,
                editor.isEditable, !editor.isHiddenOrHasHiddenAncestor,
                editor.visibleRect.width > 1, editor.visibleRect.height > 1 { return editor }
             pending.append(contentsOf: view.subviews)

@@ -854,15 +854,24 @@ import RiftletCore
                     } == true && UnifiedWorkbenchAcceptance.visibleDomainIDs(in: restored) == [BuiltinCatalog.screenshots])
                 try await picture("18a-ordinary-empty-desktop-screenshots", restored)
                 try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.lyrics, in: restored)
-                let lyricContentVisible = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: restored).contains {
-                    $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" &&
-                        $0.frame.map { $0.width > 20 && $0.height > 20 &&
-                            restored.frame.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
-                }
-                try require("empty-desktop-return-lyric-domain-reachable",
-                    UnifiedWorkbenchAcceptance.visibleDomainFrame(BuiltinCatalog.lyrics, in: restored).map {
+                func lyricDomainReachable() -> Bool {
+                    let lyricContentVisible = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: restored).contains {
+                        $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" &&
+                            $0.frame.map { $0.width > 20 && $0.height > 20 &&
+                                restored.frame.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
+                    }
+                    return UnifiedWorkbenchAcceptance.visibleDomainFrame(BuiltinCatalog.lyrics, in: restored).map {
                         $0.width > 20 && $0.height > 20 && restored.frame.insetBy(dx: -0.5, dy: -0.5).contains($0)
-                    } == true && lyricContentVisible && UnifiedWorkbenchAcceptance.visibleDomainIDs(in: restored) == [BuiltinCatalog.lyrics])
+                    } == true && lyricContentVisible && UnifiedWorkbenchAcceptance.visibleDomainIDs(in: restored) == [BuiltinCatalog.lyrics]
+                }
+                // Domain content can mount before its coalesced NSPanel refit.
+                // Wait for the same full-viewport assertion without calling
+                // refresh()/place(), which would conceal a broken refit callback.
+                let lyricDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+                while !lyricDomainReachable(), ContinuousClock.now < lyricDeadline {
+                    try await Task.sleep(for: .milliseconds(40))
+                }
+                try require("empty-desktop-return-lyric-domain-reachable", lyricDomainReachable())
                 try continuity("empty-desktop-return-keeps-domain-models", baseline: baseline)
                 emptyDesktop["observedReturn"] = evidence()
                 if let ordinary = primary.window { try await picture("18-ordinary-empty-desktop-return", ordinary) }

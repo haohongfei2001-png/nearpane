@@ -1,0 +1,79 @@
+{
+  "scope": "Single observed stability incident, no independent reproduction. Data are restricted to a synthetic capture and allow-listed diagnostic fields.",
+  "application": {
+    "CFBundleShortVersionString": "0.0.7",
+    "CFBundleVersion": "127",
+    "CFBundleIdentifier": "com.holdsnow.nearpane.alpha"
+  },
+  "codeSigningTeamID": "ZB9D4T66QB",
+  "executableSHA256": "319f25ad2c0fa3e2e8d2fd441a3d385eb80d7d83e883e4ec85cd49998ff4b993",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "environment": "macOS 27.0 (26A428), isolated profile, local AppKit drag destination",
+  "captureTime": "2026-12-08 02:49:52.8375 +0800",
+  "exceptionType": "EXC_BREAKPOINT",
+  "signal": "SIGTRAP",
+  "allocatorDiagnostic": "BUG IN CLIENT OF LIBMALLOC: memory corruption of free block",
+  "crashedThread": 0,
+  "symbolsAtDetection": [
+    {
+      "image": "libsystem_malloc.dylib",
+      "symbol": "_xzm_xzone_malloc_freelist_outlined"
+    },
+    {
+      "image": "CarbonCore",
+      "symbol": "CSMemNewPtrClear"
+    },
+    {
+      "image": "HIServices",
+      "symbol": "CoreDragCreateInternal"
+    },
+    {
+      "image": "AppKit",
+      "symbol": "-[NSDraggingSession _initWithPasteboard:draggingItems:clippingRect:source:isTouch:]"
+    },
+    {
+      "image": "AppKit",
+      "symbol": "-[NSCoreDragManager beginDraggingSessionWithItems:fromWindow:withClipRect:event:gesture:source:]"
+    },
+    {
+      "image": "AppKit",
+      "symbol": "-[NSView(NSDrag) beginDraggingSessionWithItems:event:source:]"
+    },
+    {
+      "image": "NearpaneHost",
+      "symbol": "ThumbnailHit.HitView.mouseDragged(with:)"
+    }
+  ],
+  "incidentReportSHA256": "e02e6c921a861ce596323146a4f082baa445e395978617b0732e6d875727b14b",
+  "repairedFixtureSHA256": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+  "receiverDelivered": false,
+  "recordAfterInterruptedDrag": {
+    "visibility": "visible",
+    "status": "pending",
+    "revision": 0,
+    "operations": 0
+  },
+  "workerObservedProcessTransition": {
+    "utc": "2026-12-07T18:50:25.324+00:00",
+    "event": "main_process_transition",
+    "previous": [
+      67808
+    ],
+    "current": [
+      3953
+    ]
+  },
+  "sourceOfEarlierMemoryDamage": "Unknown",
+  "afterHostRecovery": {
+    "asset": 102,
+    "sameAssetID": true,
+    "originalSHA256": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+    "restoredBytesMatchBookedOriginal": true,
+    "currentVisibility": "visible",
+    "currentStatus": "pending",
+    "revision": 0,
+    "operations": 0,
+    "sqliteQuickCheck": "ok",
+    "pendingImageRecovery": false
+  }
+}

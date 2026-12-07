@@ -411,9 +411,23 @@ import NearpaneUI
             try await wait("expanded") { panel() === surface && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.workspace", in: surface) }
             try require("real-rail-input-expands-the-same-surface", surface.windowNumber == railNumber && focusRetained())
             try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.memo, in: surface)
+            func notebookViewportReachable() -> Bool {
+                guard let editor = UnifiedWorkbenchAcceptance.nativeTextEditor("quick-notes-editor", in: surface),
+                      let viewport = editor.enclosingScrollView, viewport.window === surface,
+                      !viewport.isHiddenOrHasHiddenAncestor else { return false }
+                let frame = surface.convertToScreen(viewport.convert(viewport.bounds, to: nil))
+                return frame.width > 20 && frame.height > 20 &&
+                    surface.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame)
+            }
+            // Observe the embedded editor after the queued native refit. This
+            // does not refresh the provider or force panel placement.
+            let notebookDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !notebookViewportReachable(), ContinuousClock.now < notebookDeadline {
+                try await Task.sleep(for: .milliseconds(40))
+            }
             try require("real-notebook-button-selects-the-only-domain",
                 UnifiedWorkbenchAcceptance.visibleDomainIDs(in: surface) == [BuiltinCatalog.memo] &&
-                UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-timeline", in: surface) && focusRetained())
+                notebookViewportReachable() && focusRetained())
             try await ExperienceV24Acceptance.click("np.fullscreen.close", in: surface)
             try await wait("collapsed") { panel() === surface && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: surface) }
             try require("real-close-input-restores-the-same-rail", surface.windowNumber == railNumber && panels.isSidebarMinimized && focusRetained())
