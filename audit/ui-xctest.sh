@@ -51,7 +51,7 @@ ui=ref('010000000000000000000003','AuditUI.xctest','AuditUI')
 (scheme/'Audit.xcscheme').write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion="1600" version="1.3"><BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES"><BuildActionEntries><BuildActionEntry buildForTesting="YES" buildForRunning="NO" buildForProfiling="NO" buildForArchiving="NO" buildForAnalyzing="NO">{host}</BuildActionEntry><BuildActionEntry buildForTesting="YES" buildForRunning="NO" buildForProfiling="NO" buildForArchiving="NO" buildForAnalyzing="NO">{ui}</BuildActionEntry></BuildActionEntries></BuildAction><TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="NO"><Testables><TestableReference skipped="NO">{ui}</TestableReference></Testables></TestAction></Scheme>''')
 (root/'main.swift').write_text('import AppKit\nNSApplication.shared.run()\n')
-(root/'paths').write_text('let candidate = URL(fileURLWithPath: '+json.dumps(os.environ['APP'],ensure_ascii=False)+')\nlet auditOut = URL(fileURLWithPath: '+json.dumps(os.environ['OUT'],ensure_ascii=False)+')\n')
+(root/'paths').write_text('let candidate = URL(fileURLWithPath: '+json.dumps(os.environ['APP'],ensure_ascii=False)+')\n')
 PY
 cat > "$tmp_dir/AuditUI.swift" <<'SWIFT'
 import XCTest
@@ -59,14 +59,18 @@ import AppKit
 
 final class AuditUI: XCTestCase {
     func record(_ text: String, _ name: String) {
-        do { try text.write(to: auditOut.appendingPathComponent(name), atomically: true, encoding: .utf8) }
-        catch { print("EVIDENCE WRITE ERROR", error) }
+        let attachment = XCTAttachment(string: text)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     func snapshot(_ target: XCUIApplication, _ name: String) throws {
-        let shot = target.screenshot()
-        try shot.pngRepresentation.write(to: auditOut.appendingPathComponent(name + ".png"))
         record(target.debugDescription, name + "-ui.txt")
+        let shot = XCTAttachment(screenshot: target.screenshot())
+        shot.name = name + ".png"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     @MainActor
@@ -152,5 +156,15 @@ with (out/"xcodebuild.log").open("w") as log:
 print("XCTest status",status,flush=True)
 print("\n".join((out/"xcodebuild.log").read_text(errors='replace').splitlines()[-24:]))
 (out/"xcodebuild-status.txt").write_text(str(status)+"\n")
+# Export using the workflow process, which owns the evidence directory. Bundles from failed tests retain partial steps.
+bundle = out / "ui.xcresult"
+if bundle.exists():
+    attachments = out / "attachments"
+    attachments.mkdir(exist_ok=True)
+    with (out / "attachment-export.log").open("w") as log:
+        exporter = subprocess.run(["/usr/bin/xcrun","xcresulttool","export","attachments",
+            "--path",str(bundle),"--output-path",str(attachments)],stdout=log,stderr=subprocess.STDOUT)
+    print("XCTest attachment export", exporter.returncode)
+    if exporter.returncode and not status: status=exporter.returncode
 sys.exit(status)
 PY

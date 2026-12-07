@@ -1,0 +1,116 @@
+name: Stable 0.0.8 desktop workflows and system interaction
+on:
+  push:
+    branches: [audit/stable-008-native-20261208]
+    paths: ['.github/workflows/audit-008-system.yml', 'audit/round-system']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        scenario: [occlusion, file, spaces, capture, music, xcui, linked-music]
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Retrieve immutable 0.0.8 (128) engineering package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p evidence "$RUNNER_TEMP/package" "$RUNNER_TEMP/installed"
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16112989045/zip > "$RUNNER_TEMP/candidate.zip"
+          echo "31f5676857ed20a89ad2efd63ee67ae3d55da839b46932b794db8a0b62705148  $RUNNER_TEMP/candidate.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/candidate.zip" -d "$RUNNER_TEMP/package"
+          archive=$(find "$RUNNER_TEMP/package" -name 'Nearpane-0.0.8-128-arm64*.zip' -print -quit)
+          test -f "$archive"
+          ditto -x -k "$archive" "$RUNNER_TEMP/installed"
+          app=$(find "$RUNNER_TEMP/installed" -name Nearpane.app -type d -print -quit)
+          test -x "$app/Contents/MacOS/NearpaneHost"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneStageEngineSourceRevision' "$app/Contents/Info.plist")" = a1b712f2e72da91b042ff990adf2519bc446fd4c
+          { sw_vers; uname -m; shasum -a 256 "$archive"; /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"; system_profiler SPDisplaysDataType; } > evidence/environment.txt
+          echo "APP=$app" >> "$GITHUB_ENV"
+          case "${{ matrix.scenario }}" in
+            capture|spaces|linked-music) ;;
+            *) /usr/bin/open "$app"; sleep 2; /usr/bin/open "$app" ;;
+          esac
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario == 'capture'
+        with:
+          ref: a1b712f2e72da91b042ff990adf2519bc446fd4c
+          path: fixture-source
+          sparse-checkout: scripts/acceptance/independent-stage
+          persist-credentials: false
+      - name: Verify original debug input for the separate linked music control
+        if: matrix.scenario == 'linked-music'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16113788091/zip > "$RUNNER_TEMP/debug-outer.zip"
+          echo "5e63f42205ad76e606ee0b61809f32cafce2a52a90ba0916a09cbc1aa08e5632  $RUNNER_TEMP/debug-outer.zip" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/debug-app"
+          unzip -oq "$RUNNER_TEMP/debug-outer.zip" -d "$RUNNER_TEMP/debug-app"
+          ditto -x -k "$RUNNER_TEMP/debug-app/native-debug.zip" "$RUNNER_TEMP/debug-app"
+          /usr/bin/open "$RUNNER_TEMP/debug-app/Nearpane.app"
+      - name: Exercise an isolated user workflow
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          CAPTURE_REPO: ${{ github.workspace }}/fixture-source
+        timeout-minutes: 10
+        run: |
+          export OUT="$PWD/evidence/${{ matrix.scenario }}"
+          case "${{ matrix.scenario }}" in
+            occlusion) bash audit/occlusion-corroborate.sh ;;
+            file) python3 audit/file_use.py "$APP" "$OUT" ;;
+            spaces) xcrun swiftc -swift-version 5 audit/spaces.swift -o "$RUNNER_TEMP/spaces"; "$RUNNER_TEMP/spaces" "$APP" "$OUT" ;;
+            capture) python3 audit/capture_use.py ;;
+            music) python3 audit/music_use.py "$APP" "$OUT" ;;
+            linked-music) python3 audit/music_use.py "$RUNNER_TEMP/debug-app/Nearpane.app" "$OUT" --linked-build ;;
+            xcui) bash audit/ui-xctest.sh ;;
+          esac
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-system-${{ matrix.scenario }}
+          path: evidence
+          retention-days: 21
+  taskview:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: candidate
+          ref: a1b712f2e72da91b042ff990adf2519bc446fd4c
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: inspect
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            candidate/.build
+          key: audit008-component-${{ runner.arch }}-v1
+      - name: Use the actual task warehouse controls under an active filter
+        working-directory: candidate
+        env:
+          NEARPANE_TASK_EVIDENCE: ${{ github.workspace }}/evidence/task-component
+        run: |
+          mkdir -p "$NEARPANE_TASK_EVIDENCE"
+          cp ../inspect/audit/task-view.swift Tests/NearpaneUITests/PatrolTaskWarehouseViewTests.swift
+          bash scripts/test.sh --filter PatrolTaskWarehouseViewTests > ../evidence/component.log 2>&1 || { tail -100 ../evidence/component.log; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: audit-008-task-component
+          path: evidence
+          retention-days: 21

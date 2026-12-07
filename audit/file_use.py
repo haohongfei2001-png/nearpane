@@ -30,7 +30,17 @@ async function publish(files,method,event){for(const f of files){
 field.addEventListener('change',e=>publish(field.files,'input-change',e));
 document.addEventListener('dragover',e=>e.preventDefault());
 document.addEventListener('drop',e=>{e.preventDefault();publish(e.dataTransfer.files,'drop',e)});
-emit({ready:true,draft:draft.value});</script></html>'''
+let currentHit=null;
+document.addEventListener('mousemove',e=>{
+ const hit=e.target===draft?'draft':(e.target===field?'field':'other');
+ if(hit!==currentHit){currentHit=hit;emit({hit,client:[e.clientX,e.clientY],trusted:e.isTrusted});}
+});
+function screenBox(el) {
+ const r=el.getBoundingClientRect(),border=(outerWidth-innerWidth)/2;
+ return {center:[screenX+border+r.x+r.width/2,screenY+outerHeight-innerHeight-border+r.y+r.height/2],
+ client:[r.x+r.width/2,r.y+r.height/2]};
+}
+emit({ready:true,draft:draft.value,draftBox:screenBox(draft),fileBox:screenBox(field),viewport:[innerWidth,innerHeight]});</script></html>'''
 
 
 class Blocked(Exception):
@@ -176,9 +186,22 @@ def main():
         children.append(browser)
         wait_for(lambda:any(r.get("ready") for r in receiver),"The Chrome receiver did not load.",15)
         browserpid=browser.pid
-        edit=wait_for(lambda:find(browserpid,"text","Nearpane audit draft"),"Chrome did not expose the named draft.")
-        target=wait_for(lambda:find(browserpid,"text","Nearpane audit attachments"),"Chrome did not expose the named native file input.")
-        source_point=center(tile); draft_point=center(edit); target_point=center(target)
+        ready_row=next(r for r in receiver if r.get("ready"))
+        def target_point_for(label,box_key):
+            point=[round(n) for n in ready_row[box_key]["center"]]
+            # Geometry is read from the page, not used to synthesize its reply. Require a
+            # real system mouse move and the expected DOM recipient before file gestures.
+            for adjust in (0,12,-12,25,-25):
+                candidate=[point[0],point[1]+adjust]
+                if not exposed(candidate,browserpid): continue
+                native("hover",*candidate);time.sleep(.13)
+                hits=[e for e in receiver if "hit" in e]
+                if hits and hits[-1]["hit"]==label and hits[-1].get("trusted") is True:return candidate
+            snap("browser-receiver-geometry")
+            raise Blocked("The rendered browser element could not be reached by actual pointer input: "+label)
+        draft_point=target_point_for("draft","draftBox")
+        target_point=target_point_for("field","fileBox")
+        source_point=center(tile)
         for p,owner in [(source_point,host),(draft_point,browserpid),(target_point,browserpid)]:
             if not exposed(p,owner):
                 snap("browser-board-occlusion")
