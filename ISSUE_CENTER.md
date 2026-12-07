@@ -297,6 +297,8 @@
 
 **代码跟踪。** Space 边界变更时，FullscreenPresentation 会撤下工具表面并舍弃前次呈现的观测依据；状态机仍保留前一阶段，接到新的普通桌面观测后才切回 ordinary。普通侧栏的抑制又以该阶段判定。这些路径可解释两个表面交接时出现空档；较长时间只剩主窗的个案究竟缺哪个状态更新仍待同步内部跟踪。[FullscreenPresentation.swift L85–95](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/FullscreenPresentation.swift#L85-L95)、[FullscreenTransition.swift L90–102](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneCore/FullscreenTransition.swift#L90-L102)。
 
+**全屏中的五个入口与回到普通桌面后的恢复。** 01:48（UTC+8）从普通 Space 4 的 240×772 pt 侧栏进入原生全屏 Space 427。在收起竖条上逐个用鼠标点击待办、记事本、截图、音乐和文件，五项均能命中相应模块的实际元素，随后再次收起。夹具收到原生退出通知，回到原前台及 Space 4，当次快照中普通侧栏未出现。随后三轮恢复操作分别在普通 Space 4 下等待、打开主窗、进入显示设置、更换屏幕边缘、恢复原边缘、更改全屏竖条设置及恢复原值。更改的选项均读回为目标值。21 个观察段各长 1.857–2.079 秒，合计 187 次窗口采样均未见侧栏。该结果限定于各观察段；另一次正常重启后侧栏恢复见上文。回归应连续操作五个入口后再退出全屏，同时核对原 Space、原侧栏和五个入口的实际可点击性。[逐项脱敏回执](docs/verification/stable-0.0.7-patrol/sidebar-fullscreen-returns.json)。
+
 ### NP-STAGE-MANAGER-AVOIDANCE-001 — Stable 正式版避让 Apple 原生 Stage Manager 缩略栏
 
 - **优先级：** P1
