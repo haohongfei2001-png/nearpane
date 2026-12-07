@@ -39,6 +39,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         foreground=ctl("front")
         require(foreground.get("pid")==host or "openandsave" in str(foreground.get("bundle","")).lower(),"The file panel is not the foreground input recipient.")
         require(ctl("keyboard",foreground["pid"],kind,*args).get("posted"),"Keyboard event did not reach the expected foreground application.")
+    created_lyrics=None
     try:
         rc,_,err=script('tell application id "com.apple.Music" to pause')
         require(rc==0,"Could not pause the actual player: "+err[:160])
@@ -46,8 +47,12 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         require(rc==0,"Could not set the actual music source position: "+err[:160])
         initial=read("before-long-lyrics");result["musicBefore"]=initial
         require(initial.get("state")=="paused" and title in (initial.get("title") or "") and abs(float(initial["seconds"])-50.6)<1,"Incorrect song, paused state, or intended position.")
-        lyrics=tmp/"Original-patrol-lines.lrc"
-        lyrics.write_text("\n".join(f"[{i//60:02d}:{i%60:02d}.00]PATROL LINE {i:02d}" for i in range(80))+"\n")
+        documents=Path.home()/"Documents"
+        documents.mkdir(exist_ok=True)
+        lyrics=documents/(title+"-Original-patrol-lines.lrc")
+        with lyrics.open("x") as original:
+            created_lyrics=lyrics
+            original.write("\n".join(f"[{i//60:02d}:{i%60:02d}.00]PATROL LINE {i:02d}" for i in range(80))+"\n")
         command(["open",app]);ctl("activate",host);time.sleep(.7)
         guide="product-permission-guidance-close"
         if node(host,"id",guide):
@@ -63,8 +68,45 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         def chooser():
             return any(node(pid,"text","Import lyrics") or node(pid,"text","导入歌词") or node(pid,"role","AXSheet") or node(pid,"text","Cancel") or node(pid,"text","取消") for pid in hosts)
         require(chooser(),"The expected native file picker was not visible.")
-        keyboard("folder");time.sleep(.45);keyboard("text",str(lyrics));time.sleep(.4);keyboard("return");time.sleep(.65)
-        if not node(host,"id","nearpane-lyrics-full") and chooser(): keyboard("return");time.sleep(.65)
+        def panel_processes():
+            return [host]+[p["pid"] for p in ctl("apps","com.apple.appkit.xpc.openAndSavePanelService")]
+        def live_control(captions,acceptable=None):
+            for pid in panel_processes():
+                for caption in captions:
+                    found=node(pid,"text",caption)
+                    if found.get("frame") and (acceptable is None or found.get("role") in acceptable):
+                        x,y,w,h=found["frame"];point=[round(x+w*.5),round(y+h*.5)]
+                        hit=ctl("point",*point)
+                        if hit.get("pid") in panel_processes() and any(hit.get(k) in captions for k in ("title","description","value")):
+                            return pid,found,point
+        candidate=wait(lambda:live_control((lyrics.name,lyrics.stem)),2)
+        if not candidate:
+            # The chooser normally opens in Documents on a fresh VM. When it remembered another
+            # folder, navigate with its own sidebar and check that the real fixture becomes visible.
+            location=live_control(("Documents","文稿","文件"))
+            if location:
+                ctl("click",*location[2]);time.sleep(.6)
+                candidate=wait(lambda:live_control((lyrics.name,lyrics.stem)),2)
+        if candidate:
+            ctl("click",*candidate[2]);time.sleep(.35)
+            submit=live_control(("Import lyrics","导入歌词","Open","打开"),("AXButton",))
+            if submit:
+                emit("fullLyrics-open-visible-file",row=candidate[1],button=submit[1])
+                ctl("click",*submit[2])
+            else:keyboard("return")
+            time.sleep(.65)
+        else:
+            # macOS event Unicode payloads are bounded. Paste this one local synthetic path through
+            # the panel's standard Go-to-Folder editor and observe each true dialog independently.
+            keyboard("folder");time.sleep(.45)
+            foreground=ctl("front")
+            require(ctl("keyboard",foreground["pid"],"pastepath",str(lyrics)).get("posted"),"The fixture path could not be entered in Go to Folder.")
+            time.sleep(.5);command(["/usr/sbin/screencapture","-x",out/"long-lyrics-go-to-path.png"])
+            keyboard("return");time.sleep(.7)
+            submit=live_control(("Import lyrics","导入歌词","Open","打开"),("AXButton",))
+            if submit:ctl("click",*submit[2]);time.sleep(.5)
+            elif chooser() and not node(host,"id","nearpane-lyrics-full"):keyboard("return");time.sleep(.55)
+        command(["/usr/sbin/screencapture","-x",out/"long-lyrics-after-submit.png"])
         require(wait(lambda:node(host,"id","nearpane-lyrics-full"),7),"The long local lyric did not produce an enabled management route.")
         require(press(host,"id","nearpane-lyrics-full"),"Cannot open complete lyrics through the host.")
         time.sleep(.45); first=evidence("lyrics-first-paused")
@@ -110,6 +152,8 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         result["reason"]=str(e)
         command(["/usr/sbin/screencapture","-x",out/"long-lyrics-blocked.png"])
         (out/"long-lyrics-blocked-ax.json").write_text(json.dumps(ctl("dump",host),ensure_ascii=False))
+    finally:
+        if created_lyrics:created_lyrics.unlink(missing_ok=True)
     emit("fullLyrics-outcome",**result)
 
 

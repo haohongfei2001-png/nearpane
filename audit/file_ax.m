@@ -111,6 +111,15 @@ int main(int argc, const char **argv) { @autoreleasepool {
         else if([action isEqual:@"return"])code=36;
         else if([action isEqual:@"escape"])code=53;
         else if([action isEqual:@"text"] && argc==5)code=0;
+        else if([action isEqual:@"pastepath"] && argc==5) {
+            NSString *path=@(argv[4]);
+            if (![path hasPrefix:[NSHomeDirectory() stringByAppendingPathComponent:@"Documents/NP008-"]] ||
+                ![path hasSuffix:@"-Original-patrol-lines.lrc"] ||
+                ![[NSFileManager defaultManager] fileExistsAtPath:path])return 2;
+            NSPasteboard *pb=NSPasteboard.generalPasteboard; [pb clearContents];
+            if(![pb setString:path forType:NSPasteboardTypeString])return 2;
+            code=9;flags=kCGEventFlagMaskCommand;
+        }
         else return 2;
         for(int i=0;i<2;i++) {
             CGEventRef e=CGEventCreateKeyboardEvent(NULL,code,i==0);
