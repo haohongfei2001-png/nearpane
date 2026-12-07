@@ -1,0 +1,212 @@
+#!/bin/bash
+set -euo pipefail
+: "${APP:?set APP to candidate bundle path}"
+: "${OUT:?set OUT to evidence directory}"
+mkdir -p "$OUT"
+tmp_dir=$(mktemp -d)
+trap 'rm -rf "$tmp_dir"' EXIT
+cat > "$tmp_dir/walk.m" <<'OBJC'
+#import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
+#import <unistd.h>
+
+static NSRunningApplication *app;
+static AXUIElementRef root;
+static NSString *out;
+static NSMutableArray *events;
+static NSMutableDictionary *elements;
+static NSMutableSet *visited;
+static NSFileHandle *logFile;
+
+static void waitMS(int ms) { [NSThread sleepForTimeInterval:ms / 1000.0]; }
+static void logEvent(NSString *kind, NSDictionary *fields) {
+    NSMutableDictionary *row = [fields mutableCopy];
+    row[@"kind"] = kind;
+    row[@"uptime"] = @(NSProcessInfo.processInfo.systemUptime);
+    NSData *data = [NSJSONSerialization dataWithJSONObject:row options:0 error:nil];
+    if (data) {
+        [logFile writeData:data];
+        [logFile writeData:[@"\n" dataUsingEncoding:NSUTF8StringEncoding]];
+        [logFile synchronizeFile];
+        printf("%s\n", [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] UTF8String]);
+        fflush(stdout);
+    }
+}
+static int run(NSString *command, NSArray *args) {
+    NSTask *task = [NSTask new]; task.executableURL = [NSURL fileURLWithPath:command]; task.arguments = args;
+    NSError *err; if (![task launchAndReturnError:&err]) return -1;
+    [task waitUntilExit]; return task.terminationStatus;
+}
+static id attr(AXUIElementRef node, NSString *key) {
+    CFTypeRef result = NULL;
+    if (AXUIElementCopyAttributeValue(node, (__bridge CFStringRef)key, &result) != kAXErrorSuccess || !result) return nil;
+    return CFBridgingRelease(result);
+}
+static NSString *scalar(id v) {
+    NSString *s = [v isKindOfClass:NSString.class] ? v : ([v isKindOfClass:NSNumber.class] ? [v stringValue] : @"");
+    return s.length > 220 ? [s substringToIndex:220] : s;
+}
+static void walk(AXUIElementRef node, int depth) {
+    if (!node || depth > 28 || visited.count >= 750) return;
+    id box = (__bridge id)node;
+    if ([visited containsObject:box]) return;
+    [visited addObject:box];
+    NSString *role = scalar(attr(node, @"AXRole")), *ident = scalar(attr(node, @"AXIdentifier"));
+    NSString *title = scalar(attr(node, @"AXTitle")), *desc = scalar(attr(node, @"AXDescription"));
+    NSString *value = scalar(attr(node, @"AXValue"));
+    NSMutableDictionary *row = [@{@"role":role, @"depth":@(depth)} mutableCopy];
+    if (ident.length) { row[@"id"] = ident; if (!elements[ident]) elements[ident] = box; }
+    if (title.length) row[@"title"] = title;
+    if (desc.length) row[@"description"] = desc;
+    if (value.length) row[@"value"] = value;
+    if (ident.length || title.length || desc.length || value.length || [role isEqual:@"AXWindow"]) [events addObject:row];
+    for (id child in attr(node, @"AXChildren")) walk((__bridge AXUIElementRef)child, depth+1);
+}
+static void inventory(void) {
+    events = [NSMutableArray new]; visited = [NSMutableSet new]; elements = [NSMutableDictionary new];
+    NSArray *windows = attr(root, @"AXWindows");
+    for (id w in windows) walk((__bridge AXUIElementRef)w, 0);
+}
+static NSArray *winList(void) {
+    NSArray *all = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID));
+    NSMutableArray *wins = [NSMutableArray new];
+    for (NSDictionary *w in all) {
+        if ([w[(__bridge NSString *)kCGWindowOwnerPID] intValue] != app.processIdentifier) continue;
+        [wins addObject:@{@"id":w[(__bridge NSString *)kCGWindowNumber] ?: @0, @"bounds":w[(__bridge NSString *)kCGWindowBounds] ?: @{},
+            @"layer":w[(__bridge NSString *)kCGWindowLayer] ?: @0, @"title":w[(__bridge NSString *)kCGWindowName] ?: @""}];
+    }
+    return wins;
+}
+static void snap(NSString *stage, BOOL shot) {
+    if (AXIsProcessTrusted()) inventory();
+    NSArray *wins = winList();
+    NSMutableDictionary *result = [@{@"stage":stage, @"front":NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier ?: @"",
+        @"windows":wins, @"axCount":@(events.count)} mutableCopy];
+    NSString *prefix = [out stringByAppendingPathComponent:stage];
+    if (AXIsProcessTrusted()) {
+        NSData *d = [NSJSONSerialization dataWithJSONObject:events ?: @[] options:NSJSONWritingPrettyPrinted error:nil];
+        [d writeToFile:[prefix stringByAppendingString:@"-ax.json"] atomically:YES];
+    }
+    if (shot && wins.count) {
+        int rc = run(@"/usr/sbin/screencapture", @[@"-x",@"-t",@"png",[prefix stringByAppendingString:@".png"]]);
+        result[@"desktopCaptureExit"] = @(rc);
+    }
+    logEvent(@"snapshot",result);
+}
+static BOOL press(NSString *ident) {
+    inventory(); AXUIElementRef el = (__bridge AXUIElementRef)elements[ident];
+    if (!el) { logEvent(@"control", @{@"id":ident,@"result":@"unavailable in current AX windows"}); return NO; }
+    double t = NSProcessInfo.processInfo.systemUptime;
+    AXError rc = AXUIElementPerformAction(el, kAXPressAction);
+    logEvent(@"control", @{@"id":ident,@"axPress":@(rc),@"dispatchMS":@((NSProcessInfo.processInfo.systemUptime-t)*1000)});
+    waitMS(350); return rc == kAXErrorSuccess;
+}
+static NSArray *keys(NSString *prefix) {
+    inventory();
+    return [[elements.allKeys filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF BEGINSWITH %@",prefix]] sortedArrayUsingSelector:@selector(compare:)];
+}
+static BOOL typeText(NSString *ident, NSString *text) {
+    inventory(); AXUIElementRef field = (__bridge AXUIElementRef)elements[ident];
+    if (!field) { logEvent(@"textInput",@{@"id":ident,@"result":@"no field"}); return NO; }
+    AXError rc = AXUIElementSetAttributeValue(field,kAXFocusedAttribute,kCFBooleanTrue);
+    waitMS(180);
+    BOOL focused = [attr(field, @"AXFocused") boolValue];
+    BOOL front = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier == app.processIdentifier;
+    if (!focused || !front || !CGPreflightPostEventAccess()) {
+        logEvent(@"textInput",@{@"id":ident,@"focusStatus":@(rc),@"focused":@(focused),@"front":@(front),@"result":@"input unavailable"});
+        return NO;
+    }
+    UniChar chars[256]; NSUInteger len = MIN(text.length,256); [text getCharacters:chars range:NSMakeRange(0,len)];
+    for (int i=0;i<2;i++) {
+        CGEventRef ev=CGEventCreateKeyboardEvent(NULL,0,i==0);
+        CGEventKeyboardSetUnicodeString(ev,len,chars); CGEventPostToPid(app.processIdentifier,ev); CFRelease(ev);
+    }
+    waitMS(430);
+    NSString *readback=scalar(attr(field,@"AXValue")); BOOL seen=[readback containsString:text];
+    logEvent(@"textInput",@{@"id":ident,@"readback":readback,@"markerObserved":@(seen),@"method":@"targeted Unicode keyboard event (not IME)"});
+    return seen;
+}
+static void scenarioTask(void) {
+    if (!press(@"settings-nav-tasksArchive")) return;
+    snap(@"tasks-start",YES);
+    NSArray *initial=keys(@"task-board-editor-");
+    if (!press(@"tasks-add")) return;
+    NSMutableArray *newIds=[keys(@"task-board-editor-") mutableCopy]; [newIds removeObjectsInArray:initial];
+    if (newIds.count!=1) {logEvent(@"taskCreate",@{@"newEditors":newIds,@"before":initial}); return;}
+    NSString *editor=newIds[0], *token=[NSString stringWithFormat:@"巡检-A8-%d", getpid()];
+    if (!typeText(editor,token)) return;
+    NSString *toggle=[editor stringByReplacingOccurrencesOfString:@"task-board-editor-" withString:@"task-board-toggle-"];
+    press(toggle); snap(@"tasks-completed",NO);
+    if (!typeText(@"tasks-search",token)) return;
+    NSArray *filtered=keys(@"task-board-editor-");
+    if (!press(@"tasks-add")) return;
+    NSArray *afterAdd=keys(@"task-board-editor-");
+    snap(@"tasks-add-under-filter",YES);
+    // Use a real section change so the displaced draft can be identified by its new UUID.
+    press(@"main-nav-settings"); press(@"main-nav-library"); press(@"settings-nav-tasksArchive");
+    inventory();
+    AXUIElementRef search = (__bridge AXUIElementRef)elements[@"tasks-search"];
+    if (search && scalar(attr(search,@"AXValue")).length) {
+        AXError rc = AXUIElementSetAttributeValue(search,kAXValueAttribute,(__bridge CFTypeRef)@"");
+        logEvent(@"clearSearch",@{@"axSetValue":@(rc)}); waitMS(350);
+    }
+    NSArray *cleared=keys(@"task-board-editor-");
+    logEvent(@"taskFilterObservation",@{@"created":editor,@"filter":token,@"visibleBeforeAdd":filtered,@"visibleAfterAdd":afterAdd,@"visibleAfterReturnAndClear":cleared});
+    snap(@"tasks-returned",NO);
+}
+static void runAX(void) {
+    NSString *mod=@"com.holdsnow.nearpane.";
+    for(NSString *suffix in @[@"memo",@"riftlet",@"files",@"lyrictile",@"tasks"]) {
+        NSString *ident=[@"nearpane-domain-" stringByAppendingString:[mod stringByAppendingString:suffix]];
+        inventory();
+        if (!elements[ident]) press(@"nearpane-domain-more");
+        if (press(ident)) {
+            NSString *s=[@"domain-" stringByAppendingString:suffix]; snap(s,YES);
+            press(ident); snap([s stringByAppendingString:@"-repeat"],NO);
+        }
+    }
+    run(@"/usr/bin/open",@[app.bundleURL.path]); waitMS(1000); snap(@"reopened",YES);
+    if (press(@"main-nav-settings")) {
+        for(NSString *page in @[@"general",@"displays",@"dimensions",@"permissions",@"app"]) {
+            if(press([@"settings-nav-" stringByAppendingString:page])) snap([@"settings-" stringByAppendingString:page],[page isEqual:@"dimensions"] || [page isEqual:@"permissions"]);
+        }
+    }
+    if (press(@"main-nav-modules")) snap(@"modules",YES);
+    if (press(@"main-nav-library")) {
+        for(NSString *page in @[@"screenshotArchive",@"fileArchive",@"memoArchive"]) {
+            if(press([@"settings-nav-" stringByAppendingString:page])) snap(page,YES);
+        }
+        inventory();
+        if (elements[@"notebook-editor-document"] && typeText(@"notebook-editor-document",@"云端巡检 A8")) {
+            if (press(@"notebook-show-search") && typeText(@"notebook-search",@"A8")) snap(@"memo-search",YES);
+        }
+        scenarioTask();
+    }
+}
+int main(int argc,char **argv) { @autoreleasepool {
+    out=NSProcessInfo.processInfo.environment[@"OUT"];
+    NSString *path=[NSProcessInfo.processInfo.environment[@"APP"] stringByResolvingSymlinksInPath];
+    NSString *logPath=[out stringByAppendingPathComponent:@"native-events.jsonl"];
+    [NSFileManager.defaultManager createFileAtPath:logPath contents:nil attributes:nil];
+    logFile=[NSFileHandle fileHandleForWritingAtPath:logPath];
+    for(int i=0;i<20;i++){for(NSRunningApplication *p in NSWorkspace.sharedWorkspace.runningApplications){
+        if([[p.bundleURL.path stringByResolvingSymlinksInPath] isEqual:path]) {app=p;break;}}
+        if(app)break;waitMS(350);}
+    if(!app){logEvent(@"launch",@{@"result":@"exact candidate not running",@"path":path});return 3;}
+    root=AXUIElementCreateApplication(app.processIdentifier);AXUIElementSetMessagingTimeout(root,1.0f);
+    logEvent(@"environment",@{@"pid":@(app.processIdentifier),@"bundle":app.bundleIdentifier ?: @"",
+        @"bundlePath":app.bundleURL.path,@"screenAccess":@(CGPreflightScreenCaptureAccess()),
+        @"axAccess":@(AXIsProcessTrusted()),@"postEventAccess":@(CGPreflightPostEventAccess()),
+        @"os":NSProcessInfo.processInfo.operatingSystemVersionString});
+    snap(@"startup",YES);
+    if(AXIsProcessTrusted()) runAX();
+    else {logEvent(@"coverage",@{@"blocked":@"AX is unavailable; native clicking, keyboard entry and control inspection not performed"});
+        int rc=run(@"/usr/bin/open",@[app.bundleURL.path]); waitMS(1000);logEvent(@"reopen",@{@"exit":@(rc)});snap(@"reopened",YES);}
+    BOOL hid=[app hide];waitMS(450);snap(@"hidden",NO);
+    BOOL shown=[app unhide];int rc=run(@"/usr/bin/open",@[app.bundleURL.path]);waitMS(800);snap(@"restored",YES);
+    logEvent(@"finish",@{@"hideRequest":@(hid),@"unhideRequest":@(shown),@"openExit":@(rc),@"appTerminated":@(app.terminated)});
+    CFRelease(root);return 0;
+}}
+OBJC
+/usr/bin/xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices "$tmp_dir/walk.m" -o "$tmp_dir/walk"
+"$tmp_dir/walk"
