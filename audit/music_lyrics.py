@@ -49,6 +49,9 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         lyrics=tmp/"Original-patrol-lines.lrc"
         lyrics.write_text("\n".join(f"[{i//60:02d}:{i%60:02d}.00]PATROL LINE {i:02d}" for i in range(80))+"\n")
         command(["open",app]);ctl("activate",host);time.sleep(.7)
+        guide="product-permission-guidance-close"
+        if node(host,"id",guide):
+            require(press(host,"id",guide) and wait(lambda:not node(host,"id",guide),3),"The first-use permission guide still covers the management page.")
         press(host,"id","main-nav-modules")
         press(host,"id","module-open-com.holdsnow.nearpane.lyrictile")
         triggered=press(host,"id","nearpane-lyrics-import")
@@ -81,8 +84,70 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                 evidence("lyrics-after-wheel")
                 press(host,"text",name);time.sleep(.4);result["controlRows"]=evidence("lyrics-after-wheel-return")
         result["firstRows"],result["afterReturnRows"]=first,after
+        # Right-click the rendered, named body text only when both live AX and OCR identify it.
+        paragraphs="lyrics-after-wheel-return" if (out/"lyrics-after-wheel-return-screen-text.json").exists() else "lyrics-after-return"
+        file=out/(paragraphs+"-screen-text.json")
+        if file.exists() and bounds:
+            display=ctl("display");x,y,w,h=bounds
+            for word in json.loads(file.read_text()):
+                text=word.get("text","")
+                px=round(word["cx"]*display["width"]);py=round(word["cy"]*display["height"])
+                if "PATROL LINE" not in text.upper() or not(x+.15*w<px<x+.70*w and y+.29*h<py<y+.78*h):continue
+                hit=ctl("rowhit",px,py,text)
+                if hit.get("pid")!=host or not any(text in (r.get("value"),r.get("title"),r.get("description")) for r in hit.get("ancestors",[])):continue
+                if not ctl("contextclick",px,py).get("posted"):continue
+                time.sleep(.45)
+                im=out/"lyrics-contextmenu.png";command(["/usr/sbin/screencapture","-x",im])
+                menu=command(["/usr/bin/swift",str(Path(__file__).with_name("lyric_lines.swift")),im],timeout=35)
+                if menu.returncode==0:(out/"lyrics-contextmenu-screen-text.json").write_bytes(menu.stdout)
+                (out/"lyrics-contextmenu-ax.json").write_text(json.dumps(ctl("dump",host),ensure_ascii=False))
+                result["contextMenu"]={"target":text,"point":[px,py],"sourceHit":hit}
+                if ctl("front").get("pid")==host:ctl("keyboard",host,"escape")
+                break
         result["musicAfter"]=read("after-long-lyrics")
         result["status"]="OBSERVED" if first and after else "INCONCLUSIVE"
     except (OSError,TypeError,KeyError,RuntimeError,ValueError,TimeoutError,subprocess.SubprocessError) as e:
         result["reason"]=str(e)
+        command(["/usr/sbin/screencapture","-x",out/"long-lyrics-blocked.png"])
+        (out/"long-lyrics-blocked-ax.json").write_text(json.dumps(ctl("dump",host),ensure_ascii=False))
     emit("fullLyrics-outcome",**result)
+
+
+def exercise_queue(*, titles, host, ctl, node, press, script, read, emit, shot, report):
+    """A real Apple Music playlist with only the two just-created tracks, then actual Nearpane transport buttons."""
+    key=titles[0].removeprefix("NP008-A-")
+    playlist="NP008 local playlist "+key
+    result={"status":"BLOCKED","playlist":playlist}
+    report["hostQueueTransport"]=result
+    # Both filenames are generated from a UUID and both were already opened by Music on this disposable runner.
+    setup=f'''tell application id "com.apple.Music"
+set p to make new user playlist with properties {{name:"{playlist}"}}
+duplicate (first file track of library playlist 1 whose name is "{titles[0]}") to p
+duplicate (first file track of library playlist 1 whose name is "{titles[1]}") to p
+set shuffle enabled to false
+play p
+return name of tracks of p
+end tell'''
+    rc,order,err=script(setup)
+    result.update(setupExit=rc,order=order,error=err[:250])
+    if rc==0:
+        a=read("queue-start")
+        if a.get("state")=="playing" and a.get("title")==titles[0] and titles[0] in order and titles[1] in order:
+            card=node(host,"id","nearpane-lyrics-card")
+            if card.get("frame"):
+                x,y,w,h=card["frame"];ctl("hover",round(x+w/2),round(y+h/2));time.sleep(.3)
+            result["buttons"]=[]
+            for control,wanted in (("forward.end.fill",titles[1]),("backward.end.fill",titles[0])):
+                exists=ctl("inside",host,"nearpane-lyrics-card","id",control)
+                dispatched=bool(exists and exists.get("role")=="AXButton" and press(host,"id",control))
+                item={"control":control,"target":wanted,"dispatched":dispatched}
+                if dispatched:
+                    for attempt in range(4):
+                        time.sleep(.23)
+                        state=read("host-queue-"+control)
+                        item.update(state=state.get("state"),title=state.get("title"),confirmed=state.get("state")=="playing" and state.get("title")==wanted)
+                        if item["confirmed"]:break
+                result["buttons"].append(item);shot("host-queue-"+control)
+                if not item.get("confirmed"):break
+            result["status"]="OBSERVED" if len(result["buttons"])==2 and all(r.get("confirmed") for r in result["buttons"]) else "INCONCLUSIVE"
+    emit("host-queue-outcome",**result)

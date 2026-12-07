@@ -245,8 +245,9 @@ def main():
         report["playerTrackTransition"]=r.returncode==0 and ready(b,titles[1]) and b["state"]=="playing"
         report["nearpaneObservedAandB"]=observed_a and observed_b
         if opts.lyrics and report["playerTrackTransition"]:
-            from music_lyrics import exercise
+            from music_lyrics import exercise, exercise_queue
             exercise(host=host,mpid=music_start,title=titles[1],app=app,tmp=tmp,out=out,ctl=ctl,node=node,press=press,script=script,read=read,command=command,emit=emit,report=report)
+            exercise_queue(titles=titles,host=host,ctl=ctl,node=node,press=press,script=script,read=read,emit=emit,shot=shot,report=report)
         report["status"]="COMPLETED" if report["playerTrackTransition"] and report["nearpaneObservedAandB"] and all(x["hostConfirmedByMusic"] for x in controls) else "PARTIAL"
     except (RuntimeError,OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:
         report["status"]="BLOCKED";report["reason"]=str(exc)[:750]

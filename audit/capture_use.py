@@ -46,7 +46,7 @@ def main():
         p=out/"capture.tmp";p.write_text(json.dumps(report,indent=2,ensure_ascii=False));p.replace(out/"capture.json")
     report["scope"]=("Unmodified fully linked development host from the frozen 0.0.8 source; regular application startup, external native camera controls. Distinct from the Stable-distribution preset and installation path." if mode.linked_build else report["scope"])
     report["buildConfiguration"]="linked-development" if mode.linked_build else "public-preset"
-    children=[]
+    children=[];owned_host=None
     def proc(args,**kw):
         f=(out/("process-"+str(len(children))+".log")).open("wb")
         p=subprocess.Popen([str(a) for a in args],stdout=f,stderr=subprocess.STDOUT,**kw);f.close();children.append(p);return p
@@ -66,7 +66,9 @@ def main():
         preset=info.get("NearpaneReleasePreset")
         if (bool(preset) if mode.linked_build else preset!="0.0.8") or str(info.get("CFBundleVersion"))!="128" or stamp!=SHA:
             fail("0.0.8 (128) source stamp and requested build configuration do not match")
-        if ctl("apps",bundle):fail("Another instance is active. Run as a separate stage after it exits")
+        initial=ctl("apps",bundle)
+        if len(initial)>1 or any(Path(a["path"]).resolve()!=app for a in initial):
+            fail("Bundle ID also belongs to another process or path; cannot identify the sole test candidate")
         if not all(access.get(k) for k in ["ax","post","screen"]):fail("External driver lacks Accessibility, screen read or event-posting capability; no capture-button delivery was inferred")
         fixture_src=tmp/"fixture.m";fixture_src.write_bytes(run(["git","-C",repo,"show",SHA+":"+FIXTURE]).stdout)
         fixture_app=tmp/"PatrolCaptureFixture.app";fexec=fixture_app/"Contents/MacOS/PatrolCaptureFixture";fexec.parent.mkdir(parents=True)
@@ -75,21 +77,69 @@ def main():
         run(["xcrun","clang","-fobjc-arc","-framework","AppKit","-framework","QuartzCore",fixture_src,"-o",fexec],timeout=65)
         run(["codesign","--sign","-","--force",fixture_app],timeout=20)
         report["fixtureSource"]={"path":FIXTURE,"pinnedCommit":SHA,"sha256":sha(fixture_src)}
-        h=tmp/"profile";(h/"Library/Application Support").mkdir(parents=True)
-        env={**os.environ,"CFFIXED_USER_HOME":str(h)}
-        identified=json.loads(run([probe,"supportPath"],env=env).stdout)["support"]
-        if Path(identified).resolve()!=(h/"Library/Application Support").resolve():fail("Foundation did not select private support directory")
-        hostproc=proc([exe],env=env)
-        host=pause(lambda:next((a["pid"] for a in ctl("apps",bundle) if a["pid"]==hostproc.pid and Path(a["path"]).resolve()==app),None),"Exact isolated candidate did not register",15)
+        # A hosted runner is already disposable. Use exactly the same normal LS launch and ordinary
+        # support directory as a fresh installation; the probe only reads this app's queue delta.
+        support=Path(j(probe,"supportPath")["support"]).resolve()
+        profile_index=support/"Nearpane Alpha Profiles"/"profile-index.json"
+        def sole_host():
+            listed=ctl("apps",bundle)
+            if len(listed)>1 or any(Path(a["path"]).resolve()!=app for a in listed):
+                fail("Different bundle path or multiple process identities appeared during normal launch")
+            return listed[0]["pid"] if listed else None
+        launch_log=report["normalLaunch"]={"initialExactInstances":len(initial),"attempts":[]}
+        host=sole_host()
+        if not host:
+            for args in [["/usr/bin/open",str(app)],["/usr/bin/open","-a",str(app)]]:
+                a=subprocess.run(args,capture_output=True,timeout=12)
+                launch_log["attempts"].append({"method":" ".join(args[:2]) if len(args)==3 else "open path",
+                    "exit":a.returncode,"message":a.stderr.decode(errors="replace")[:220]})
+                try:host=pause(sole_host,"Exact path not registered yet",7)
+                except Blocked:host=None
+                if host:break
+            if not host:fail("Normal LaunchServices startup did not produce one live process at the candidate's exact path")
+            owned_host=host
+        launch_log["pid"]=host;save()
         def find(i):return ctl("find",host,"id",i)
         def press(i,timeout=4):
             pause(lambda:find(i),"Control unavailable: "+i,timeout);v=ctl("press",host,"id",i)
             if not v:fail("Control disappeared: "+i)
             time.sleep(.3);return v
         # Reach the camera with ordinary module controls. No OS permission or consent dialog is accepted.
-        run(["open",app]);time.sleep(1)
-        if find("main-nav-modules"):press("main-nav-modules")
         mod="com.holdsnow.nearpane.riftlet"
+        # Registered in LaunchServices can precede installed menu, displayed rail and AX windows.
+        # Test the desired native UI after each method instead of treating "open" status as UI truth.
+        routes=report["managerOpenAttempts"]=[]
+        def manager_ready():return bool(find("main-nav-modules"))
+        def camera_ready():return bool(find("tray-capture-mode-window") or find("nearpane-domain-"+mod))
+        def initialized():
+            if sole_host()!=host:fail("The verified candidate process exited during startup")
+            return any(w["pid"]==host for w in j(probe,"windows")["windows"]) or manager_ready()
+        try:pause(initialized,"Host registration preceded visible windows",10)
+        except Blocked as e:routes.append({"startupWait":str(e)})
+        for route in ["already visible","LaunchServices by path","LaunchServices by application path","owned status menu"]:
+            if manager_ready() or camera_ready():break
+            if sole_host()!=host:fail("The verified candidate process exited before native camera setup")
+            if route=="owned status menu":
+                result=j(probe,"openManager",host)
+            elif route.startswith("LaunchServices"):
+                args=["/usr/bin/open",str(app)] if route.endswith("by path") else ["/usr/bin/open","-a",str(app)]
+                a=subprocess.run(args,capture_output=True,timeout=8)
+                result={"rc":a.returncode,"stderr":a.stderr.decode(errors="replace")[:300]}
+            else:result={}
+            time.sleep(.55);routes.append({"route":route,**result,"managerVisible":manager_ready(),"cameraVisible":camera_ready()})
+            save()
+        def clear_guide(stage):
+            guide="product-permission-guidance-close"
+            if not find(guide):return
+            action=press(guide)
+            pause(lambda:not find(guide),"First-use guidance remained visible after its own Later button",5)
+            report.setdefault("firstUseDismissals",[]).append({"stage":stage,"dispatch":action.get("press"),"disappeared":True});save()
+        clear_guide("startup")
+        if manager_ready():press("main-nav-modules")
+        if not manager_ready() and not camera_ready():
+            report["startupAXAfterReopenAttempts"]=ctl("dump",host)
+            fail("Host management or camera controls did not become visible after normal reopen and exact status menu attempts")
+        clear_guide("module-page")
         row=find("module-enabled-"+mod)
         if not mode.linked_build and not row and find("module-download-"+mod):
             report["freshInstall"]= {"method":"Normal module management Download button", "dispatched":press("module-download-"+mod).get("press")}
@@ -106,6 +156,7 @@ def main():
                 report["freshInstall"]["retryAvailable"]=bool(find("module-download-retry-"+mod))
                 fail("Fresh candidate presented Download, then never reached an installed module toggle; see the actual module management state")
         if str(row.get("value","")).lower() in ("0","false"):press("module-enabled-"+mod);time.sleep(.4)
+        clear_guide("before-camera")
         if not find("tray-capture-mode-window"):
             if not find("nearpane-domain-"+mod):
                 for i in ["np.sidebar.open.restore","nearpane-open-panel","nearpane-domain-more"]:
@@ -114,18 +165,16 @@ def main():
             press("nearpane-domain-"+mod)
         pause(lambda:find("tray-capture-mode-window"),"Camera window-mode control not exposed after enabling/opening screenshot domain")
         def queue():
-            all_queues=list(h.rglob("queue.sqlite"))
-            if len(all_queues)==1:return all_queues[0]
-            if len(all_queues)>1:
-                indices=list(h.rglob("profile-index.json"))
-                if len(indices)==1:
-                    idx=indices[0]
-                    active=str(uuid.UUID(json.loads(idx.read_text())["active"]))
-                    chosen=idx.parent/"generations"/active/"Riftlet"/"queue.sqlite"
-                    if chosen in all_queues:return chosen
-            return None
-        db=pause(queue,"Active isolated Riftlet queue was not uniquely identifiable after camera domain startup",10)
-        media=db.parent/"media";report["isolatedQueueRelativePath"]=str(db.relative_to(h))
+            # If a profile index exists, its active generation must win over any older generation.
+            if bundle=="com.holdsnow.nearpane.alpha":
+                if not profile_index.is_file():return None
+                active=str(uuid.UUID(json.loads(profile_index.read_text())["active"]))
+                chosen=profile_index.parent/"generations"/active/"Riftlet"/"queue.sqlite"
+                return chosen if chosen.is_file() else None
+            direct=support/"Riftlet"/"queue.sqlite"
+            return direct if direct.is_file() else None
+        db=pause(queue,"Active Riftlet queue was not uniquely identifiable after native camera domain startup",10)
+        media=db.parent/"media";report["queueRelativeToRunnerSupport"]=str(db.relative_to(support))
         def model():
             # Read-only transaction; WAL remains visible. No database, trigger or journal changes.
             with sqlite3.connect(db.as_uri()+"?mode=ro",uri=True,timeout=4) as c:
@@ -244,6 +293,9 @@ def main():
         report["incompleteReason"]=str(e)
         if isinstance(e,subprocess.CalledProcessError):report["failedToolMessage"]=(e.stderr or b"").decode(errors="replace")[-1400:]
     finally:
+        if owned_host:
+            try:report["releaseOwnedHost"]=j(probe,"quitOwned",owned_host,str(app))
+            except (OSError,ValueError,subprocess.SubprocessError):report["releaseOwnedHost"]="not observed"
         for p in reversed(children):
             if p.poll() is None:
                 p.terminate()

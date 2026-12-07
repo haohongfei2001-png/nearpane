@@ -1,9 +1,47 @@
 #import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <ImageIO/ImageIO.h>
 static void json(id v){NSData*d=[NSJSONSerialization dataWithJSONObject:v options:0 error:NULL];fwrite(d.bytes,1,d.length,stdout);puts("");}
+static id readAX(AXUIElementRef x,NSString *name){CFTypeRef result=NULL;
+    if(AXUIElementCopyAttributeValue(x,(__bridge CFStringRef)name,&result)!=kAXErrorSuccess||!result)return nil;
+    return CFBridgingRelease(result);
+}
+static NSArray *menuMatches(NSArray *seeds,NSString *role,NSArray *labels){
+    NSMutableArray *queue=[seeds mutableCopy],*matches=[NSMutableArray new];NSMutableSet *seen=[NSMutableSet new];
+    for(NSUInteger i=0;i<queue.count&&seen.count<300;i++){id v=queue[i];if([seen containsObject:v])continue;
+        [seen addObject:v];AXUIElementRef n=(__bridge AXUIElementRef)v;
+        if([readAX(n,@"AXRole") isEqual:role]){
+            for(NSString *name in @[@"AXTitle",@"AXDescription",@"AXHelp"]){id label=readAX(n,name);
+                if(label&&[labels containsObject:label]){[matches addObject:v];break;}}
+        }
+        id kids=readAX(n,@"AXChildren");if([kids isKindOfClass:NSArray.class])[queue addObjectsFromArray:kids];
+    }
+    return matches;
+}
 int main(int argc,char **argv){@autoreleasepool{
     if(argc<2)return 2;
+    if(!strcmp(argv[1],"quitOwned")&&argc==4){
+        NSRunningApplication *p=[NSRunningApplication runningApplicationWithProcessIdentifier:atoi(argv[2])];
+        NSString *target=[@(argv[3]) stringByResolvingSymlinksInPath];
+        BOOL match=p&&[p.bundleURL.path.stringByResolvingSymlinksInPath isEqual:target];
+        json(@{@"sameBundle":@(match),@"requested":@(match && [p terminate])});return 0;
+    }
+    if(!strcmp(argv[1],"openManager")&&argc==3){
+        AXUIElementRef owner=AXUIElementCreateApplication(atoi(argv[2]));AXUIElementSetMessagingTimeout(owner,.6);
+        id bar=readAX(owner,@"AXExtrasMenuBar");NSArray *buttons=menuMatches(bar?@[bar]:@[],@"AXMenuBarItem",@[@"Nearpane"]);
+        if(!buttons.count)buttons=menuMatches(bar?@[bar]:@[],@"AXButton",@[@"Nearpane"]);
+        NSMutableDictionary *r=[@{@"matchingStatusItems":@(buttons.count)} mutableCopy];
+        if(buttons.count==1){
+            AXUIElementRef button=(__bridge AXUIElementRef)buttons[0];
+            r[@"statusDispatch"]=@(AXUIElementPerformAction(button,kAXPressAction));
+            for(int i=0;i<8;i++){[NSThread sleepForTimeInterval:.15];
+                NSArray *menu=menuMatches(@[buttons[0],bar],@"AXMenuItem",@[@"打开 Nearpane"]);
+                if(menu.count==1){r[@"openDispatch"]=@(AXUIElementPerformAction((__bridge AXUIElementRef)menu[0],kAXPressAction));break;}
+            }
+        }
+        json(r);CFRelease(owner);return 0;
+    }
     if(!strcmp(argv[1],"supportPath")) {
         NSURL *u=[NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
         json(@{@"support":u.URLByResolvingSymlinksInPath.path});return 0;
