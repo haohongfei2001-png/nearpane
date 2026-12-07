@@ -479,6 +479,7 @@ struct ThumbnailHit: NSViewRepresentable {
         var dragImage: CGImage?
         var dragLoad: Task<Void, Never>?
         var activeDrag: (module: TrayModule, row: AssetRecord, session: UUID)?
+        private var activeDragUse: UUID?
         private var downEvent: NSEvent?
         private var pendingDragEvent: NSEvent?
         private var originalReadFailed = false
@@ -602,8 +603,16 @@ struct ThumbnailHit: NSViewRepresentable {
                   let session = module.archiveSession, activeDrag == nil,
                   originalIdentity == OriginalIdentity(id: row.id, fingerprint: row.image.sha256, session: session),
                   window != nil, !bounds.isEmpty else { return }
+            guard let use = module.beginNativeDrag(row, session: session) else {
+                if module.archiveDeletionIsPending(row.id) {
+                    module.reportDragPreparationIssue("这张截图正在删除。", assetID: row.id, session: session)
+                }
+                abort()
+                return
+            }
             downPoint = nil; self.downEvent = nil; pendingDragEvent = nil; needsDisplay = true
             activeDrag = (module, row, session)
+            activeDragUse = use
             let preview = dragImage.map { NSImage(cgImage: $0, size: bounds.size) }
                 ?? NSImage(systemSymbolName: "photo", accessibilityDescription: nil)
                 ?? NSImage(size: bounds.size)
@@ -628,10 +637,19 @@ struct ThumbnailHit: NSViewRepresentable {
         }
         func finishDrag(_ operation: NSDragOperation) -> Task<Void, Never>? {
             let completed = activeDrag
+            let use = activeDragUse
             activeDrag = nil
+            activeDragUse = nil
             draggingPreview = nil; draggingLifetime = nil
-            guard operation == .copy, let completed else { return nil }
-            return Task { await completed.module.finishDrag(completed.row, session: completed.session) }
+            guard let completed else { return nil }
+            guard operation == .copy else {
+                if let use { completed.module.releaseDragOriginal(use) }
+                return nil
+            }
+            return Task {
+                defer { if let use { completed.module.releaseDragOriginal(use) } }
+                await completed.module.finishDrag(completed.row, session: completed.session)
+            }
         }
         override func scrollWheel(with event: NSEvent) { super.scrollWheel(with: event) }
         func abort() {

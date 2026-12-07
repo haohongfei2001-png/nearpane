@@ -53,6 +53,7 @@ struct QuickNotesCard: View {
                     text: Binding(get: { [notebook] in notebook.continuousText },
                                   set: { [notebook] in _ = notebook.updateContinuousText($0, asynchronously: true) }),
                     identifier: "quick-notes-editor",
+                    isSidebarEditor: true,
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
                     foreground: SidebarTextColor.primary, startsAtEnd: true,
                     revision: notebook.textRevision, position: notebook.editingPosition, session: editorSession,

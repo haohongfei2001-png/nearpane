@@ -1747,6 +1747,41 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
+    @Test func completedDeletionCannotReofferItsCachedDragURLWhenTheNextReadFails() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let database = dir.appendingPathComponent("queue.sqlite")
+        let store = try QueueStore(databaseURL: database, mode: .simulation)
+        let media = dir.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let original = media.appendingPathComponent("delete-then-read-fault.png")
+        try makePNG(original)
+        let bytes = try Data(contentsOf: original)
+        let image = ImportedAsset(sourceKey: "delete-read-fault", fileName: original.lastPathComponent,
+            sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(), byteCount: Int64(bytes.count),
+            pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let tray = TrayModule { changed, report in
+            TrayOwner(store: store, root: dir, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        let session = try #require(tray.archiveSession)
+        #expect(await tray.archiveOriginalURL(image, session: session) == original)
+        let moved = dir.appendingPathComponent("test-trash.png")
+        tray.moveArchiveFileToTrash = { source in
+            try FileManager.default.moveItem(at: source, to: moved)
+            try mutateTrayFixture(database, sql: "ALTER TABLE assets RENAME TO unavailable_assets")
+        }
+        defer { try? mutateTrayFixture(database, sql: "ALTER TABLE unavailable_assets RENAME TO assets") }
+        #expect(await tray.deleteArchiveImage(row, session: session))
+        #expect(tray.issue?.contains("暂时无法读取截图仓库") == true)
+        #expect(!tray.warehouseRows.contains { $0.id == row.id } && !tray.rows.contains { $0.id == row.id })
+        #expect(tray.beginNativeDrag(row, session: session) == nil)
+        #expect(try Data(contentsOf: moved) == bytes)
+        try mutateTrayFixture(database, sql: "ALTER TABLE unavailable_assets RENAME TO assets")
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test func optionalFeedbackBookmarkFailureCannotCancelAnAuthorizedAttachment() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let database = dir.appendingPathComponent("queue.sqlite")

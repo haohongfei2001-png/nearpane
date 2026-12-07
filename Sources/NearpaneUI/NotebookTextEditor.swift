@@ -98,6 +98,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     @Binding var text: String
     let identifier: String
+    var isSidebarEditor = false
     var fontSize: CGFloat = 14
     var lineSpacing: CGFloat = 0
     var foreground: NSColor? = nil
@@ -139,10 +140,9 @@ struct NotebookTextEditor: NSViewRepresentable {
     /// editor leaves the view tree, without touching the management editor.
     @MainActor static func finishSidebarEditing() {
         guard let window = NSApp?.keyWindow,
-              let editor = window.firstResponder as? NSTextView else { return }
-        let identifier: String? = editor.accessibilityIdentifier()
-        guard let identifier,
-              identifier == "quick-notes-editor" || identifier.hasPrefix("task-board") else { return }
+              let editor = window.firstResponder as? NSTextView,
+              let coordinator = editor.delegate as? Coordinator,
+              coordinator.parent.isSidebarEditor else { return }
         finishMarkedText()
         window.makeFirstResponder(nil)
     }

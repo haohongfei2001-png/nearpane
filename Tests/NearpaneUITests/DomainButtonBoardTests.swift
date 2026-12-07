@@ -45,7 +45,89 @@ struct DomainButtonBoardTests {
         #expect(!selection.overflowExpanded)
     }
 
-    private func makePanel(selection: DualSurfaceSelection) -> NSPanel {
+    @Test(arguments: [false, true])
+    func unavailableMusicOpensModuleManagementWithoutSelectingABlankWorkspace(missingInstallation: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("music-recovery-button-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installation = missingInstallation ? OfficialModuleStore(root: root.appendingPathComponent("Modules"),
+            catalog: nil, hostBuild: PublicReleasePreset.build) : nil
+        let modules = EmbeddedModules(support: root, testSession: root, installation: installation)
+        let runtime = RecoveryMusicModule()
+        runtime.failOnStart = !missingInstallation
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { runtime }])
+        try host.registry.setEnabled(BuiltinCatalog.lyrics, true)
+        defer { host.registry.stopAll() }
+        #expect(host.registry.states[BuiltinCatalog.lyrics] == (missingInstallation ? .resident : .degraded))
+        if let installation { #expect(installation.state(BuiltinCatalog.lyrics) == .notInstalled) }
+        var destinations: [String] = []
+        modules.openManagementPage = { id, page in destinations.append(id + ":" + (page ?? "")) }
+        let selection = modules.domainSelection
+        let panel = makePanel(selection: selection, host: host,
+            preferences: [.init(id: BuiltinCatalog.lyrics, enabled: true)], modules: modules)
+        defer { panel.orderOut(nil); panel.close() }
+        let button = try await requireNode("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel)
+        #expect(Self.press(button))
+        #expect(selection.activeModuleID == nil && !selection.overflowExpanded)
+        #expect(destinations == [BuiltinCatalog.lyrics + ":modules"])
+        await modules.finishStopping()
+    }
+
+    @Test func idleSuspendedAndPermissionRequiredMusicStayUsableAndRuntimeFailureOnlyClosesItsBoard() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("music-runtime-board-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let runtime = RecoveryMusicModule()
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { runtime }])
+        try host.registry.setEnabled(BuiltinCatalog.lyrics, true)
+        defer { host.registry.stopAll() }
+        var managementRequests = 0
+        modules.openManagementPage = { _, _ in managementRequests += 1 }
+        let selection = modules.domainSelection
+        let panel = makePanel(selection: selection, host: host,
+            preferences: [.init(id: BuiltinCatalog.lyrics, enabled: true)], modules: modules)
+        defer { panel.orderOut(nil); panel.close() }
+        for state in [ModuleState.resident, .suspended, .permissionRequired] {
+            if state == .suspended { host.registry.suspend(BuiltinCatalog.lyrics) }
+            if state == .permissionRequired {
+                host.registry.resume(BuiltinCatalog.lyrics)
+                host.registry.permissionRequired(BuiltinCatalog.lyrics)
+            }
+            #expect(host.registry.states[BuiltinCatalog.lyrics] == state)
+            #expect(!ModulePresentation.needsRecovery(BuiltinCatalog.lyrics, registry: host.registry, installation: nil))
+            let button = try await requireNode("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel)
+            #expect(Self.press(button))
+            #expect(selection.activeModuleID == BuiltinCatalog.lyrics)
+            selection.closeDomain()
+        }
+        try host.registry.setEnabled(BuiltinCatalog.lyrics, false)
+        try host.registry.setEnabled(BuiltinCatalog.lyrics, true)
+        selection.selectManually(BuiltinCatalog.lyrics, favoriteIDs: [BuiltinCatalog.lyrics])
+        let workspace = NSHostingView(rootView: EdgeSurfaceView(host: host, modules: modules)
+            .frame(width: 228, height: 360).environment(\.accessibilityEnabled, true)
+            .transaction { $0.disablesAnimations = true })
+        workspace.sizingOptions = []
+        workspace.frame = CGRect(x: 0, y: 0, width: 228, height: 360)
+        panel.contentView = workspace
+        panel.setContentSize(NSSize(width: 228, height: 360))
+        _ = try await requireNode("nearpane-domain-workspace-" + BuiltinCatalog.lyrics, in: panel)
+        runtime.failOnResume = true
+        host.registry.suspend(BuiltinCatalog.lyrics)
+        host.registry.resume(BuiltinCatalog.lyrics)
+        #expect(host.registry.states[BuiltinCatalog.lyrics] == .degraded)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while selection.activeModuleID != nil, ContinuousClock.now < deadline {
+            panel.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(selection.activeModuleID == nil)
+        #expect(managementRequests == 0)
+        await modules.finishStopping()
+    }
+
+    private func makePanel(selection: DualSurfaceSelection, host: HostSession? = nil,
+        preferences: [ModulePreference]? = nil, modules: EmbeddedModules? = nil) -> NSPanel {
         _ = NSApplication.shared
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
@@ -54,9 +136,9 @@ struct DomainButtonBoardTests {
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
-        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
-        let hosting = NSHostingView(rootView: BoardHarness(host: host, selection: selection,
-            preferences: preferences)
+        let resolvedHost = host ?? HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
+        let hosting = NSHostingView(rootView: BoardHarness(host: resolvedHost, selection: selection,
+            preferences: preferences ?? self.preferences, modules: modules)
             .frame(width: 228, height: 140)
             .environment(\.accessibilityEnabled, true)
             .transaction { $0.disablesAnimations = true })
@@ -150,14 +232,26 @@ struct DomainButtonBoardTests {
     let host: HostSession
     let selection: DualSurfaceSelection
     let preferences: [ModulePreference]
+    var modules: EmbeddedModules? = nil
 
     var body: some View {
         if selection.overflowExpanded {
             DomainButtonOverflowBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: 228, settings: .init(), modules: nil, captureSessionActive: false)
+                edge: .right, thickness: 228, settings: .init(), modules: modules, captureSessionActive: false)
         } else {
             DomainButtonBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: 228, settings: .init(), modules: nil, captureSessionActive: false)
+                edge: .right, thickness: 228, settings: .init(), modules: modules, captureSessionActive: false)
         }
     }
+}
+
+@MainActor private final class RecoveryMusicModule: HostModule {
+    var failOnStart = false
+    var failOnResume = false
+    func start() throws { if failOnStart { throw CocoaError(.fileReadCorruptFile) } }
+    func stop() {}
+    func suspend() {}
+    func resume() throws { if failOnResume { throw CocoaError(.fileReadCorruptFile) } }
+    func perform(_ action: ModuleAction) throws {}
+    func snapshot() throws -> ModuleProjection { .init(message: "") }
 }

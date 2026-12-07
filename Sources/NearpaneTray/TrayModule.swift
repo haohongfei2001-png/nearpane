@@ -42,6 +42,9 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var moveArchiveFileToTrash: @Sendable (URL) throws -> Void = { url in
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
+    @ObservationIgnored private var dragOriginalUses: [UUID: UUID] = [:]
+    @ObservationIgnored private var dragOriginalWaiters: [UUID: [UUID: CheckedContinuation<Void, Never>]] = [:]
+    @ObservationIgnored private var archiveDeletionCounts: [UUID: Int] = [:]
     @ObservationIgnored private var acceptedRows: [UUID: Int64] = [:]
     @ObservationIgnored private var settle: Task<Void, Never>?
     @ObservationIgnored private var observe: Task<Void, Never>?
@@ -1110,6 +1113,47 @@ public final class TrayModule: HostModule {
         if let message { dragPreparationIssue = (assetID, message) }
         else if dragPreparationIssue?.assetID == assetID { dragPreparationIssue = nil }
     }
+
+    func archiveDeletionIsPending(_ id: UUID) -> Bool { archiveDeletionCounts[id] != nil }
+
+    /// Unlike an attachment selection, a drag must not change queue visibility
+    /// before the destination accepts it. Protect only the original file here.
+    func beginNativeDrag(_ row: AssetRecord, session: UUID) -> UUID? {
+        guard session == archiveSession, !archiveDeletionIsPending(row.id),
+              warehouseRows.contains(where: { $0.id == row.id && $0.image == row.image }) else { return nil }
+        return retainDragOriginal(row.id)
+    }
+
+    private func retainDragOriginal(_ id: UUID) -> UUID {
+        let use = UUID()
+        dragOriginalUses[use] = id
+        return use
+    }
+
+    func releaseDragOriginal(_ use: UUID) {
+        guard let id = dragOriginalUses.removeValue(forKey: use), !dragOriginalUses.values.contains(id) else { return }
+        let waiters = dragOriginalWaiters.removeValue(forKey: id) ?? [:]
+        for waiter in waiters.values { waiter.resume() }
+    }
+
+    private func awaitDragOriginals(_ id: UUID) async throws {
+        try Task.checkCancellation()
+        guard dragOriginalUses.values.contains(id) else { return }
+        let waiting = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled { continuation.resume() }
+                else { dragOriginalWaiters[id, default: [:]][waiting] = continuation }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.dragOriginalWaiters[id]?.removeValue(forKey: waiting)?.resume()
+                if self?.dragOriginalWaiters[id]?.isEmpty == true { self?.dragOriginalWaiters[id] = nil }
+            }
+        }
+        try Task.checkCancellation()
+    }
+
     func finishDrag(_ row: AssetRecord, session: UUID) async {
         guard session == archiveSession, let owner, row.visibility == .visible else { return }
         do {
@@ -1173,8 +1217,13 @@ public final class TrayModule: HostModule {
     /// after the archive closes or the module stops, independently of UI reads.
     /// One verified payload belongs to this provider, never to the whole archive.
     func prepareArchiveDragData(_ asset: ImportedAsset, session: UUID) -> Task<Data?, Never>? {
-        guard session == archiveSession, let root = (owner ?? archiveOwner)?.root else { return nil }
-        return Task { await ScreenshotArchiveMedia.shared.originalBytes(asset, root: root) }
+        guard session == archiveSession, !archiveDeletionIsPending(asset.id),
+              let root = (owner ?? archiveOwner)?.root else { return nil }
+        let use = retainDragOriginal(asset.id)
+        return Task {
+            defer { releaseDragOriginal(use) }
+            return await ScreenshotArchiveMedia.shared.originalBytes(asset, root: root)
+        }
     }
 
     func archiveOriginalURL(_ asset: ImportedAsset, session: UUID) async -> URL? {
@@ -1192,12 +1241,34 @@ public final class TrayModule: HostModule {
     @discardableResult func deleteArchiveImages(_ records: [AssetRecord], session: UUID,
                                                 invalidRecordsOnly: Bool = false) async -> Set<UUID> {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return [] }
+        // Admission is synchronous with native drag admission on the UI actor.
+        // A pending delete cannot race a new drag during its async file checks.
+        let ids = Set(records.map(\.id))
+        let dragging = Set(dragOriginalUses.values).intersection(ids)
+        for id in ids { archiveDeletionCounts[id, default: 0] += 1 }
+        defer {
+            for id in ids {
+                if archiveDeletionCounts[id] == 1 { archiveDeletionCounts[id] = nil }
+                else { archiveDeletionCounts[id, default: 1] -= 1 }
+            }
+        }
         let move = moveArchiveFileToTrash
         let batch = UUID()
         let removed: Set<UUID> = (try? await owner.performWork { () async throws -> Set<UUID> in
             var removed = Set<UUID>()
-            for record in records {
+            // Finish unrelated selected records before waiting for a held drag.
+            for original in records.filter({ !dragging.contains($0.id) }) + records.filter({ dragging.contains($0.id) }) {
                 do {
+                    try await awaitDragOriginals(original.id)
+                    let record: AssetRecord
+                    if dragging.contains(original.id) {
+                        // An accepted drag may have just shelved this same image.
+                        // Preserve the explicit delete intent across that revision.
+                        guard let current = try await owner.store.asset(id: original.id), current.image == original.image else {
+                            throw CocoaError(.fileReadCorruptFile)
+                        }
+                        record = current
+                    } else { record = original }
                     if invalidRecordsOnly {
                         guard await ScreenshotArchiveMedia.shared.recordIsInvalid(record.image, root: owner.root) else {
                             throw CocoaError(.fileReadUnknown)
@@ -1225,7 +1296,15 @@ public final class TrayModule: HostModule {
         owner.thumbnails.clear()
         if session == archiveSession {
             archiveRevision &+= 1
-            if active, connected { await refresh() }
+            if active, connected {
+                // This completed deletion is already known even if the next
+                // history read fails. Never offer its cached URL for a new drag.
+                warehouseRows.removeAll { removed.contains($0.id) }
+                exitingRows.removeAll { removed.contains($0.id) }
+                acceptedRows = acceptedRows.filter { !removed.contains($0.key) }
+                recomputeVisibleScreenshots()
+                await refresh()
+            }
         }
         return removed
     }
@@ -1593,7 +1672,7 @@ public final class TrayModule: HostModule {
                 // Keep the last successful presentation and its scroll anchor.
                 // Each attachment/deletion still validates the current store row;
                 // a failed read does not mean that the user's library is empty.
-                warehouseReadIssue = "暂时无法读取截图仓库；资料未删除，请稍后重试。"
+                warehouseReadIssue = "暂时无法读取截图仓库，请稍后重试。"
             }
         }
     }

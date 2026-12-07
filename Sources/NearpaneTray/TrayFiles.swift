@@ -1,10 +1,47 @@
 import AppKit
+import Darwin
 import Foundation
 
 struct SavedTrayFile: Identifiable, Equatable, Sendable {
     let id: UUID
     let url: URL
     let savedAt: Date
+    /// Historical import location, never an authority for opening, renaming or
+    /// deleting the saved copy. Older records have no recoverable origin.
+    let importedFrom: URL?
+
+    init(id: UUID, url: URL, savedAt: Date, importedFrom: URL? = nil) {
+        self.id = id; self.url = url; self.savedAt = savedAt
+        self.importedFrom = importedFrom
+    }
+
+    var originDescription: String? {
+        importedFrom.map { ($0.path as NSString).abbreviatingWithTildeInPath }
+    }
+
+    /// Show the shortest useful directory suffix when current names collide.
+    /// Expanding common leaf folders (A/Downloads, B/Downloads) keeps the
+    /// distinguishing part visible instead of truncating it in a full path.
+    static func originHints(in files: [Self]) -> [UUID: String] {
+        var hints: [UUID: String] = [:]
+        for group in Dictionary(grouping: files, by: { $0.url.lastPathComponent }).values where group.count > 1 {
+            let directories = Set(group.compactMap { $0.importedFrom?.deletingLastPathComponent().pathComponents })
+            var suffixCounts: [[String]: Int] = [:]
+            for directory in directories {
+                for start in directory.indices { suffixCounts[Array(directory[start...]), default: 0] += 1 }
+            }
+            for file in group {
+                guard let origin = file.importedFrom else { hints[file.id] = "来源未记录"; continue }
+                let components = origin.deletingLastPathComponent().pathComponents
+                var count = 1
+                while count < components.count && suffixCounts[Array(components.suffix(count)), default: 0] > 1 { count += 1 }
+                let directory = NSString.path(withComponents: Array(components.suffix(count)))
+                hints[file.id] = origin.lastPathComponent == file.url.lastPathComponent
+                    ? directory : directory + "/" + origin.lastPathComponent
+            }
+        }
+        return hints
+    }
 }
 
 struct TrayFileInventory: Sendable {
@@ -51,16 +88,20 @@ actor TrayFileStore: TrayFileStorage {
     private struct RecordMetadata: Codable {
         let name: String
         let savedAt: Date
+        let importedFrom: URL?
     }
     private func metadataURL(_ id: UUID) -> URL {
         root.appendingPathComponent(".nearpane-record-" + id.uuidString + ".json")
     }
 
-    func save(_ source: URL) throws -> SavedTrayFile {
+    // Match the asynchronous requirements explicitly. A synchronous actor
+    // overload otherwise loses to the protocol extension at concrete call
+    // sites, even though existential dispatch finds the actor's witness.
+    func save(_ source: URL) async throws -> SavedTrayFile {
         try save(source, expected: nil)
     }
 
-    func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) throws -> SavedTrayFile {
+    func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile {
         try save(source, expected: expected)
     }
 
@@ -96,18 +137,19 @@ actor TrayFileStore: TrayFileStorage {
         let now = Date()
         try fm.setAttributes([.modificationDate: now], ofItemAtPath: stage.path)
         let metadata = metadataURL(id)
-        try JSONEncoder().encode(RecordMetadata(name: source.lastPathComponent, savedAt: now))
+        let importedFrom = source.standardizedFileURL
+        try JSONEncoder().encode(RecordMetadata(name: source.lastPathComponent, savedAt: now, importedFrom: importedFrom))
             .write(to: metadata, options: .atomic)
         // The visible UUID directory is the commit point. A failed move
         // cleans only this import's metadata; a crash beforehand leaves an
         // ignored sidecar, never an apparent completed import.
         do { try fm.moveItem(at: stage, to: final) }
         catch { try? fm.removeItem(at: metadata); throw error }
-        return .init(id: id, url: final.appendingPathComponent(source.lastPathComponent), savedAt: now)
+        return .init(id: id, url: final.appendingPathComponent(source.lastPathComponent), savedAt: now, importedFrom: importedFrom)
     }
 
-    func recent(now: Date = .now) throws -> [SavedTrayFile] {
-        try inventory(now: now).files
+    func recent(now: Date = .now) async throws -> [SavedTrayFile] {
+        try await inventory(now: now).files
     }
 
     /// User actions operate only on this record's owned directory. Never use a
@@ -118,19 +160,20 @@ actor TrayFileStore: TrayFileStorage {
               file.url.deletingLastPathComponent().resolvingSymlinksInPath() == directory.resolvingSymlinksInPath(),
               !file.url.lastPathComponent.isEmpty else { throw CocoaError(.fileReadNoPermission) }
         for location in [root, directory] {
-            let values = try location.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-            guard values.isDirectory == true, values.isSymbolicLink != true else {
-                throw CocoaError(.fileReadNoPermission)
+            // URL resource values can retain the pre-replacement type. Mutation
+            // admission must inspect the current directory without following a
+            // link, not reuse the inventory's cached Foundation attributes.
+            var current = stat()
+            guard lstat(location.path, &current) == 0 else {
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
             }
+            guard current.st_mode & S_IFMT == S_IFDIR else { throw CocoaError(.fileReadNoPermission) }
         }
-        let values = try file.url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-        guard values.isRegularFile == true, values.isSymbolicLink != true else {
-            throw CocoaError(.fileReadNoPermission)
-        }
+        _ = try TrayFileFingerprint.read(file.url)
         return directory
     }
 
-    func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) throws {
+    func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) async throws {
         let directory = try ownedDirectory(for: file)
         // Trash the owned container so Finder metadata does not leave a broken
         // empty record behind. The complete saved copy remains recoverable.
@@ -138,7 +181,7 @@ actor TrayFileStore: TrayFileStorage {
         try? FileManager.default.removeItem(at: metadataURL(file.id))
     }
 
-    func rename(_ file: SavedTrayFile, to proposedName: String) throws -> SavedTrayFile {
+    func rename(_ file: SavedTrayFile, to proposedName: String) async throws -> SavedTrayFile {
         let name = proposedName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != ".", name != "..", !name.contains("/"),
               !name.contains(":"), !name.utf8.contains(0) else { throw CocoaError(.fileWriteInvalidFileName) }
@@ -148,7 +191,7 @@ actor TrayFileStore: TrayFileStorage {
         let fm = FileManager.default
         try fm.moveItem(at: file.url, to: target)
         do {
-            try JSONEncoder().encode(RecordMetadata(name: name, savedAt: file.savedAt))
+            try JSONEncoder().encode(RecordMetadata(name: name, savedAt: file.savedAt, importedFrom: file.importedFrom))
                 .write(to: metadataURL(file.id), options: .atomic)
         } catch {
             // A failed metadata write must not report a successful rename. The
@@ -156,10 +199,10 @@ actor TrayFileStore: TrayFileStorage {
             try? fm.moveItem(at: target, to: file.url)
             throw error
         }
-        return .init(id: file.id, url: target, savedAt: file.savedAt)
+        return .init(id: file.id, url: target, savedAt: file.savedAt, importedFrom: file.importedFrom)
     }
 
-    func inventory(now: Date = .now) throws -> TrayFileInventory {
+    func inventory(now: Date = .now) async throws -> TrayFileInventory {
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .creationDateKey, .contentModificationDateKey]
         let folders: [URL]
@@ -226,7 +269,10 @@ actor TrayFileStore: TrayFileStorage {
                 guard let payload, let date = record?.savedAt ?? attrs.creationDate ?? attrs.contentModificationDate else {
                     incomplete = true; continue
                 }
-                result.append(.init(id: id, url: payload, savedAt: date))
+                // This optional display detail must not invent a source for old
+                // records or let malformed provenance invalidate healthy bytes.
+                let origin = (record?.importedFrom).flatMap { $0.isFileURL ? $0 : nil }
+                result.append(.init(id: id, url: payload, savedAt: date, importedFrom: origin))
             } catch {
                 // One inaccessible, missing or malformed UUID directory must
                 // never erase otherwise healthy records from the warehouse.

@@ -112,14 +112,18 @@ import Testing
         let window = ManagedWindowID(pid: 91, launch: 101, number: 12, element: UUID())
         var events = [String]()
         view.management = { _, state, _ in events.append(state) }
-        #expect(view.sample(screen: screen, override: .init(session: session, revision: 1, validUntil: 120,
-            observation: .native(window: window)), now: date, uptime: 100))
-        #expect(view.sample(screen: screen, override: nil, now: date, uptime: 101,
-                            suspended: true, systemOverview: .ordinary, ownedOrdinaryWindow: true))
-        #expect(view.sample(screen: screen, override: .init(session: session, revision: 2, validUntil: 120,
-            observation: .unknown), now: date, uptime: 102, systemOverview: .exposed, ownedOrdinaryWindow: true))
-        #expect(!view.sample(screen: screen, override: .init(session: session, revision: 3, validUntil: 120,
-            observation: .unknown), now: date, uptime: 103, systemOverview: .ordinary, ownedOrdinaryWindow: true))
+        let entered = view.sample(screen: screen, override: .init(session: session, revision: 1, validUntil: 120,
+            observation: .native(window: window)), now: date, uptime: 100)
+        #expect(entered)
+        let suspended = view.sample(screen: screen, override: nil, now: date, uptime: 101,
+                                    suspended: true, systemOverview: .ordinary, ownedOrdinaryWindow: true)
+        #expect(suspended)
+        let overview = view.sample(screen: screen, override: .init(session: session, revision: 2, validUntil: 120,
+            observation: .unknown), now: date, uptime: 102, systemOverview: .exposed, ownedOrdinaryWindow: true)
+        #expect(overview)
+        let returned = view.sample(screen: screen, override: .init(session: session, revision: 3, validUntil: 120,
+            observation: .unknown), now: date, uptime: 103, systemOverview: .ordinary, ownedOrdinaryWindow: true)
+        #expect(!returned)
         #expect(events == ["hold", "unknown"])
     }
 

@@ -3,6 +3,40 @@ import Testing
 @testable import NearpaneTray
 
 struct FileArchiveManagementTests {
+    @Test func concreteAndProtocolStorageCallsUseTheSameMutationsAndPartialInventory() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("source.txt")
+        try Data("source bytes".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let storage: any TrayFileStorage = store
+        let snapshot = try TrayFileFingerprint.read(source)
+        let first = try await store.saveDownload(source, matching: snapshot)
+        let second = try await storage.saveDownload(source, matching: snapshot)
+        let renamedFirst = try await store.rename(first, to: "first.txt")
+        let renamedSecond = try await storage.rename(second, to: "second.txt")
+        let malformed = store.root.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: malformed, withIntermediateDirectories: false)
+        let concrete = try await store.inventory(now: .now)
+        let erased = try await storage.inventory(now: .now)
+        #expect(concrete.incomplete && erased.incomplete)
+        #expect(Set(concrete.files.map(\.id)) == Set([first.id, second.id]))
+        #expect(concrete.files == erased.files)
+        let trash = root.appendingPathComponent("trash")
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
+        let move: @Sendable (URL) throws -> Void = { directory in
+            try FileManager.default.moveItem(at: directory, to: trash.appendingPathComponent(directory.lastPathComponent))
+        }
+        try await store.trash(renamedFirst, using: move)
+        try await storage.trash(renamedSecond, using: move)
+        #expect(try await store.recent().isEmpty)
+        #expect(try await storage.recent(now: .now).isEmpty)
+        #expect(try Data(contentsOf: source) == Data("source bytes".utf8))
+        #expect(try Data(contentsOf: trash.appendingPathComponent(first.id.uuidString).appendingPathComponent("first.txt")) == Data("source bytes".utf8))
+        #expect(try Data(contentsOf: trash.appendingPathComponent(second.id.uuidString).appendingPathComponent("second.txt")) == Data("source bytes".utf8))
+    }
+
     @Test func rangeAndToggleSelectionKeepStableIdentitiesAcrossReorderAndRemoval() {
         let order = (0..<8).map { _ in UUID() }
         var selection = ArchiveSelection()

@@ -276,6 +276,7 @@ struct NotebookLibraryView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
                                     TaskBoardRow(notebook: notebook, task: task, width: min(760, geometry.size.width),
+                                        isSidebar: false,
                                         focusRequest: addedTaskID == task.id ? 1 : 0,
                                         onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
                                         onFocusChanged: { editing in

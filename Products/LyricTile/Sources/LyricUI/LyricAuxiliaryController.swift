@@ -310,13 +310,11 @@ public struct LyricAuxiliaryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 17) {
                     songHeading
-                    LabeledContent(localized("来源", "Source"), value: document.source.providerID)
-                    LabeledContent(localized("歌词格式", "Format"), value: document.originalFormat.rawValue)
+                    LabeledContent(localized("来源", "Source"), value: sourceName(document.source.providerID))
+                    LabeledContent(localized("歌词格式", "Format"), value: formatName(document.originalFormat))
                     LabeledContent(localized("时间信息", "Timing"), value: document.timingLevel == .token ? localized("逐字时间", "Word timing") : document.timingLevel == .line ? localized("逐行时间", "Line timing") : localized("纯文本", "Plain text"))
                     if let credit = document.source.contributorCredit, !credit.isEmpty { LabeledContent(localized("提供者", "Contributor"), value: credit) }
-                    if document.source.providerID == "local" {
-                        Text(localized("本地歌词", "Local lyrics")).font(.system(size: 12))
-                    } else if let attribution = document.source.rights.attributionText, !attribution.isEmpty {
+                    if document.source.providerID != "local", let attribution = document.source.rights.attributionText, !attribution.isEmpty {
                         Text(attribution).font(.system(size: 12))
                     }
                     if let url = document.source.sourceURL { Link(localized("打开来源页面", "Open source page"), destination: url) }
@@ -329,6 +327,25 @@ public struct LyricAuxiliaryView: View {
                 }.font(.system(size: 12)).padding(contentInsets(24)).frame(maxWidth: .infinity, alignment: .leading)
             }.textSelection(.enabled)
         } else { ContentUnavailableView(localized("还没有歌词来源", "No lyric source yet"), systemImage: "text.badge.questionmark") }
+    }
+    private func sourceName(_ provider: String) -> String {
+        switch provider {
+        case "local": localized("本地导入", "Local import")
+        case "lrclib": "LRCLIB"
+        default: provider
+        }
+    }
+    private func formatName(_ format: LyricDomain.Format) -> String {
+        switch format {
+        case .lrc: "LRC"
+        case .lrcx: "LRCX"
+        case .enhancedLRC: localized("增强 LRC", "Enhanced LRC")
+        case .ttmlAppleAMLL: "TTML"
+        case .qrcPlaintext: "QRC"
+        case .yrcPlaintext: "YRC"
+        case .lyricsfileV1Draft: "Lyricsfile"
+        case .plainText: localized("纯文本", "Plain text")
+        }
     }
     private var fullLyrics: some View {
         ScrollViewReader { proxy in

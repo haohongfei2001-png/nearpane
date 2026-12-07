@@ -1175,6 +1175,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             guard let self else { return }
             if page == "permissions" {
                 settingsNavigation.showPermissions()
+            } else if page == "modules" {
+                settingsNavigation.showModules()
             } else if id == BuiltinCatalog.files, page == "library" {
                 settingsNavigation.showFileArchive()
             } else if (id == BuiltinCatalog.memo || id == BuiltinCatalog.tasks),

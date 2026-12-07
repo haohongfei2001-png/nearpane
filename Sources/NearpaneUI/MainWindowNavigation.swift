@@ -275,6 +275,14 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 }
 
 enum ModulePresentation {
+    /// Read the same installation and runtime facts as module management. This
+    /// must not revalidate a signed package on a button or layout path.
+    @MainActor static func needsRecovery(_ id: String, registry: ModuleRegistry,
+        installation: OfficialModuleStore?) -> Bool {
+        if registry.states[id] == .degraded { return true }
+        return PublicReleasePreset.moduleIDs.contains(id) && installation?.isInstalled(id) == false
+    }
+
     static func title(_ manifest: ModuleManifest) -> String {
         switch manifest.id {
         case BuiltinCatalog.voice: "语音"

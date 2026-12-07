@@ -14,11 +14,12 @@ struct DomainButtonBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
+    var openManagement: ((String, String?) -> Void)? = nil
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: false)
+            captureSessionActive: captureSessionActive, overflow: false, openManagement: openManagement)
     }
 }
 
@@ -31,11 +32,12 @@ struct DomainButtonOverflowBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
+    var openManagement: ((String, String?) -> Void)? = nil
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: true)
+            captureSessionActive: captureSessionActive, overflow: true, openManagement: openManagement)
     }
 }
 
@@ -49,6 +51,7 @@ private struct DomainButtons: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     let overflow: Bool
+    let openManagement: ((String, String?) -> Void)?
 
     private var favorites: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
     private var favoriteIDs: Set<String> { Set(favorites.map(\.id)) }
@@ -101,8 +104,18 @@ private struct DomainButtons: View {
         }
         #endif
         ForEach(manifests) { manifest in
-            DomainButtonCell(host: host, manifest: manifest, selected: selection.activeModuleID == manifest.id) {
+            let needsRecovery = ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
+                installation: modules?.installation)
+            DomainButtonCell(host: host, manifest: manifest,
+                             selected: selection.activeModuleID == manifest.id && !needsRecovery) {
                 NotebookTextEditor.finishSidebarEditing()
+                if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
+                                                    installation: modules?.installation) {
+                    if selection.activeModuleID == manifest.id { selection.closeDomain() }
+                    selection.collapseOverflow()
+                    (modules?.openManagementPage ?? openManagement)?(manifest.id, "modules")
+                    return
+                }
                 // An automatic arrival opens More over its workspace. Its first
                 // choice exposes that workspace; a later manual repeat closes it.
                 let keepsCurrentDomain = selection.activeModuleID == manifest.id &&

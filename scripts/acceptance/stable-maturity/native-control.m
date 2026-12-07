@@ -99,8 +99,10 @@ int main(int argc, const char **argv) { @autoreleasepool {
     if ([operation isEqual:@"permissions"]) {
         TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
         NSString *sourceID = (__bridge NSString *)TISGetInputSourceProperty(source, kTISPropertyInputSourceID);
+        NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
         emit(@{@"ax":@(AXIsProcessTrusted()), @"postEvents":@(CGPreflightPostEventAccess()),
-               @"screenCapture":@(CGPreflightScreenCaptureAccess()), @"inputSource":sourceID ?: @""});
+               @"screenCapture":@(CGPreflightScreenCaptureAccess()), @"inputSource":sourceID ?: @"",
+               @"frontPID":@(front.processIdentifier), @"frontBundle":front.bundleURL.path ?: @""});
         CFRelease(source); return 0;
     }
     pid_t pid = [request[@"pid"] intValue];
@@ -111,7 +113,14 @@ int main(int argc, const char **argv) { @autoreleasepool {
     }
     AXUIElementRef root = AXUIElementCreateApplication(pid);
     AXUIElementSetMessagingTimeout(root, 2);
+    if ([operation isEqual:@"windows"]) {
+        NSArray *all = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID));
+        NSMutableArray *own = [NSMutableArray new];
+        for (NSDictionary *window in all) if ([window[(__bridge NSString *)kCGWindowOwnerPID] intValue] == pid) [own addObject:window];
+        emit(own); return 0;
+    }
     if ([operation isEqual:@"activate"]) { [app activateWithOptions:0]; return 0; }
+    if ([operation isEqual:@"hide"]) { emit(@{@"accepted":@([app hide])}); return 0; }
     if ([operation isEqual:@"quit"]) { emit(@{@"accepted":@([app terminate])}); return 0; }
     if ([operation isEqual:@"key"] || [operation isEqual:@"type"]) {
         id focused = attr(root, kAXFocusedUIElementAttribute);
@@ -130,6 +139,18 @@ int main(int argc, const char **argv) { @autoreleasepool {
     if ([operation isEqual:@"tree"]) { emit(rows); return 0; }
     if (matches.count != 1) { emit(@{@"error":@"Expected one native element", @"matches":@(matches.count), @"id":wanted ?: @""}); return 5; }
     AXUIElementRef target = (__bridge AXUIElementRef)matches.firstObject;
+    if ([operation isEqual:@"frame"]) {
+        NSArray *values = request[@"frame"];
+        if (![attr(target, kAXRoleAttribute) isEqual:@"AXWindow"] || values.count != 4) return 2;
+        CGPoint position = CGPointMake([values[0] doubleValue], [values[1] doubleValue]);
+        CGSize size = CGSizeMake([values[2] doubleValue], [values[3] doubleValue]);
+        if (!isfinite(position.x) || !isfinite(position.y) || !isfinite(size.width) || !isfinite(size.height) || size.width <= 0 || size.height <= 0) return 2;
+        AXValueRef s = AXValueCreate(kAXValueCGSizeType, &size), p = AXValueCreate(kAXValueCGPointType, &position);
+        AXError resized = AXUIElementSetAttributeValue(target, kAXSizeAttribute, s);
+        AXError moved = AXUIElementSetAttributeValue(target, kAXPositionAttribute, p);
+        CFRelease(s); CFRelease(p);
+        emit(@{@"sizeError":@(resized), @"positionError":@(moved)}); return resized == 0 && moved == 0 ? 0 : 6;
+    }
     if ([operation isEqual:@"press"] || [operation isEqual:@"menu"]) {
         AXError error = AXUIElementPerformAction(target, [operation isEqual:@"press"] ? kAXPressAction : kAXShowMenuAction);
         emit(@{@"axError":@(error)}); return error == kAXErrorSuccess ? 0 : 6;

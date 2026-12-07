@@ -463,6 +463,7 @@ public struct FileTraySurface: View {
         self.module = module; self.settings = settings
     }
     public var body: some View {
+        let originHints = SavedTrayFile.originHints(in: module.visibleFiles)
         GeometryReader { geometry in
             let padding = settings.points(.trayPadding, in: geometry.size.width)
             let gap = settings.points(.columnGap, in: geometry.size.width)
@@ -475,13 +476,19 @@ public struct FileTraySurface: View {
                                     SavedFileIcon(url: file.url, size: 28)
                                         .overlay { if module.attachingFileIDs.contains(file.id) { ProgressView().controlSize(.small) } }
                                     Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
+                                    if let originHint = originHints[file.id] {
+                                        Text(originHint).font(.caption2).foregroundStyle(.secondary)
+                                            .lineLimit(1).truncationMode(.middle)
+                                    }
                                 }
                                 .frame(maxWidth: .infinity).frame(height: 63)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .onDrag { NSItemProvider(object: file.url as NSURL) }
-                            .help("点击附加到草稿；也可拖出使用。\n" + file.url.lastPathComponent)
+                            .help("点击附加到草稿；也可拖出使用。\n" + file.url.lastPathComponent
+                                + (originHints[file.id].map { "\n收录来源：" + (file.originDescription ?? $0) } ?? ""))
+                            .accessibilityValue(originHints[file.id].map { "收录来源：" + (file.originDescription ?? $0) } ?? "")
                             .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
                         }
                     }.padding(padding)
@@ -544,6 +551,7 @@ public struct FileTraySurface: View {
         @Bindable var state = state
         let files = matching
         let order = files.map(\.id)
+        let originHints = SavedTrayFile.originHints(in: module.archivedFiles)
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 if state.selecting || !state.selection.ids.isEmpty {
@@ -574,7 +582,7 @@ public struct FileTraySurface: View {
                 // independent, and materialize icons only for visible content.
                 ScrollView {
                     LazyVStack(spacing: 2) {
-                        ForEach(files) { file in row(file, order: order) }
+                        ForEach(files) { file in row(file, order: order, originHint: originHints[file.id]) }
                     }
                     .padding(2)
                 }.scrollIndicators(.never)
@@ -614,7 +622,7 @@ public struct FileTraySurface: View {
             }
         }
     }
-    private func row(_ file: SavedTrayFile, order: [UUID]) -> some View {
+    private func row(_ file: SavedTrayFile, order: [UUID], originHint: String?) -> some View {
         HStack(spacing: 10) {
             if state.selecting {
                 Image(systemName: state.selection.ids.contains(file.id) ? "checkmark.circle.fill" : "circle")
@@ -622,7 +630,13 @@ public struct FileTraySurface: View {
                     .accessibilityHidden(true)
             }
             SavedFileIcon(url: file.url, size: 24)
-            Text(file.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(file.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                if let originHint {
+                    Text("来源：" + originHint).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+            }
             Spacer()
             Text(file.savedAt, format: .dateTime.year().month().day().hour().minute())
                 .font(.caption).foregroundStyle(.secondary)
@@ -650,9 +664,11 @@ public struct FileTraySurface: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(file.url.lastPathComponent)
+        .accessibilityValue(originHint.map { "收录来源：" + (file.originDescription ?? $0) } ?? "")
         .accessibilityAddTraits(state.selection.ids.contains(file.id) ? [.isSelected] : [])
         .accessibilityIdentifier("file-archive-item-" + file.id.uuidString)
-        .help("双击打开保存副本；可拖到其他应用。")
+        .help("双击打开保存副本；可拖到其他应用。"
+            + (originHint.map { "\n收录来源：" + (file.originDescription ?? $0) } ?? ""))
     }
     private func remove(_ ids: Set<UUID>) {
         Task {

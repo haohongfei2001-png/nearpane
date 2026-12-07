@@ -72,6 +72,66 @@ struct ScreenshotArchiveDeletionTests {
         await fixture.close()
     }
 
+    private func awaitDeleteAdmission(_ id: UUID, module: TrayModule) async throws {
+        for _ in 0..<200 {
+            if module.archiveDeletionIsPending(id) { return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try #require(module.archiveDeletionIsPending(id))
+    }
+
+    @Test(arguments: [false, true])
+    func nativeDragKeepsItsOriginalAndDeleteFinishesAfterAcceptOrCancel(accepted: Bool) async throws {
+        let fixture = try Fixture()
+        let row = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        let otherFile = fixture.media.deletingLastPathComponent().appendingPathComponent("other.png")
+        try fixture.bytes.write(to: otherFile)
+        let other = try await fixture.store.importAsset(ImportedAsset(sourceKey: "unrelated-drag", fileName: otherFile.lastPathComponent,
+            sha256: fixture.image.sha256, byteCount: fixture.image.byteCount, pixelWidth: 40, pixelHeight: 20,
+            mediaType: "image/png", origin: .synthetic))
+        await fixture.module.refresh()
+        let use = try #require(fixture.module.beginNativeDrag(row, session: session))
+        let deletion = Task { await fixture.module.deleteArchiveImage(row, session: session) }
+        defer { fixture.module.releaseDragOriginal(use); deletion.cancel() }
+        try await awaitDeleteAdmission(row.id, module: fixture.module)
+        #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
+        #expect(try await !fixture.store.isRetiredMedia(row.id))
+        #expect(fixture.module.beginNativeDrag(row, session: session) == nil)
+        let otherUse = try #require(fixture.module.beginNativeDrag(other, session: session))
+        fixture.module.releaseDragOriginal(otherUse)
+        if accepted {
+            await fixture.module.finishDrag(row, session: session)
+            #expect(try await fixture.store.asset(id: row.id)?.visibility == .swallowed)
+        }
+        fixture.module.releaseDragOriginal(use)
+        #expect(await deletion.value)
+        #expect(!fixture.module.archiveDeletionIsPending(row.id))
+        #expect(!FileManager.default.fileExists(atPath: fixture.media.path))
+        #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(fixture.media.lastPathComponent)) == fixture.bytes)
+        #expect(try Data(contentsOf: otherFile) == fixture.bytes)
+        #expect(fixture.module.beginNativeDrag(row, session: session) == nil)
+        await fixture.close()
+    }
+
+    @Test func cancellingAWaitingDeleteLeavesTheDragAndOriginalUsable() async throws {
+        let fixture = try Fixture()
+        let row = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        let use = try #require(fixture.module.beginNativeDrag(row, session: session))
+        let deletion = Task { await fixture.module.deleteArchiveImage(row, session: session) }
+        defer { fixture.module.releaseDragOriginal(use); deletion.cancel() }
+        try await awaitDeleteAdmission(row.id, module: fixture.module)
+        deletion.cancel()
+        #expect(await !deletion.value)
+        #expect(!fixture.module.archiveDeletionIsPending(row.id))
+        #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
+        #expect(try await !fixture.store.isRetiredMedia(row.id))
+        fixture.module.releaseDragOriginal(use)
+        #expect(await fixture.module.deleteArchiveImage(row, session: session))
+        await fixture.close()
+    }
+
     private func unresolvedInput(_ fixture: Fixture) async throws -> (TransferOperation, UUID, UUID, TransferReceipt) {
         let target = TargetLease(adapterID: "simulation", surface: .simulation, applicationID: "fixture",
             sessionID: "fixture", windowID: "window", documentID: "document", composerID: "composer", draftGeneration: "draft")

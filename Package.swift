@@ -20,7 +20,7 @@ struct DomainLock: Decodable {
     let domains: [String: DomainPin]
 }
 let domains: [Target.Dependency] = full ? ["NearpaneVoice", "NearpaneTray", "RiftletFeedback", "NearpaneLyricsModule", "LyricUI", "LyricPlayback"] : []
-let fixtureDomains: [Target.Dependency] = full ? ["SaytileKit", "RiftletCore", "RiftletCapture"] : []
+let fixtureDomains: [Target.Dependency] = full ? ["SaytileKit", "RiftletCore", "RiftletCapture", "CSQLite"] : []
 let manifestRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 #if arch(arm64)
 let engineTriple = "aarch64-apple-darwin"

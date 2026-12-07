@@ -63,6 +63,10 @@ import Testing
         #expect(editor(in: host) === paper)
 
         try #require(window.makeFirstResponder(paper))
+        // A sidebar's nonactivating domain button can leave this library
+        // window key. It must only finish an editor owned by the sidebar.
+        NotebookTextEditor.finishSidebarEditing()
+        try #require(window.firstResponder === paper)
         let coordinator = try #require(paper.delegate as? NotebookTextEditor.Coordinator)
         paper.insertText("新", replacementRange: NSRange(location: 0, length: (paper.string as NSString).length))
         // Wait for the observed model change to reach the SwiftUI row. Before

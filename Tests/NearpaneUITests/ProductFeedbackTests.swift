@@ -1,6 +1,7 @@
 #if canImport(RiftletFeedback)
 import Foundation
 import Testing
+import CSQLite
 import RiftletFeedback
 import NearpaneCore
 @testable import NearpaneUI
@@ -97,12 +98,32 @@ struct ProductFeedbackUITests {
         for _ in 0..<120 where controller.draftSaveIssue != nil { try await Task.sleep(for: .milliseconds(25)) }
         #expect(controller.draftSaveIssue == nil)
         #expect(await gate.attempts >= 2)
-        let independent = try FeedbackStore(directory: root)
-        let persisted = try await independent.draft()
+        // FeedbackStore owns an exclusive writer lock for its lifetime. Verify
+        // committed bytes through an independent read-only SQLite connection;
+        // opening a second store here tests writer exclusion, not persistence.
+        let persisted = try persistedDraft(in: root)
         #expect(persisted.text.hasSuffix(controller.content.text))
         #expect(await transport.requests.isEmpty)
-        try await independent.closeForTesting(clean: false)
         #expect(await controller.prepareForTermination())
+    }
+
+    private func persistedDraft(in root: URL) throws -> FeedbackDraft {
+        var rawDatabase: OpaquePointer?
+        let opened = sqlite3_open_v2(root.appendingPathComponent("feedback.sqlite").path,
+                                    &rawDatabase, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nil)
+        defer { if let rawDatabase { sqlite3_close(rawDatabase) } }
+        try #require(opened == SQLITE_OK)
+        let database = try #require(rawDatabase)
+        var statement: OpaquePointer?
+        let prepared = sqlite3_prepare_v2(database, "SELECT payload FROM draft WHERE id = 1", -1, &statement, nil)
+        defer { sqlite3_finalize(statement) }
+        try #require(prepared == SQLITE_OK)
+        let stepped = sqlite3_step(statement)
+        try #require(stepped == SQLITE_ROW)
+        let bytes = try #require(sqlite3_column_blob(statement, 0))
+        let count = Int(sqlite3_column_bytes(statement, 0))
+        try #require(count > 0)
+        return try JSONDecoder().decode(FeedbackDraft.self, from: Data(bytes: bytes, count: count))
     }
 
     @Test func updateDeferredAfterFeedbackDrainsRestoresTheEditableDraftWithoutSending() async throws {
