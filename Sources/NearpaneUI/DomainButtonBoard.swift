@@ -149,11 +149,12 @@ private struct DomainButtonCell: View {
             VStack(spacing: 3) {
                 Image(systemName: manifest.id == BuiltinCatalog.screenshots ? "camera" : manifest.symbol)
                     .font(.system(size: 18)).frame(height: 23)
+                    .foregroundStyle(selected ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
                 Text(ModulePresentation.title(manifest))
                     .font(.system(size: 10, weight: selected ? .semibold : .regular))
                     .lineLimit(1).minimumScaleFactor(0.8)
+                    .foregroundStyle(Color(nsColor: selected ? SidebarTextColor.primary : SidebarTextColor.secondary))
             }
-            .foregroundStyle(selected ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
             .frame(width: 56, height: 56)
             .background(selected ? host.configuration.accent.color.opacity(0.12) : Color.clear,
                         in: RoundedRectangle(cornerRadius: 11, style: .continuous))

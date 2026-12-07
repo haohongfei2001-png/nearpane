@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 
+private typealias IconState<Value> = State<Value>
+
 /// IconServices can block when first contacting a file provider. Archive and
 /// board layout must not wait for it on the main thread; keep the cache bounded.
 private actor SavedFileIcons {
@@ -18,7 +20,7 @@ private actor SavedFileIcons {
 struct SavedFileIcon: View {
     let url: URL
     let size: CGFloat
-    @State private var image: NSImage?
+    @IconState private var image: NSImage?
 
     var body: some View {
         Group {

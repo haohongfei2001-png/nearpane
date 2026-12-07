@@ -88,9 +88,11 @@ struct NotebookSaveStatus: View {
             if notebook.hasUnsavedChanges {
                 Button("重试保存") { _ = notebook.retrySave(asynchronously: true) }
                     .font(.caption).buttonStyle(.borderless)
+                    .accessibilityIdentifier("notebook-retry-save")
             } else if notebook.recoveryAvailable {
                 Button("恢复最近保存的副本") { _ = notebook.recoverLastSavedCopy() }
                     .font(.caption).buttonStyle(.borderless)
+                    .accessibilityIdentifier("notebook-recover-saved-copy")
             }
         }
     }

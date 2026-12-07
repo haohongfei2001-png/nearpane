@@ -96,24 +96,31 @@ public struct LyricAuxiliaryView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            switch page {
-            case .welcome: welcome
-            case .settings: settings
-            case .candidates: candidates
-            case .adjustment: adjustment
-            case .source: source
-            case .fullLyrics: fullLyrics
-            }
-            if let message = model.actionMessage {
-                HStack(alignment: .top) {
-                    Text(message).font(.system(size: 11)).textSelection(.enabled)
-                    Spacer(minLength: 8)
-                    Button { model.actionMessage = nil } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.plain).accessibilityLabel(localized("关闭提示", "Dismiss message"))
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                switch page {
+                case .welcome: welcome
+                case .settings: settings
+                case .candidates: candidates
+                case .adjustment: adjustment
+                case .source: source
+                case .fullLyrics: fullLyrics
                 }
-                .padding(12).background(Color.secondary.opacity(0.08))
+                if let message = model.actionMessage {
+                    HStack(alignment: .top) {
+                        Text(message).font(.system(size: 11)).textSelection(.enabled)
+                        Spacer(minLength: 8)
+                        Button { model.actionMessage = nil } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.plain).accessibilityLabel(localized("关闭提示", "Dismiss message"))
+                    }
+                    .padding(12).background(Color.secondary.opacity(0.08))
+                }
             }
+            // The embedded detail owns one shared horizontal inset. Inner
+            // sections retain only vertical padding, so headings, lyrics and
+            // actions align without depending on the Host to add another layer.
+            .padding(.horizontal, embedded ? min(24, max(16, geometry.size.width / 24)) : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -324,19 +331,26 @@ public struct LyricAuxiliaryView: View {
         } else { ContentUnavailableView(localized("还没有歌词来源", "No lyric source yet"), systemImage: "text.badge.questionmark") }
     }
     private var fullLyrics: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                songHeading
-                Spacer()
-                Button(localized("回到当前句", "Current line")) { followsCurrentLine = true; model.returnToCurrent() }
+        ScrollViewReader { proxy in
+            let currentID = model.currentCue?.id
+            let selection = model.snapshot.selection
+            let documentHash = model.document?.contentHash
+            let canSeek = model.canSeek
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    songHeading
+                    Spacer()
+                    Button(localized("回到当前句", "Current line")) {
+                        followsCurrentLine = true
+                        model.returnToCurrent()
+                        if let id = model.currentCue?.id {
+                            withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(id, anchor: .center) }
+                        }
+                    }
                     .font(.system(size: 11)).disabled(model.document?.timingLevel == .some(.none))
-            }.padding(contentInsets(18))
-            Divider()
-            ScrollViewReader { proxy in
-                let currentID = model.currentCue?.id
-                let selection = model.snapshot.selection
-                let documentHash = model.document?.contentHash
-                let canSeek = model.canSeek
+                    .accessibilityIdentifier("lyrics-current-line")
+                }.padding(contentInsets(18))
+                Divider()
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
                         ForEach(model.leadCues, id: \.id) { cue in
@@ -356,14 +370,15 @@ public struct LyricAuxiliaryView: View {
                             onVisibilityChanged: { [weak model] in model?.setFullLyricsVisible($0) }))
                 }
                 .simultaneousGesture(DragGesture(minimumDistance: 2).onChanged { _ in followsCurrentLine = false })
-                .onAppear {
-                    if followsCurrentLine, let id = model.currentCue?.id { proxy.scrollTo(id, anchor: .center) }
+                .task(id: documentHash) { @MainActor in
+                    // Wait for this document's lazy rows to join the scroll
+                    // hierarchy; paused playback may never emit another cue.
+                    await Task.yield()
+                    guard !Task.isCancelled, followsCurrentLine, let id = model.currentCue?.id else { return }
+                    proxy.scrollTo(id, anchor: .center)
                 }
                 .onChange(of: currentID) { _, id in
                     if followsCurrentLine, let id { withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(id, anchor: .center) } }
-                }
-                .onChange(of: followsCurrentLine) { _, follows in
-                    if follows, let id = model.currentCue?.id { proxy.scrollTo(id, anchor: .center) }
                 }
             }
         }

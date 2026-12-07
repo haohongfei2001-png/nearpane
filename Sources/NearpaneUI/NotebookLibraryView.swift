@@ -48,9 +48,7 @@ struct NotebookLibraryView: View {
     var body: some View {
         Group {
             if !notebook.readable {
-                MainWindowEmptyState(symbol: "exclamationmark.doc",
-                    title: "暂时无法打开记事本",
-                    message: notebook.issue ?? "原有资料已保留，请稍后重试。")
+                unavailable
             } else if kind == .tasks {
                 tasks
             } else if kind == .vocabulary {
@@ -64,6 +62,26 @@ struct NotebookLibraryView: View {
         .onAppear(perform: restoreNavigation)
         .onDisappear(perform: rememberNavigation)
         .onChange(of: navigation?.notebookNavigationRevision) { _, _ in applyNavigation() }
+    }
+
+    private var unavailable: some View {
+        let title = switch kind {
+        case .notes: "暂时无法打开记事本"
+        case .tasks: "暂时无法打开待办"
+        case .vocabulary: "暂时无法打开生词本"
+        }
+        return VStack(spacing: 12) {
+            Image(systemName: "exclamationmark.doc").font(.system(size: 28, weight: .light)).foregroundStyle(.tertiary)
+            Text(title).font(.system(size: 14, weight: .medium))
+            if notebook.issue == nil {
+                Text("原有资料已保留，请稍后重试。").font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            NotebookSaveStatus(notebook: notebook)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 360)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityIdentifier("notebook-library-unavailable")
     }
 
     private var timeline: some View {

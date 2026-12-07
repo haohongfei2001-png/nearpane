@@ -190,6 +190,8 @@
 - `e190fb53`：截图仓库、连续记事本/待办/词句仓库、设置导航/内容页、模块管理、Spaces 桌面卡片和侧栏板统一隐藏 SwiftUI 滚动指示器；不再使用 `.automatic` 显示系统滚动条。
 - `01c24d8a`：记事本编辑器和截图仓库的 AppKit `NSScrollView` 不再创建可见滚动条；共享 overlay modifier 也默认隐藏指示器。鼠标滚轮与触控板仍使用原生滚动，不改系统全局偏好。
 
+**0.0.8 原生画面补证，截图仓库及模块页须重验。** 在 `53c08df`（ARM macOS 27.0.1）截图仓库点击图片，再从设置返回，前后两张 920 × 679 窗口图在 y=210 处均可见 x=414…424 的深灰 `#7A7A7A` 指示器。对应 AX 树读出 11 × 402 pt 的指示区。另在 `138b4b4` 的 macOS 26.7.2 工程夹具中，模块列表三种窗宽／外观画面出现约 11 px 宽的滚动条，截图发生在改变条件后的约 400 ms。窗口证据足以重开上述路径的视觉复验；持续可见时间、系统「显示滚动条」偏好和完整 Stable 五模块组合另测。建议同一内容在空闲 0.4／2／5 秒、主动滚动、设置返回三种条件下取证。保留其他表面以前的通过结果。[截图仓库及 AX 回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791) · [模块页三张原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47927796362/artifacts/16109957809)
+
 ### NP-SETTINGS-PERF-001 — 设置操作响应与性能达到消费级标准
 
 - **优先级：** P1
@@ -215,6 +217,8 @@
   3. 明确区分停用、卸载模块功能包和删除个人资料；停用/卸载不默认删除历史资料。
   4. 删除操作应在模块管理上下文中独立呈现，不污染普通行为设置。
 - **验收标准：** 逐一检查所有已安装、可下载和宿主内置模块；可卸载模块的移除入口一致，设置中无删除按钮，启停操作不会误触卸载，用户资料保留。
+
+**0.0.8（128）原生视觉补证，P2 确认内容。** `53c08df`，ARM macOS 27.0.1。模块列表同时出现截图板和音乐板。从截图板的更多菜单选择卸载，确认面板的标题和最终按钮均只写「卸载模块」，背景也没有明显选中的模块。原回执确认操作针对截图板，卸载本身成功。建议标题带上模块名，以便用户确认；分别从两个模块打开确认面板，验证目标、取消及最终结果。[原图 `stable-settings-evidence/native/lifecycle-uninstall-confirmation.png` 和回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791) · [候选固定文案](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/ModuleManagementView.swift#L242-L247)
 
 ### NP-MODULE-REPOSITORY-001 — 模块启停与对应仓库状态联动
 
@@ -311,6 +315,10 @@
 
 **文件工作流实际无法开始。** 05:40:10.977 从原生全屏 Space 1099 返回普通 Space 4，签名 Host PID 3953 的普通侧栏 9295 和小竖条 9935 均离屏。其后约 +45.5、+90.6、+120.3 秒的三个普通桌面采样均看到同两个窗号、alpha 1、成员包含 Space 4、在屏标记为 false。05:40:40—05:41:07 连续六次从模块管理页寻找文件板，签名界面均未呈现文件板内容和竖条入口；各次独立轮询约 3 秒。一次原本要拖入单文件并移动源件，另五次要导入同名文件；这六次原生拖动源均只记录到就绪，发送指针及文件交付各 0 次。这一轮提供已知侧栏消失对业务入口的影响。离屏现象此前已有记录，当前全屏动作是否独立触发、两次采样之间每帧状态与恢复触发仍待确认。回归须在返桌面后实际把文件送入可用文件板并核对产品副本。[两窗口、六次业务尝试与搜索结果的脱敏收据](docs/verification/stable-0.0.7-patrol/sidebar-file-access-gap.json)。
 
+**同一原窗约四分钟后的恢复与快速对照（2026-12-08，UTC+8）。** 正式 Stable 0.0.7（127）、macOS 27.0（26A428）。06:52:30.208，测试窗口退出原生全屏，返回原普通 Space 4。原侧栏窗 9295 仍属于 Space 4、5、6，签名宿主 PID 始终为 3953。返回后 +0.112、45.626、90.711、140.636、186.427、231.493 秒的采样均读到该窗离屏。WindowServer 变化观察器在 +244.928 至 +245.886 秒之间记录它重新在原桌面显示。最初 40.728 秒属于同一次独占工作流，业务步骤已执行，结束时原侧栏仍缺。释放独占后，+131.211 至 +140.408 秒另有原生全屏 Space 1229 的记录，+140.636 秒已回 Space 4。最后两个用于界定恢复的轮询均在 Space 4。期间也记录到管理窗关闭、重新打开和仓库导航。四分余钟是从首次退出到同窗重新在屏的时差。该时段内途经过其他桌面，具体恢复触发条件未确定。
+
+06:48 的独立受控轮也从同一原窗、同一普通桌面开始。返回后原窗在 +0.851 至 +1.083 秒已经重新显示。预定的管理窗激活和 AXRaise 在 +15.345 秒才发出，其前后 14 类系统输入计数均未增加。两组均为各一次有完整时界的观察，不能从它们推算固定等待时长。06:54，在较长的同窗离屏期间，另一个状态栏命令试验先后四次确认原侧栏不在屏。因未能确认可用的图标或菜单，实际发出的正式菜单命令为 0，未取得菜单恢复效果的证据。回归应记录原 Space、原窗号与实际在屏时界，并单独验证从恢复的侧栏继续完成业务。[逐点窗口状态、输入对照及菜单尝试](docs/verification/stable-0.0.7-patrol/fullscreen-return-four-minutes.json)
+
 ### NP-STAGE-MANAGER-AVOIDANCE-001 — Stable 正式版避让 Apple 原生 Stage Manager 缩略栏
 
 - **优先级：** P1
@@ -369,6 +377,8 @@
 - **目标：** 支持自然的连续浏览、日期组织、仓库内必要检索、原生多选和批量删除；新截图进入、删除、页面切换均保持合理阅读锚点及仍存在的选中身份。批量删除复用真实资料删除机制，不能误删外部来源文件或已附加的内容。
 - **验收：** 以至少 200 张跨日期合成截图，验证连续新增时的稳定定位、多选/范围选择、批量删除与剩余原图/记录一致性，不只测单张图。
 - **127 实机复现，阅读中的截图移到下一页：** macOS 27.0（26A428），签名正式包和独立资料。打开一页末张合成截图的详情，在已授权的专用收录目录中加入一张新的系统截图，等待仓库自动刷新。6/6 次原图顺延至下一页首位，原详情随即消失。逐轮核对当前页可见卡片与磁盘活动记录一致，在下一页按原 ID 可重新打开，原文件 SHA-256 保持不变。同样的新图到达时，原图仅在同页顺延一位的 6/6 次均保留详情（位置对照见逐轮记录）。用户须翻页重开方能继续阅读。冻结实现按原页偏移重新查询，并在当前页找不到选中 ID 时直接清除它。建议用记录 ID 独立维持详情，并在返回列表时定位其新位置。回归需涵盖跨页新增、页内新增、真实删除和空页回退。[逐轮配对数据](docs/verification/stable-0.0.7-patrol/archive-page-selection.json) · [冻结源码 L98–106](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/ScreenshotArchiveView.swift#L98-L106)
+
+**0.0.8（128）原生视觉补证，P2 详情布局。** `53c08df`，ARM macOS 27.0.1。920 × 679 的管理窗内选择 320 × 180 的合成截图，详情实际绘制约 252 × 142，检查区到 x≈733 结束，右侧仍约有 187 px 空白。查看小字须离开当前预览。候选 `a1b712f` 的分栏仍固定最多 300 pt；可随窗口放大分配空间，并提供原尺寸查看。回归宽／窄窗、横／竖图与返回后选择。[原生图 `stable-settings-evidence/native/10-selected-screenshot.png`](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791) · [分栏](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneTray/ScreenshotArchiveView.swift#L75-L89)
 
 ### NP-WAREHOUSE-SCREENSHOT-002 — 无效截图条目无法清理及预览重复读取
 
@@ -589,6 +599,18 @@
 
 **目标定位的追加对照。** 在同一位置，AX 指针命中的是 220×167 pt 的合成普通窗口；按冻结实现的候选筛选与由前至后顺序读回，第一项是 `com.apple.notificationcenterui` 的 1920×1080 pt、layer 21 系统表面，真正的测试窗口排在第二项。让系统 screencapture 按该夹具自己提供的窗口 ID 取图，去阴影后得到 440×334，青色占 72.34%、橙色占 7.13%；错误成图两色均为零。说明首项矩形命中与指针实际可操作目标不同，支持系统覆盖层干扰选择的解释。此次没有取得产品提交给 ScreenCaptureKit 的最终窗口 ID，也未执行原生指针选窗的同场对照。
 
+### NP-TASK-ACCESSIBILITY-001 — 待办仓库按下「添加待办」返回 AX 错误，实际已新增一项
+
+- **P2，正式签名包已复现，根因待定位。** 模块为待办仓库和 macOS 辅助功能。Nearpane Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。macOS 27.0（26A428），普通桌面，已获辅助功能权限的本机客户端，测试专用资料。两轮使用同一正式进程。
+- **前置与复现。** 打开管理窗口的「仓库 → 待办仓库」，保留空查询，读出原有待办 UUID 集合。两轮原有 95、100 项。确认标识 `tasks-add` 的「添加待办」为已启用按钮。以辅助功能客户端对该对象仅调用一次 `AXUIElementPerformAction(…, kAXPressAction)`，记录返回值，重新读取持久化的条目集合。在新条目填写专用文字，再从管理窗口搜索并按 UUID 核对。
+- **预期与实测。** 新增生效时客户端应收到成功回执且仅出现一个新 UUID。两次实际请求均返回 `-25200`，各新增一个且仅一个 UUID；独立读者核对了对应正文，原待办与笔记保持原值。第二轮请求用时 22.4 ms，返回后 517.8 ms 的首次磁盘采样已读到新空项，编辑和搜索后仍只有该 UUID。该时间是首次采样间隔。按系统 SDK，`-25200` 为通用 `kAXErrorFailure`。 [Apple AXError.failure](https://developer.apple.com/documentation/applicationservices/axerror/failure)
+- **对照。** 两轮鼠标中心命中预检都在发出鼠标事件前退出。第二轮 9 点探测中，左、中两列的 6 点落在侧栏窗口 9295，右侧 3 点落在管理窗 9296 的原按钮；后续直接对该按钮发出的 AXPress 不依赖鼠标坐标。API 返回后约 26、188、511 ms，原按钮引用均可读取角色，从同一管理窗重新找到的按钮及窗口引用均与原引用相等。[两次请求、落盘和九点只读命中记录](docs/verification/stable-0.0.7-patrol/tasks-add-ax-result.json)
+- **用户影响与边界。** 依赖 AX 返回值的辅助工具会把已执行的新建报告为失败。按失败自动重试可能产生额外待办。本次两轮均无重复新增；VoiceOver 播报、相同条件下其他系统版本和标准 AppKit 按钮的回执仍待验证。NP-TASK-WAREHOUSE-001 的既有记录涉及筛选或滚动后新行不可见，本项在空查询下比较 API 回执与持久化结果。
+- **源码与定位。** 仓库使用 SwiftUI 无边框 Button，按下后结束组合输入并调用 appendTaskBlock，按钮标识绑定到此控件。该模型方法创建唯一待办记录，保存成功后返回 ID。冻结源码及实测尚不能确认错误由 SwiftUI、AppKit、系统 AX 服务或产品的状态更新环节产生，回调实际执行次数也未直接观测。 [按钮及标识](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/NotebookLibraryView.swift#L191) · [模型创建记录](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/QuickNoteRecords.swift#L461)
+- **同窗对照与通用驱动。** 07:09，在独立对照进程的同一扇窗口内，对 AppKit 按钮和采用相同图标、名称及无边框样式的 SwiftUI 按钮分别按压。Nearpane 在前台时每个按钮 5 次，对照窗在前台时再各 5 次。20/20 次系统返回 0，另一进程逐次核实只增加一个 UUID，结束后回到原管理窗。在正式版通用驱动的 49 次请求中，48 次已从磁盘确认新增待办，其中工具以成功退出 20 次、以操作失败退出 28 次。早期记录没有保留原始 AX 错误数值。这组数据能区分普通按钮与正式仓库的结果，错误产生的具体环节仍待定位。[每次返回、窗口归属及 UUID](docs/verification/stable-0.0.7-patrol/task-button-framework-controls.json)
+
+- **缓解、修复与回归。** 客户端收到此错误后先重新读取待办列表并核对差异，再决定是否重试。建议在同一系统、同一窗口构造 SwiftUI 与原生按钮对照，定位返回值与动作完成的分歧。回归覆盖侧栏展开及收起、按钮完整露出及中心被遮挡、空查询和有查询的场景，逐次核对单个按压的返回码、实际新增数、UUID 与旧内容，并补以实际辅助技术验证。
+
 ## 4.4 Stable 0.0.8 双板开发（2026-12-08）
 
 ### NP-DUAL-SURFACE-001 — 统一功能按钮与单一领域工作板
@@ -623,7 +645,39 @@
 - **已有验证。** `d43a274` 的两种原生环境均通过新增的后台读取、并发缓存复用及缺失/损坏资源测试。ARM 的持久阶段记录显示 `showSettings()` 在约 1.105 秒内返回，并完成 UWA 与设置验收。Intel 应用构建已通过，但上述任务在原生场景开始前触及总时限，因此本问题在 Intel 上仍待真实启动验证；不把时限中断计作原生失败或通过。
 - **修复闭环。** `53c08df` 的 ARM 与 Intel 均实际完成 UWA 70 项及 Quick Notes 链路；该轮 UWA 的 `showSettings()` 分别约 0.753 秒与 0.763 秒返回，均进入并完成后续原生交互。Intel 的另一次全屏场景启动也在约 0.385 秒返回；随后失败位于独立桌面观察条件。两处自身图标读取的批准资源与显示尺寸保持一致，ARM 设置截图确认品牌图标正常显示。此结论只关闭已定位的首次管理窗自身图标阻塞，不声称系统 IconServices 底层故障已修复，也不关闭上述文件仓库阶段的未定位超时。
 
-## 4.5 Stable 0.0.9 产品成熟化（2026-12-08）
+## 4.5 Stable 0.0.8（128）独立云端体验巡检
+
+冻结对象为 [PR #63 的 `a1b712f`](https://github.com/haohongfei2001-png/nearpane/pull/63/commits/a1b712f2e72da91b042ff990adf2519bc446fd4c)；对应工程候选来自 [构建 47934655316](https://github.com/haohongfei2001-png/nearpane/actions/runs/47934655316)。0.0.8 不单独发行。下列结论仅描述注明版本。0.0.9 的继承、修复和复验须另列日期、提交与结果。
+
+**检查点 1 · 2026-12-08。** 本轮重新查看了 [0.0.8 早期 ARM 原生画面](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791)，来源为 `53c08df`、macOS 27.0.1（26A434）、隔离资料。另有 [合并版原生图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47927796362/artifacts/16109957809)。这些图不计入本次候选的操作时长。冻结源的[独立原生场景](https://github.com/haohongfei2001-png/nearpane/actions/runs/47940203441)已经启动。待回收首轮产物及未改包的桌面操作；外部上传、真实输入法、多显示器、睡眠唤醒及长时连续会话尚未在本次候选核实。
+
+### NP-NOTE-RECOVERY-001 — 主管理窗识别到记事本资料不可读后，没有提供小板已有的备份恢复入口
+
+- **P1 · 记事本与待办仓库 · 源码确认入口差异，候选 UI 待验证。** 0.0.8 `a1b712f`。隔离资料中先保存可识别的中文正文及待办，退出，保留可解码备份，仅损坏合成主档。分别从仓库和领域板打开。
+- 主管理窗在 `readable == false` 时直接显示空状态；内层的保存／恢复控件不会挂载。待办也显示「暂时无法打开记事本」。小板在 `recoveryAvailable` 时有「恢复最近保存的副本」。用户从最需要管理资料的窗口看不到现有恢复办法。未观察到原始用户资料丢失。[仓库路由](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/NotebookLibraryView.swift#L37-L49) · [小板恢复操作](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/QuickNotesCard.swift#L83-L98) · [恢复实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/SidebarNotebook.swift#L368-L401)
+- 建议仓库错误态复用现有恢复操作，并标明受影响的资料。分别用有效和无效备份验证入口、操作结果及重启后的内容，核实损坏原件仍可追溯。
+
+### NP-LYRICS-DETAIL-INSETS-001 — 音乐详情正文贴导航分栏，右侧操作贴窗边
+
+- **P2 · 音乐板／设置 · 历史原生截图确认。** 0.0.8（128），`53c08df`，ARM macOS 27.0.1，920 × 677 像素原生管理窗，合成曲目。由设置→音乐板分别进入完整歌词、歌词来源、时间校准。三页正文都从左侧分界旁约 1–2 px 起笔，「回到当前句」贴到右缘；同窗常规音乐设置正文有约 30 px 内距。视线很难把歌词与左栏区分开。原图为 `unified-workbench-evidence/native/lyrics-{fullLyrics,source,adjustment}.png`。[原生运行与图像](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791)
+- 候选嵌入模式将左右内距置零，宿主没有补足正文内距。建议由一层统一负责边距；普通、紧凑窗宽及两种外观分别对照标题、正文和最右操作。[候选布局](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Products/LyricTile/Sources/LyricUI/LyricAuxiliaryController.swift#L370-L374)
+
+### NP-DUAL-SURFACE-LABEL-CONTRAST-001 — 按钮板选中项的小字号标签在两种外观下对比度偏低
+
+- **P2 · 按钮板 · 历史原生截图测量／设计改进。** 在同一轮 ARM 0.0.8 `53c08df` 选中截图板，原始画面 240 × 264 px。对 `13-sidebar-screenshots.png` 和 `13-sidebar-screenshots-dark.png` 按内嵌配置转 sRGB，标签字心 (66,45) 为 `#007AFF`，附近底色 (38,47) 分别为 `#E0EFFF` 和 `#202E3E`，两者测得约 3.44∶1。比较对象为选中项的小字；未据此认定图标或所有标签均难读。[两张原始图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47919360760/artifacts/16106555791)
+- 两版本使用同一按钮布局实现。建议保留选中底色，使标签使用能适配外观的前景色；默认和增强对比度模式逐个检查，建议普通小字以 4.5∶1 作改善目标。[候选按钮实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/DomainButtonBoard.swift)
+
+### NP-LYRICS-CURRENT-LINE-001 — 暂停在歌曲中后段时，首次进入完整歌词可能无法跳到当前句
+
+- **P2 · 音乐板 · 源码潜在缺陷，待原生复现。** 0.0.8 `a1b712f`。选有多屏歌词的歌曲，在中后段命中某行时暂停，首次打开完整歌词并点「回到当前句」。初始跟随标志已经为真，列表只在当前句 ID 或跟随标志变化时执行滚动；重复设为真可能不触发定位。若发生，页面会把用户留在开头，音乐暂停时也不会靠自动切句纠正。[冻结源码](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Products/LyricTile/Sources/LyricUI/LyricAuxiliaryController.swift#L326-L357)
+- 检查按钮点击后的可见行和播放位置，用手动滚动后再次点击作对照。若复现，首次显示与显式跳转均应直接定位当前句，并保持播放位置。
+
+### NP-FILE-CLICK-ATTACH-001 — 文件板承诺可主动附加，文件卡片只接入拖出
+
+- **P1 · 文件板 · 源码确认交互入口缺失，外部草稿待候选实操。** 0.0.8（128）`a1b712f`。启用文件板，拖入支持格式的文件；打开可接受该文件的草稿，回到文件卡片单击，并用同一文件拖出作对照。宪章允许主动点击附加，模块列表也向用户说明可随时附加。该版文件格只有 `.onDrag`，无主操作，模块 `perform` 也为空；文件仓库另有 Finder 操作。尚未在此版本观察具体外部目标的接收结果。[宪章](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/PRODUCT_CONSTITUTION.md#L17) · [文件卡片实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneTray/FileTrayModule.swift#L178-L199) · [模块说明](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneCore/ModuleCapabilities.swift#L35)
+- 用户在截图板学到的附加操作到了文件板无法沿用。建议文件板接入适用的主动附加路径。验收时使用可区分的文件名和字节，比较单击与拖放；同时核对原草稿保留、一次操作只交付一份、没有发送消息。与既有同一文件连续拖出第二次失败的 NP-FILE-DRAG-001 分开复验。
+
+## 4.6 Stable 0.0.9 产品成熟化（2026-12-08）
 
 本轮在独立 `fix/stable-009-maturity` 分支开发，[PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64) 指向 main。基线为 `260bf8e9`，完整继承已合入的 0.0.8 双板及后续修正，并以合并父提交继承 PR #63 的 `a1b712f2` 有效修复。0.0.8 正式发行和冻结资产保持独立，最终仍须同步其正式源码；Beta PR #16 不并入 Stable。
 
