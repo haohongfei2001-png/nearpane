@@ -28,7 +28,11 @@ import Testing
         #expect(interaction == 1)
         view.seek = { laterLine += 1 }
         let action = try #require(seek.action)
-        #expect(NSApp.sendAction(action, to: seek.target, from: seek))
+        // NSObject.perform(_:) is the Swift spelling of performSelector:.
+        // Dispatching that inherited selector treats the menu item as a SEL.
+        try #require(action == NSSelectorFromString("seekToLyricLine:"))
+        let sent = NSApp.sendAction(action, to: seek.target, from: seek)
+        #expect(sent)
         #expect(originalLine == 1 && laterLine == 0)
         view.seek = nil
         let untimedMenu = try #require(view.menu(for: event))

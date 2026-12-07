@@ -1168,6 +1168,15 @@ public final class TrayModule: HostModule {
         let bytes = await ScreenshotArchiveMedia.shared.originalBytes(asset, root: owner.root)
         return session == archiveSession && !Task.isCancelled ? bytes : nil
     }
+
+    /// The user has already begun this drag. Its recipient may request bytes
+    /// after the archive closes or the module stops, independently of UI reads.
+    /// One verified payload belongs to this provider, never to the whole archive.
+    func prepareArchiveDragData(_ asset: ImportedAsset, session: UUID) -> Task<Data?, Never>? {
+        guard session == archiveSession, let root = (owner ?? archiveOwner)?.root else { return nil }
+        return Task { await ScreenshotArchiveMedia.shared.originalBytes(asset, root: root) }
+    }
+
     func archiveOriginalURL(_ asset: ImportedAsset, session: UUID) async -> URL? {
         guard await archiveOriginalData(asset, session: session) != nil,
               session == archiveSession, let owner = owner ?? archiveOwner else { return nil }

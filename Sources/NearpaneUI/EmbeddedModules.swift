@@ -157,6 +157,7 @@ public final class EmbeddedModules {
         #if canImport(NearpaneTray)
         tray.screenCapturePermissionRequired = { [weak self] in self?.permissions.guide(.screenCapture) }
         tray.attachmentPermissionRequired = { [weak self] in self?.permissions.guide(moduleID: BuiltinCatalog.screenshots) }
+        fileTray.attachmentPermissionRequired = { [weak self] in self?.permissions.guide(moduleID: BuiltinCatalog.files) }
         #endif
         permissions.start(presentAutomaticGuidance: presentAutomaticGuidance) { [weak self, weak host] in
             guard let self, let host, host.isRunning else { return [] }
@@ -198,8 +199,8 @@ public final class EmbeddedModules {
             requirements.append(.init(.screenCapture, title: "屏幕录制",
                 purpose: "使用窗口、区域和全屏截图；不会自动录制或上传。", modules: [BuiltinCatalog.screenshots]))
         }
-        // The independent file board currently uses native file dragging only.
-        // Browser Automation belongs to the screenshot click-to-attach path.
+        // Both independent boards use the Host's click-to-attach transport.
+        // Neither plain file dragging nor local intake needs browser access.
         func includesTarget(_ bundle: String) -> Bool {
             if NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains(where: { !$0.isTerminated }) {
                 return true
@@ -208,11 +209,12 @@ public final class EmbeddedModules {
             // not launch it or probe Apple Events just to render this page.
             return management && NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil
         }
-        if enabled.contains(BuiltinCatalog.screenshots) {
+        let attachmentModules = enabled.intersection([BuiltinCatalog.screenshots, BuiltinCatalog.files])
+        if !attachmentModules.isEmpty {
             for (bundle, title) in [("com.google.Chrome", "Chrome"), ("com.microsoft.edgemac", "Microsoft Edge")]
             where includesTarget(bundle) {
                 requirements.append(.init(.automation(bundle), title: title + " 自动化",
-                    purpose: "将你点击的截图附加到浏览器草稿；不会发送消息。", modules: [BuiltinCatalog.screenshots]))
+                    purpose: "将你点击的截图或文件附加到浏览器草稿；不会发送消息。", modules: attachmentModules))
             }
         }
         if enabled.contains(BuiltinCatalog.lyrics) {
@@ -242,7 +244,7 @@ public final class EmbeddedModules {
             return "随手记还有未保存的内容。请在仓库中重试保存后，再继续安装。"
         }
         #if canImport(NearpaneVoice)
-        if fileTray.isBusy { return "请等待文件收录完成，再继续安装。" }
+        if fileTray.isBusy { return "请等待文件保存或附加操作结束，再继续安装。" }
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }
         if voice.updateRequiresVoiceToFinish { return "请先暂停收音，并等待语音处理或播放结束，再继续安装。" }
         #endif
@@ -279,7 +281,7 @@ public final class EmbeddedModules {
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         fileTray = FileTrayModule(existingRoot: testSession == nil
             ? support.deletingLastPathComponent().appendingPathComponent("Riftlet/files", isDirectory: true)
-            : support.appendingPathComponent("Tray Files", isDirectory: true))
+            : support.appendingPathComponent("Tray Files", isDirectory: true), productAttachments: candidate && testSession == nil)
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
                          productAttachments: candidate && testSession == nil,
                          moduleResources: installation?.resources(for: BuiltinCatalog.screenshots))

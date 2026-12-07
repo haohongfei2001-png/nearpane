@@ -61,6 +61,7 @@ struct TaskBoardRow: View {
     let width: Double
     var focusRequest = 0
     var onFocusAcquired: () -> Void = {}
+    var onFocusChanged: (Bool) -> Void = { _ in }
     @TaskBoardState private var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
@@ -82,7 +83,10 @@ struct TaskBoardRow: View {
                               set: { [notebook, id = task.id] in _ = notebook.updateRecord(id, body: $0, asynchronously: true) }),
                 identifier: "task-board-editor-" + task.id.uuidString,
                 fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest,
-                onFocusChanged: { [onFocusAcquired] in if $0 { onFocusAcquired() } },
+                onFocusChanged: { [onFocusAcquired, onFocusChanged] editing in
+                    if editing { onFocusAcquired() }
+                    onFocusChanged(editing)
+                },
                 revision: notebook.textRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
                 .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 60)))

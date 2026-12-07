@@ -24,6 +24,60 @@ import Testing
         }
     }
 
+    @Test func filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-filter-editor-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let id = try #require(notebook.appendTaskBlock(body: "匹配" + String(repeating: "多行待办", count: 10)))
+        let navigation = SettingsNavigation()
+        navigation.rememberNotebookBookmark(.init(query: "匹配", selectedDate: nil,
+            targetBlockID: nil, handledLinkRevision: nil), for: .tasksArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
+            .frame(maxWidth: .infinity, maxHeight: .infinity))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 420),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        @MainActor func editor(in view: NSView) -> NotebookTextEditor.TextView? {
+            if let text = view as? NotebookTextEditor.TextView,
+               text.accessibilityIdentifier() == "task-board-editor-" + id.uuidString { return text }
+            return view.subviews.lazy.compactMap { editor(in: $0) }.first
+        }
+        @MainActor func settle(_ condition: @MainActor () -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !condition(), ContinuousClock.now < deadline {
+                host.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try #require(condition())
+        }
+        try await settle { editor(in: host)?.enclosingScrollView?.bounds.height ?? 0 > 0 }
+        let paper = try #require(editor(in: host))
+        let scroll = try #require(paper.enclosingScrollView)
+        let wideHeight = scroll.bounds.height
+        window.setContentSize(NSSize(width: 360, height: 420))
+        try await settle { scroll.bounds.height > wideHeight + 4 }
+        #expect(editor(in: host) === paper)
+
+        try #require(window.makeFirstResponder(paper))
+        let coordinator = try #require(paper.delegate as? NotebookTextEditor.Coordinator)
+        paper.insertText("新", replacementRange: NSRange(location: 0, length: (paper.string as NSString).length))
+        // Wait for the observed model change to reach the SwiftUI row. Before
+        // the fix, filtering dismantled this native editor after the first key.
+        try await settle { paper.window == nil || coordinator.parent.revision == notebook.textRevision }
+        try #require(paper.window === window && window.firstResponder === paper)
+        paper.insertText("内容", replacementRange: NSRange(location: 1, length: 0))
+        #expect(notebook.record(id)?.body == "新内容")
+        try #require(window.makeFirstResponder(nil))
+        try await settle { paper.window == nil }
+        #expect(editor(in: host) == nil)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).record(id)?.body == "新内容")
+    }
+
     @Test func nativeWindowHandoffRefreshesBeforeTypingAndDormantTeardownCannotOverwriteIt() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-fast-handoff-" + UUID().uuidString)

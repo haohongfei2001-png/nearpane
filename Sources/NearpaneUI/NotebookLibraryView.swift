@@ -28,6 +28,7 @@ struct NotebookLibraryView: View {
     @ViewState private var searchNavigationActive = false
     @ViewState private var taskFilter = TaskFilter.all
     @ViewState private var addedTaskID: UUID?
+    @ViewState private var editingTaskID: UUID?
     @ViewState private var localEditorSession = NotebookTextEditor.Session()
 
     private enum TaskFilter: String, CaseIterable {
@@ -264,30 +265,39 @@ struct NotebookLibraryView: View {
             }
             .pickerStyle(.segmented).frame(maxWidth: 240)
             .accessibilityIdentifier("tasks-status-filter")
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
-                        ForEach(notebook.taskRecords.filter {
-                            taskFilter.includes($0) && (query.isEmpty || $0.body.localizedStandardContains(query))
-                        }) { task in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
-                                TaskBoardRow(notebook: notebook, task: task, width: 700,
-                                    focusRequest: addedTaskID == task.id ? 1 : 0,
-                                    onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } })
+            GeometryReader { geometry in
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 14) {
+                            ForEach(notebook.taskRecords.filter {
+                                taskFilter.includes($0) && (editingTaskID == $0.id || query.isEmpty
+                                    || $0.body.localizedStandardContains(query))
+                            }) { task in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
+                                    TaskBoardRow(notebook: notebook, task: task, width: min(760, geometry.size.width),
+                                        focusRequest: addedTaskID == task.id ? 1 : 0,
+                                        onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
+                                        onFocusChanged: { editing in
+                                            // A search result remains an editor until its native
+                                            // session ends, even if the replacement no longer matches.
+                                            if editing { editingTaskID = task.id }
+                                            else if editingTaskID == task.id { editingTaskID = nil }
+                                        })
+                                }
+                                .id(task.id)
                             }
-                            .id(task.id)
                         }
+                        .frame(maxWidth: 760, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
                     }
-                    .frame(maxWidth: 760, alignment: .leading)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                }
-                .scrollIndicators(.never)
-                .onAppear {
-                    DispatchQueue.main.async { scrollToSelection(proxy) }
-                }
-                .onChange(of: focusRevision) { _, _ in
-                    withAnimation(.easeOut(duration: 0.18)) { scrollToSelection(proxy) }
+                    .scrollIndicators(.never)
+                    .onAppear {
+                        DispatchQueue.main.async { scrollToSelection(proxy) }
+                    }
+                    .onChange(of: focusRevision) { _, _ in
+                        withAnimation(.easeOut(duration: 0.18)) { scrollToSelection(proxy) }
+                    }
                 }
             }
             if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }

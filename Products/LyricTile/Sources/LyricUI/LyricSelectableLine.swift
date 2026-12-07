@@ -73,7 +73,7 @@ struct LyricSelectableLine: NSViewRepresentable {
             interact?()
             let menu = (super.menu(for: event)?.copy() as? NSMenu) ?? NSMenu()
             let command = SeekAction(action)
-            let item = NSMenuItem(title: seekTitle, action: #selector(SeekAction.perform(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: seekTitle, action: #selector(SeekAction.seekToLyricLine(_:)), keyEquivalent: "")
             item.identifier = NSUserInterfaceItemIdentifier("lyrics-play-from-line")
             item.target = command
             item.representedObject = command // Keep this exact line's action alive while the menu is open.
@@ -87,7 +87,7 @@ struct LyricSelectableLine: NSViewRepresentable {
     @MainActor private final class SeekAction: NSObject, NSMenuItemValidation {
         let action: (() -> Void)?
         init(_ action: (() -> Void)?) { self.action = action }
-        @objc func perform(_ sender: NSMenuItem) { action?() }
+        @objc func seekToLyricLine(_ sender: NSMenuItem) { action?() }
         func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { action != nil }
     }
 }

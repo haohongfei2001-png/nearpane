@@ -1,6 +1,7 @@
 import AppKit
 import NearpaneCore
 import Observation
+import RiftletAdapters
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -21,6 +22,13 @@ public final class FileTrayModule: HostModule {
     @ObservationIgnored private var downloadObservers: [(NotificationCenter, NSObjectProtocol)] = []
     @ObservationIgnored private let downloadsDirectory: URL?
     @ObservationIgnored private let downloadQuietInterval: TimeInterval
+    @ObservationIgnored private let attachmentService: (any SavedFileAttaching)?
+    @ObservationIgnored private var attachmentTasks: [UUID: (file: UUID, task: Task<SavedFileAttachmentOutcome, Error>)] = [:]
+    @ObservationIgnored public var attachmentPermissionRequired: (() -> Void)?
+    @ObservationIgnored private var latestAttachment: UUID?
+    private(set) var attachingFileIDs = Set<UUID>()
+    private(set) var attachmentFeedback: String?
+    private(set) var attachments = 0
     private(set) var files: [SavedTrayFile] = []
     private(set) var archivedFiles: [SavedTrayFile] = []
     /// Successful user imports, independent of passive archive reads. A view
@@ -47,12 +55,16 @@ public final class FileTrayModule: HostModule {
     var visibleFiles: [SavedTrayFile] { Array(files.prefix(4)) }
     public var visibleIDs: [UUID] { files.map(\.id) }
     public var rowCount: Int { visibleFiles.isEmpty ? 0 : (visibleFiles.count > 2 ? 2 : 1) }
-    public var feedbackHeight: Double { imports > 0 || issue != nil ? 40 : 0 }
-    public var isBusy: Bool { imports > 0 || mutations > 0 }
+    public var feedbackHeight: Double { imports > 0 || issue != nil || attachmentFeedback != nil ? 40 : 0 }
+    public var isBusy: Bool { imports > 0 || mutations > 0 || attachments > 0 }
 
-    public convenience init(existingRoot: URL) { self.init(store: TrayFileStore(root: existingRoot)) }
-    init(store: any TrayFileStorage, downloadsDirectory: URL? = nil, downloadQuietInterval: TimeInterval = 2) {
+    public convenience init(existingRoot: URL, productAttachments: Bool = false) {
+        self.init(store: TrayFileStore(root: existingRoot), attachmentService: productAttachments ? SavedFileAttachmentService() : nil)
+    }
+    init(store: any TrayFileStorage, downloadsDirectory: URL? = nil, downloadQuietInterval: TimeInterval = 2,
+         attachmentService: (any SavedFileAttaching)? = nil) {
         self.store = store
+        self.attachmentService = attachmentService
         self.downloadsDirectory = downloadsDirectory ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         self.downloadQuietInterval = downloadQuietInterval
         savedFilesDirectory = store.root
@@ -75,9 +87,11 @@ public final class FileTrayModule: HostModule {
         publishVisibleFiles()
         Task { await refresh() }
         startDownloads()
+        attachmentService?.prepare()
     }
     deinit {
         expiry?.cancel()
+        for entry in attachmentTasks.values { entry.task.cancel() }
         for (center, observer) in downloadObservers { center.removeObserver(observer) }
         let collection = downloadCollection
         Task { await collection?.stop() }
@@ -85,14 +99,73 @@ public final class FileTrayModule: HostModule {
     public func stop() {
         active = false; generation &+= 1; expiry?.cancel(); expiry = nil; files = []
         stopDownloads()
+        for entry in attachmentTasks.values { entry.task.cancel() }
+        attachmentFeedback = nil
     }
     public func suspend() { stop() }
     public func resume() throws { try start() }
-    public func perform(_ action: ModuleAction) throws {}
+    public func perform(_ action: ModuleAction) throws { Task { await refresh() } }
     public func snapshot() throws -> ModuleProjection { .init(message: "File board") }
     public func finishStopping() async {
         await downloadsStopping?.value
         if isBusy { await withCheckedContinuation { pending.append($0) } }
+    }
+
+    func attach(_ file: SavedTrayFile, eventUptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard active, archivedFiles.contains(where: { $0 == file }) else { return }
+        let request = UUID(), token = generation
+        latestAttachment = request
+        attachmentFeedback = "正在附加“\(file.url.lastPathComponent)”…"
+        do {
+            guard let attachmentService else { throw WebAdapterError.programUnavailable }
+            // Freeze the receiver synchronously with this action, before any
+            // source hashing, asynchronous file read or later user navigation.
+            let operation = try attachmentService.attach(file, root: savedFilesDirectory, eventUptime: eventUptime)
+            attachmentTasks[request] = (file.id, operation)
+            attachments += 1; attachingFileIDs.insert(file.id)
+            Task {
+                defer {
+                    attachmentTasks[request] = nil
+                    attachments -= 1
+                    attachingFileIDs = Set(attachmentTasks.values.map(\.file))
+                    resumeWaiters()
+                }
+                do {
+                    let outcome = try await operation.value
+                    if active, generation == token, latestAttachment == request {
+                        attachmentFeedback = "“\(file.url.lastPathComponent)”" + outcome.message
+                    }
+                } catch {
+                    if active, generation == token, latestAttachment == request {
+                        reportAttachmentError(error, file: file)
+                    }
+                }
+            }
+        } catch { reportAttachmentError(error, file: file) }
+    }
+
+    private func reportAttachmentError(_ error: Error, file: SavedTrayFile) {
+        let notice: String
+        switch error {
+        case SavedFileAttachmentError.permissionDenied, WebAdapterError.nativeEventFailed(-1743):
+            notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器。"
+            attachmentPermissionRequired?()
+        case WebAdapterError.nativeEventFailed(12):
+            notice = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点击文件。"
+        case WebAdapterError.browserNotFrontmost:
+            notice = "请打开要接收文件的 Chrome 或 Microsoft Edge 草稿，再点击文件。"
+        case WebAdapterError.programUnavailable:
+            notice = "附加组件暂时无法读取，文件已保留，可拖出使用。"
+        case SavedFileAttachmentError.fileTooLarge:
+            notice = "当前草稿每个文件最多支持 512 MB，文件已保留。"
+        case is TrayFileSourceChanged:
+            notice = "文件仍在变化，请等保存完成后再点击。"
+        case is CancellationError:
+            notice = "此次附加已取消，文件已保留。"
+        default:
+            notice = "这次未能附加，文件已保留，可直接重试。"
+        }
+        attachmentFeedback = "“\(file.url.lastPathComponent)”" + notice
     }
 
     public func setCollectDownloads(_ enabled: Bool) {
@@ -397,14 +470,18 @@ public struct FileTraySurface: View {
                 ScrollView(.vertical) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: 6) {
                         ForEach(module.visibleFiles) { file in
-                            VStack(spacing: 3) {
-                                SavedFileIcon(url: file.url, size: 28)
-                                Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
+                            Button { module.attach(file) } label: {
+                                VStack(spacing: 3) {
+                                    SavedFileIcon(url: file.url, size: 28)
+                                        .overlay { if module.attachingFileIDs.contains(file.id) { ProgressView().controlSize(.small) } }
+                                    Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
+                                }
+                                .frame(maxWidth: .infinity).frame(height: 63)
+                                .contentShape(Rectangle())
                             }
-                            .frame(maxWidth: .infinity).frame(height: 63)
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
                             .onDrag { NSItemProvider(object: file.url as NSURL) }
-                            .help(file.url.lastPathComponent)
+                            .help("点击附加到草稿；也可拖出使用。\n" + file.url.lastPathComponent)
                             .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
                         }
                     }.padding(padding)
@@ -417,7 +494,7 @@ public struct FileTraySurface: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
                     .frame(height: 36).accessibilityIdentifier("file-board-importing")
-                } else if let issue = module.issue {
+                } else if let issue = module.attachmentFeedback ?? module.issue {
                     Text(issue).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
                         .frame(height: 36).help(issue).accessibilityIdentifier("file-board-status")
@@ -505,6 +582,10 @@ public struct FileTraySurface: View {
             if module.imports > 0 {
                 HStack { ProgressView().controlSize(.small); Text("正在收录文件…").font(.caption) }
             }
+            if let feedback = module.attachmentFeedback {
+                Text(feedback).font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("file-archive-attachment-status")
+            }
             if let issue = module.issue {
                 HStack(alignment: .top) {
                     Text(issue).font(.caption).foregroundStyle(.secondary)
@@ -558,6 +639,7 @@ public struct FileTraySurface: View {
         }
         .onDrag { NSItemProvider(object: file.url as NSURL) }
         .contextMenu {
+            Button("附加到草稿") { module.attach(file) }.disabled(!module.active)
             Button("打开保存副本") { NSWorkspace.shared.open(file.url) }
             Button("在 Finder 中显示保存副本") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
             Button("重命名…") { renaming = file; proposedName = file.url.lastPathComponent; showRename = true }

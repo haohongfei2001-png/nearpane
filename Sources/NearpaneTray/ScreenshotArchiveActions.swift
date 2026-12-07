@@ -16,9 +16,10 @@ extension TrayModule {
         let provider = NSItemProvider()
         provider.suggestedName = URL(fileURLWithPath: asset.fileName).lastPathComponent
         let type = UTType(mimeType: asset.mediaType) ?? .image
-        provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .all) { [weak self] completion in
+        let payload = prepareArchiveDragData(asset, session: session)
+        provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .all) { completion in
             Task { @MainActor in
-                guard let data = await self?.archiveOriginalData(asset, session: session) else {
+                guard let data = await payload?.value else {
                     completion(nil, CocoaError(.fileReadCorruptFile)); return
                 }
                 // The manifest already identifies the original format. Passing it
