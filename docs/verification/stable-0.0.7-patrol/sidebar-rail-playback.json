@@ -1,0 +1,153 @@
+{
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "version": "Stable 0.0.7 (127)",
+  "environment": "macOS 27.0 (26A428), signed app, isolated Nearpane profile, test song on Apple Music",
+  "samples": [
+    {
+      "startedEpoch": 1796670886.642029,
+      "mode": "desktop",
+      "hostPID": 3953,
+      "states": [
+        {
+          "expected": "paused",
+          "observed": "paused",
+          "window": 9295,
+          "sameLocalTarget": true
+        },
+        {
+          "expected": "playing",
+          "observed": "playing",
+          "window": 9295,
+          "sameLocalTarget": true
+        }
+      ],
+      "ordinaryBefore": [
+        {
+          "id": 9295,
+          "bounds": {
+            "X": 6,
+            "Height": 680,
+            "Y": 34,
+            "Width": 240
+          }
+        }
+      ],
+      "rail": [
+        {
+          "id": 9295,
+          "bounds": {
+            "X": 6,
+            "Height": 196,
+            "Y": 34,
+            "Width": 44
+          }
+        }
+      ],
+      "expanded": [
+        {
+          "id": 9295,
+          "bounds": {
+            "X": 6,
+            "Height": 724,
+            "Y": 34,
+            "Width": 240
+          }
+        }
+      ],
+      "after": [
+        {
+          "id": 9295,
+          "bounds": {
+            "X": 6,
+            "Height": 196,
+            "Y": 34,
+            "Width": 44
+          }
+        }
+      ],
+      "startSpace": [
+        {
+          "type": 0,
+          "active": 4
+        }
+      ],
+      "endSpace": [
+        {
+          "type": 0,
+          "active": 4
+        }
+      ],
+      "returnedToRail": true,
+      "restoredPreference": true,
+      "originalPanelVisible": true
+    },
+    {
+      "startedEpoch": 1796670895.167403,
+      "mode": "fullscreen",
+      "hostPID": 3953,
+      "states": [
+        {
+          "expected": "paused",
+          "observed": "paused",
+          "window": 9935,
+          "sameLocalTarget": true
+        },
+        {
+          "expected": "playing",
+          "observed": "playing",
+          "window": 9935,
+          "sameLocalTarget": true
+        }
+      ],
+      "ordinaryBefore": [
+        {
+          "id": 9295,
+          "bounds": {
+            "X": 6,
+            "Height": 680,
+            "Y": 34,
+            "Width": 240
+          }
+        }
+      ],
+      "rail": [
+        {
+          "id": 9935,
+          "bounds": {
+            "X": 6,
+            "Height": 196,
+            "Y": 36,
+            "Width": 44
+          }
+        }
+      ],
+      "expanded": [
+        {
+          "id": 9935,
+          "bounds": {
+            "X": 6,
+            "Height": 720,
+            "Y": 36,
+            "Width": 240
+          }
+        }
+      ],
+      "after": [],
+      "startSpace": [
+        {
+          "type": 0,
+          "active": 4
+        }
+      ],
+      "endSpace": [
+        {
+          "type": 0,
+          "active": 4
+        }
+      ],
+      "returnedToRail": true,
+      "restoredPreference": true,
+      "originalPanelVisible": false
+    }
+  ]
+}
