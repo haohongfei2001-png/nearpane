@@ -689,6 +689,8 @@
 
 **可直接查看的证据。** 音乐模块列在「可安装」并显示「暂不可用」时，右上方仍可见蓝色选中的音乐按钮与空白工作板。[未改包原始桌面](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/modules.png) · [同一时刻的控件树](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/ui/modules-ax.json)
 
+**同一源码完整开发包的真实播放对照。** macOS 26.7.2 ARM。系统 Music 实际播放两首独立的本地合成音频，Nearpane 完整开发包的音乐板先显示 A 曲名、播放三角与 0:03，随后显示 B 曲名、暂停键与 0:01。点板上的播放按钮两次，Music 分别读回 paused@3.375s 和 playing@4.439s。换曲由打开第二个文件触发，两首曲名均在 Nearpane 音乐卡片和截图可见。此项把正常播放链与上述 Stable 工程包的空板条件区分开；不据此判断正式签名包或 0.0.9。[原生截图和进程回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942727848/artifacts/16114373096)。
+
 ### NP-FEEDBACK-QUIT-RESUME-001 — 记事本最后一次保存阻止退出后，反馈面板可能留在停止状态
 
 - **P2 · 反馈中心／退出恢复 · 源码潜在缺陷。** `a1b712f`。在隔离配置中打开反馈草稿并编辑记事本，发起退出，在最后等待配置落盘期间再编辑，令记事本最终同步保存失败。宿主会取消退出并恢复管理窗。在更早的退出失败分支，宿主会恢复反馈服务；最后一次记事本保存失败的分支没有调用恢复操作。反馈面板在 `stopping` 为真时禁用，可能要重启才能继续用。触发窗口很窄，本轮未在用户桌面或原生候选上复现。[宿主退出分支](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneHost/NearpaneApp.swift#L1015-L1066) · [反馈停止／恢复](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/ProductFeedbackSettings.swift#L154-L185)
@@ -779,6 +781,8 @@
 **独立系统命中复查。** 在另一台相同系统的隔离机器上，默认管理窗仍为 (52,31,920,674)。待办 `tasks-add` 的 AX 框为 (931,126,11,11)。系统在其中心 (936.5,131.5) 的命中查询成功，返回同一候选 PID 1297 的「全部功能按钮」及 `nearpane-domain-overflow-board` 父链；工作板 #30 层 3，管理窗 #32 层 0。该次首次引导仍显示，且诊断误把高层整屏系统表面当作可接收鼠标的窗口，未继续向目标派发点击。当前已证实按钮中心的路由进入浮板，实际新增结果仍须通过关闭首次引导并做有／无遮挡的物理点击对照。[原始中心命中、窗口堆叠与全屏图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942727848/artifacts/16114562503)
 
 **0.0.8（128）实机鼠标成对复现，已确认影响操作。** 在 macOS 26.7.2、Apple 芯片、1024×768 的隔离桌面，打开待办仓库，通过系统鼠标点击同一管理窗（窗口号 32）里“＋”的中心。右侧浮板挡住按钮时，点击 (936.5, 131.5)，待办数增加 0，系统命中对象不包含新增按钮。将同一窗口向下移动后，点击露出的按钮中心 (936.5, 241.5)，立即新增 1 条，有独立编辑器 UUID。用户面对一个辅助功能树仍能枚举、实际却点不到的业务控件。建议验收覆盖普通尺寸窗口，在四边停靠下逐个用鼠标操作被遮挡的标题栏和业务按钮，并保留跨屏及全屏切换回归。该组结果仅指候选 a1b712f。[原图、系统命中与新增回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47943922108/artifacts/16115608749)。
+
+**同因影响到权限与文件设置。** 对“允许辅助功能”按钮，记事本展开时，按钮中心 (916.5,194) 系统命中上层的记事本编辑器；收起后才命中同一位置的权限按钮。文件管理的设置入口 (940,98) 在展开和收起两种状态都仍命中按钮板。待办的遮挡已有前后成对点击；这两处另有桌面截图与系统命中记录，未触发权限弹框。[逐点证据](https://github.com/haohongfei2001-png/nearpane/actions/runs/47943922108/artifacts/16115608749)。
 
 ### NP-NOTE-IME-COMPOSITION-001 — 拼音仍在候选状态时切换仓库，未敲入的撇号随拼音写入正文
 
