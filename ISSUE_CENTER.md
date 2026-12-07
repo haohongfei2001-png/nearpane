@@ -631,7 +631,7 @@
 
 ### NP-NOTE-RECOVERY-001 — 主管理窗识别到记事本资料不可读后，没有提供小板已有的备份恢复入口
 
-- **P1 · 记事本与待办仓库 · 源码确认入口差异，候选 UI 待验证。** 0.0.8 `a1b712f`。隔离资料中先保存可识别的中文正文及待办，退出，保留可解码备份，仅损坏合成主档。分别从仓库和领域板打开。
+- **P1 · 记事本与待办仓库 · 未改包工程候选原生确认，待开发。** 0.0.8 `a1b712f`。隔离资料中先保存可识别的中文正文及待办，退出，保留可解码备份，仅损坏合成主档。分别从仓库和领域板打开。
 - 主管理窗在 `readable == false` 时直接显示空状态；内层的保存／恢复控件不会挂载。待办也显示「暂时无法打开记事本」。小板在 `recoveryAvailable` 时有「恢复最近保存的副本」。用户从最需要管理资料的窗口看不到现有恢复办法。未观察到原始用户资料丢失。[仓库路由](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/NotebookLibraryView.swift#L37-L49) · [小板恢复操作](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/QuickNotesCard.swift#L83-L98) · [恢复实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/SidebarNotebook.swift#L368-L401)
 - 建议仓库错误态复用现有恢复操作，并标明受影响的资料。分别用有效和无效备份验证入口、操作结果及重启后的内容，核实损坏原件仍可追溯。
 
@@ -662,10 +662,12 @@
 
 ### NP-FILE-CLICK-ATTACH-001 — 文件板承诺可主动附加，文件卡片只接入拖出
 
-- **P1 · 文件板 · 源码确认交互入口缺失，外部草稿待候选实操。** 0.0.8（128）`a1b712f`。启用文件板，拖入支持格式的文件；打开可接受该文件的草稿，回到文件卡片单击，并用同一文件拖出作对照。宪章允许主动点击附加，模块列表也向用户说明可随时附加。该版文件格只有 `.onDrag`，无主操作，模块 `perform` 也为空；文件仓库另有 Finder 操作。尚未在此版本观察具体外部目标的接收结果。[宪章](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/PRODUCT_CONSTITUTION.md#L17) · [文件卡片实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneTray/FileTrayModule.swift#L178-L199) · [模块说明](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneCore/ModuleCapabilities.swift#L35)
+- **P1 · 文件板 · 候选真实点击与拖放对照已完成，外部目标为本地 Chrome 草稿。** 0.0.8（128）`a1b712f`。启用文件板，拖入支持格式的文件；打开可接受该文件的草稿，回到文件卡片单击，并用同一文件拖出作对照。宪章允许主动点击附加，模块列表也向用户说明可随时附加。该版文件格只有 `.onDrag`，无主操作，模块 `perform` 也为空；文件仓库另有 Finder 操作。尚未在此版本观察具体外部目标的接收结果。[宪章](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/PRODUCT_CONSTITUTION.md#L17) · [文件卡片实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneTray/FileTrayModule.swift#L178-L199) · [模块说明](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneCore/ModuleCapabilities.swift#L35)
 - 用户在截图板学到的附加操作到了文件板无法沿用。建议文件板接入适用的主动附加路径。验收时使用可区分的文件名和字节，比较单击与拖放；同时核对原草稿保留、一次操作只交付一份、没有发送消息。与既有同一文件连续拖出第二次失败的 NP-FILE-DRAG-001 分开复验。
 
 **0.0.8（128）未改包候选阶段性原生结果。** ARM macOS 26.7.2，Finder 中将唯一的 44 字节合成文件实际拖至文件板后，原生 AX 在约 0.60 秒后读到相同文件名与独立条目。该轮浏览器接收页已打开，但助手未定位到 Chrome 的文件输入控件，尚未对浏览器执行单击附加或向外拖放。该结果证明导入和呈现路径，不能当作交付成功或失败。后续使用真实指针和页面命中做对照。[原图与文件身份回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47941293076/artifacts/16115021002)
+
+**未改包候选、外部浏览器对照。** 同一 `a1b712f` 工程包、ARM macOS 26.7.2。用 Finder 拖入唯一 44 字节合成文件，先物理聚焦已有文字的 Chrome 草稿。单击侧栏文件卡，观察 3 秒，接收区未收到附件；随即将同一张卡拖至同一页的文件接收区两次，2/2 均收到浏览器的可信 drop 事件，文件名、44 字节和 SHA-256 `81b77e56e6e266ac0a9c69584fda16c46a308fb3e711a5504b5e8cbd88e4a2dd` 一致，草稿原文保留。结合文件格只有拖动处理，可确认这个入口的交互缺口。该页面为隔离本地 Chrome 接收器，未涉及生产聊天网站与远端上传。[原图、文件身份、可信输入事件及接收回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942727848/artifacts/16115792613)
 
 ### NP-MUSIC-UNAVAILABLE-SURFACE-001 — 模块已经提示不可用，按钮板仍能打开空白音乐工作板
 
@@ -744,6 +746,8 @@
 - **独立平台对照。** 在同一桌面、输入发生器与接收窗口下，仅保留 SwiftUI List 中一行 HStack.onDrag，首轮成功，后四轮只见源窗口按下，未调用提供者。改用 VStack 布局，5/5 收到文件。相同 Finder 图标连续拖入正式文件板也有 5/5 份匹配副本。 独立重做的第二批仍是 List 仅首轮送达，VStack 五轮均送达；两批共计 List 2/10、VStack 10/10。真实截图图库卡片的另一组五次拖出均交付原 PNG，队列未变，也没有误打开详情。当前证据将故障条件缩小到列表行拖拽及其状态保持，SwiftUI 或 AppKit 内部原因尚待确认。[逐轮输入、粘贴板与接收端对照](docs/verification/stable-0.0.7-patrol/file-warehouse-repeat-drag.json)
 - **用户影响与临时处理。** 连续向其他应用附加同一文件时，第二次及后续手势可能没有传输反馈。测试中离开文件仓库再返回可重新拖出。源码中每条仓库记录位于 List 内，在 HStack 上附加 onDrag，并返回同一文件 URL 的 NSItemProvider。[FileTrayModule.swift L203–215](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L203-L215)
 - **修复与回归。** 可在实际系统上比较具有滚动、选择和搜索功能的列表行拖拽实现，确保每次按下、拖动与释放都能开启新的传输。覆盖同一行连续五次、交替两行、重新筛选、接收方拒收后重试，以及真实鼠标和触控板。每轮同时核对接收事件及文件摘要。
+
+**0.0.8 侧栏阳性对照。** 未改包候选在同一真实 Chrome 接收页中，从文件工作板对同一卡片连续拖出，两次均以相同文件名和 SHA-256 送达。此项为侧栏来源；原问题是仓库来源同一行第二次拖动，因此保持仓库路径开放。[两次浏览器 drop 回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942727848/artifacts/16115792613)
 
 ### NP-TRAY-DRAG-CRASH-001 — 从截图板拖出时，正式宿主被系统终止
 
