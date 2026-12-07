@@ -1,0 +1,186 @@
+{
+  "frozen": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "layer": "Production TrayModule + TrayWarehouseScroll.Coordinator + NSCollectionView/NSScrollView with a never-shown test window. Scroll events delivered directly to the owned view. One store, five reversible read failures.",
+  "samples": [
+    {
+      "epoch": 1796675121.239522,
+      "round": 1,
+      "anchor": {
+        "browsingDuring": false,
+        "absentDuring": true,
+        "offsetAfter": 0,
+        "visibleBefore": [
+          "shot(2CE05BC2-6621-4329-A036-FAEC16977F90)",
+          "shot(74600829-876E-4BD6-995E-8F1ACCFA2B6C)",
+          "shot(889837FD-9109-473C-8756-25BE68A72D38)",
+          "shot(ECD74BBC-81DC-4805-A76D-475BF9D0C351)"
+        ],
+        "browsingAfter": false,
+        "browsingBefore": true,
+        "absentAfterRecovery": true,
+        "offsetBefore": 621,
+        "before": "Optional(NearpaneTray.TrayContentSlot.shot(ECD74BBC-81DC-4805-A76D-475BF9D0C351))",
+        "visibleAfter": [
+          "camera",
+          "shot(0E365D52-95B0-4916-A77B-0C2D2A489F4E)",
+          "shot(B2BCC942-7E4B-4F63-81C2-90C1F1C85077)",
+          "shot(D0209DE9-F4B0-465D-B57C-829B56EF618D)"
+        ],
+        "visibleDuring": [
+          "camera"
+        ],
+        "startedWithoutAnchor": false,
+        "offsetDuring": 0
+      },
+      "distinctSyntheticPNGs": 24,
+      "allIDsAndOrderRestored": true,
+      "allOriginalsIntact": true,
+      "notice": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "nativeWindowNeverShown": true
+    },
+    {
+      "epoch": 1796675121.2498,
+      "round": 2,
+      "anchor": {
+        "offsetBefore": 621,
+        "startedWithoutAnchor": false,
+        "offsetAfter": 0,
+        "browsingAfter": false,
+        "visibleBefore": [
+          "shot(2CE05BC2-6621-4329-A036-FAEC16977F90)",
+          "shot(74600829-876E-4BD6-995E-8F1ACCFA2B6C)",
+          "shot(889837FD-9109-473C-8756-25BE68A72D38)",
+          "shot(ECD74BBC-81DC-4805-A76D-475BF9D0C351)"
+        ],
+        "visibleDuring": [
+          "camera"
+        ],
+        "absentDuring": true,
+        "before": "Optional(NearpaneTray.TrayContentSlot.shot(ECD74BBC-81DC-4805-A76D-475BF9D0C351))",
+        "absentAfterRecovery": true,
+        "offsetDuring": 0,
+        "browsingDuring": false,
+        "browsingBefore": true,
+        "visibleAfter": [
+          "camera",
+          "shot(0E365D52-95B0-4916-A77B-0C2D2A489F4E)",
+          "shot(B2BCC942-7E4B-4F63-81C2-90C1F1C85077)",
+          "shot(D0209DE9-F4B0-465D-B57C-829B56EF618D)"
+        ]
+      },
+      "distinctSyntheticPNGs": 24,
+      "allIDsAndOrderRestored": true,
+      "allOriginalsIntact": true,
+      "notice": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "nativeWindowNeverShown": true
+    },
+    {
+      "epoch": 1796675121.259206,
+      "round": 3,
+      "anchor": {
+        "offsetBefore": 621,
+        "visibleDuring": [
+          "camera"
+        ],
+        "before": "Optional(NearpaneTray.TrayContentSlot.shot(ECD74BBC-81DC-4805-A76D-475BF9D0C351))",
+        "startedWithoutAnchor": false,
+        "browsingAfter": false,
+        "browsingDuring": false,
+        "offsetDuring": 0,
+        "browsingBefore": true,
+        "offsetAfter": 0,
+        "visibleBefore": [
+          "shot(2CE05BC2-6621-4329-A036-FAEC16977F90)",
+          "shot(74600829-876E-4BD6-995E-8F1ACCFA2B6C)",
+          "shot(889837FD-9109-473C-8756-25BE68A72D38)",
+          "shot(ECD74BBC-81DC-4805-A76D-475BF9D0C351)"
+        ],
+        "absentDuring": true,
+        "absentAfterRecovery": true,
+        "visibleAfter": [
+          "camera",
+          "shot(0E365D52-95B0-4916-A77B-0C2D2A489F4E)",
+          "shot(B2BCC942-7E4B-4F63-81C2-90C1F1C85077)",
+          "shot(D0209DE9-F4B0-465D-B57C-829B56EF618D)"
+        ]
+      },
+      "distinctSyntheticPNGs": 24,
+      "allIDsAndOrderRestored": true,
+      "allOriginalsIntact": true,
+      "notice": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "nativeWindowNeverShown": true
+    },
+    {
+      "epoch": 1796675121.26622,
+      "round": 4,
+      "anchor": {
+        "visibleBefore": [
+          "shot(2CE05BC2-6621-4329-A036-FAEC16977F90)",
+          "shot(74600829-876E-4BD6-995E-8F1ACCFA2B6C)",
+          "shot(889837FD-9109-473C-8756-25BE68A72D38)",
+          "shot(ECD74BBC-81DC-4805-A76D-475BF9D0C351)"
+        ],
+        "visibleAfter": [
+          "camera",
+          "shot(0E365D52-95B0-4916-A77B-0C2D2A489F4E)",
+          "shot(B2BCC942-7E4B-4F63-81C2-90C1F1C85077)",
+          "shot(D0209DE9-F4B0-465D-B57C-829B56EF618D)"
+        ],
+        "absentAfterRecovery": true,
+        "absentDuring": true,
+        "before": "Optional(NearpaneTray.TrayContentSlot.shot(ECD74BBC-81DC-4805-A76D-475BF9D0C351))",
+        "browsingAfter": false,
+        "offsetDuring": 0,
+        "startedWithoutAnchor": false,
+        "browsingDuring": false,
+        "visibleDuring": [
+          "camera"
+        ],
+        "offsetAfter": 0,
+        "offsetBefore": 621,
+        "browsingBefore": true
+      },
+      "distinctSyntheticPNGs": 24,
+      "allIDsAndOrderRestored": true,
+      "allOriginalsIntact": true,
+      "notice": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "nativeWindowNeverShown": true
+    },
+    {
+      "epoch": 1796675121.2758288,
+      "round": 5,
+      "anchor": {
+        "visibleDuring": [
+          "camera"
+        ],
+        "startedWithoutAnchor": false,
+        "browsingDuring": false,
+        "absentAfterRecovery": true,
+        "offsetAfter": 0,
+        "absentDuring": true,
+        "offsetBefore": 621,
+        "visibleBefore": [
+          "shot(2CE05BC2-6621-4329-A036-FAEC16977F90)",
+          "shot(74600829-876E-4BD6-995E-8F1ACCFA2B6C)",
+          "shot(889837FD-9109-473C-8756-25BE68A72D38)",
+          "shot(ECD74BBC-81DC-4805-A76D-475BF9D0C351)"
+        ],
+        "visibleAfter": [
+          "camera",
+          "shot(0E365D52-95B0-4916-A77B-0C2D2A489F4E)",
+          "shot(B2BCC942-7E4B-4F63-81C2-90C1F1C85077)",
+          "shot(D0209DE9-F4B0-465D-B57C-829B56EF618D)"
+        ],
+        "browsingBefore": true,
+        "browsingAfter": false,
+        "before": "Optional(NearpaneTray.TrayContentSlot.shot(ECD74BBC-81DC-4805-A76D-475BF9D0C351))",
+        "offsetDuring": 0
+      },
+      "distinctSyntheticPNGs": 24,
+      "allIDsAndOrderRestored": true,
+      "allOriginalsIntact": true,
+      "notice": "暂时无法读取截图仓库；资料未删除，请稍后重试。",
+      "nativeWindowNeverShown": true
+    }
+  ]
+}
